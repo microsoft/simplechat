@@ -2,6 +2,35 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.495)**
+
+#### Bug Fixes
+
+*   **Orchestrated Chats No Longer End With an Error After the Answer Is Saved**
+    *   When the answer model carried a scope (a scope type and scope ID), a chat run by the orchestration harness saved its answer and was recorded as completed, then sent the page that started it an error and a final event saying the run had failed and its message was not saved. In the test run where this was found, that was every harness chat.
+    *   The final event now accepts and carries both fields. A test ties every model field a run can hand the event to the event's arguments, so a field added later fails a test instead of every run.
+    *   (Ref: `functions_orchestration_events.py`, `test_orchestration_harness_execution.py`, [Run-Ending Event and 0.261.490 Run Findings Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/RUN_ENDING_EVENT_AND_RUN_490_FINDINGS_FIX.md))
+
+*   **Calculation Programs That Fail Their Schema Are Told Where**
+    *   When a model's calculation program for a table question did not match the program schema, the model was told only that the schema check had failed, and it often sent the same program back until the step ended. It is now told which step and which part of it is wrong and what the schema allows there, for up to eight problems. Property names the model invented are counted, not repeated.
+    *   (Ref: `functions_tabular_relational.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_calculations.py`, `test_orchestration_relational_results.py`)
+
+*   **An Action Step Whose Model Calls No Function Gets One Correction**
+    *   An action step ended with no results when its model replied without calling any of the functions it was offered. That reply now goes back to the model once, as data, with the names of the functions available. A second reply without a call ends the step as before.
+    *   (Ref: `functions_orchestration_actions.py`, `test_orchestration_document_loader_reliability.py`)
+
+*   **Request Size Is Counted in Tokens for More OpenAI Models**
+    *   Request size was estimated from bytes for models the installed tokenizer library does not recognize, such as `gpt-5.4`, so some large answer steps were refused that would have fit. For example, a 252,054-byte request is 44,031 tokens. The model catalog now declares the tokenizer for 33 OpenAI text models, each with a cited source, and the size check reads the catalog first.
+    *   Models the catalog does not declare, including every non-OpenAI model, are sized as before.
+    *   A signed catalog update that declares a tokenizer needs `minimumAppVersion` 0.261.495. A deployment that has installed a signed catalog update keeps that catalog until a newer one is published.
+    *   (Ref: `model_capabilities.json`, `model_capabilities.schema.json`, `functions_model_capabilities.py`, `functions_workflow_context.py`, `test_model_catalog_token_evidence.py`, `test_workflow_context_budget.py`, `MODEL_CAPABILITY_CATALOG.md`)
+
+*   **Harness Failures Record Their Cause**
+    *   Five failures that were logged without a cause now record one: a file step that fails before any render attempt, a calculation that aggregates a value it cannot read, a request refused at planning, a completeness check whose quoted answer text is rejected, and an agent's question to the user that could not be opened.
+    *   For the calculation and the completeness check, the model that can correct the problem receives the same details. No prompt or instruction text changed.
+    *   Logged values are codes, counts and flags only. The new fields are listed in the logging reference.
+    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_tabular_transformations.py`, `functions_orchestration_planner.py`, `functions_task_completeness.py`, `functions_user_input.py`, `user_input_plugin.py`, `functions_appinsights.py`, `docs/reference/logging-tags.md`)
+
 ### **(v0.261.494)**
 
 #### New Features
