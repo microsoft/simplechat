@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.494)**
+
+#### New Features
+
+*   **Every Functional Test Runs on Every Pull Request**
+    *   A new workflow runs all Python functional tests, split across eight jobs, and all JavaScript functional tests on pull requests to Development and main. Before, only about 155 of roughly 2,000 Python test files ran in CI.
+    *   `functional_tests/known_failures.txt` can now only shrink: the workflow fails a pull request that adds an entry, so a change that breaks a test has to fix it.
+    *   `scripts/run_tests.py functional` runs each test file in its own pytest process, several at once, without pytest-xdist. `--shard K/N` runs one slice of the files, `--jobs` sets how many run at once, and a file that hangs is stopped after `--file-timeout` seconds.
+    *   The suite now passes on Linux and macOS as well as Windows. `run_tests.py` downloads tiktoken's encodings before tests that block the network run, tests that import `app.py` keep Flask sessions in a temporary folder, esbuild is started the way each platform installs it, and test file paths no longer use Windows backslashes.
+    *   Fixing out-of-date test stubs and two Windows-only test bugs brought 178 listed tests back to passing, so they are off `functional_tests/known_failures.txt`.
+    *   (Ref: `functional-test-suite.yml`, `run_tests.py`, `check_known_failures_shrink.py`, `test_functional_suite_ci_runner.py`, `test_support/node_tools.py`, `functional_tests/conftest.py`, `FUNCTIONAL_TEST_SUITE_CI.md`, `docs/contributing/testing.md`)
+
+#### Bug Fixes
+
+*   **Generated-File Exports Import Without Azure Again**
+    *   `functions_request_intent` imported Application Insights logging at load time, and generated-file exports now import it, so exports could no longer load without the Azure monitoring package, against the module's tested contract. Logging is now resolved on first use, as in `functions_analysis_deliverables`.
+    *   (Ref: `functions_request_intent.py`, `test_generated_file_office_bridge.py`, `test_generated_file_structured_renderers.py`, `test_orchestration_output_lifecycle.py`)
+
 ### **(v0.261.493)**
 
 #### Bug Fixes
