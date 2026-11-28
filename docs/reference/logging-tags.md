@@ -891,7 +891,7 @@ Since **0.261.490**, `sc_validation_code` on
 paging or filter argument, the request was returned to the action's model once, and no source
 was read. That checkpoint is debug-gated.
 
-Since **0.261.493**:
+Since **0.261.495**:
 
 | Property | Meaning |
 | --- | --- |
@@ -905,7 +905,7 @@ Since **0.261.493**:
 | `sc_requirement_index`, `sc_requirement_count`, `sc_answer_quote_chars`, `sc_candidate_chars` | On a completeness check whose report quoted the answer wrongly (`sc_validation_rule` is `answer_quote_not_in_candidate` or `answer_quote_missing`): which judgment, of how many, and the lengths of its quote and of the answer. |
 | `sc_output_state`, `sc_output_retryable`, `sc_render_attempted`, `sc_render_resumed` | On `[ORCHESTRATION_EXECUTOR] A file step did not produce its file.`: the file's saved state, whether its failure is retryable, whether an output record existed when the step failed, and whether the step was resuming a saved file. With `sc_output_code`, `sc_error_type` and `sc_execution_code`. |
 
-New records in **0.261.493**:
+New records in **0.261.495**:
 
 - `[ORCHESTRATION_ADAPTERS] Action reply without a function call returned to its author.`
   (warning): `sc_validation_code` is `action_function_call_missing`, with the reply count, the

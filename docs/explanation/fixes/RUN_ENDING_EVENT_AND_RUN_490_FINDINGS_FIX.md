@@ -1,6 +1,6 @@
 # Run-Ending Event and 0.261.490 Run Findings Fix
 
-Fixed in version: **0.261.493**
+Fixed in version: **0.261.495**
 
 Nine changes from the run on 0.261.490: one error that affected every run, three findings that
 now go back to the model that can correct them, a tokenizer declaration in the model catalog,
@@ -120,7 +120,7 @@ Those keep the byte bound. The same request of 252,054 bytes is 44,031 tokens fo
 under `o200k_base`.
 
 A deployment that has installed a signed catalog update keeps that catalog until a new one is
-published. A published catalog that uses the field needs `minimumAppVersion` 0.261.493.
+published. A published catalog that uses the field needs `minimumAppVersion` 0.261.495.
 
 Not changed: `functions_context_usage.py` looks up its own encoding from the library and does
 not read the catalog.

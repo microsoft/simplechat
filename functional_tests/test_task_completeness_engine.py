@@ -1,9 +1,9 @@
 # test_task_completeness_engine.py
 """Grounded, bounded task checking and recovery.
 
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418; 0.261.422
-Rule and position of a rejected answer quote added in: 0.261.493
+Rule and position of a rejected answer quote added in: 0.261.495
 Input-budget numbers on an unavailable check added in: 0.261.478
 Those numbers logged under names telemetry keeps in: 0.261.490
 """
@@ -158,7 +158,7 @@ def test_evidence_reference_repair_gets_valid_labels_without_rewriting_the_answe
     ("", "answer_quote_missing"),
 ])
 def test_a_rejected_answer_quote_names_its_rule_and_its_judgment(quote, rule):
-    """0.261.493: the record and the repair request said only that a reference was invalid.
+    """0.261.495: the record and the repair request said only that a reference was invalid.
 
     Which judgment it was, by position, and whether its quote was missing or not in the answer
     now reach both. The quote and the judgment's text are the checker's own and reach neither.

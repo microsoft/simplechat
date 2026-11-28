@@ -1,9 +1,9 @@
 # test_model_catalog_token_evidence.py
 """
 Offline functional tests for the complete, evidence-backed model token catalog.
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.035
-Declared tokenizers of OpenAI text models audited against the tiktoken model table: 0.261.493
+Declared tokenizers of OpenAI text models audited against the tiktoken model table: 0.261.495
 GPT-4o, GPT-4.1 and o-series token audit: 0.261.362
 React V2 catalog integration: 0.261.122
 
@@ -845,7 +845,7 @@ class TestModelCatalogTokenEvidence(unittest.TestCase):
                             self.assertEqual(self.sources[source_id]["verifiedAt"], LEGACY_TEXT_VERIFIED_AT)
 
     def test_declared_tokenizers_are_exactly_what_the_published_table_resolves(self):
-        """0.261.493: a model the tokenizer library did not know was sized in bytes."""
+        """0.261.495: a model the tokenizer library did not know was sized in bytes."""
         import tiktoken
 
         declared = {model_id: model["tokenizer"] for model_id, model in self.models.items() if "tokenizer" in model}

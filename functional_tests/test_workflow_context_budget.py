@@ -1,9 +1,9 @@
 # test_workflow_context_budget.py
 """
 Functional tests for workflow provider-boundary context budgets.
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.106
-Request size counted with the catalog's declared tokenizer added in: 0.261.493
+Request size counted with the catalog's declared tokenizer added in: 0.261.495
 Model persona budget accounting added in: 0.261.461
 
 These tests cover complete requests, selected-model limits, tool-result rounds,
@@ -169,7 +169,7 @@ def test_known_model_without_tokenizer_uses_a_conservative_bound(limits):
 
 
 def test_a_model_the_catalog_declares_a_tokenizer_for_is_sized_in_tokens():
-    """0.261.493: gpt-5.4 was unknown to the tokenizer library, so its requests were sized in
+    """0.261.495: gpt-5.4 was unknown to the tokenizer library, so its requests were sized in
     UTF-8 bytes against a limit in tokens, several times their real size."""
     text = "The quarterly report lists revenue by region and product line. " * 2000
     messages = [{"role": "user", "content": text}]

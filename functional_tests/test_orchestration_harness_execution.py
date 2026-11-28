@@ -1,9 +1,9 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.127
-Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.493
+Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
 Delivery summary states rows only for files of records, and a readable size, in: 0.261.481
 Incomplete completion rejection added in: 0.261.445
 Prepared stop-only completion enforcement added in: 0.261.446
@@ -929,7 +929,7 @@ def test_source_free_composition_is_one_call_without_uploads(harness):
 
 
 def test_a_run_whose_answer_model_has_a_scope_ends_with_its_saved_answer(harness):
-    """0.261.493: the scope fields reached the final event as arguments it did not take.
+    """0.261.495: the scope fields reached the final event as arguments it did not take.
 
     The answer was saved and the run closed as completed, then the event raised TypeError and
     the client was sent "failed, message not saved" for every run of a scoped model.
@@ -3090,7 +3090,7 @@ def test_headless_catalog_revocation_during_compose_cannot_reach_render(harness,
 
 
 def test_a_file_step_that_fails_before_any_render_attempt_logs_why(harness, monkeypatch):
-    """0.261.493: such a step ended as step_failed and nothing recorded the cause.
+    """0.261.495: such a step ended as step_failed and nothing recorded the cause.
 
     A render attempt reports itself, but a step that fails before one had no record at all.
     """

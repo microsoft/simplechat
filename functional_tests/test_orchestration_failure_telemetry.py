@@ -1,7 +1,7 @@
 # test_orchestration_failure_telemetry.py
 """Specific orchestration failure rules reach telemetry without private plan text.
 
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.140
 Step, capability, format, and authority-reason codes covered in: 0.261.141
 Partial-input producer capability and step hash fields covered in: 0.261.191
@@ -11,7 +11,7 @@ Two shared planning corrections covered in: 0.261.422
 Recovery guard detail through the Warning logger covered in: 0.261.444
 Diagnostic rule and code fields added in 0.261.478 reaching telemetry covered in: 0.261.480
 Sizes of a request that did not fit reaching telemetry covered in: 0.261.490
-Code fields added in 0.261.493 reaching telemetry covered in: 0.261.493
+Code fields added in 0.261.495 reaching telemetry covered in: 0.261.495
 
 Uses real planner/validation/logging modules with offline provider replies.
 The synthetic invalid proposals test diagnostics, not the unknown historical
@@ -193,7 +193,7 @@ def test_the_rule_and_code_fields_added_for_troubleshooting_reach_telemetry(harn
         assert f"sc_{key}" not in telemetry._build_logger_extra("Failure.", {key: "PRIVATE text"})
 
 
-def test_the_code_fields_added_in_0_261_493_reach_telemetry(harness):
+def test_the_code_fields_added_in_0_261_495_reach_telemetry(harness):
     """A text field reaches telemetry only when its key is a listed code key and its value a code."""
     telemetry = importlib.import_module("functions_appinsights")
     fields = {

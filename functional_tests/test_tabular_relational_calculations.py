@@ -1,9 +1,9 @@
 # test_tabular_relational_calculations.py
 """
 Functional tests for complete multi-file calculations and per-row lineage.
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.437; 0.261.446
-Schema departures located for the author; value kind and counts on a numeric finding, in: 0.261.493
+Schema departures located for the author; value kind and counts on a numeric finding, in: 0.261.495
 Planner-visible grammar, column rules and content-free failure locations added in: 0.261.443
 Namespace-separated derived rejoins and evaluator diagnostics added in: 0.261.444
 Checked allocation and date-peer cumulative operations added in: 0.261.446
@@ -890,7 +890,7 @@ def test_rejected_relational_specs_name_the_failed_check(name):
 
 
 def test_a_program_that_fails_its_schema_says_where():
-    """0.261.493: the validator's finding was discarded and the author told only "schema"."""
+    """0.261.495: the validator's finding was discarded and the author told only "schema"."""
     spec = pipeline()
     spec["steps"][1]["private_marker_property"] = 1
     spec["steps"][3]["measures"][0]["operation"] = "private_marker_operation"
@@ -1056,7 +1056,7 @@ AGGREGATE_VALUE_CASES = {
 
 @pytest.mark.parametrize("name", sorted(AGGREGATE_VALUE_CASES))
 def test_an_aggregate_that_meets_an_unreadable_value_says_what_kind_and_how_many(name):
-    """0.261.493: the finding named the first value only, as "string".
+    """0.261.495: the finding named the first value only, as "string".
 
     One stray cell and a whole column of text need different corrections, so the finding now
     carries the value's kind by the calculation's own reading and how many of the measure's

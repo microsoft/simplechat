@@ -1,9 +1,9 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.437; 0.261.446
-Schema finding returned to the authoring model with its location added in: 0.261.493
+Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
 Previous attempt's program carried forward, incomplete replies asked again added in: 0.261.478
 Source-header failure classification added in: 0.261.439
@@ -589,7 +589,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             "two_corrections": 3, "evaluation_correction": 2, "schema_correction": 2,
         }.get(mutation, 1)
         if mutation == "schema_correction":
-            # 0.261.493: a program that fails its schema was returned as "schema, step 0" and
+            # 0.261.495: a program that fails its schema was returned as "schema, step 0" and
             # nothing else. The author is now told where, by the schema's own names.
             assert "rejection" not in prompts[0]
             (problem,) = prompts[1]["rejection"]["feedback"]["schema_problems"]

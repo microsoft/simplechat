@@ -1,9 +1,9 @@
 # test_orchestration_planner_failure_diagnostics.py
 """
 Functional regressions for planner selection constraints and safe diagnostics.
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.115
-Refusal records say how earlier attempts went and where the refusal was raised, in: 0.261.493
+Refusal records say how earlier attempts went and where the refusal was raised, in: 0.261.495
 Single orchestration contract updated in: 0.261.139
 Real-module diagnostic harness updated in: 0.261.439
 Protocol-draft retry coverage updated in: 0.261.446
@@ -114,7 +114,7 @@ def test_three_pinned_documents_allow_analyze_but_explicit_search_stays_required
     assert diagnostic["conversation_id_hash"] == hashlib.sha256(b"three-document-chat").hexdigest()
     assert diagnostic["turn_id_hash"] == hashlib.sha256(b"three-document-turn").hexdigest()
     assert "conversation_id" not in diagnostic and "turn_id" not in diagnostic
-    # 0.261.493: the final record says how the attempts before it went, and where it was raised.
+    # 0.261.495: the final record says how the attempts before it went, and where it was raised.
     assert diagnostic["attempt"] == 3 and diagnostic["corrected_attempt_count"] == 2
     assert diagnostic["refusal_repeated"] is True and diagnostic["distinct_refusal_count"] == 1
     assert diagnostic["first_validation_rule"] == diagnostic["previous_validation_rule"] == diagnostic["validation_rule"]

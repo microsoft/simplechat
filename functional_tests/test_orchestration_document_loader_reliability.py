@@ -1,9 +1,9 @@
 # test_orchestration_document_loader_reliability.py
 """
 Functional tests for shared document-action loading and safe failure outcomes.
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.421
-A reply that calls no function returned once to the action's model, in: 0.261.493
+A reply that calls no function returned once to the action's model, in: 0.261.495
 Source-aware reader admission added in: 0.261.437
 Content-free action result counts added in: 0.261.443
 
@@ -484,7 +484,7 @@ def test_every_supported_format_reaches_a_saved_cited_stored_chunk_answer(native
 
 
 def test_an_action_reply_without_a_function_call_is_corrected_by_its_model(native_http, monkeypatch):
-    """0.261.493: a reply that called no function ended the step (action_results_missing).
+    """0.261.495: a reply that called no function ended the step (action_results_missing).
 
     It is returned to the action's model once, as data. Here the model then reads the bound
     document, and the step completes with that read as its result.
@@ -626,7 +626,7 @@ def test_owned_action_failure_survives_saved_steps_and_private_logging(
         assert (record.sc_function_calls_started, record.sc_function_results_captured) == (0, 0)
         assert record.sc_model_reply_count == 1 and record.sc_bound_document_count == 1
         assert record.sc_request_correction_count == 0 and record.sc_function_call_limit >= 1
-        # 0.261.493: the first such reply went back to the model as a finding, with its own reply.
+        # 0.261.495: the first such reply went back to the model as a finding, with its own reply.
         assert record.sc_call_finding_count == 1
         returned = [
             item for item in caplog.records if getattr(item, "sc_message", None)

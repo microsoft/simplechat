@@ -14,7 +14,7 @@ response length is not the model's maximum output.
 
 **GPT-4o, GPT-4.1, and o-series token coverage implemented in version: 0.261.362**
 
-**Declared tokenizers for OpenAI text models implemented in version: 0.261.493**
+**Declared tokenizers for OpenAI text models implemented in version: 0.261.495**
 
 - Current documentation version: **0.261.362**, coordinated with the application
   version update in `application\single_app\config.py`.
@@ -255,7 +255,7 @@ This is a capacity fragment, not a complete catalog record; identity metadata,
 qualitative flags, the source registry, and Azure qualifications remain in the
 full catalog.
 
-### Declared tokenizer (0.261.493)
+### Declared tokenizer (0.261.495)
 
 A token model record may declare `tokenizer`: the tiktoken encoding its text is counted with
 (`o200k_base` or `cl100k_base`). Request sizing reads it before asking the installed tokenizer
@@ -274,7 +274,7 @@ upper bound.
 - Nothing is declared for a model that table does not resolve (`gpt-chat-latest`) or for any
   non-OpenAI model. Those keep the byte bound. Do not copy an encoding from a related model.
 - The field is optional and `schemaVersion` stays 4. A published catalog that uses it needs
-  `minimumAppVersion` 0.261.493, because earlier applications refuse the unknown property.
+  `minimumAppVersion` 0.261.495, because earlier applications refuse the unknown property.
 
 ### Conditional profiles
 

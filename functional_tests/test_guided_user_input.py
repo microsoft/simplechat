@@ -1,9 +1,9 @@
 # test_guided_user_input.py
 """Functional tests for open questions and real local-agent pause/resume.
 
-Version: 0.261.493
+Version: 0.261.495
 Implemented in: 0.261.411
-A refused question logs its code, its rule and where it was raised: 0.261.493
+A refused question logs its code, its rule and where it was raised: 0.261.495
 Uses the installed SK loop and SDK-default Cosmos doubles, never a provider network.
 """
 
@@ -230,7 +230,7 @@ def test_question_failure_cannot_be_interpreted_as_a_successful_tool_result(inpu
     ("not_enabled", "input_not_interactive", "user_input_not_enabled", 409),
 ])
 def test_a_refused_question_logs_which_condition_refused_it(input_runtime, monkeypatch, case, code, rule, status):
-    """0.261.493: every refusal reads "This question could not be continued" and ended the
+    """0.261.495: every refusal reads "This question could not be continued" and ended the
     agent's answer, and nothing recorded which condition it was."""
     env = input_runtime
     plugin = importlib.import_module("semantic_kernel_plugins.user_input_plugin")
