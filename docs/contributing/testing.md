@@ -80,7 +80,8 @@ python scripts/run_tests.py functional --shard 1/8
 
 The **Functional test suite** workflow
 (`.github/workflows/functional-test-suite.yml`) runs on every pull request to
-Development and main:
+Development and main, and after each merge to Development (which catches pull
+requests that break each other once combined):
 
 * all Python functional tests, split across eight jobs with
   `run_tests.py functional --shard K/8`;
@@ -169,6 +170,20 @@ test_hangs.py                       # whole file: hangs without Cosmos DB
 
 To work on the listed tests, run them normally with
 `SIMPLECHAT_IGNORE_KNOWN_FAILURES=1`. The UI suite has no such list.
+
+After a fix, remove the entries that now pass with
+`scripts/prune_known_failures.py`:
+
+```powershell
+python scripts/prune_known_failures.py test_group_agent_apis.py test_group_action_apis.py
+python scripts/prune_known_failures.py --dry-run --all-listed
+```
+
+It runs each named file with the list switched off and removes the entries for
+tests that no longer fail, and a whole-file entry when every test in the file
+passes. It keeps the entries of a file that cannot be collected or that does not
+finish. `--all-listed` checks every Python file on the list, which takes a long
+time; name the files a change touches instead.
 
 ## Writing and updating tests
 

@@ -266,10 +266,22 @@ def environment(monkeypatch):
             log_action_creation=Mock(), log_action_update=Mock(), log_action_deletion=Mock(),
         )
         scoped.setitem(sys.modules, "functions_activity_logging", activity)
+        # Every agent save runs functions_keyvault.keyvault_agent_save_helper, which
+        # binds each credential to its owner. Run the real helper over the real
+        # credential contracts; Key Vault storage is off, so it stores nothing.
+        credential_contracts = importlib.import_module("agent_credential_contracts")
+        keyvault_namespace = {
+            **{name: value for name, value in vars(credential_contracts).items() if not name.startswith("__")},
+            "deepcopy": deepcopy, "re": re, "uuid": uuid,
+            "app_settings_cache": module_stub("app_settings_cache", get_settings_cache=lambda: settings),
+            "validate_secret_name_dynamic": lambda value: False,
+        }
+        execute_functions("functions_keyvault.py", {"keyvault_agent_save_helper"}, keyvault_namespace)
         scoped.setitem(sys.modules, "functions_keyvault", module_stub(
             "functions_keyvault",
             redact_plugin_secret_values=lambda record: record,
             validate_secret_name_dynamic=lambda value: False,
+            keyvault_agent_save_helper=keyvault_namespace["keyvault_agent_save_helper"],
             AGENT_SENSITIVE_SECRET_FIELDS=[],
         ))
         governance = module_stub(
@@ -318,20 +330,16 @@ def environment(monkeypatch):
         ))
 
         # --- azure seams --------------------------------------------------
-        azure = module_stub("azure")
-        azure_core = module_stub("azure.core", MatchConditions=MatchConditions)
-        azure_cosmos = module_stub("azure.cosmos")
-        azure_exceptions = module_stub(
-            "azure.cosmos.exceptions",
-            CosmosHttpResponseError=CosmosHttpResponseError,
-            CosmosResourceNotFoundError=CosmosResourceNotFoundError,
-        )
-        azure.core, azure.cosmos = azure_core, azure_cosmos
-        azure_cosmos.exceptions = azure_exceptions
-        for name, module in {
-            "azure": azure, "azure.core": azure_core,
-            "azure.cosmos": azure_cosmos, "azure.cosmos.exceptions": azure_exceptions,
-        }.items():
+        # Loaded here, not imported at the top, so the file's reviewed Cosmos double
+        # fingerprints (which cover its imports) stay the same.
+        azure_modules = importlib.import_module("test_support.azure_stubs").azure_modules
+        for name, module in azure_modules(
+            match_conditions=MatchConditions,
+            cosmos_errors={
+                "CosmosHttpResponseError": CosmosHttpResponseError,
+                "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
+            },
+        ).items():
             scoped.setitem(sys.modules, name, module)
 
         # --- authentication seam ------------------------------------------

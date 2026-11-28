@@ -2,6 +2,23 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.495)**
+
+#### Bug Fixes
+
+*   **529 Listed Workspace API Tests Pass Again**
+    *   The group, public and personal workspace API harnesses each kept their own stubs for the Azure SDK, Key Vault and Yamcs modules. When the application started importing names those stubs lacked (`AzureError`, `ContentSettings`, `CosmosAccessConditionFailedError`, `keyvault_agent_save_helper`, `normalize_yamcs_auth_method`), every test file using those harnesses failed.
+    *   The Azure stubs are now built in one place, `test_support/azure_stubs.py`, which serves the installed SDK's `azure.core.exceptions`, `azure.core.credentials` and `azure.storage.blob` modules. Names the application adds there later already exist. The harnesses run the real Key Vault agent save helper and the real Yamcs helpers.
+    *   21 workspace API and fixture parity files (810 tests) pass, and 529 entries are off `functional_tests/known_failures.txt`. It now has 1,922 entries.
+    *   (Ref: `test_support/azure_stubs.py`, `test_support/agent_delegation.py`, the group, public and personal identity, agent, action and file source harnesses, `test_group_agent_apis.py`, `test_group_agent_fixture_parity.py`)
+
+#### New Features
+
+*   **Functional Tests Run After Each Merge to Development**
+    *   The Functional test suite workflow also runs on pushes to Development, so pull requests that pass on their own but break each other once merged are caught.
+    *   `scripts/prune_known_failures.py` runs the named test files with the known-failures list switched off and removes the entries for tests that now pass.
+    *   (Ref: `functional-test-suite.yml`, `prune_known_failures.py`, `test_functional_suite_ci_runner.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.494)**
 
 #### New Features

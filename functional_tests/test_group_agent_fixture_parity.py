@@ -1,7 +1,7 @@
 # test_group_agent_fixture_parity.py
 """
 Per-route shape parity between the M4C group agent UI fixture and the real routes.
-Version: 0.261.437
+Version: 0.261.495
 Implemented in: 0.261.161
 Group agents keep group knowledge only (agentWorkbench.ts knowledgeScopes): 0.261.164
 
@@ -324,6 +324,8 @@ def real_catalog_builder(env, documents):
         "PROVENANCE_FIELD": "content_provenance",
         "select_current_documents": lambda documents: list(documents),
         "sort_documents": lambda documents, *args, **kwargs: list(documents),
+        # No document access index: the catalogue reads the seeded container directly.
+        "query_document_access_index_ids": lambda source_scope, **scope_arguments: {"success": False},
     }
     execute_functions("functions_documents.py", {"normalize_tag", "sanitize_tags_for_filter"}, namespace)
     execute_functions("functions_assigned_knowledge.py", {

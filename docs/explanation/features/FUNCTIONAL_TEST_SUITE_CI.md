@@ -24,7 +24,7 @@ Dependencies: the pinned application and development requirements, Node 24 with
 
 | Piece | File | What it does |
 |---|---|---|
-| Workflow | `.github/workflows/functional-test-suite.yml` | On pull requests to Development and main: eight Python shards, the JavaScript suite, and the shrink-only guard. |
+| Workflow | `.github/workflows/functional-test-suite.yml` | On pull requests to Development and main, and on pushes to Development (since 0.261.495): eight Python shards, the JavaScript suite, and the shrink-only guard (pull requests only). |
 | Runner | `scripts/run_tests.py` | `functional` runs each test file in its own pytest process, several at once, with `--shard K/N`, `--jobs N` and `--file-timeout SECONDS`. |
 | Guard | `scripts/check_known_failures_shrink.py` | Compares the list with the pull request's base branch and fails on any new entry. Removing entries and changing reasons is allowed. |
 

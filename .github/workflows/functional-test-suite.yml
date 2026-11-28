@@ -1,12 +1,16 @@
 # functional-test-suite.yml
-# Runs every functional test (Python and JavaScript) on each pull request, with the
-# known-failures list active, and keeps that list from growing.
+# Runs every functional test (Python and JavaScript) on each pull request and after
+# each merge to Development, with the known-failures list active, and keeps that
+# list from growing. The run after a merge catches pull requests that pass on their
+# own but break each other once combined.
 # See docs/contributing/testing.md.
 name: Functional test suite
 
 on:
   pull_request:
     branches: [Development, main]
+  push:
+    branches: [Development]
   workflow_dispatch:
 
 permissions:

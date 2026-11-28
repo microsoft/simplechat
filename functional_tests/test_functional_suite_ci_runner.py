@@ -2,14 +2,16 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.494
+Version: 0.261.495
 Implemented in: 0.261.494
+Push trigger and prune_known_failures.py added in: 0.261.495
 
 This test ensures that the known-failures list guard reports only new entries and,
 like the JavaScript runner, reads the list without pytest,
 that run_tests.py splits the functional files into disjoint shards that cover
-every file, and that the workflow runs every shard, the JavaScript suite and the
-guard on pull requests.
+every file, that the workflow runs every shard, the JavaScript suite and the
+guard on pull requests and after merges to Development, and that
+prune_known_failures.py removes only entries for tests that pass.
 """
 
 import importlib.util
@@ -89,11 +91,43 @@ def test_workflow_runs_every_shard_the_js_suite_and_the_guard():
     print("Testing the functional test suite workflow...")
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "pull_request:" in text
+    # A merge to Development runs the suite too, so pull requests that break each
+    # other once combined are caught.
+    assert "push:\n    branches: [Development]" in text.replace("\r\n", "\n")
     assert "shard: [1, 2, 3, 4, 5, 6, 7, 8]" in text
     assert "run_tests.py functional --shard ${{ matrix.shard }}/8" in text
     assert "run_tests.py js" in text
     assert "check_known_failures_shrink.py" in text
     assert "fail-fast: false" in text
+    print("Test passed!")
+
+
+def test_prune_removes_only_entries_for_tests_that_pass():
+    """Passing tests lose their entries; failing tests and unknown files keep theirs."""
+    print("Testing prune_known_failures.py...")
+    prune = _load("prune_known_failures")
+    lines = [
+        "# header",
+        "test_whole.py   # hangs",
+        "test_a.py::test_fixed   # old",
+        "test_a.py::test_broken[x]   # still fails",
+        "test_b.py::test_other   # file did not finish",
+        "test_c.py::test_untouched   # file not run",
+    ]
+    text = "".join(line + "\n" for line in lines)
+    results = {"test_whole.py": set(), "test_a.py": {"test_a.py::test_broken[x]"}, "test_b.py": None}
+    new_text, removed = prune.prune(text, results)
+    assert removed == ["test_whole.py", "test_a.py::test_fixed"]
+    assert new_text == "".join(line + "\n" for line in [lines[0], *lines[3:]])
+    # A whole-file entry stays while any test in the file fails.
+    assert prune.prune(lines[1], {"test_whole.py": {"test_whole.py::t"}})[1] == []
+    windows_path = "ERROR functional_tests" + chr(92) + "test_a.py::test_setup"
+    for line, test_id in (
+        ("FAILED functional_tests/test_a.py::test_broken[x] - AssertionError", "test_a.py::test_broken[x]"),
+        (windows_path, "test_a.py::test_setup"),
+    ):
+        assert prune.RESULT_LINE.match(line).group(1).replace(chr(92), "/") == test_id
+    assert prune.listed_python_files(text) == ["test_a.py", "test_b.py", "test_c.py", "test_whole.py"]
     print("Test passed!")
 
 

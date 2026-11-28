@@ -27,6 +27,8 @@ from unittest.mock import Mock, patch
 from flask import Blueprint, Flask, jsonify, request, session
 import werkzeug
 
+from test_support.azure_stubs import azure_modules
+
 
 APP_ROOT = Path(__file__).resolve().parents[2] / "application" / "single_app"
 
@@ -132,21 +134,19 @@ class DelegationServices:
                 container.query_items.side_effect = self.query(kind, scope)
                 self.containers[kind, scope] = container
                 setattr(config, f"cosmos_{scope}_{kind}_container", container)
-        azure = module_stub("azure")
-        core = module_stub("azure.core", MatchConditions=MatchConditions)
-        cosmos = module_stub("azure.cosmos")
-        exceptions = module_stub(
-            "azure.cosmos.exceptions",
-            CosmosHttpResponseError=CosmosHttpResponseError,
-            CosmosResourceNotFoundError=CosmosResourceNotFoundError,
-        )
-        azure.core, azure.cosmos, cosmos.exceptions = core, cosmos, exceptions
         self.modules = {
             module.__name__: module for module in (
-                config, azure, core, cosmos, exceptions, self.governance,
+                config, self.governance,
                 self.groups, self.settings_module, self.activity, self.appinsights, self.cache,
             )
         }
+        self.modules.update(azure_modules(
+            match_conditions=MatchConditions,
+            cosmos_errors={
+                "CosmosHttpResponseError": CosmosHttpResponseError,
+                "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
+            },
+        ))
 
     def reader(self, kind, scope):
         def read_item(*, item, partition_key):
