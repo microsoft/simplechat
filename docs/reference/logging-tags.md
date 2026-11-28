@@ -916,6 +916,28 @@ New records in **0.261.495**:
   `input_changed`, `input_closed`, `input_unavailable`) and `sc_validation_rule` the one
   condition that refused it, with `sc_status_code`, `sc_tool_call_id_present` and
   `sc_error_site`. No part of the question is recorded.
+- `[USER_INPUT] The question function was offered to an agent.`: one per agent invocation
+  that may ask. `sc_function_already_present` and `sc_instructions_already_present` say
+  whether the kernel and the agent already held the function and its instructions. The
+  application builds a kernel for each such invocation, so both are expected to be false.
+- `[USER_INPUT] An agent's question to the user was opened.`: the run stopped to wait for an
+  answer. `sc_request_saved` is false when a resumed run reached a question it had already
+  saved.
+- `[USER_INPUT] An agent received the answer to its question.`: the function returned a saved
+  answer to its agent.
+
+All four `[USER_INPUT]` records carry how the run stood at that moment:
+
+| Property | Meaning |
+|----------|---------|
+| `sc_agent_execution_present`, `sc_continuation_present` | Whether the call had an agent execution and a continuation at all. |
+| `sc_continuation_mode` | The kind of run: `chat` or `orchestration`. |
+| `sc_continuation_resumed` | Whether the run was continuing after an earlier pause. |
+| `sc_continuation_allows_questions`, `sc_request_allows_questions` | Whether the continuation, and the request that started the run, allow a question. A refusal with rule `user_input_not_enabled` and `sc_request_allows_questions` true lost the setting on the way; with it false, the run was never allowed to ask and should not have held the function. |
+| `sc_agent_depth` | 0 for the agent the person is talking to, 1 or more for an agent it called. |
+
+Counting the four records for one conversation hash gives how many invocations were offered
+the function, and how many questions were opened, refused and answered.
 
 Applicable conversation/run/step/turn hashes correlate these events. No failed
 reference string, source prose, raw workflow identifier, filename, or provider

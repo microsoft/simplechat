@@ -76,6 +76,27 @@ def pending_requests(user_id, conversation_ids):
     return result
 
 
+def question_run_state():
+    """How a run stood when its agent was given, or called, the question function.
+
+    Flags and closed codes for logs. A refusal names the one condition that failed; these say
+    whether the run had the state that condition reads, so a run that lost it can be told from
+    a run that never had it.
+    """
+    frame, descriptor = current_agent_execution(), _continuation.get()
+    continuation = descriptor if isinstance(descriptor, dict) else {}
+    mode = continuation.get("mode")
+    return {
+        "agent_execution_present": frame is not None,
+        "continuation_present": descriptor is not None,
+        "continuation_mode": mode if isinstance(mode, str) else None,
+        "continuation_resumed": bool(continuation.get("resume")),
+        "continuation_allows_questions": bool(continuation.get("user_input_enabled")),
+        "request_allows_questions": bool(getattr(getattr(frame, "identity", None), "supports_user_input", False)),
+        "agent_depth": getattr(frame, "depth", None),
+    }
+
+
 def request_user_input(specification, call_id):
     frame, descriptor = current_agent_execution(), _continuation.get()
     # Each condition is named, because they all end the same way for the person asking.
@@ -102,6 +123,7 @@ def request_user_input(specification, call_id):
     user_id, conversation_id = frame.identity.user_id, frame.identity.conversation_id
     item_id = f"input_{state.key_for(descriptor['checkpoint_id'], call_id)}"
     fingerprint = state.key_for(spec)
+    created = False
     try:
         item = read_request(user_id, item_id)
     except LookupError:
@@ -125,6 +147,7 @@ def request_user_input(specification, call_id):
         }
         try:
             item = state.create(user_id, item)
+            created = True
         except CosmosHttpResponseError as error:
             if error.status_code != 409:
                 raise
@@ -140,7 +163,7 @@ def request_user_input(specification, call_id):
         return json.dumps({"response": response, "context": context}, ensure_ascii=True)
     if item["status"] != "pending":
         raise UserInputError("input_closed", rule="saved_request_closed")
-    raise UserInputRequired(safe_request(item))
+    raise UserInputRequired(safe_request(item), created=created)
 
 
 def answer_request(user_id, request_id, body):

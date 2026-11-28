@@ -180,6 +180,8 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     "nativevaluekind",
     # What the first and the previous corrected planning attempts were refused for.
     "firstvalidationrule", "previousvalidationrule",
+    # The kind of run an agent's question to the user belongs to (chat or orchestration).
+    "continuationmode",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

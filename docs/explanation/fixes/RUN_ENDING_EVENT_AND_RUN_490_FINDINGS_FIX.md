@@ -195,12 +195,30 @@ logged. No question was opened successfully in the five days of telemetry read.
 - `user_input_plugin.py`: one record,
   `[USER_INPUT] An agent's question to the user could not be opened.`, with the code, the rule,
   the status and where it was raised.
+- The rule says which state was missing, not how the run came to be without it. So the refusal
+  record also carries how the run stood (`functions_user_input.question_run_state`): whether it
+  had an agent execution and a continuation, the continuation's mode, whether it was resumed,
+  whether the continuation and the request each allow a question, and the agent's depth.
+- Three more records, with the same fields:
+  - `[USER_INPUT] The question function was offered to an agent.`, from
+    `functions_action_credential_continuation._journal_for`, with whether the kernel already
+    held the function and the agent already held its instructions.
+  - `[USER_INPUT] An agent's question to the user was opened.`, with whether this call saved
+    the question or found it saved. `UserInputRequired` carries `created` for this.
+  - `[USER_INPUT] An agent received the answer to its question.`
+  Before these, a question that opened left no record, so "none opened" could only be read
+  from nothing being there.
 
 Not fixed: which condition refused the questions in the run is not known. Typical question
 specifications pass the validator, so a condition of the request is as likely as the
-specification. One candidate, not verified: the function is added to an agent's kernel when a
-run may ask the user and is never removed, so a later run of the same kernel that may not ask
-still offers it.
+specification. One candidate, not verified: a kernel that holds the function is used by a later
+run that may not ask. The three places that call an agent through the continuation each build
+a kernel for that invocation, so this needs a kernel that outlives its invocation; the offer
+record's `function_already_present` says whether one does.
+
+Not changed: every refusal ends the agent's answer. The tool boundary records it as the
+invocation's failure and stops the function loop, including for a refusal its author could
+correct, such as a specification that is not JSON.
 
 ## Files modified
 
@@ -218,6 +236,7 @@ still offers it.
 - `application/single_app/agent_interaction_contracts.py`
 - `application/single_app/functions_user_input.py`
 - `application/single_app/functions_action_credential_runtime.py`
+- `application/single_app/functions_action_credential_continuation.py`
 - `application/single_app/semantic_kernel_plugins/user_input_plugin.py`
 - `application/single_app/functions_appinsights.py` (code keys for the new fields)
 - `application/single_app/static/json/model_capabilities.json`
@@ -251,6 +270,12 @@ still offers it.
   bound.
 - `test_orchestration_planner_failure_diagnostics.py`, `test_task_completeness_engine.py`,
   `test_guided_user_input.py`: the new record fields.
+- `test_guided_user_input.py`: through the real function-calling loop, a question is offered
+  once, opened and saved, reached again unanswered on the same kernel (function already
+  present, question already saved), then answered; a run that may not ask is offered nothing.
+  No record holds any part of the question, the answer or a raw identifier.
+- `test_orchestration_failure_telemetry.py`: every new field passes the real telemetry filter,
+  and the continuation mode is dropped when it is not a closed code.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 
 Before: every run's client was told the run failed; a schema fault said "schema"; an action

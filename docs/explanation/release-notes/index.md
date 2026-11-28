@@ -399,8 +399,9 @@ This page includes the latest release notes inline. Older release sections are s
 *   **Harness Failures Record Their Cause**
     *   Five failures that were logged without a cause now record one: a file step that fails before any render attempt, a calculation that aggregates a value it cannot read, a request refused at planning, a completeness check whose quoted answer text is rejected, and an agent's question to the user that could not be opened.
     *   For the calculation and the completeness check, the model that can correct the problem receives the same details. No prompt or instruction text changed.
+    *   An agent's question to the user is also logged when the question function is offered to the agent, when a question is opened and when it is answered. These records and the refusal carry how the run stood (its mode, whether it was resumed, and whether it was allowed to ask), so a refused question can be traced to the state its run was missing. The cause of the refused questions seen so far is not yet known.
     *   Logged values are codes, counts and flags only. The new fields are listed in the logging reference.
-    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_tabular_transformations.py`, `functions_orchestration_planner.py`, `functions_task_completeness.py`, `functions_user_input.py`, `user_input_plugin.py`, `functions_appinsights.py`, `docs/reference/logging-tags.md`)
+    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_tabular_transformations.py`, `functions_orchestration_planner.py`, `functions_task_completeness.py`, `functions_user_input.py`, `functions_action_credential_continuation.py`, `user_input_plugin.py`, `functions_appinsights.py`, `docs/reference/logging-tags.md`)
 
 ### **(v0.261.494)**
 

@@ -4,6 +4,7 @@
 Version: 0.261.495
 Implemented in: 0.261.411
 A refused question logs its code, its rule and where it was raised: 0.261.495
+A question offered, opened, refused or answered logs how its run stood: 0.261.495
 Uses the installed SK loop and SDK-default Cosmos doubles, never a provider network.
 """
 
@@ -251,12 +252,80 @@ def test_a_refused_question_logs_which_condition_refused_it(input_runtime, monke
     with pytest.raises(env.owner.UserInputError) as failure:
         asyncio.run(env.invoke())
     assert (failure.value.code, failure.value.rule, failure.value.status_code) == (code, rule, status)
-    ((message, details),) = logged
-    record = details["extra"]
-    assert message == "[USER_INPUT] An agent's question to the user could not be opened."
+    refusal = "[USER_INPUT] An agent's question to the user could not be opened."
+    (record,) = [details["extra"] for message, details in logged if message == refusal]
     assert (record["validation_code"], record["validation_rule"], record["status_code"]) == (code, rule, status)
     assert record["stage"] == "user_input_request" and record["tool_call_id_present"] is True
     # This runtime doubles the logging module, whose stand-in reports the error's type only;
     # the application's own also reports the file, function and line that raised it.
     assert record["error_type"] == "UserInputError"
-    assert private not in json.dumps(record)
+    # How the run stood when the function was called: the rule says which state was missing,
+    # these say whether the run ever had it.
+    assert record["agent_execution_present"] is True and record["continuation_present"] is True
+    assert (record["continuation_mode"], record["continuation_resumed"], record["agent_depth"]) == ("chat", False, 0)
+    assert record["continuation_allows_questions"] is (case != "not_enabled")
+    assert record["request_allows_questions"] is env.identity.supports_user_input
+    # A run that may not ask is never offered the function; one that may is offered it once.
+    offers = [details["extra"] for message, details in logged if message == OFFERED]
+    assert len(offers) == (0 if case == "not_enabled" else 1)
+    assert private not in json.dumps([details["extra"] for _message, details in logged])
+
+
+OFFERED = "[USER_INPUT] The question function was offered to an agent."
+OPENED = "[USER_INPUT] An agent's question to the user was opened."
+ANSWERED = "[USER_INPUT] An agent received the answer to its question."
+
+
+def test_a_question_logs_that_it_was_offered_opened_and_answered(input_runtime, monkeypatch):
+    """0.261.495: a question that opened left no record, so "none opened" could only be read
+    from nothing being there, and nothing said whether a kernel already held the function."""
+    env = input_runtime
+    plugin = importlib.import_module("semantic_kernel_plugins.user_input_plugin")
+    logged = []
+    monkeypatch.setattr(plugin, "log_event", lambda message, **kwargs: logged.append((message, kwargs)))
+
+    def records(message):
+        return [details["extra"] for logged_message, details in logged if logged_message == message]
+
+    with pytest.raises(env.stop) as stopped:
+        asyncio.run(env.invoke())
+    # First invocation: the kernel is given the function, and the question is saved and opened.
+    (offer,) = records(OFFERED)
+    assert offer["stage"] == "user_input_offer"
+    assert offer["function_already_present"] is False and offer["instructions_already_present"] is False
+    assert (offer["continuation_mode"], offer["continuation_allows_questions"], offer["agent_depth"]) == ("chat", True, 0)
+    (opened,) = records(OPENED)
+    assert opened["stage"] == "user_input_request" and opened["request_saved"] is True
+    assert opened["continuation_resumed"] is False and not records(ANSWERED)
+    assert stopped.value.created is True
+
+    # The same kernel invoked again, before any answer: it already holds the function, and the
+    # question it reaches is the saved one.
+    env.descriptor["resume"] = True
+    with pytest.raises(env.stop) as stopped_again:
+        asyncio.run(env.invoke())
+    assert [offer["function_already_present"] for offer in records(OFFERED)] == [False, True]
+    assert records(OFFERED)[1]["instructions_already_present"] is True
+    assert [opened["request_saved"] for opened in records(OPENED)] == [True, False]
+    assert records(OPENED)[1]["continuation_resumed"] is True and stopped_again.value.created is False
+
+    env.owner.answer_request("actor", stopped.value.input_request["id"], {
+        "revision": 1, "submission_id": "answers-once",
+        "response": {"action": "accept", "content": {
+            "audience": "PRIVATE_ANSWER_TEXT", "focus": ["Risks"], "format": "brief",
+        }},
+        "context": {},
+    })
+    asyncio.run(env.invoke())
+    (answered,) = records(ANSWERED)
+    assert answered["stage"] == "user_input_request" and answered["continuation_resumed"] is True
+    assert len(records(OPENED)) == 2 and not records("[USER_INPUT] An agent's question to the user could not be opened.")
+    # Every record is flags, counts and closed codes: no question, no answer, no raw identifier.
+    for _message, details in logged:
+        for key, value in details["extra"].items():
+            assert (
+                value is None or type(value) in (bool, int)
+                or (key in {"stage", "continuation_mode"} and value in {"user_input_offer", "user_input_request", "chat"})
+                or key.endswith("_hash")
+            ), key
+            assert value not in ("actor", "conversation", "PRIVATE_ANSWER_TEXT"), key

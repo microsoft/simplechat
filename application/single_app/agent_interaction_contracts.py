@@ -22,9 +22,12 @@ def find_agent_interaction(error, error_type=AgentInteractionRequired):
 
 
 class UserInputRequired(AgentInteractionRequired):
-    def __init__(self, input_request):
+    """``created`` says whether this call saved the question or found it already saved; for logs."""
+
+    def __init__(self, input_request, *, created=None):
         super().__init__("The agent is waiting for an answer.")
         self.input_request = input_request
+        self.created = created
 
     @property
     def event(self):

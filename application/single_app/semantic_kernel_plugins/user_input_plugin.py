@@ -7,9 +7,9 @@ from semantic_kernel.functions import kernel_function
 from azure.core.exceptions import AzureError
 
 from agent_execution_context import current_agent_execution
-from agent_interaction_contracts import agent_tool_call_id, UserInputError
+from agent_interaction_contracts import agent_tool_call_id, UserInputError, UserInputRequired
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
-from functions_user_input import request_user_input
+from functions_user_input import question_run_state, request_user_input
 
 
 INTERACTIVE_INPUT_INSTRUCTIONS = (
@@ -21,24 +21,48 @@ INTERACTIVE_INPUT_INSTRUCTIONS = (
 )
 
 
+def _question_record(stage, **facts):
+    """What every question record carries: the conversation, hashed, and how the run stood.
+
+    Flags, counts and closed codes only. No part of a question or an answer is recorded.
+    """
+    identity = getattr(current_agent_execution(), "identity", None)
+    return {
+        **workflow_log_context(conversation_id=getattr(identity, "conversation_id", None)),
+        "stage": stage, **question_run_state(), **facts,
+    }
+
+
+def log_question_function_offered(*, function_already_present, instructions_already_present):
+    """The question function was given to an agent for one invocation.
+
+    The application builds a kernel for each invocation that may ask, so the function is not
+    there beforehand. A kernel that already holds it has outlived the invocation that added it,
+    and a later run that may not ask could still call it.
+    """
+    log_event(
+        "[USER_INPUT] The question function was offered to an agent.",
+        extra=_question_record(
+            "user_input_offer", function_already_present=bool(function_already_present),
+            instructions_already_present=bool(instructions_already_present),
+        ),
+    )
+
+
 def _log_refusal(error, cause=None):
     """Why a question could not be opened: its code, its rule and where it was raised.
 
     Every refusal reads the same to the person and ends the agent's answer, so without this
     record the conditions cannot be told apart. No part of the question is recorded.
     """
-    frame = current_agent_execution()
-    identity = getattr(frame, "identity", None)
     log_event(
         "[USER_INPUT] An agent's question to the user could not be opened.",
         level=logging.WARNING,
-        extra={
-            **workflow_log_context(conversation_id=getattr(identity, "conversation_id", None)),
-            "stage": "user_input_request", "validation_code": error.code,
-            "validation_rule": error.rule, "status_code": error.status_code,
-            "tool_call_id_present": bool(agent_tool_call_id.get()),
+        extra=_question_record(
+            "user_input_request", validation_code=error.code, validation_rule=error.rule,
+            status_code=error.status_code, tool_call_id_present=bool(agent_tool_call_id.get()),
             **exception_log_fields(cause if cause is not None else error),
-        },
+        ),
     )
 
 
@@ -58,7 +82,15 @@ class UserInputPlugin:
     )
     def ask(self, specification: str) -> str:
         try:
-            return request_user_input(specification, agent_tool_call_id.get())
+            answer = request_user_input(specification, agent_tool_call_id.get())
+        except UserInputRequired as waiting:
+            # The run stops here until the person answers. ``request_saved`` is false when a
+            # resumed run reaches a question it had already saved and that is still unanswered.
+            log_event(
+                "[USER_INPUT] An agent's question to the user was opened.",
+                extra=_question_record("user_input_request", request_saved=bool(waiting.created)),
+            )
+            raise
         except UserInputError as error:
             _log_refusal(error)
             raise
@@ -66,3 +98,8 @@ class UserInputPlugin:
             failure = UserInputError("input_unavailable", 503, rule="request_could_not_be_saved_or_normalized")
             _log_refusal(failure, cause=error)
             raise failure from error
+        log_event(
+            "[USER_INPUT] An agent received the answer to its question.",
+            extra=_question_record("user_input_request"),
+        )
+        return answer

@@ -206,12 +206,20 @@ def test_the_code_fields_added_in_0_261_495_reach_telemetry(harness):
         "call_finding_count": 1, "corrected_attempt_count": 2, "distinct_refusal_count": 1,
         "refusal_repeated": True, "render_attempted": False, "output_retryable": False,
         "requirement_index": 0, "answer_quote_chars": 12, "candidate_chars": 900,
+        # How a run stood when its agent was given, or called, the question function.
+        "agent_execution_present": True, "continuation_present": True, "continuation_mode": "orchestration",
+        "continuation_resumed": False, "continuation_allows_questions": True,
+        "request_allows_questions": False, "agent_depth": 1, "tool_call_id_present": True,
+        "function_already_present": True, "instructions_already_present": False, "request_saved": True,
     }
     properties = telemetry._build_logger_extra("Record.", fields)
     for key, value in fields.items():
         assert properties[f"sc_{key}"] == value, key
     # The same keys still drop anything that is not a closed code.
-    for key in ("size_estimator_source", "native_schema_keyword", "native_value_kind", "output_state"):
+    for key in (
+        "size_estimator_source", "native_schema_keyword", "native_value_kind", "output_state",
+        "continuation_mode",
+    ):
         assert f"sc_{key}" not in telemetry._build_logger_extra("Record.", {key: "PRIVATE text"})
 
 
