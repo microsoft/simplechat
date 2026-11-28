@@ -27,8 +27,6 @@ from unittest.mock import Mock, patch
 from flask import Blueprint, Flask, jsonify, request, session
 import werkzeug
 
-from test_support.azure_stubs import azure_modules
-
 
 APP_ROOT = Path(__file__).resolve().parents[2] / "application" / "single_app"
 
@@ -140,6 +138,9 @@ class DelegationServices:
                 self.groups, self.settings_module, self.activity, self.appinsights, self.cache,
             )
         }
+        # Loaded here so files that only use this module's other helpers do not
+        # import the Azure SDK.
+        azure_modules = importlib.import_module("test_support.azure_stubs").azure_modules
         self.modules.update(azure_modules(
             match_conditions=MatchConditions,
             cosmos_errors={
