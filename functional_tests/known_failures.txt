@@ -535,8 +535,6 @@ test_gpt6_sol_catalog_record.py::TestGpt6SolCatalogRecord::test_catalog_validate
 test_gpt6_sol_catalog_record.py::TestGpt6SolCatalogRecord::test_luna_and_the_bare_family_stay_unknown  # assertion: AssertionError: 'supported' != 'unknown'
 test_group_activity_timeline_button_binding.py::test_element_existence_checks     # script-style check returned False
 test_group_activity_timeline_button_binding.py::test_error_handling_improved      # script-style check returned False
-test_group_agent_assertion_execution.py::test_real_api_request_contracts_survive_optimization[normal]  # assertion: AssertionError: Traceback (most recent call last):
-test_group_agent_assertion_execution.py::test_real_api_request_contracts_survive_optimization[optimized]  # assertion: AssertionError: Traceback (most recent call last):
 test_group_agent_chat_catalogue_pin.py::test_chat_hint_matches_the_real_catalogue[False-False-False-False]  # out of date: ImportError: cannot import name 'ensure_governance_access' from 'functions_governance' (unknown locati
 test_group_agent_chat_catalogue_pin.py::test_chat_hint_matches_the_real_catalogue[False-False-False-True]  # out of date: ImportError: cannot import name 'ensure_governance_access' from 'functions_governance' (unknown locati
 test_group_agent_chat_catalogue_pin.py::test_chat_hint_matches_the_real_catalogue[False-False-True-False]  # out of date: ImportError: cannot import name 'ensure_governance_access' from 'functions_governance' (unknown locati
