@@ -17702,7 +17702,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "Conversation point response is consumed only through Mapping.get for chat-type and workflow-group authorization; no strict dict gate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17744,7 +17744,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "response-unused",
       "contract": "Delete point responses are unused. Run/item query projections are ordinary SDK dictionary rows consumed only with get; workflow point read is normalized by get_group_workflow. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17762,7 +17762,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "Query yields SDK ordinary dictionary rows; each is projected through _strip_cosmos_metadata into a domain dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17783,7 +17783,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "SDK CosmosDict point response passes through metadata projection using Mapping.items, yielding an ordinary dictionary without a strict dict gate. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17804,7 +17804,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "SDK CosmosDict point response is metadata-projected into a plain domain dictionary; missing scoped points return None. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17825,7 +17825,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "SDK point Mapping is checked for public item type using get, then metadata-projected to a dictionary; internal chunk points remain hidden. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17846,7 +17846,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows are plain SDK dictionaries; metadata projection returns ordinary domain dictionaries in the requested group partition. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17867,7 +17867,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "Latest-run query row is an ordinary dictionary and is metadata-projected; no strict point-response assumption. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17888,7 +17888,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "Plain query rows are checked using Mapping.get, internal result chunks are excluded, and public rows become metadata-free dictionaries. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17909,7 +17909,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "Run query rows use metadata projection and list slicing, accepting SDK ordinary dictionary query rows. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17930,7 +17930,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "Upsert CosmosDict response is immediately projected using Mapping.items into a metadata-free domain dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17951,7 +17951,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "757d10d111645c918ca0946ef4289b246c3b0d393e0398f3a34c8c583a8982b6"
+        "module_sha256": "b93377ed9b31b53b1778e852d8c91c60ce431ef3f87b40d4303016161af6d55d"
       },
       "classification": "sdk-compatible",
       "contract": "Upsert CosmosDict response is immediately projected using Mapping.items into a metadata-free public item dictionary. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
