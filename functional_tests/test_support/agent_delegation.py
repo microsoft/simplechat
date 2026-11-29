@@ -132,21 +132,22 @@ class DelegationServices:
                 container.query_items.side_effect = self.query(kind, scope)
                 self.containers[kind, scope] = container
                 setattr(config, f"cosmos_{scope}_{kind}_container", container)
-        azure = module_stub("azure")
-        core = module_stub("azure.core", MatchConditions=MatchConditions)
-        cosmos = module_stub("azure.cosmos")
-        exceptions = module_stub(
-            "azure.cosmos.exceptions",
-            CosmosHttpResponseError=CosmosHttpResponseError,
-            CosmosResourceNotFoundError=CosmosResourceNotFoundError,
-        )
-        azure.core, azure.cosmos, cosmos.exceptions = core, cosmos, exceptions
         self.modules = {
             module.__name__: module for module in (
-                config, azure, core, cosmos, exceptions, self.governance,
+                config, self.governance,
                 self.groups, self.settings_module, self.activity, self.appinsights, self.cache,
             )
         }
+        # Loaded here so files that only use this module's other helpers do not
+        # import the Azure SDK.
+        azure_modules = importlib.import_module("test_support.azure_stubs").azure_modules
+        self.modules.update(azure_modules(
+            match_conditions=MatchConditions,
+            cosmos_errors={
+                "CosmosHttpResponseError": CosmosHttpResponseError,
+                "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
+            },
+        ))
 
     def reader(self, kind, scope):
         def read_item(*, item, partition_key):

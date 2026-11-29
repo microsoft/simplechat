@@ -1,10 +1,11 @@
 # test_group_agent_apis.py
 """
 Functional tests for the immutable-target group agent APIs.
-Version: 0.261.422
+Version: 0.261.496
 Implemented in: 0.261.138
 Backend harness extracted to test_support/group_agent_harness.py: 0.261.161
 Assertion-safe API requests implemented in: 0.261.422
+Credential re-entry status in the single-agent envelope: 0.261.496
 
 The real policy, access, projection and route modules run against the real
 personal-editor authoring engine (``functions_workspace_authoring``), executed
@@ -86,7 +87,9 @@ def test_list_envelope_and_single_resource_shape(environment):
     assert item["id"] == "a1" and item["group_id"] == "group-a" and item["is_group"] is True
     assert "_rid" not in item and "_etag" not in item
     single = environment.client.get(f"{LIST_PATH}/a1").get_json()
-    assert set(single) == {"record", "revision", "secret_paths", "read_only"}
+    # Agents also carry the credentials that must be re-entered before use.
+    assert set(single) == {"record", "revision", "secret_paths", "read_only", "credential_reentry_required"}
+    assert isinstance(single["credential_reentry_required"], list)
     assert single["record"]["id"] == "a1"
     assert single["revision"]
 

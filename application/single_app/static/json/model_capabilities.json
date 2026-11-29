@@ -1,7 +1,12 @@
 {
   "$schema": "https://simplechat.local/schemas/model-capabilities.schema.json",
   "schemaVersion": 4,
-  "lastUpdated": "2026-11-05",
+  "editorRoutingProfiles": {
+    "default": {"api_type": "openai", "url_mode": "auto"},
+    "anthropic": {"api_type": "anthropic", "url_mode": "auto"},
+    "google": {"api_type": "gemini", "url_mode": "auto"}
+  },
+  "lastUpdated": "2026-11-28",
   "description": "SimpleChat model capability, reasoning-policy, embedding-policy, and token-capacity catalog. Published chat/generation limits retain independently verified evidence and hosting profiles. Embedding input, dimension, and batch policies are separate operation contracts and never supply a chat-token budget.",
   "capabilityFields": {
     "processesText": "Accepts text input.",
@@ -22,6 +27,7 @@
     "generatesEmbeddings": "Produces embedding vectors. Runtime eligibility additionally requires validated embeddingPolicy metadata and a supported OpenAI-compatible operation; this is not chat or image generation."
   },
   "coverageNotes": [
+    "A 2026-11-28 audit declares the tokenizer of OpenAI text models that OpenAI's tiktoken model table resolves, by exact name or by name prefix. A model without a declared tokenizer is counted by an upper bound, never by another model's encoding. No capacity was changed by that audit.",
     "Schema version 4 adds sourced task-selection profiles reviewed on 2026-09-21. Other models expose capability-derived suitability rather than invented quality scores. This does not re-date or replace the independent token-capacity, image, embedding, or reasoning audits.",
     "The original audited OpenAI token-capacity subset starts at GPT-5.0. A separate 2026-10-20 audit adds the nine existing GPT-4o, GPT-4.1 and o-series text records without changing that original inventory.",
     "Claude coverage includes current, legacy, deprecated, and recently retired Claude models that fall within the requested two-year window.",
@@ -1387,6 +1393,27 @@
       "verifiedAt": "2026-10-01"
     },
     {
+      "id": "azure-spec-gpt-6-1",
+      "provider": "azure",
+      "title": "Azure OpenAI exact model/version specifications: GPT-6.1",
+      "url": "https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure#gpt-61",
+      "verifiedAt": "2026-11-17"
+    },
+    {
+      "id": "openai-spec-gpt-6-luna",
+      "provider": "openai",
+      "title": "OpenAI GPT-6 Luna reasoning and Chat Completions tool-calling contract",
+      "url": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+      "verifiedAt": "2026-11-18"
+    },
+    {
+      "id": "openai-spec-gpt-6-1-terra",
+      "provider": "openai",
+      "title": "OpenAI GPT-6.1 Terra reasoning and Responses-only tool-calling contract",
+      "url": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "verifiedAt": "2026-11-18"
+    },
+    {
       "id": "gpt-6-astra-deployed-contract",
       "provider": "microsoft",
       "title": "Observed GPT-6 Astra (2026-09-03) Azure Chat Completions rejections on 2026-10-01: none rejected with low, medium, high and xhigh listed as supported; function tools rejected with the default and low efforts",
@@ -1511,6 +1538,17 @@
       "title": "Azure Chat Completions combined prompt and completion context",
       "url": "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/chatgpt#manage-conversations",
       "verifiedAt": "2026-10-20"
+    },
+    {
+      "id": "openai-tiktoken-model-table",
+      "provider": "openai",
+      "title": "OpenAI tiktoken model-to-encoding table (tiktoken/model.py, v0.14.0)",
+      "url": "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py",
+      "verifiedAt": "2026-11-28",
+      "notes": [
+        "Read as published for v0.14.0, whose changelog entry is: Support looking up more GPT-5 series models.",
+        "The table maps exact model names and name prefixes to encodings. It does not list each model or snapshot."
+      ]
     }
   ],
   "models": [
@@ -1553,7 +1591,8 @@
         "azure-spec-gpt-56",
         "azure-reasoning",
         "azure-openai-responses",
-        "azure-openai-v1"
+        "azure-openai-v1",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1050000,
       "inputTokenLimit": 922000,
@@ -1563,6 +1602,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -1595,6 +1635,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.6-sol is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -1730,7 +1778,8 @@
         "azure-reasoning",
         "openai-gpt5-6-terra",
         "azure-openai-responses",
-        "azure-openai-v1"
+        "azure-openai-v1",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1050000,
       "inputTokenLimit": 922000,
@@ -1738,6 +1787,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -1770,6 +1820,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.6-terra is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -1905,7 +1963,8 @@
         "azure-reasoning",
         "openai-gpt5-6-luna",
         "azure-openai-responses",
-        "azure-openai-v1"
+        "azure-openai-v1",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1050000,
       "inputTokenLimit": 922000,
@@ -1913,6 +1972,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -1945,6 +2005,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.6-luna is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -2080,7 +2148,8 @@
         "azure-spec-gpt-55",
         "azure-reasoning",
         "openai-gpt5-5",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1050000,
       "inputTokenLimit": null,
@@ -2090,6 +2159,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -2122,6 +2192,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.5 is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -2436,7 +2514,8 @@
         "azure-spec-gpt-54",
         "azure-reasoning",
         "openai-gpt5-4",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1050000,
       "inputTokenLimit": null,
@@ -2446,6 +2525,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -2478,6 +2558,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.4 is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -2587,7 +2675,8 @@
         "azure-spec-gpt-54",
         "azure-reasoning",
         "openai-gpt5-4-pro",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1050000,
       "inputTokenLimit": null,
@@ -2595,6 +2684,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -2627,6 +2717,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.4-pro is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -2725,7 +2823,8 @@
         "azure-spec-gpt-54",
         "azure-reasoning",
         "openai-gpt5-4-mini",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": 272000,
@@ -2733,6 +2832,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -2765,6 +2865,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.4-mini is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -2865,7 +2973,8 @@
         "azure-spec-gpt-54",
         "azure-reasoning",
         "openai-gpt5-4-nano",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": 272000,
@@ -2873,6 +2982,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -2905,6 +3015,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.4-nano is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -3013,7 +3131,8 @@
         "openai-reasoning",
         "azure-spec-gpt-53",
         "azure-reasoning",
-        "openai-gpt5-3-codex"
+        "openai-gpt5-3-codex",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": 272000,
@@ -3021,6 +3140,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -3053,6 +3173,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.3-codex is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -3146,7 +3274,8 @@
       "sourceIds": [
         "azure-openai-gpt5",
         "azure-spec-gpt-53",
-        "azure-reasoning"
+        "azure-reasoning",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": null,
       "inputTokenLimit": null,
@@ -3154,6 +3283,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "unknown",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "hosting-dependent",
@@ -3186,6 +3316,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "No native OpenAI accounting is asserted for an Azure-only literal ID. The Azure profile records its verified generation semantics."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.3-chat is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -3280,7 +3418,8 @@
         "openai-reasoning",
         "azure-spec-gpt-52",
         "azure-reasoning",
-        "openai-gpt5-2-codex"
+        "openai-gpt5-2-codex",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": 272000,
@@ -3288,6 +3427,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -3320,6 +3460,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.2-codex is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -3416,7 +3564,8 @@
         "azure-spec-gpt-52",
         "azure-reasoning",
         "openai-gpt5-2",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": null,
@@ -3424,6 +3573,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -3456,6 +3606,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.2 is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -3553,7 +3711,8 @@
       "sourceIds": [
         "azure-openai-gpt5",
         "azure-spec-gpt-52",
-        "azure-reasoning"
+        "azure-reasoning",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": null,
       "inputTokenLimit": null,
@@ -3561,6 +3720,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "unknown",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "hosting-dependent",
@@ -3593,6 +3753,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "No native OpenAI accounting is asserted for an Azure-only literal ID. The Azure profile records its verified generation semantics."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.2-chat is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -3679,7 +3847,8 @@
         "openai-reasoning",
         "azure-spec-gpt-51",
         "azure-reasoning",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": null,
@@ -3687,6 +3856,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -3719,6 +3889,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.1 is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -3815,7 +3993,8 @@
       "sourceIds": [
         "azure-openai-gpt5",
         "azure-spec-gpt-51",
-        "azure-reasoning"
+        "azure-reasoning",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": null,
       "inputTokenLimit": null,
@@ -3823,6 +4002,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "unknown",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "hosting-dependent",
@@ -3855,6 +4035,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "No native OpenAI accounting is asserted for an Azure-only literal ID. The Azure profile records its verified generation semantics."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.1-chat is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -3949,7 +4137,8 @@
         "openai-reasoning",
         "azure-spec-gpt-51",
         "azure-reasoning",
-        "openai-gpt5-1-codex"
+        "openai-gpt5-1-codex",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": null,
@@ -3957,6 +4146,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -3989,6 +4179,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.1-codex is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -4093,7 +4291,8 @@
         "openai-reasoning",
         "azure-spec-gpt-51",
         "azure-reasoning",
-        "openai-gpt5-1-codex-mini"
+        "openai-gpt5-1-codex-mini",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": null,
@@ -4101,6 +4300,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -4133,6 +4333,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.1-codex-mini is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -4237,7 +4445,8 @@
         "openai-reasoning",
         "azure-spec-gpt-51",
         "azure-reasoning",
-        "openai-gpt5-1-codex-max"
+        "openai-gpt5-1-codex-max",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": null,
@@ -4245,6 +4454,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -4277,6 +4487,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5.1-codex-max is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -4382,7 +4600,8 @@
         "openai-reasoning",
         "azure-spec-gpt-5",
         "azure-reasoning",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": 272000,
@@ -4390,6 +4609,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -4422,6 +4642,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 lists gpt-5 for o200k_base in its table of model names (MODEL_TO_ENCODING). The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -4532,7 +4760,8 @@
         "azure-spec-gpt-5",
         "azure-reasoning",
         "openai-gpt5-pro",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": null,
@@ -4540,6 +4769,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -4572,6 +4802,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5-pro is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -4673,7 +4911,8 @@
         "openai-reasoning",
         "azure-spec-gpt-5",
         "azure-reasoning",
-        "openai-gpt5-codex"
+        "openai-gpt5-codex",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": 272000,
@@ -4681,6 +4920,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -4713,6 +4953,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5-codex is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -4816,7 +5064,8 @@
         "openai-reasoning",
         "azure-spec-gpt-5",
         "azure-reasoning",
-        "openai-gpt5-mini"
+        "openai-gpt5-mini",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": 272000,
@@ -4824,6 +5073,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -4856,6 +5106,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5-mini is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -4962,7 +5220,8 @@
         "azure-spec-gpt-5",
         "azure-reasoning",
         "openai-gpt5-nano",
-        "azure-openai-responses"
+        "azure-openai-responses",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 400000,
       "inputTokenLimit": 272000,
@@ -4970,6 +5229,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -5002,6 +5262,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "Native OpenAI generation ceilings include reasoning tokens as well as visible output. Do not reserve reasoning twice or treat visible response length as total generation."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5-nano is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -5099,7 +5367,8 @@
       "sourceIds": [
         "azure-openai-gpt5",
         "azure-spec-gpt-5",
-        "azure-reasoning"
+        "azure-reasoning",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": null,
       "inputTokenLimit": null,
@@ -5107,6 +5376,7 @@
       "verifiedAliases": [],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "unknown",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "hosting-dependent",
@@ -5139,6 +5409,14 @@
           ],
           "verifiedAt": "2026-09-19",
           "note": "No native OpenAI accounting is asserted for an Azure-only literal ID. The Azure profile records its verified generation semantics."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-5 to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-5-chat is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -10386,7 +10664,8 @@
         "azure-token-gpt-4-and-gpt-4-turbo-models",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 128000,
       "inputTokenLimit": null,
@@ -10398,6 +10677,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -10431,6 +10711,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 lists gpt-4o for o200k_base in its table of model names (MODEL_TO_ENCODING). The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -10594,7 +10882,8 @@
         "azure-token-gpt-4-and-gpt-4-turbo-models",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 128000,
       "inputTokenLimit": null,
@@ -10604,6 +10893,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -10636,6 +10926,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-4o- to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-4o-mini is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -10764,7 +11062,8 @@
         "azure-token-gpt-41-series",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1047576,
       "inputTokenLimit": null,
@@ -10774,6 +11073,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -10806,6 +11106,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 lists gpt-4.1 for o200k_base in its table of model names (MODEL_TO_ENCODING). The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -10925,7 +11233,8 @@
         "azure-token-gpt-41-series",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1047576,
       "inputTokenLimit": null,
@@ -10935,6 +11244,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -10967,6 +11277,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-4.1- to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-4.1-mini is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -11091,7 +11409,8 @@
         "azure-token-gpt-41-series",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 1047576,
       "inputTokenLimit": null,
@@ -11101,6 +11420,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -11133,6 +11453,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with gpt-4.1- to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how gpt-4.1-nano is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -11254,7 +11582,8 @@
         "azure-token-o-series-models",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "reasoningPolicy": {
         "status": "supported",
@@ -11276,6 +11605,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -11308,6 +11638,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 lists o1 for o200k_base in its table of model names (MODEL_TO_ENCODING). The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -11442,7 +11780,8 @@
         "azure-token-o-series-models",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "contextWindow": 200000,
       "inputTokenLimit": null,
@@ -11452,6 +11791,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -11484,6 +11824,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 lists o3 for o200k_base in its table of model names (MODEL_TO_ENCODING). The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -11603,7 +11951,8 @@
         "azure-token-o-series-models",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "reasoningPolicy": {
         "status": "supported",
@@ -11625,6 +11974,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -11657,6 +12007,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 resolves every model name beginning with o3- to o200k_base (MODEL_PREFIX_TO_ENCODING), which is how o3-mini is counted. The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -11776,7 +12134,8 @@
         "azure-token-o-series-models",
         "openai-token-accounting",
         "azure-token-accounting",
-        "azure-token-chat-context"
+        "azure-token-chat-context",
+        "openai-tiktoken-model-table"
       ],
       "reasoningPolicy": {
         "status": "supported",
@@ -11798,6 +12157,7 @@
       ],
       "tokenLimitsApplicability": "text",
       "outputTokenAccounting": "total_generation",
+      "tokenizer": "o200k_base",
       "tokenLimitEvidence": {
         "contextWindow": {
           "status": "verified",
@@ -11830,6 +12190,14 @@
           ],
           "verifiedAt": "2026-10-20",
           "note": "Chat Completions max_completion_tokens and Responses max_output_tokens cap all generated tokens, including reasoning and non-visible formatting; visible text alone is not the allowance."
+        },
+        "tokenizer": {
+          "status": "verified",
+          "sourceIds": [
+            "openai-tiktoken-model-table"
+          ],
+          "verifiedAt": "2026-11-28",
+          "note": "OpenAI's tiktoken v0.14.0 lists o4-mini for o200k_base in its table of model names (MODEL_TO_ENCODING). The encoding counts text; it is not a capacity."
         }
       },
       "tokenLimitProfiles": [
@@ -12783,6 +13151,229 @@
         "default_effort": "low",
         "sourceIds": [
           "openai-spec-gpt-6-sol"
+        ]
+      }
+    },
+    {
+      "id": "gpt-6-luna",
+      "provider": "openai",
+      "displayName": "GPT-6 Luna",
+      "aliases": [],
+      "family": "gpt-6",
+      "lifecycle": "current",
+      "releaseDate": "2026-09-22",
+      "foundryChatApi": "openai",
+      "capabilities": {
+        "processesText": true,
+        "generatesText": true,
+        "processesImages": true,
+        "generatesImages": false,
+        "processesAudio": false,
+        "generatesAudio": false,
+        "processesVideo": false,
+        "generatesVideo": false,
+        "processesBinaryFiles": true,
+        "optimizedForCoding": true,
+        "toolCalling": true,
+        "structuredOutput": true,
+        "supportsStreaming": true,
+        "reasoning": true,
+        "imageGenerationTool": true
+      },
+      "imageProfiles": {
+        "openai": "openai-responses"
+      },
+      "notes": [
+        "Azure documents GPT-6 Luna with Chat Completions, Responses, structured outputs, text and image input, text output, function and tool calling, streaming, reasoning and computer use.",
+        "The verified Azure capacity applies to the 2026-09-22 model version currently deployed for staging."
+      ],
+      "sourceIds": [
+        "azure-spec-gpt-6",
+        "azure-reasoning"
+      ],
+      "contextWindow": 1050000,
+      "inputTokenLimit": 922000,
+      "outputTokenLimit": 128000,
+      "verifiedAliases": [],
+      "tokenLimitsApplicability": "text",
+      "outputTokenAccounting": "total_generation",
+      "tokenLimitEvidence": {
+        "contextWindow": {
+          "status": "verified",
+          "sourceIds": [
+            "azure-spec-gpt-6"
+          ],
+          "verifiedAt": "2026-11-17",
+          "note": "Azure documents 1,050,000 shared-context tokens for gpt-6-luna (2026-09-22)."
+        },
+        "inputTokenLimit": {
+          "status": "verified",
+          "sourceIds": [
+            "azure-spec-gpt-6"
+          ],
+          "verifiedAt": "2026-11-17",
+          "note": "Azure documents a 922,000-token maximum input for gpt-6-luna (2026-09-22)."
+        },
+        "outputTokenLimit": {
+          "status": "verified",
+          "sourceIds": [
+            "azure-spec-gpt-6"
+          ],
+          "verifiedAt": "2026-11-17",
+          "note": "Azure documents 128,000 maximum output tokens for gpt-6-luna (2026-09-22)."
+        },
+        "outputTokenAccounting": {
+          "status": "verified",
+          "sourceIds": [
+            "azure-reasoning"
+          ],
+          "verifiedAt": "2026-11-17",
+          "note": "Input, generated visible output and reasoning share the documented model context. Generation accounting includes reasoning once."
+        }
+      },
+      "tokenLimitProfiles": [
+        {
+          "id": "openai-chat-completions-tools",
+          "provider": "openai",
+          "protocol": "chat_completions",
+          "toolReasoningEfforts": [
+            "none"
+          ],
+          "tokenLimitEvidence": {
+            "toolReasoningEfforts": {
+              "status": "verified",
+              "sourceIds": [
+                "openai-spec-gpt-6-luna"
+              ],
+              "verifiedAt": "2026-11-18",
+              "note": "OpenAI documents Chat Completions function calling for GPT-6 Luna only with reasoning_effort none. The application applies none only when tools are present and no explicit effort was supplied."
+            }
+          }
+        },
+        {
+          "id": "azure-chat-completions-tools",
+          "provider": "azure",
+          "protocol": "chat_completions",
+          "toolReasoningEfforts": [
+            "none"
+          ],
+          "tokenLimitEvidence": {
+            "toolReasoningEfforts": {
+              "status": "verified",
+              "sourceIds": [
+                "openai-spec-gpt-6-luna"
+              ],
+              "verifiedAt": "2026-11-18",
+              "note": "Azure-hosted GPT-6 Luna uses the same reviewed Chat Completions tool and reasoning contract when addressed through the compatible APIM route."
+            }
+          }
+        }
+      ],
+      "reasoningPolicy": {
+        "status": "supported",
+        "efforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "default_effort": "medium",
+        "sourceIds": [
+          "openai-spec-gpt-6-luna"
+        ]
+      }
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "provider": "openai",
+      "displayName": "GPT-6.1 Terra",
+      "aliases": [],
+      "family": "gpt-6.1",
+      "lifecycle": "current",
+      "releaseDate": "2026-10-26",
+      "foundryChatApi": "openai",
+      "capabilities": {
+        "processesText": true,
+        "generatesText": true,
+        "processesImages": true,
+        "generatesImages": false,
+        "processesAudio": false,
+        "generatesAudio": false,
+        "processesVideo": false,
+        "generatesVideo": false,
+        "processesBinaryFiles": true,
+        "optimizedForCoding": true,
+        "toolCalling": true,
+        "structuredOutput": true,
+        "supportsStreaming": true,
+        "reasoning": true,
+        "imageGenerationTool": true
+      },
+      "imageProfiles": {
+        "openai": "openai-responses"
+      },
+      "notes": [
+        "Azure documents GPT-6.1 Terra with Chat Completions, Responses, structured outputs, text and image processing, function and tool calling, reasoning and computer use.",
+        "The verified Azure capacity applies to the 2026-10-26 model version currently deployed for staging."
+      ],
+      "sourceIds": [
+        "azure-spec-gpt-6-1",
+        "azure-reasoning",
+        "openai-spec-gpt-6-1-terra"
+      ],
+      "contextWindow": 1050000,
+      "inputTokenLimit": 922000,
+      "outputTokenLimit": 128000,
+      "verifiedAliases": [],
+      "tokenLimitsApplicability": "text",
+      "outputTokenAccounting": "total_generation",
+      "tokenLimitEvidence": {
+        "contextWindow": {
+          "status": "verified",
+          "sourceIds": [
+            "azure-spec-gpt-6-1"
+          ],
+          "verifiedAt": "2026-11-17",
+          "note": "Azure documents 1,050,000 shared-context tokens for gpt-6.1-terra (2026-10-26)."
+        },
+        "inputTokenLimit": {
+          "status": "verified",
+          "sourceIds": [
+            "azure-spec-gpt-6-1"
+          ],
+          "verifiedAt": "2026-11-17",
+          "note": "Azure documents a 922,000-token maximum input for gpt-6.1-terra (2026-10-26)."
+        },
+        "outputTokenLimit": {
+          "status": "verified",
+          "sourceIds": [
+            "azure-spec-gpt-6-1"
+          ],
+          "verifiedAt": "2026-11-17",
+          "note": "Azure documents 128,000 maximum output tokens for gpt-6.1-terra (2026-10-26)."
+        },
+        "outputTokenAccounting": {
+          "status": "verified",
+          "sourceIds": [
+            "azure-reasoning"
+          ],
+          "verifiedAt": "2026-11-17",
+          "note": "Input, generated visible output and reasoning share the documented model context. Generation accounting includes reasoning once."
+        }
+      },
+      "reasoningPolicy": {
+        "status": "supported",
+        "efforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "default_effort": "medium",
+        "sourceIds": [
+          "openai-spec-gpt-6-1-terra"
         ]
       }
     },

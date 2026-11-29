@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.483)**
+### **(v0.261.497)**
 
 #### Bug Fixes
 
@@ -19,6 +19,235 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **PyJWT Padded-Token Compatibility**
     *   Updated PyJWT from `2.15.0` to `2.15.1` to accept valid trailing Base64URL padding in JWS segments while continuing to reject non-Base64URL characters.
     *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, [PyJWT changelog](https://pyjwt.readthedocs.io/en/2.15.1/changelog.html))
+
+### **(v0.261.496)**
+
+#### Bug Fixes
+
+*   **531 Listed Workspace and Agent API Tests Pass Again**
+    *   The group, public and personal workspace API harnesses each kept their own stubs for the Azure SDK, Key Vault and Yamcs modules. When the application started importing names those stubs lacked (`AzureError`, `ContentSettings`, `CosmosAccessConditionFailedError`, `keyvault_agent_save_helper`, `normalize_yamcs_auth_method`), every test file using those harnesses failed.
+    *   The Azure stubs are now built in one place, `test_support/azure_stubs.py`, which serves the installed SDK's `azure.core.exceptions`, `azure.core.credentials` and `azure.storage.blob` modules. Names the application adds there later already exist. The harnesses run the real Key Vault agent save helper and the real Yamcs helpers.
+    *   21 workspace API and fixture parity files (810 tests) and two group agent assertion tests pass, and 531 entries are off `functional_tests/known_failures.txt`. It now has 1,920 entries.
+    *   (Ref: `test_support/azure_stubs.py`, `test_support/agent_delegation.py`, the group, public and personal identity, agent, action and file source harnesses, `test_group_agent_apis.py`, `test_group_agent_fixture_parity.py`)
+
+#### New Features
+
+*   **Development Pull Requests Run Only the Tests a Change Can Affect; Staging Runs Them All**
+    *   Pull requests into Development now run the Python functional test files that `scripts/select_tests.py` selects, plus every JavaScript test. Pull requests into Staging and main, and manual runs, still run every test, so nothing reaches Staging without the full suite.
+    *   A test is selected when it changed or uses a changed test support module. It is also selected when it refers to an affected application module and uses one of that module's changed names or routes. Changed names are followed through the imports, so a version bump selects the tests that read `VERSION`, not every test that stubs `config`. A change to the test infrastructure runs everything.
+    *   Over the last 24 pull requests into Development, most would have run 255–360 of the 2,000 files, about 10 minutes instead of 27.
+    *   The number of Python jobs now follows the selection (about 100 files each, at most eight). A new `functional tests` check passes only when every job passed, for use in branch protection.
+    *   `scripts/run_tests.py functional --files-from FILE` runs only the listed test files. `scripts/prune_known_failures.py` removes known-failures entries for tests that now pass.
+    *   `docs/contributing/testing.md` has a new test plan: what runs on pull requests into Development, Staging and main, how tests are selected, and what the suites cover.
+    *   (Ref: `select_tests.py`, `run_tests.py`, `prune_known_failures.py`, `functional-test-suite.yml`, `test_functional_suite_ci_runner.py`, `FUNCTIONAL_TEST_SELECTION.md`, `docs/contributing/testing.md`)
+
+### **(v0.261.495)**
+
+#### Bug Fixes
+
+*   **Orchestrated Chats No Longer End With an Error After the Answer Is Saved**
+    *   When the answer model carried a scope (a scope type and scope ID), a chat run by the orchestration harness saved its answer and was recorded as completed, then sent the page that started it an error and a final event saying the run had failed and its message was not saved. In the test run where this was found, that was every harness chat.
+    *   The final event now accepts and carries both fields. A test ties every model field a run can hand the event to the event's arguments, so a field added later fails a test instead of every run.
+    *   (Ref: `functions_orchestration_events.py`, `test_orchestration_harness_execution.py`, [Run-Ending Event and 0.261.490 Run Findings Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/RUN_ENDING_EVENT_AND_RUN_490_FINDINGS_FIX.md))
+
+*   **Calculation Programs That Fail Their Schema Are Told Where**
+    *   When a model's calculation program for a table question did not match the program schema, the model was told only that the schema check had failed, and it often sent the same program back until the step ended. It is now told which step and which part of it is wrong and what the schema allows there, for up to eight problems. Property names the model invented are counted, not repeated.
+    *   (Ref: `functions_tabular_relational.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_calculations.py`, `test_orchestration_relational_results.py`)
+
+*   **An Action Step Whose Model Calls No Function Gets One Correction**
+    *   An action step ended with no results when its model replied without calling any of the functions it was offered. That reply now goes back to the model once, as data, with the names of the functions available. A second reply without a call ends the step as before.
+    *   (Ref: `functions_orchestration_actions.py`, `test_orchestration_document_loader_reliability.py`)
+
+*   **Request Size Is Counted in Tokens for More OpenAI Models**
+    *   Request size was estimated from bytes for models the installed tokenizer library does not recognize, such as `gpt-5.4`, so some large answer steps were refused that would have fit. For example, a 252,054-byte request is 44,031 tokens. The model catalog now declares the tokenizer for 33 OpenAI text models, each with a cited source, and the size check reads the catalog first.
+    *   Models the catalog does not declare, including every non-OpenAI model, are sized as before.
+    *   A signed catalog update that declares a tokenizer needs `minimumAppVersion` 0.261.495. A deployment that has installed a signed catalog update keeps that catalog until a newer one is published.
+    *   (Ref: `model_capabilities.json`, `model_capabilities.schema.json`, `functions_model_capabilities.py`, `functions_workflow_context.py`, `test_model_catalog_token_evidence.py`, `test_workflow_context_budget.py`, `MODEL_CAPABILITY_CATALOG.md`)
+
+*   **A Question an Agent Wrote Incorrectly Goes Back to the Agent**
+    *   When an agent asked the user a question and the question itself was faulty (not valid JSON, a field type the question card cannot draw, or a choice list that contradicts its field), the agent's answer ended with "This question could not be continued." The agent is now told what is wrong and where, as the result of the function it called, and can ask again correctly. Nothing is shown to the user until a valid question opens.
+    *   An agent is told up to twice in one answer; a third faulty question ends the answer as before. Refusals that are not about how the question was written (the run may not ask, or the saved question changed) still end the answer.
+    *   The finding names a rule and a position, such as the second field or the third choice, and never repeats the question's text.
+    *   (Ref: `user_input_plugin.py`, `functions_user_input.py`, `agent_interaction_contracts.py`, `functions_orchestration_schema.py`, `elicitation_choices.py`, `functions_action_credential_runtime.py`, `test_guided_user_input.py`, `test_guided_user_input_orchestration.py`)
+
+*   **Harness Failures Record Their Cause**
+    *   Five failures that were logged without a cause now record one: a file step that fails before any render attempt, a calculation that aggregates a value it cannot read, a request refused at planning, a completeness check whose quoted answer text is rejected, and an agent's question to the user that could not be opened.
+    *   For the calculation and the completeness check, the model that can correct the problem receives the same details. No prompt or instruction text changed.
+    *   An agent's question to the user is also logged when the question function is offered to the agent, when a question is opened and when it is answered. These records and the refusal carry how the run stood (its mode, whether it was resumed, and whether it was allowed to ask), so a refused question can be traced to the state its run was missing. The cause of the refused questions seen so far is not yet known.
+    *   Logged values are codes, counts and flags only. The new fields are listed in the logging reference.
+    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_tabular_transformations.py`, `functions_orchestration_planner.py`, `functions_task_completeness.py`, `functions_user_input.py`, `functions_action_credential_continuation.py`, `user_input_plugin.py`, `functions_appinsights.py`, `docs/reference/logging-tags.md`)
+
+### **(v0.261.494)**
+
+#### New Features
+
+*   **Every Functional Test Runs on Every Pull Request**
+    *   A new workflow runs all Python functional tests, split across eight jobs, and all JavaScript functional tests on pull requests to Development and main. Before, only about 155 of roughly 2,000 Python test files ran in CI.
+    *   `functional_tests/known_failures.txt` can now only shrink: the workflow fails a pull request that adds an entry, so a change that breaks a test has to fix it.
+    *   `scripts/run_tests.py functional` runs each test file in its own pytest process, several at once, without pytest-xdist. `--shard K/N` runs one slice of the files, `--jobs` sets how many run at once, and a file that hangs is stopped after `--file-timeout` seconds.
+    *   The suite now passes on Linux and macOS as well as Windows. `run_tests.py` downloads tiktoken's encodings before tests that block the network run, tests that import `app.py` keep Flask sessions in a temporary folder, esbuild is started the way each platform installs it, and test file paths no longer use Windows backslashes.
+    *   Fixing out-of-date test stubs and two Windows-only test bugs brought 178 listed tests back to passing, so they are off `functional_tests/known_failures.txt`.
+    *   (Ref: `functional-test-suite.yml`, `run_tests.py`, `check_known_failures_shrink.py`, `test_functional_suite_ci_runner.py`, `test_support/node_tools.py`, `functional_tests/conftest.py`, `FUNCTIONAL_TEST_SUITE_CI.md`, `docs/contributing/testing.md`)
+
+#### Bug Fixes
+
+*   **Generated-File Exports Import Without Azure Again**
+    *   `functions_request_intent` imported Application Insights logging at load time, and generated-file exports now import it, so exports could no longer load without the Azure monitoring package, against the module's tested contract. Logging is now resolved on first use, as in `functions_analysis_deliverables`.
+    *   (Ref: `functions_request_intent.py`, `test_generated_file_office_bridge.py`, `test_generated_file_structured_renderers.py`, `test_orchestration_output_lifecycle.py`)
+
+### **(v0.261.493)**
+
+#### Bug Fixes
+
+*   **Exports No Longer Start When the Prompt Forbids Them**
+    *   A prompt that mentioned a format in order to rule it out, such as "JSON output is not permitted" or "Step 5D will generate the JSON", could still start a background export and replace the answer with a status message. Keywords now only suggest a file export or background run; a short model check confirms the user wants it before anything starts.
+    *   "Do not create files", "do not initiate background processing" and "in chat only" are honored directly, each for its own action. "No files" does not block a background analysis, and neither affects memory or charts.
+    *   If the check fails or is unsure, nothing is started and the reply says what was held back and how to ask for it. Background run submission and file publication also check the decision themselves.
+    *   Adds the backend setting `request_intent_check_mode` (`active` by default, `shadow` to log only, `off`).
+    *   (Ref: `functions_request_intent.py`, `functions_generated_file_exports.py`, `functions_tabular_orchestration.py`, `functions_tabular_generated_exports.py`, `route_backend_chats.py`, `functional_tests/test_request_intent_side_effect_gate.py`, `docs/explanation/fixes/TABULAR_EXPORT_NEGATED_REQUEST_FIX.md`, `docs/explanation/features/REQUEST_INTENT_CHECK.md`)
+
+#### User Interface Enhancements
+
+*   **Background Export Status and Answer in Chat Instead**
+    *   The message shown when a background export or analysis starts now reads as an application status ("The app started a background job to generate the complete JSON for all 826 rows") instead of the assistant agreeing to do it.
+    *   The background export card has an **Answer in chat instead** button that cancels the run and answers the same request in chat. Classic interface only.
+    *   (Ref: `route_backend_chats.py`, `chat-messages.js`, `ui_tests/test_chat_background_generated_export_status.py`)
+
+### **(v0.261.492)**
+
+#### New Features
+
+*   **Upload Hundreds of Files at Once in the V2 Workspace**
+    *   The V2 Documents page sent every selected file in one request, so a selection of more than about ten files could fail as a whole. It now sends the selection from the browser as a queue of small requests (up to 5 files or 50 MB each), one after another, so a selection of 250 files or more goes through.
+    *   The progress bar counts files as each request is answered, and has a **Stop** button that ends the queue after the request in flight. One bad file no longer costs the selection: a file the server refuses, or a request that fails outright, is reported and the queue carries on with the rest.
+    *   The queue stops early only when you stop it, the session ends, or two requests in a row fail. The files that were never sent are kept, and **Send remaining files** continues with them without sending anything twice.
+    *   The browser now asks before the tab is closed or reloaded while an upload is running.
+    *   There is no limit on the number of files in a selection. Each file must still be within the maximum file size, and the page has to stay open until the queue finishes. Files are accepted faster than they are processed, so a very large selection takes time to finish processing after the upload ends.
+    *   Personal, group and public workspaces all use the queue. The server routes are unchanged.
+    *   (Ref: `documentUploadQueue.ts`, `DocumentExplorer.tsx`, `ExplorerCommandBar.tsx`, `test_v2_document_upload_queue_logic.mjs`, `V2_WORKSPACE_UPLOAD_QUEUE.md`)
+
+### **(v0.261.491)**
+
+#### Bug Fixes
+
+*   **Activity Logs Auto-Refresh Is Back in the Control Center**
+    *   The Activity Logs tab's auto-refresh toggle and interval, added earlier, had been lost in a later change to the Control Center. They are restored. Auto-refresh pauses while the tab is hidden or another tab is open, waits for a running request to finish instead of starting a second one, and ignores an emptied interval box while you type.
+    *   A newer request (a filter change, a page change or a manual reload) now replaces one still running, so an older response can no longer overwrite newer results.
+    *   (Ref: `control-center.js`, `control_center.html`, `test_control_center_activity_logs_auto_refresh.py`, `CONTROL_CENTER_ACTIVITY_LOG_AUTO_REFRESH.md`)
+
+*   **Latest Features Settings No Longer Share an Element ID**
+    *   Admin Settings rendered two elements with the ID `support_latest_features_settings` (the support menu hint and the Latest Features pane), so turning the feature off only hid one of them. The hint now has its own ID and both are shown or hidden with Bootstrap's `d-none` class.
+    *   (Ref: `support-menu.html`, `user-facing-latest-features.html`, `admin_settings.js`, `test_admin_latest_features_visibility_toggle.py`, `ADMIN_LATEST_FEATURES_VISIBILITY_FIX.md`)
+
+#### New Features
+
+*   **Test Suites Run Offline, in Forks, and Across Version Bumps**
+    *   The functional tests no longer need the SimpleChat team's Azure resources. With no Cosmos DB account configured, `config.py` imports against an in-memory Cosmos client, and the few tests that need a real deployment skip themselves and say which setting is missing.
+    *   Each test file now runs with its own `sys.modules` stubs, so one file's stubs no longer break the files that run after it, and every file can be run on its own.
+    *   About 95 tests that compared an exact version string, and so failed on every version bump (including a fork's), now check for a minimum version instead.
+    *   `functional_tests/known_failures.txt` lists the tests that are still out of date, each with a reason. They run as expected failures, so a run passes while only listed tests fail and any new failure stands out. A listed test that starts passing fails the run until its line is removed, so the list can only shrink.
+    *   `scripts/run_tests.py` runs the functional, JavaScript and UI suites with the flags each needs, now including the 114 `.mjs` JavaScript tests it used to miss. `scripts/normalize_test_headers.py` checks and updates test file headers. `docs/contributing/testing.md` explains setup, the suites and the known-failures list.
+    *   40 tests for removed features (the old workflow and PII analysis pages, debugging scripts and tests that needed real data) were deleted after review.
+    *   (Ref: `functional_tests/conftest.py`, `test_support/known_failures.py`, `test_support/offline_cosmos.py`, `test_support/module_isolation.py`, `test_support/live_services.py`, `test_support/versioning.py`, `known_failures.txt`, `run_tests.py`, `normalize_test_headers.py`, `test_functional_known_failures_list.py`, `testing.md`, `TEST_SUITE_NORMALIZATION.md`)
+
+### **(v0.261.488)**
+
+#### Bug Fixes
+
+*   **CodeQL Findings in Functional Tests**
+    *   Two group connection API test assertions no longer contain the delete requests they check. The soft-deleted message test's Cosmos double reads `SELECT` clauses in linear time instead of with a pattern that could take seconds on whitespace-heavy input. The V2 inline image proposal test compares URL hosts exactly instead of searching URLs for a host name.
+    *   (Ref: `test_group_endpoint_apis.py`, `test_chat_soft_deleted_message_visibility_fix.py`, `test_v2_inline_image_proposals.py`, `cosmos_response_boundaries.json`, [CodeQL Alert and Contract Check Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CODEQL_ALERT_AND_CONTRACT_CHECK_FIX.md))
+
+### **(v0.261.487)**
+
+#### Bug Fixes
+
+*   **Document Action Helpers Load Without App Settings**
+    *   The document action helpers no longer load configuration while they load. This removes an import cycle with the settings module that could fail when the helpers were imported first.
+    *   (Ref: `functions_document_actions.py`, `test_app_settings_import_boundaries.py`, [CodeQL Alert and Contract Check Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CODEQL_ALERT_AND_CONTRACT_CHECK_FIX.md))
+*   **Custom Anthropic Client Initialization**
+    *   The Custom Anthropic client now runs the standard Anthropic client's initialization, so it has the same attributes and version handling, while keeping its own URL mode and pinned transport.
+    *   (Ref: `model_endpoint_clients.py`)
+*   **Pull Request CodeQL Check Findings**
+    *   Two redundant plugin creation log lines that CodeQL reported as logging sensitive data were removed, and seven test assertions no longer contain the calls they check, so those calls also run under optimized Python.
+    *   (Ref: `semantic_kernel_loader.py`, `test_workspace_authoring_backend.py`, `test_workflow_durable_execution.py`)
+
+### **(v0.261.486)**
+
+#### Bug Fixes
+
+*   **Streamed Chats Continue After a Late Action Check**
+    *   When an agent's action became unavailable after the pre-send check, a streamed chat saved the question before pausing for review, and choosing Continue failed with "This submission was used for another request." The stream now pauses before saving the question, as non-streamed chat does, and Continue sends it once.
+    *   (Ref: `route_backend_chats.py`, `test_action_runtime_recovery.py`, [Streamed Chat Action Recovery Continue Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/STREAM_ACTION_RECOVERY_CONTINUE_FIX.md))
+*   **Read-Aloud No Longer Parses Message Text as HTML**
+    *   Read-aloud speaks the message as it appears on the page, or the reply as plain text when the message isn't shown. Text that looks like markup, such as `<div>` in a code sample, is read instead of dropped.
+    *   (Ref: `chat-tts.js`, `test_classic_js_codeql_xss_redos_fixes.py`)
+*   **Safer Message Loading and Action Field Merging**
+    *   Classic chat encodes the conversation ID when it loads messages, and the action configuration modal ignores `__proto__`, `constructor`, and `prototype` keys when it merges additional-field JSON.
+    *   (Ref: `chat-messages.js`, `plugin_modal_stepper.js`, `test_classic_js_codeql_xss_redos_fixes.py`, [CodeQL Alert and Contract Check Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CODEQL_ALERT_AND_CONTRACT_CHECK_FIX.md))
+
+### **(v0.261.485)**
+
+#### Bug Fixes
+
+*   **CA Bundle Uploads Are Validated in Linear Time**
+    *   A malformed upload made of repeated certificate headers no longer holds a worker for minutes. PEM blocks are scanned once, and the accepted bundle format is unchanged.
+    *   (Ref: `model_endpoint_ca_bundles.py`, `test_model_endpoint_ca_bundles.py`)
+*   **Legacy Foundry Protocol Detection Reads the Host**
+    *   Saved legacy connections are treated as Foundry OpenAI-compatible endpoints only when the host is a `*.services.ai.azure.com` resource, not when a lookalike host, path, or query contains that text.
+    *   (Ref: `functions_model_endpoint_urls.py`, `test_model_endpoint_protocol_inference.py`)
+*   **Classic Message Details Refresh After Saving**
+    *   An expanded metadata panel on a just-sent classic chat message now refreshes when the server confirms the message, as intended.
+    *   (Ref: `chat-streaming.js`, `test_message_metadata_loading_fix.py`)
+*   **Safer Error Responses and Fallback Logs**
+    *   Deleting a personal model connection without governance access returns the same stable message as the other personal connection routes. Cache fallback warnings keep request-derived identifiers on one log line.
+    *   (Ref: `route_backend_models.py`, `app_settings_cache.py`, `test_cosmos_wave1_cache_fallback.py`)
+*   **Pull Request Checks and CodeQL Findings**
+    *   The model catalog workflow lock includes the repository's coordinator agent, the Cosmos contract job has time for its full suite, and the offline test double supports the conditional updates used by stream replay without Redis.
+    *   Branch CodeQL findings were resolved where they reflected real issues, including duplicate dictionary keys, dead code, unused imports, and unexplained exception handling.
+    *   Functional tests whose harnesses predated current runtime seams were updated, including the Custom endpoint, image, MAI, admin endpoint persistence, schema-v2 routing, content screening, image chat route, MCP authorization, inbound MCP shell, and V2 inline image proposal suites.
+    *   (Ref: `refresh-model-catalog.lock.yml`, `cosmos-response-contract-check.yml`, `offline_bootstrap.py`, `cosmos_patch.py`, `app_stubs.py`, [CodeQL Alert and Contract Check Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CODEQL_ALERT_AND_CONTRACT_CHECK_FIX.md))
+*   **Custom Endpoint Credentials Use Only Their Configured Header**
+    *   Custom and Microsoft MAI connections that send an API key in a named header, such as `api-key` or `Ocp-Apim-Subscription-Key`, no longer also send that key as an `Authorization: Bearer` token, which could forward gateway subscription keys to backend services.
+    *   Custom Anthropic connections that use a bearer token send their `Authorization` header again. They previously sent no credential.
+    *   (Ref: `functions_model_endpoint_auth.py`, `test_custom_model_endpoint_auth.py`, `test_custom_model_endpoint_foundation.py`, `test_microsoft_mai_model_connections.py`)
+*   **Custom Image Connections Initialize Again**
+    *   Image generation and the admin image test no longer fail for every Custom provider connection with "The image connection could not be initialized." Paid image requests are still never retried automatically.
+    *   (Ref: `functions_image_generation.py`, `test_ai_connection_image_runtime.py`, `test_image_generation_sdk_http.py`)
+*   **Legacy Group Connection Tests Use One Active Group**
+    *   A legacy group connection test resolves the active group once, so the saved-connection lookup and request validation always target the same group.
+    *   (Ref: `route_backend_models.py`, `test_model_endpoint_secret_reference_hardening.py`)
+*   **Routing Previews and Saves Keep the Runtime Path Order**
+    *   A routing preview for a connection without a stored path order now shows the same request URL the saved connection calls (model path first), instead of assuming connection path first.
+    *   Saving an existing explicit-routing connection without a stored path order in the classic admin page no longer switches it to connection path first. New connections still start with connection path first.
+    *   (Ref: `route_backend_models.py`, `admin_model_endpoints.js`, `test_model_endpoint_scope_gate_enforcement.py`)
+*   **Chat Table Formatting No Longer Stalls on Crafted Responses**
+    *   Unwrapping markdown tables from code blocks no longer backtracks exponentially, so a response with a few dozen pipe-only lines cannot freeze the chat tab. The same blocks are unwrapped as before.
+    *   (Ref: `chat-messages.js`, `test_classic_js_codeql_xss_redos_fixes.py`)
+*   **Classic Pages Render Untrusted Text as Text**
+    *   Read-aloud strips markup with an inert parser, export conversation IDs are escaped in attributes, inline export button labels are plain text, and Control Center toasts never interpret HTML.
+    *   The Control Center and workspace user searches no longer place search terms or directory names into markup or inline script.
+    *   (Ref: `chat-tts.js`, `chat-export.js`, `chat-messages.js`, `control-center.js`, `control_center.html`, `workspace-manager.js`, `test_classic_js_codeql_xss_redos_fixes.py`, `test_stored_xss_admin_rendering_fix.py`)
+
+### **(v0.261.484)**
+
+#### Bug Fixes
+
+*   **V2 Follow-Up File Paging**
+    *   Users can move past a follow-up question while a file is still uploading or processing. Upload transfers are marked as interrupted and retryable when that question is left, while processing checks continue across page changes and remounts.
+    *   Review remains blocked until every answer is complete, failed uploads are resolved, and the current processing state is ready. Stale upload completions cannot revive a question that was removed, superseded, or discarded.
+    *   (Ref: `ElicitationCard.tsx`, `ComposerEditor.tsx`, `test_v2_chat_context_selection.py`)
+
+### **(v0.261.483)**
+
+#### New Features
+
+*   **Workspace Chat Deep Links**
+    *   Users can share a compact `/l/<reference>` address that prepares a new private chat with the current agent or model, one personal, group, or public workspace, and either the whole workspace or an explicit document selection.
+    *   Model links preserve the selected reasoning effort, creators choose 7, 30, 90, or 365 days or **Never expires**, and links never grant access. Creation, launch resolution, and the first send all recheck the clicker's current permissions.
+    *   Creators can revoke their links, while full Control Center administrators can list and revoke links across the deployment in Classic or V2.
+    *   (Ref: `functions_chat_links.py`, `route_chat_links.py`, `ChatLinkDialog.tsx`, [Create workspace chat links](https://microsoft.github.io/simplechat/guides/create-workspace-chat-links/), [Workspace chat deep links](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/WORKSPACE_CHAT_DEEP_LINKS.md))
+
 ### **(v0.261.481)**
 
 #### User Interface Enhancements
@@ -62,6 +291,11 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 #### Bug Fixes
 
+*   **Whole-Workspace Chat Links and Reasoning**
+    *   Workspace chat links can now bind one whole personal, group, or public workspace in addition to explicit document selections.
+    *   Model reasoning effort is stored, shown in link previews, restored in Classic and V2, and checked again on the first send. Agent links continue to use the agent's own configured reasoning.
+    *   (Ref: `functions_chat_links.py`, `chat-links.js`, `Composer.tsx`, [Create workspace chat links](https://microsoft.github.io/simplechat/guides/create-workspace-chat-links/))
+
 *   **Model Catalog Updates Now Ship With Their Publisher Keys**
     *   Admin Settings > Model Catalog no longer warns on every deployment that the publisher verification key is not configured. The production and development publisher public keys are bundled with SimpleChat, so a deployment receives them through an ordinary upgrade; administrators have nothing to install.
     *   When the official catalog is signed with a newer publisher key, or needs a newer application version, **Check for updates** shows **Upgrade SimpleChat to get catalog updates** instead of a generic verification failure. Uploading such a package gives the same explanation, and the installed catalog keeps working meanwhile. Releases without a bundled key can now run the check and are told to upgrade.
@@ -71,6 +305,14 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 ### **(v0.261.473)**
 
+#### New Features
+
+*   **Workspace Chat Deep Links**
+    *   Users can create compact `/l/<reference>` URLs that prepare a new private chat with one current agent or model, one workspace, and explicitly selected documents.
+    *   Creators choose 7, 30, 90, or 365 days, or **Never expires**; 90 days is the default. Links do not grant access and are reauthorized on creation, resolution, and first send.
+    *   Creators can revoke links from the chat dialog, and full Control Center administrators can list and revoke active links across the deployment in Classic or V2.
+    *   (Ref: `functions_chat_links.py`, `route_chat_links.py`, `ChatLinkDialog.tsx`, [Create workspace chat links](https://microsoft.github.io/simplechat/guides/create-workspace-chat-links/), [Workspace chat deep links](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/WORKSPACE_CHAT_DEEP_LINKS.md))
+
 #### Bug Fixes
 
 *   **Support Log Export Finds Its Own Sources**
@@ -79,6 +321,51 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Saved resource IDs keep working as overrides. A previously defaulted Azure Commercial cloud no longer overrides a US Government deployment.
     *   The Bicep, Terraform and Azure CLI deployers now set `APPLICATIONINSIGHTS_RESOURCE_ID` (deployers version 1.0.40).
     *   (Ref: `support_export_discovery.py`, `support_export_contracts.py`, `support_export_service.py`, `functions_support_exports.py`, `SupportExportPanel.tsx`, `support-exports.js`, `test_admin_support_export_source_detection.py`, `SUPPORT_EXPORT_SOURCE_DETECTION_FIX.md`)
+
+### **(v0.261.472)**
+
+#### New Features
+
+*   **Optional Cosmos Replay-Only Indexing**
+    *   In **Scale → Cosmos Maintenance**, admins can reduce replay write cost for new Cosmos-backed chat streams without batching. The setting defaults off and is inactive with Redis enabled.
+    *   Simple Chat verifies the replay-only exclusion before enabling it. If the app can't apply the change, admins can copy the policy or exclusion entry and verify it after saving in Azure.
+    *   Disabling changes only new streams. Both replay formats remain readable.
+    *   (Ref: [Cosmos Maintenance](https://microsoft.github.io/simplechat/admin/scale/#optimize-cosmos-replay-when-redis-is-off), [Replay-only index exclusion](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/COSMOS_REPLAY_INDEX_EXCLUSION.md))
+
+### **(v0.261.471)**
+
+#### Bug Fixes
+
+*   **One Fewer Settings Read Per Chat Turn**
+    *   The background stream reuses the configuration already loaded for the turn instead of fetching it again. Output screening and live source access checks still apply.
+    *   (Ref: `route_backend_chats.py`, `test_chat_content_streaming.py`, [Streaming replay round trips](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/STREAM_REPLAY_ROUND_TRIPS_FIX.md))
+
+### **(v0.261.470)**
+
+#### User Interface Enhancements
+
+*   **Message Actions on Touch and No-Hover Browsers**
+    *   V2 message action bars stay visible when the browser does not support hovering, so actions such as unmasking and **More actions** can be reached without a mouse.
+    *   Hover and keyboard focus still reveal actions in other browsers. Menus open only when selected, and action permissions are unchanged.
+    *   (Ref: `MessageList.tsx`, `test_v2_evidence_status.py`, [Chat controls](https://microsoft.github.io/simplechat/reference/chat-controls/))
+
+### **(v0.261.465)**
+
+#### User Interface Enhancements
+
+*   **Inspectable Model Personas in Chat Pickers**
+    *   Chat model pickers show a compact person icon beside models with active personas.
+    *   Hover/focus provides a short status preview, while click/tap opens the safely rendered persona without changing the selected model. Hidden persona text remains unavailable to ordinary users.
+    *   (Ref: `Dropdown.tsx`, `chat-model-selector.js`, microsoft/simplechat#1929)
+
+### **(v0.261.464)**
+
+#### User Interface Enhancements
+
+*   **Compact Model Persona Editors**
+    *   AI Connections model rows now show only the persona enable control while a persona is disabled, removing the unused Markdown editor and visibility settings from the layout.
+    *   Enabling the persona expands the controls in place; disabling it hides them without clearing the authored draft. The behavior is consistent across V2, classic admin, personal, and group editors.
+    *   (Ref: `ModelConnectionsManager.tsx`, `admin_model_endpoints.js`, `workspace_model_endpoints.js`, microsoft/simplechat#1929)
 
 ### **(v0.261.454)**
 
@@ -235,6 +522,67 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Restores the saved custom favicon when an instance starts and reconciles it before serving the favicon, preventing fresh or scaled-out instances from displaying the bundled icon instead in classic and V2 interfaces.
     *   Preserves existing favicon versioning and works with Redis-backed settings or direct Cosmos reads. Changed files are replaced atomically; unchanged icons are not rewritten.
     *   (Ref: `app.py`, `ensure_custom_favicon_file_exists()`, `docs/explanation/fixes/CUSTOM_FAVICON_PERSISTENCE_FIX.md`, [#1932](https://github.com/microsoft/simplechat/issues/1932), main fix [#1935](https://github.com/microsoft/simplechat/pull/1935))
+### **(v0.261.438)**
+
+#### Bug Fixes
+
+*   **Readable Native Dropdowns Throughout V2**
+    *   Fixes pale options appearing on white popup backgrounds in dark mode, including the Model Catalog Connections filter and workspace model menus.
+    *   Uses the active theme's colors across V2 native dropdowns while preserving keyboard selection and disabled options.
+    *   (Ref: `theme.css`, `test_v2_admin_model_catalog_workbench.py`, `test_v2_workspace_authoring.py`)
+
+### **(v0.261.436)**
+
+#### User Interface Enhancements
+
+*   **Per-Model Request API in Classic and V2**
+    *   Uses one **Request API** selector for explicit Custom routes, with distinct options for Chat Completions, `/v1/responses`, `/openai/v1/responses`, and Anthropic Messages. Dated Azure Responses is not included.
+    *   Lets V2 edit the gateway path, path order, and URL handling for each model, preview the exact URL without running inference, and test the saved route. Existing legacy routes are not automatically converted.
+    *   (Ref: `model_routing_editor.js`, `CustomConnectionFields.tsx`, `ModelConnectionsManager.tsx`)
+
+*   **Embedding Routing on the Model**
+    *   Moves optional embedding route overrides into each model's settings in AI Connections. Models without overrides keep their saved connection defaults; credentials remain on the connection.
+    *   Embeddings still selects and tests the saved default. It now shows the effective request URL and opens that model in AI Connections for edits. This change does not switch defaults or rebuild vectors.
+    *   (Ref: `functions_embedding_profile.py`, `admin_model_endpoints.js`, `CapabilityModelPicker.tsx`)
+
+#### Bug Fixes
+
+*   **Completed Responses Delivered Once**
+    *   Direct chat now delivers an already-completed Responses reply as one chunk, matching agents rather than simulating a stream. Native Responses text still streams incrementally.
+    *   (Ref: `model_endpoint_clients.py`, `test_responses_model_tool_execution.py`)
+
+### **(v0.261.433)**
+
+#### Bug Fixes
+
+*   **Post-Merge Retry, Responses Editor, And Workflow Model Routing**
+    *   Lets V2 retry a newly completed response immediately without requiring a conversation reload, while preserving the original model, agent, route, and attempt history.
+    *   Preserves a saved Responses model's operation and per-model path order when the AI Connection editor opens and runs Test Connection, removing the false “save changes first” response for unchanged routes.
+    *   Applies exact catalog capabilities to explicit Custom routes so Claude Legacy workflows retain tool calling, and adds verified GPT-6 Luna/Terra token limits with Luna's supported Chat Completions tool reasoning policy.
+    *   Verified Luna and Terra workflows now reach their intended Chat Completions or Responses routes with known token budgets instead of failing before inference.
+    *   (Ref: `chatRetryAttempts.ts`, `chatStore.ts`, `model_routing_editor.js`, `functions_model_capabilities.py`, `model_capabilities.json`, `POST_MERGE_STABILIZATION_FIX.md`)
+
+### **(v0.261.429)**
+
+#### Bug Fixes
+
+*   **Post-Merge Routing, Streaming, Workflow, And Tabular Stabilization**
+    *   Uses one capability-filtered chat model catalog for V1 and V2, preventing explicit embedding-only models from appearing as chat choices.
+    *   Retains V2 partial assistant output and reasoning when Stop is used, including early cancellation and later message reconciliation.
+    *   Gives deterministic model-provider workflow failures durable safe diagnostics while preserving recovery for uncertain external effects and retrying transient HTTP failures.
+    *   Makes CSV tabular tools omit Excel-only selectors, caps invocation retries across the complete request, and deduplicates Responses function calls before execution.
+    *   (Ref: `functions_chat_model_catalog.py`, `chatStore.ts`, `functions_workflow_policy_errors.py`, `tabular_processing_plugin.py`, `model_responses_chat.py`, `POST_MERGE_STABILIZATION_FIX.md`)
+
+### **(v0.261.428)**
+
+#### New Features
+
+*   **Custom Endpoint Routing And Responses Integration**
+    *   Combines explicit per-model Custom endpoint routing, APIM credential/header controls, managed CA bundles, GenAI.mil profiles, and the Development Responses implementation in one connection model.
+    *   Streams Responses text incrementally while keeping complete tool calls, private reasoning continuation, cancellation, usage reporting, and per-operation URL policy.
+    *   Saves global, personal, and group connections per resource; legacy whole-list writes now require a revision and reject stale catalogs instead of overwriting concurrent work.
+    *   Preserves the V2 Terms of Use journey and React capability catalog while retaining the existing human-approved master-data and review boundaries.
+    *   (Ref: `functions_model_endpoint_urls.py`, `model_tool_chat_completion.py`, `route_backend_models.py`, `route_backend_v2.py`, `workspace_model_endpoints.js`, `admin_model_endpoints.js`)
 
 ### **(v0.261.424)**
 
