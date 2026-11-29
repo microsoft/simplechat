@@ -2,7 +2,7 @@
 # test_agents_catalog_feature.py
 """
 Functional test for the Agents catalog page and agent icon/tag metadata.
-Version: 0.242.072
+Version: 0.261.497
 Implemented in: 0.242.061; updated in 0.242.064; 0.242.065; 0.242.066
 
 This test ensures the global Agents page, shared catalog APIs, safe agent
@@ -360,6 +360,8 @@ def test_agent_catalog_usage_windows_rank_independently():
         "functions_governance": {
             "filter_actions_by_action_type_access": lambda _user_id, actions, _feature_key, _scope: actions or [],
             "filter_governed_global_actions_for_user": lambda _user_id, actions: actions or [],
+            # Governance allows every agent in this catalog.
+            "ensure_governance_access": lambda *_args, **_kwargs: None,
         },
         "functions_keyvault": {"SecretReturnType": SimpleNamespace(NAME="name")},
         "functions_personal_actions": {

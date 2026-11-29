@@ -2,12 +2,13 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 0.261.495
+Version: 0.261.497
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
 Harness-boundary AST dependencies aligned in: 0.261.445
 Planner refusal-site helper seeded in: 0.261.495
+Section-built planner prompt and source matches seeded in: 0.261.497
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -293,13 +294,14 @@ def planner_runtime():
         "SELECTED_PROMPT_LENGTH", "_text", "_string_list", "_history_text",
         "_extract_urls", "_selected_prompt", "build_conversation_signals", "resolve_seeds",
         "build_planner_context", "conversation_reference_messages",
-        "_elicitation_answer_text", "build_elicitation_user_request",
+        "_elicitation_answer_text", "build_elicitation_user_request", "exact_requested_source_matches",
     })
     planner = _definitions(PLANNER_FILE, seed={
         **registry, **schema,
         **_visual_output_seed(),
         "build_model_reasoning_metadata": events["build_model_reasoning_metadata"],
         "conversation_reference_messages": context["conversation_reference_messages"],
+        "exact_requested_source_matches": context["exact_requested_source_matches"],
         "APIError": getattr(sys.modules.get("openai"), "APIError", OfflineAPIError),
         "BadRequestError": getattr(sys.modules.get("openai"), "BadRequestError", OfflineBadRequestError),
         "AzureError": OfflineAzureError,
@@ -344,6 +346,8 @@ def capture_baseline():
         definitions[name] = ast.get_source_segment(source, node or _assignment(tree, name))
     suite = load_case_suite()
     with planner_runtime() as runtime:
+        # Built from its sections at import, so read the executed value, not the source text.
+        planner_system_prompt = runtime.planner["PLANNER_SYSTEM_PROMPT"]
         contexts = {}
         for case in suite["cases"]:
             settings, caller, context = case_inputs(runtime, suite, case)
@@ -375,9 +379,7 @@ def capture_baseline():
             "Offline production context/planner/registry definitions with synthetic inputs "
             "and controlled completions; no application bootstrap or service access"
         ),
-        "planner_system_prompt": ast.literal_eval(
-            _assignment(planner_tree, "PLANNER_SYSTEM_PROMPT").value
-        ),
+        "planner_system_prompt": planner_system_prompt,
         "contexts": contexts,
         "case_inputs_sha256": {
             case["id"]: hashlib.sha256(

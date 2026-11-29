@@ -1,7 +1,7 @@
 # test_app_service_easy_auth_logout.py
 """
 Functional test for Azure App Service Easy Auth logout detection.
-Version: 0.261.002
+Version: 0.261.497
 Implemented in: 0.261.002
 
 This test ensures logout routes through /.auth/logout only when App Service Easy Auth is
@@ -97,6 +97,8 @@ def _install_route_dependency_stubs():
     functions_authentication._load_cache = Mock(return_value=None)
     functions_authentication._save_cache = Mock()
     functions_authentication.clear_requested_oauth_scopes = Mock()
+    # No chat link waits for this sign-in.
+    functions_authentication.consume_pending_chat_link_reference = Mock(return_value=None)
     functions_authentication.create_ci_bearer_session = Mock(return_value=("", 204))
     functions_authentication.get_graph_authority = Mock(return_value="https://graph.microsoft.com")
     functions_authentication.get_graph_endpoint = Mock(side_effect=lambda path: f"https://graph.microsoft.com/v1.0{path}")

@@ -1,7 +1,7 @@
 # test_workflow_m365_rebase_integration.py
 """
 Functional regressions for Development M365 and native/durable workflow integration.
-Version: 0.261.343
+Version: 0.261.497
 Implemented in: 0.261.122
 
 Real definition CAS, durable controllers, dispatch, result storage, and repeated
@@ -77,7 +77,7 @@ def test_m365_scheduler_uses_the_leased_engine_only_for_durable_workflows(group,
         get_m365_approval_service=lambda: SimpleNamespace(),
         _get_workflow_runner_app=lambda: SimpleNamespace(test_request_context=nullcontext),
         load_current_workflow=lambda reference: workflow,
-        get_settings=lambda: {"allow_user_workflows": True},
+        get_settings=lambda: {"allow_user_workflows": True, "enable_workflow_completeness_check": False},
         is_group_workflows_enabled_for_group=lambda settings, group_id: group_id == "group",
         acquire_distributed_task_lock=Mock(return_value=lock),
         release_distributed_task_lock=release_lock,

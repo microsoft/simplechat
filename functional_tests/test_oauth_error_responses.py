@@ -1,7 +1,7 @@
 # test_oauth_error_responses.py
 """
 Functional HTTP regressions for the registered OAuth callback error responses.
-Version: 0.261.454
+Version: 0.261.497
 Implemented in: 0.261.423
 
 Real Flask callback registration exercises hostile provider parameters, unchanged
@@ -89,6 +89,7 @@ def callbacks():
             "functions_authentication", _build_msal_app=builder,
             _load_cache=load_cache, _save_cache=save_cache,
             clear_requested_oauth_scopes=Mock(), get_requested_oauth_scopes=scopes,
+            consume_pending_chat_link_reference=Mock(return_value=None),
             create_ci_bearer_session=Mock(),
             get_graph_authority=lambda: "https://login.microsoftonline.com/tenant-a",
             get_graph_endpoint=lambda path: f"https://graph.microsoft.com{path}",

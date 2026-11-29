@@ -1,7 +1,7 @@
 # test_analyze_live_write_fences.py
 """
 Conditional Analyze cancellation, retry and conversation deletion integration.
-Version: 0.261.139
+Version: 0.261.497
 Implemented in: 0.261.109
 Single orchestration contract updated in: 0.261.139
 
@@ -220,6 +220,8 @@ def test_cancel_route_fences_server_selected_attempt_before_acknowledging(fenced
         "jsonify": jsonify, "request": request, "get_current_user_id": lambda: "owner",
         "CHAT_STREAM_REGISTRY": SimpleNamespace(get_session=lambda *args, **kwargs: session),
         "authorize_analysis_conversation": saved._authorize_conversation,
+        # The route checks conversation access before it reads the stop request.
+        "_authorize_personal_conversation_access": saved._authorize_conversation,
     }
     load_functions("route_backend_chats.py", {"chat_stream_cancel_api"}, namespace)
     app.add_url_rule("/cancel", "cancel", lambda: namespace["chat_stream_cancel_api"]("conversation-1"), methods=["POST"])
@@ -233,6 +235,8 @@ def test_stream_exposes_a_stable_server_attempt_before_work_not_in_public_status
     cache = {}
     namespace = {
         "threading": threading, "logging": logging, "datetime": datetime,
+        # The module the class reads its clock from; always loaded by the interpreter.
+        "time": sys.modules["time"],
         "_utcnow_iso": lambda: "2026-09-16T17:10:00",
         "STREAM_STATUS_STARTED": "started", "TERMINAL_STREAM_STATUSES": set(),
         "_safe_int": lambda value: int(value or 0), "_parse_iso_datetime": lambda value: None,
@@ -396,7 +400,7 @@ def test_workflow_task_retry_reuses_its_real_checkpointed_producer(monkeypatch):
 
         runner["_execute_workflow_dispatch"] = dispatch
         result = runner["_execute_workflow_task_sequence"](
-            workflow, {}, "conversation-1", "run-1", None, {}, actor_user_id=USER_ID,
+            workflow, {"enable_workflow_completeness_check": False}, "conversation-1", "run-1", None, {}, actor_user_id=USER_ID,
         )
     assert len(prepared) == 1
     assert len(dispatched) == 2 and dispatched[0] is dispatched[1]

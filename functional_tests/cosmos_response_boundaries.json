@@ -26880,7 +26880,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "normalized-strict",
       "contract": "Audit ownership and existing target checks use Mapping fields. Retained file/image/chunk point documents are normalized before strict source authorization and reference remapping; returned writes are unused. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -26907,7 +26907,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "response-unused",
       "contract": "Assistant, citation and conversation upsert responses are discarded. The authored assistant dictionary is returned without SDK metadata; unread state is persisted on the Mapping-compatible conversation input. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -26933,7 +26933,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "sdk-compatible",
       "contract": "A replayed SDK message is checked through nested metadata/run_id field reads and returned unchanged. Assistant tracking consumes its id and thread metadata through Mapping access; new-message upsert responses are discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -26955,7 +26955,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "normalized-strict",
       "contract": "A copied-image SDK point response is normalized before collaboration mirroring. Other backing and destination messages go through their existing authorized delivery owners. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -26997,7 +26997,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "normalized-strict",
       "contract": "Existing/collision audit point documents are owner-checked and normalized before returning to the workflow runner. New create/upsert responses are unused; run-bound IDs preserve retries and manual titles. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27020,7 +27020,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "sdk-compatible",
       "contract": "_get_latest_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27047,7 +27047,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "sdk-compatible",
       "contract": "SDK point messages are read through Mapping access, checked for posted_via=agent_action, and assigned plain nested supersession metadata. Upsert responses are discarded; missing or failed messages retain the existing best-effort path. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27074,7 +27074,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "sdk-compatible",
       "contract": "The SDK conversation is inspected and mutated through Mapping access for workflow/hidden state. Its upsert response is discarded, and the cache update uses the user_id field; read/write failures retain the existing False result. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27106,7 +27106,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "sdk-compatible",
       "contract": "SDK conversations use Mapping ownership/group checks and unread/citation updates. Existing SDK messages feed the same Mapping-compatible summary update and are normalized before returning; new authored message upsert responses are discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27128,7 +27128,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "response-unused",
       "contract": "Artifact upsert responses are discarded; compact citation dictionaries returned by the artifact builder are retained. Failed writes use the existing citation fallback without consuming an SDK response. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27149,7 +27149,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "sdk-compatible",
       "contract": "_query_merge_candidate_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27171,7 +27171,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "sdk-compatible",
       "contract": "_query_recent_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27193,7 +27193,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "sdk-compatible",
       "contract": "A resumed SDK user-message point response supplies id and nested thread metadata through Mapping access to assistant tracking. Policy failures add application-owned error/error_code strings to the locally authored run record; no point wrapper enters a new strict sink. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27216,7 +27216,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "3157c7033f25b919b46f2a26d971b10d694824b9b129e2510e7f2db03f9d6d0c"
+        "module_sha256": "f7a5b7925e1a2c3e1b23ae18b8e257e25c1576d8cb8cc4c9f6eddd6bd96561e1"
       },
       "classification": "response-unused",
       "contract": "The unread/citation summary mutates its Mapping-compatible conversation input; the returned upsert response is discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",

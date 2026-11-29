@@ -1,7 +1,7 @@
 # test_prompt_variable_knowledge_fill.py
 """
 Functional tests for scoped, document-grounded prompt variable filling.
-Version: 0.261.373
+Version: 0.261.497
 Implemented in: 0.261.096
 
 Execute the service with mocked retrieval/model/storage boundaries and the real
@@ -40,6 +40,8 @@ class MissingRecord(Exception):
 class OpenAIStyleClientStub:
     def __init__(self, client):
         self._client = client
+        # Like the real adapter, it exposes chat.completions.create.
+        self.chat = client.chat
 
 
 class AnthropicClientStub:
@@ -117,24 +119,6 @@ def scoped_payload(items, **overrides):
     return data
 
 
-def load_model_behavior():
-    """Execute the existing provider policy without importing its SDK transport adapters."""
-    path = APP_ROOT / "model_endpoint_clients.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    nodes = [
-        node for node in tree.body
-        if (
-            isinstance(node, ast.ClassDef) and node.name == "ModelEndpointBehavior"
-        ) or (
-            isinstance(node, ast.Assign)
-            and any(getattr(target, "id", None) == "OPENAI_REASONING_MODEL_PREFIXES" for target in node.targets)
-        )
-    ]
-    namespace = {"Any": object, "__name__": "_prompt_fill_model_behavior"}
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), namespace)
-    return namespace["ModelEndpointBehavior"]
-
-
 def load_service():
     """Import the real service, stubbing only its external dependency seams."""
     client = Mock()
@@ -196,10 +180,19 @@ def load_service():
         "functions_settings": _module(
             "functions_settings", resolve_default_model_selection=Mock(return_value=({}, "Unavailable")),
         ),
+        # The real module, so the service gets every helper it imports; only the
+        # adapter classes are replaced.
         "model_endpoint_clients": _module(
-            "model_endpoint_clients", OpenAIStyleChatCompletionClient=OpenAIStyleClientStub,
-            AnthropicChatCompletionClient=AnthropicClientStub,
-            ModelEndpointBehavior=load_model_behavior(),
+            "model_endpoint_clients",
+            **{
+                **{
+                    name: value
+                    for name, value in vars(importlib.import_module("model_endpoint_clients")).items()
+                    if not name.startswith("__")
+                },
+                "OpenAIStyleChatCompletionClient": OpenAIStyleClientStub,
+                "AnthropicChatCompletionClient": AnthropicClientStub,
+            },
         ),
     }
     spec = importlib.util.spec_from_file_location("_prompt_knowledge_fill_test", SERVICE_PATH)
@@ -259,7 +252,10 @@ class PromptKnowledgeFillTests(unittest.TestCase):
         self.assertNotIn("tools", params)
         self.assertNotIn("functions", params)
         self.assertEqual(params["max_tokens"], self.service.MAX_OUTPUT_TOKENS)
-        self.client.with_options.assert_called_once_with(max_retries=0, timeout=30)
+        self.client.with_options.assert_called_once()
+        options = self.client.with_options.call_args.kwargs
+        self.assertEqual(options["max_retries"], 0)
+        self.assertEqual(options["timeout"].read, self.service.MODEL_TIMEOUT_SECONDS)
         self.client.close.assert_called_once()
         self.service.cosmos_conversations_container.read_item.assert_not_called()
         self.service.resolve_delegation_agent.assert_not_called()

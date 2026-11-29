@@ -1,7 +1,7 @@
 # test_workflow_loop_limits.py
 """
 Functional tests for strict workflow loop policy and non-secret editor options.
-Version: 0.261.122
+Version: 0.261.497
 Implemented in: 0.261.117
 
 Exercises production settings normalization, the Classic POST validation block,
@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 
 # Configure local paths before importing the production leaf modules.
 from app_settings_store import AppSettingsStore, COSMOS_METADATA_FIELDS, SETTINGS_REVISION_FIELD
+from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
 from functions_workflow_editor import build_workflow_editor_options
 from functions_workflow_limits import (
     WorkflowLoopInputError,
@@ -167,6 +168,8 @@ class WorkflowLoopPolicyTests(unittest.TestCase):
             "copy": copy, "logging": logging, "contextmanager": contextmanager,
             "COSMOS_METADATA_FIELDS": COSMOS_METADATA_FIELDS,
             "SETTINGS_REVISION_FIELD": SETTINGS_REVISION_FIELD,
+            "TERMS_OF_USE_REVISION_KEY": TERMS_OF_USE_REVISION_KEY,
+            "normalize_terms_of_use_revision": normalize_terms_of_use_revision,
             "_get_app_settings_store": lambda: AppSettingsStore(storage),
             "validate_workflow_max_loop_items": validate_workflow_max_loop_items,
             "validate_workflow_max_repeat_iterations": validate_workflow_max_repeat_iterations,
