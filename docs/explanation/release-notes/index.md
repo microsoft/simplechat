@@ -384,6 +384,10 @@ This page includes the latest release notes inline. Older release sections are s
     *   The check rebuilt the task's result from the task's prepared copy of the workflow, whose rewritten task prompt changes the workflow's definition revision, so the result no longer matched the execution it belonged to. It now builds the result from the workflow the task was admitted under, and still checks the prompt the task was given.
     *   (Ref: `functions_workflow_runner.py`, `test_task_completeness_runtime.py`, [Workflow Completeness Check Identity Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/WORKFLOW_COMPLETENESS_CHECK_IDENTITY_FIX.md))
 
+*   **The Missing-Bundle Warning Repeats After Its Interval on Every Clock**
+    *   The warning that the V2 interface bundle is missing is written at most once an hour. It checked the elapsed time by subtraction, and for some clock values (a process clock of 893.094139618 seconds, for example) one hour later rounded to just under an hour, so the warning was held back for another full interval. It now compares by addition, the same arithmetic as the time it is checked against.
+    *   (Ref: `functions_ui_pages.py`, `test_ui_redirect_edge.py`)
+
 *   **The Research Planning Evaluation Compares the Guidance It Is Given Again**
     *   `scripts/evaluate_orchestration_research_planning.py` replaced the planner's full prompt, but the planner now builds each request's prompt from its sections, so both sides of a comparison sent the current guidance. Each side now sends its captured prompt.
     *   (Ref: `evaluate_orchestration_research_planning.py`, `test_orchestration_research_selection.py`)
