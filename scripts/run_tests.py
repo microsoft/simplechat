@@ -1,7 +1,7 @@
 # run_tests.py
 """Run the SimpleChat test suites with the flags each one needs.
 
-Version: 0.261.494
+Version: 0.261.496
 Implemented in: 0.261.491
 
 Usage (from the repository root, with the app and dev requirements installed):
@@ -12,12 +12,15 @@ Usage (from the repository root, with the app and dev requirements installed):
     python scripts/run_tests.py all               # functional + js
     python scripts/run_tests.py functional -- -k image   # extra arguments go to pytest
     python scripts/run_tests.py functional --shard 2/8   # the second of eight CI shards
+    python scripts/run_tests.py functional --files-from selected.txt   # files chosen by select_tests.py
 
 Functional tests run one test file per pytest process, several files at a time
 (``--jobs``, default: the number of CPUs), so each file starts with clean
 modules and a file that hangs is stopped after ``--file-timeout`` seconds.
 ``--shard K/N`` runs every Nth file starting with the Kth, which is how CI
-splits the suite across jobs. Arguments after ``--`` go to each pytest process.
+splits the suite across jobs. ``--files-from`` limits the run to the test files
+listed in a file, one name per line, as written by ``scripts/select_tests.py``; a
+list that says ``all`` runs every file. Arguments after ``--`` go to each pytest process.
 A per-test timeout is applied when pytest-timeout is installed; it is optional.
 
 The JavaScript tests use Node's built-in runner. Several load the v2 UI's
@@ -68,8 +71,12 @@ def _warm_tokenizer_cache():
         print(f"Could not download tiktoken encodings ({last}); tests that count tokens may fail.")
 
 
-def run_functional(extra, shard=None, jobs=None, file_timeout=FILE_TIMEOUT_SECONDS):
+def run_functional(extra, shard=None, jobs=None, file_timeout=FILE_TIMEOUT_SECONDS, files_from=None):
     files = sorted(FUNCTIONAL.glob("test_*.py"))
+    if files_from:
+        chosen = _read_file_list(files_from)
+        if chosen is not None:
+            files = [path for path in files if path.name in chosen]
     if shard:
         index, count = shard
         files = files[index - 1::count]
@@ -188,6 +195,12 @@ def _known_failing_files():
     return parse_known_failures(list_path.read_text(encoding="utf-8"))[1]
 
 
+def _read_file_list(path):
+    """Test file names listed one per line; ``None`` when the list says ``all``."""
+    names = {line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()}
+    return None if "all" in names else names
+
+
 def _shard(value):
     index, _, count = value.partition("/")
     try:
@@ -206,6 +219,7 @@ def main(argv=None):
     parser.add_argument("--jobs", type=int, help="functional test files run at once (default: CPU count)")
     parser.add_argument("--file-timeout", type=int, default=FILE_TIMEOUT_SECONDS,
                         help="seconds before a functional test file is stopped")
+    parser.add_argument("--files-from", help="run only the functional test files named in this file")
     parser.epilog = "Arguments after -- go to pytest (or node for js)."
     argv = list(sys.argv[1:] if argv is None else argv)
     # Split at -- by hand: argparse.REMAINDER would also swallow --shard and the
@@ -217,7 +231,8 @@ def main(argv=None):
     sys.stdout.reconfigure(errors="replace")
 
     os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
-    functional_options = {"shard": args.shard, "jobs": args.jobs, "file_timeout": args.file_timeout}
+    functional_options = {"shard": args.shard, "jobs": args.jobs, "file_timeout": args.file_timeout,
+                          "files_from": args.files_from}
     if args.suite == "functional":
         return run_functional(extra, **functional_options)
     if args.suite == "js":
