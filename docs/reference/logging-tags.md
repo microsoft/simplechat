@@ -891,6 +891,67 @@ Since **0.261.490**, `sc_validation_code` on
 paging or filter argument, the request was returned to the action's model once, and no source
 was read. That checkpoint is debug-gated.
 
+Since **0.261.495**:
+
+| Property | Meaning |
+| --- | --- |
+| `sc_size_estimator_source` | Where the request's encoding came from: `catalog` (the model catalog declares it), `library` (the installed tokenizer library resolves the model) or `none`. |
+| `sc_native_schema_keyword`, `sc_native_schema_problem_count` | On a calculation program that failed its schema (`sc_native_check` is `schema`): the schema keyword of the first departure, in program order, and how many departures there are. With `sc_native_step_index` and `sc_native_step_op` when it is in a step. |
+| `sc_native_value_kind` | What a cell held where a number was expected, by the calculation's own reading: `text`, `comma_decimal_text`, `date_text`, `blank`, `boolean`, `numeric_text`, `number` or `other`. |
+| `sc_native_unreadable_value_count`, `sc_native_value_count` | For an aggregate measure: how many of its values cannot be read as a number, and how many values it has. |
+| `sc_call_finding_count` | On `[ORCHESTRATION_ADAPTERS] Direct action execution failed.`: 1 when a reply that started no function call had already been returned to the action's model. |
+| `sc_corrected_attempt_count`, `sc_first_validation_rule`, `sc_previous_validation_rule`, `sc_refusal_repeated`, `sc_distinct_refusal_count` | On `[ORCHESTRATION_PLANNER] The request could not be planned.`: how many attempts were corrected, what the first and the previous were refused for, whether the final refusal is the previous one again, and how many distinct refusals there were. `sc_refusal_repeated` is also on each correction record. |
+| `sc_error_site` | Also on the planner's refusal and correction records: the file, function and line that raised the refusal. |
+| `sc_requirement_index`, `sc_requirement_count`, `sc_answer_quote_chars`, `sc_candidate_chars` | On a completeness check whose report quoted the answer wrongly (`sc_validation_rule` is `answer_quote_not_in_candidate` or `answer_quote_missing`): which judgment, of how many, and the lengths of its quote and of the answer. |
+| `sc_output_state`, `sc_output_retryable`, `sc_render_attempted`, `sc_render_resumed` | On `[ORCHESTRATION_EXECUTOR] A file step did not produce its file.`: the file's saved state, whether its failure is retryable, whether an output record existed when the step failed, and whether the step was resuming a saved file. With `sc_output_code`, `sc_error_type` and `sc_execution_code`. |
+
+New records in **0.261.495**:
+
+- `[ORCHESTRATION_ADAPTERS] Action reply without a function call returned to its author.`
+  (warning): `sc_validation_code` is `action_function_call_missing`, with the reply count, the
+  function-call limit and the number of functions offered and documents bound.
+- `[ORCHESTRATION_EXECUTOR] A file step did not produce its file.` (warning): see above.
+- `[USER_INPUT] An agent's question to the user could not be opened.` (warning):
+  `sc_validation_code` is the refusal's code (`input_not_interactive`, `input_invalid`,
+  `input_changed`, `input_closed`, `input_unavailable`) and `sc_validation_rule` the one
+  condition that refused it, with `sc_status_code`, `sc_tool_call_id_present` and
+  `sc_error_site`. No part of the question is recorded.
+- `[USER_INPUT] The question function was offered to an agent.`: one per agent invocation
+  that may ask. `sc_function_already_present` and `sc_instructions_already_present` say
+  whether the kernel and the agent already held the function and its instructions. The
+  application builds a kernel for each such invocation, so both are expected to be false.
+- `[USER_INPUT] An agent's question to the user was opened.`: the run stopped to wait for an
+  answer. `sc_request_saved` is false when a resumed run reached a question it had already
+  saved.
+- `[USER_INPUT] An agent received the answer to its question.`: the function returned a saved
+  answer to its agent.
+- `[USER_INPUT] A question's specification was returned to its author.` (warning): the
+  specification was faulty, no question was opened, and the function returned a finding to the
+  model instead of refusing. `sc_validation_code` is `input_invalid` and `sc_validation_rule`
+  the fault: `specification_not_text`, `specification_too_large`, `specification_not_json`,
+  `specification_not_object`, `requested_schema_invalid`, or a choice-hint rule such as
+  `allow_custom_with_enum` or `choice_property_unknown`. `sc_specification_finding_count` and
+  `sc_specification_finding_limit` say how many findings this invocation has returned and how
+  many it may. Where the fault is: `sc_specification_bytes` and `sc_schema_limit`;
+  `sc_json_error_position`, `sc_json_error_line` and `sc_json_error_column`;
+  `sc_specification_kind` and `sc_expected_type`; `sc_schema_problem_count` and
+  `sc_first_schema_problem_rule`; `sc_field_index` and `sc_choice_index`.
+- A refusal record carries the same position fields and `sc_specification_finding_count`, so a
+  specification refused after the limit shows how many findings went back first.
+
+All five `[USER_INPUT]` records carry how the run stood at that moment:
+
+| Property | Meaning |
+|----------|---------|
+| `sc_agent_execution_present`, `sc_continuation_present` | Whether the call had an agent execution and a continuation at all. |
+| `sc_continuation_mode` | The kind of run: `chat` or `orchestration`. |
+| `sc_continuation_resumed` | Whether the run was continuing after an earlier pause. |
+| `sc_continuation_allows_questions`, `sc_request_allows_questions` | Whether the continuation, and the request that started the run, allow a question. A refusal with rule `user_input_not_enabled` and `sc_request_allows_questions` true lost the setting on the way; with it false, the run was never allowed to ask and should not have held the function. |
+| `sc_agent_depth` | 0 for the agent the person is talking to, 1 or more for an agent it called. |
+
+Counting the records for one conversation hash gives how many invocations were offered the
+function, and how many questions were returned to their author, opened, refused and answered.
+
 Applicable conversation/run/step/turn hashes correlate these events. No failed
 reference string, source prose, raw workflow identifier, filename, or provider
 exception message is added.

@@ -1,11 +1,11 @@
 # test_group_agent_apis.py
 """
 Functional tests for the immutable-target group agent APIs.
-Version: 0.261.495
+Version: 0.261.496
 Implemented in: 0.261.138
 Backend harness extracted to test_support/group_agent_harness.py: 0.261.161
 Assertion-safe API requests implemented in: 0.261.422
-Credential re-entry status in the single-agent envelope: 0.261.495
+Credential re-entry status in the single-agent envelope: 0.261.496
 
 The real policy, access, projection and route modules run against the real
 personal-editor authoring engine (``functions_workspace_authoring``), executed

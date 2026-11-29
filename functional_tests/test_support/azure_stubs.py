@@ -1,8 +1,8 @@
 # azure_stubs.py
 """The Azure SDK modules the in-memory harnesses put in ``sys.modules``.
 
-Version: 0.261.495
-Implemented in: 0.261.495
+Version: 0.261.496
+Implemented in: 0.261.496
 
 The workspace API harnesses replace ``azure``, ``azure.core`` and ``azure.cosmos``
 with small modules, so the Cosmos errors the application catches are the same

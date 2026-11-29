@@ -1,8 +1,8 @@
 # select_tests.py
 """Choose the Python functional test files a change can affect.
 
-Version: 0.261.495
-Implemented in: 0.261.495
+Version: 0.261.496
+Implemented in: 0.261.496
 
 Pull requests into Development run only these files; pull requests into Staging
 and main run every file (see docs/contributing/testing.md, "Test plan").

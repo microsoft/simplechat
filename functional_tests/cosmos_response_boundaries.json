@@ -25629,10 +25629,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "ebf2f5512ec7fe016636d05791d9f32a08fd1e36dfbac8fbc9f7f1b23c581904"
+        "module_sha256": "51e341ac00f122f1e096b51f9a7df3c1a62ac14a3897a6c23504cc791a037d6b"
       },
       "classification": "sdk-compatible",
-      "contract": "Private query rows supply IDs only. The existing state owner normalizes each SDK point document and preserves its ETag before request authorization, public projection, and conditional answer/continuation claims.",
+      "contract": "Private query rows supply IDs only. The existing state owner normalizes each SDK point document and preserves its ETag before request authorization, public projection, and conditional answer/continuation claims. Re-reviewed 0.261.495: the module changes are in request_user_input and its helpers. Each refusal names its rule, a fault in the specification carries where it is and is marked as correctable by the question's author (specification_refusal), question_run_state reports flags for logs, and UserInputRequired records whether the question was saved. This owner's body, its Cosmos query and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_guided_user_input_routes.py::test_routes_authorize_claim_and_do_not_replay_identical_continue"
       ],

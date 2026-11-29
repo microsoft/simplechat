@@ -1,8 +1,8 @@
 # prune_known_failures.py
 """Remove known-failures entries for tests that now pass.
 
-Version: 0.261.495
-Implemented in: 0.261.495
+Version: 0.261.496
+Implemented in: 0.261.496
 
 Usage (from the repository root):
 

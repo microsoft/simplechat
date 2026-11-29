@@ -2,14 +2,14 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.495)**
+### **(v0.261.496)**
 
 #### Bug Fixes
 
-*   **529 Listed Workspace API Tests Pass Again**
+*   **531 Listed Workspace and Agent API Tests Pass Again**
     *   The group, public and personal workspace API harnesses each kept their own stubs for the Azure SDK, Key Vault and Yamcs modules. When the application started importing names those stubs lacked (`AzureError`, `ContentSettings`, `CosmosAccessConditionFailedError`, `keyvault_agent_save_helper`, `normalize_yamcs_auth_method`), every test file using those harnesses failed.
     *   The Azure stubs are now built in one place, `test_support/azure_stubs.py`, which serves the installed SDK's `azure.core.exceptions`, `azure.core.credentials` and `azure.storage.blob` modules. Names the application adds there later already exist. The harnesses run the real Key Vault agent save helper and the real Yamcs helpers.
-    *   21 workspace API and fixture parity files (810 tests) pass, and 529 entries are off `functional_tests/known_failures.txt`. It now has 1,922 entries.
+    *   21 workspace API and fixture parity files (810 tests) and two group agent assertion tests pass, and 531 entries are off `functional_tests/known_failures.txt`. It now has 1,920 entries.
     *   (Ref: `test_support/azure_stubs.py`, `test_support/agent_delegation.py`, the group, public and personal identity, agent, action and file source harnesses, `test_group_agent_apis.py`, `test_group_agent_fixture_parity.py`)
 
 #### New Features
@@ -22,6 +22,42 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `scripts/run_tests.py functional --files-from FILE` runs only the listed test files. `scripts/prune_known_failures.py` removes known-failures entries for tests that now pass.
     *   `docs/contributing/testing.md` has a new test plan: what runs on pull requests into Development, Staging and main, how tests are selected, and what the suites cover.
     *   (Ref: `select_tests.py`, `run_tests.py`, `prune_known_failures.py`, `functional-test-suite.yml`, `test_functional_suite_ci_runner.py`, `FUNCTIONAL_TEST_SELECTION.md`, `docs/contributing/testing.md`)
+
+### **(v0.261.495)**
+
+#### Bug Fixes
+
+*   **Orchestrated Chats No Longer End With an Error After the Answer Is Saved**
+    *   When the answer model carried a scope (a scope type and scope ID), a chat run by the orchestration harness saved its answer and was recorded as completed, then sent the page that started it an error and a final event saying the run had failed and its message was not saved. In the test run where this was found, that was every harness chat.
+    *   The final event now accepts and carries both fields. A test ties every model field a run can hand the event to the event's arguments, so a field added later fails a test instead of every run.
+    *   (Ref: `functions_orchestration_events.py`, `test_orchestration_harness_execution.py`, [Run-Ending Event and 0.261.490 Run Findings Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/RUN_ENDING_EVENT_AND_RUN_490_FINDINGS_FIX.md))
+
+*   **Calculation Programs That Fail Their Schema Are Told Where**
+    *   When a model's calculation program for a table question did not match the program schema, the model was told only that the schema check had failed, and it often sent the same program back until the step ended. It is now told which step and which part of it is wrong and what the schema allows there, for up to eight problems. Property names the model invented are counted, not repeated.
+    *   (Ref: `functions_tabular_relational.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_calculations.py`, `test_orchestration_relational_results.py`)
+
+*   **An Action Step Whose Model Calls No Function Gets One Correction**
+    *   An action step ended with no results when its model replied without calling any of the functions it was offered. That reply now goes back to the model once, as data, with the names of the functions available. A second reply without a call ends the step as before.
+    *   (Ref: `functions_orchestration_actions.py`, `test_orchestration_document_loader_reliability.py`)
+
+*   **Request Size Is Counted in Tokens for More OpenAI Models**
+    *   Request size was estimated from bytes for models the installed tokenizer library does not recognize, such as `gpt-5.4`, so some large answer steps were refused that would have fit. For example, a 252,054-byte request is 44,031 tokens. The model catalog now declares the tokenizer for 33 OpenAI text models, each with a cited source, and the size check reads the catalog first.
+    *   Models the catalog does not declare, including every non-OpenAI model, are sized as before.
+    *   A signed catalog update that declares a tokenizer needs `minimumAppVersion` 0.261.495. A deployment that has installed a signed catalog update keeps that catalog until a newer one is published.
+    *   (Ref: `model_capabilities.json`, `model_capabilities.schema.json`, `functions_model_capabilities.py`, `functions_workflow_context.py`, `test_model_catalog_token_evidence.py`, `test_workflow_context_budget.py`, `MODEL_CAPABILITY_CATALOG.md`)
+
+*   **A Question an Agent Wrote Incorrectly Goes Back to the Agent**
+    *   When an agent asked the user a question and the question itself was faulty (not valid JSON, a field type the question card cannot draw, or a choice list that contradicts its field), the agent's answer ended with "This question could not be continued." The agent is now told what is wrong and where, as the result of the function it called, and can ask again correctly. Nothing is shown to the user until a valid question opens.
+    *   An agent is told up to twice in one answer; a third faulty question ends the answer as before. Refusals that are not about how the question was written (the run may not ask, or the saved question changed) still end the answer.
+    *   The finding names a rule and a position, such as the second field or the third choice, and never repeats the question's text.
+    *   (Ref: `user_input_plugin.py`, `functions_user_input.py`, `agent_interaction_contracts.py`, `functions_orchestration_schema.py`, `elicitation_choices.py`, `functions_action_credential_runtime.py`, `test_guided_user_input.py`, `test_guided_user_input_orchestration.py`)
+
+*   **Harness Failures Record Their Cause**
+    *   Five failures that were logged without a cause now record one: a file step that fails before any render attempt, a calculation that aggregates a value it cannot read, a request refused at planning, a completeness check whose quoted answer text is rejected, and an agent's question to the user that could not be opened.
+    *   For the calculation and the completeness check, the model that can correct the problem receives the same details. No prompt or instruction text changed.
+    *   An agent's question to the user is also logged when the question function is offered to the agent, when a question is opened and when it is answered. These records and the refusal carry how the run stood (its mode, whether it was resumed, and whether it was allowed to ask), so a refused question can be traced to the state its run was missing. The cause of the refused questions seen so far is not yet known.
+    *   Logged values are codes, counts and flags only. The new fields are listed in the logging reference.
+    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_tabular_transformations.py`, `functions_orchestration_planner.py`, `functions_task_completeness.py`, `functions_user_input.py`, `functions_action_credential_continuation.py`, `user_input_plugin.py`, `functions_appinsights.py`, `docs/reference/logging-tags.md`)
 
 ### **(v0.261.494)**
 

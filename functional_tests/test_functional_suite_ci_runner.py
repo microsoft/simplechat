@@ -2,9 +2,9 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.495
+Version: 0.261.496
 Implemented in: 0.261.494
-Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.495
+Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 
 This test ensures that the known-failures list guard reports only new entries and,
 like the JavaScript runner, reads the list without pytest,
