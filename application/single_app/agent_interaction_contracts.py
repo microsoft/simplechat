@@ -35,8 +35,15 @@ class UserInputRequired(AgentInteractionRequired):
 
 
 class UserInputError(ValueError):
-    """``rule`` names the one condition that refused the question; it is for logs, never shown."""
+    """``rule`` names the one condition that refused the question; it is for logs, never shown.
 
-    def __init__(self, code="input_unavailable", status_code=409, *, rule=None):
+    ``in_specification`` marks a fault in the specification the question's author wrote, which
+    that author can correct. ``detail`` then says where, in indexes, counts, limits and closed
+    codes, so it can be logged and returned to the author without any of the question's text.
+    """
+
+    def __init__(self, code="input_unavailable", status_code=409, *, rule=None, detail=None, in_specification=False):
         self.code, self.status_code, self.rule = code, status_code, rule
+        self.detail = dict(detail) if isinstance(detail, dict) else {}
+        self.in_specification = bool(in_specification)
         super().__init__("This question could not be continued. Refresh the conversation.")

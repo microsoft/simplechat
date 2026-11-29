@@ -76,6 +76,18 @@ def pending_requests(user_id, conversation_ids):
     return result
 
 
+SPECIFICATION_MAX_BYTES = 32768
+_JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
+
+
+def specification_refusal(rule, **detail):
+    """A fault in the specification a question's author wrote, which that author can correct.
+
+    ``detail`` says where in indexes, counts, limits and closed codes, never the question's text.
+    """
+    return UserInputError("input_invalid", 400, rule=rule, detail=detail, in_specification=True)
+
+
 def question_run_state():
     """How a run stood when its agent was given, or called, the question function.
 
@@ -112,14 +124,29 @@ def request_user_input(specification, call_id):
         raise UserInputError("input_not_interactive", rule=not_interactive)
     if current_workflow_identity(frame.identity.user_id, frame.identity.conversation_id) is not None:
         raise UserInputError("input_not_interactive", rule="workflow_execution")
-    if not isinstance(specification, str) or len(specification.encode("utf-8")) > 32768:
-        raise UserInputError("input_invalid", 400, rule="specification_not_text_or_too_large")
+    if not isinstance(specification, str):
+        raise specification_refusal("specification_not_text", expected_type="string")
+    if len(specification.encode("utf-8")) > SPECIFICATION_MAX_BYTES:
+        raise specification_refusal(
+            "specification_too_large", specification_bytes=len(specification.encode("utf-8")),
+            schema_limit=SPECIFICATION_MAX_BYTES,
+        )
     try:
         spec = json.loads(specification)
     except (ValueError, TypeError) as error:
-        raise UserInputError("input_invalid", 400, rule="specification_not_json") from error
+        # Where the text stopped being JSON; the parser's position is a count, not content.
+        position = {
+            name: getattr(error, attribute)
+            for name, attribute in (
+                ("json_error_position", "pos"), ("json_error_line", "lineno"), ("json_error_column", "colno"),
+            )
+            if type(getattr(error, attribute, None)) is int
+        }
+        raise specification_refusal("specification_not_json", **position) from error
     if type(spec) is not dict:
-        raise UserInputError("input_invalid", 400, rule="specification_not_object")
+        raise specification_refusal(
+            "specification_not_object", expected_type="object", specification_kind=_JSON_KINDS.get(type(spec), "other"),
+        )
     user_id, conversation_id = frame.identity.user_id, frame.identity.conversation_id
     item_id = f"input_{state.key_for(descriptor['checkpoint_id'], call_id)}"
     fingerprint = state.key_for(spec)

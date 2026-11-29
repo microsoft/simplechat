@@ -1,6 +1,7 @@
 # user_input_plugin.py
 """Interactive questions, scoped to a retained V2 local-agent execution."""
 
+import json
 import logging
 
 from semantic_kernel.functions import kernel_function
@@ -49,7 +50,12 @@ def log_question_function_offered(*, function_already_present, instructions_alre
     )
 
 
-def _log_refusal(error, cause=None):
+def _scalars(detail):
+    """The part of a refusal's detail a log record holds: its counts, indexes, flags and codes."""
+    return {key: value for key, value in detail.items() if type(value) in (bool, int, str)}
+
+
+def _log_refusal(error, cause=None, *, findings_returned=0):
     """Why a question could not be opened: its code, its rule and where it was raised.
 
     Every refusal reads the same to the person and ends the agent's answer, so without this
@@ -59,14 +65,53 @@ def _log_refusal(error, cause=None):
         "[USER_INPUT] An agent's question to the user could not be opened.",
         level=logging.WARNING,
         extra=_question_record(
-            "user_input_request", validation_code=error.code, validation_rule=error.rule,
+            "user_input_request", **_scalars(error.detail),
+            validation_code=error.code, validation_rule=error.rule,
             status_code=error.status_code, tool_call_id_present=bool(agent_tool_call_id.get()),
+            specification_finding_count=findings_returned,
             **exception_log_fields(cause if cause is not None else error),
         ),
     )
 
 
+# How many times one invocation's model is told what is wrong with a specification it wrote.
+# The next faulty specification is refused, which ends the answer as every refusal does.
+SPECIFICATION_FINDING_LIMIT = 2
+
+
 class UserInputPlugin:
+    def __init__(self):
+        # One plugin is added to one kernel, and a kernel is built for one invocation.
+        self._findings_returned = 0
+
+    def _specification_finding(self, error):
+        """A fault in the specification goes back to the model that wrote it, as data.
+
+        Returned as the function's result, so the model can call again with a corrected
+        specification. It names the rule and where, never the question's text, and says that
+        no question was opened. ``None`` when the fault is not in the specification or the
+        limit is reached.
+        """
+        if not error.in_specification or self._findings_returned >= SPECIFICATION_FINDING_LIMIT:
+            return None
+        self._findings_returned += 1
+        log_event(
+            "[USER_INPUT] A question's specification was returned to its author.",
+            level=logging.WARNING,
+            extra=_question_record(
+                "user_input_request", **_scalars(error.detail),
+                validation_code=error.code, validation_rule=error.rule,
+                tool_call_id_present=bool(agent_tool_call_id.get()),
+                specification_finding_count=self._findings_returned,
+                specification_finding_limit=SPECIFICATION_FINDING_LIMIT,
+            ),
+        )
+        return json.dumps({"finding": {
+            "error_code": error.code, "validation_rule": error.rule, **error.detail,
+            "question_opened": False, "findings_returned": self._findings_returned,
+            "finding_limit": SPECIFICATION_FINDING_LIMIT,
+        }}, ensure_ascii=True)
+
     @kernel_function(
         name="request_user_input",
         description=(
@@ -92,11 +137,14 @@ class UserInputPlugin:
             )
             raise
         except UserInputError as error:
-            _log_refusal(error)
+            finding = self._specification_finding(error)
+            if finding is not None:
+                return finding
+            _log_refusal(error, findings_returned=self._findings_returned)
             raise
         except (AzureError, ValueError, TypeError, PermissionError) as error:
             failure = UserInputError("input_unavailable", 503, rule="request_could_not_be_saved_or_normalized")
-            _log_refusal(failure, cause=error)
+            _log_refusal(failure, cause=error, findings_returned=self._findings_returned)
             raise failure from error
         log_event(
             "[USER_INPUT] An agent received the answer to its question.",

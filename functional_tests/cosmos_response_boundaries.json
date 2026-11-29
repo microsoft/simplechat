@@ -25629,10 +25629,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "b2bb439c0958bd16997c46d1362b71447fd6ef2bb484b87f476c079b15fbb6b8"
+        "module_sha256": "51e341ac00f122f1e096b51f9a7df3c1a62ac14a3897a6c23504cc791a037d6b"
       },
       "classification": "sdk-compatible",
-      "contract": "Private query rows supply IDs only. The existing state owner normalizes each SDK point document and preserves its ETag before request authorization, public projection, and conditional answer/continuation claims. Re-reviewed 0.261.495: the module change names the rule on each refusal request_user_input raises (UserInputError.rule), for logging. This owner's body, its Cosmos query and its response consumers are unchanged. Re-reviewed again in 0.261.495: the module change adds question_run_state (flags for logs) and records on UserInputRequired whether request_user_input saved the question. This owner's body, its Cosmos query and its response consumers are unchanged.",
+      "contract": "Private query rows supply IDs only. The existing state owner normalizes each SDK point document and preserves its ETag before request authorization, public projection, and conditional answer/continuation claims. Re-reviewed 0.261.495: the module changes are in request_user_input and its helpers. Each refusal names its rule, a fault in the specification carries where it is and is marked as correctable by the question's author (specification_refusal), question_run_state reports flags for logs, and UserInputRequired records whether the question was saved. This owner's body, its Cosmos query and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_guided_user_input_routes.py::test_routes_authorize_claim_and_do_not_replay_identical_continue"
       ],

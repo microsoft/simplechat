@@ -2,12 +2,13 @@
 
 Fixed in version: **0.261.495**
 
-Nine changes from the run on 0.261.490: one error that affected every run, three findings that
+Ten changes from the run on 0.261.490: one error that affected every run, four findings that
 now go back to the model that can correct them, a tokenizer declaration in the model catalog,
 and five places where a failure did not record its cause.
 
 No prompt, tool description or instruction text was changed. Where a model is now told more,
-it is told in the typed finding it already receives.
+it is told in a typed finding: one it already receives, or the result of the function it
+called.
 
 ## 1. Every run ended with an error after its answer was saved
 
@@ -216,9 +217,53 @@ run that may not ask. The three places that call an agent through the continuati
 a kernel for that invocation, so this needs a kernel that outlives its invocation; the offer
 record's `function_already_present` says whether one does.
 
-Not changed: every refusal ends the agent's answer. The tool boundary records it as the
-invocation's failure and stops the function loop, including for a refusal its author could
-correct, such as a specification that is not JSON.
+A refusal whose cause is the run's state or the saved request still ends the agent's answer:
+the tool boundary records it as the invocation's failure and stops the function loop. A fault
+in the specification itself no longer does; see the next section.
+
+## 10. A faulty question specification ended the agent's answer
+
+### Issue
+
+Every refusal ended the agent's answer, including one its author could correct: a
+specification that is not JSON, a requested schema outside the flat-object restriction, or a
+choice hint the schema does not allow. The model that wrote it was never told. The requested
+schema refusal had one rule and no position, and a faulty choice hint was refused as
+`input_unavailable`, as if the store had failed.
+
+### Change
+
+- `agent_interaction_contracts.py`: `UserInputError` carries `in_specification` (the fault is
+  in what the question's author wrote) and `detail` (where: indexes, counts, limits and closed
+  codes, never the question's text).
+- `functions_user_input.py`: `specification_refusal` builds such a refusal. The size, JSON and
+  object checks use it: the byte count and limit, the parser's position, or what the
+  specification was instead of an object. `specification_not_text_or_too_large` is now two
+  rules, `specification_not_text` and `specification_too_large`.
+- `functions_orchestration_schema.py`: the restriction has one implementation,
+  `elicitation_schema_problems`, which reports each departure as a rule and the field's
+  position. `validate_elicitation_schema` renders the same sentences as before from it, so the
+  planner's path is unchanged. `elicitation_problem_locations` gives the author's view: rule,
+  position and the types allowed there, without the field's name or the type it asked for.
+- `elicitation_choices.py`: `normalize_choice_hint` raised one of three sentences for sixteen
+  conditions. Each condition now raises `ChoiceHintError` with its own rule and position
+  (`allow_custom_with_enum`, `choice_property_unknown` with the choice's index, and so on).
+  The sentences, and what is accepted, are unchanged.
+- `functions_action_credential_runtime.py`: the validator the application binds turns both
+  into specification refusals, a faulty choice hint included.
+- `user_input_plugin.py`: a specification refusal is returned to the model as the function's
+  result, `{"finding": {...}}`: the code, the rule, where, `question_opened: false` and how many
+  findings have gone back. The model can call again with a corrected specification. After
+  `SPECIFICATION_FINDING_LIMIT` (2) findings in one invocation the next faulty specification is
+  refused as before. Each finding is logged as
+  `[USER_INPUT] A question's specification was returned to its author.`, and a refusal records
+  how many findings preceded it.
+
+No prompt, tool description or instruction text is changed. Refusals that are not about the
+specification (the run may not ask, the saved request changed or closed, the store is
+unavailable) are not returned and end the answer as before.
+
+Not known: whether a faulty specification is what refused the questions in the run.
 
 ## Files modified
 
@@ -237,6 +282,8 @@ correct, such as a specification that is not JSON.
 - `application/single_app/functions_user_input.py`
 - `application/single_app/functions_action_credential_runtime.py`
 - `application/single_app/functions_action_credential_continuation.py`
+- `application/single_app/functions_orchestration_schema.py`
+- `application/single_app/elicitation_choices.py`
 - `application/single_app/semantic_kernel_plugins/user_input_plugin.py`
 - `application/single_app/functions_appinsights.py` (code keys for the new fields)
 - `application/single_app/static/json/model_capabilities.json`
@@ -244,7 +291,9 @@ correct, such as a specification that is not JSON.
 - `application/single_app/config.py`
 - `functional_tests/cosmos_response_boundaries.json` (one owner re-reviewed; its body is
   unchanged)
-- Nine test files under `functional_tests/`, listed below.
+- `functional_tests/test_support/orchestration_research.py` (the offline planner loader
+  supplies the refusal-site helper the planner now uses)
+- Eleven test files under `functional_tests/`, listed below.
 
 ## Validation
 
@@ -276,12 +325,22 @@ correct, such as a specification that is not JSON.
   No record holds any part of the question, the answer or a raw identifier.
 - `test_orchestration_failure_telemetry.py`: every new field passes the real telemetry filter,
   and the continuation mode is dropped when it is not a closed code.
+- `test_guided_user_input.py`: through the real function-calling loop, a specification that is
+  not JSON, not an object or too large comes back to the model as a finding, the model's
+  corrected question opens, and the earlier work is not repeated; a specification that stays
+  faulty is refused after two findings. Each of the sixteen choice-hint conditions names its
+  rule and position with its sentence unchanged, accepted hints normalize as before, and a
+  faulty requested schema reports each departure by rule and position.
+- `test_guided_user_input_orchestration.py`: the validator the application binds marks a
+  faulty requested schema and a faulty choice hint as specification faults, with positions and
+  none of the question's text.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 
 Before: every run's client was told the run failed; a schema fault said "schema"; an action
-with no call ended; a `gpt-5.4` request was sized in bytes.
+with no call ended; a `gpt-5.4` request was sized in bytes; a faulty question specification
+ended the agent's answer.
 After: the final event is built; a schema fault says where; the action's model is told once;
-the request is sized in tokens.
+the request is sized in tokens; the question's author is told what is wrong, up to twice.
 
 Not run against the deployed application. What a browser shows for the final event was read
 from the code, not observed.

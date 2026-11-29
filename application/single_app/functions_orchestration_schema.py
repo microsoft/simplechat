@@ -3259,6 +3259,15 @@ def build_step_result(
 # Elicitation
 # --------------------------------------------------------------------------------------
 
+_ELICITATION_PROBLEM_TEXT = {
+    'fields_missing': 'The question set declared no fields.',
+    'field_not_object': "Field '{field_name}' is not an object.",
+    'array_items_not_primitive': "Field '{field_name}' is an array of a non-primitive type.",
+    'field_type_unsupported': "Field '{field_name}' uses unsupported type '{field_type}'.",
+    'fields_not_renderable': 'No renderable fields survived validation.',
+}
+
+
 def validate_elicitation_schema(requested_schema):
     """Enforce the MCP restriction: a flat object of primitive properties.
 
@@ -3267,17 +3276,50 @@ def validate_elicitation_schema(requested_schema):
     holds to the restriction rather than merely aiming at it -- the card is a paged form,
     and a nested object would arrive as something it cannot draw.
     """
+    schema, problems = elicitation_schema_problems(requested_schema)
+    return schema, [_ELICITATION_PROBLEM_TEXT[problem['rule']].format(**problem) for problem in problems]
+
+
+def elicitation_problem_locations(problems, limit=8):
+    """Where a question's schema departs from the restriction, without its author's text.
+
+    Each entry names the rule, the field's position among the declared properties and the
+    types the restriction allows there. A field's own name and the type it asked for are the
+    author's words and stay out, so the result can be logged and returned to that author.
+    """
+    locations = []
+    for problem in problems[:limit]:
+        location = {'validation_rule': problem['rule']}
+        if 'field_index' in problem:
+            location['field_index'] = problem['field_index']
+        if problem['rule'] == 'field_type_unsupported':
+            location['allowed_values'] = [*ELICITATION_PRIMITIVE_TYPES, 'array']
+        elif problem['rule'] == 'array_items_not_primitive':
+            location['allowed_values'] = list(ELICITATION_PRIMITIVE_TYPES)
+        elif problem['rule'] == 'field_not_object':
+            location['expected_type'] = 'object'
+        locations.append(location)
+    return locations
+
+
+def elicitation_schema_problems(requested_schema):
+    """The one implementation of the restriction: ``(schema, problems)``.
+
+    A problem is a rule and, for a field, its position, name and requested type. Callers that
+    speak to a person render them as text (``validate_elicitation_schema``); callers that
+    return a finding to the question's author use ``elicitation_problem_locations``.
+    """
     errors = []
     requested_schema = requested_schema if isinstance(requested_schema, dict) else {}
 
     properties = requested_schema.get('properties')
     if not isinstance(properties, dict) or not properties:
-        return None, ['The question set declared no fields.']
+        return None, [{'rule': 'fields_missing'}]
 
     clean_properties = {}
-    for name, rules in list(properties.items())[:ELICITATION_MAX_PROPERTIES]:
+    for field_index, (name, rules) in enumerate(list(properties.items())[:ELICITATION_MAX_PROPERTIES]):
         if not isinstance(rules, dict):
-            errors.append(f"Field '{name}' is not an object.")
+            errors.append({'rule': 'field_not_object', 'field_index': field_index, 'field_name': name})
             continue
 
         field_type = _text(rules.get('type')).lower() or 'string'
@@ -3288,10 +3330,15 @@ def validate_elicitation_schema(requested_schema):
             items = rules.get('items') if isinstance(rules.get('items'), dict) else {}
             item_type = _text(items.get('type')).lower() or 'string'
             if item_type not in ELICITATION_PRIMITIVE_TYPES:
-                errors.append(f"Field '{name}' is an array of a non-primitive type.")
+                errors.append({
+                    'rule': 'array_items_not_primitive', 'field_index': field_index, 'field_name': name,
+                })
                 continue
         elif field_type not in ELICITATION_PRIMITIVE_TYPES:
-            errors.append(f"Field '{name}' uses unsupported type '{field_type}'.")
+            errors.append({
+                'rule': 'field_type_unsupported', 'field_index': field_index, 'field_name': name,
+                'field_type': field_type,
+            })
             continue
 
         clean = {'type': 'array' if is_array else field_type}
@@ -3318,7 +3365,7 @@ def validate_elicitation_schema(requested_schema):
         clean_properties[_text(name)] = clean
 
     if not clean_properties:
-        return None, errors or ['No renderable fields survived validation.']
+        return None, errors or [{'rule': 'fields_not_renderable'}]
 
     required = [
         name for name in _string_list(requested_schema.get('required'))
@@ -3382,7 +3429,13 @@ def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=
             try:
                 resource_fields[name] = normalize_choice_hint(schema['properties'][name], hint)
             except ValueError as exc:
-                raise PlanValidationError('The planner supplied an invalid choice question.') from exc
+                # The validator names its rule and where; the field is located by position
+                # among the declared properties, not by the name its author gave it.
+                raise PlanValidationError(
+                    'The planner supplied an invalid choice question.',
+                    rule=getattr(exc, 'rule', None),
+                    diagnostics={**getattr(exc, 'detail', {}), 'field_index': names.index(name)},
+                ) from exc
             continue
         if hint.get('input') != 'files':
             continue

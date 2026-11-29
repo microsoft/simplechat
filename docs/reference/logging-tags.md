@@ -925,8 +925,21 @@ New records in **0.261.495**:
   saved.
 - `[USER_INPUT] An agent received the answer to its question.`: the function returned a saved
   answer to its agent.
+- `[USER_INPUT] A question's specification was returned to its author.` (warning): the
+  specification was faulty, no question was opened, and the function returned a finding to the
+  model instead of refusing. `sc_validation_code` is `input_invalid` and `sc_validation_rule`
+  the fault: `specification_not_text`, `specification_too_large`, `specification_not_json`,
+  `specification_not_object`, `requested_schema_invalid`, or a choice-hint rule such as
+  `allow_custom_with_enum` or `choice_property_unknown`. `sc_specification_finding_count` and
+  `sc_specification_finding_limit` say how many findings this invocation has returned and how
+  many it may. Where the fault is: `sc_specification_bytes` and `sc_schema_limit`;
+  `sc_json_error_position`, `sc_json_error_line` and `sc_json_error_column`;
+  `sc_specification_kind` and `sc_expected_type`; `sc_schema_problem_count` and
+  `sc_first_schema_problem_rule`; `sc_field_index` and `sc_choice_index`.
+- A refusal record carries the same position fields and `sc_specification_finding_count`, so a
+  specification refused after the limit shows how many findings went back first.
 
-All four `[USER_INPUT]` records carry how the run stood at that moment:
+All five `[USER_INPUT]` records carry how the run stood at that moment:
 
 | Property | Meaning |
 |----------|---------|
@@ -936,8 +949,8 @@ All four `[USER_INPUT]` records carry how the run stood at that moment:
 | `sc_continuation_allows_questions`, `sc_request_allows_questions` | Whether the continuation, and the request that started the run, allow a question. A refusal with rule `user_input_not_enabled` and `sc_request_allows_questions` true lost the setting on the way; with it false, the run was never allowed to ask and should not have held the function. |
 | `sc_agent_depth` | 0 for the agent the person is talking to, 1 or more for an agent it called. |
 
-Counting the four records for one conversation hash gives how many invocations were offered
-the function, and how many questions were opened, refused and answered.
+Counting the records for one conversation hash gives how many invocations were offered the
+function, and how many questions were returned to their author, opened, refused and answered.
 
 Applicable conversation/run/step/turn hashes correlate these events. No failed
 reference string, source prose, raw workflow identifier, filename, or provider

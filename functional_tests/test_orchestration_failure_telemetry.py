@@ -211,6 +211,13 @@ def test_the_code_fields_added_in_0_261_495_reach_telemetry(harness):
         "continuation_resumed": False, "continuation_allows_questions": True,
         "request_allows_questions": False, "agent_depth": 1, "tool_call_id_present": True,
         "function_already_present": True, "instructions_already_present": False, "request_saved": True,
+        # Where a question's specification was faulty, and how often its author had been told.
+        "specification_kind": "array", "first_schema_problem_rule": "field_type_unsupported",
+        "expected_type": "object", "specification_bytes": 42000, "schema_limit": 32768,
+        "json_error_position": 0, "json_error_line": 1, "json_error_column": 1,
+        "schema_problem_count": 2, "field_index": 1, "choice_index": 3, "choice_count": 41,
+        "enum_value_count": 2, "extra_property_count": 1,
+        "specification_finding_count": 2, "specification_finding_limit": 2,
     }
     properties = telemetry._build_logger_extra("Record.", fields)
     for key, value in fields.items():
@@ -218,7 +225,7 @@ def test_the_code_fields_added_in_0_261_495_reach_telemetry(harness):
     # The same keys still drop anything that is not a closed code.
     for key in (
         "size_estimator_source", "native_schema_keyword", "native_value_kind", "output_state",
-        "continuation_mode",
+        "continuation_mode", "specification_kind", "first_schema_problem_rule",
     ):
         assert f"sc_{key}" not in telemetry._build_logger_extra("Record.", {key: "PRIVATE text"})
 

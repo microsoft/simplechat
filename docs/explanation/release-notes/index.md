@@ -396,6 +396,12 @@ This page includes the latest release notes inline. Older release sections are s
     *   A signed catalog update that declares a tokenizer needs `minimumAppVersion` 0.261.495. A deployment that has installed a signed catalog update keeps that catalog until a newer one is published.
     *   (Ref: `model_capabilities.json`, `model_capabilities.schema.json`, `functions_model_capabilities.py`, `functions_workflow_context.py`, `test_model_catalog_token_evidence.py`, `test_workflow_context_budget.py`, `MODEL_CAPABILITY_CATALOG.md`)
 
+*   **A Question an Agent Wrote Incorrectly Goes Back to the Agent**
+    *   When an agent asked the user a question and the question itself was faulty (not valid JSON, a field type the question card cannot draw, or a choice list that contradicts its field), the agent's answer ended with "This question could not be continued." The agent is now told what is wrong and where, as the result of the function it called, and can ask again correctly. Nothing is shown to the user until a valid question opens.
+    *   An agent is told up to twice in one answer; a third faulty question ends the answer as before. Refusals that are not about how the question was written (the run may not ask, or the saved question changed) still end the answer.
+    *   The finding names a rule and a position, such as the second field or the third choice, and never repeats the question's text.
+    *   (Ref: `user_input_plugin.py`, `functions_user_input.py`, `agent_interaction_contracts.py`, `functions_orchestration_schema.py`, `elicitation_choices.py`, `functions_action_credential_runtime.py`, `test_guided_user_input.py`, `test_guided_user_input_orchestration.py`)
+
 *   **Harness Failures Record Their Cause**
     *   Five failures that were logged without a cause now record one: a file step that fails before any render attempt, a calculation that aggregates a value it cannot read, a request refused at planning, a completeness check whose quoted answer text is rejected, and an agent's question to the user that could not be opened.
     *   For the calculation and the completeness check, the model that can correct the problem receives the same details. No prompt or instruction text changed.

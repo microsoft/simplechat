@@ -182,6 +182,9 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     "firstvalidationrule", "previousvalidationrule",
     # The kind of run an agent's question to the user belongs to (chat or orchestration).
     "continuationmode",
+    # What a question's specification was instead of a JSON object, and the first rule its
+    # requested schema departed from.
+    "specificationkind", "firstschemaproblemrule",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
