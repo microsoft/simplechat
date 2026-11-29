@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Cosmos Wave 1 app maintenance framework.
-Version: 0.250.104
+Version: 0.261.497
 Implemented in: 0.250.005
 Conversation cache metrics updated in: 0.250.034
 Stale cache cleanup maintenance updated in: 0.250.038
@@ -154,6 +154,12 @@ def _load_maintenance_module(container, governance_container=None):
     fake_settings = types.ModuleType("functions_settings")
     fake_settings.get_settings = lambda: {}
     sys.modules["functions_settings"] = fake_settings
+    # Each fake sits over its real module, so names the maintenance chain adds later still
+    # import; the values set above are the ones these tests control.
+    sys.modules.update(importlib.import_module("test_support.app_stubs").overlay_real_modules({
+        name: sys.modules[name]
+        for name in ("config", "functions_appinsights", "app_settings_cache", "functions_group", "functions_settings")
+    }))
 
     sys.modules.pop("functions_shared_cache", None)
     sys.modules.pop("functions_conversation_cache", None)

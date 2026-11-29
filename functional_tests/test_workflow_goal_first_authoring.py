@@ -1,7 +1,7 @@
 # test_workflow_goal_first_authoring.py
 """
 Functional tests for complete goal-first drafts and bounded runtime document choice.
-Version: 0.261.336
+Version: 0.261.497
 Implemented in: 0.261.335
 
 Uses the real assist core, selectors, closed chooser and runner dispatch functions.
@@ -27,6 +27,7 @@ import functions_workflow_action_choice as choice
 import functions_workflow_document_selection as selection
 import test_workflow_document_selection as selection_tests
 from functions_workflow_schedules import normalize_workflow_schedule
+from model_endpoint_clients import bind_callable_with_timeout
 from functions_workflow_execution import workflow_execution_scope
 from functions_workflow_runtime_store import WorkflowRuntimeLease
 from functions_workflow_structured_execution import StructuredWorkflowExecution
@@ -239,6 +240,7 @@ def runtime(catalog, decision, *, durable=False):
         _extract_token_usage=lambda _response: {'prompt_tokens': 10, 'completion_tokens': 5, 'total_tokens': 15},
         log_event=lambda *_args, **_kwargs: None,
         OpenAIError=OpenAIError,
+        bind_callable_with_timeout=bind_callable_with_timeout,
         DOCUMENT_ACTION_TYPE_MERGE='merge', DOCUMENT_ACTION_TYPE_COMPARISON='comparison', WorkflowInputError=ValueError)
     workflow = {**catalog.workflow, 'active_task': {'id': 'one', 'instructions': 'Summarize all captured files.'},
                 '_task_document_selection_snapshots': {}}

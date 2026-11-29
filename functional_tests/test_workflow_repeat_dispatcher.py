@@ -1,7 +1,7 @@
 # test_workflow_repeat_dispatcher.py
 """
 Functional tests for post-body Repeat in the production task dispatcher.
-Version: 0.261.120
+Version: 0.261.497
 Implemented in: 0.261.120
 
 Exercises real journal, result transport, typed state, and dispatch checkpoints
@@ -59,7 +59,7 @@ def dispatch(runner, workflow, store):
         execution = StructuredWorkflowExecution(store, lease, workflow, "run", settings={})
         with workflow_execution_scope(execution):
             return runner["_execute_workflow_task_sequence"](
-                workflow, {}, "conversation", "run", None, {}, actor_user_id="owner",
+                workflow, {"enable_workflow_completeness_check": False}, "conversation", "run", None, {}, actor_user_id="owner",
             )
 
 

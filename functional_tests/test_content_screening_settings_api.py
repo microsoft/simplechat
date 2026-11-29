@@ -1,7 +1,7 @@
 # test_content_screening_settings_api.py
 """
 Functional tests for content screening settings and authenticated API contracts.
-Version: 0.261.127
+Version: 0.261.497
 Implemented in: 0.261.106
 Embedding settings concurrency and sanitization merge coverage: 0.261.113
 Enabled-empty policies implemented in: 0.261.114
@@ -98,6 +98,13 @@ def settings_functions(**overrides):
         "contextmanager": contextmanager,
         "COSMOS_METADATA_FIELDS": COSMOS_METADATA_FIELDS,
         "SETTINGS_REVISION_FIELD": SETTINGS_REVISION_FIELD,
+        # The real terms-of-use revision field and normalizer the writer applies.
+        "TERMS_OF_USE_REVISION_KEY": importlib.import_module("functions_terms_of_use_config").TERMS_OF_USE_REVISION_KEY,
+        "normalize_terms_of_use_revision": importlib.import_module(
+            "functions_terms_of_use_config"
+        ).normalize_terms_of_use_revision,
+        # The persona field the log sanitizer redacts.
+        "MODEL_PERSONA_MARKDOWN_FIELD": importlib.import_module("functions_model_persona").MODEL_PERSONA_MARKDOWN_FIELD,
         "AIConnectionError": AIConnectionError,
         "EMBEDDING_SELECTION_KEY": EMBEDDING_SELECTION_KEY,
         "TABULAR_GENERATION_BACKEND_SETTING_KEYS": set(),

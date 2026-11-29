@@ -2,7 +2,7 @@
 # test_v2_admin_global_editor_backend.py
 """
 Functional test for the V2 Admin Settings global agent and action editor backend.
-Version: 0.261.271
+Version: 0.261.497
 Implemented in: 0.261.271
 
 Global agents and actions used to be authored only through the classic
@@ -54,6 +54,13 @@ class CosmosHttpResponseError(Exception):
 class CosmosResourceNotFoundError(CosmosHttpResponseError):
     def __init__(self):
         super().__init__(404)
+
+
+class CosmosAccessConditionFailedError(CosmosHttpResponseError):
+    """The SDK's 412 error, which the editor imports; unused by this fake container."""
+
+    def __init__(self):
+        super().__init__(412)
 
 
 class FakeContainer:
@@ -154,14 +161,26 @@ def engine(monkeypatch):
             "azure.cosmos.exceptions",
             CosmosHttpResponseError=CosmosHttpResponseError,
             CosmosResourceNotFoundError=CosmosResourceNotFoundError,
+            CosmosAccessConditionFailedError=CosmosAccessConditionFailedError,
         ),
-        "azure.core": _module("azure.core", MatchConditions=SimpleNamespace(IfNotModified="IfNotModified")),
+        # The real package, with the string match condition this fake container compares.
+        "azure.core": _module("azure.core", **{
+            **{
+                name: value for name, value in vars(importlib.import_module("azure.core")).items()
+                if not name.startswith("__") or name == "__path__"
+            },
+            "MatchConditions": SimpleNamespace(IfNotModified="IfNotModified"),
+        }),
         "functions_keyvault": _module(
             "functions_keyvault",
             validate_secret_name_dynamic=lambda value: False,
             redact_plugin_secret_values=redact,
             AGENT_SENSITIVE_SECRET_FIELDS=[],
             SQL_PLUGIN_SENSITIVE_AUTH_FIELDS=set(),
+            # The real helper that binds agent credentials to their owner; storage is off.
+            keyvault_agent_save_helper=importlib.import_module(
+                "test_support.agent_credentials"
+            ).real_keyvault_agent_save_helper(settings),
         ),
         "functions_agent_delegation": _module(
             "functions_agent_delegation",
@@ -239,8 +258,10 @@ def test_version_at_least_implementation():
 def test_global_secrets_use_the_classic_global_namespace(engine):
     secret_scope = engine.authoring._secret_scope
     record = {"id": "record-1", "name": "connector"}
+    # Agent credentials are bound to their owner and resource, not the bare record ID.
     assert secret_scope("agents", "admin-1", record, ("azure_openai_gpt_key",), global_scope=True) == (
-        "record-1", "agent", "global",
+        engine.authoring.agent_credential_scope("global", "global", "record-1", ("azure_openai_gpt_key",)),
+        "agent", "global",
     )
     assert secret_scope("actions", "admin-1", record, ("auth", "key"), global_scope=True) == (
         "record-1", "action", "global",

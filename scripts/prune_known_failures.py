@@ -1,8 +1,9 @@
 # prune_known_failures.py
 """Remove known-failures entries for tests that now pass.
 
-Version: 0.261.496
+Version: 0.261.497
 Implemented in: 0.261.496
+Subtest failures counted in: 0.261.497
 
 Usage (from the repository root):
 
@@ -35,8 +36,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 FUNCTIONAL = REPO_ROOT / "functional_tests"
 LIST_PATH = FUNCTIONAL / "known_failures.txt"
 FILE_TIMEOUT_SECONDS = 900
-# "FAILED functional_tests/test_x.py::test_y[param] - message" or "ERROR ...".
-RESULT_LINE = re.compile(r"^(?:FAILED|ERROR) (?:functional_tests[/\\])?(\S+?)(?: - .*)?$")
+# "FAILED functional_tests/test_x.py::test_y[param] - message" or "ERROR ...". A test that
+# fails only in subtests is reported as "SUBFAILED(<subtest parameters>) <test id> - message"
+# and counts as failing; the parameters may contain spaces and parentheses.
+RESULT_LINE = re.compile(r"^(?:FAILED|ERROR|SUBFAILED\(.*?\)) (?:functional_tests[/\\])?(\S+?)(?: - .*)?$")
 
 
 def failing_tests(file_name, file_timeout=FILE_TIMEOUT_SECONDS):

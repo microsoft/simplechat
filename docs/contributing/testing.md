@@ -172,6 +172,25 @@ Each test file's header says what it checks and the version it was added in. To
 find the tests for a part of the application, use `select_tests.py --changed`
 as shown above, or search `functional_tests/` for the module name.
 
+### Open items
+
+Work on the test plan that is not done yet. Check an item off, with the date and
+who did it, in the change that finishes it.
+
+- [ ] **Require the `functional tests` check.** In the repository's branch
+  settings for Development, Staging and main, add `functional tests` as a
+  required status check. Until then nothing blocks a pull request with failing
+  tests from merging. Only a repository administrator can change this.
+- [ ] **Confirm the first Development pull request runs a subset.** The first
+  pull request into Development after 0.261.496 should list fewer than 2,000
+  files in its `plan` job and finish in about 10 minutes. If it selects too much
+  or too little, adjust the rules in `scripts/select_tests.py` and
+  [FUNCTIONAL_TEST_SELECTION.md](../explanation/features/FUNCTIONAL_TEST_SELECTION.md).
+- [ ] **Empty `functional_tests/known_failures.txt`.** 2,451 entries in
+  0.261.494; 531 removed in 0.261.496 and 414 in 0.261.497, leaving 1,506. Most
+  of the rest are assertions that fell behind the application and tests whose
+  harness lacks a fake Cosmos method; see the reason on each line.
+
 ## Running single test files
 
 Running a single file still works both ways:

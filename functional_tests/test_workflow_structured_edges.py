@@ -1,7 +1,7 @@
 # test_workflow_structured_edges.py
 """
 Regression coverage for M4A schema, limits, source snapshots and exact gates.
-Version: 0.261.231
+Version: 0.261.497
 Implemented in: 0.261.116
 History stopped re-checking shared reference sources in: 0.261.231
 
@@ -199,7 +199,7 @@ def test_invalid_selected_output_is_visible_in_exact_attempt_history(runtime):
     with WorkflowRuntimeLease(store, owner_id="invalid-task") as lease:
         controller = StructuredWorkflowExecution(store, lease, workflow, "run")
         with workflow_execution_scope(controller):
-            result = runner["_execute_workflow_task_sequence"](workflow, {}, "conversation", "run", None, {})
+            result = runner["_execute_workflow_task_sequence"](workflow, {"enable_workflow_completeness_check": False}, "conversation", "run", None, {})
     assert result["workflow_outcome"] == {"status": "invalid", "success": False}
     execution = store.journal_page("execution")["items"][0]
     assert execution["state"] == "invalid"
