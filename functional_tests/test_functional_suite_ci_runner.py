@@ -4,14 +4,15 @@
 Functional test for the full-suite CI workflow and its helpers.
 Version: 0.261.495
 Implemented in: 0.261.494
-Push trigger and prune_known_failures.py added in: 0.261.495
+Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.495
 
 This test ensures that the known-failures list guard reports only new entries and,
 like the JavaScript runner, reads the list without pytest,
 that run_tests.py splits the functional files into disjoint shards that cover
-every file, that the workflow runs every shard, the JavaScript suite and the
-guard on pull requests and after merges to Development, and that
-prune_known_failures.py removes only entries for tests that pass.
+every file, that the workflow runs the selected Python files on pull requests into
+Development and every file on pull requests into Staging and main, that
+select_tests.py follows changed names through the application and test support
+modules, and that prune_known_failures.py removes only entries for tests that pass.
 """
 
 import importlib.util
@@ -86,20 +87,78 @@ def test_shards_are_disjoint_and_cover_every_file():
     print("Test passed!")
 
 
-def test_workflow_runs_every_shard_the_js_suite_and_the_guard():
-    """The workflow's shard matrix matches the --shard count and every job is present."""
+def test_workflow_runs_selected_tests_into_development_and_all_into_staging():
+    """Development PRs run the selected Python files; Staging and main PRs run them all."""
     print("Testing the functional test suite workflow...")
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert "pull_request:" in text
-    # A merge to Development runs the suite too, so pull requests that break each
-    # other once combined are caught.
-    assert "push:\n    branches: [Development]" in text.replace("\r\n", "\n")
-    assert "shard: [1, 2, 3, 4, 5, 6, 7, 8]" in text
-    assert "run_tests.py functional --shard ${{ matrix.shard }}/8" in text
+    text = WORKFLOW.read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "pull_request:\n    branches: [Development, Staging, main]" in text
+    assert "push:" not in text  # the full suite runs before merging into Staging, not on every merge
+    assert "github.base_ref == 'Development'" in text and "'--all'" in text
+    assert "select_tests.py $SELECT_ARGS --output selected.txt --github-output" in text
+    assert "shard: ${{ fromJSON(needs.plan.outputs.shards) }}" in text
+    assert ("run_tests.py functional --files-from selected.txt "
+            "--shard ${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}") in text
     assert "run_tests.py js" in text
     assert "check_known_failures_shrink.py" in text
     assert "fail-fast: false" in text
+    assert "name: functional tests" in text and "needs: [known-failures-shrink-only, plan, python, javascript]" in text
     print("Test passed!")
+
+
+def test_selector_runs_everything_when_test_infrastructure_changes():
+    """A change to the runner, conftest, requirements or the workflow selects every file."""
+    select = _load("select_tests")
+    for path in ("functional_tests/conftest.py", "scripts/run_tests.py",
+                 "application/single_app/requirements.txt", ".github/workflows/functional-test-suite.yml"):
+        assert select.select([path]) == "all", path
+    assert select.select(["docs/README.md"]) == list(select.ALWAYS_RUN)
+
+
+def test_selector_follows_test_support_modules_at_any_depth():
+    """azure_stubs is used by group_agent_harness, which test_group_agent_apis uses."""
+    select = _load("select_tests")
+    chosen = select.select(["functional_tests/test_support/azure_stubs.py"])
+    assert "test_group_agent_apis.py" in chosen
+    assert "test_public_file_source_apis.py" in chosen
+    assert "test_functional_suite_ci_runner.py" in chosen
+    assert select.select(["functional_tests/test_group_agent_apis.py"]) == sorted(
+        {"test_group_agent_apis.py", *select.ALWAYS_RUN}
+    )
+
+
+def test_selector_follows_only_the_names_that_changed():
+    """A VERSION bump selects far fewer tests than every test that mentions config."""
+    select = _load("select_tests")
+    config = "application/single_app/config.py"
+    current = (REPO_ROOT / config).read_text(encoding="utf-8")
+    bumped_from = current.replace('VERSION = "', 'VERSION = "0', 1)
+    assert bumped_from != current
+    version_only = select.select([config], old_source=lambda path: bumped_from if path == config else None)
+    whole_module = select.select([config])
+    assert set(version_only) < set(whole_module)
+    assert len(version_only) < len(whole_module) / 2
+
+    old = "X = 1\ndef a():\n    return X\ndef b():\n    return 2\n"
+    new = "X = 2\ndef a():\n    return X\ndef b():\n    return 2\n"
+    assert select.changed_names(old, new) == {"X"}
+    using = select.names_using(new, {"X"})
+    assert "a" in using and "b" not in using
+    assert select.changed_names(old, old + "print('side effect')\n") == {select.WHOLE_MODULE}
+    assert select.changed_names(None, new) == {select.WHOLE_MODULE}
+    routes = '@bp.route("/api/groups/<group_id>/agents", methods=["GET"])\ndef list_agents():\n    pass\n'
+    assert select.route_prefixes(routes, {"list_agents"}) == {"/api/groups/"}
+
+
+def test_selector_shards_and_runner_file_lists(tmp_path):
+    """The shard plan grows with the selection, and run_tests reads the selection file."""
+    select = _load("select_tests")
+    runner = _load("run_tests")
+    assert [select.shard_count(n) for n in (0, 1, 100, 101, 799, 5000)] == [1, 1, 1, 2, 8, 8]
+    listing = tmp_path / "selected.txt"
+    listing.write_text("test_a.py\ntest_b.py\n", encoding="utf-8")
+    assert runner._read_file_list(listing) == {"test_a.py", "test_b.py"}
+    listing.write_text("all\n", encoding="utf-8")
+    assert runner._read_file_list(listing) is None
 
 
 def test_prune_removes_only_entries_for_tests_that_pass():

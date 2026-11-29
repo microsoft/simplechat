@@ -1,16 +1,16 @@
 # functional-test-suite.yml
-# Runs every functional test (Python and JavaScript) on each pull request and after
-# each merge to Development, with the known-failures list active, and keeps that
-# list from growing. The run after a merge catches pull requests that pass on their
-# own but break each other once combined.
-# See docs/contributing/testing.md.
+# Runs the functional tests with the known-failures list active, and keeps that
+# list from growing. See docs/contributing/testing.md, "Test plan":
+# - pull requests into Development run the Python test files the change can
+#   affect (scripts/select_tests.py), and every JavaScript test;
+# - pull requests into Staging and main, and manual runs, run every test.
+# The "functional tests" job passes only when every other job passed; it is the
+# one check to require in branch protection.
 name: Functional test suite
 
 on:
   pull_request:
-    branches: [Development, main]
-  push:
-    branches: [Development]
+    branches: [Development, Staging, main]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +19,11 @@ permissions:
 concurrency:
   group: functional-test-suite-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+env:
+  # Pull requests into Development run the selected Python test files; everything
+  # else runs all of them.
+  SELECT_ARGS: ${{ (github.event_name == 'pull_request' && github.base_ref == 'Development') && format('--base origin/{0}', github.base_ref) || '--all' }}
 
 jobs:
   known-failures-shrink-only:
@@ -37,18 +42,38 @@ jobs:
           python scripts/check_known_failures_shrink.py
           --base "origin/${{ github.event.pull_request.base.ref }}"
 
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      shard_count: ${{ steps.plan.outputs.shard_count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.12'
+      - name: Choose the Python test files
+        id: plan
+        run: python scripts/select_tests.py $SELECT_ARGS --output selected.txt --github-output "$GITHUB_OUTPUT"
+
   python:
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
-    name: python (shard ${{ matrix.shard }} of 8)
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    name: python (shard ${{ matrix.shard }} of ${{ needs.plan.outputs.shard_count }})
     env:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12.12'
@@ -67,8 +92,12 @@ jobs:
           python -m pip install --build-constraint docker-customization/requirements-build.lock.txt -r application/single_app/requirements.txt -r requirements-dev.txt
       - name: Restore frontend dependencies used by some Python tests
         run: npm --prefix application/v2_ui ci --no-audit --no-fund
+      # The selection is the same on every shard (and in the plan job); each shard
+      # runs every Nth file of it.
       - name: Run functional tests
-        run: python scripts/run_tests.py functional --shard ${{ matrix.shard }}/8
+        run: |
+          python scripts/select_tests.py $SELECT_ARGS --output selected.txt > /dev/null
+          python scripts/run_tests.py functional --files-from selected.txt --shard ${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}
 
   javascript:
     runs-on: ubuntu-24.04
@@ -85,3 +114,21 @@ jobs:
         run: npm --prefix application/v2_ui ci --no-audit --no-fund
       - name: Run JavaScript functional tests
         run: python scripts/run_tests.py js
+
+  result:
+    name: functional tests
+    if: always()
+    needs: [known-failures-shrink-only, plan, python, javascript]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every functional test job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "A functional test job finished with: $result"; exit 1 ;;
+            esac
+          done

@@ -76,22 +76,103 @@ the Kth, which is how CI splits the suite:
 python scripts/run_tests.py functional --shard 1/8
 ```
 
-## Continuous integration
+## Test plan
+
+Changes flow Development → Staging → main (`enforce-branch-flow.yml`). Each step
+runs more tests than the one before:
+
+| When | Functional tests | Other test and check workflows |
+|---|---|---|
+| Pull request into **Development** | The Python test files the change can affect (`scripts/select_tests.py`, below), all JavaScript tests, and the known-failures shrink guard | Python syntax, Swagger routes, XSS sinks, broken access control, Cosmos response contracts, release notes, local browser assets, model catalog contracts (each when its paths change), and the malicious-PR review |
+| Pull request into **Staging** | **Every** Python and JavaScript test, and the shrink guard | Swagger routes; the staging UI smoke test when its files change |
+| Merge into **Staging** | — (the pull request already ran them all) | The staging UI smoke test (`ui_tests/test_staging_chat_smoke.py`) against the staging deployment |
+| Pull request into **main** | **Every** Python and JavaScript test, and the shrink guard | Python syntax, Swagger routes |
+| Any time (Actions tab, *Run workflow*) | **Every** test | The XSS and broken-access-control full scans |
+
+Everything runs before Staging, so a test that a Development pull request did not
+select still has to pass before the change reaches Staging. If a full run on a
+Staging pull request finds a broken test, fix it in a pull request into Development
+as usual.
+
+The UI suite (`ui_tests/`, about 490 files) is not run by these workflows except
+for the staging smoke test, because most of it needs a browser and a built V2 SPA.
+Run it locally before changing the UI (see *Running the suites*).
+
+### Which Python tests a Development pull request runs
+
+`scripts/select_tests.py` compares the pull request with Development and selects
+a test file when:
+
+* the test file itself changed, or its entry in `known_failures.txt` changed;
+* it uses a changed module in `functional_tests/test_support/`, directly or
+  through another support module;
+* it refers to an affected application module, by importing it, quoting its name
+  (`import_module("x")`, `sys.modules["x"]`) or using its path (`x.py`), **and**
+  it uses one of that module's changed names, or the URL of a changed route.
+  An application module is affected when it changed, or when it imports an
+  affected module and uses one of its changed names. In that case its own
+  changed names are the functions and classes that use them, and so on through
+  the imports. A version bump in `config.py` therefore selects the tests that
+  read `VERSION` (and the tests of `app.py`, which uses it at import), not every
+  test that stubs `config`;
+* it names a changed template, script, stylesheet or V2 UI file by file name;
+* or it is `test_functional_suite_ci_runner.py`, which checks the CI itself.
+
+A change to the test infrastructure runs every file. That covers
+`functional_tests/conftest.py`, the known-failures plugin, `run_tests.py`,
+`select_tests.py`, the requirements files and the workflow. Typical pull requests
+select 250–350 of the 2,000 files, which should take about 10 minutes compared
+with about 27 for every file. A
+change to something much of the application uses, such as `get_settings`,
+selects 750 or more.
+
+The same script answers *which tests cover this file?*:
+
+```powershell
+python scripts/select_tests.py --changed application/single_app/functions_documents.py
+```
+
+```powershell
+python scripts/select_tests.py --base origin/Development
+```
+
+The first lists every test that depends on the file (with no base to compare
+with, all of the file counts as changed). The second lists what CI will run for
+your branch.
+
+### The functional test workflow
 
 The **Functional test suite** workflow
-(`.github/workflows/functional-test-suite.yml`) runs on every pull request to
-Development and main, and after each merge to Development (which catches pull
-requests that break each other once combined):
+(`.github/workflows/functional-test-suite.yml`) has these jobs:
 
-* all Python functional tests, split across eight jobs with
-  `run_tests.py functional --shard K/8`;
-* all JavaScript functional tests with `run_tests.py js`;
-* `scripts/check_known_failures_shrink.py`, which fails the pull request when
-  `functional_tests/known_failures.txt` gains an entry.
+* `plan` chooses the Python test files and how many jobs to split them across
+  (about 100 files per job, at most eight);
+* `python (shard K of N)` runs `run_tests.py functional --files-from selected.txt
+  --shard K/N`;
+* `javascript` runs all JavaScript functional tests with `run_tests.py js`;
+* `known-failures-shrink-only` runs `scripts/check_known_failures_shrink.py`,
+  which fails the pull request when `functional_tests/known_failures.txt` gains
+  an entry;
+* `functional tests` passes only when all the others passed. It is the one
+  check to require in branch protection, since the number of Python jobs varies.
 
 A pull request that breaks a test therefore has to fix it in the same change,
 and one that fixes a listed test has to remove its line. A fork gets the same
 checks by enabling GitHub Actions.
+
+### What the tests cover
+
+| Suite | Files | Main areas (by file name prefix) |
+|---|---|---|
+| Python functional | about 2,030 | orchestration (230), V2 UI and APIs (185), workflows (160), group workspaces (120), chat (100), tabular analysis (70), documents (60), public workspaces (60), admin (45), models, Microsoft 365, agents, content screening, data management, Cosmos contracts, Control Center, actions, plugins and MCP |
+| JavaScript functional | about 130 | V2 UI logic (`test_v2_*.mjs`), workflow and model connection clients |
+| UI (Playwright) | about 490 | V2 pages and workspaces, admin settings, chat; one staging smoke test |
+
+Each test file's header says what it checks and the version it was added in. To
+find the tests for a part of the application, use `select_tests.py --changed`
+as shown above, or search `functional_tests/` for the module name.
+
+## Running single test files
 
 Running a single file still works both ways:
 

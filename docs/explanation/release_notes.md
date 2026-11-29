@@ -14,10 +14,14 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 #### New Features
 
-*   **Functional Tests Run After Each Merge to Development**
-    *   The Functional test suite workflow also runs on pushes to Development, so pull requests that pass on their own but break each other once merged are caught.
-    *   `scripts/prune_known_failures.py` runs the named test files with the known-failures list switched off and removes the entries for tests that now pass.
-    *   (Ref: `functional-test-suite.yml`, `prune_known_failures.py`, `test_functional_suite_ci_runner.py`, `docs/contributing/testing.md`)
+*   **Development Pull Requests Run Only the Tests a Change Can Affect; Staging Runs Them All**
+    *   Pull requests into Development now run the Python functional test files that `scripts/select_tests.py` selects, plus every JavaScript test. Pull requests into Staging and main, and manual runs, still run every test, so nothing reaches Staging without the full suite.
+    *   A test is selected when it changed or uses a changed test support module. It is also selected when it refers to an affected application module and uses one of that module's changed names or routes. Changed names are followed through the imports, so a version bump selects the tests that read `VERSION`, not every test that stubs `config`. A change to the test infrastructure runs everything.
+    *   Over the last 24 pull requests into Development, most would have run 255–360 of the 2,000 files, about 10 minutes instead of 27.
+    *   The number of Python jobs now follows the selection (about 100 files each, at most eight). A new `functional tests` check passes only when every job passed, for use in branch protection.
+    *   `scripts/run_tests.py functional --files-from FILE` runs only the listed test files. `scripts/prune_known_failures.py` removes known-failures entries for tests that now pass.
+    *   `docs/contributing/testing.md` has a new test plan: what runs on pull requests into Development, Staging and main, how tests are selected, and what the suites cover.
+    *   (Ref: `select_tests.py`, `run_tests.py`, `prune_known_failures.py`, `functional-test-suite.yml`, `test_functional_suite_ci_runner.py`, `FUNCTIONAL_TEST_SELECTION.md`, `docs/contributing/testing.md`)
 
 ### **(v0.261.494)**
 
