@@ -372,7 +372,7 @@
                         </button>
                         {% endif %}
                         {% if settings.enable_chat_file_uploads %}
-                        <input type="file" id="file-input" accept="{% for extension in chat_upload_extensions %}.{{ extension }}{% if not loop.last %},{% endif %}{% endfor %}" data-personal-accept="{% for extension in chat_upload_extensions %}.{{ extension }}{% if not loop.last %},{% endif %}{% endfor %}" data-group-accept="{% for extension in chat_group_upload_extensions %}.{{ extension }}{% if not loop.last %},{% endif %}{% endfor %}" style="display: none"/>
+                        <input type="file" id="file-input" accept="{% for extension in chat_upload_extensions %}.{{ extension }}{% if not loop.last %},{% endif %}{% endfor %}" data-personal-accept="{% for extension in chat_upload_extensions %}.{{ extension }}{% if not loop.last %},{% endif %}{% endfor %}" data-group-accept="{% for extension in chat_group_upload_extensions %}.{{ extension }}{% if not loop.last %},{% endif %}{% endfor %}" class="d-none" />
                         <button id="choose-file-btn" class="btn btn-outline-secondary btn-sm file-btn position-relative" data-bs-toggle="tooltip" data-bs-placement="top" title="Select and automatically upload a file to this conversation ({{ chat_upload_extensions | join(', ') }})">
                             <i class="bi bi-paperclip"></i> <span class="file-btn-text">File</span>
                             <span id="cancel-file-selection" class="position-absolute top-50 end-0 translate-middle-y me-1" style="display: none; cursor: pointer;" title="Cancel file selection">
