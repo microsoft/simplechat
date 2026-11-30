@@ -19765,10 +19765,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "79af99ae3e53fc0f88e5d7437fbe02a14cd2f8dfe01166ca3fdba0d60a2f3a8f"
+        "module_sha256": "b0c1cbee8ce516297c881ffab662938f72d7691752253c8a373327136ce06a0f"
       },
       "classification": "sdk-compatible",
-      "contract": "persist_mcp_tool_drift: SDK point documents are consumed through Mapping reads and setdefault before an unchanged whole-document replacement. Numeric fingerprint canonicalization changes only a separate hash helper; the storage owner body is unchanged. Real-owner runtime tests retain nested fields and ETags, verify personal/group/global read routing, persist drift, and retry notification creation through a 409 and SDK-shaped scoped read without duplicate delivery.",
+      "contract": "persist_mcp_tool_drift: SDK point documents are consumed through Mapping reads and setdefault before an unchanged whole-document replacement. Numeric fingerprint canonicalization changes only a separate hash helper; the storage owner body is unchanged. Real-owner runtime tests retain nested fields and ETags, verify personal/group/global read routing, persist drift, and retry notification creation through a 409 and SDK-shaped scoped read without duplicate delivery. Treating a retired stdio action as a new connection during save validation changes only validate_mcp_tool_pinning_for_save; the storage owner body is unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_mcp_drift_cosmos_contract.py::test_drift_owner_persists_sdk_documents_and_retries_notification"

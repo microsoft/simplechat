@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional tests for personal action bulk-save identity and preflight safety.
-Version: 0.261.504
+Version: 0.261.037
 Implemented in: 0.240.019
 Updated in: 0.261.037
 
@@ -29,13 +29,8 @@ sys.path.insert(0, str(APP_DIR))
 import functions_action_manifest as manifests
 import functions_legacy_action_management as legacy
 import functions_mcp_operations as operations
-import functions_mcp_tool_pinning as tool_pinning
-import functions_workspace_authoring as authoring
 import json_schema_validation as schema_validation
 from test_mcp_action_route_security import load_route_functions
-
-
-FIXTURE_TOOL = {"name": "lookup", "description": "Fixture tool", "input_schema": {"type": "object"}}
 
 
 def action_fixture(name="original", action_id="existing-id"):
@@ -48,16 +43,7 @@ def action_fixture(name="original", action_id="existing-id"):
         "endpoint": "https://mcp.example.test/mcp",
         "auth": {"type": "NoAuth"},
         "metadata": {"type": "mcp"},
-        "additionalFields": {
-            "transport": "sse",
-            "auth_method": "none",
-            # New MCP actions save only with discovered tools whose fingerprints were approved.
-            "mcp_tools": [deepcopy(FIXTURE_TOOL)],
-            tool_pinning.MCP_TOOL_FINGERPRINTS_FIELD: tool_pinning.build_mcp_tool_fingerprints(
-                [deepcopy(FIXTURE_TOOL)],
-                discovered_at="2026-01-01T00:00:00+00:00",
-            ),
-        },
+        "additionalFields": {"transport": "sse", "auth_method": "none"},
     }
 
 
@@ -94,10 +80,6 @@ class UserPluginBulkSaveTests(unittest.TestCase):
             **vars(legacy),
             "logging": logging,
             "jsonify": jsonify,
-            "WorkspaceAuthoringValidation": authoring.WorkspaceAuthoringValidation,
-            "validate_action_connection_update": authoring.validate_action_connection_update,
-            "validate_editor_action_manifest": authoring.validate_editor_action_manifest,
-            "validate_mcp_tool_pinning_for_save": tool_pinning.validate_mcp_tool_pinning_for_save,
             "request": request,
             "get_current_user_id": lambda: "current-user",
             "get_global_actions": lambda *args, **kwargs: [],
@@ -138,7 +120,6 @@ class UserPluginBulkSaveTests(unittest.TestCase):
         load_route_functions(self.namespace, {
             "_apply_plugin_runtime_defaults", "_handle_mcp_configuration_error",
             "_handle_legacy_action_error", "set_user_plugins",
-            "_prepare_personal_action_payload", "_create_personal_action",
         })
         self.app = Flask(__name__)
         self.app.config["TESTING"] = True

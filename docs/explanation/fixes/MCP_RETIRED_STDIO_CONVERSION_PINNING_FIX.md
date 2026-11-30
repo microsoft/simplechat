@@ -41,7 +41,11 @@ compared field by field.
 - `functional_tests/test_mcp_tool_fingerprint_pinning.py` adds
   `test_converting_a_retired_stdio_action_needs_approval_instead_of_failing`.
   It fails on the previous code and passes with the fix.
-- `functional_tests/test_user_plugin_bulk_save_id_preservation.py` exercises the
-  bulk save with a legacy stdio action converted to a remote one, including the
-  conflict preflight cases that must report 409 rather than the discovery message.
+- `functional_tests/test_mcp_drift_cosmos_contract.py` still passes: the module's
+  storage owner, `persist_mcp_tool_drift`, is unchanged, and its reviewed boundary
+  in `functional_tests/cosmos_response_boundaries.json` is re-recorded for the new
+  module digest.
+- `functional_tests/test_user_plugin_bulk_save_id_preservation.py` stays on the
+  known-failures list: its harness needs imports that change a reviewed Cosmos
+  seam, which needs fault-injection evidence first.
 - `functional_tests/test_mcp_legacy_stdio_management.py` passes in full.
