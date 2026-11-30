@@ -174,6 +174,14 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         for step in (record.get('plan') or {}).get('steps') or [] if isinstance(step, dict)
     ):
         return None, 'external_effect'
+    if any(
+        isinstance(step, dict) and step.get('status') == 'failed'
+        and (step.get('failure') or {}).get('repeats_on_retry') is True
+        for step in record.get('execution_steps') or []
+    ):
+        # A step said the same inputs fail the same way, such as a file refused for its content.
+        # The server does not start that attempt by itself; the person may still ask for it.
+        return None, 'repeats'
     limit = round_limit(settings)
     rounds = max(0, int(record.get('attempt_index') or 1) - 1)
     if rounds >= limit:

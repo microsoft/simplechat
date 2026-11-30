@@ -3219,13 +3219,13 @@ def failure_repeats_on_retry(failure):
     attempt authors the program again. Whether a second such attempt is a third is decided by
     the round limit and the stall check, not here.
 
-    A file render refused for the content it was given repeats too (``repeats_on_retry``): the
-    next attempt reuses the prepared content, so the same file is refused the same way.
+    A file render refused for the content it was given is marked ``repeats_on_retry``. That
+    mark stops only the attempt the server would start by itself (``automatic_continuation``);
+    a retry the person asks for stays available.
     """
     failure = failure if isinstance(failure, dict) else {}
     return (
-        failure.get('repeats_on_retry') is True
-        or failure.get('code') in REQUEST_REFUSAL_FAILURE_CODES
+        failure.get('code') in REQUEST_REFUSAL_FAILURE_CODES
         or failure.get('calculation_cause') in {
             'generation_incomplete', 'relationship_grain_invalid',
             'calculation_program_invalid',

@@ -226,7 +226,18 @@ def test_a_render_refused_for_its_content_is_not_run_again_unchanged():
     failure["repeats_on_retry"] = True
     # The statement survives the copy a saved step keeps.
     assert schema.safe_failure(failure)["repeats_on_retry"] is True
-    assert schema.failure_repeats_on_retry(schema.safe_failure(failure)) is True
+    # The person's own retry stays available; only the server's own next attempt is withheld.
+    assert schema.failure_repeats_on_retry(schema.safe_failure(failure)) is False
+    progress = importlib.import_module("functions_orchestration_progress")
+    record = {"status": "failed", "attempt_index": 1, "plan": {"steps": []}, "execution_steps": [
+        {"step_id": "pdf", "status": "failed", "failure": schema.safe_failure(failure)},
+    ]}
+    recovery = {"eligible": True, "requires_confirmation": False, "retry_step_ids": ["pdf"]}
+    on = {"enable_chat_orchestration_reactive_loop": True}
+    assert progress.automatic_continuation(record, recovery, on) == (None, "repeats")
+    record["execution_steps"][0]["failure"] = schema.build_failure("step_failed")
+    decision, reason = progress.automatic_continuation(record, recovery, on)
+    assert reason is None and decision["recovery"] == "continue_attempt"
     assert "repeats_on_retry" not in schema.safe_failure({"code": "step_failed", "repeats_on_retry": "yes"})
     scope = {}
     begin = rendering_source.index("_CONTENT_REFUSAL_CODES = frozenset({")
