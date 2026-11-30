@@ -1,7 +1,7 @@
 # test_orchestration_plan_revision_references.py
 """
 Functional tests for `#` document and tag references in the plan editor's Ask AI.
-Version: 0.261.201
+Version: 0.261.505
 Implemented in: 0.261.201
 Refs: microsoft/simplechat#1556
 
@@ -32,6 +32,7 @@ authorizer is replaced by a recorder with the same contract in the route tests, 
 real against the in-memory reference world in the ``resolve_plan_edit_references`` tests.
 """
 
+import importlib
 import json
 import sys
 import types
@@ -169,7 +170,7 @@ class PlanReferenceRouteTests(unittest.TestCase):
                 entries.append({
                     'document_id': document_id,
                     'file_name': self.document_names.get(document_id, f'{document_id}.pdf'),
-                    'scope': scope, 'scope_id': scope_id,
+                    'scope': scope, 'scope_id': scope_id, 'source_kind': 'narrative',
                     'authorization_status': 'authorized' if readable else 'denied',
                 })
             return entries
@@ -182,6 +183,11 @@ class PlanReferenceRouteTests(unittest.TestCase):
             }),
             # Running a plan checks its references again, through the question card's path.
             patch.object(self.route, 'resolve_elicitation_references', elicitation_references),
+            # Planner candidates are checked through the strict orchestration source resolver.
+            patch.object(
+                importlib.import_module('functions_orchestration_source_access'),
+                'resolve_orchestration_source_manifest', manifest,
+            ),
         ]
         for patcher in patchers:
             patcher.start()

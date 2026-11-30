@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_defaults_api.py
 """
 Functional tests for embedding defaults and administrator save boundaries.
-Version: 0.261.436
+Version: 0.261.505
 Implemented in: 0.261.106
 
 Mount the actual Flask handlers and pure profile/preflight collaborators with
@@ -43,7 +43,8 @@ from functions_model_endpoint_validation import (
 )
 from functions_keyvault_errors import KeyVaultSecretStorageError
 from admin_settings_secret_utils import is_admin_settings_redacted_secret
-from content_screening.contracts import ScreeningError
+from content_screening.contracts import ScreeningCitationsRequiredError, ScreeningError, ScreeningValidationError
+import functions_model_persona as model_persona
 from test_app_settings_store_consistency import AppSettingsStore, FakeCosmos, SettingsConflictError
 from model_endpoint_profiles import merge_profile_credential_approval
 
@@ -256,7 +257,7 @@ class AdminApiHarness:
             "release_data_management_search_write_fence": release_fence,
             "preserve_legacy_embedding_form_settings": preserve_legacy_embedding_form_settings,
             "normalize_model_endpoints": lambda endpoints: (copy.deepcopy(endpoints), False),
-            "sanitize_model_endpoints_for_frontend": lambda endpoints: [
+            "sanitize_model_endpoints_for_frontend": lambda endpoints, **_options: [
                 {key: copy.deepcopy(value) for key, value in endpoint.items() if key != "auth"}
                 for endpoint in endpoints
             ],
@@ -273,6 +274,18 @@ class AdminApiHarness:
                 "status": "not_configured", "reason": "key_vault_disabled", "message": "",
             },
             "_redact_admin_settings_for_v2": lambda updates: copy.deepcopy(updates),
+            # Settings and endpoint saves now also run these real checks.
+            "AZURE_ENVIRONMENT": "public",
+            "ScreeningValidationError": ScreeningValidationError,
+            "ScreeningCitationsRequiredError": ScreeningCitationsRequiredError,
+            "MODEL_PERSONA_ENABLED_FIELD": model_persona.MODEL_PERSONA_ENABLED_FIELD,
+            "MODEL_PERSONA_MARKDOWN_FIELD": model_persona.MODEL_PERSONA_MARKDOWN_FIELD,
+            "MODEL_PERSONA_TEXT_VISIBLE_FIELD": model_persona.MODEL_PERSONA_TEXT_VISIBLE_FIELD,
+            "validate_model_persona_collection_size": model_persona.validate_model_persona_collection_size,
+            "validate_model_persona_settings_document": model_persona.validate_model_persona_settings_document,
+            # Web IQ credential staging needs Key Vault; these saves never turn it on.
+            "validate_secret_name_dynamic": lambda *_args, **_kwargs: self.fail("Unexpected Key Vault check."),
+            "secret_reference_matches_context": lambda *_args, **_kwargs: self.fail("Unexpected Key Vault check."),
         })
         load_functions(
             APP_ROOT / "functions_embedding_compatibility.py",
@@ -297,6 +310,7 @@ class AdminApiHarness:
                 "normalize_default_model_selection", "resolve_model_selection",
                 "resolve_default_model_selection", "resolve_metadata_extraction_model_selection",
                 "merge_model_endpoint_auth", "merge_model_endpoint_payload",
+                "validate_content_screening_settings",
             },
             namespace,
             constants={"EMPTY_DEFAULT_MODEL_SELECTION"},
@@ -311,7 +325,7 @@ class AdminApiHarness:
                 "v2_admin_get_model_selection", "v2_admin_set_model_selection",
                 "v2_admin_list_model_endpoints", "v2_admin_get_model_endpoint",
                 "v2_admin_create_model_endpoint", "v2_admin_update_model_endpoint",
-                "v2_admin_delete_model_endpoint", "v2_admin_patch_settings",
+                "v2_admin_delete_model_endpoint", "v2_admin_patch_settings", "_persist_v2_admin_settings",
             },
             namespace,
             constants={"MODEL_CATALOG_KINDS"},

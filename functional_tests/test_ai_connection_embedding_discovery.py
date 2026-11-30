@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_discovery.py
 """
 Functional tests for embedding discovery and chat-test capability isolation.
-Version: 0.261.140
+Version: 0.261.505
 Implemented in: 0.261.106
 Resolver fakes carry the optional named-group ``group_id`` (M5C §2.1): 0.261.140
 
@@ -33,8 +33,21 @@ from functions_model_endpoint_types import (
     get_model_endpoint_api_type, resolve_model_endpoint_request_model,
 )
 from functions_model_endpoint_validation import ModelEndpointValidationError, validate_custom_model_endpoint
-from functions_model_endpoint_urls import resolve_custom_openai_base_url
-from model_endpoint_clients import normalize_anthropic_messages_url, normalize_openai_style_base_url
+from functions_model_endpoint_urls import resolve_custom_openai_base_url, routing_schema_version
+from model_endpoint_clients import (
+    normalize_anthropic_messages_url,
+    normalize_openai_style_base_url,
+    resolve_model_inference_endpoint,
+)
+from model_endpoint_profiles import (
+    GENAI_MIL_PROFILE,
+    GenAIMilRequestError,
+    get_custom_endpoint_profile,
+    merge_profile_credential_approval,
+)
+import functions_model_persona as model_persona
+from functions_model_endpoint_app_identity import check_application_identity_request
+from functions_model_endpoint_urls import normalize_model_endpoint_routing
 from admin_settings_secret_utils import is_admin_settings_redacted_secret
 from test_ai_connection_embedding_defaults_api import load_functions
 
@@ -174,6 +187,10 @@ class EmbeddingDiscoveryTests(unittest.TestCase):
             "admin_required": guard(lambda: self.admin),
             "enabled_required": lambda key: guard(lambda: self.flags[key]),
             "resolve_request_endpoint_payload": resolve_payload,
+            # The test route first checks whether a saved endpoint uses explicit routing.
+            "resolve_endpoint_by_id": lambda _user_id, _scope, _endpoint_id, group_id=None: copy.deepcopy(
+                self.stored_endpoint,
+            ),
             "build_cognitive_services_client": build_arm,
             "fetch_foundry_project_deployments": fetch_foundry,
             "infer_model_endpoint_protocol": lambda *_args: "azure_openai",
@@ -187,6 +204,13 @@ class EmbeddingDiscoveryTests(unittest.TestCase):
             "get_current_user_id": lambda: "authorized-user",
             "require_active_group": lambda _user_id: "authorized-group",
             "assert_group_role": assert_group_role,
+            "resolve_model_inference_endpoint": resolve_model_inference_endpoint,
+            "routing_schema_version": routing_schema_version,
+            "GENAI_MIL_PROFILE": GENAI_MIL_PROFILE,
+            "GenAIMilRequestError": GenAIMilRequestError,
+            "get_custom_endpoint_profile": get_custom_endpoint_profile,
+            # GenAI.mil discovery loads application settings; these Azure and Foundry cases never reach it.
+            "fetch_genai_mil_models": lambda *_args, **_kwargs: self.fail("GenAI.mil discovery was not expected."),
         }
         load_functions(
             APP_ROOT / "route_backend_models.py",
@@ -209,6 +233,13 @@ class EmbeddingDiscoveryTests(unittest.TestCase):
         self.namespace.update({
             "resolve_endpoint_by_id": lambda _user_id, _scope, _endpoint_id, group_id=None: copy.deepcopy(self.stored_endpoint),
             "SecretReturnType": SimpleNamespace(VALUE="value"),
+            # The real merge and request checks read these alongside the stored endpoint.
+            "MODEL_PERSONA_ENABLED_FIELD": model_persona.MODEL_PERSONA_ENABLED_FIELD,
+            "MODEL_PERSONA_MARKDOWN_FIELD": model_persona.MODEL_PERSONA_MARKDOWN_FIELD,
+            "MODEL_PERSONA_TEXT_VISIBLE_FIELD": model_persona.MODEL_PERSONA_TEXT_VISIBLE_FIELD,
+            "merge_profile_credential_approval": merge_profile_credential_approval,
+            "normalize_model_endpoint_routing": normalize_model_endpoint_routing,
+            "check_application_identity_request": check_application_identity_request,
         })
 
         def hydrate(endpoint, endpoint_id, **_kwargs):
@@ -371,9 +402,9 @@ class EmbeddingDiscoveryTests(unittest.TestCase):
                 self.assertEqual(400, response.status_code)
                 self.assertEqual("model_capability_unavailable", response.json["code"])
         self.assertEqual([], self.inference_calls)
-        # The legacy global, user and group routes never name a group (M5C §2.1).
         self.assertEqual(["global", "user", "group"], self.resolved_scopes)
-        self.assertEqual([None, None, None], self.resolved_group_ids)
+        # The legacy group test route resolves the active group once, so lookup and payload use the same group.
+        self.assertEqual([None, None, "authorized-group"], self.resolved_group_ids)
 
     def test_unrelated_manual_chat_aliases_remain_supported(self):
         response = self.client.post("/api/models/test-model", json={

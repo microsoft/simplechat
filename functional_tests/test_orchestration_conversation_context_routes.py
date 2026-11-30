@@ -1,7 +1,7 @@
 # test_orchestration_conversation_context_routes.py
 """
 Functional tests for conversation context across current orchestration HTTP/SSE routes.
-Version: 0.261.498
+Version: 0.261.505
 Implemented in: 0.261.096
 Prompt attachment integration: 0.261.097
 Direct action integration: 0.261.098
@@ -77,7 +77,8 @@ class ModelBoundary:
             })
         elif self.modules.planner.PLAN_EDIT_INSTRUCTIONS in system:
             raise AssertionError("Plan edit calls are handled by the plan revision fixture.")
-        elif self._is_planner_call(system, kwargs["messages"][1]["content"]):
+        # The harness answer call sends one user message; planner calls send a system and a user message.
+        elif len(kwargs["messages"]) > 1 and self._is_planner_call(system, kwargs["messages"][1]["content"]):
             request_text = json.loads(kwargs["messages"][1]["content"])["message"]
             text = json.dumps(self.plan_override or json.loads(_search_then_answer_plan(request_text)))
         else:
@@ -266,9 +267,11 @@ class ConversationRouteTests(unittest.TestCase):
             source = "request" if selection else "legacy"
             answer_selection = None
             if planner and settings.get("chat_orchestration_planner_model_id") == "luna-model":
+                # Production keeps the admin default's global scope on the answer selection.
                 answer_selection = {
                     "model_deployment": "gpt-5.6-terra", "model_provider": "aoai",
                     "model_endpoint_id": "selected-endpoint", "model_id": "terra-model",
+                    "model_scope_type": "global", "model_scope_id": "global",
                 }
                 deployment = "gpt-5.6-luna"
                 endpoint_id = "selected-endpoint"
@@ -307,10 +310,15 @@ class ConversationRouteTests(unittest.TestCase):
                 self.model, deployment, provider=provider, endpoint_id=endpoint_id, model_id=model_id,
                 behavior_name=behavior, reasoning_effort=seeds.get("reasoning_effort", ""), source=source,
                 answer_selection=answer_selection,
+                # Production carries the requested selection's scope onto the answer.
+                model_scope_type=selection.get("model_scope_type") or "",
+                model_scope_id=selection.get("model_scope_id") or "",
             )
 
+        # ``terminal`` is set only when one turn across attempts is on, which these tests leave off.
         def prepare_execution(record, data, user_id, settings, snapshot, identity, execution_identity, services,
-                              after=None):
+                              after=None, terminal=None):
+            assert terminal is None
             try:
                 claimed = self.route.claim_plan_run(
                     record["id"], user_id, record["conversation_id"], plan_id=data.get("plan_id"),

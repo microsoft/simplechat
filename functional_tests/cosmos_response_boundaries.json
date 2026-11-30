@@ -19765,10 +19765,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "79af99ae3e53fc0f88e5d7437fbe02a14cd2f8dfe01166ca3fdba0d60a2f3a8f"
+        "module_sha256": "b0c1cbee8ce516297c881ffab662938f72d7691752253c8a373327136ce06a0f"
       },
       "classification": "sdk-compatible",
-      "contract": "persist_mcp_tool_drift: SDK point documents are consumed through Mapping reads and setdefault before an unchanged whole-document replacement. Numeric fingerprint canonicalization changes only a separate hash helper; the storage owner body is unchanged. Real-owner runtime tests retain nested fields and ETags, verify personal/group/global read routing, persist drift, and retry notification creation through a 409 and SDK-shaped scoped read without duplicate delivery.",
+      "contract": "persist_mcp_tool_drift: SDK point documents are consumed through Mapping reads and setdefault before an unchanged whole-document replacement. Numeric fingerprint canonicalization changes only a separate hash helper; the storage owner body is unchanged. Real-owner runtime tests retain nested fields and ETags, verify personal/group/global read routing, persist drift, and retry notification creation through a 409 and SDK-shaped scoped read without duplicate delivery. Treating a retired stdio action as a new connection during save validation changes only validate_mcp_tool_pinning_for_save; the storage owner body is unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_mcp_drift_cosmos_contract.py::test_drift_owner_persists_sdk_documents_and_retries_notification"
@@ -34950,7 +34950,7 @@
     },
     "deployers/bicep/postconfig.py::<module>": {
       "boundary": {
-        "sha256": "a64112a2d9c349dce8cf1fe077450f6f64fd744aebd44ff10a7f926a159bda85",
+        "sha256": "309e0b95b2f5bdddcf2eb13a83e64aa6f3ea5a0e68962d2eac93b36051938bd7",
         "points": [
           {
             "method": "read_item",
@@ -34960,10 +34960,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a64112a2d9c349dce8cf1fe077450f6f64fd744aebd44ff10a7f926a159bda85"
+        "module_sha256": "309e0b95b2f5bdddcf2eb13a83e64aa6f3ea5a0e68962d2eac93b36051938bd7"
       },
       "classification": "sdk-compatible",
-      "contract": "The real postconfig module consumes installed-SDK CosmosDict reads as mutable mappings through deepcopy, field updates and optional-service configuration. persist_settings owns strict cache/storage normalization and conditional writes. Runtime evidence executes the full module for existing and missing documents; all returned point documents retain SDK shape and matching ETag response headers.",
+      "contract": "The real postconfig module consumes installed-SDK CosmosDict reads as mutable mappings through deepcopy, field updates and optional-service configuration. persist_settings owns strict cache/storage normalization and conditional writes. Runtime evidence executes the full module for existing and missing documents; all returned point documents retain SDK shape and matching ETag response headers. The Azure Government Speech endpoint and authentication configuration changes module-level settings logic only; the point reads and writes are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_deployer_postconfig_sdk_contract.py::test_real_postconfig_module_accepts_sdk_point_documents"

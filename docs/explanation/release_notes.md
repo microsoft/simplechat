@@ -2,6 +2,21 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.505)**
+
+#### Bug Fixes
+
+*   **A Retired Stdio MCP Action Can Be Converted to a Remote Server Again**
+    *   Converting a retired stdio MCP action to a remote server from the personal actions list failed with "Discover and approve MCP tools before saving this action." even after the tools were discovered and approved.
+    *   The approval check read the old stdio connection to compare it with the new one, and reading a stdio connection is refused. The old stdio action is now treated as having no connection to compare, so the conversion needs approved tools like any new connection, and saves once they are approved.
+    *   (Ref: `functions_mcp_tool_pinning.py`, `test_mcp_tool_fingerprint_pinning.py`, `cosmos_response_boundaries.json`, [MCP Retired Stdio Conversion Pinning Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/MCP_RETIRED_STDIO_CONVERSION_PINNING_FIX.md))
+
+*   **150 More Listed Tests Pass**
+    *   Test harnesses brought up to date with the application: the Microsoft 365 loader keeps the exceptions it catches as exception classes; extracted chat, model, settings, plugin and document code gets the helpers it now calls, from the real modules; run records are read without Cosmos metadata, as production reads them; the plan revision harness patches the source check where it now runs; and agent credential checks follow the owner-bound credential names.
+    *   New MCP actions in the fixtures carry approved tool fingerprints, and planner fakes answer every repair attempt.
+    *   `functional_tests/known_failures.txt` goes from 1,095 entries to 944.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_m365_loader_preflight.py`, `test_chat_reasoning_runtime.py`, `test_document_transform_rendering.py`, `test_orchestration_plan_revision_references.py`, `test_orchestration_conversation_context_routes.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.504)**
 
 #### Bug Fixes
@@ -10,6 +25,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Speech post-configuration now converts the provisioned STS token URL into the custom-domain resource endpoint, selects the deployment authentication mode, records the managed-identity Speech resource metadata, enables the deployed voice capabilities, and preserves administrator-managed Speech settings when no resource is provisioned.
     *   The live Azure Government configuration was validated with managed identity through voice discovery, text-to-speech, and speech-to-text; 556 Azure voices were returned and the generated speech was successfully transcribed.
     *   (Ref: `postconfig.py`, `test_deployment_configuration.py`, [Azure Government Speech Routing and Deployment Configuration](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md))
+
 ### **(v0.261.503)**
 
 #### User Interface Enhancements
