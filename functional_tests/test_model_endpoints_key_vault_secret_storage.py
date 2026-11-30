@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for MultiGPT endpoint Key Vault secret storage.
-Version: 0.261.506
+Version: 0.261.507
 Implemented in: 0.241.179
 Strict screening credential hydration and safe retrieval logging: 0.261.106
 Custom credential strict hydration merge coverage: 0.261.113

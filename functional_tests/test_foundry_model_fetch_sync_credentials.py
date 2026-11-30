@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Foundry model fetch sync credential handling.
-Version: 0.261.506
+Version: 0.261.507
 Implemented in: 0.239.156
 Enhanced in: 0.261.457 (Azure request-boundary credential compatibility)
 

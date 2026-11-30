@@ -1,7 +1,7 @@
 # test_content_screening_admin_settings_fix.py
 """
 Functional regressions for discoverable and persistent screening administration.
-Version: 0.261.506
+Version: 0.261.507
 Implemented in: 0.261.107
 Enabled-empty policies implemented in: 0.261.114
 

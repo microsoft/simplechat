@@ -2,7 +2,7 @@
 # test_per_message_powerpoint_export.py
 """
 Functional test for per-message PowerPoint export.
-Version: 0.261.506
+Version: 0.261.507
 Implemented in: 0.241.033; Updated in: 0.250.215
 
 This test ensures the message export flow exposes a PowerPoint route,

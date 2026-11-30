@@ -2,7 +2,7 @@
 # test_markdown_chunk_size_enforcement.py
 """
 Functional test for bounding Markdown chunks to the embedding token limit.
-Version: 0.261.506
+Version: 0.261.507
 Implemented in: 0.261.002
 
 Markdown was the only ingestion path with no maximum chunk size. MarkdownHeaderTextSplitter

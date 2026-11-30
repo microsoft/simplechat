@@ -2,7 +2,7 @@
 # test_modern_standalone_pages.py
 """
 Functional test for the modern standalone pages.
-Version: 0.261.506
+Version: 0.261.507
 Implemented in: 0.261.448
 
 The Acceptable Use Policy, the rate-limit (429) page, the landing page for signed-out and

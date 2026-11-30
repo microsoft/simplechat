@@ -1,7 +1,7 @@
 # test_workflow_cancellation.py
 """
 Functional test for active workflow cancellation.
-Version: 0.261.506
+Version: 0.261.507
 Implemented in: 0.250.062
 Deletion/runtime conflict responses implemented in: 0.261.305
 
