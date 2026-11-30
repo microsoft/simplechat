@@ -7,11 +7,13 @@ import re
 from contextlib import ExitStack
 from copy import deepcopy
 from dataclasses import fields, replace
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Mapping, Optional
 
 from jsonschema import Draft202012Validator, ValidationError
 
 import functions_office_file_renderers as office
+from functions_export_visuals import normalize_visual_source
+from functions_mermaid_export import build_mermaid_alt_text
 from functions_document_transform import (
     DocumentTransformError,
     DocumentTransformLimits,
@@ -38,6 +40,10 @@ from functions_generated_export_registry import (
     get_prepared_slide_deck_schema,
     resolve_generated_file_export_format,
 )
+from functions_mermaid_server_render import (
+    is_mermaid_server_rendering_available,
+    render_mermaid_visual_assets,
+)
 from functions_structured_file_renderers import (
     _INVALID_XML_CHARACTERS,
     _OutputWriter,
@@ -50,6 +56,10 @@ from functions_structured_file_renderers import (
     _validate_source_limits,
     _validate_value,
 )
+
+
+# The deck-local reference a drawn diagram is embedded under; it never leaves the renderer.
+DECK_DIAGRAM_REFERENCE = 'simplechat-diagram:{index}'
 
 
 class _PreparationChecks:
@@ -240,11 +250,18 @@ def prepare_generated_slide_deck(
     value: Any, *, limits: Optional[GeneratedFileExportLimits] = None,
     office_limits: Optional[office.OfficeRenderLimits] = None,
     check: Optional[Callable[[], Any]] = None,
+    diagram_pictures: Optional[Mapping[str, bytes]] = None,
 ) -> office.PreparedDeck:
     """Validate composition JSON before persistence; never compose or render slides.
 
     Structural, count, geometry, physical text-fit and configured-size validation
     happens here. Image references remain opaque server-resolved asset identifiers.
+
+    ``diagram_pictures`` (from ``draw_diagram_pictures``) is supplied only when rendering.
+    A diagram shape with a picture becomes that picture, fitted to its box. One without a
+    picture, because Chromium is unavailable or the Mermaid source does not parse, is
+    written as its code in the same box. Validation before persistence passes nothing and
+    checks the shape's structure and geometry only.
     """
     limits = GeneratedFileExportLimits() if limits is None else limits
     _validate_export_limits(limits, 1)
@@ -266,6 +283,8 @@ def prepare_generated_slide_deck(
     shape_count = 0
     cell_count = 0
     image_count = 0
+    diagram_references = {}
+    deck_images = {}
     for slide in value['slides']:
         checks.run()
         slide_title = _deck_text(slide['title'])
@@ -317,6 +336,31 @@ def prepare_generated_slide_deck(
                 )
                 occupied[occupied.index(box)] = fitted_box
                 prepared = office.SlideTable(fitted_box, rows, shape.get('header', True), fitted_font)
+            elif shape['type'] == 'diagram':
+                source = normalize_visual_source(_deck_text(shape['source']))
+                if not source:
+                    raise GeneratedFileExportError('invalid_data', 'A slide diagram requires Mermaid source.')
+                alt = _deck_text(shape.get('alt', '')) or build_mermaid_alt_text(source)
+                picture = diagram_pictures.get(source) if diagram_pictures is not None else None
+                if diagram_pictures is None or picture is not None:
+                    image_count += 1
+                    if image_count > renderer_limits.max_images:
+                        raise office.OfficeRenderError('limit_exceeded')
+                    reference = diagram_references.setdefault(
+                        source, DECK_DIAGRAM_REFERENCE.format(index=len(diagram_references) + 1),
+                    )
+                    if picture is not None:
+                        deck_images[reference] = picture
+                    prepared = office.SlideImage(box, reference, alt)
+                else:
+                    paragraphs_tuple = tuple(
+                        office.SlideParagraph(text=line) for line in source.split('\n')
+                    )
+                    fitted_box, fitted_font = _fit_slide_text_box(
+                        box, paragraphs_tuple, 12, occupied, height,
+                    )
+                    occupied[occupied.index(box)] = fitted_box
+                    prepared = office.SlideTextBox(fitted_box, paragraphs_tuple, fitted_font)
             else:
                 image_count += 1
                 if image_count > renderer_limits.max_images:
@@ -332,7 +376,22 @@ def prepare_generated_slide_deck(
     checks.run()
     return office.PreparedDeck(
         tuple(slides), value['slide_count'], title=_deck_text(value.get('title', '')), size=size,
+        images=deck_images,
     )
+
+
+def deck_diagram_sources(value):
+    """The distinct Mermaid sources a prepared slide deck's diagram shapes carry."""
+    sources = []
+    slides = value.get('slides') if isinstance(value, dict) else None
+    for slide in slides if isinstance(slides, list) else ():
+        shapes = slide.get('shapes') if isinstance(slide, dict) else None
+        for shape in shapes if isinstance(shapes, list) else ():
+            if isinstance(shape, dict) and shape.get('type') == 'diagram' and isinstance(shape.get('source'), str):
+                source = normalize_visual_source(shape['source'])
+                if source and source not in sources:
+                    sources.append(source)
+    return sources
 
 
 def _collect_report_text(source, request, limits, checks, renderer_limits):
@@ -414,6 +473,21 @@ def _render_assembled_document(source, request, entry, *, max_output_bytes, chec
         raise
 
 
+def draw_diagram_pictures(sources):
+    """PNG pictures of Mermaid diagram sources, keyed by their normalized source.
+
+    Drawn with the Chromium the container image already installs, the same library code
+    the browser uses. A diagram that cannot be drawn is simply absent, and so is every
+    diagram when Chromium is unavailable: the renderer then keeps it as a code block.
+    """
+    if not sources or not is_mermaid_server_rendering_available():
+        return {}
+    return {
+        asset['normalized_source']: asset['image_bytes']
+        for asset in render_mermaid_visual_assets(list(sources))
+    }
+
+
 def _render_generated_office_source(
     source, request, *, max_output_bytes, check=None, limits=None, office_limits=None,
     image_resolver=None, document_reader=None, document_transform_source_reader=None,
@@ -466,15 +540,24 @@ def _render_generated_office_source(
             renderer = office.render_prepared_xlsx
         elif entry.format_id in ('docx', 'pdf'):
             content = _collect_report_text(source, request, limits, checks, renderer_limits)
+            content_format = 'markdown' if source.kind == 'markdown' else 'text'
+            diagrams = {}
+            if content_format == 'markdown' and entry.rich_media:
+                diagrams = draw_diagram_pictures(office.report_diagram_sources(content))
+                checks.run()
             prepared = office.PreparedReport(
-                content, content_format='markdown' if source.kind == 'markdown' else 'text',
+                content, content_format=content_format,
                 title=request.title if request.title is not None else '',
+                diagrams=diagrams,
             )
             renderer = office.render_prepared_docx if entry.format_id == 'docx' else office.render_prepared_pdf
         elif entry.format_id == 'pptx':
             value = source.read_value()
+            diagram_pictures = draw_diagram_pictures(deck_diagram_sources(value)) if entry.rich_media else {}
+            checks.run()
             prepared = prepare_generated_slide_deck(
                 value, limits=limits, office_limits=renderer_limits, check=checks.run,
+                diagram_pictures=diagram_pictures,
             )
             renderer = office.render_prepared_pptx
         else:

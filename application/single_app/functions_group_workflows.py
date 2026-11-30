@@ -684,7 +684,6 @@ def build_group_workflow_document(group_id, workflow_data, actor_user_id, user_i
             workflow_data.get('schedule'),
             existing_workflow=existing_workflow,
             settings=settings,
-            **({'orchestration': True} if origin is not None else {}),
         )
 
     owner_user_id = (existing_workflow or {}).get('user_id') or (existing_workflow or {}).get('created_by') or actor_user_id

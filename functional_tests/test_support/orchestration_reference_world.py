@@ -15,7 +15,7 @@ data-access pattern as well as the result.
 The golden parity fixture for the question card was captured against this world.
 Changing an existing entry changes that fixture's inputs; add new entries instead.
 
-Version: 0.261.201
+Version: 0.261.498
 Implemented in: 0.261.201
 """
 
@@ -415,7 +415,9 @@ def reference_world():
     stub or a module bound to one.
     """
     world = ReferenceWorld()
-    stubs = world.modules()
+    # Each stub lies over its real module, so a name the code under test imports later
+    # already exists. importlib keeps this file's import statements unchanged.
+    stubs = importlib.import_module('test_support.app_stubs').overlay_real_modules(world.modules())
     before = set(sys.modules)
     replaced = {name: sys.modules.get(name, _MISSING) for name in [*stubs, 'functions_orchestration_context']}
     try:

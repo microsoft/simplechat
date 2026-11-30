@@ -64,6 +64,22 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **The Message Box Says Why a Message Was Not Sent**
     *   When a message could not be sent because a response was still in progress, an upload was not ready, a workflow result was still opening, or you cannot post in the conversation, pressing Enter did nothing and the text stayed in the box. A short message now says which it is and what to do.
     *   (Ref: `Composer.tsx`, `test_orchestration_correction_rule.py`)
+### **(v0.261.498)**
+
+#### Bug Fixes
+
+*   **Group Workflows Created in Chat Can Be Saved With a Schedule**
+    *   Saving a group workflow that a chat created failed with "_normalize_schedule() got an unexpected keyword argument 'orchestration'" when the workflow ran on an interval or file-sync schedule, both when it was created and on every later save. The group save passed an argument the shared schedule helper never accepted. It now calls the helper the same way the personal save does.
+    *   (Ref: `functions_group_workflows.py`, `test_workflow_origin_provenance.py`, `test_workflow_handoff_origin.py`, [Group Workflow Orchestration Schedule Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/GROUP_WORKFLOW_ORCHESTRATION_SCHEDULE_FIX.md))
+
+*   **250 More Listed Tests Pass Again**
+    *   Orchestration render, resume and document tests ran with the chat completeness check on. It is on by default and asks a verification model the scripted test model does not answer, so every run ended as failed. Their shared fixture now turns it off, as the other orchestration fixtures already did; the check has its own tests.
+    *   Output cleanup tests passed raw in-memory Cosmos reads, which return the SDK's `CosmosDict`, to the output store. Production reads drop that wrapper first (`_document_response`), and the tests now do the same.
+    *   The reference authorizer tests' stubs now lie over the real modules (`overlay_real_modules`), so `AUTHORIZATION_STATUS_AUTHORIZED` and later names already exist.
+    *   The conversation route tests' fake model answers `answer_model_persona_enabled`, carries the model scope, accepts the run route's `after` hook, and recognizes the planner prompt by the sections offered for the request, not the full prompt.
+    *   250 entries are off `functional_tests/known_failures.txt`. It now has 1,256 entries.
+    *   `scripts/prune_known_failures.py` now reads failures of tests whose parameters contain spaces, such as `[normal Python]`. Before, it could not read those lines and removed the entries of tests that still failed. A failure line it cannot read now keeps every entry for that file.
+    *   (Ref: `test_orchestration_render_waiting_runtime.py`, `test_orchestration_output_cleanup.py`, `test_orchestration_output_enrollment.py`, `test_orchestration_harness_scheduler.py`, `test_orchestration_conversation_context_routes.py`, `test_support/orchestration_reference_world.py`, `known_failures.txt`, `prune_known_failures.py`, `test_functional_suite_ci_runner.py`)
 
 ### **(v0.261.497)**
 

@@ -1,9 +1,10 @@
 # prune_known_failures.py
 """Remove known-failures entries for tests that now pass.
 
-Version: 0.261.497
+Version: 0.261.498
 Implemented in: 0.261.496
 Subtest failures counted in: 0.261.497
+Parameters with spaces read in: 0.261.498
 
 Usage (from the repository root):
 
@@ -18,8 +19,8 @@ off (``SIMPLECHAT_IGNORE_KNOWN_FAILURES=1``). Then, in
 - an entry ``file::test`` is removed when that test no longer fails or errors;
 - a whole-file entry is removed when every test in the file passes.
 
-Entries for a file that cannot be collected, or that runs past ``--file-timeout``,
-are kept. Run this after a fix, then commit the shorter list with it: a listed test
+Entries for a file that cannot be collected, that runs past ``--file-timeout``, or
+that reports a failure line this script cannot read, are kept. Run this after a fix, then commit the shorter list with it: a listed test
 that passes fails the suite (see docs/contributing/testing.md).
 """
 
@@ -38,8 +39,13 @@ LIST_PATH = FUNCTIONAL / "known_failures.txt"
 FILE_TIMEOUT_SECONDS = 900
 # "FAILED functional_tests/test_x.py::test_y[param] - message" or "ERROR ...". A test that
 # fails only in subtests is reported as "SUBFAILED(<subtest parameters>) <test id> - message"
-# and counts as failing; the parameters may contain spaces and parentheses.
-RESULT_LINE = re.compile(r"^(?:FAILED|ERROR|SUBFAILED\(.*?\)) (?:functional_tests[/\\])?(\S+?)(?: - .*)?$")
+# and counts as failing; the parameters may contain spaces and parentheses. The test id's
+# own parameters ("[normal Python]", "[0-- At most 10 minutes ...]") may contain spaces too.
+RESULT_LINE = re.compile(
+    r"^(?:FAILED|ERROR|SUBFAILED\(.*?\)) (?:functional_tests[/\\])?([^\s\[]+(?:\[.*?\])?)(?: - .*)?$"
+)
+# Any line pytest reports a failure on. One that RESULT_LINE cannot read must not count as a pass.
+FAILURE_LINE = re.compile(r"^(?:(?:FAILED|ERROR) |SUBFAILED\()")
 
 
 def failing_tests(file_name, file_timeout=FILE_TIMEOUT_SECONDS):
@@ -64,6 +70,8 @@ def failing_tests(file_name, file_timeout=FILE_TIMEOUT_SECONDS):
     for line in result.stdout.splitlines():
         match = RESULT_LINE.match(line.strip())
         if not match:
+            if FAILURE_LINE.match(line.strip()):
+                return None  # a failure this script cannot name
             continue
         test_id = match.group(1).replace("\\", "/")
         if "::" not in test_id:

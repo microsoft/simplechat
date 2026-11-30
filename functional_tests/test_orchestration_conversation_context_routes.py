@@ -1,7 +1,7 @@
 # test_orchestration_conversation_context_routes.py
 """
 Functional tests for conversation context across current orchestration HTTP/SSE routes.
-Version: 0.261.325
+Version: 0.261.498
 Implemented in: 0.261.096
 Prompt attachment integration: 0.261.097
 Direct action integration: 0.261.098
@@ -53,6 +53,18 @@ class ModelBoundary:
         self.answer_error = None
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
 
+    def _is_planner_call(self, system, user_content):
+        """The planner prompt holds the sections of the offered capabilities, then plan limits."""
+        try:
+            payload = json.loads(user_content)
+        except (TypeError, ValueError):
+            return False
+        capabilities = payload.get("capabilities") if isinstance(payload, dict) else None
+        offered = [
+            capability.get("id") for capability in capabilities if isinstance(capability, dict)
+        ] if isinstance(capabilities, list) and capabilities else None
+        return system.startswith(self.modules.planner.planner_system_prompt(offered))
+
     def create(self, **kwargs):
         self.calls.append(json.loads(json.dumps(kwargs, default=str)))
         system = kwargs["messages"][0]["content"]
@@ -65,7 +77,7 @@ class ModelBoundary:
             })
         elif self.modules.planner.PLAN_EDIT_INSTRUCTIONS in system:
             raise AssertionError("Plan edit calls are handled by the plan revision fixture.")
-        elif system == self.modules.planner.PLANNER_SYSTEM_PROMPT:
+        elif self._is_planner_call(system, kwargs["messages"][1]["content"]):
             request_text = json.loads(kwargs["messages"][1]["content"])["message"]
             text = json.dumps(self.plan_override or json.loads(_search_then_answer_plan(request_text)))
         else:
@@ -82,12 +94,15 @@ class ModelBoundary:
 
 class ConversationRouteModel:
     def __init__(self, client, deployment, *, provider="aoai", endpoint_id="", model_id="",
-                 behavior_name="", reasoning_effort="", source="legacy", answer_selection=None):
+                 behavior_name="", reasoning_effort="", source="legacy", answer_selection=None,
+                 model_scope_type="", model_scope_id=""):
         self.client = client
         self.deployment = deployment
         self.provider = provider
         self.endpoint_id = endpoint_id
         self.model_id = model_id
+        self.model_scope_type = model_scope_type
+        self.model_scope_id = model_scope_id
         self.behavior_name = behavior_name or deployment
         self.response_length = None
         self.reasoning_effort = reasoning_effort
@@ -109,14 +124,20 @@ class ConversationRouteModel:
             key: value for key, value in {
                 "model_deployment": self.deployment, "model_provider": self.provider,
                 "model_endpoint_id": self.endpoint_id, "model_id": self.model_id,
+                "model_scope_type": self.model_scope_type, "model_scope_id": self.model_scope_id,
             }.items() if value
         }
+
+    def answer_model_persona_enabled(self):
+        # The real binding answers False unless a model persona was selected.
+        return False
 
     def metadata(self):
         return {
             key: value for key, value in {
                 "model_deployment_name": self.deployment, "model_provider": self.provider,
                 "model_endpoint_id": self.endpoint_id, "model_id": self.model_id,
+                "model_scope_type": self.model_scope_type, "model_scope_id": self.model_scope_id,
             }.items() if value
         }
 
@@ -280,7 +301,7 @@ class ConversationRouteTests(unittest.TestCase):
                                     close=client.close),
                     selected_model["deploymentName"], endpoint_id=endpoint["id"], model_id=selected_model["id"],
                     behavior_name=selected_model["modelName"], reasoning_effort=seeds.get("reasoning_effort", ""),
-                    source="default",
+                    source="default", model_scope_type="global", model_scope_id="global",
                 )
             return ConversationRouteModel(
                 self.model, deployment, provider=provider, endpoint_id=endpoint_id, model_id=model_id,
@@ -288,7 +309,8 @@ class ConversationRouteTests(unittest.TestCase):
                 answer_selection=answer_selection,
             )
 
-        def prepare_execution(record, data, user_id, settings, snapshot, identity, execution_identity, services):
+        def prepare_execution(record, data, user_id, settings, snapshot, identity, execution_identity, services,
+                              after=None):
             try:
                 claimed = self.route.claim_plan_run(
                     record["id"], user_id, record["conversation_id"], plan_id=data.get("plan_id"),
@@ -359,6 +381,8 @@ class ConversationRouteTests(unittest.TestCase):
                 "type": "orchestration_done", "status": "completed", "message_id": message_id,
                 **answer_model.metadata(),
             }
+            if callable(after):
+                after()  # the real stream calls it once the run has finished
             return Response(f"data: {json.dumps(terminal)}\n\ndata: [DONE]\n\n", mimetype="text/event-stream")
 
         patches = [
