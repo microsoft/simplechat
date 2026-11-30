@@ -11,6 +11,13 @@ WORD_COMMENT_PROVENANCE_COLUMNS = (
 )
 
 
+class DispositionRowError(ValueError):
+    """A rule the prepared rows broke. The message is server text and holds no row value.
+
+    Every other failure here is about the comment input, which the rows' author cannot change.
+    """
+
+
 def project_word_comment_provenance(records, prepared, source_ids):
     """Project authorized native Word thread metadata onto exact disposition rows."""
     if (
@@ -71,21 +78,30 @@ def project_word_comment_provenance(records, prepared, source_ids):
     projected = []
     for record in records:
         if not isinstance(record, dict):
-            raise ValueError("A disposition row is invalid.")
+            raise DispositionRowError("A row is not a JSON object.")
         thread_id = record.get("comment_thread_id")
         if not isinstance(thread_id, str):
-            raise ValueError("A disposition row has no exact native comment identity.")
+            raise DispositionRowError(
+                "A row has no comment_thread_id. It must be the id of one root comment, as a string, "
+                "exactly as the comment input gives it."
+            )
         declared_source = record.get("comment_document_id")
         if isinstance(declared_source, str) and declared_source:
             key = (declared_source, thread_id)
         else:
             matches = [candidate for candidate in inventory if candidate[1] == thread_id]
             if len(matches) != 1:
-                raise ValueError("A disposition row cannot be matched to one authorized Word source.")
+                raise DispositionRowError(
+                    "A row's comment_thread_id is not the id of exactly one root comment in the comment "
+                    "input. Give comment_document_id when two sources use the same id."
+                )
             key = matches[0]
         comment = inventory.get(key)
         if comment is None or key in seen:
-            raise ValueError("A disposition row names an unknown or duplicate native comment.")
+            raise DispositionRowError(
+                "A row names a comment that is not a root comment in the comment input, or a root "
+                "comment has more than one row."
+            )
         seen.add(key)
         replies = comment.get("replies")
         if not isinstance(replies, list) or any(not isinstance(reply, dict) for reply in replies):
@@ -109,10 +125,16 @@ def project_word_comment_provenance(records, prepared, source_ids):
         for name, value in values.items():
             supplied = record.get(name)
             if supplied not in (None, "") and supplied != value:
-                raise ValueError("A disposition row contains invented comment metadata.")
+                raise DispositionRowError(
+                    f"A row's {name} differs from the comment input. The server fills comment_author, "
+                    "comment_date, reply_ids and comment_replies: leave them empty."
+                )
         projected.append({**record, **values})
     if seen != expected:
-        raise ValueError("The disposition records do not cover every native Word root comment.")
+        raise DispositionRowError(
+            f"The rows cover {len(seen)} of the {len(expected)} root comments in the comment input. "
+            "Every root comment needs exactly one row."
+        )
     return projected
 
 

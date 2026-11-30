@@ -106,6 +106,19 @@ _VALIDATION_CODES = frozenset({
     "output_too_large", "size_limit", "source_limit", "invalid_report", "invalid_deck",
     "layout_overflow", "image_unavailable", "invalid_image", "invalid_structure",
 })
+# A render refused for the content it was given. The same content renders the same way, so an
+# attempt that reuses the prepared content ends the same way.
+_CONTENT_REFUSAL_CODES = frozenset({
+    "invalid_data", "count_mismatch", "invalid_report", "invalid_deck", "layout_overflow",
+    "invalid_structure",
+})
+
+
+def render_refuses_content(code):
+    """Whether a render's failure code says the prepared content itself was refused."""
+    return type(code) is str and code in _CONTENT_REFUSAL_CODES
+
+
 _OFFICE_ERROR_CODE_MAP = {
     "access_denied": "output_access_denied",
     "source_changed": "output_source_changed",

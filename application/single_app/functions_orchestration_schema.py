@@ -1728,6 +1728,7 @@ def validate_dependency_plan(
         raise PlanValidationError(
             'The plan has an invalid or unavailable result binding.',
             code=exc.code, rule=exc.rule or exc.code, diagnostics=exc.diagnostics,
+            feedback=getattr(exc, 'feedback', None),
         ) from exc
     except DeliverableError as exc:
         raise PlanValidationError(exc.message, code=exc.code, rule=exc.rule) from exc
@@ -3084,7 +3085,7 @@ def _m365_approval_id(value):
 
 def build_failure(
     code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
-    approval_id=None, calculation_cause=None, calculation_revisable=None,
+    approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
 ):
     """Only application-owned text may cross a failure boundary."""
     code = code if code in FAILURE_MESSAGES else 'step_failed'
@@ -3115,6 +3116,9 @@ def build_failure(
         if calculation_revisable is True:
             # The attempt ended on a finding its author is given: see failure_repeats_on_retry.
             result['calculation_revisable'] = True
+    if repeats_on_retry is True:
+        # The step's own statement that the same inputs fail the same way.
+        result['repeats_on_retry'] = True
     return result
 
 
@@ -3133,6 +3137,7 @@ def safe_failure(value, *, step_id=None, capability_id=None):
         approval_id=value.get('approval_id'),
         calculation_cause=calculation_cause,
         calculation_revisable=value.get('calculation_revisable'),
+        repeats_on_retry=value.get('repeats_on_retry'),
     )
 
 
@@ -3213,10 +3218,14 @@ def failure_repeats_on_retry(failure):
     still being returned to the author (``calculation_revisable``) does not repeat: the next
     attempt authors the program again. Whether a second such attempt is a third is decided by
     the round limit and the stall check, not here.
+
+    A file render refused for the content it was given repeats too (``repeats_on_retry``): the
+    next attempt reuses the prepared content, so the same file is refused the same way.
     """
     failure = failure if isinstance(failure, dict) else {}
     return (
-        failure.get('code') in REQUEST_REFUSAL_FAILURE_CODES
+        failure.get('repeats_on_retry') is True
+        or failure.get('code') in REQUEST_REFUSAL_FAILURE_CODES
         or failure.get('calculation_cause') in {
             'generation_incomplete', 'relationship_grain_invalid',
             'calculation_program_invalid',

@@ -661,7 +661,21 @@ def validate_input_bindings(steps, *, existing_results=None, max_steps=MAX_BINDI
             if binding.existing_result is not None:
                 reference = catalog.get(binding.existing_result)
                 if reference is None:
-                    raise ResultContractError("result_reference_untrusted")
+                    # The plan's author chose this name. It is told which input named it and
+                    # which earlier results it was offered, and may bind one of those or plan
+                    # a step that produces the data again.
+                    error = ResultContractError(
+                        "result_reference_untrusted", rule="existing_result_unknown", diagnostics={
+                            "step_id_hash": hashlib.sha256(step.step_id.encode()).hexdigest(),
+                            "offered_result_count": len(catalog),
+                        },
+                    )
+                    error.feedback = {
+                        "step_id": step.step_id, "input": spec.name,
+                        "existing_result_named": binding.existing_result,
+                        "existing_results_offered": sorted(catalog)[:200],
+                    }
+                    raise error
                 reference.completeness.require_readable(allow_partial=spec.allow_partial)
                 kind = reference.kind
             else:

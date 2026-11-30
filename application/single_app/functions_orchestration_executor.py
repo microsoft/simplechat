@@ -1319,6 +1319,14 @@ def _render_dependency_step(
     diagnostic = result.pop('render_diagnostic', None) if type(result) is dict else None
     if type(result) is dict and result.get('status') == STEP_STATUS_FAILED:
         _log_render_step_failure(context, step, result, diagnostic, resumed=saved_result is not None)
+        error = result.get('output_error') if type(result.get('output_error')) is dict else {}
+        outputs = result.get('outputs') if type(result.get('outputs')) is list else []
+        code = error.get('code') or (outputs[0].get('error_code') if outputs and type(outputs[0]) is dict else None)
+        if type(result.get('failure')) is dict and rendering.render_refuses_content(code):
+            # On 0.261.508 a PDF refused for its layout was rendered again unchanged by a second
+            # attempt, with the two files that had already been delivered: twelve more minutes
+            # for the same outcome.
+            result['failure']['repeats_on_retry'] = True
     result = _validate_render_step_result(step, result)
     if result['status'] == STEP_STATUS_WAITING:
         wait = result['wait']

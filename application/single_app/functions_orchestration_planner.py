@@ -2266,6 +2266,16 @@ def plan_request(
                 ),
                 'enabled': step.get('enabled', True) is not False,
                 'document_ids_present': 'document_ids' in arguments,
+                # How many documents the step is given: a calculation over ten tables is one
+                # program that has to read all ten.
+                'document_count': (
+                    len(arguments['document_ids']) if isinstance(arguments.get('document_ids'), list) else 0
+                ),
+                'native_operation': (
+                    arguments['native_operation'] if arguments.get('native_operation') in (
+                        'prepare', 'relate', 'calculate', 'inspect',
+                    ) else None
+                ),
                 'reference_present': 'reference' in arguments,
                 'source_input_present': isinstance(step.get('inputs'), dict) and 'sources' in step['inputs'],
                 'analysis_options_present': 'analysis_options' in arguments,
@@ -2705,6 +2715,9 @@ def plan_request(
                 # A document ID outside this request's readable set is the planner's own
                 # choice of ID. It is told which, and the corrected plan is checked again.
                 or (exc.code, exc.rule) == ('source_unavailable', 'document_authorization_required')
+                # An earlier result the plan names that it was not offered is the same kind of
+                # choice (from 0.261.509): it is told the name and the results it was offered.
+                or (exc.code, exc.rule) == ('result_reference_untrusted', 'existing_result_unknown')
                 or _can_repair_document_action_reference(exc, current_proposal, actions)
                 or (handoff_offered and exc.code in HANDOFF_REPAIRABLE_PLAN_CODES)
             ) and not context_failed

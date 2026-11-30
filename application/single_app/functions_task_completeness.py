@@ -792,6 +792,16 @@ def check_and_correct(
         except Exception as error:
             if callable(on_error):
                 on_error(type(error).__name__)
+            if callable(on_diagnostic):
+                # A correction call that failed used to leave no record of what failed it.
+                rule = getattr(error, "code", None) or getattr(error, "validation_rule", None)
+                on_diagnostic({
+                    "error_type": type(error).__name__,
+                    "validation_code": "completeness_correction_unavailable",
+                    "correction_number": state["corrections"],
+                    **({"error_code": rule} if type(rule) is str and rule.isidentifier() else {}),
+                    **context_budget_log_fields(getattr(error, "audit", None)),
+                })
             return stop(str(error) if isinstance(error, CompletenessError) else "completeness_correction_unavailable")
         if corrected == current:
             state.update(status="incomplete", reason_code="completeness_no_progress")

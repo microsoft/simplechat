@@ -446,10 +446,27 @@ def normalize_relational_spec(value, document_ids=None):
                 next_namespaces = {name}
             origins[name] = set().union(*(origins[item] for item in inputs))
             namespaces[name] = next_namespaces
-        _require(
-            spec["result"] in origins and origins[spec["result"]] == set(aliases), "relational_source_unused",
-            check="result_sources",
-        )
+        if spec["result"] not in origins or origins[spec["result"]] != set(aliases):
+            # Named, so the author knows which dataset to bring into the result and two different
+            # omissions are two different findings.
+            read = origins.get(spec["result"], set())
+            unread = [alias for alias in aliases if alias not in read]
+            raise TabularRelationalError("relational_source_unused", detail={
+                "check": "result_sources", "missing_count": len(unread), "value_count": len(aliases),
+            }, feedback={
+                "result": spec["result"], "result_is_a_dataset_or_step": spec["result"] in origins,
+                # Positions in the declared order, which is the planned document order: the
+                # only part of this finding that is logged, so a run's record says which file.
+                "positions_of_datasets_not_read": [
+                    position for position, alias in enumerate(aliases) if alias not in read
+                ][:MODEL_FEEDBACK_MAX_NAMES],
+                "datasets_the_result_does_not_read": unread[:MODEL_FEEDBACK_MAX_NAMES],
+                "datasets_the_result_reads": [alias for alias in aliases if alias in read][:MODEL_FEEDBACK_MAX_NAMES],
+                "steps_reading_an_unread_dataset": [
+                    step["id"] for step in spec["steps"]
+                    if origins.get(step["id"], set()) & set(unread)
+                ][:MODEL_FEEDBACK_MAX_NAMES],
+            })
         new_operations = any(step["op"] in V2_OPERATIONS for step in spec["steps"])
         _require(
             new_operations == (spec["version"] == RELATIONAL_VERSION_V2),
@@ -683,6 +700,21 @@ def _join(step, left, right, budget):
     used = defaultdict(int)
     rows = []
     matched = unmatched = 0
+    # ``unmatched: error`` is the author's statement that every row has a match. When the data
+    # says otherwise the finding states which side and how many rows, in the author's own key
+    # names, so the statement or the keys can be corrected.
+    must_match = step.get("unmatched", "allow") == "error"
+
+    def match_missing(check, role, missing, total):
+        return TabularRelationalError("relational_match_missing", detail={
+            "check": check, "role": role, "missing_count": missing, "value_count": total,
+        }, feedback={
+            "join_declares": {"unmatched": "error"},
+            "left_rows": len(left.rows), "right_rows": len(right.rows),
+            "rows_without_a_match": {"side": "left" if check == "left_unmatched" else "right", "count": missing},
+            "left_key_columns": list(left_keys), "right_key_columns": list(right_keys),
+        })
+
     for left_position, row in enumerate(left.rows):
         budget.check()
         key = _key(row, left_keys, normalization)
@@ -705,7 +737,9 @@ def _join(step, left, right, budget):
         )
         if not matches:
             unmatched += 1
-            _require(step.get("unmatched", "allow") != "error", "relational_match_missing")
+            if must_match:
+                # Counted to the end, so the finding says how many rows the declaration is wrong for.
+                continue
             if step["how"] in ("left", "full", "anti"):
                 values = dict(row.values)
                 if step["how"] != "anti":
@@ -725,9 +759,12 @@ def _join(step, left, right, budget):
                         {**row.values, **candidate.values}, tuple(sorted(set(row.lineage + candidate.lineage))),
                     ))
                 _require(len(rows) <= budget.limits.max_total_rows, "relational_row_limit")
+    if must_match and unmatched:
+        raise match_missing("left_unmatched", "join_left_rows", unmatched, len(left.rows))
     unmatched_right = len(right.rows) - len(used)
     if step["how"] == "full":
-        _require(not unmatched_right or step.get("unmatched", "allow") != "error", "relational_match_missing")
+        if must_match and unmatched_right:
+            raise match_missing("right_unmatched", "join_right_rows", unmatched_right, len(right.rows))
         for position, row in enumerate(right.rows):
             if position not in used:
                 budget.append(rows, RelationalRow({**dict.fromkeys(left.columns), **row.values}, row.lineage))

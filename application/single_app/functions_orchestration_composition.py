@@ -251,6 +251,10 @@ def _compose_correction(error, outputs):
         return None
     elif code in _REPLY_PROBLEMS:
         problem = _REPLY_PROBLEMS[code]
+    elif code == 'result_annotation_provenance_invalid' and type(getattr(error, 'reason', None)) is str:
+        output_name = getattr(error, 'output_name', None)
+        subject = f'output {_quoted(output_name)}' if type(output_name) is str else 'an output'
+        problem = f'{subject} does not match the Word comments it is bound to. {error.reason.rstrip(".")}'
     elif code in _OUTPUT_PROBLEMS:
         output_name = getattr(error, 'output_name', None)
         subject = f'output {_quoted(output_name)}' if type(output_name) is str else 'an output'
@@ -822,7 +826,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 _compose_correction(error, outputs), native_audit_policy(audit_contract),
             ) if part)
 
-        def prepared_values(response):
+        def prepared_values(response, placed=True):
+            """The declared outputs a reply holds, validated.
+
+            ``placed`` is False for the text the answer check and its corrections read: a chart
+            token stays where its author wrote it. The author was told to write the token, so
+            a check that reads the chart the server puts there finds the token missing, and no
+            correction can put it back.
+            """
             if type(response) is not str or not response.strip():
                 if audit_contract:
                     raise NativeAuditAnswerError('native_answer_json_invalid')
@@ -842,7 +853,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 values = json.loads(response, object_pairs_hook=_unique_object)
                 if type(values) is not dict or set(values) != {output['name'] for output in outputs}:
                     raise ResultContractError('result_output_missing')
-            if charts and len(markdown_names) == 1 and type(values[markdown_names[0]]) is str:
+            if placed and charts and len(markdown_names) == 1 and type(values[markdown_names[0]]) is str:
                 # Charts drawn from exact rows are placed at their tokens, or appended once.
                 values[markdown_names[0]] = place_chart_blocks(values[markdown_names[0]], charts)
             # Prepared content that is bound to generated images places each one that arrived at
@@ -857,7 +868,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     values[specification['name']] = place_deck_images(value, titles)
             provenance_input = step['arguments'].get('annotation_provenance_input')
             if provenance_input:
-                from functions_orchestration_excel import project_word_comment_provenance
+                from functions_orchestration_excel import DispositionRowError, project_word_comment_provenance
 
                 provenance = inputs[provenance_input]
                 if provenance['kind'] != 'structured-v1':
@@ -873,7 +884,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         },
                     )
                 except ValueError as exc:
-                    raise ResultContractError('result_annotation_provenance_invalid') from exc
+                    error = ResultContractError('result_annotation_provenance_invalid')
+                    if isinstance(exc, DispositionRowError):
+                        # The rule the rows broke goes back to their author. Before 0.261.509 the
+                        # author was told only that the format was invalid and returned the same rows.
+                        error.reason = str(exc)
+                        error.output_name = outputs[0]['name']
+                    raise error from exc
             for specification in outputs:
                 try:
                     validate_prepared_output(
@@ -984,19 +1001,29 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         if check_policy['enabled']:
             def normalized_candidate(candidate):
                 try:
-                    prepared = prepared_values(candidate)
+                    prepared = prepared_values(candidate, placed=False)
                 except ValueError:
                     return candidate
                 return prepared[outputs[0]['name']] if plain_text else json.dumps(prepared, ensure_ascii=False)
 
             response = normalized_candidate(response)
 
+            candidate_validation = {}
+
             def validate_candidate(candidate):
                 nonlocal native_validation_code
                 native_validation_code = None
+                candidate_validation.clear()
                 try:
                     prepared = prepared_values(candidate)
                 except ValueError as error:
+                    # The code of the rule the last prepared answer broke, for the record of a
+                    # check that does not pass, and whether that rule could be stated to its author.
+                    code = getattr(error, 'code', None)
+                    candidate_validation.update(
+                        code=code if type(code) is str else type(error).__name__,
+                        stated=bool(audit_contract) or _compose_correction(error, outputs) is not None,
+                    )
                     if isinstance(error, NativeAuditAnswerError):
                         native_validation_code = error.code
                     return [
@@ -1152,6 +1179,37 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 failure = build_failure(
                     'completeness_incomplete' if completeness_state['status'] == 'incomplete'
                     else 'completeness_unavailable',
+                )
+                requirements = [
+                    item for item in completeness_state.get('requirements') or () if isinstance(item, dict)
+                ]
+                # Why the check did not pass, in codes and counts. Before 0.261.509 the only
+                # record was the failure code, and the cause had to be read from the saved run.
+                log_event(
+                    '[ORCHESTRATION_EXECUTOR] Answer check did not pass.',
+                    level=logging.WARNING, extra={
+                        **workflow_log_context(
+                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                            turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+                        ),
+                        'stage': 'task_completeness', 'failure_code': failure['code'],
+                        'check_status': completeness_state.get('status'),
+                        'reason_code': completeness_state.get('reason_code'),
+                        'check_kind': completeness_state.get('check_kind'),
+                        'deterministic_status': completeness_state.get('deterministic_status'),
+                        'corrections': completeness_state.get('corrections'),
+                        'corrections_limit': (completeness_state.get('policy') or {}).get('max_corrections'),
+                        'checks': completeness_state.get('checks'),
+                        'requirement_count': len(requirements),
+                        'unmet_requirement_count': sum(
+                            1 for item in requirements if item.get('status') != 'satisfied'
+                        ),
+                        **({
+                            'candidate_validation_code': candidate_validation['code'],
+                            'candidate_rule_stated': candidate_validation['stated'],
+                        } if candidate_validation else {}),
+                        'declared_output_count': len(outputs), 'chart_count': len(charts),
+                    },
                 )
                 result = build_step_result(
                     status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
