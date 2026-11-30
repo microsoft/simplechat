@@ -549,6 +549,34 @@ def get_latest_turn_run(conversation_id, user_id, turn_id):
     return _strip_cosmos_metadata(current[0]) if current else None
 
 
+def list_turn_runs(conversation_id, user_id, turn_id, limit=20):
+    """Every run of one owned turn, oldest first: each plan revision and each attempt at it.
+
+    Unlike the listings, this includes a run a later attempt or revision replaced. It is the
+    owner's record of the turn, not what the conversation shows.
+    """
+    if not conversation_id or not user_id or not turn_id:
+        raise ValueError('Conversation, user, and turn IDs are required.')
+    limit = max(1, min(_coerce_int(limit, 20), 50))
+    rows = list(cosmos_orchestration_runs_container.query_items(
+        query=(
+            f'SELECT TOP {limit} * FROM c WHERE c.conversation_id = @conversation_id '
+            'AND c.user_id = @user_id AND c.turn_id = @turn_id ORDER BY c.created_at ASC'
+        ),
+        parameters=[
+            {'name': '@conversation_id', 'value': conversation_id},
+            {'name': '@user_id', 'value': user_id},
+            {'name': '@turn_id', 'value': turn_id},
+        ],
+        partition_key=conversation_id,
+    ))
+    return [
+        _strip_cosmos_metadata(row) for row in rows
+        if _is_run_record(row) and row.get('conversation_id') == conversation_id
+        and row.get('user_id') == user_id and row.get('turn_id') == turn_id
+    ]
+
+
 def update_orchestration_run(run_id, user_id, updates, conversation_id=None):
     """Apply a partial update to an owned run and persist it.
 

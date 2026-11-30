@@ -1,7 +1,7 @@
 # test_guided_user_input_orchestration.py
 """Functional tests for durable user-input waits in real orchestration execution.
 
-Version: 0.261.495
+Version: 0.261.500
 Implemented in: 0.261.411
 Question recovery cache coverage added in: 0.261.412
 The initialized question validator says where a specification is wrong: 0.261.495
@@ -217,6 +217,8 @@ def test_the_initialized_question_validator_says_where_a_specification_is_wrong(
         "PRIVATE_ROWS": {"type": "array", "items": {"type": "object"}},
     })) == ("requested_schema_invalid", {
         "schema_problem_count": 2, "first_schema_problem_rule": "field_type_unsupported",
+        "requested_schema_kind": "object", "unread_name_count": 0,
+        "read_names": ["message", "requested_schema", "ui_hints"],
         "schema_problems": [
             {"validation_rule": "field_type_unsupported", "field_index": 1,
              "allowed_values": ["string", "number", "integer", "boolean", "array"]},
@@ -224,10 +226,37 @@ def test_the_initialized_question_validator_says_where_a_specification_is_wrong(
              "allowed_values": ["string", "number", "integer", "boolean"]},
         ],
     })
+    # 0.261.500: a specification with no fields is told where the fields go and what it held
+    # there instead, as kinds. The rule alone did not say which part to change.
+    missing = {
+        "validation_rule": "fields_missing", "argument_path": "requested_schema.properties",
+        "expected_type": "object", "minimum_properties": 1,
+    }
+    names = {"read_names": ["message", "requested_schema", "ui_hints"]}
     assert refused({"message": "PRIVATE_MESSAGE"}) == ("requested_schema_invalid", {
         "schema_problem_count": 1, "first_schema_problem_rule": "fields_missing",
-        "schema_problems": [{"validation_rule": "fields_missing"}],
+        "requested_schema_kind": "missing", "properties_kind": "missing", "unread_name_count": 0, **names,
+        "schema_problems": [{**missing, "requested_schema_kind": "null", "properties_kind": "missing"}],
     })
+    # The fields were written under a name the specification is not read by.
+    assert refused({"message": "PRIVATE_MESSAGE", "PRIVATE_QUESTIONS": [{"PRIVATE_NAME": "x"}]}) == (
+        "requested_schema_invalid", {
+            "schema_problem_count": 1, "first_schema_problem_rule": "fields_missing",
+            "requested_schema_kind": "missing", "properties_kind": "missing", "unread_name_count": 1, **names,
+            "schema_problems": [{**missing, "requested_schema_kind": "null", "properties_kind": "missing"}],
+        },
+    )
+    # A schema that declares an object and lists nothing in it.
+    assert refused({"message": "PRIVATE_MESSAGE", "requested_schema": {"type": "object", "properties": {}}}) == (
+        "requested_schema_invalid", {
+            "schema_problem_count": 1, "first_schema_problem_rule": "fields_missing",
+            "requested_schema_kind": "object", "properties_kind": "empty_object", "unread_name_count": 0, **names,
+            "schema_problems": [{**missing, "requested_schema_kind": "object", "properties_kind": "empty_object"}],
+        },
+    )
+    # A schema written as text inside the specification, and fields written as a list.
+    assert refused({"requested_schema": "PRIVATE_TEXT"})[1]["requested_schema_kind"] == "string"
+    assert refused({"requested_schema": {"properties": [{"PRIVATE_NAME": "x"}]}})[1]["properties_kind"] == "array"
     # A closed field that also allows a custom answer: the second declared field.
     assert refused(spec(
         {"audience": {"type": "string"}, "PRIVATE_FORMAT": {"type": "string", "enum": ["PRIVATE_A", "PRIVATE_B"]}},

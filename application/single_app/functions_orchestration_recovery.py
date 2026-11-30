@@ -2027,3 +2027,8 @@ def cleanup_conversation_checkpoints(
         if store is not None:
             with _conversation_cleanup_stage(conversation_id, stage='checkpoint_payload_cleanup', run_id=current['id']):
                 store.delete_payloads()
+    # The record of each turn goes with the conversation. Loaded here: it is the last step,
+    # after every fence, and nothing above depends on it.
+    from functions_orchestration_turn_ledger import delete_turn_ledgers
+
+    delete_turn_ledgers(run_store.cosmos_orchestration_runs_container, conversation_id, user_id, rows)

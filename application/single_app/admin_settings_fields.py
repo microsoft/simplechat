@@ -4641,6 +4641,46 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
         },
         {
+            "key": "enable_chat_orchestration_one_turn",
+            "type": "switch",
+            "label": "Show Attempts As One Turn",
+            "help": (
+                "When an attempt fails and the server goes on with another, the conversation keeps "
+                "showing the turn as in progress and ends with one message. The failed attempt's "
+                "message is not shown. Has no effect unless Recover From Step Failures is on."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
+        },
+        {
+            "key": "enable_chat_orchestration_sources_by_name",
+            "type": "switch",
+            "label": "Refer To Sources By Short Names",
+            "help": (
+                "The planning model is shown a short name for each document in place of its ID, and "
+                "the server puts the IDs back. A step that names no documents gets the selected "
+                "sources it can read. A plan that leaves a selected source unread is no longer "
+                "refused: the planner is told once, and the plan and the answer then say which "
+                "sources were not used."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_chat_orchestration", "equals": True},
+        },
+        {
+            "key": "enable_chat_orchestration_turn_ledger",
+            "type": "switch",
+            "label": "Keep A Record Of Each Turn",
+            "help": (
+                "Keeps, with each conversation, a record of what was done to answer each message: "
+                "the model calls made, what a model was told when its reply was not accepted, each "
+                "attempt and how each step ended. The record holds codes and counts, not the content "
+                "of messages, files or answers. The person whose conversation it is can read it, and "
+                "one summary of counts is logged for each message."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_chat_orchestration", "equals": True},
+        },
+        {
             "key": "enable_chat_orchestration_completeness_check",
             "type": "switch",
             "label": "Check Answer Completeness",

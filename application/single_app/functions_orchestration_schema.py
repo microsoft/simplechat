@@ -93,6 +93,7 @@ from functions_orchestration_result_contracts import (
 from functions_orchestration_deliverables import DeliverableError, compile_deliverables
 # The wait rules import this module lazily, so importing them here does not form a cycle.
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
+from functions_orchestration_source_names import source_coverage, source_coverage_review
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -1969,13 +1970,22 @@ def validate_plan_native_source_schemas(plan, selected_sources):
             ) from exc
 
 
-def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
+def validate_plan_requirements(
+    plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
+):
     """Do not silently lose selected operations or sources during normalization.
 
     Editor revisions require explicit review and may change earlier selections. Make
     those changes visible rather than blocking a user's later narrowing instruction.
+
+    ``unused_sources_stand`` accepts a plan that leaves selected documents unread, after its
+    planner was told which. A selected operation the plan does not use is still refused.
+    ``coverage_names`` are file names by document ID. When given, a plan accepted with
+    selected documents unread carries ``source_coverage`` and says so for review.
     """
     seeds = seeds or {}
+    # Server-owned: stated again below for the plan as it now stands.
+    plan.pop('source_coverage', None)
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
     used = {step.get('capability_id') for step in steps}
     missing = set(required_capability_ids(seeds)) - used
@@ -1988,7 +1998,16 @@ def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
     ]
     if selected_documents - used_documents:
         messages.append('The plan does not use all selected documents.')
-    if messages and not allow_changes:
+    stands = unused_sources_stand is True and not missing
+    coverage = source_coverage(
+        _string_list(seeds.get('document_ids')), used_documents, coverage_names,
+    ) if coverage_names is not None and (allow_changes or stands) else None
+    if coverage:
+        plan['source_coverage'] = coverage
+    if stands:
+        # Only the review note that names the sources is added.
+        messages = [source_coverage_review(coverage)] if coverage else []
+    if messages and not allow_changes and not stands:
         raise PlanValidationError(
             ' '.join(messages), code='selected_requirements_missing',
             feedback={
@@ -2003,7 +2022,7 @@ def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
     if messages:
         repairs = plan.setdefault('validation', {}).setdefault('repairs', [])
         for message in messages:
-            warning = f'{message} Review this change before running.'
+            warning = message if stands else f'{message} Review this change before running.'
             if warning not in repairs:
                 repairs.append(warning)
     _validate_tabular_composition_requirements(
@@ -3268,6 +3287,23 @@ _ELICITATION_PROBLEM_TEXT = {
 }
 
 
+def json_value_kind(value):
+    """The JSON kind of a value, as a closed code that says nothing of its content."""
+    if value is None:
+        return 'null'
+    if isinstance(value, bool):
+        return 'boolean'
+    if isinstance(value, (int, float)):
+        return 'number'
+    if isinstance(value, str):
+        return 'string'
+    if isinstance(value, dict):
+        return 'object' if value else 'empty_object'
+    if isinstance(value, (list, tuple)):
+        return 'array'
+    return 'other'
+
+
 def validate_elicitation_schema(requested_schema):
     """Enforce the MCP restriction: a flat object of primitive properties.
 
@@ -3292,6 +3328,15 @@ def elicitation_problem_locations(problems, limit=8):
         location = {'validation_rule': problem['rule']}
         if 'field_index' in problem:
             location['field_index'] = problem['field_index']
+        if problem['rule'] == 'fields_missing':
+            # Where the fields belong and what was there instead, as kinds: the rule alone
+            # did not say which part of the specification to change.
+            location.update({
+                key: problem[key] for key in (
+                    'argument_path', 'expected_type', 'minimum_properties',
+                    'requested_schema_kind', 'properties_kind',
+                ) if key in problem
+            })
         if problem['rule'] == 'field_type_unsupported':
             location['allowed_values'] = [*ELICITATION_PRIMITIVE_TYPES, 'array']
         elif problem['rule'] == 'array_items_not_primitive':
@@ -3310,11 +3355,20 @@ def elicitation_schema_problems(requested_schema):
     return a finding to the question's author use ``elicitation_problem_locations``.
     """
     errors = []
+    written_schema = requested_schema
     requested_schema = requested_schema if isinstance(requested_schema, dict) else {}
 
     properties = requested_schema.get('properties')
     if not isinstance(properties, dict) or not properties:
-        return None, [{'rule': 'fields_missing'}]
+        return None, [{
+            'rule': 'fields_missing',
+            'argument_path': 'requested_schema.properties', 'expected_type': 'object',
+            'minimum_properties': 1,
+            'requested_schema_kind': json_value_kind(written_schema),
+            'properties_kind': (
+                'missing' if 'properties' not in requested_schema else json_value_kind(properties)
+            ),
+        }]
 
     clean_properties = {}
     for field_index, (name, rules) in enumerate(list(properties.items())[:ELICITATION_MAX_PROPERTIES]):

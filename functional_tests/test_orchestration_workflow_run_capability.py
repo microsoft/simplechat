@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_capability.py
 """
 Functional test for the workflow_run orchestration capability and its plan checks.
-Version: 0.261.499
+Version: 0.261.500
 Implemented in: 0.261.212
 
 This test ensures that chat orchestration offers workflow_run only while starting saved workflows
@@ -168,13 +168,18 @@ def _assert_logs_carry_codes_only(logs, planning):
 
 
 def _planner_calls():
-    """Planner calls when no correction succeeds: the first, then one per allowed correction."""
-    return importlib.import_module("functions_orchestration_planner").PLAN_REPAIR_ATTEMPTS + 1
+    """Planner calls when the same reply comes back: the first, then the one correction.
+
+    From 0.261.500 a finding is returned to the planner while it is new. A reply that earns the
+    finding it was already told ends the exchange, so an unchanged reply is asked for twice,
+    not once per allowed correction.
+    """
+    return 2
 
 
 def _every_attempt(reply):
-    """The same reply for every planner call, so no correction can repair it."""
-    return [reply] * _planner_calls()
+    """The same reply for as many planner calls as could be made, so no correction can repair it."""
+    return [reply] * (importlib.import_module("functions_orchestration_planner").PLAN_REPAIR_ATTEMPTS + 1)
 
 
 def _plan_request(monkeypatch, planning, replies, record, *, settings=RUN_ONLY, edit_context=None,

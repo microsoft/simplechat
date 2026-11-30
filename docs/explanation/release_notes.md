@@ -2,6 +2,68 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.503)**
+
+#### User Interface Enhancements
+
+*   **A Turn With More Than One Attempt Shows as One Turn**
+    *   When an attempt at a plan fails and the server goes on with another, the conversation used to show the failure message first, then a Stop button beside it while the next attempt ran, and then the next attempt's message in its place. In the test run on 0.261.495, 14 turns completed on a later attempt and each of them showed a failure first.
+    *   The turn now stays in progress until its last attempt ends, and ends with one message. A line says that another way is being tried. Stop acts on the attempt that is running.
+    *   The failed attempt's message is marked as replaced when the next attempt starts, so it is hidden at once for the conversation, for exports and for the history a model is given. Before, a conversation reloaded in between showed the failure beside a running turn.
+    *   If no next attempt appears, the failure is shown as before.
+    *   It is off by default. Turn it on in Admin Settings, Chat Orchestration, "Show attempts as one turn". It needs "Recover from step failures".
+    *   (Ref: `route_backend_orchestration.py`, `functions_orchestration_attempts.py`, `functions_orchestration_progress.py`, `orchestration.ts`, `orchestrationController.ts`, `test_orchestration_one_turn.py`, `test_v2_orchestration_one_turn.mjs`, [Orchestration One Turn Across Attempts](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_ONE_TURN.md))
+
+### **(v0.261.502)**
+
+#### New Features
+
+*   **Plans Refer to Sources by Short Names, and a Source Left Unread Is No Longer a Refusal**
+    *   A plan used to be refused when it left a selected document unread, and the planning model had to copy each document's long ID into every step. In the test run on 0.261.495, 118 of 218 plans were sent back for correction, and 78 of the 140 corrections were for a selected document the plan did not use.
+    *   The planning model is now shown a short name for each document. The server puts the IDs back, so the plan it keeps and runs is unchanged. The model that writes a calculation works the same way.
+    *   A step that names no documents is connected to the selected sources it can read. This was done before only when one source was selected.
+    *   When a plan leaves a selected source unread, the planner is told once. The plan is then accepted, the plan card lists the sources it does not read, and the answer ends by naming them.
+    *   It is off by default. Turn it on in Admin Settings, Chat Orchestration, "Refer to sources by short names". With it off nothing changes.
+    *   (Ref: `functions_orchestration_source_names.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_plan_editing.py`, `functions_orchestration_native_results.py`, `functions_orchestration_execution.py`, `test_orchestration_source_names.py`, `test_orchestration_sources_by_name.py`, [Orchestration Sources by Name](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_SOURCES_BY_NAME.md))
+
+### **(v0.261.501)**
+
+#### New Features
+
+*   **A Record of What Was Done to Answer Each Message**
+    *   Orchestration can now keep one record for each message: every call to a model, what a model was told when its reply was not accepted, each attempt at running the plan, and how each step ended. Until now each part of the work kept its own count, so nothing could say what answering one message had cost.
+    *   The record holds codes and counts. It holds no part of a message, a file, a plan or an answer.
+    *   The person whose conversation it is can read the record for one of their messages, joined with their own plans and step outcomes for it. One summary of counts is logged for each message.
+    *   It is off by default. Turn it on in Admin Settings, Chat Orchestration, "Keep a record of each turn". With it off nothing is saved.
+    *   This version records. It does not change when a correction stops. The planner, request resolution and the calculation step now apply the one correction rule through the same code.
+    *   (Ref: `functions_orchestration_turn_ledger.py`, `functions_orchestration_planner.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_execution.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_turn_ledger.py`, `test_orchestration_turn_ledger_recording.py`, [Orchestration Turn Ledger](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_TURN_LEDGER.md))
+
+### **(v0.261.500)**
+
+#### Bug Fixes
+
+*   **Calculations Over Files Read Dates**
+    *   A calculation could compare a date column and do nothing else with it. Asking for the latest date in each group was refused as "not a number", two dates could not be subtracted, and two times on the same day compared as equal. In the test run on 0.261.495 this was the largest single cause of calculations that failed.
+    *   A minimum or maximum can now read a date column and returns the earliest or latest date. A calculation can take the days or seconds between two dates, move a date by a number of days or seconds, and compare a date together with its time of day.
+    *   Dates are read when they are written in ISO form (`2026-05-03` or `2026-05-03T14:30:00`). Other forms, such as `5/3/2026`, are not guessed.
+    *   (Ref: `functions_tabular_transformations.py`, `functions_tabular_relational.py`, `test_tabular_relational_calculations.py`, [Calculation Dates, Correction Loops and 0.261.495 Run Findings Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CALCULATION_DATES_AND_RUN_495_FINDINGS_FIX.md))
+
+*   **A Model That Is Still Correcting Is Asked Again, and One That Repeats Itself Is Not**
+    *   When a plan or a calculation program is refused, the model that wrote it is told what was wrong and asked again. That used to stop after three attempts, whatever happened in them. In the run, 48 calculation steps and 8 planning requests were stopped while each attempt was being told something different, and no attempt that was told the same thing twice went on to succeed.
+    *   The model is now asked again while it is told something it has not been told before, up to six attempts. The same finding a second time ends the attempt at once.
+    *   A reply that was cut off at its length limit used to be asked for again with the same limit. It is now asked for again with twice the limit, up to the model's own. A response length an administrator configured for the model is not exceeded.
+    *   20 entries are off `functional_tests/known_failures.txt`. It now has 1,486 entries.
+    *   (Ref: `functions_orchestration_correction.py`, `functions_orchestration_native_results.py`, `functions_orchestration_planner.py`, `functions_orchestration_execution.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_correction_rule.py`, `test_orchestration_relational_results.py`, [Calculation Dates, Correction Loops and 0.261.495 Run Findings Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CALCULATION_DATES_AND_RUN_495_FINDINGS_FIX.md))
+
+*   **A Question With No Fields Is Told Where Its Fields Go**
+    *   An agent that asks you a question writes a specification for it. In the run every specification an agent wrote had no fields, and the agent was told only that fields were missing, so no question opened. It is now told where the fields belong and what it wrote there instead.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_action_credential_runtime.py`, `test_guided_user_input_orchestration.py`)
+
+#### User Interface Enhancements
+
+*   **The Message Box Says Why a Message Was Not Sent**
+    *   When a message could not be sent because a response was still in progress, an upload was not ready, a workflow result was still opening, or you cannot post in the conversation, pressing Enter did nothing and the text stayed in the box. A short message now says which it is and what to do.
+    *   (Ref: `Composer.tsx`, `test_orchestration_correction_rule.py`)
 ### **(v0.261.499)**
 
 #### Bug Fixes

@@ -44,6 +44,9 @@ from functions_chart_operations import (
 )
 from functions_m365_approvals import M365PolicyError
 from functions_orchestration_invocation_capture import require_invocation_capture
+from functions_orchestration_turn_ledger import (
+    FINDING_ASKED_AGAIN, FINDING_CEILING, record_in_step,
+)
 from functions_orchestration_m365 import (
     action_step_scope,
     file_step_filter,
@@ -903,6 +906,11 @@ async def invoke_action(
                                 except NativeInspectionRequestError as error:
                                     calls += 1
                                     if request_corrections:
+                                        # One correction is given; the next refused request ends the step.
+                                        record_in_step(
+                                            context, 'action_model', 'finding', code=error.code,
+                                            rule=error.validation_rule, outcome=FINDING_CEILING,
+                                        )
                                         raise ActionExecutionError(
                                             error.public_message,
                                             failure_code='document_action_read_unsupported',
@@ -916,6 +924,10 @@ async def invoke_action(
                                            if error.refused_arguments else {}),
                                         'source_read_performed': False,
                                     }
+                                    record_in_step(
+                                        context, 'action_model', 'finding', correction, code=error.code,
+                                        rule=error.validation_rule, new=True, outcome=FINDING_ASKED_AGAIN,
+                                    )
                                     trace_document_read(invocation, 'rejected', call_index, payload=correction)
                                     invocation.result = FunctionResult(
                                         function=invocation.function.metadata, value=json.dumps(correction),
@@ -1164,7 +1176,7 @@ async def invoke_action(
                 call_findings += 1
                 for message in answered or []:
                     history.add_message(message)
-                history.add_user_message(json.dumps({'finding': {
+                call_finding = {
                     'error_code': 'action_function_call_missing',
                     'validation_rule': 'function_call_required',
                     'function_calls_started': 0, 'function_call_limit': limit,
@@ -1172,7 +1184,12 @@ async def invoke_action(
                         f'{metadata.plugin_name}-{metadata.name}' for metadata in offered_functions
                     ],
                     **({'bound_document_count': len(bound_ids)} if bound_ids else {}),
-                }}))
+                }
+                history.add_user_message(json.dumps({'finding': call_finding}))
+                record_in_step(
+                    context, 'action_model', 'finding', call_finding, code='action_function_call_missing',
+                    rule='function_call_required', new=True, outcome=FINDING_ASKED_AGAIN,
+                )
                 log_event(
                     '[ORCHESTRATION_ADAPTERS] Action reply without a function call returned to its author.',
                     level=logging.WARNING,

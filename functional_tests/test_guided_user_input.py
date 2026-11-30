@@ -1,7 +1,7 @@
 # test_guided_user_input.py
 """Functional tests for open questions and real local-agent pause/resume.
 
-Version: 0.261.495
+Version: 0.261.500
 Implemented in: 0.261.411
 A refused question logs its code, its rule and where it was raised: 0.261.495
 A question offered, opened, refused or answered logs how its run stood: 0.261.495
@@ -447,8 +447,13 @@ def test_a_question_schema_reports_each_departure_by_rule_and_position():
         assert "PRIVATE" not in json.dumps(locations).upper()
         assert len(schema.elicitation_problem_locations(problems * 5)) == 8
         assert schema.validate_elicitation_schema({"properties": {}}) == (None, ["The question set declared no fields."])
-        assert schema.elicitation_problem_locations(schema.elicitation_schema_problems(None)[1]) == [
-            {"validation_rule": "fields_missing"},
+        assert schema.elicitation_problem_locations(schema.elicitation_schema_problems(None)[1]) == [{
+            "validation_rule": "fields_missing", "argument_path": "requested_schema.properties",
+            "expected_type": "object", "minimum_properties": 1,
+            "requested_schema_kind": "null", "properties_kind": "missing",
+        }]
+        assert [schema.json_value_kind(value) for value in (None, True, 1, 1.5, "x", {}, {"a": 1}, [], object())] == [
+            "null", "boolean", "number", "number", "string", "empty_object", "object", "array", "other",
         ]
 
 

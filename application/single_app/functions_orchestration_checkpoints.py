@@ -60,7 +60,7 @@ INPUT_FIELDS = (
 
 
 # Must equal functions_orchestration_native_results.LOWERING_MAX_CALLS.
-LOWERING_STATE_MAX_CALLS = 3
+LOWERING_STATE_MAX_CALLS = 6
 
 
 class CheckpointError(OrchestrationInvocationControlError):
@@ -828,8 +828,25 @@ class CheckpointStore:
             or set(state) - {
                 'version', 'phase', 'calls_used', 'completion_contract_version',
                 'program', 'program_sha256', 'completion_confirmed', 'last_failure',
-                'token_usage',
+                'token_usage', 'findings', 'finding_repeated', 'reply_tokens',
             }
+            # The ledger of findings given to the author (one more than the calls when a
+            # previous attempt's finding was carried in), whether the last one was a repeat,
+            # and the output budget of the next call. Each is absent in a state saved before
+            # 0.261.500, which reads as an empty ledger and the default budget.
+            or not (
+                'findings' not in state or type(state['findings']) is list
+                and len(state['findings']) <= LOWERING_STATE_MAX_CALLS + 1
+                and all(
+                    type(item) is str and re.fullmatch(r'[a-f0-9]{64}', item) is not None
+                    for item in state['findings']
+                )
+            )
+            or type(state.get('finding_repeated', False)) is not bool
+            or not (
+                'reply_tokens' not in state
+                or type(state['reply_tokens']) is int and state['reply_tokens'] > 0
+            )
         ):
             raise CheckpointError('checkpoint_invalid')
         executable = state['phase'] in {'program_saved', 'evaluating', 'retained'}
