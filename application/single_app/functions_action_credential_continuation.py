@@ -253,13 +253,20 @@ def _journal_for(agent, messages):
         and current_workflow_identity(frame.identity.user_id, frame.identity.conversation_id) is None
     ):
         # Only invocation-owned interactive kernels reach this path.
-        from semantic_kernel_plugins.user_input_plugin import UserInputPlugin, INTERACTIVE_INPUT_INSTRUCTIONS
+        from semantic_kernel_plugins.user_input_plugin import (
+            UserInputPlugin, INTERACTIVE_INPUT_INSTRUCTIONS, log_question_function_offered,
+        )
 
-        if "UserInput" not in agent.kernel.plugins:
+        function_present = "UserInput" in agent.kernel.plugins
+        if not function_present:
             agent.kernel.add_plugin(UserInputPlugin(), plugin_name="UserInput")
         instructions = agent.instructions or ""
-        if not instructions.endswith(INTERACTIVE_INPUT_INSTRUCTIONS):
+        instructions_present = instructions.endswith(INTERACTIVE_INPUT_INSTRUCTIONS)
+        if not instructions_present:
             agent.instructions = f"{instructions}\n\n{INTERACTIVE_INPUT_INSTRUCTIONS}"
+        log_question_function_offered(
+            function_already_present=function_present, instructions_already_present=instructions_present,
+        )
     key = "root" if frame.depth == 0 and descriptor.get("mode") == "chat" else state.key_for(
         agent.name, [
             message.to_dict() if hasattr(message, "to_dict") else str(message)

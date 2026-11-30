@@ -1,7 +1,7 @@
 # test_v2_chat_clipboard_uploads.py
 """
 Browser regressions for React V2 clipboard and dropped chat attachments.
-Version: 0.261.483
+Version: 0.261.497
 Implemented in: 0.261.368
 
 The real composer, controlled editor, upload queue, and production styles run in

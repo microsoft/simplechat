@@ -285,10 +285,14 @@ def environment(monkeypatch):
             "functions_snowflake_operations",
             SNOWFLAKE_PLUGIN_TYPE="snowflake", SNOWFLAKE_SENSITIVE_ADDITIONAL_FIELDS=set(),
         ))
+        # The real module (standard library only), so the action credential contracts
+        # find its functions, with no Yamcs fields treated as sensitive.
+        yamcs_operations = importlib.import_module("functions_yamcs_operations")
         scoped.setitem(sys.modules, "functions_yamcs_operations", module_stub(
             "functions_yamcs_operations",
-            YAMCS_PLUGIN_TYPE="yamcs", YAMCS_SENSITIVE_ADDITIONAL_FIELDS=set(),
+            **{name: value for name, value in vars(yamcs_operations).items() if not name.startswith("__")},
         ))
+        sys.modules["functions_yamcs_operations"].YAMCS_SENSITIVE_ADDITIONAL_FIELDS = set()
         scoped.setitem(sys.modules, "app_settings_cache", module_stub(
             "app_settings_cache", get_settings_cache=lambda: deepcopy(settings),
         ))
@@ -298,47 +302,29 @@ def environment(monkeypatch):
             def __init__(self, *args, **kwargs):
                 super().__init__(404)
 
-        azure = module_stub("azure")
-        azure.__path__ = []
-        azure_identity = module_stub(
-            "azure.identity", DefaultAzureCredential=Mock(), ClientSecretCredential=Mock(),
-        )
-        azure_keyvault = module_stub("azure.keyvault")
-        azure_keyvault.__path__ = []
-        azure_keyvault_secrets = module_stub("azure.keyvault.secrets", SecretClient=SecretClient)
-        azure_core = module_stub("azure.core", MatchConditions=MatchConditions)
-        azure_core.__path__ = []
-        azure_core_exceptions = module_stub(
-            "azure.core.exceptions", ResourceNotFoundError=AzureResourceNotFoundError,
-        )
-        azure_core.exceptions = azure_core_exceptions
-        azure_cosmos = module_stub("azure.cosmos")
-        azure_cosmos.__path__ = []
-        azure_exceptions = module_stub(
-            "azure.cosmos.exceptions",
-            CosmosHttpResponseError=CosmosHttpResponseError,
-            CosmosResourceNotFoundError=CosmosResourceNotFoundError,
-            CosmosResourceExistsError=CosmosResourceExistsError,
-            CosmosAccessConditionFailedError=CosmosAccessConditionFailedError,
-        )
-        azure_storage = module_stub("azure.storage")
-        azure_storage.__path__ = []
-        azure_storage_blob = module_stub(
-            "azure.storage.blob", BlobServiceClient=Mock(), ContainerClient=Mock(),
-        )
-        azure_storage.blob = azure_storage_blob
-        azure.core, azure.cosmos, azure.identity, azure.keyvault, azure.storage = (
-            azure_core, azure_cosmos, azure_identity, azure_keyvault, azure_storage,
-        )
-        azure_cosmos.exceptions = azure_exceptions
-        azure_keyvault.secrets = azure_keyvault_secrets
-        for name, module in {
-            "azure": azure, "azure.core": azure_core, "azure.core.exceptions": azure_core_exceptions,
-            "azure.cosmos": azure_cosmos, "azure.cosmos.exceptions": azure_exceptions,
-            "azure.identity": azure_identity,
-            "azure.keyvault": azure_keyvault, "azure.keyvault.secrets": azure_keyvault_secrets,
-            "azure.storage": azure_storage, "azure.storage.blob": azure_storage_blob,
-        }.items():
+        azure_keyvault = module_stub("azure.keyvault", __path__=[])
+        azure_keyvault.secrets = module_stub("azure.keyvault.secrets", SecretClient=SecretClient)
+        # Loaded here, not imported at the top, so the file's reviewed Cosmos double
+        # fingerprints (which cover its imports) stay the same.
+        azure_modules = importlib.import_module("test_support.azure_stubs").azure_modules
+        for name, module in azure_modules(
+            match_conditions=MatchConditions,
+            cosmos_errors={
+                "CosmosHttpResponseError": CosmosHttpResponseError,
+                "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
+                "CosmosResourceExistsError": CosmosResourceExistsError,
+                "CosmosAccessConditionFailedError": CosmosAccessConditionFailedError,
+            },
+            core_errors={"ResourceNotFoundError": AzureResourceNotFoundError},
+            blob_names={"BlobServiceClient": Mock(), "ContainerClient": Mock()},
+            extra={
+                "azure.identity": module_stub(
+                    "azure.identity", DefaultAzureCredential=Mock(), ClientSecretCredential=Mock(),
+                ),
+                "azure.keyvault": azure_keyvault,
+                "azure.keyvault.secrets": azure_keyvault.secrets,
+            },
+        ).items():
             scoped.setitem(sys.modules, name, module)
 
         # --- group membership seam (real role/status logic) --------------

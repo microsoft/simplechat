@@ -1,9 +1,11 @@
 # test_task_completeness_engine.py
 """Grounded, bounded task checking and recovery.
 
-Version: 0.261.478
+Version: 0.261.495
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418; 0.261.422
+Rule and position of a rejected answer quote added in: 0.261.495
 Input-budget numbers on an unavailable check added in: 0.261.478
+Those numbers logged under names telemetry keeps in: 0.261.490
 """
 
 import json
@@ -77,12 +79,18 @@ def test_assessment_transport_only_accepts_actual_evidence_keys(evidence):
 
 
 def test_a_check_whose_input_does_not_fit_logs_the_budget_numbers():
-    """0.261.478: an unavailable check says how far its input was over the model's budget."""
+    """0.261.478: an unavailable check says how far its input was over the model's budget.
+
+    0.261.490: under names telemetry keeps. The audit's own names contain "token", which the
+    telemetry filter takes for a credential and replaces with a present flag.
+    """
     class BudgetError(Exception):
         audit = {
             "input_tokens": 190000, "input_budget_tokens": 120000, "context_window_tokens": 128000,
-            "max_output_tokens": 8192, "limit_source": "catalog+configured", "limit_status": "known",
-            "decision": "exceeded", "model_id": "PRIVATE-DEPLOYMENT", "safety_tokens": True,
+            "max_output_tokens": 8192, "output_reserve_tokens": 8192,
+            "limit_source": "catalog+configured", "limit_status": "known",
+            "output_reservation": "requested", "token_estimator": "utf8_upper_bound",
+            "decision": "blocked", "model_id": "PRIVATE-DEPLOYMENT", "safety_tokens": True,
         }
 
     def invoke(messages, stage, *, response_format=None):
@@ -98,11 +106,18 @@ def test_a_check_whose_input_does_not_fit_logs_the_budget_numbers():
     assert result == "Evaluation" and state["status"] == "verification_unavailable"
     [diagnostic] = diagnostics
     assert diagnostic["error_type"] == "BudgetError"
-    assert (diagnostic["input_tokens"], diagnostic["input_budget_tokens"]) == (190000, 120000)
-    assert (diagnostic["context_window_tokens"], diagnostic["max_output_tokens"]) == (128000, 8192)
-    assert (diagnostic["limit_source"], diagnostic["limit_status"]) == ("catalog+configured", "known")
-    # Counts and closed tokens only: no model name, no boolean passed off as a count.
-    assert "model_id" not in diagnostic and "safety_tokens" not in diagnostic
+    assert (diagnostic["input_size"], diagnostic["input_budget"]) == (190000, 120000)
+    assert (diagnostic["context_window"], diagnostic["max_output"]) == (128000, 8192)
+    assert diagnostic["output_reserve"] == 8192
+    # A limit from two origins is one lowercase word, the only form telemetry keeps for a code.
+    assert (diagnostic["limit_source"], diagnostic["limit_status"]) == ("catalog_and_configured", "known")
+    assert (diagnostic["output_reservation"], diagnostic["budget_decision"]) == ("requested", "blocked")
+    # The estimator says whether the sizes above are tokens or a byte upper bound.
+    assert diagnostic["size_estimator"] == "utf8_upper_bound"
+    # Counts and closed codes only: no model name, no boolean passed off as a count, and no
+    # key the telemetry filter would hide.
+    assert "model_id" not in diagnostic and "safety_margin" not in diagnostic
+    assert not [key for key in diagnostic if "token" in key]
     assert "PRIVATE" not in json.dumps(diagnostic)
 
 
@@ -136,6 +151,47 @@ def test_evidence_reference_repair_gets_valid_labels_without_rewriting_the_answe
     assert diagnostics[0]["validation_rule"] == "evidence_reference_unknown"
     assert diagnostics[0]["report_repair_count"] == 0 and diagnostics[0]["evidence_ref_count"] == 1
     assert "PRIVATE_WRONG_REFERENCE" not in json.dumps(diagnostics)
+
+
+@pytest.mark.parametrize("quote,rule", [
+    ("PRIVATE_QUOTE_THAT_IS_NOT_IN_THE_ANSWER", "answer_quote_not_in_candidate"),
+    ("", "answer_quote_missing"),
+])
+def test_a_rejected_answer_quote_names_its_rule_and_its_judgment(quote, rule):
+    """0.261.495: the record and the repair request said only that a reference was invalid.
+
+    Which judgment it was, by position, and whether its quote was missing or not in the answer
+    now reach both. The quote and the judgment's text are the checker's own and reach neither.
+    """
+    calls, diagnostics = [], []
+    wrong = json.loads(assessment())
+    wrong["requirements"][0]["answer_quote"] = quote
+    replies = iter([json.dumps(wrong), assessment()])
+
+    def invoke(messages, stage, *, response_format=None):
+        calls.append(deepcopy(messages))
+        return next(replies)
+
+    candidate = "Evaluation"
+    result, state = check_and_correct(
+        candidate, instruction="Include the status.", contract={"kind": "text-v1"},
+        evidence={"record": {"status": "Evaluation"}},
+        policy={"enabled": True, "max_corrections": 2},
+        invoke=invoke, validate=lambda value: [], on_diagnostic=diagnostics.append,
+    )
+    assert result == candidate and state["status"] == "complete" and state["report_repairs"] == 1
+    (diagnostic,) = diagnostics
+    assert diagnostic["validation_code"] == "completeness_candidate_reference_invalid"
+    assert diagnostic["validation_rule"] == rule
+    assert (diagnostic["requirement_index"], diagnostic["requirement_count"]) == (0, 1)
+    assert (diagnostic["answer_quote_chars"], diagnostic["candidate_chars"]) == (len(quote), len(candidate))
+    problem = json.loads(calls[1][-1]["content"])["assessment_problem"]
+    assert problem == {
+        "code": "completeness_candidate_reference_invalid", "candidate_reference_rule": rule,
+        "answer_quote_chars": len(quote), "requirement_index": 0, "requirement_count": 1,
+        "candidate_chars": len(candidate),
+    }
+    assert "PRIVATE_QUOTE" not in json.dumps(diagnostics) + json.dumps(problem)
 
 
 def test_actual_missing_tool_facts_are_repaired_and_rechecked():

@@ -2,11 +2,12 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 0.261.445
+Version: 0.261.495
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
 Harness-boundary AST dependencies aligned in: 0.261.445
+Planner refusal-site helper seeded in: 0.261.495
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -19,6 +20,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
 import sys
 import types
@@ -183,6 +185,13 @@ def _definitions(filename, seed=None, names=None):
             "workflow_log_context": _definitions(
                 "functions_appinsights.py", names={"workflow_log_context"},
             )["workflow_log_context"],
+            # A refused plan records where the refusal was raised. The real helper reads only
+            # the exception's class and its application frames, so it is loaded, not doubled.
+            "exception_log_fields": _definitions(
+                "functions_appinsights.py",
+                seed={"os": os, "__file__": str(APP_ROOT / "functions_appinsights.py")},
+                names={"exception_log_fields", "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT"},
+            )["exception_log_fields"],
             "is_debug_enabled": lambda: False,
             **(seed or {}),
         }
