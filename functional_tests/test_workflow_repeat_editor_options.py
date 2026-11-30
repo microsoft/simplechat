@@ -1,7 +1,7 @@
 # test_workflow_repeat_editor_options.py
 """
 Functional tests for Repeat administration and non-secret editor capabilities.
-Version: 0.261.242
+Version: 0.261.499
 Implemented in: 0.261.120
 
 Exercises real registry normalization, Classic POST validation, editor projection,
@@ -11,6 +11,7 @@ The settings-writer regression is shared with test_workflow_loop_limits.py.
 
 import ast
 import copy
+import importlib
 import json
 from pathlib import Path
 import sys
@@ -206,6 +207,8 @@ class WorkflowRepeatEditorOptionsTests(unittest.TestCase):
             "private_secret": "PRIVATE",
         }
         before = copy.deepcopy(settings)
+        # Each stub lies over its real module, so names the app imports later still exist.
+        modules = importlib.import_module("test_support.app_stubs").overlay_real_modules(modules)
         with patch.dict(sys.modules, modules):
             for group_id in ("", "fictional-group"):
                 with self.subTest(group_id=group_id):

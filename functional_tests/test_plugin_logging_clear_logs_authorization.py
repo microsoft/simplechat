@@ -2,7 +2,7 @@
 # test_plugin_logging_clear_logs_authorization.py
 """
 Functional test for plugin logging admin authorization hardening.
-Version: 0.241.022
+Version: 0.261.499
 Implemented in: 0.241.013; 0.241.014; 0.241.022
 
 This test ensures only admins can clear the shared plugin invocation history
@@ -56,6 +56,10 @@ class FakeInvocation:
 
     def to_dict(self):
         return copy.deepcopy(self.payload)
+
+    def to_safe_dict(self):
+        # The route returns the redacted form; these payloads carry no secrets.
+        return self.to_dict()
 
 
 def _install_route_import_stubs():
@@ -118,7 +122,8 @@ def _install_route_import_stubs():
     swagger_module.get_auth_security = lambda: {}
     stub_modules['swagger_wrapper'] = swagger_module
 
-    for module_name, module in stub_modules.items():
+    # Each stub lies over its real module, so names the app imports later still exist.
+    for module_name, module in importlib.import_module("test_support.app_stubs").overlay_real_modules(stub_modules).items():
         sys.modules[module_name] = module
 
 

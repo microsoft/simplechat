@@ -36,7 +36,10 @@ Development:
    `run_tests.py`, `select_tests.py`, the requirements files, the workflow):
    every file runs.
 2. **Changed test files** and files whose `known_failures.txt` entries changed
-   are selected.
+   are selected. So is every test file that imports a changed test file
+   (`from test_group_document_management import management`), and every file
+   that imports one of those, at any depth: shared fixtures live in test files
+   too (0.261.499).
 3. **Changed `test_support` modules**: every support module that refers to one
    (`test_support.x`, `from test_support import x`, `from .x import`) is treated
    as changed too, at any depth. Every test that refers to any of them is
