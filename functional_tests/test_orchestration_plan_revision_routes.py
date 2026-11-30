@@ -1,7 +1,7 @@
 # test_orchestration_plan_revision_routes.py
 """
 Functional tests for conversational, pre-execution plan revisions.
-Version: 0.261.213
+Version: 0.261.500
 Implemented in: 0.261.102
 Authorized model routing through revisions and clarification: 0.261.103
 Unroutable Auto revisions report model_unavailable: 0.261.134
@@ -429,8 +429,11 @@ class PlanRevisionRouteTests(unittest.TestCase):
             provider_error,
         ):
             with self.subTest(reply=type(reply).__name__):
-                self.edit_responses.append(reply)
+                # An invalid plan is sent back for repair; a provider error is not retried.
+                attempts = 1 if isinstance(reply, Exception) else 1 + self.modules.planner.PLAN_REPAIR_ATTEMPTS
+                self.edit_responses[:] = [reply] * attempts
                 _response, events, _body = self.request_revision(editor)
+                self.edit_responses.clear()
                 self.assertTrue(any(event.get('error') for event in events), events)
                 self.assertNotIn('provider-secret', json.dumps(events))
                 current = self.editor(editor['plan']['run_id'])

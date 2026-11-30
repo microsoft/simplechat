@@ -2,9 +2,10 @@
 #!/usr/bin/env python3
 """
 Functional test for MCP tool fingerprint pinning.
-Version: 0.261.459
+Version: 0.261.500
 Implemented in: 0.261.276
 Numeric canonicalization fixed in: 0.261.459
+Retired stdio conversion fixed in: 0.261.500
 
 This test ensures MCP tool and prompt fingerprints are stable, drift is detected,
 and pinned runtime filtering only exposes approved unchanged tools.
@@ -239,6 +240,29 @@ def test_legacy_unpinned_action_is_not_blocked_by_normalized_defaults():
         pass
     else:
         raise AssertionError("Changed legacy MCP endpoint saved without discovery.")
+
+
+def test_converting_a_retired_stdio_action_needs_approval_instead_of_failing():
+    retired = {
+        "id": "retired-mcp",
+        "type": "mcp",
+        "endpoint": "",
+        "auth": {"type": "NoAuth"},
+        "additionalFields": {"transport": "stdio"},
+    }
+    tool = _tool()
+    converted = {
+        "id": "retired-mcp",
+        "type": "mcp",
+        "endpoint": "https://mcp.example.test/mcp",
+        "auth": {"type": "NoAuth"},
+        "additionalFields": {"transport": "sse", "mcp_tools": [deepcopy(tool)]},
+    }
+    with pytest.raises(ValueError, match="Discover and approve MCP tools"):
+        pinning.validate_mcp_tool_pinning_for_save(deepcopy(converted), retired)
+
+    converted["additionalFields"][pinning.MCP_TOOL_FINGERPRINTS_FIELD] = pinning.build_mcp_tool_fingerprints([tool])
+    pinning.validate_mcp_tool_pinning_for_save(converted, retired)
 
 
 def test_drift_persistence_and_notification_failures_are_logged_not_raised():

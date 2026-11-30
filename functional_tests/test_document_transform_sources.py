@@ -1,7 +1,7 @@
 # test_document_transform_sources.py
 """
 Functional tests for native Office reference intake and current-authority consumption.
-Version: 0.261.321
+Version: 0.261.500
 Implemented in: 0.261.321
 
 Real guarded packages and screening byte access run against isolated in-memory storage.
@@ -14,6 +14,7 @@ from copy import deepcopy
 import hashlib
 import io
 import json
+import logging
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -41,6 +42,7 @@ from test_orchestration_services import services, runtime, checkpoint_factory
 from test_support.orchestration_results import ResultFixture
 from functions_orchestration_context import build_capability_request_context
 from content_screening import service
+import functions_accessibility as accessibility
 
 
 def blank_template(extension):
@@ -320,8 +322,11 @@ def test_artifact_reference_preserves_live_container_and_publication_access(arti
 
 @pytest.mark.parametrize("extension", [".dotx", ".potx"])
 @pytest.mark.parametrize("screened", [False, True])
-def test_blank_template_ingestion_retains_exact_source_without_di_or_indexing(extension, screened):
+def test_blank_template_ingestion_retains_exact_source_without_di_or_indexing(extension, screened, tmp_path):
     content = blank_template(extension)
+    # Accessibility metadata is read from the stored file, so the template is written to disk.
+    template_path = tmp_path / f"blank{extension}"
+    template_path.write_bytes(content)
     capture = ExtractionCapture(
         subject=publication.subject_from_document({"id": "document-1", "user_id": "user-1", "version": 1}),
         scan_id="scan-1", file_name=f"blank{extension}",
@@ -337,10 +342,14 @@ def test_blank_template_ingestion_retains_exact_source_without_di_or_indexing(ex
         "_build_office_embedded_image_chunks": lambda *args: ([], 0, "native", 0),
         "upload_to_blob": lambda *args, **kwargs: retained.append(content),
         "save_chunks": lambda **kwargs: pytest.fail("Blank template cannot create an index chunk."),
+        "extract_office_accessibility_metadata": accessibility.extract_office_accessibility_metadata,
+        "build_word_chunk_accessibility_items": accessibility.build_word_chunk_accessibility_items,
+        # A blank template carries no review comments; comment extraction loads the full content module.
+        "_build_word_comment_chunks": lambda *args: ([], 0, 0),
     }
     run_definitions("functions_documents.py", {"process_office_template"}, namespace)
     result = namespace["process_office_template"](
-        "document-1", "user-1", "in-memory", f"blank{extension}", extension, False,
+        "document-1", "user-1", str(template_path), f"blank{extension}", extension, False,
         lambda **kwargs: updates.append(kwargs),
     )
     assert retained == [content] and result == (0, 0, None)
@@ -499,8 +508,10 @@ def test_blank_template_full_lifecycle_retains_native_bytes_and_correct_mime(pip
     assert OFFICE_REFERENCE_MIME_TYPES[extension] in content_types
 
 
-def test_populated_template_ingestion_indexes_visible_text_and_reports_usage():
+def test_populated_template_ingestion_indexes_visible_text_and_reports_usage(tmp_path):
     content = source_bytes(".dotx")
+    template_path = tmp_path / "reference.dotx"
+    template_path.write_bytes(content)
     saved_chunks = []
     updates = []
 
@@ -515,10 +526,22 @@ def test_populated_template_ingestion_indexes_visible_text_and_reports_usage():
         "chunk_word_file_into_pages": lambda **kwargs: kwargs["di_pages"],
         "_build_office_embedded_image_chunks": lambda *args: ([], 0, "native", 0),
         "upload_to_blob": lambda *args, **kwargs: None, "save_chunks": save_chunk,
+        "extract_office_accessibility_metadata": accessibility.extract_office_accessibility_metadata,
+        "build_word_chunk_accessibility_items": accessibility.build_word_chunk_accessibility_items,
+        # The fixture template carries no review comments; comment extraction loads the full content module.
+        "_build_word_comment_chunks": lambda *args: ([], 0, 0),
+        # Accessibility blocks merge into the visible-text chunk within the embedding budget.
+        "get_embedding_safe_chunk_characters": lambda settings=None: 8000,
+        "OFFICE_IMAGE_MERGE_FALLBACK_CHAR_LIMIT": 8000,
+        "log_event": lambda *args, **kwargs: None, "logging": logging,
     }
-    run_definitions("functions_documents.py", {"process_office_template"}, namespace)
+    run_definitions("functions_documents.py", {
+        "process_office_template", "_merge_embedded_images_into_chunks", "_append_overflow_image_chunks",
+        "_assert_unique_chunk_page_numbers", "_resolve_embedded_image_chunk_index",
+        "OFFICE_IMAGE_MERGE_MIN_CHAR_LIMIT",
+    }, namespace)
     result = namespace["process_office_template"](
-        "document-1", "user-1", "in-memory", "reference.dotx", ".dotx", False,
+        "document-1", "user-1", str(template_path), "reference.dotx", ".dotx", False,
         lambda **kwargs: updates.append(kwargs),
     )
     assert len(saved_chunks) == 1 and saved_chunks[0]["page_text_content"]

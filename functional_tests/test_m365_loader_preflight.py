@@ -1,7 +1,7 @@
 # test_m365_loader_preflight.py
 """
 Runtime tests for authoritative Microsoft 365 loader preflight and propagation.
-Version: 0.261.348
+Version: 0.261.500
 Implemented in: 0.261.029
 
 Loads the complete real loader module and real M365 context/capability/policy
@@ -65,6 +65,14 @@ def loader_runtime(monkeypatch):
     monkeypatch.setattr(execution, "_workflow_validator", None)
     monkeypatch.setattr(execution, "_workflow_binding_resolver", None)
     tree = ast.parse((APP_ROOT / "semantic_kernel_loader.py").read_text(encoding="utf-8"))
+    # A seamed name the loader catches must stay an exception class, or the except clause raises TypeError.
+    caught_names = {
+        name.id
+        for handler in ast.walk(tree)
+        if isinstance(handler, ast.ExceptHandler) and handler.type is not None
+        for name in ast.walk(handler.type)
+        if isinstance(name, ast.Name)
+    }
     seams = {}
     for node in tree.body:
         if (
@@ -75,7 +83,9 @@ def loader_runtime(monkeypatch):
             continue
         seam = seams.setdefault(node.module, types.ModuleType(node.module))
         for item in node.names:
-            if item.name == "SecretReturnType":
+            if item.name in caught_names:
+                value = type(item.name, (Exception,), {})
+            elif item.name == "SecretReturnType":
                 value = types.SimpleNamespace(NAME="name", VALUE="value")
             elif item.name.endswith("_PLUGIN_TYPE"):
                 value = item.name.removesuffix("_PLUGIN_TYPE").lower()

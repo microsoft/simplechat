@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for group conversation source storage.
-Version: 0.261.259
+Version: 0.261.500
 Implemented in: 0.261.024
 Ported to the React branch in: 0.261.106
 Soft-delete helper seeded in the harness in: 0.261.257
@@ -109,6 +109,7 @@ COLLABORATION_FUNCTIONS = {
     '_is_eligible_legacy_group_conversation',
     '_copy_legacy_group_messages_to_collaboration',
     'ensure_group_collaboration_for_legacy_conversation',
+    '_persist_created_collaboration_conversation',
     'create_personal_collaboration_conversation_record',
     'create_group_collaboration_conversation_record',
     'assert_user_can_view_collaboration_conversation',
@@ -357,6 +358,8 @@ class ConversionHarness:
             'timezone': timezone,
             'logging': logging,
             'CosmosResourceNotFoundError': FakeCosmosResourceNotFoundError,
+            # The retry path only catches it; the fake store never raises it.
+            'CosmosResourceExistsError': type('CosmosResourceExistsError', (Exception,), {}),
             'filter_assistant_artifact_items': ARTIFACT_HELPERS['filter_assistant_artifact_items'],
             'exclude_soft_deleted_messages': DELETION_HELPERS['exclude_soft_deleted_messages'],
             'invalidate_conversation_cache_for_item': self.invalidate,

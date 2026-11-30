@@ -1,7 +1,7 @@
 # test_chat_reasoning_runtime.py
 """Functional tests for ordinary-chat reasoning integration.
 
-Version: 0.261.104
+Version: 0.261.500
 Implemented in: 0.261.104
 
 Executes the actual nonstreaming invocation and streaming branch through shared
@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+from flask import Flask
 import httpx
 from openai import APIConnectionError, AuthenticationError, BadRequestError, RateLimitError
 
@@ -43,6 +44,10 @@ class ChatReasoningRuntimeTests(unittest.TestCase):
             cls.clients = importlib.import_module('model_endpoint_clients')
 
     def setUp(self):
+        # Production screening guards read the chat request's source state.
+        request_context = Flask(__name__).test_request_context('/api/chat')
+        request_context.push()
+        self.addCleanup(request_context.pop)
         network_guard = patch.object(socket, 'socket', side_effect=AssertionError('Network is blocked'))
         network_guard.start()
         self.addCleanup(network_guard.stop)
@@ -74,14 +79,42 @@ class ChatReasoningRuntimeTests(unittest.TestCase):
             'debug_print': Mock(), 'log_event': Mock(), 'datetime': datetime, 'logging': logging,
             'json': json, 'time': time, 'request_start_time': time.time(),
             'emit_thought': Mock(side_effect=lambda *args, **kwargs: {'type': 'thought', **kwargs}),
-            'stream_cancel_requested': lambda: False, 'accumulated_content': '',
+            'stream_cancel_requested': lambda **kwargs: False, 'accumulated_content': '',
+            # Request state read by the current-turn image and live-publish paths; these cases send text only.
+            'settings': {}, 'history_debug_info': {}, 'chat_context_limits': None,
+            'image_gen_enabled': False, 'selected_agent': None, 'enable_multi_agent_orchestration': False,
+            'gpt_endpoint': 'https://authorized-endpoint.example', 'gpt_api_type': None,
+            'stream_session': None, 'publish_background_event': None,
+            'all_messages': [], 'user_message_id': 'user-message',
+            'combined_documents': [], 'requested_selected_document_ids': [],
+            'project_completion_token_usage': importlib.import_module(
+                'model_endpoint_usage',
+            ).project_completion_token_usage,
             'suppress_streamed_file_payload': False, 'token_usage_data': None,
         }
+        screening = importlib.import_module('content_screening.access')
+        self.namespace.update(
+            guard_model_callable=screening.guard_model_callable,
+            assert_current_request_sources_available=screening.assert_current_request_sources_available,
+            routing_schema_version=importlib.import_module('functions_model_endpoint_urls').routing_schema_version,
+        )
+        vision = importlib.import_module('functions_chat_vision')
+        self.namespace.update({
+            name: getattr(vision, name) for name in (
+                'should_include_current_turn_images', 'collect_current_turn_image_references',
+                'explicitly_selected_documents', 'build_vision_image_parts',
+                'attach_images_to_last_user_message', 'vision_thought_text',
+            )
+        })
         helper_names = {
             '_create_chat_completion_with_reasoning', '_build_chat_reasoning_metadata',
             '_resolve_reasoning_effort_for_model', '_apply_response_length_for_model',
-            '_resolve_legacy_chat_reasoning_model_name',
+            '_resolve_legacy_chat_reasoning_model_name', '_fit_direct_chat_persona_context',
         }
+        # The persona fit runs on every direct call; these clients bind no persona, so it keeps the messages.
+        persona = importlib.import_module('functions_model_persona')
+        self.namespace['bound_model_persona'] = persona.bound_model_persona
+        self.namespace['bound_model_persona_metadata'] = persona.bound_model_persona_metadata
         helpers = [
             copy.deepcopy(node) for node in self.tree.body
             if isinstance(node, ast.FunctionDef) and node.name in helper_names
@@ -316,11 +349,21 @@ class ChatReasoningRuntimeTests(unittest.TestCase):
             'keyvault_model_endpoint_get_helper': lambda endpoint, *args, **kwargs: endpoint,
             'SecretReturnType': SimpleNamespace(VALUE='value'),
             'MODEL_ENDPOINT_PROVIDER_ALLOWLIST': {'aoai'},
-            'infer_model_endpoint_protocol': lambda *args: 'azure_openai',
+            'infer_model_endpoint_protocol': lambda *args, **kwargs: 'azure_openai',
             'MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI': 'azure_openai',
             '_normalize_model_icon_payload': lambda value: None,
             'normalize_model_response_length_from_model': lambda value: 4096,
             'build_streaming_multi_endpoint_client': lambda *args, **kwargs: self.namespace['gpt_client'],
+            'apply_model_profile': importlib.import_module('functions_model_catalog').apply_model_profile,
+            'resolve_model_endpoint_request_model': importlib.import_module(
+                'functions_model_endpoint_types',
+            ).resolve_model_endpoint_request_model,
+            'get_model_endpoint_api_type': importlib.import_module(
+                'functions_model_endpoint_types',
+            ).get_model_endpoint_api_type,
+            'resolve_model_inference_endpoint': self.clients.resolve_model_inference_endpoint,
+            'resolve_context_limits': importlib.import_module('functions_context_usage').resolve_context_limits,
+            'CONTEXT_LIMITS_REQUEST_FIELD': '_context_limits',
         })
         names = {'resolve_streaming_multi_endpoint_gpt_config', '_build_model_endpoint_behavior_name'}
         module = ast.Module(body=[
@@ -337,12 +380,13 @@ class ChatReasoningRuntimeTests(unittest.TestCase):
                 'self',
             )
             self.assertEqual(resolved[1], 'custom-production-deployment')
-            self.assertEqual(resolved[6], endpoint_id)
-            self.assertEqual(resolved[7], model_id)
+            # The resolver returns the anthropic version at 7, then endpoint ID, model ID and, last, the canonical name.
+            self.assertEqual(resolved[8], endpoint_id)
+            self.assertEqual(resolved[9], model_id)
             self.create.reset_mock()
             self.create.return_value = self.completion
             _, resolution = self.namespace['_create_chat_completion_with_reasoning'](
-                self.create, {'model': resolved[1], 'reasoning_effort': 'minimal'}, resolved[11],
+                self.create, {'model': resolved[1], 'reasoning_effort': 'minimal'}, resolved[-1],
             )
             self.assertEqual(resolution['effective_effort'], effective)
         with self.assertRaises(LookupError):
