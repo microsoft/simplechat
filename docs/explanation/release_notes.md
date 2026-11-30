@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.508)**
+
+#### Bug Fixes
+
+*   **35 More Listed Tests Pass**
+    *   Test harnesses brought up to date with the application: an orchestrated question is created with a stable ID and records the public workspace search state it ran under; analysis and comparison wrap each model call in the content screening guard; Office templates read accessibility metadata and comments; approvals know the content screening review type; and the document analysis workflow prepares XSD-bound XML output.
+    *   Where a harness checks reducer order or token totals, the screening guard passes calls through. Screening itself is covered by `test_content_screening_access.py`.
+    *   `functional_tests/known_failures.txt` goes from 902 entries to 867.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_v2_prompt_attachment_persistence.py`, `test_cross_format_compare_workflow.py`, `test_document_transform_sources.py`, `test_security_authorization_hardening.py`, `test_document_action_token_usage_aggregation.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.507)**
 
 #### Bug Fixes

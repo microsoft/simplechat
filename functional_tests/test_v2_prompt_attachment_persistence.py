@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for prompt attachments at actual message persistence boundaries.
-Version: 0.261.499
+Version: 0.261.508
 Implemented in: 0.261.096
 Turn-reuse integration coverage expanded in: 0.261.097
 Frozen turn-context persistence integration: 0.261.099
@@ -31,6 +31,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 import pytest
+from azure.cosmos import exceptions as cosmos_exceptions
 from flask import Flask, Response, current_app, g, has_request_context, jsonify, request, session, stream_with_context
 
 APP_DIR = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -49,6 +50,7 @@ from functions_chat_stream_events import build_user_message_persisted_stream_eve
 from functions_prompt_metadata import build_prompt_selection_metadata  # noqa: E402
 from test_orchestration_conversation_context import load_modules  # noqa: E402
 from test_support.app_stubs import import_app_module  # noqa: E402
+from test_support.m365 import CosmosContainer  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -72,20 +74,28 @@ CHAT_CONTENT_CHECKS_OFF = {"enable_content_safety": False, "enable_content_scree
 check_chat_content_with_checks_off = partial(check_chat_content, settings=CHAT_CONTENT_CHECKS_OFF)
 
 
-class MemoryContainer:
+class MemoryContainer(CosmosContainer):
+    """SDK-default point reads and writes; a message is partitioned by its conversation."""
+
     def __init__(self):
-        self.rows = {}
+        super().__init__(partition_field="conversation_id")
         self.write_count = 0
 
-    def upsert_item(self, document):
-        self.write_count += 1
-        self.rows[document["id"]] = deepcopy(document)
-        return deepcopy(document)
+    def _key(self, body):
+        # A conversation document is its own partition; a message lives in its conversation's.
+        return body.get("conversation_id", body["id"]), body["id"]
 
-    def read_item(self, item, partition_key):
-        document = self.rows[item]
-        assert partition_key == document.get("conversation_id", document["id"])
-        return deepcopy(document)
+    @property
+    def rows(self):
+        return {item_id: row for (_partition, item_id), row in self.items.items()}
+
+    def create_item(self, body=None, **kwargs):
+        self.write_count += 1
+        return super().create_item(body, **kwargs)
+
+    def upsert_item(self, body):
+        self.write_count += 1
+        return super().upsert_item(body)
 
     def query_items(self, **kwargs):
         assert kwargs["partition_key"]
@@ -310,7 +320,8 @@ def _chat_boundary(path, info, content):
     )
     document = _execute_boundary(body[:write + 2], namespace, "user_message_doc", events)
     stored = storage.read_item(document["id"], document["conversation_id"])
-    assert stored == document
+    # Cosmos adds its system fields to the stored copy; everything the route wrote is kept.
+    assert {key: value for key, value in stored.items() if key != "_etag"} == document
     assert stored["metadata"]["user_info"]["user_id"] == USER["user_id"]
     assert stored["metadata"]["thread_info"]["previous_thread_id"] == "previous-thread"
     assert len(events) == 1
@@ -322,12 +333,16 @@ def _chat_boundary(path, info, content):
 
 def _orchestration_boundary(info, content):
     storage = MemoryContainer()
+    conversations = MemoryContainer()
+    # A private conversation: the planned question is not mirrored to a shared copy.
+    conversations.upsert_item({"id": "conversation-1", "user_id": USER["user_id"]})
     context = load_modules().context
     memory = import_app_module("functions_orchestration_memory")
     registry = import_app_module("functions_orchestration_registry")
     planning = import_app_module("functions_orchestration_planning")
     public_scope = import_app_module("public_chat_scope_state")
     public_policy = import_app_module("public_source_policy")
+    collaboration = import_app_module("functions_orchestration_collaboration")
     authorize = Mock(return_value={"id": "conversation-1", "user_id": USER["user_id"]})
     latest_run = Mock(return_value=None)
     persisted_contexts = []
@@ -355,11 +370,15 @@ def _orchestration_boundary(info, content):
         "normalize_history_message": context.normalize_history_message,
         "image_reference_provenance_from_seeds": context.image_reference_provenance_from_seeds,
         "ConversationContextError": context.ConversationContextError,
-        "CosmosResourceNotFoundError": KeyError,
+        "CosmosResourceNotFoundError": cosmos_exceptions.CosmosResourceNotFoundError,
         "build_prompt_selection_metadata": build_prompt_selection_metadata,
         "cosmos_messages_container": storage, "datetime": datetime,
         "timezone": timezone, "uuid": uuid, "logging": logging, "log_event": Mock(),
         "create_orchestration_run": capture_run,
+        "exceptions": cosmos_exceptions,
+        "cosmos_conversations_container": conversations,
+        "is_orchestration_backing": collaboration.is_orchestration_backing,
+        "log_mirror_failure": collaboration.log_mirror_failure,
         "planning_question_id": planning.planning_question_id,
         # No public workspace scope is bound outside a request.
         "current_public_chat_scope": public_scope.current_public_chat_scope,
@@ -371,7 +390,7 @@ def _orchestration_boundary(info, content):
     _load_functions(
         "route_backend_orchestration.py", namespace,
         "_now_iso", "_save_message", "_save_turn_message",
-        "_validate_turn_memory_context", "_persist_planned_turn",
+        "_validate_turn_memory_context", "_persist_planned_turn", "_mirror_planned_turn",
     )
     function = _function("route_backend_orchestration.py", "orchestration_plan")
     selections = [
@@ -586,8 +605,15 @@ def test_absent_or_unusable_metadata_does_not_change_messages(path, info):
     assert "prompt_selection" not in stored.get("metadata", {})
     assert "prompt_selection" not in echo.get("metadata", {})
     if path == "orchestration":
+        # Every orchestrated question records the public workspace search state it ran under;
+        # outside a request no public scope is bound, so the policy is the default one.
+        public_policy = import_app_module("public_source_policy")
         assert stored["metadata"] == {
             "orchestration": {"turn_id": "turn-1"}, "orchestration_turn_id": "turn-1",
+            "workspace_search": {
+                "public_workspace_selection": None,
+                "public_source_policy": public_policy.current_public_source_policy(USER["user_id"]),
+            },
         }
         assert echo["metadata"] == stored["metadata"]
 

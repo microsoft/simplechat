@@ -1,7 +1,7 @@
 # test_document_transform_sources.py
 """
 Functional tests for native Office reference intake and current-authority consumption.
-Version: 0.261.321
+Version: 0.261.508
 Implemented in: 0.261.321
 
 Real guarded packages and screening byte access run against isolated in-memory storage.
@@ -335,6 +335,9 @@ def test_blank_template_ingestion_retains_exact_source_without_di_or_indexing(ex
         "get_chunk_size_config": lambda settings: {}, "WORD_CHUNK_SIZE": 1000,
         "chunk_word_file_into_pages": lambda **kwargs: kwargs["di_pages"],
         "_build_office_embedded_image_chunks": lambda *args: ([], 0, "native", 0),
+        # The fixture templates carry no comments or accessibility structure to merge.
+        "extract_office_accessibility_metadata": lambda *args, **kwargs: ({}, {}),
+        "_build_word_comment_chunks": lambda *args: ([], 0, 0),
         "upload_to_blob": lambda *args, **kwargs: retained.append(content),
         "save_chunks": lambda **kwargs: pytest.fail("Blank template cannot create an index chunk."),
     }
@@ -514,6 +517,9 @@ def test_populated_template_ingestion_indexes_visible_text_and_reports_usage():
         "get_settings": lambda: {}, "get_chunk_size_config": lambda settings: {}, "WORD_CHUNK_SIZE": 1000,
         "chunk_word_file_into_pages": lambda **kwargs: kwargs["di_pages"],
         "_build_office_embedded_image_chunks": lambda *args: ([], 0, "native", 0),
+        # The fixture templates carry no comments or accessibility structure to merge.
+        "extract_office_accessibility_metadata": lambda *args, **kwargs: ({}, {}),
+        "_build_word_comment_chunks": lambda *args: ([], 0, 0),
         "upload_to_blob": lambda *args, **kwargs: None, "save_chunks": save_chunk,
     }
     run_definitions("functions_documents.py", {"process_office_template"}, namespace)

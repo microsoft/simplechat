@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for approvals route authorization helper import and requester action boundaries.
-Version: 0.261.029
+Version: 0.261.508
 Implemented in: 0.241.030
 
 This test ensures approval routes explicitly import their authorization helper
@@ -88,6 +88,7 @@ def load_approval_helpers():
         'TYPE_WARN_USER': 'warn_user',
         'TYPE_SUSPEND_USER': 'suspend_user',
         'TYPE_BLOCK_USER': 'block_user',
+        'TYPE_CONTENT_SCREENING_REVIEW': 'content_screening_review',
         'SAFETY_USER_APPROVAL_TYPES': {'warn_user', 'suspend_user', 'block_user'},
         'M365_APPROVAL_TYPES': m365_approvals.M365_APPROVAL_TYPES,
         'is_m365_approval': m365_approvals.is_m365_approval,
