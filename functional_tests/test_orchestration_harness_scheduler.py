@@ -1,7 +1,7 @@
 # test_orchestration_harness_scheduler.py
 """Bounded scheduler queries, real claims, publication and headless loop integration.
 
-Version: 0.261.482
+Version: 0.261.498
 Implemented in: 0.261.127
 A paused run that needs a signed-in session left to its request: 0.261.482
 Single orchestration contract updated in: 0.261.139
@@ -1773,7 +1773,7 @@ def admit_output_cleanup(case, *, mode="missing", retain_committed=False):
 
     life = case.life
     delete_conversation(life, "orchestration_deleted" if mode == "missing" else mode)
-    run = life.runs.read_item("run-1", "conversation-1")
+    run = dict(life.runs.read_item("run-1", "conversation-1"))  # without the CosmosDict wrapper
     intent = build_output_cleanup_intent(run, retain_committed=retain_committed)
     replace_record(
         life.runs, "run-1", "conversation-1", checkpoints_deleted=True, output_cleanup=intent,

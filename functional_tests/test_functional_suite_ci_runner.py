@@ -2,7 +2,7 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.497
+Version: 0.261.498
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 
@@ -188,8 +188,17 @@ def test_prune_removes_only_entries_for_tests_that_pass():
         ("SUBFAILED(hint='a (b) c') functional_tests/test_a.py::T::test_sub - AssertionError: x)",
          "test_a.py::T::test_sub"),
         ("SUBFAILED(hint=None) functional_tests/test_a.py::T::test_sub", "test_a.py::T::test_sub"),
+        # Parameters may contain spaces; such a test must not read as passing.
+        ("FAILED functional_tests/test_a.py::test_p[normal Python] - AssertionError: x",
+         "test_a.py::test_p[normal Python]"),
+        ("FAILED functional_tests/test_a.py::test_p[0-- At most 10 minutes - for it.]",
+         "test_a.py::test_p[0-- At most 10 minutes - for it.]"),
+        ("SUBFAILED(n=1) functional_tests/test_a.py::test_p[Weekly digest] - IndexError: pop",
+         "test_a.py::test_p[Weekly digest]"),
     ):
         assert prune.RESULT_LINE.match(line).group(1).replace(chr(92), "/") == test_id
+    for line in ("FAILED functional_tests/test_a.py::test_p[x", "ERROR functional_tests/test_a.py::t[ ]x"):
+        assert prune.RESULT_LINE.match(line) is None and prune.FAILURE_LINE.match(line)
     assert prune.listed_python_files(text) == ["test_a.py", "test_b.py", "test_c.py", "test_whole.py"]
     print("Test passed!")
 

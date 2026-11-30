@@ -1,7 +1,7 @@
 # test_orchestration_output_cleanup.py
 """
 Deletion-only cleanup against real output/transport code and storage I/O doubles.
-Version: 0.261.232
+Version: 0.261.498
 Implemented in: 0.261.127
 Container-only output history covered in: 0.261.232
 
@@ -44,11 +44,13 @@ def cleanup_lifecycle(production_modules, monkeypatch):
 
 
 def cleanup_service(fixture, *, reader=None):
+    # Production reads go through _document_response, which drops the SDK's CosmosDict
+    # wrapper; dict() does the same for the in-memory container.
     store = OrchestrationOutputStore(
         fixture.runs, user_id="owner", conversation_id="conversation-1",
-        read_conversation=reader if reader is not None else lambda cid: fixture.conversations.read_item(cid, cid),
+        read_conversation=reader if reader is not None else lambda cid: dict(fixture.conversations.read_item(cid, cid)),
         clock=lambda: fixture.now, lease_seconds=10,
-        read_run_tombstone=lambda rid: fixture.cleanup_guards.read_item("checkpoint:lifecycle", rid),
+        read_run_tombstone=lambda rid: dict(fixture.cleanup_guards.read_item("checkpoint:lifecycle", rid)),
     )
     return OrchestrationOutputCleanupService(
         store, fixture.messages, fixture.blobs, blob_container="chat",
