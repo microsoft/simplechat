@@ -68,7 +68,8 @@ from functions_orchestration_visuals import (
 )
 from functions_orchestration_workflow_context import resolve_turn_time_zone, workflow_answer_time_line
 from functions_task_completeness import (
-    check_and_correct, completeness_policy, public_completeness_report,
+    ANSWER_CHECK_LIMITATION, answer_deliverable_with_gaps, check_and_correct, completeness_policy,
+    public_completeness_report,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 from functions_native_audit import (
@@ -1175,7 +1176,29 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 ),
             )
             completeness_report = public_completeness_report(completeness_state)
-            if completeness_state['status'] != 'complete':
+            # An answer the check found something missing from is delivered with that stated,
+            # and the files that depend on it are made. Before 0.261.510 it was withheld with
+            # them. An unsupported or contradicted claim, or a broken format, still withholds it.
+            delivered_with_gaps = answer_deliverable_with_gaps(completeness_state)
+            if delivered_with_gaps:
+                completeness_report['delivered_with_gaps'] = True
+                log_event(
+                    '[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated.',
+                    level=logging.WARNING, extra={
+                        **workflow_log_context(
+                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                            turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+                        ),
+                        'stage': 'task_completeness', 'check_status': completeness_state.get('status'),
+                        'reason_code': completeness_state.get('reason_code'),
+                        'corrections': completeness_state.get('corrections'),
+                        'unmet_requirement_count': sum(
+                            1 for item in completeness_report.get('requirements') or ()
+                            if item.get('status') != 'satisfied'
+                        ),
+                    },
+                )
+            if completeness_state['status'] != 'complete' and not delivered_with_gaps:
                 failure = build_failure(
                     'completeness_incomplete' if completeness_state['status'] == 'incomplete'
                     else 'completeness_unavailable',
@@ -1303,6 +1326,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         ))
         if calculation_answer and not calculation_bundle_present:
             limitations += ('calculation_unavailable',)
+        if (completeness_report or {}).get('delivered_with_gaps') is True:
+            limitations += (ANSWER_CHECK_LIMITATION,)
         if len(limitations) > 32:
             # A result holds at most 32 limitations. Each input keeps its own in full.
             limitations = (*limitations[:31], 'Further limitations are recorded on the named inputs.')

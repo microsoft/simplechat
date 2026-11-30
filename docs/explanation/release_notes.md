@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.510)**
+
+#### Bug Fixes
+
+*   **A Calculation May Leave a Selected Table Unread, and Says So**
+    *   One calculation had to read every table it was given. With eight to ten tables selected, the program could not satisfy that rule and the rules of its joins together, and the turn ended with "The complete calculation could not be expressed by a valid deterministic program". This was the largest group of failed turns in each test run.
+    *   The calculation's author is told once which tables its result does not read. A program that still leaves one unread then runs, and its result reports the tables it did not read.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `test_orchestration_reported_not_refused.py`, [Reported, Not Refused](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_REPORTED_NOT_REFUSED_FIX.md))
+*   **An Answer With Something Missing Is Delivered With That Stated**
+    *   An answer its check did not pass was withheld, along with every file made from it, even when the check had only found something left out.
+    *   When the only unmet requirements are missing or unsettled items, the answer and its files are delivered and the reply lists what the check found not fully covered. An answer with an unsupported or contradicted claim is still withheld.
+    *   (Ref: `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `test_orchestration_reported_not_refused.py`)
+
 ### **(v0.261.509)**
 
 #### New Features

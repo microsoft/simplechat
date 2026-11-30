@@ -1166,6 +1166,21 @@ def _finding_identity(correction):
     })
 
 
+def _unread_stands(error, told):
+    """Whether a program that leaves a dataset unread is accepted as written.
+
+    Only when its result is a real dataset or step, at least one dataset is read, and its
+    author has already been given an unread-dataset finding in this step or the attempt before.
+    """
+    feedback = getattr(error, "feedback", None) or {}
+    return (
+        getattr(error, "code", None) == "relational_source_unused"
+        and feedback.get("result_is_a_dataset_or_step") is True
+        and bool(feedback.get("datasets_the_result_reads"))
+        and any(item.get("category") == "relational_source_unused" for item in told or ())
+    )
+
+
 def _unread_dataset_positions(correction):
     """Which planned documents a program's result did not read, as positions in the plan's order.
 
@@ -1451,8 +1466,10 @@ def _execute_prepared_relational(
     }
     if state["phase"] in {"program_saved", "evaluating"}:
         try:
+            # A saved program already passed the check below, which may have let an unread
+            # dataset stand after its author was told.
             saved_program = normalize_relational_spec(
-                state.get("program"), arguments["document_ids"],
+                state.get("program"), arguments["document_ids"], allow_unread=True,
             )
             check_relational_columns(saved_program, source_headers)
             if saved_program != state.get("program"):
@@ -1675,7 +1692,37 @@ def _execute_prepared_relational(
                                 ),
                             },
                         )
-                    program = normalize_relational_spec(program, arguments["document_ids"])
+                    try:
+                        program = normalize_relational_spec(program, arguments["document_ids"])
+                    except TabularRelationalError as unread:
+                        # An unread dataset is told to the author once, as any finding is. A
+                        # program that leaves one unread after that stands: the calculation
+                        # runs and its coverage reports the datasets it did not read. Before
+                        # 0.261.510 it was refused every time, and one program over eight to
+                        # ten tables was the largest group of failed calculations in each run.
+                        if not _unread_stands(unread, told):
+                            raise
+                        program = normalize_relational_spec(
+                            program, arguments["document_ids"], allow_unread=True,
+                        )
+                        exchange.finding(
+                            _told(_safe_program_correction(unread)), kind="observation", correctable=False,
+                            code=unread.code, rule="unread_dataset_stands",
+                        )
+                        log_event(
+                            "[ORCHESTRATION_NATIVE] Calculation program accepted with datasets unread.",
+                            extra={
+                                **workflow_log_context(
+                                    run_id=getattr(context, "run_id", None),
+                                    conversation_id=getattr(context, "conversation_id", None),
+                                    step_id=step["step_id"],
+                                ),
+                                "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
+                                "unread_dataset_count": unread.detail.get("missing_count"),
+                                "dataset_count": unread.detail.get("value_count"),
+                                **_unread_dataset_positions({"feedback": unread.feedback}),
+                            },
+                        )
                     check_relational_columns(program, source_headers)
                     state = store.save_lowering_state(
                         step["step_id"], {
@@ -1784,6 +1831,7 @@ def _execute_prepared_relational(
             try:
                 calculated = calculate_relational_sources(
                     program, datasets, limits=limits, cancel_requested=cancel_requested,
+                    allow_unread=True,
                 )
             except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
                 given = correction
