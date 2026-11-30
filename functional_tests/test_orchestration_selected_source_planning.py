@@ -1,7 +1,7 @@
 # test_orchestration_selected_source_planning.py
 """Selected attachments remain usable during planning and clarification.
 
-Version: 0.261.446
+Version: 0.261.498
 Implemented in: 0.261.355
 Shared two-correction allowance updated in: 0.261.422
 Referenced failed-turn source continuation added in: 0.261.437
@@ -198,7 +198,8 @@ def test_full_planner_repairs_source_question_instead_of_publishing_it(source_ru
             request_context=harness.services().capability_request_bindings(),
         )
     assert failure.value.reason == "selected_source_already_available"
-    assert len(harness.model_calls) == 3
+    # 0.261.498: the same refused question a second time ends planning.
+    assert len(harness.model_calls) == 2
     assert harness.blobs.file_uploads == 0
 
 
@@ -1129,9 +1130,10 @@ def test_source_diagnostics_survive_logging_without_source_text(source_runtime, 
         logging._build_logger_extra(message, kwargs["extra"])
         for message, kwargs in recorded if (kwargs.get("extra") or {}).get("stage") == "plan_clarification"
     ]
+    # Two refused questions and the final record: the second refusal is the first one again.
     assert len(diagnostics) >= 3
-    assert {entry["sc_attempt"] for entry in diagnostics} == {1, 2, 3}
-    assert len(harness.model_calls) == 3
+    assert {entry["sc_attempt"] for entry in diagnostics} == {1, 2}
+    assert len(harness.model_calls) == 2
     assert diagnostics[0]["sc_stage"] == "plan_clarification"
     assert diagnostics[0]["sc_reason"] == "selected_source_already_available"
     assert diagnostics[0]["sc_selected_source_count"] == 1

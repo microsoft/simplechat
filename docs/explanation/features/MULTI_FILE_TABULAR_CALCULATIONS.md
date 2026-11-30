@@ -1,6 +1,6 @@
 # Multi-file tabular calculations
 
-Version: **0.261.446**
+Version: **0.261.498**
 
 Implemented in version: **0.261.437**
 
@@ -14,6 +14,10 @@ safe diagnostics were added in version: **0.261.444**.
 
 Complete evidence preparation, bounded prepared program lowering and checked
 allocation/cumulative operations were added in version: **0.261.446**.
+
+Date measures, date differences and shifts, comparison of a date and time, and a
+correction loop that follows the author's progress were added in version:
+**0.261.498**.
 
 Application version tracking remains in `application/single_app/config.py`.
 
@@ -109,7 +113,7 @@ Supported operations are:
 | `filter` | A typed Boolean predicate using the precise transformation grammar |
 | `derive` | Additional fields computed with deterministic precise expressions |
 | `project` | A new table containing only the explicitly projected fields, preserving source row lineage |
-| `aggregate` | Grouped count, distinct count, exact decimal sum, minimum or maximum |
+| `aggregate` | Grouped count, distinct count, exact decimal sum, minimum or maximum. A minimum or maximum measure with `value_type` `date` or `datetime` reads its column as dates |
 | `allocate` | V2 checked signed allocation over exact event/detail identities, absolute weights, stable detail-ID order and a conserved cent residual |
 | `cumulative_sum` | V2 signed cumulative sum by partition and date, with same-date peers receiving the full date total |
 
@@ -128,6 +132,33 @@ Use precise decimal expressions and explicit rounding for division or currency
 rules. Aggregated sum/minimum/maximum values are decimal strings, so they do not
 silently lose precision through binary floating-point conversion. Group counts
 are integers. Source values are not rewritten.
+
+**Dates.** A date is ISO 8601 text: `YYYY-MM-DD`, or a date and time. A date
+without a time is read as its midnight.
+
+- A `min` or `max` measure declares `value_type` `date` (calendar days) or
+  `datetime` (the date and time) to read a date column, and returns the earliest
+  or latest value as ISO 8601 text. A measure without `value_type` reads numbers.
+  Any other operation that declares dates is refused.
+- `date_diff` (`start`, `end`, `unit`) is the number `end` minus `start`. Unit
+  `days` counts calendar days and leaves the time of day out. Unit `seconds`
+  reads the date and time. For hours, divide the seconds inside `round`.
+- `date_add` (`value`, `amount`, `unit`) moves a date by a whole number of days
+  or seconds.
+- A comparison with `value_type` `date` orders calendar days. With `datetime` it
+  orders the date and time.
+- Arithmetic does not read a date. A type is never inferred from a column's
+  cells: a date column read as numbers, an empty cell and text that is not an
+  ISO date are each returned to the program's author with the kind that was
+  found. A date with a time zone offset and one without are not ordered or
+  subtracted.
+- A field of type `date` holds the calendar day only. A date and time is held in
+  a field of type `string`.
+
+**Correction.** A program its checks or its data refuse is returned to its
+author with what was wrong. The author is asked again while that finding is one
+it has not been given before, and at most six times. A reply cut at its output
+limit is asked for again with twice the limit, up to the model's own.
 
 ## Example: match orders to prices
 
@@ -227,9 +258,11 @@ literal, `{"source": "alias.header"}`, `{"field": "earlier_field"}`,
 `{"value": literal}`, or an object with exactly the keys of one operation:
 `copy`, `round` (`value`, `scale` 0-12, `mode` `half_up` or `half_even`), `case`
 (`branches` of `when`/`then`, and `else`), `coalesce`, `all`, `any`, `not`,
-`is_null`, `in`, the comparisons `eq`, `ne`, `lt`, `lte`, `gt` and `gte`, and the
+`is_null`, `in`, the comparisons `eq`, `ne`, `lt`, `lte`, `gt` and `gte`, the
 arithmetic operations `add`, `subtract`, `multiply` and `divide` (`values`, or
-`left` and `right`). Arithmetic on an empty or Boolean operand fails, so guard it
+`left` and `right`), and the date operations `date_diff` (`start`, `end`, `unit`)
+and `date_add` (`value`, `amount`, `unit`), whose unit is `days` or `seconds`.
+Arithmetic on an empty or Boolean operand fails, so guard it
 with `coalesce` or `case` and `is_null`. A division whose exact quotient does not
 terminate must be the direct value of a `round` expression. A numeric output must
 be exactly representable as a JSON number; otherwise round it or declare type

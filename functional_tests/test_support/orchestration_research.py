@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 0.261.497
+Version: 0.261.498
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -194,6 +194,9 @@ def _definitions(filename, seed=None, names=None):
                 names={"exception_log_fields", "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT"},
             )["exception_log_fields"],
             "is_debug_enabled": lambda: False,
+            # The rule that decides whether the planner is asked again. It depends on nothing
+            # but the standard library, so the real functions are loaded, not doubled.
+            **_definitions("functions_orchestration_correction.py"),
             **(seed or {}),
         }
     path = APP_ROOT / filename

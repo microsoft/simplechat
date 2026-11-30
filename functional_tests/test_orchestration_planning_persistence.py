@@ -1,7 +1,7 @@
 # test_orchestration_planning_persistence.py
 """
 Regression coverage for durable initial orchestration turns.
-Version: 0.261.446
+Version: 0.261.498
 Implemented in: 0.261.415
 Typed planner failure persistence added in: 0.261.419
 Shared two-correction allowance updated in: 0.261.422
@@ -298,14 +298,15 @@ def test_typed_contract_failure_survives_reload_and_clears_on_explicit_retry(emp
     expected = {
         "error_stage": "plan_normalization",
         "error_rule": "outputs_list_required",
-        "error_attempt": 3,
+        # 0.261.498: the same refusal a second time ends planning.
+        "error_attempt": 2,
     }
     assert failure["code"] == "plan_outputs_invalid"
     assert all(failure.get(key) == value for key, value in expected.items())
     calls = len(runtime.harness.model_calls)
     saved = status(runtime, include_request=True)
     reloaded = status(runtime)
-    assert calls == len(runtime.harness.model_calls) == 3
+    assert calls == len(runtime.harness.model_calls) == 2
     assert saved["status"] == reloaded["status"] == "failed"
     assert saved["error_code"] == reloaded["error_code"] == failure["code"]
     assert all(saved.get(key) == reloaded.get(key) == value for key, value in expected.items())

@@ -1,6 +1,6 @@
 # known_failures.txt
 # Functional tests that are known to fail against the current application.
-# Version: 0.261.491
+# Version: 0.261.498
 #
 # Each line is `file::test  # reason` or `file  # reason`, relative to functional_tests/.
 # Listed tests run as expected failures (xfail, strict): a listed test that passes fails
@@ -716,7 +716,6 @@ test_new_foundry_ui_visibility.py::test_new_foundry_ui_visibility               
 test_nist_pdf_url_processing_fix.py::test_nist_pdf_url_processing                 # script-style check returned False
 test_no_auth_external_healthcheck_admin_setting.py::test_no_auth_healthcheck_admin_template  # script-style check returned False
 test_notification_polling_redirect_guard.py::test_notification_polling_redirect_guard_contract  # assertion: assert "{% if session.get('user') %}\n <!-- Notifications JavaScript (for badge polling on authenticated pages...
-test_orchestration_action_chart_delivery.py::test_a_gather_only_plan_gets_one_correction_round  # assertion: AssertionError: An extra content-generation call was attempted.
 test_orchestration_action_runtime.py::test_model_context_never_accepts_client_credentials_or_actor_overrides  # assertion: AssertionError: assert [{'active_gro...-model', ...}] == [{'active_gro...id': 'actor'}]
 test_orchestration_action_runtime.py::test_selected_model_governance_precedes_secret_hydration[global-governance_global_endpoints]  # out of date: NameError: name 'routing_schema_version' is not defined
 test_orchestration_action_runtime.py::test_selected_model_governance_precedes_secret_hydration[group-governance_group_endpoints]  # out of date: NameError: name 'routing_schema_version' is not defined
@@ -1018,9 +1017,6 @@ test_orchestration_workflow_handoff_off_golden.py::test_proposal_and_run_link_ro
 test_orchestration_workflow_handoff_planner.py::test_a_budget_overflow_without_hand_off_fails_as_before[absent-all_on]  # assertion: AssertionError: the planner calls for a step overflow: expected 1, got 2
 test_orchestration_workflow_handoff_planner.py::test_a_budget_overflow_without_hand_off_fails_as_before[on-runs_off]  # assertion: AssertionError: the planner calls for a step overflow: expected 1, got 2
 test_orchestration_workflow_handoff_planner.py::test_a_budget_overflow_without_hand_off_fails_as_before[on-shared_conversation]  # assertion: AssertionError: the planner calls for a step overflow: expected 1, got 2
-test_orchestration_workflow_handoff_planner.py::test_a_dropped_hand_off_reports_the_servers_reason_not_the_models  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_handoff_planner.py::test_a_hand_off_that_breaks_the_rules_twice_is_dropped_and_reported  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_handoff_planner.py::test_a_plan_of_only_an_unrepairable_hand_off_fails_with_its_reason  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_handoff_planner.py::test_a_request_that_cannot_hand_off_sees_no_hand_off_guidance[absent-all_on]  # assertion: AssertionError: The Plan limits section reached a request without hand-off.
 test_orchestration_workflow_handoff_planner.py::test_a_request_that_cannot_hand_off_sees_no_hand_off_guidance[false-all_on]  # assertion: AssertionError: The Plan limits section reached a request without hand-off.
 test_orchestration_workflow_handoff_planner.py::test_a_request_that_cannot_hand_off_sees_no_hand_off_guidance[on-not_allowlisted]  # assertion: AssertionError: The Plan limits section reached a request without hand-off.
@@ -1032,7 +1028,6 @@ test_orchestration_workflow_handoff_planner.py::test_a_request_that_cannot_hand_
 test_orchestration_workflow_handoff_planner.py::test_a_request_that_cannot_hand_off_sees_no_hand_off_guidance[on-shared_conversation]  # assertion: AssertionError: The Plan limits section reached a request without hand-off.
 test_orchestration_workflow_handoff_planner.py::test_a_request_that_cannot_hand_off_sees_no_hand_off_guidance[on-user_workflows_off]  # assertion: AssertionError: The Plan limits section reached a request without hand-off.
 test_orchestration_workflow_handoff_planner.py::test_a_request_that_cannot_hand_off_sees_no_hand_off_guidance[string-all_on]  # assertion: AssertionError: The Plan limits section reached a request without hand-off.
-test_orchestration_workflow_handoff_planner.py::test_a_second_budget_overflow_says_the_request_is_too_big  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_handoff_planner.py::test_an_offered_hand_off_adds_instructions_limits_and_its_own_catalog[on-all_on]  # assertion: AssertionError: The Plan limits section must follow the hand-off instructions.
 test_orchestration_workflow_handoff_planner.py::test_the_plan_limits_section_never_raises[None-None]  # assertion: AssertionError: the Plan limits section without settings: expected ['Plan limits. One chat plan must fit all o...
 test_orchestration_workflow_handoff_planner.py::test_the_plan_limits_section_never_raises[settings-handoff]  # assertion: AssertionError: the Plan limits section without settings: expected ['Plan limits. One chat plan must fit all o...
@@ -1048,11 +1043,7 @@ test_orchestration_workflow_proposal_editor_round_trip.py::test_saving_the_propo
 test_orchestration_workflow_proposal_editor_round_trip.py::test_saving_the_proposal_untouched_is_not_an_edit[interval]  # assertion: assert True is False
 test_orchestration_workflow_proposal_editor_round_trip.py::test_saving_the_proposal_untouched_is_not_an_edit[manual]  # assertion: assert True is False
 test_orchestration_workflow_proposal_routes.py::test_accepting_the_unchanged_draft_is_not_an_edit_and_mode_decides_enabled  # assertion: assert (True is False)
-test_orchestration_workflow_propose_capability.py::test_a_plan_edit_with_a_broken_proposal_keeps_the_previous_plan  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_propose_capability.py::test_a_plan_left_with_nothing_to_answer_fails_with_fixed_text[final_response]  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_propose_capability.py::test_a_plan_left_with_nothing_to_answer_fails_with_fixed_text[proposal_only]  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_propose_capability.py::test_a_proposal_step_the_drop_left_behind_is_still_refused  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_propose_capability.py::test_an_unrepaired_proposal_is_dropped_with_every_binding_to_it  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_propose_capability.py::test_the_step_keeps_its_description_on_the_server_and_retains_only_a_small_card  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
 test_orchestration_workflow_results_aliases.py::test_completed_workflow_results_run_is_never_discovered_but_compose_only_run_is  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
 test_orchestration_workflow_results_aliases.py::test_partially_executed_workflow_results_run_is_not_discovered  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
@@ -1060,22 +1051,12 @@ test_orchestration_workflow_results_aliases.py::test_plan_check_excludes_even_wi
 test_orchestration_workflow_results_aliases.py::test_producer_check_excludes_workflow_results_task_even_if_plan_step_is_missing  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
 test_orchestration_workflow_results_aliases.py::test_stored_aliases_refuse_workflow_results_refs_and_clean_aliases_resolve  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
 test_orchestration_workflow_results_aliases.py::test_superseded_revision_and_retry_attempts_are_excluded  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_results_capability.py::test_degraded_normalize_keeps_remaining_valid_results_with_plan_inputs  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_results_capability.py::test_the_model_cannot_write_why_a_workflow_result_was_not_read  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_results_off_golden.py::test_planning_with_results_off_is_byte_identical_to_the_base[results_absent]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_results_off_golden.py::test_planning_with_results_off_is_byte_identical_to_the_base[results_false]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_results_off_golden.py::test_planning_with_results_off_is_byte_identical_to_the_base[results_string]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_run_adapter.py::test_the_plan_starts_the_workflow_once_and_keeps_its_ids_on_the_server  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
 test_orchestration_workflow_run_adapter.py::test_the_run_module_writes_only_through_the_queue_and_never_imports_flask  # assertion: AssertionError: assert {'config': {'...utcome'}, ...} == {'config': {'...utcome'}, ...}
-test_orchestration_workflow_run_approval_floor.py::test_a_dropped_run_step_leaves_the_rest_of_the_plan_in_its_own_mode  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_run_approval_floor.py::test_only_starting_a_saved_workflow_sets_an_approval_floor  # assertion: AssertionError: assert frozenset({'c...orkflow_run'}) == frozenset({'w...orkflow_run'})
-test_orchestration_workflow_run_capability.py::test_a_plan_edit_with_a_broken_run_step_keeps_the_previous_plan  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_run_capability.py::test_a_plan_left_with_nothing_to_do_fails_with_fixed_text[Contract watcher]  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_run_capability.py::test_a_plan_left_with_nothing_to_do_fails_with_fixed_text[Weekly digest]  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_run_capability.py::test_a_run_step_that_is_read_is_dropped_with_every_binding_to_it  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_run_capability.py::test_after_a_proposal_is_dropped_the_run_steps_are_still_checked  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_run_capability.py::test_an_unrepaired_run_step_is_dropped_and_the_rest_of_the_plan_runs  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_run_capability.py::test_the_model_cannot_write_why_a_workflow_was_not_started  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_run_effects.py::test_a_step_record_is_uncertain_only_while_an_effect_step_is_running[running]  # assertion: AssertionError: ('conversation_send', 'running')
 test_orchestration_workflow_run_effects.py::test_no_orchestration_module_keeps_its_own_list_of_them  # assertion: AssertionError: ('functions_orchestration_executor.py', 1321, ['action_invoke', 'agent_invoke'])
 test_orchestration_workflow_run_effects.py::test_the_capabilities_that_act_outside_a_plan_are_read_from_the_registry  # assertion: AssertionError: assert frozenset({'a...orkflow_run'}) == frozenset({'a...orkflow_run'})
@@ -1085,7 +1066,6 @@ test_orchestration_workflow_run_wait_off_golden.py::test_with_the_wait_off_plann
 test_orchestration_workflow_run_wait_off_golden.py::test_with_the_wait_off_planning_and_running_match_the_base[results_on-false]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_run_wait_off_golden.py::test_with_the_wait_off_planning_and_running_match_the_base[results_on-one]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_run_wait_off_golden.py::test_with_the_wait_off_planning_and_running_match_the_base[results_on-string_true]  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_run_wait_planner.py::test_the_planner_is_told_about_waiting_only_for_a_waitable_workflow  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_runs_admin.py::test_the_capability_allowlist_offers_run_workflows_with_its_requirement  # assertion: AssertionError: assert ['action_invo...compare', ...] == ['action_invo...on_send', ...]
 test_orchestration_workflow_runs_off_golden.py::test_proposals_only_planning_is_byte_identical_to_the_base[runs_absent]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_runs_off_golden.py::test_proposals_only_planning_is_byte_identical_to_the_base[runs_false]  # assertion: IndexError: pop from empty list

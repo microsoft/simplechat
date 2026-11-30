@@ -3268,6 +3268,23 @@ _ELICITATION_PROBLEM_TEXT = {
 }
 
 
+def json_value_kind(value):
+    """The JSON kind of a value, as a closed code that says nothing of its content."""
+    if value is None:
+        return 'null'
+    if isinstance(value, bool):
+        return 'boolean'
+    if isinstance(value, (int, float)):
+        return 'number'
+    if isinstance(value, str):
+        return 'string'
+    if isinstance(value, dict):
+        return 'object' if value else 'empty_object'
+    if isinstance(value, (list, tuple)):
+        return 'array'
+    return 'other'
+
+
 def validate_elicitation_schema(requested_schema):
     """Enforce the MCP restriction: a flat object of primitive properties.
 
@@ -3292,6 +3309,15 @@ def elicitation_problem_locations(problems, limit=8):
         location = {'validation_rule': problem['rule']}
         if 'field_index' in problem:
             location['field_index'] = problem['field_index']
+        if problem['rule'] == 'fields_missing':
+            # Where the fields belong and what was there instead, as kinds: the rule alone
+            # did not say which part of the specification to change.
+            location.update({
+                key: problem[key] for key in (
+                    'argument_path', 'expected_type', 'minimum_properties',
+                    'requested_schema_kind', 'properties_kind',
+                ) if key in problem
+            })
         if problem['rule'] == 'field_type_unsupported':
             location['allowed_values'] = [*ELICITATION_PRIMITIVE_TYPES, 'array']
         elif problem['rule'] == 'array_items_not_primitive':
@@ -3310,11 +3336,20 @@ def elicitation_schema_problems(requested_schema):
     return a finding to the question's author use ``elicitation_problem_locations``.
     """
     errors = []
+    written_schema = requested_schema
     requested_schema = requested_schema if isinstance(requested_schema, dict) else {}
 
     properties = requested_schema.get('properties')
     if not isinstance(properties, dict) or not properties:
-        return None, [{'rule': 'fields_missing'}]
+        return None, [{
+            'rule': 'fields_missing',
+            'argument_path': 'requested_schema.properties', 'expected_type': 'object',
+            'minimum_properties': 1,
+            'requested_schema_kind': json_value_kind(written_schema),
+            'properties_kind': (
+                'missing' if 'properties' not in requested_schema else json_value_kind(properties)
+            ),
+        }]
 
     clean_properties = {}
     for field_index, (name, rules) in enumerate(list(properties.items())[:ELICITATION_MAX_PROPERTIES]):

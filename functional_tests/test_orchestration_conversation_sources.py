@@ -1,7 +1,7 @@
 # test_orchestration_conversation_sources.py
 """
 Functional regressions for exact conversation-source transformations.
-Version: 0.261.423
+Version: 0.261.498
 Implemented in: 0.261.341
 Shared two-correction allowance updated in: 0.261.422
 
@@ -204,7 +204,9 @@ def test_repeated_inconsistent_plan_fails_instead_of_broadening_scope(real_http_
     events = _plan(runtime, REQUEST)
     assert any('not a workspace search' in event.get('error', '') for event in events), events
     assert not any(event.get('type') == 'orchestration_plan' for event in events)
-    assert len(runtime.harness.model_calls) == 4
+    # One call to read the request and two to the planner. From 0.261.498 the same refused plan
+    # a second time ends planning: the planner was told nothing new, so it is not asked a third.
+    assert len(runtime.harness.model_calls) == 3
 
 
 def test_retrieval_wording_does_not_reverse_a_no_retrieval_resolution(real_http_harness):

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regressions for picked-document planning and debug diagnostics.
-Version: 0.261.481
+Version: 0.261.498
 Implemented in: 0.261.413
 Server-owned Auto handoff integration: 0.261.415
 Shared draft-contract recovery integration: 0.261.419
@@ -21,6 +21,7 @@ import io
 import json
 import logging
 from copy import deepcopy
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import httpx
@@ -33,7 +34,7 @@ from openpyxl import Workbook
 from test_orchestration_source_kind_planning import (
     LEFT, RIGHT, candidates, enrich, modules, real_http_harness, source_runtime,
 )
-from test_support.orchestration_harness_execution import compose_step, input_binding
+from test_support.orchestration_harness_execution import CompletionClient, compose_step, input_binding
 
 
 __all__ = ["modules", "real_http_harness", "source_runtime"]
@@ -151,7 +152,7 @@ def test_debug_diagnostics_identify_model_omission_in_both_sinks(planning, caplo
     assert bool(records) is debug
     if debug:
         initial = diagnostic_records(caplog, stage="planner_input", message="[ORCHESTRATION_PLANNER] Planning diagnostic.")[0]
-        assert initial.sc_remaining_corrections == 2
+        assert initial.sc_remaining_corrections == planning.harness.planner.PLAN_REPAIR_ATTEMPTS == 5
         summaries = [
             record for record in diagnostic_records(caplog, stage="plan_normalized")
             if record.sc_message == "[ORCHESTRATION_PLANNER] Planning diagnostic."
@@ -365,27 +366,75 @@ def test_http_picked_document_recovery_preserves_scope_and_does_not_execute(
     assert summary.sc_missing_document_count == 0
 
 
+def _refused_proposals():
+    return {
+        "options": proposal([LEFT], capability="document_analyze", options={"mode": "source_observations"}),
+        "selection": proposal(),
+        # A reply with no work in it, refused before any plan rule is read.
+        "empty": {"kind": "plan", "steps": []},
+    }
+
+
+def _corrections(caplog):
+    return [
+        record for record in caplog.records
+        if getattr(record, "sc_message", None) == "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan."
+    ]
+
+
 @pytest.mark.parametrize("first,second,stage", [
     ("options", "selection", "selected_requirements"),
     ("selection", "options", "plan_normalization"),
-    ("selection", "selection", "selected_requirements"),
-    ("options", "options", "plan_normalization"),
 ])
-def test_every_failure_path_shares_two_corrections(planning, caplog, first, second, stage):
-    bad = {
-        "options": proposal([LEFT], capability="document_analyze", options={"mode": "source_observations"}),
-        "selection": proposal(),
-    }
+def test_every_failure_path_shares_one_correction_ledger(planning, caplog, first, second, stage):
+    bad = _refused_proposals()
     with caplog.at_level(logging.INFO, logger=planning.logger.name):
         kind, plan = run_plan(planning, [bad[first], bad[second], proposal([LEFT])])
     assert kind == "plan" and plan["validation"]["ok"]
     assert len(planning.harness.model_calls) == 3 and not planning.harness.replies
-    corrections = [
-        record for record in caplog.records
-        if getattr(record, "sc_message", None) == "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan."
-    ]
+    corrections = _corrections(caplog)
     assert len(corrections) == 2
     assert corrections[-1].sc_attempt == 2 and corrections[-1].sc_stage == stage
+
+
+@pytest.mark.parametrize("name,stage", [
+    ("selection", "selected_requirements"), ("options", "plan_normalization"),
+])
+def test_a_refusal_the_planner_was_already_given_ends_planning(planning, caplog, name, stage):
+    """0.261.498: the planner is asked again only while it is told something new.
+
+    It used to be asked a fixed three times. A planner that returned the same refused plan
+    was asked a third time for nothing, and one that was still correcting was stopped.
+    """
+    bad = _refused_proposals()
+    with caplog.at_level(logging.INFO, logger=planning.logger.name):
+        with pytest.raises(planning.harness.planner.PlannerError) as failure:
+            run_plan(planning, [bad[name], bad[name], proposal([LEFT])])
+    assert failure.value.attempt == 2 and failure.value.stage == stage
+    assert len(planning.harness.model_calls) == 2 and len(planning.harness.replies) == 1
+    assert len(_corrections(caplog)) == 1
+
+
+def test_a_planner_given_a_new_refusal_each_time_is_asked_past_three_calls(planning, caplog):
+    """0.261.498: three different refusals used to end planning; the fourth reply is now read."""
+    bad = _refused_proposals()
+    with caplog.at_level(logging.INFO, logger=planning.logger.name):
+        kind, plan = run_plan(planning, [bad["options"], bad["selection"], bad["empty"], proposal([LEFT])])
+    assert kind == "plan" and plan["validation"]["ok"]
+    assert len(planning.harness.model_calls) == 4 and not planning.harness.replies
+    corrections = _corrections(caplog)
+    assert [record.sc_attempt for record in corrections] == [1, 2, 3]
+    assert [record.sc_refusal_repeated for record in corrections] == [False, False, False]
+
+
+def test_new_refusals_still_stop_at_the_ceiling_on_corrections(planning, monkeypatch):
+    """The ceiling bounds cost: at it, a refusal ends planning even when it is a new one."""
+    monkeypatch.setattr(planning.harness.planner, "PLAN_REPAIR_ATTEMPTS", 2)
+    bad = _refused_proposals()
+    with pytest.raises(planning.harness.planner.PlannerError) as failure:
+        run_plan(planning, [bad["options"], bad["selection"], bad["empty"], proposal([LEFT])])
+    assert failure.value.reason == "invalid_plan_work"
+    assert len(planning.harness.model_calls) == 3 and len(planning.harness.replies) == 1
 
 
 def test_unavailable_capabilities_are_not_made_repairable(planning):
@@ -613,8 +662,13 @@ def test_positive_operation_requirements_are_not_dropped(planning, caplog, retai
     assert correction.sc_validation_rule == rule
 
 
-@pytest.mark.parametrize("first", ["selection", "options", "question"])
-def test_unrenderable_question_cannot_reset_the_shared_correction_budget(planning, first):
+@pytest.mark.parametrize("first,calls", [("selection", 4), ("options", 4), ("question", 3)])
+def test_unrenderable_question_cannot_reset_the_shared_correction_budget(planning, first, calls):
+    """A question the server cannot render is refused, then refused as not a plan, then ends planning.
+
+    From 0.261.498 the planner is asked again while what it is told is new. The same question
+    a third time is told nothing new, so planning ends however the first reply was refused.
+    """
     question = {
         "kind": "elicitation", "message": "Choose a business rule.",
         "clarification_context": {"reason": "business_rule", "document_ids": [LEFT]},
@@ -625,10 +679,11 @@ def test_unrenderable_question_cannot_reset_the_shared_correction_budget(plannin
         "options": proposal([LEFT], capability="document_analyze", options={"mode": "source_observations"}),
         "question": question,
     }[first]
+    replies = [initial, question, question, question, proposal([LEFT])]
     with pytest.raises(planning.harness.planner.PlannerError):
-        run_plan(planning, [initial, question, question, proposal([LEFT])])
-    assert len(planning.harness.model_calls) == 3
-    assert len(planning.harness.replies) == 1
+        run_plan(planning, replies)
+    assert len(planning.harness.model_calls) == calls
+    assert len(planning.harness.replies) == len(replies) - calls
 
 
 def test_unrenderable_question_keeps_the_same_model_and_selected_sources(planning):
@@ -641,3 +696,49 @@ def test_unrenderable_question_keeps_the_same_model_and_selected_sources(plannin
     assert kind == "plan" and len(planning.harness.model_calls) == 2
     assert len(planning.harness.clients) == 1
     assert plan["steps"][0]["arguments"]["document_ids"] == [LEFT]
+
+
+def _cut_reply(spent):
+    """A planner reply that stopped at its output budget, having spent ``spent`` tokens."""
+    return SimpleNamespace(
+        usage=SimpleNamespace(prompt_tokens=7, completion_tokens=spent, total_tokens=spent + 7),
+        choices=[SimpleNamespace(
+            finish_reason="length", message=SimpleNamespace(content='{"kind":', refusal=None),
+        )],
+    )
+
+
+def test_a_planner_reply_cut_at_its_budget_is_asked_again_with_a_larger_one(planning, monkeypatch, caplog):
+    """0.261.498: a cut planner reply ended planning on its first call.
+
+    The reply was cut at the budget the server gave it, so the server corrects it. The next
+    call is given twice what the cut reply had spent, within the model's declared limit.
+    """
+    capabilities = importlib.import_module("functions_model_capabilities")
+    monkeypatch.setattr(
+        capabilities, "resolve_model_token_budget", lambda *args, **kwargs: SimpleNamespace(output_limit=20000),
+    )
+    client = CompletionClient(planning.harness)
+    model = SimpleNamespace(deployment="gpt-4o", as_planner_client=lambda: client)
+    with caplog.at_level(logging.INFO, logger=planning.logger.name):
+        kind, plan = run_plan(
+            planning, [_cut_reply(8192), _cut_reply(16384), proposal([LEFT])], planner_model=model,
+        )
+    assert kind == "plan" and plan["validation"]["ok"]
+    # The endpoint spent more than was asked on the first call, so the measure is what it spent.
+    assert [call["max_tokens"] for call in planning.harness.model_calls] == [4000, 16384, 20000]
+    asked = [
+        record for record in caplog.records
+        if getattr(record, "sc_message", None)
+        == "[ORCHESTRATION_PLANNER] Asking the planner again after a reply cut at its budget."
+    ]
+    assert [(record.sc_reply_budget_used, record.sc_reply_budget) for record in asked] == [(8192, 16384), (16384, 20000)]
+
+
+def test_a_cut_planner_reply_whose_budget_cannot_grow_ends_planning_on_the_second(planning):
+    """Without a known output limit the budget stays, so the second cut reply is the first again."""
+    with pytest.raises(planning.harness.planner.PlannerError) as failure:
+        run_plan(planning, [_cut_reply(4000), _cut_reply(4000), proposal([LEFT])])
+    assert failure.value.reason == "model_request_failed" and failure.value.rule == "incomplete_completion"
+    assert [call["max_tokens"] for call in planning.harness.model_calls] == [4000, 4000]
+    assert len(planning.harness.replies) == 1

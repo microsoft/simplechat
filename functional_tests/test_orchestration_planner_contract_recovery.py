@@ -1,7 +1,7 @@
 # test_orchestration_planner_contract_recovery.py
 """
 Functional regressions for effective planner contracts and document action binding.
-Version: 0.261.481
+Version: 0.261.498
 Implemented in: 0.261.419; 0.261.422
 Source-schema preflight and native semantic correction added in: 0.261.439
 Column preflight and content-free schema locations added in: 0.261.443
@@ -457,12 +457,29 @@ def test_different_contract_errors_share_two_corrections_and_keep_private_values
     assert PRIVATE not in json.dumps(records)
 
 
-def test_third_invalid_proposal_stops_without_a_new_error_budget(planning, caplog):
+def _three_differently_invalid_proposals():
     first = proposal([LEFT])
     first["steps"][0]["outputs"] = []
     second = proposal([LEFT], capability="document_analyze", options={"version": "invalid"})
     third = proposal([LEFT])
     third["steps"][-1]["inputs"] = {"evidence": {}}
+    return first, second, third
+
+
+def test_a_third_different_refusal_is_corrected_too(planning, caplog):
+    """0.261.498: a planner told something new each time is still correcting, so it is asked again."""
+    first, second, third = _three_differently_invalid_proposals()
+    with caplog.at_level(logging.INFO, logger=planning.logger.name):
+        kind, plan = run_plan(planning, [first, second, third, proposal([LEFT])])
+    assert kind == "plan" and plan["validation"]["ok"]
+    assert len(planning.harness.model_calls) == 4 and not planning.harness.replies
+    assert len(correction_records(caplog)) == 3
+
+
+def test_third_invalid_proposal_stops_without_a_new_error_budget(planning, caplog, monkeypatch):
+    # At the ceiling on corrections a refusal ends planning, whichever rule it names.
+    monkeypatch.setattr(planning.harness.planner, "PLAN_REPAIR_ATTEMPTS", 2)
+    first, second, third = _three_differently_invalid_proposals()
     with caplog.at_level(logging.INFO, logger=planning.logger.name):
         with pytest.raises(planning.harness.planner.PlannerError) as failure:
             run_plan(planning, [first, second, third, proposal([LEFT])])

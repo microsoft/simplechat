@@ -155,7 +155,8 @@ def configure_action_credential_runtime():
         configure_user_input, specification_refusal, UserInputServices, UserInputError,
     )
     from functions_orchestration_schema import (
-        elicitation_problem_locations, elicitation_schema_problems, normalize_elicitation, PlanValidationError,
+        elicitation_problem_locations, elicitation_schema_problems, json_value_kind, normalize_elicitation,
+        PlanValidationError,
     )
     from functions_orchestration_context import normalize_elicitation_answer, ElicitationContextError
 
@@ -165,9 +166,20 @@ def configure_action_credential_runtime():
         _schema, problems = elicitation_schema_problems(spec.get("requested_schema"))
         if problems or _schema is None:
             locations = elicitation_problem_locations(problems)
+            # The shape of what was written, as kinds and counts: which of the three names the
+            # specification is read by are present, and how many names it holds that are not
+            # read at all. The author sees where its fields went; the log shows the same.
+            known = ("message", "requested_schema", "ui_hints")
             raise specification_refusal(
                 "requested_schema_invalid", schema_problem_count=len(problems),
                 **({"first_schema_problem_rule": locations[0]["validation_rule"]} if locations else {}),
+                requested_schema_kind=(
+                    json_value_kind(spec["requested_schema"]) if "requested_schema" in spec else "missing"
+                ),
+                **({"properties_kind": locations[0]["properties_kind"]}
+                   if locations and "properties_kind" in locations[0] else {}),
+                unread_name_count=len([name for name in spec if name not in known]),
+                read_names=list(known),
                 schema_problems=locations,
             )
         try:

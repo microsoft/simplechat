@@ -1,7 +1,7 @@
 # test_orchestration_planner_failure_diagnostics.py
 """
 Functional regressions for planner selection constraints and safe diagnostics.
-Version: 0.261.495
+Version: 0.261.498
 Implemented in: 0.261.115
 Refusal records say how earlier attempts went and where the refusal was raised, in: 0.261.495
 Single orchestration contract updated in: 0.261.139
@@ -115,15 +115,17 @@ def test_three_pinned_documents_allow_analyze_but_explicit_search_stays_required
     assert diagnostic["turn_id_hash"] == hashlib.sha256(b"three-document-turn").hexdigest()
     assert "conversation_id" not in diagnostic and "turn_id" not in diagnostic
     # 0.261.495: the final record says how the attempts before it went, and where it was raised.
-    assert diagnostic["attempt"] == 3 and diagnostic["corrected_attempt_count"] == 2
+    # 0.261.498: the refusal the planner had already been given ends planning at once.
+    assert diagnostic["attempt"] == 2 and diagnostic["corrected_attempt_count"] == 1
+    assert diagnostic["attempt_limit"] == 6
     assert diagnostic["refusal_repeated"] is True and diagnostic["distinct_refusal_count"] == 1
     assert diagnostic["first_validation_rule"] == diagnostic["previous_validation_rule"] == diagnostic["validation_rule"]
     assert diagnostic["error_site"].startswith("functions_orchestration_") and ".py:" in diagnostic["error_site"]
     corrections = [
         details["extra"] for message, details in fixture.logs
         if message == "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan."
-    ][-2:]
-    assert [item["refusal_repeated"] for item in corrections] == [False, True]
+    ][-1:]
+    assert [item["refusal_repeated"] for item in corrections] == [False]
     assert all(item["error_site"] == diagnostic["error_site"] for item in corrections)
 
 
@@ -139,11 +141,11 @@ def test_unusable_provider_output_is_not_a_successful_empty_plan(planner_case, r
     with pytest.raises(fixture.runtime.planner["PlannerError"]) as failure:
         plan(fixture, client)
     assert failure_log(fixture)["reason"] == reason
-    assert len(client.calls) == 3
+    assert len(client.calls) == 2
     if reason in ("unparseable_plan", "invalid_planner_response_kind"):
-        # The same unusable reply three times: two corrections, then the same refusal again.
+        # The same unusable reply again: one correction, then the same refusal ends planning.
         final = failure_log(fixture)
-        assert (final["corrected_attempt_count"], final["refusal_repeated"]) == (2, True)
+        assert (final["corrected_attempt_count"], final["refusal_repeated"]) == (1, True)
         assert final["first_validation_rule"] == final["previous_validation_rule"] == reason
         assert final["distinct_refusal_count"] == 1 and "error_site" not in final
     assert "PRIVATE" not in str(failure.value)

@@ -46,6 +46,9 @@ from config import cognitive_services_scope
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import exception_log_fields, is_debug_enabled, log_event, workflow_log_context
 from functions_document_analysis_results import narrative_analysis_options
+from functions_orchestration_correction import (
+    finding_identity, larger_reply_budget, may_ask_again, record_finding,
+)
 from functions_orchestration_context import (
     conversation_reference_messages, exact_requested_source_matches, resolve_elicitation_candidates,
 )
@@ -107,8 +110,10 @@ from functions_orchestration_workflow_run_wait import (
 
 PLANNER_MAX_TOKENS = 4000
 PLANNER_TEMPERATURE = 0.1
-# All correctable draft failures share this allowance; the initial proposal is separate.
-PLAN_REPAIR_ATTEMPTS = 2
+# The most corrections one request is given; the initial proposal is separate. It bounds cost
+# only. How long the planner goes on is decided by functions_orchestration_correction: it is
+# asked again while the refusal it is given is one it has not been given before.
+PLAN_REPAIR_ATTEMPTS = 5
 PLANNER_DEBUG_MAX_ITEMS = 32
 # A workflow proposal gets the same correction round; one that still fails is dropped from the
 # plan, and the rest of the plan runs without it.
@@ -222,9 +227,13 @@ class PlannerError(RuntimeError):
 class PlannerResponseError(PlannerError):
     """A completion was refused, absent, or incomplete rather than malformed JSON."""
 
-    def __init__(self, reason, *, finish_reason=None):
+    def __init__(self, reason, *, finish_reason=None, completion_tokens=None):
         super().__init__('The model did not return a complete response.')
         self.reason = reason
+        # What a cut reply had spent when it stopped: the budget the endpoint really applied.
+        self.completion_tokens = (
+            completion_tokens if type(completion_tokens) is int and completion_tokens > 0 else None
+        )
         self.finish_reason = (
             finish_reason if finish_reason in ('stop', 'length', 'tool_calls', 'function_call', 'content_filter')
             else 'other' if finish_reason is not None else None
@@ -1133,7 +1142,10 @@ def _call_planner(
         if finish_reason == 'content_filter' or getattr(choice.message, 'refusal', None):
             raise PlannerResponseError('model_refusal', finish_reason=finish_reason)
         if finish_reason not in (None, 'stop'):
-            raise PlannerResponseError('incomplete_completion', finish_reason=finish_reason)
+            raise PlannerResponseError(
+                'incomplete_completion', finish_reason=finish_reason,
+                completion_tokens=getattr(getattr(response, 'usage', None), 'completion_tokens', None),
+            )
         if not choice.message.content:
             raise PlannerResponseError('empty_completion')
 
@@ -1973,6 +1985,32 @@ def plan_request(
     proposal_documents = {}
     # What each corrected attempt was refused for, in order: (code, rule).
     refusals = []
+    # What the planner has been told, as the ledger of this request's correction loop.
+    told = []
+
+    def _correctable(finding):
+        """Enter what the planner would be told in the ledger. Returns whether it is asked again.
+
+        It is asked again only for something it has not been told before, and never past
+        ``PLAN_REPAIR_ATTEMPTS`` corrections.
+        """
+        new = record_finding(told, finding_identity(finding))
+        return may_ask_again(attempt, PLAN_REPAIR_ATTEMPTS + 1, new)
+
+    def _planner_output_limit():
+        """The planner model's declared output limit, or None when it is not known."""
+        if planner_model is None:
+            return None
+        try:
+            # Loaded only after a planner reply was cut at its budget.
+            from functions_model_capabilities import resolve_model_token_budget
+
+            return resolve_model_token_budget(
+                getattr(planner_model, 'model_metadata', None) or deployment,
+                provider=getattr(planner_model, 'provider', None),
+            ).output_limit
+        except Exception:
+            return None
 
     def _refusal_site(error):
         """Where a refusal was raised, so one without a named rule can still be found."""
@@ -1997,6 +2035,7 @@ def plan_request(
                 'previous_validation_rule': (refusals[-1][1] or refusals[-1][0]) if refusals else None,
                 'refusal_repeated': bool(refusals) and refusals[-1] == final,
                 'distinct_refusal_count': len({*refusals, final}),
+                'attempt_limit': PLAN_REPAIR_ATTEMPTS + 1,
                 **_refusal_site(error),
                 'error_type': type(error).__name__ if error is not None else None,
                 'response_failure': error.reason if isinstance(error, PlannerResponseError) else None,
@@ -2319,10 +2358,33 @@ def plan_request(
     reasoning_metadata = build_model_reasoning_metadata(planner_model, 'planner')
     token_usage, usage_seen = {}, False
     elicitation_plan_correction = False
+    reply_tokens = PLANNER_MAX_TOKENS
     for attempt in range(1, PLAN_REPAIR_ATTEMPTS + 2):
         try:
-            reply, usage = _call_planner(client, deployment, messages, require_complete_response=True)
+            reply, usage = _call_planner(
+                client, deployment, messages, max_tokens=reply_tokens, require_complete_response=True,
+            )
         except (PlannerError, APIError, AzureError) as exc:
+            if isinstance(exc, PlannerResponseError) and exc.finish_reason == 'length':
+                # The reply was cut at the budget the server gave it, so the server corrects
+                # it: the next call has a larger budget. When the budget cannot grow, the
+                # same finding comes back and the request is not planned.
+                used = max(reply_tokens, exc.completion_tokens or 0)
+                larger = larger_reply_budget(used, _planner_output_limit())
+                if _correctable({'reply_cut_at': used, 'reply_tokens': larger}):
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Asking the planner again after a reply cut at its budget.',
+                        level=logging.INFO, extra={
+                            **correlation, 'reason': 'incomplete_completion', 'attempt': attempt,
+                            'revision': revision, 'stage': 'model_request',
+                            # Named a budget, not tokens: the log layer keeps only the
+                            # presence of a "token" field.
+                            'reply_budget_used': used, 'reply_budget': larger,
+                        },
+                    )
+                    refusals.append(('incomplete_completion', None))
+                    reply_tokens = larger
+                    continue
             return _failure('model_request_failed', exc, stage='model_request', attempt=attempt)
         if usage is not None:
             usage_seen = True
@@ -2333,12 +2395,13 @@ def plan_request(
 
         parsed = extract_planner_json(reply)
         if not isinstance(parsed, dict) or not parsed:
-            if attempt <= PLAN_REPAIR_ATTEMPTS:
+            guidance = (
+                'The previous response was not a complete planner JSON object. '
+                'Return exactly one complete corrected JSON plan for the unchanged request.'
+            )
+            if _correctable(guidance):
                 messages = _protocol_correction_messages(
-                    'unparseable_plan', (
-                        'The previous response was not a complete planner JSON object. '
-                        'Return exactly one complete corrected JSON plan for the unchanged request.'
-                    ), 'plan_parsing', attempt, reply,
+                    'unparseable_plan', guidance, 'plan_parsing', attempt, reply,
                 )
                 continue
             return _failure('unparseable_plan', stage='plan_parsing', attempt=attempt)
@@ -2353,12 +2416,13 @@ def plan_request(
 
         kind = str(parsed.get('kind') or ('plan' if isinstance(parsed.get('steps'), list) else '')).strip().lower()
         if kind not in ('plan', 'elicitation') and not (edit_context is not None and kind == 'message'):
-            if attempt <= PLAN_REPAIR_ATTEMPTS:
+            guidance = (
+                'The response kind is unsupported. Return one complete JSON plan, or an '
+                'allowed elicitation, for the unchanged request and authorized selections.'
+            )
+            if _correctable(guidance):
                 messages = _protocol_correction_messages(
-                    'invalid_planner_response_kind', (
-                        'The response kind is unsupported. Return one complete JSON plan, or an '
-                        'allowed elicitation, for the unchanged request and authorized selections.'
-                    ), 'plan_protocol', attempt, reply,
+                    'invalid_planner_response_kind', guidance, 'plan_protocol', attempt, reply,
                 )
                 continue
             return _failure('invalid_planner_response_kind')
@@ -2420,17 +2484,16 @@ def plan_request(
                     return _failure(
                         exc.reason, exc, stage='plan_clarification', attempt=attempt,
                     )
-                if attempt > PLAN_REPAIR_ATTEMPTS:
+                guidance = (
+                    f'Validation reason: {exc.reason}. Correct the response for the unchanged '
+                    'request using the verified selected_sources above. Include typed '
+                    'clarification_context for a genuinely missing choice. An available '
+                    'source can be read after approval; missing prompt bytes are not missing input.'
+                )
+                if not _correctable(guidance):
                     return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
-                messages = [*messages, {
-                    'role': 'user',
-                    'content': (
-                        f'Validation reason: {exc.reason}. Correct the response for the unchanged '
-                        'request using the verified selected_sources above. Include typed '
-                        'clarification_context for a genuinely missing choice. An available '
-                        'source can be read after approval; missing prompt bytes are not missing input.'
-                    ),
-                }]
+                refusals.append((exc.reason, None))
+                messages = [*messages, {'role': 'user', 'content': guidance}]
                 continue
             try:
                 fields = (parsed.get('ui_hints') or {}).get('fields') or {}
@@ -2458,21 +2521,29 @@ def plan_request(
                         'validation_code': exc.code, 'validation_rule': exc.rule,
                     },
                 )
-                if attempt > PLAN_REPAIR_ATTEMPTS:
+                guidance = (
+                    'The clarification could not be rendered. Return a complete corrected plan '
+                    'for the unchanged request and authorized source selection, not another elicitation.'
+                )
+                if not _correctable(guidance):
                     return _failure('invalid_elicitation', exc, stage='plan_clarification', attempt=attempt)
+                refusals.append((exc.code, exc.rule))
                 allow_elicitation = False
                 elicitation_plan_correction = True
                 messages = [
                     *messages, {'role': 'assistant', 'content': reply},
-                    {'role': 'user', 'content': (
-                        'The clarification could not be rendered. Return a complete corrected plan '
-                        'for the unchanged request and authorized source selection, not another elicitation.'
-                    )},
+                    {'role': 'user', 'content': guidance},
                 ]
                 continue
 
         if kind == 'elicitation':
-            if elicitation_plan_correction and attempt <= PLAN_REPAIR_ATTEMPTS:
+            guidance = (
+                'The rejected clarification is still not an executable plan. Use the remaining '
+                'shared correction allowance to return the complete plan for the unchanged request, '
+                'authorized sources and requested deliverables, not another elicitation. '
+                'Do not invent choices, missing facts or source access.'
+            )
+            if elicitation_plan_correction and _correctable(guidance):
                 log_event(
                     '[ORCHESTRATION_PLANNER] Discarding an unrenderable question set.',
                     level=logging.WARNING, extra={
@@ -2480,26 +2551,23 @@ def plan_request(
                         'validation_code': 'plan_structure_invalid', 'validation_rule': 'elicitation_not_allowed',
                     },
                 )
+                refusals.append(('plan_structure_invalid', 'elicitation_not_allowed'))
                 messages = [
                     *messages, {'role': 'assistant', 'content': reply},
-                    {'role': 'user', 'content': (
-                        'The rejected clarification is still not an executable plan. Use the remaining '
-                        'shared correction allowance to return the complete plan for the unchanged request, '
-                        'authorized sources and requested deliverables, not another elicitation. '
-                        'Do not invent choices, missing facts or source access.'
-                    )},
+                    {'role': 'user', 'content': guidance},
                 ]
                 continue
             return _failure('repeated_elicitation', stage='plan_clarification', attempt=attempt)
 
         raw_steps = parsed.get('steps')
         if not isinstance(raw_steps, list) or not raw_steps:
-            if attempt <= PLAN_REPAIR_ATTEMPTS:
+            guidance = (
+                'The response must contain a nonempty steps array. Return the complete '
+                'corrected JSON plan for the unchanged request and authorized selections.'
+            )
+            if _correctable(guidance):
                 messages = _protocol_correction_messages(
-                    'invalid_plan_work', (
-                        'The response must contain a nonempty steps array. Return the complete '
-                        'corrected JSON plan for the unchanged request and authorized selections.'
-                    ), 'plan_protocol', attempt, reply,
+                    'invalid_plan_work', guidance, 'plan_protocol', attempt, reply,
                 )
                 continue
             return _failure('invalid_plan_work')
@@ -2537,16 +2605,16 @@ def plan_request(
                 or _can_repair_document_action_reference(exc, current_proposal, actions)
                 or (handoff_offered and exc.code in HANDOFF_REPAIRABLE_PLAN_CODES)
             ) and not context_failed
-            if repairable and attempt <= PLAN_REPAIR_ATTEMPTS:
-                # A correction round (PLAN_REPAIR_ATTEMPTS in all): the planner sees exactly why
-                # the server refused the plan, such as a promised file no step renders, and
-                # answers the same request.
-                handoff_present = False
-                if handoff_offered:
-                    # Loaded only when the request may hand work off.
-                    from functions_orchestration_workflow_handoffs import plan_has_workflow_handoff
+            handoff_present = False
+            if repairable and handoff_offered:
+                # Loaded only when the request may hand work off.
+                from functions_orchestration_workflow_handoffs import plan_has_workflow_handoff
 
-                    handoff_present = plan_has_workflow_handoff(pristine)
+                handoff_present = plan_has_workflow_handoff(pristine)
+            if repairable and _correctable(plan_repair_message(exc, handoff_present=handoff_present)):
+                # A correction round: the planner sees exactly why the server refused the plan,
+                # such as a promised file no step renders, and answers the same request. It is
+                # asked while what it is told is new to it, PLAN_REPAIR_ATTEMPTS times at most.
                 messages = _correction_messages(
                     exc, 'plan_normalization', attempt, reply, handoff_present=handoff_present,
                 )
@@ -2727,7 +2795,7 @@ def plan_request(
         try:
             validate_plan_requirements(plan, seeds, allow_changes=edit_context is not None)
         except PlanValidationError as exc:
-            if exc.code == 'selected_requirements_missing' and attempt <= PLAN_REPAIR_ATTEMPTS:
+            if exc.code == 'selected_requirements_missing' and _correctable(plan_repair_message(exc)):
                 messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
                 continue
             return _failure(

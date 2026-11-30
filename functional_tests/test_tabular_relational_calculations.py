@@ -1,7 +1,7 @@
 # test_tabular_relational_calculations.py
 """
 Functional tests for complete multi-file calculations and per-row lineage.
-Version: 0.261.495
+Version: 0.261.498
 Implemented in: 0.261.437; 0.261.446
 Schema departures located for the author; value kind and counts on a numeric finding, in: 0.261.495
 Planner-visible grammar, column rules and content-free failure locations added in: 0.261.443
@@ -32,7 +32,8 @@ from functions_tabular_relational import (
     safe_native_detail,
 )
 from functions_tabular_transformations import (
-    TABULAR_TRANSFORMATION_ALLOWED_OPS, TabularTransformationEvaluationError, TabularTransformationSpecError,
+    TABULAR_AGGREGATE_VALUE_TYPES, TABULAR_TRANSFORMATION_ALLOWED_OPS, TABULAR_TRANSFORMATION_PRECISE_OPS,
+    TabularTransformationEvaluationError, TabularTransformationSpecError, aggregate_precise_tabular_values,
     normalize_tabular_transformation_spec,
 )
 
@@ -665,11 +666,14 @@ GRAMMAR_EXAMPLES = {
         name: {"op": name, "values": [{"source": "sales.quantity"}, 2]}
         for name in ("add", "subtract", "multiply", "divide")
     },
+    "date_diff": {"op": "date_diff", "start": {"source": "sales.code"}, "end": "2026-01-31", "unit": "days"},
+    "date_add": {"op": "date_add", "value": {"source": "sales.code"}, "amount": 7, "unit": "seconds"},
 }
 
 
 def test_documented_expression_grammar_covers_every_runtime_operation():
-    assert set(GRAMMAR_EXAMPLES) == TABULAR_TRANSFORMATION_ALLOWED_OPS | {"round"}
+    assert set(GRAMMAR_EXAMPLES) == TABULAR_TRANSFORMATION_ALLOWED_OPS | TABULAR_TRANSFORMATION_PRECISE_OPS
+    assert TABULAR_TRANSFORMATION_PRECISE_OPS == {"round", "date_diff", "date_add"}
     assert all(name in RELATIONAL_EXPRESSION_GRAMMAR for name in GRAMMAR_EXAMPLES)
     description = relational_spec_schema()["description"]
     assert RELATIONAL_COLUMN_RULES in description and RELATIONAL_EXPRESSION_GRAMMAR in description
@@ -723,6 +727,223 @@ def test_documented_division_and_empty_value_rules_match_the_runtime():
     assert error.value.code == "numeric_value_is_empty_or_boolean"
     guarded = {"op": "add", "values": [{"op": "coalesce", "values": [{"source": "sales.note"}, 0]}, 1]}
     assert calculate(guarded) == [{"amount": 1}]
+
+
+# --- Dates (0.261.498) ---------------------------------------------------------------------
+# A date column could be compared and nothing else. The latest date of a group was refused as
+# "not a number", two dates could not be subtracted, and the time of day was cut off.
+TASKS = (
+    b"crew,task,start,end,due,note\n"
+    b"A,dig,2026-05-03T08:00:00,2026-05-03T12:30:00,2026-05-10,\n"
+    b"A,haul,2026-05-03T11:00:00,2026-05-04T09:00:00,2026-05-04,x\n"
+    b"B,scout,2026-05-01,2026-05-02T06:00:00,2026-05-02,\n"
+)
+
+
+def task_spec(steps, result, *fields):
+    return {
+        "version": "tabular-relate-v1", "datasets": [{"alias": "t", "document_id": "tasks"}],
+        "steps": steps, "result": result, "output": transform(*fields),
+    }
+
+
+def task_aggregate(*measures, by=True):
+    return [{
+        "id": "g", "op": "aggregate", "input": "t",
+        "by": [{"name": "crew", "column": "t.crew"}] if by else [], "measures": list(measures),
+    }]
+
+
+def test_a_min_or_max_measure_reads_a_date_column_when_its_value_type_says_so():
+    spec = task_spec(task_aggregate(
+        {"name": "first_start", "operation": "min", "column": "t.start", "value_type": "datetime"},
+        {"name": "last_end", "operation": "max", "column": "t.end", "value_type": "datetime"},
+        {"name": "last_due", "operation": "max", "column": "t.due", "value_type": "date"},
+        {"name": "last_end_day", "operation": "max", "column": "t.end", "value_type": "date"},
+        {"name": "tasks", "operation": "count"},
+    ), "g", field("crew", "g.crew"), field("first_start", "g.first_start"), field("last_end", "g.last_end"),
+        field("last_due", "g.last_due", value_type="date"), field("last_end_day", "g.last_end_day"),
+        field("tasks", "g.tasks", value_type="integer"))
+    assert run(spec, {"tasks": TASKS})["records"] == [{
+        "crew": "A", "first_start": "2026-05-03T08:00:00", "last_end": "2026-05-04T09:00:00",
+        "last_due": "2026-05-10", "last_end_day": "2026-05-04", "tasks": 2,
+    }, {
+        # A date without a time is its midnight, and is written back as the date.
+        "crew": "B", "first_start": "2026-05-01", "last_end": "2026-05-02T06:00:00",
+        "last_due": "2026-05-02", "last_end_day": "2026-05-02", "tasks": 1,
+    }]
+    assert "value_type" in relational_spec_schema()["properties"]["steps"]["items"]["oneOf"][4][
+        "properties"]["measures"]["items"]["properties"]
+    assert "value_type date or datetime" in RELATIONAL_COLUMN_RULES
+
+
+def test_a_date_measure_without_its_value_type_is_a_finding_that_names_the_kind():
+    spec = task_spec(task_aggregate(
+        {"name": "last_due", "operation": "max", "column": "t.due"}, by=False,
+    ), "g", field("last_due", "g.last_due"))
+    with pytest.raises(TabularTransformationEvaluationError) as error:
+        run(spec, {"tasks": TASKS})
+    detail = safe_native_detail(error.value.detail)
+    assert (detail["role"], detail["expected_type"], detail["value_kind"]) == (
+        "aggregate_measure", "number", "date_text",
+    )
+    assert (detail["unreadable_value_count"], detail["value_count"]) == (3, 3)
+
+
+@pytest.mark.parametrize("operation", ["sum", "count", "distinct_count"])
+def test_only_an_ordering_measure_may_declare_dates(operation):
+    spec = task_spec(task_aggregate(
+        {"name": "x", "operation": operation, "column": "t.due", "value_type": "date"}, by=False,
+    ), "g", field("x", "g.x"))
+    with pytest.raises(TabularRelationalError) as error:
+        normalize_relational_spec(spec)
+    assert (error.value.code, error.value.detail) == ("relational_spec_invalid", {
+        "check": "measure_value_type", "step_index": 0, "step_op": "aggregate",
+    })
+    unknown = task_spec(task_aggregate(
+        {"name": "x", "operation": "max", "column": "t.due", "value_type": "PRIVATE"}, by=False,
+    ), "g", field("x", "g.x"))
+    with pytest.raises(TabularRelationalError) as error:
+        normalize_relational_spec(unknown)
+    assert error.value.detail["schema_keyword"] == "enum"
+    assert tuple(TABULAR_AGGREGATE_VALUE_TYPES) == ("number", "date", "datetime")
+
+
+def test_a_date_measure_names_a_cell_that_is_not_a_date_and_never_guesses_a_zone():
+    for value_type, column, code, kind in (
+        ("date", "t.task", "date_value_is_not_iso_formatted", "text"),
+        ("datetime", "t.note", "date_value_is_empty", "blank"),
+    ):
+        spec = task_spec(task_aggregate(
+            {"name": "x", "operation": "min", "column": column, "value_type": value_type}, by=False,
+        ), "g", field("x", "g.x"))
+        with pytest.raises(TabularTransformationEvaluationError) as error:
+            run(spec, {"tasks": TASKS})
+        detail = safe_native_detail(error.value.detail)
+        assert (error.value.code, detail["expected_type"], detail["value_kind"]) == (code, value_type, kind)
+        assert detail["role"] == "aggregate_measure" and detail["measure_index"] == 0
+    # An instant with a zone offset and one without cannot be ordered.
+    assert aggregate_precise_tabular_values(
+        ["2026-05-03T08:00:00+02:00", "2026-05-03T07:00:00Z"], "min", value_type="datetime",
+    ) == "2026-05-03T08:00:00+02:00"
+    with pytest.raises(TabularTransformationEvaluationError) as error:
+        aggregate_precise_tabular_values(
+            ["2026-05-03T08:00:00+02:00", "2026-05-03T07:00:00"], "min", value_type="datetime",
+        )
+    assert error.value.code == "date_values_mix_a_time_zone_offset_with_none"
+    with pytest.raises(TabularTransformationEvaluationError):
+        aggregate_precise_tabular_values(["2026-05-03"], "sum", value_type="date")
+    assert aggregate_precise_tabular_values([], "max", value_type="date") is None
+
+
+def task_derive(*fields):
+    return [{"id": "d", "op": "derive", "input": "t", "transform": transform(*fields)}]
+
+
+def test_date_differences_shifts_and_time_of_day_comparisons():
+    spec = task_spec(task_derive(
+        field("days", expression={
+            "op": "date_diff", "start": {"source": "t.start"}, "end": {"source": "t.due"}, "unit": "days",
+        }, value_type="integer"),
+        field("hours", expression={"op": "round", "value": {"op": "divide", "values": [
+            {"op": "date_diff", "start": {"source": "t.start"}, "end": {"source": "t.end"}, "unit": "seconds"},
+            3600,
+        ]}, "scale": 2, "mode": "half_up"}, value_type="number"),
+        field("review", expression={
+            "op": "date_add", "value": {"source": "t.due"}, "amount": 14, "unit": "days",
+        }, value_type="date"),
+        field("restart", expression={
+            "op": "date_add", "value": {"source": "t.end"}, "amount": -1800, "unit": "seconds",
+        }),
+        field("next_day", expression={
+            "op": "date_add", "value": {"source": "t.end"}, "amount": 1, "unit": "days",
+        }),
+        # The same two cells: the calendar day is not later, the date and time is.
+        field("late_by_day", expression={
+            "op": "gt", "left": {"source": "t.end"}, "right": {"source": "t.due"}, "value_type": "date",
+        }, value_type="boolean"),
+        field("late", expression={
+            "op": "gt", "left": {"source": "t.end"}, "right": {"source": "t.due"}, "value_type": "datetime",
+        }, value_type="boolean"),
+    ), "d", field("task", "t.task"), field("days", "d.days", value_type="integer"),
+        field("hours", "d.hours", value_type="number"), field("review", "d.review", value_type="date"),
+        field("restart", "d.restart"), field("next_day", "d.next_day"),
+        field("late_by_day", "d.late_by_day", value_type="boolean"), field("late", "d.late", value_type="boolean"))
+    assert run(spec, {"tasks": TASKS})["records"] == [{
+        "task": "dig", "days": 7, "hours": 4.5, "review": "2026-05-24", "restart": "2026-05-03T12:00:00",
+        "next_day": "2026-05-04T12:30:00", "late_by_day": False, "late": False,
+    }, {
+        "task": "haul", "days": 1, "hours": 22, "review": "2026-05-18", "restart": "2026-05-04T08:30:00",
+        "next_day": "2026-05-05T09:00:00", "late_by_day": False, "late": True,
+    }, {
+        "task": "scout", "days": 1, "hours": 30, "review": "2026-05-16", "restart": "2026-05-02T05:30:00",
+        "next_day": "2026-05-03T06:00:00", "late_by_day": False, "late": True,
+    }]
+    for phrase in ("date_diff{op,start,end,unit days|seconds}", "date_add{op,value,amount,unit days|seconds}",
+                   "value_type datetime"):
+        assert phrase in RELATIONAL_EXPRESSION_GRAMMAR
+
+
+def test_arithmetic_still_does_not_read_a_date_and_a_date_operation_says_what_it_found():
+    def refused(expression, value_type="number"):
+        spec = task_spec(task_derive(field("x", expression=expression, value_type=value_type)), "d",
+                         field("x", "d.x", value_type=value_type))
+        with pytest.raises(TabularTransformationEvaluationError) as error:
+            run(spec, {"tasks": TASKS})
+        return error.value.code, safe_native_detail(error.value.detail)
+
+    code, detail = refused({"op": "subtract", "left": {"source": "t.due"}, "right": {"source": "t.start"}})
+    assert (code, detail["role"], detail["value_kind"]) == ("numeric_value_is_invalid", "arithmetic_operand", "date_text")
+    code, detail = refused({
+        "op": "date_diff", "start": {"source": "t.task"}, "end": {"source": "t.due"}, "unit": "days",
+    }, "integer")
+    assert (code, detail["role"], detail["expected_type"], detail["value_kind"], detail["value_index"]) == (
+        "date_value_is_not_iso_formatted", "date_operand", "date", "text", 0,
+    )
+    code, detail = refused({
+        "op": "date_diff", "start": {"source": "t.start"}, "end": {"source": "t.note"}, "unit": "seconds",
+    }, "integer")
+    assert (code, detail["value_kind"], detail["value_index"]) == ("date_value_is_empty", "blank", 1)
+    code, detail = refused({
+        "op": "date_add", "value": {"source": "t.due"}, "amount": {"source": "t.task"}, "unit": "days",
+    }, "string")
+    assert (code, detail["role"], detail["expected_type"]) == ("numeric_value_is_invalid", "date_amount", "integer")
+    assert refused({
+        "op": "date_add", "value": {"source": "t.due"}, "amount": 1.5, "unit": "days",
+    }, "string")[0] == "date_amount_is_not_a_whole_number"
+    assert refused({
+        "op": "date_add", "value": {"source": "t.due"}, "amount": 10 ** 9, "unit": "days",
+    }, "string")[0] == "date_result_is_out_of_range"
+
+
+@pytest.mark.parametrize("expression", [
+    {"op": "date_diff", "start": "2026-01-01", "end": "2026-01-02"},
+    {"op": "date_diff", "start": "2026-01-01", "end": "2026-01-02", "unit": "hours"},
+    {"op": "date_diff", "left": "2026-01-01", "right": "2026-01-02", "unit": "days"},
+    {"op": "date_add", "value": "2026-01-01", "amount": 1, "unit": "days", "mode": "half_up"},
+    {"op": "date_add", "value": "2026-01-01", "days": 1},
+])
+def test_date_operations_outside_the_documented_shape_are_rejected(expression):
+    with pytest.raises(TabularTransformationSpecError):
+        normalize_tabular_transformation_spec(transform(field("x", expression=expression)))
+
+
+def test_date_operations_belong_to_the_precise_grammar_only_and_their_columns_are_checked():
+    legacy = {"version": "tabular-transform-v1", "fields": [{
+        "name": "x", "type": "number", "mode": "deterministic",
+        "expression": {"op": "date_diff", "start": "2026-01-01", "end": "2026-01-02", "unit": "days"},
+    }]}
+    with pytest.raises(TabularTransformationSpecError):
+        normalize_tabular_transformation_spec(legacy)
+    spec = task_spec(task_derive(field("x", expression={
+        "op": "date_diff", "start": {"source": "t.started"}, "end": {"source": "t.due"}, "unit": "days",
+    }, value_type="integer")), "d", field("x", "d.x", value_type="integer"))
+    with pytest.raises(TabularRelationalError) as error:
+        check_relational_columns(normalize_relational_spec(spec), {
+            "t": ["crew", "task", "start", "end", "due", "note"],
+        })
+    assert error.value.code == "relational_column_missing"
+    assert error.value.feedback["missing_columns"] == ["t.started"]
 
 
 HEADERS = {"sales": ["code", "quantity"], "catalog": ["sku", "price"]}
@@ -898,9 +1119,13 @@ def test_a_program_that_fails_its_schema_says_where():
     with pytest.raises(TabularRelationalError) as error:
         normalize_relational_spec(spec)
     # The first departure, in program order, is the failure's own detail.
-    assert error.value.detail == {"check": "schema", "schema_keyword": "required", "schema_problem_count": 3}
+    # 0.261.498: with the schema's own path, so the log says which array or object it was.
+    assert error.value.detail == {
+        "check": "schema", "schema_keyword": "required", "schema_problem_count": 3, "schema_path": "datasets_0",
+    }
     assert native_error_diagnostics(error.value) == {
         "native_check": "schema", "native_schema_keyword": "required", "native_schema_problem_count": 3,
+        "native_schema_path": "datasets_0",
     }
     assert error.value.feedback == {"schema_problem_count": 3, "schema_problems": [
         {"argument_keyword": "required", "argument_path": "datasets_0", "missing_properties": ["alias"]},

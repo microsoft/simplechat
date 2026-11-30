@@ -154,7 +154,9 @@ from functions_orchestration_memory import (
     validate_memory_audience,
     validate_memory_context,
 )
+from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
+from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_model_routing import (
     STEP_TASKS, answer_selection, step_model_context, validate_auto_bindings,
 )
@@ -354,11 +356,12 @@ def _execution_bound_external_callback(callback, lease):
 
 def _create_answer_completion(
     model, messages, *, json_output, stage, response_format=None, before_adjustment=None,
+    max_tokens=None,
 ):
     """Preserve the review schema, with bounded endpoint-format compatibility."""
     options = {
         "messages": messages, "temperature": ANSWER_TEMPERATURE,
-        "max_tokens": ANSWER_MAX_TOKENS, "use_model_response_length": True,
+        "max_tokens": max_tokens or ANSWER_MAX_TOKENS, "use_model_response_length": True,
     }
     def adjusted(details):
         if callable(before_adjustment):
@@ -396,6 +399,11 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
 
     ``metadata={"json_output": True}`` asks the endpoint for a JSON object; an endpoint that
     refuses the option is asked again without it.
+
+    ``metadata={"output_tokens": n}`` gives one call a larger output budget than the binding's
+    own, for a caller answering a reply that was cut. ``larger_output_tokens(used)`` says what
+    that budget may be. A response length configured on the model is its owner's limit and is
+    never exceeded, so for such a model the budget does not grow.
     """
     behavior_name = model.behavior_name or model.deployment
     output_tokens = model.response_length
@@ -406,18 +414,40 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
             else ANSWER_MAX_TOKENS
         )
 
+    def larger_output_tokens(used):
+        """The output budget for the call after a reply was cut at ``used`` tokens.
+
+        Doubled, within the model's declared output limit. ``used`` itself when the model has
+        a configured response length or its output limit is not known.
+        """
+        if model.response_length is not None:
+            return used
+        if not hasattr(invoke_prompt, "output_limit"):
+            try:
+                invoke_prompt.output_limit = resolve_model_token_budget(
+                    invoke_prompt.model_metadata, provider=invoke_prompt.provider,
+                ).output_limit
+            except Exception:
+                invoke_prompt.output_limit = None
+        return larger_reply_budget(used, invoke_prompt.output_limit)
+
     @strict_source_authority()
     def invoke_prompt(prompt_text, stage="window_analysis", metadata=None):
         messages = (
             prompt_text if isinstance(prompt_text, list)
             else [{"role": "user", "content": str(prompt_text or "")}]
         )
+        requested_tokens = (metadata or {}).get("output_tokens")
+        reply_tokens = (
+            requested_tokens if type(requested_tokens) is int and requested_tokens > output_tokens
+            and model.response_length is None else output_tokens
+        )
         revalidate()
         assert_current_request_sources_available()
         if (metadata or {}).get("complete_saved_analysis_input"):
             audit = calculate_workflow_context_budget(
                 messages, invoke_prompt.model_metadata,
-                provider=invoke_prompt.provider, output_tokens=invoke_prompt.output_tokens,
+                provider=invoke_prompt.provider, output_tokens=reply_tokens,
             )
             invoke_prompt.context_budget = audit
             if audit["decision"] != "full_input":
@@ -427,6 +457,7 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 model, messages, json_output=(metadata or {}).get("json_output") is True, stage=stage,
                 response_format=(metadata or {}).get("response_format"),
                 before_adjustment=(metadata or {}).get("before_response_format_retry"),
+                max_tokens=reply_tokens,
             )
         except Exception as exc:
             transient_check = stage == "completeness_check" and is_transient_model_error(exc)
@@ -479,6 +510,7 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
     invoke_prompt.model_metadata = model.model_metadata or behavior_name
     invoke_prompt.provider = model.provider
     invoke_prompt.output_tokens = output_tokens
+    invoke_prompt.larger_output_tokens = larger_output_tokens
     invoke_prompt.enforces_complete_generation = True
     return invoke_prompt
 
