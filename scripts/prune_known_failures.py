@@ -1,10 +1,11 @@
 # prune_known_failures.py
 """Remove known-failures entries for tests that now pass.
 
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.496
 Subtest failures counted in: 0.261.497
 Parameters with spaces read in: 0.261.498
+Backslashes in parameters kept in: 0.261.499
 
 Usage (from the repository root):
 
@@ -48,6 +49,12 @@ RESULT_LINE = re.compile(
 FAILURE_LINE = re.compile(r"^(?:(?:FAILED|ERROR) |SUBFAILED\()")
 
 
+def _normalize_test_id(test_id):
+    """Use forward slashes in the file path only; parameters keep their backslashes (``\\n``)."""
+    path, separator, rest = test_id.partition("::")
+    return path.replace("\\", "/") + separator + rest
+
+
 def failing_tests(file_name, file_timeout=FILE_TIMEOUT_SECONDS):
     """Return the set of failing test ids in ``file_name``, or ``None`` if unknown.
 
@@ -73,7 +80,7 @@ def failing_tests(file_name, file_timeout=FILE_TIMEOUT_SECONDS):
             if FAILURE_LINE.match(line.strip()):
                 return None  # a failure this script cannot name
             continue
-        test_id = match.group(1).replace("\\", "/")
+        test_id = _normalize_test_id(match.group(1))
         if "::" not in test_id:
             return None  # a collection error for the whole file
         failing.add(test_id)

@@ -1,7 +1,7 @@
 # test_content_screening_reviews.py
 """
 Functional tests for scoped content review, canonical edits and decision binding.
-Version: 0.261.106
+Version: 0.261.499
 Implemented in: 0.261.106
 
 Uses unittest and conditional in-memory stores; no Azure services are contacted.
@@ -945,6 +945,8 @@ class ApprovalProjectionTests(unittest.TestCase):
             "functions_settings": module("functions_settings", get_settings=lambda: {}),
             "functions_debug": module("functions_debug", debug_print=Mock()),
         }
+        # Each stub lies over its real module, so names the approvals module imports later exist.
+        stubs = importlib.import_module("test_support.app_stubs").overlay_real_modules(stubs)
         with patch.dict(sys.modules, stubs):
             spec = importlib.util.spec_from_file_location("screening_approval_projection_tests", APP_DIR / "functions_approvals.py")
             self.approvals = importlib.util.module_from_spec(spec)
@@ -1132,7 +1134,9 @@ class NotificationCompatibilityTests(unittest.TestCase):
         self.notification_records = {}
         self.container.create_item.side_effect = self.store_notification
         self.container.read_item.side_effect = self.read_notification
-        self.stack.enter_context(patch.dict(sys.modules, {
+        # Each stub lies over its real module, so names the loaded modules import later exist.
+        overlay = importlib.import_module("test_support.app_stubs").overlay_real_modules
+        self.stack.enter_context(patch.dict(sys.modules, overlay({
             "config": module(
                 "config", cosmos_approvals_container=Mock(), cosmos_groups_container=Mock(),
                 cosmos_notifications_container=self.container,
@@ -1144,7 +1148,7 @@ class NotificationCompatibilityTests(unittest.TestCase):
             "functions_public_workspaces": module(
                 "functions_public_workspaces", find_public_workspace_by_id=Mock(), get_user_public_workspaces=Mock(),
             ),
-        }))
+        })))
         self.notifications = self.load("functions_notifications", APP_DIR / "functions_notifications.py")
         self.approvals = self.load("functions_approvals", APP_DIR / "functions_approvals.py")
 

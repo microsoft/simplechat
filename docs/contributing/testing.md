@@ -104,6 +104,9 @@ Run it locally before changing the UI (see *Running the suites*).
 a test file when:
 
 * the test file itself changed, or its entry in `known_failures.txt` changed;
+* it imports a changed test file, directly or through other test files (shared
+  fixtures such as `test_group_document_management.management` live in test
+  files);
 * it uses a changed module in `functional_tests/test_support/`, directly or
   through another support module;
 * it refers to an affected application module, by importing it, quoting its name
@@ -187,8 +190,8 @@ who did it, in the change that finishes it.
   or too little, adjust the rules in `scripts/select_tests.py` and
   [FUNCTIONAL_TEST_SELECTION.md](../explanation/features/FUNCTIONAL_TEST_SELECTION.md).
 - [ ] **Empty `functional_tests/known_failures.txt`.** 2,451 entries in
-  0.261.494; 531 removed in 0.261.496, 414 in 0.261.497 and 250 in 0.261.498,
-  leaving 1,256. Most
+  0.261.494; 531 removed in 0.261.496, 414 in 0.261.497, 250 in 0.261.498 and 161 in
+  0.261.499, leaving 1,095. Most
   of the rest are assertions that fell behind the application and tests whose
   harness lacks a fake Cosmos method; see the reason on each line.
 

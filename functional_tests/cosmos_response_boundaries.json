@@ -22007,7 +22007,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "37212bf8706250fcde832415276a76704c550ac6c29bc37a9db0dae5d2e56730"
+        "module_sha256": "6e048d38cb09e4007c9144628d79a3935747028cf97179c59e7edf323da8eb6e"
       },
       "classification": "sdk-compatible",
       "contract": "TurnLedger._open: the turn ledger's point document is read, or created when it is missing, as an SDK mapping. Its ownership fields and its entries list are read by Mapping access and copied to plain lists; a creation conflict is answered by reading the record again. A record that is not this turn's own is not adopted. Storage errors are logged and leave a ledger in memory; they never reach the turn. Reviewed 0.261.501.",
@@ -22035,7 +22035,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "37212bf8706250fcde832415276a76704c550ac6c29bc37a9db0dae5d2e56730"
+        "module_sha256": "6e048d38cb09e4007c9144628d79a3935747028cf97179c59e7edf323da8eb6e"
       },
       "classification": "sdk-compatible",
       "contract": "TurnLedger._save: the whole record is replaced under its ETag (IfNotModified). The response mapping is kept for its ETag and its non-system fields only. A 412 reads the newer record, keeps its entries first and writes once more. Any other storage error is logged and the entries stay in memory. Reviewed 0.261.501.",
@@ -22058,7 +22058,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "37212bf8706250fcde832415276a76704c550ac6c29bc37a9db0dae5d2e56730"
+        "module_sha256": "6e048d38cb09e4007c9144628d79a3935747028cf97179c59e7edf323da8eb6e"
       },
       "classification": "sdk-compatible",
       "contract": "delete_turn_ledgers: point deletes of the turn ledger records among rows the caller already read, each checked by record type, person and conversation by Mapping access. No response is read. A missing record is skipped; any other storage error is logged and the record is left. Reviewed 0.261.501.",
@@ -22079,7 +22079,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "37212bf8706250fcde832415276a76704c550ac6c29bc37a9db0dae5d2e56730"
+        "module_sha256": "6e048d38cb09e4007c9144628d79a3935747028cf97179c59e7edf323da8eb6e"
       },
       "classification": "sdk-compatible",
       "contract": "read_turn_ledger: one point read, projected to a plain dictionary of closed fields for the turn's owner. A record that is not that person's turn, and a missing record, return None. Reviewed 0.261.501.",

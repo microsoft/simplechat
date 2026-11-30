@@ -24,6 +24,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v0.261.502 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.501 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.500 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v0.261.499 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.498 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.497 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.496 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,306 +32,306 @@ This page includes the latest release notes inline. Older release sections are s
 | v0.261.494 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.493 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.492 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v0.261.491 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v0.261.488 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.487 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.486 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.485 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.484 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.483 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.481 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.479 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.476 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.475 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.474 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.473 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.472 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.471 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.470 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.465 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.464 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.454 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.452 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.451 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.448 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.442 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.441 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.438 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.436 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.433 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.429 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.428 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.424 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.422 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.421 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.420 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.419 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.410 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.408 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.392 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.390 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.385 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.381 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.379 | [Release notes 0.261.488 – 0.261.379]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
-| v0.261.378 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.333 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.315 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.309 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.308 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.306 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.305 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.304 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.303 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.302 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.301 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.300 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.299 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.298 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.297 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.296 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.295 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.293 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.292 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.291 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.290 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.289 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.288 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.287 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.286 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.285 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.284 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.283 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.282 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.280 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.279 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.278 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.277 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.276 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.275 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.274 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.271 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.270 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.269 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.268 | [Release notes 0.261.378 – 0.261.268]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
-| v0.261.267 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.265 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.264 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.263 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.262 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.261 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.260 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.259 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.258 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.257 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.256 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.253 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.252 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.251 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.250 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.248 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.247 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.246 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.245 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.244 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.243 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.242 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.241 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.240 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.239 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.238 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.237 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.236 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.235 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.234 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.233 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.232 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.231 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.230 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.229 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.228 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.227 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.226 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.225 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.224 | [Release notes 0.261.267 – 0.261.224]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
-| v0.261.223 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.222 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.221 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.220 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.219 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.218 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.217 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.216 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.215 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.214 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.213 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.212 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.210 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.209 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.208 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.207 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.205 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.204 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.203 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.202 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.201 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.200 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.199 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.195 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.194 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.193 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.192 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.191 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.190 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.189 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.188 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.187 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.186 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.185 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.184 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.183 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.182 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.181 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.180 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.179 | [Release notes 0.261.223 – 0.261.179]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
-| v0.261.178 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.177 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.176 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.175 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.174 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.173 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.172 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.171 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.170 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.169 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.168 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.167 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.166 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.165 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.164 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.163 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.162 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.161 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.160 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.159 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.158 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.157 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.156 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.155 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.154 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.153 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.152 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.151 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.150 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.149 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.148 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.147 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.146 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.145 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.144 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.143 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.142 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.141 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.140 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.139 | [Release notes 0.261.178 – 0.261.139]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
-| v0.261.138 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.137 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.136 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.135 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.134 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.133 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.132 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.131 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.129 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.128 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.127 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.123 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.104 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.102 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.100 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.099 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.098 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.096 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.095 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.093 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.092 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.091 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.090 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.089 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.088 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.087 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.086 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.085 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.084 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.083 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.082 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.081 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.074 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.071 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.070 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.065 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.064 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.063 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.062 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.061 | [Release notes 0.261.138 – 0.261.061]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
-| v0.261.060 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.059 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.058 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.057 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.056 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.055 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.054 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.053 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.052 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.051 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.050 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.049 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.048 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.047 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.046 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.045 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.044 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.043 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.042 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.041 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.040 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.039 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.038 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.037 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.036 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.035 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.034 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.033 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.032 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.031 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.030 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.029 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.028 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.027 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.026 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.025 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.024 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.023 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.022 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.021 | [Release notes 0.261.060 – 0.261.021]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
-| v0.261.020 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.019 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.018 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.017 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.016 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.015 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.014 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.013 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.012 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.011 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.010 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.009 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.008 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.007 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.006 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.005 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.004 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.003 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
-| v0.261.002 | [Release notes 0.261.020 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.491 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.488 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.487 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.486 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.485 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.484 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.483 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.481 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.479 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.476 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.475 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.474 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.473 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.472 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.471 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.470 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.465 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.464 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.454 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.452 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.451 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.448 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.442 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.441 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.438 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.436 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.433 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.429 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.428 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.424 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.422 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.421 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.420 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.419 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.410 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.408 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.392 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.390 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.385 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.381 | [Release notes 0.261.491 – 0.261.381]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
+| v0.261.379 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.378 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.333 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.315 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.309 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.308 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.306 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.305 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.304 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.303 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.302 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.301 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.300 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.299 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.298 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.297 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.296 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.295 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.293 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.292 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.291 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.290 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.289 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.288 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.287 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.286 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.285 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.284 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.283 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.282 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.280 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.279 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.278 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.277 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.276 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.275 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.274 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.271 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.270 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.269 | [Release notes 0.261.379 – 0.261.269]({{ '/explanation/release-notes/v0.261-part-2/' | relative_url }}) |
+| v0.261.268 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.267 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.265 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.264 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.263 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.262 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.261 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.260 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.259 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.258 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.257 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.256 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.253 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.252 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.251 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.250 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.248 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.247 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.246 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.245 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.244 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.243 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.242 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.241 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.240 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.239 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.238 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.237 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.236 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.235 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.234 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.233 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.232 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.231 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.230 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.229 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.228 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.227 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.226 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.225 | [Release notes 0.261.268 – 0.261.225]({{ '/explanation/release-notes/v0.261-part-3/' | relative_url }}) |
+| v0.261.224 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.223 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.222 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.221 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.220 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.219 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.218 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.217 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.216 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.215 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.214 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.213 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.212 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.210 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.209 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.208 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.207 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.205 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.204 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.203 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.202 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.201 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.200 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.199 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.195 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.194 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.193 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.192 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.191 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.190 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.189 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.188 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.187 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.186 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.185 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.184 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.183 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.182 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.181 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.180 | [Release notes 0.261.224 – 0.261.180]({{ '/explanation/release-notes/v0.261-part-4/' | relative_url }}) |
+| v0.261.179 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.178 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.177 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.176 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.175 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.174 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.173 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.172 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.171 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.170 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.169 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.168 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.167 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.166 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.165 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.164 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.163 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.162 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.161 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.160 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.159 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.158 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.157 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.156 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.155 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.154 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.153 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.152 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.151 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.150 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.149 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.148 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.147 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.146 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.145 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.144 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.143 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.142 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.141 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.140 | [Release notes 0.261.179 – 0.261.140]({{ '/explanation/release-notes/v0.261-part-5/' | relative_url }}) |
+| v0.261.139 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.138 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.137 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.136 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.135 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.134 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.133 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.132 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.131 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.129 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.128 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.127 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.123 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.104 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.102 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.100 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.099 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.098 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.096 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.095 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.093 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.092 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.091 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.090 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.089 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.088 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.087 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.086 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.085 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.084 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.083 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.082 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.081 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.074 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.071 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.070 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.065 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.064 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.063 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.062 | [Release notes 0.261.139 – 0.261.062]({{ '/explanation/release-notes/v0.261-part-6/' | relative_url }}) |
+| v0.261.061 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.060 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.059 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.058 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.057 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.056 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.055 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.054 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.053 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.052 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.051 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.050 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.049 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.048 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.047 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.046 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.045 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.044 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.043 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.042 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.041 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.040 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.039 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.038 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.037 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.036 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.035 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.034 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.033 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.032 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.031 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.030 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.029 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.028 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.027 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.026 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.025 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.024 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.023 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.022 | [Release notes 0.261.061 – 0.261.022]({{ '/explanation/release-notes/v0.261-part-7/' | relative_url }}) |
+| v0.261.021 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.020 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.019 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.018 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.017 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.016 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.015 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.014 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.013 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.012 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.011 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.010 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.009 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.008 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.007 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.006 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.005 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.004 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.003 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
+| v0.261.002 | [Release notes 0.261.021 – 0.261.002]({{ '/explanation/release-notes/v0.261-part-8/' | relative_url }}) |
 | v0.261.001 | [Release notes 0.261.001]({{ '/explanation/release-notes/v0.261-part-9/' | relative_url }}) |
 | v0.260.025 | [Release notes 0.260 series]({{ '/explanation/release-notes/v0.260/' | relative_url }}) |
 | v0.260.024 | [Release notes 0.260 series]({{ '/explanation/release-notes/v0.260/' | relative_url }}) |
@@ -442,6 +443,29 @@ This page includes the latest release notes inline. Older release sections are s
 *   **The Message Box Says Why a Message Was Not Sent**
     *   When a message could not be sent because a response was still in progress, an upload was not ready, a workflow result was still opening, or you cannot post in the conversation, pressing Enter did nothing and the text stayed in the box. A short message now says which it is and what to do.
     *   (Ref: `Composer.tsx`, `test_orchestration_correction_rule.py`)
+
+### **(v0.261.499)**
+
+#### Bug Fixes
+
+*   **Development Pull Requests Run the Tests That Share a Changed Fixture**
+    *   Many test files import fixtures from other test files (`from test_group_document_management import management`). `scripts/select_tests.py` selected a changed test file but not the files that import it, so a fixture change could break them on a Development pull request without any check failing until Staging. It now also selects every test file that imports a changed test file, at any depth.
+    *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, [Functional Test Selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/FUNCTIONAL_TEST_SELECTION.md))
+
+*   **Pruning Keeps Entries for Tests With Backslashes in Their Parameters**
+    *   `scripts/prune_known_failures.py` turned every backslash in a reported test id into a slash, to tidy Windows paths. A parameter with an escaped newline (`[Alpha.
+
+Beta.-chat]`) no longer matched its entry, so a failing test counted as passing and lost its entry. Only the file path is tidied now.
+    *   (Ref: `prune_known_failures.py`, `test_functional_suite_ci_runner.py`)
+
+*   **161 More Listed Tests Pass Again**
+    *   Planner tests that send the same broken plan for every correction now send one reply per planner call, counted from `PLAN_REPAIR_ATTEMPTS`, which became 2 in 0.261.422. One proposal case now checks that the server selects the one answer step left after the proposal is dropped (`derive_plan_defaults`).
+    *   Test stubs for `functions_group`, `functions_notifications`, `functions_authentication`, `config` and others now lie over the real modules (`overlay_real_modules`), so names the application imports later exist.
+    *   The group document harness seeds `EXCEL_INVENTORY_FIELD` and `clear_excel_inventory_cache`, which document deletion now reads. This cleared the group publication and management cases.
+    *   The prompt persistence harness seeds the route locals the chat, stream and shared routes now read, and finds the stream route's write inside its attempt-store branch.
+    *   Smaller fixes: a plugin log fake answers `to_safe_dict`, a Key Vault stub accepts `existing_plugin`, and a cache test seeds the names `utils_cache` binds at import.
+    *   161 entries are off `functional_tests/known_failures.txt`. It now has 1,095 entries.
+    *   (Ref: `test_orchestration_workflow_*_capability.py`, `test_orchestration_workflow_handoff_planner.py`, `test_v2_prompt_attachment_persistence.py`, `test_group_document_management.py`, `test_content_screening_reviews.py`, `known_failures.txt`)
 
 ### **(v0.261.498)**
 
@@ -590,27 +614,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   There is no limit on the number of files in a selection. Each file must still be within the maximum file size, and the page has to stay open until the queue finishes. Files are accepted faster than they are processed, so a very large selection takes time to finish processing after the upload ends.
     *   Personal, group and public workspaces all use the queue. The server routes are unchanged.
     *   (Ref: `documentUploadQueue.ts`, `DocumentExplorer.tsx`, `ExplorerCommandBar.tsx`, `test_v2_document_upload_queue_logic.mjs`, `V2_WORKSPACE_UPLOAD_QUEUE.md`)
-
-### **(v0.261.491)**
-
-#### Bug Fixes
-
-*   **Activity Logs Auto-Refresh Is Back in the Control Center**
-    *   The Activity Logs tab's auto-refresh toggle and interval, added earlier, had been lost in a later change to the Control Center. They are restored. Auto-refresh pauses while the tab is hidden or another tab is open, waits for a running request to finish instead of starting a second one, and ignores an emptied interval box while you type.
-    *   A newer request (a filter change, a page change or a manual reload) now replaces one still running, so an older response can no longer overwrite newer results.
-    *   (Ref: `control-center.js`, `control_center.html`, `test_control_center_activity_logs_auto_refresh.py`, `CONTROL_CENTER_ACTIVITY_LOG_AUTO_REFRESH.md`)
-
-*   **Latest Features Settings No Longer Share an Element ID**
-    *   Admin Settings rendered two elements with the ID `support_latest_features_settings` (the support menu hint and the Latest Features pane), so turning the feature off only hid one of them. The hint now has its own ID and both are shown or hidden with Bootstrap's `d-none` class.
-    *   (Ref: `support-menu.html`, `user-facing-latest-features.html`, `admin_settings.js`, `test_admin_latest_features_visibility_toggle.py`, `ADMIN_LATEST_FEATURES_VISIBILITY_FIX.md`)
-
-#### New Features
-
-*   **Test Suites Run Offline, in Forks, and Across Version Bumps**
-    *   The functional tests no longer need the SimpleChat team's Azure resources. With no Cosmos DB account configured, `config.py` imports against an in-memory Cosmos client, and the few tests that need a real deployment skip themselves and say which setting is missing.
-    *   Each test file now runs with its own `sys.modules` stubs, so one file's stubs no longer break the files that run after it, and every file can be run on its own.
-    *   About 95 tests that compared an exact version string, and so failed on every version bump (including a fork's), now check for a minimum version instead.
-    *   `functional_tests/known_failures.txt` lists the tests that are still out of date, each with a reason. They run as expected failures, so a run passes while only listed tests fail and any new failure stands out. A listed test that starts passing fails the run until its line is removed, so the list can only shrink.
-    *   `scripts/run_tests.py` runs the functional, JavaScript and UI suites with the flags each needs, now including the 114 `.mjs` JavaScript tests it used to miss. `scripts/normalize_test_headers.py` checks and updates test file headers. `docs/contributing/testing.md` explains setup, the suites and the known-failures list.
-    *   40 tests for removed features (the old workflow and PII analysis pages, debugging scripts and tests that needed real data) were deleted after review.
-    *   (Ref: `functional_tests/conftest.py`, `test_support/known_failures.py`, `test_support/offline_cosmos.py`, `test_support/module_isolation.py`, `test_support/live_services.py`, `test_support/versioning.py`, `known_failures.txt`, `run_tests.py`, `normalize_test_headers.py`, `test_functional_known_failures_list.py`, `testing.md`, `TEST_SUITE_NORMALIZATION.md`)

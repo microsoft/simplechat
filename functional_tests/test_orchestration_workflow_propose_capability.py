@@ -2,7 +2,7 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 0.261.317
+Version: 0.261.500
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241
@@ -185,6 +185,21 @@ def _assert_logs_carry_codes_only(logs, planning):
 
 def _record():
     return SimpleNamespace(calls=[], logs=[])
+
+
+def _planner_calls():
+    """Planner calls when the same reply comes back: the first, then the one correction.
+
+    From 0.261.500 a finding is returned to the planner while it is new. A reply that earns the
+    finding it was already told ends the exchange, so an unchanged reply is asked for twice,
+    not once per allowed correction.
+    """
+    return 2
+
+
+def _every_attempt(reply):
+    """The same reply for as many planner calls as could be made, so no correction can repair it."""
+    return [reply] * (importlib.import_module("functions_orchestration_planner").PLAN_REPAIR_ATTEMPTS + 1)
 
 
 def _plan_request(monkeypatch, planning, replies, record, *, edit_context=None, message=MESSAGE):
@@ -632,8 +647,8 @@ def test_an_unrepaired_proposal_is_dropped_with_every_binding_to_it(modules, mon
                   inputs={"proposal": {"binding": input_binding("propose", "proposal")}})
     reply = _raw_plan([answer, _propose(_blueprint(planning, tasks=[_task(UNKNOWN_AGENT)]))])
     record = _record()
-    kind, plan = _plan_request(monkeypatch, planning, [reply, reply], record)
-    assert kind == "plan" and len(record.calls) == 2
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(reply), record)
+    assert kind == "plan" and len(record.calls) == _planner_calls()
     assert [step["step_id"] for step in plan["steps"]] == ["answer"]
     kept = plan["steps"][0]
     assert "propose" not in (kept.get("depends_on") or []) and "proposal" not in (kept.get("inputs") or {})
@@ -649,19 +664,31 @@ def test_an_unrepaired_proposal_is_dropped_with_every_binding_to_it(modules, mon
     _assert_logs_carry_codes_only(record.logs, planning)
 
 
-@pytest.mark.parametrize("shape", ["final_response", "proposal_only"])
+@pytest.mark.parametrize("shape", ["proposal_only"])
 def test_a_plan_left_with_nothing_to_answer_fails_with_fixed_text(monkeypatch, planner, planning, shape):
     bad = _propose(_blueprint(planning, tasks=[_task(UNKNOWN_AGENT)]))
-    if shape == "final_response":
-        reply = _raw_plan([ANSWER, bad], final=input_binding("propose", "proposal"))
-    else:
-        reply = _raw_plan([bad], final=None, deliverables=[DELIVERABLES[1]])
+    reply = _raw_plan([bad], final=None, deliverables=[DELIVERABLES[1]])
     record = _record()
     with pytest.raises(planner.PlannerError) as caught:
-        _plan_request(monkeypatch, planning, [reply, reply], record)
+        _plan_request(monkeypatch, planning, _every_attempt(reply), record)
     assert caught.value.reason == "invalid_plan_or_missing_requirement"
     assert caught.value.message == planner.WORKFLOW_FAILURE_MESSAGE
-    assert len(record.calls) == 2
+    assert len(record.calls) == _planner_calls()
+    _assert_logs_carry_codes_only(record.logs, planning)
+
+
+def test_an_answer_bound_to_a_dropped_proposal_moves_to_the_one_answer_left(monkeypatch, planning):
+    # Dropping the proposal removes the final response that named it. With exactly one compose
+    # answer left that no step reads, the server selects it (derive_plan_defaults), so the rest
+    # of the plan still runs and the workflow is reported as not delivered.
+    bad = _propose(_blueprint(planning, tasks=[_task(UNKNOWN_AGENT)]))
+    reply = _raw_plan([ANSWER, bad], final=input_binding("propose", "proposal"))
+    record = _record()
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(reply), record)
+    assert kind == "plan" and len(record.calls) == _planner_calls()
+    assert [step["step_id"] for step in plan["steps"]] == ["answer"]
+    assert (plan["final_response"]["step_id"], plan["final_response"]["output_name"]) == ("answer", "answer")
+    assert _workflow_deliverable(plan)["status"] == "unavailable"
     _assert_logs_carry_codes_only(record.logs, planning)
 
 
@@ -672,7 +699,7 @@ def test_a_plan_edit_with_a_broken_proposal_keeps_the_previous_plan(monkeypatch,
     )
     record = _record()
     with pytest.raises(planner.PlannerError) as caught:
-        _plan_request(monkeypatch, planning, [reply, reply], record,
+        _plan_request(monkeypatch, planning, _every_attempt(reply), record,
                       edit_context={"instruction": "Add a Monday review.", "current_plan": {}})
     assert caught.value.message == EDIT_FAILURE
     assert not any("Planning without a workflow proposal" in message for message, _extra in record.logs)
@@ -703,7 +730,7 @@ def test_a_proposal_step_the_drop_left_behind_is_still_refused(monkeypatch, plan
     reply = _raw_plan([ANSWER, _propose(_blueprint(planning, tasks=[_task(UNKNOWN_AGENT)]))])
     record = _record()
     with pytest.raises(planner.PlannerError) as caught:
-        _plan_request(monkeypatch, planning, [reply, reply], record)
+        _plan_request(monkeypatch, planning, _every_attempt(reply), record)
     assert caught.value.reason == "invalid_plan_or_missing_requirement"
     assert caught.value.message == planner.WORKFLOW_FAILURE_MESSAGE
     failed = [extra for message, extra in record.logs if "could not be planned" in message]

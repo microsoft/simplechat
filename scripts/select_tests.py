@@ -1,8 +1,9 @@
 # select_tests.py
 """Choose the Python functional test files a change can affect.
 
-Version: 0.261.496
+Version: 0.261.499
 Implemented in: 0.261.496
+Test files that import a changed test file selected in: 0.261.499
 
 Pull requests into Development run only these files; pull requests into Staging
 and main run every file (see docs/contributing/testing.md, "Test plan").
@@ -17,6 +18,8 @@ The output is either the word ``all`` or one test file name per line. A file is
 selected when it:
 
 - changed itself, or has an entry that changed in ``known_failures.txt``;
+- imports a changed test file (``from test_x import fixture``), or a test file
+  that imports one, at any depth: shared fixtures live in test files too;
 - names a changed module in ``functional_tests/test_support/``, or a support
   module that names one, at any depth;
 - names an affected application module. A changed module in
@@ -157,6 +160,18 @@ def imported_names(source):
         ):
             names.add(node.args[0].value)
     return names
+
+
+def test_importers(stems, tests):
+    """Test files that import one of the test modules ``stems``, directly or through each other."""
+    imports = {path.name: {name.split(".")[0] for name in imported_names(read(path))} for path in tests}
+    reached, frontier = set(stems), set(stems)
+    while frontier:
+        found = {Path(name).stem for name, names in imports.items()
+                 if Path(name).stem not in reached and names & frontier}
+        reached |= found
+        frontier = found
+    return {f"{stem}.py" for stem in reached - set(stems)}
 
 
 def app_importers(modules):
@@ -412,6 +427,7 @@ def select(changed, known_failure_files=(), old_source=None):
     selected |= set(known_failure_files) & test_names
 
     support_stems, support_files_changed, app_changed, file_names = set(), set(), set(), set()
+    changed_tests = set()
     modules = None
     for path in changed:
         if path == KNOWN_FAILURES:
@@ -419,6 +435,7 @@ def select(changed, known_failure_files=(), old_source=None):
         parts = path.split("/")
         if len(parts) == 2 and parts[0] == "functional_tests" and parts[1] in test_names:
             selected.add(parts[1])
+            changed_tests.add(Path(parts[1]).stem)
         elif path.startswith("functional_tests/test_support/"):
             if path.endswith(".py"):
                 support_stems.add(Path(path).stem)
@@ -430,6 +447,9 @@ def select(changed, known_failure_files=(), old_source=None):
             app_changed.add(app_module_name(REPO_ROOT / path))
         elif path.startswith("application/"):
             file_names.add(Path(path).name)
+
+    if changed_tests:
+        selected |= test_importers(changed_tests, tests)
 
     if support_stems or support_files_changed:
         # Support modules that use a changed one are changed too, at any depth.

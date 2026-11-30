@@ -64,6 +64,29 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **The Message Box Says Why a Message Was Not Sent**
     *   When a message could not be sent because a response was still in progress, an upload was not ready, a workflow result was still opening, or you cannot post in the conversation, pressing Enter did nothing and the text stayed in the box. A short message now says which it is and what to do.
     *   (Ref: `Composer.tsx`, `test_orchestration_correction_rule.py`)
+### **(v0.261.499)**
+
+#### Bug Fixes
+
+*   **Development Pull Requests Run the Tests That Share a Changed Fixture**
+    *   Many test files import fixtures from other test files (`from test_group_document_management import management`). `scripts/select_tests.py` selected a changed test file but not the files that import it, so a fixture change could break them on a Development pull request without any check failing until Staging. It now also selects every test file that imports a changed test file, at any depth.
+    *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, [Functional Test Selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/FUNCTIONAL_TEST_SELECTION.md))
+
+*   **Pruning Keeps Entries for Tests With Backslashes in Their Parameters**
+    *   `scripts/prune_known_failures.py` turned every backslash in a reported test id into a slash, to tidy Windows paths. A parameter with an escaped newline (`[Alpha.
+
+Beta.-chat]`) no longer matched its entry, so a failing test counted as passing and lost its entry. Only the file path is tidied now.
+    *   (Ref: `prune_known_failures.py`, `test_functional_suite_ci_runner.py`)
+
+*   **161 More Listed Tests Pass Again**
+    *   Planner tests that send the same broken plan for every correction now send one reply per planner call, counted from `PLAN_REPAIR_ATTEMPTS`, which became 2 in 0.261.422. One proposal case now checks that the server selects the one answer step left after the proposal is dropped (`derive_plan_defaults`).
+    *   Test stubs for `functions_group`, `functions_notifications`, `functions_authentication`, `config` and others now lie over the real modules (`overlay_real_modules`), so names the application imports later exist.
+    *   The group document harness seeds `EXCEL_INVENTORY_FIELD` and `clear_excel_inventory_cache`, which document deletion now reads. This cleared the group publication and management cases.
+    *   The prompt persistence harness seeds the route locals the chat, stream and shared routes now read, and finds the stream route's write inside its attempt-store branch.
+    *   Smaller fixes: a plugin log fake answers `to_safe_dict`, a Key Vault stub accepts `existing_plugin`, and a cache test seeds the names `utils_cache` binds at import.
+    *   161 entries are off `functional_tests/known_failures.txt`. It now has 1,095 entries.
+    *   (Ref: `test_orchestration_workflow_*_capability.py`, `test_orchestration_workflow_handoff_planner.py`, `test_v2_prompt_attachment_persistence.py`, `test_group_document_management.py`, `test_content_screening_reviews.py`, `known_failures.txt`)
+
 ### **(v0.261.498)**
 
 #### Bug Fixes

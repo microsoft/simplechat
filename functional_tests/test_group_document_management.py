@@ -1,7 +1,7 @@
 # test_group_document_management.py
 """
 Functional tests for immutable-target group document management.
-Version: 0.261.354
+Version: 0.261.499
 Implemented in: 0.261.129
 A tag vocabulary conflict answers one coded sentence, from the pre-check or a lost patch: 0.261.167
 New tags are defined before any document carries them, so a conflict writes no document: 0.261.168
@@ -264,7 +264,11 @@ def management(environment):
 
     namespace = env.document_helpers
     status_helpers = importlib.import_module("functions_document_status")
+    excel_inventory = importlib.import_module("functions_excel_inventory")
     namespace.update({
+        # Deleting a document with an Excel inventory clears it first, like a screened one.
+        "EXCEL_INVENTORY_FIELD": excel_inventory.EXCEL_INVENTORY_FIELD,
+        "clear_excel_inventory_cache": excel_inventory.clear_excel_inventory_cache,
         "is_document_processing_complete": status_helpers.is_document_processing_complete,
         "is_document_processing_failure": status_helpers.is_document_processing_failure,
         "os": os, "json": json, "datetime": datetime, "timezone": timezone,

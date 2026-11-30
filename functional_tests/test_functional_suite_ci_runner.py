@@ -2,7 +2,7 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 
@@ -121,9 +121,24 @@ def test_selector_follows_test_support_modules_at_any_depth():
     assert "test_group_agent_apis.py" in chosen
     assert "test_public_file_source_apis.py" in chosen
     assert "test_functional_suite_ci_runner.py" in chosen
-    assert select.select(["functional_tests/test_group_agent_apis.py"]) == sorted(
-        {"test_group_agent_apis.py", *select.ALWAYS_RUN}
-    )
+    # Two test files import fixtures from test_group_agent_apis, so its change selects them too.
+    assert select.select(["functional_tests/test_group_agent_apis.py"]) == sorted({
+        "test_group_agent_apis.py", "test_group_agent_assertion_execution.py",
+        "test_group_agent_runtime_compat.py", *select.ALWAYS_RUN,
+    })
+
+
+def test_selector_follows_test_files_that_import_a_changed_test_file():
+    """Shared fixtures live in test files: a change selects every file that imports it, at any depth."""
+    select = _load("select_tests")
+    chosen = select.select(["functional_tests/test_group_document_management.py"])
+    assert "test_group_document_publication.py" in chosen
+    assert "test_group_document_fixture_parity.py" in chosen
+    # test_orchestration_workflow_run_capability imports test_orchestration_workflow_propose_capability,
+    # and test_orchestration_workflow_run_wait_planner imports run_capability: two levels down.
+    chosen = select.select(["functional_tests/test_orchestration_workflow_propose_capability.py"])
+    assert "test_orchestration_workflow_run_capability.py" in chosen
+    assert "test_orchestration_workflow_run_wait_planner.py" in chosen
 
 
 def test_selector_follows_only_the_names_that_changed():
@@ -195,8 +210,11 @@ def test_prune_removes_only_entries_for_tests_that_pass():
          "test_a.py::test_p[0-- At most 10 minutes - for it.]"),
         ("SUBFAILED(n=1) functional_tests/test_a.py::test_p[Weekly digest] - IndexError: pop",
          "test_a.py::test_p[Weekly digest]"),
+        # Only the path's backslashes become slashes; a parameter keeps its own (an escaped newline).
+        ("FAILED functional_tests" + chr(92) + "test_a.py::test_p[Alpha." + chr(92) + "nBeta.-chat] - Error: x",
+         "test_a.py::test_p[Alpha." + chr(92) + "nBeta.-chat]"),
     ):
-        assert prune.RESULT_LINE.match(line).group(1).replace(chr(92), "/") == test_id
+        assert prune._normalize_test_id(prune.RESULT_LINE.match(line).group(1)) == test_id
     for line in ("FAILED functional_tests/test_a.py::test_p[x", "ERROR functional_tests/test_a.py::t[ ]x"):
         assert prune.RESULT_LINE.match(line) is None and prune.FAILURE_LINE.match(line)
     assert prune.listed_python_files(text) == ["test_a.py", "test_b.py", "test_c.py", "test_whole.py"]
