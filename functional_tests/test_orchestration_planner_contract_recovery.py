@@ -1,7 +1,7 @@
 # test_orchestration_planner_contract_recovery.py
 """
 Functional regressions for effective planner contracts and document action binding.
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.419; 0.261.422
 Source-schema preflight and native semantic correction added in: 0.261.439
 Column preflight and content-free schema locations added in: 0.261.443
@@ -467,7 +467,7 @@ def _three_differently_invalid_proposals():
 
 
 def test_a_third_different_refusal_is_corrected_too(planning, caplog):
-    """0.261.498: a planner told something new each time is still correcting, so it is asked again."""
+    """0.261.499: a planner told something new each time is still correcting, so it is asked again."""
     first, second, third = _three_differently_invalid_proposals()
     with caplog.at_level(logging.INFO, logger=planning.logger.name):
         kind, plan = run_plan(planning, [first, second, third, proposal([LEFT])])

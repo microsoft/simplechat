@@ -2,8 +2,8 @@
 # test_orchestration_source_names.py
 """
 Functional test for sources by name: the label mapping at the model boundary.
-Version: 0.261.500
-Implemented in: 0.261.500
+Version: 0.261.501
+Implemented in: 0.261.501
 
 This test ensures that every document ID a model is sent is replaced by a short label, that a
 label a model writes in the place of an ID is replaced by that ID, that a label inside text

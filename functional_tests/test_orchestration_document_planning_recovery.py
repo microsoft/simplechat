@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regressions for picked-document planning and debug diagnostics.
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.413
 Server-owned Auto handoff integration: 0.261.415
 Shared draft-contract recovery integration: 0.261.419
@@ -401,7 +401,7 @@ def test_every_failure_path_shares_one_correction_ledger(planning, caplog, first
     ("selection", "selected_requirements"), ("options", "plan_normalization"),
 ])
 def test_a_refusal_the_planner_was_already_given_ends_planning(planning, caplog, name, stage):
-    """0.261.498: the planner is asked again only while it is told something new.
+    """0.261.499: the planner is asked again only while it is told something new.
 
     It used to be asked a fixed three times. A planner that returned the same refused plan
     was asked a third time for nothing, and one that was still correcting was stopped.
@@ -416,7 +416,7 @@ def test_a_refusal_the_planner_was_already_given_ends_planning(planning, caplog,
 
 
 def test_a_planner_given_a_new_refusal_each_time_is_asked_past_three_calls(planning, caplog):
-    """0.261.498: three different refusals used to end planning; the fourth reply is now read."""
+    """0.261.499: three different refusals used to end planning; the fourth reply is now read."""
     bad = _refused_proposals()
     with caplog.at_level(logging.INFO, logger=planning.logger.name):
         kind, plan = run_plan(planning, [bad["options"], bad["selection"], bad["empty"], proposal([LEFT])])
@@ -666,7 +666,7 @@ def test_positive_operation_requirements_are_not_dropped(planning, caplog, retai
 def test_unrenderable_question_cannot_reset_the_shared_correction_budget(planning, first, calls):
     """A question the server cannot render is refused, then refused as not a plan, then ends planning.
 
-    From 0.261.498 the planner is asked again while what it is told is new. The same question
+    From 0.261.499 the planner is asked again while what it is told is new. The same question
     a third time is told nothing new, so planning ends however the first reply was refused.
     """
     question = {
@@ -709,7 +709,7 @@ def _cut_reply(spent):
 
 
 def test_a_planner_reply_cut_at_its_budget_is_asked_again_with_a_larger_one(planning, monkeypatch, caplog):
-    """0.261.498: a cut planner reply ended planning on its first call.
+    """0.261.499: a cut planner reply ended planning on its first call.
 
     The reply was cut at the budget the server gave it, so the server corrects it. The next
     call is given twice what the cut reply had spent, within the model's declared limit.

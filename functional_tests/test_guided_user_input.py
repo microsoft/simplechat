@@ -1,7 +1,7 @@
 # test_guided_user_input.py
 """Functional tests for open questions and real local-agent pause/resume.
 
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.411
 A refused question logs its code, its rule and where it was raised: 0.261.495
 A question offered, opened, refused or answered logs how its run stood: 0.261.495

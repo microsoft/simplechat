@@ -1,7 +1,7 @@
 # test_orchestration_source_kind_planning.py
 """Plan mixed document types from authorized metadata, not user-facing labels.
 
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.140
 Selected-tabular purpose admission added in: 0.261.444
 
@@ -290,7 +290,7 @@ def test_source_kind_repair_stays_bounded_and_never_drops_selected_sources(sourc
             settings=harness.settings, seeds=seeds, authorized_document_ids=[LEFT, RIGHT],
             request_context=harness.services().capability_request_bindings(),
         )
-    # 0.261.498: bounded by progress. The same refused plan a second time ends planning.
+    # 0.261.499: bounded by progress. The same refused plan a second time ends planning.
     assert len(harness.model_calls) == 2
     assert failure.value.message == harness.planner.SOURCE_KIND_FAILURE_MESSAGE
     assert harness.blobs.file_uploads == 0 and harness.assistant_messages() == []

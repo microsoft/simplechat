@@ -1,7 +1,7 @@
 # test_orchestration_failure_telemetry.py
 """Specific orchestration failure rules reach telemetry without private plan text.
 
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.140
 Step, capability, format, and authority-reason codes covered in: 0.261.141
 Partial-input producer capability and step hash fields covered in: 0.261.191
@@ -101,7 +101,7 @@ def test_repair_and_terminal_failure_retain_safe_specific_rule(
             "[ORCHESTRATION_PLANNER] The request could not be planned.",
         }
     ]
-    # 0.261.498: the same refusal a second time is the last. The planner is asked again only
+    # 0.261.499: the same refusal a second time is the last. The planner is asked again only
     # while it is told something new, so the third reply is never requested.
     assert len(records) == len(harness.model_calls) == 2
     assert [record.sc_attempt for record in records] == [1, 2]

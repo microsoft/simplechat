@@ -2,7 +2,7 @@
 """
 Functional contracts for balanced orchestration research selection and its opt-in evaluator.
 
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Harness-boundary evaluation fixtures aligned in: 0.261.445
@@ -410,7 +410,7 @@ class ResearchSelectionContracts(OfflineTestCase):
             self.plan("broad-discovery-checking", [raw] * 3)
         diagnostic = self.last_client.calls[0]["messages"][1]["content"]
         self.assertIn("deep_research", diagnostic)
-        # 0.261.498: the planner is asked again only while it is told something new, so the
+        # 0.261.499: the planner is asked again only while it is told something new, so the
         # same refused reply a second time is the last. The four counts below read the same.
         self.assertEqual(len(self.last_client.calls), 2)
 

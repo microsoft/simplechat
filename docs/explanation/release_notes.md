@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.501)**
+### **(v0.261.502)**
 
 #### User Interface Enhancements
 
@@ -14,7 +14,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   It is off by default. Turn it on in Admin Settings, Chat Orchestration, "Show attempts as one turn". It needs "Recover from step failures".
     *   (Ref: `route_backend_orchestration.py`, `functions_orchestration_attempts.py`, `functions_orchestration_progress.py`, `orchestration.ts`, `orchestrationController.ts`, `test_orchestration_one_turn.py`, `test_v2_orchestration_one_turn.mjs`, [Orchestration One Turn Across Attempts](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_ONE_TURN.md))
 
-### **(v0.261.500)**
+### **(v0.261.501)**
 
 #### New Features
 
@@ -26,7 +26,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   It is off by default. Turn it on in Admin Settings, Chat Orchestration, "Refer to sources by short names". With it off nothing changes.
     *   (Ref: `functions_orchestration_source_names.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_plan_editing.py`, `functions_orchestration_native_results.py`, `functions_orchestration_execution.py`, `test_orchestration_source_names.py`, `test_orchestration_sources_by_name.py`, [Orchestration Sources by Name](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_SOURCES_BY_NAME.md))
 
-### **(v0.261.499)**
+### **(v0.261.500)**
 
 #### New Features
 
@@ -38,7 +38,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   This version records. It does not change when a correction stops. The planner, request resolution and the calculation step now apply the one correction rule through the same code.
     *   (Ref: `functions_orchestration_turn_ledger.py`, `functions_orchestration_planner.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_execution.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_turn_ledger.py`, `test_orchestration_turn_ledger_recording.py`, [Orchestration Turn Ledger](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_TURN_LEDGER.md))
 
-### **(v0.261.498)**
+### **(v0.261.499)**
 
 #### Bug Fixes
 
