@@ -2,7 +2,7 @@
 """
 Functional contracts for balanced orchestration research selection and its opt-in evaluator.
 
-Version: 0.261.445
+Version: 0.261.500
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Harness-boundary evaluation fixtures aligned in: 0.261.445
@@ -227,11 +227,15 @@ class ResearchSelectionContracts(OfflineTestCase):
     def test_source_capture_is_the_actual_prompt_and_full_projection(self):
         snapshot = capture_baseline()
         tree = ast.parse((APP_ROOT / "functions_orchestration_planner.py").read_text(encoding="utf-8"))
-        prompt_node = next(
+        # The full prompt is every section of the source, joined in order.
+        sections_node = next(
             node for node in tree.body if isinstance(node, ast.Assign)
-            and any(isinstance(target, ast.Name) and target.id == "PLANNER_SYSTEM_PROMPT" for target in node.targets)
+            and any(isinstance(target, ast.Name) and target.id == "PLANNER_PROMPT_SECTIONS" for target in node.targets)
         )
-        self.assertEqual(snapshot["planner_system_prompt"], ast.literal_eval(prompt_node.value))
+        self.assertEqual(
+            snapshot["planner_system_prompt"],
+            "".join(text for _scope, text in ast.literal_eval(sections_node.value)),
+        )
         self.assertEqual(
             snapshot["capabilities"],
             self.runtime.registry["build_planner_capability_projection"](
@@ -280,11 +284,14 @@ class ResearchSelectionContracts(OfflineTestCase):
                     "original-playlist", [model_plan("web_search")], replan_hint=hint, revision=2,
                 )
                 messages = client.calls[0]["messages"]
+                payload = json.JSONDecoder().raw_decode(messages[1]["content"])[0]
+                # The prompt carries the general sections and those of the offered capabilities.
                 self.assertTrue(messages[0]["content"].startswith(
-                    self.runtime.planner["PLANNER_SYSTEM_PROMPT"],
+                    self.runtime.planner["planner_system_prompt"](
+                        [capability["id"] for capability in payload["capabilities"]],
+                    ),
                 ))
                 self.assertIn("Plan limits.", messages[0]["content"])
-                payload = json.JSONDecoder().raw_decode(messages[1]["content"])[0]
                 settings, request_context, _ = case_inputs(
                     self.runtime, self.suite, self.cases["original-playlist"],
                 )
@@ -403,12 +410,14 @@ class ResearchSelectionContracts(OfflineTestCase):
             self.plan("broad-discovery-checking", [raw] * 3)
         diagnostic = self.last_client.calls[0]["messages"][1]["content"]
         self.assertIn("deep_research", diagnostic)
-        self.assertEqual(len(self.last_client.calls), 3)
+        # 0.261.500: the planner is asked again only while it is told something new, so the
+        # same refused reply a second time is the last. The four counts below read the same.
+        self.assertEqual(len(self.last_client.calls), 2)
 
     def test_unparseable_completion_cannot_masquerade_as_a_direct_choice(self):
         with self.assertRaises(self.runtime.planner["PlannerError"]):
             self.plan("broad-discovery-checking", ["not a plan"] * 3)
-        self.assertEqual(len(self.last_client.calls), 3)
+        self.assertEqual(len(self.last_client.calls), 2)
 
     def test_missing_or_malformed_work_never_becomes_an_inserted_answer_only_plan(self):
         malformed = [
@@ -421,14 +430,14 @@ class ResearchSelectionContracts(OfflineTestCase):
         for proposal in malformed:
             with self.subTest(proposal=proposal), self.assertRaises(self.runtime.planner['PlannerError']):
                 self.plan('stable-direct', [proposal] * 3)
-            self.assertEqual(len(self.last_client.calls), 3)
+            self.assertEqual(len(self.last_client.calls), 2)
 
     def test_real_model_authored_work_without_reasoning_step_is_rejected(self):
         proposal = model_plan('web_search')
         proposal['steps'] = proposal['steps'][:-1]
         with self.assertRaises(self.runtime.planner['PlannerError']):
             self.plan('focused-current-lookup', [proposal] * 3)
-        self.assertEqual(len(self.last_client.calls), 3)
+        self.assertEqual(len(self.last_client.calls), 2)
 
     def test_unselected_web_is_neutral_and_actual_availability_is_authoritative(self):
         _, _, client = self.plan("neutral-web-selection", [model_plan("web_search")])

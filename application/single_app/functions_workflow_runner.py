@@ -7478,8 +7478,15 @@ def _resolve_model_workflow_client(workflow, settings, *, include_context=False)
     return (*result, None) if include_context else result
 
 
-def _check_workflow_completeness(result, envelope, *, workflow, task, settings, run_id, durable, unit_key, progress=None):
-    """Verify generated answers outside the effectful invocation retry boundary."""
+def _check_workflow_completeness(result, envelope, *, workflow, task, settings, run_id, durable, unit_key, progress=None,
+                                 identity_workflow=None):
+    """Verify generated answers outside the effectful invocation retry boundary.
+
+    ``workflow`` may be the task's prepared execution copy, whose rewritten task prompt changes the
+    definition revision. Result envelopes keep the identity of ``identity_workflow``, the workflow
+    the task was admitted under, so a structured run's producer check still matches.
+    """
+    identity_workflow = identity_workflow or workflow
     saved = durable.snapshot(f'{unit_key}:completeness') if durable is not None else None
     policy = saved['policy'] if saved else completeness_policy(settings, 'workflow')
     if not policy['enabled'] or (envelope.get('execution') or {}).get('status') != 'succeeded':
@@ -7600,7 +7607,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
                 'kind': output_kind, 'value': candidate_text if output_kind == 'text' else json.loads(candidate_text),
             }
             trial_envelope = build_workflow_task_result(
-                trial, workflow=workflow, run_id=run_id, task=task,
+                trial, workflow=identity_workflow, run_id=run_id, task=task,
                 attempt_count=envelope['identity']['attempt'],
             )
         except ValueError:
@@ -7624,7 +7631,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             'kind': output_kind, 'value': corrected if output_kind == 'text' else json.loads(corrected),
         }
     envelope = build_workflow_task_result(
-        result, workflow=workflow, run_id=run_id, task=task, attempt_count=envelope['identity']['attempt'],
+        result, workflow=identity_workflow, run_id=run_id, task=task, attempt_count=envelope['identity']['attempt'],
     )
     envelope['task_completeness'] = public_completeness_report(state)
     envelope['diagnostics']['task_completeness'] = state
@@ -12883,6 +12890,7 @@ def _execute_workflow_task_sequence(
                 ):
                     task_result, checked_envelope = _check_workflow_completeness(
                         task_result, envelope, workflow=attempt_workflow or workflow, task=task,
+                        identity_workflow=workflow,
                         settings=settings, run_id=run_id, durable=durable, unit_key=task_unit_key,
                         progress=lambda report: _save_workflow_task_run_item(
                             workflow, run_id, task, 'running', attempt_count=attempt_count,

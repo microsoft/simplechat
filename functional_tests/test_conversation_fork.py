@@ -1,7 +1,7 @@
 # test_conversation_fork.py
 """
 Functional test for personal conversation forking.
-Version: 0.261.029
+Version: 0.261.497
 Implemented in: 0.250.074
 
 This test ensures persisted personal conversation history is copied through an
@@ -180,6 +180,8 @@ def load_operations_module_for_test():
             },
         ),
     }
+    # Each stub sits over its real module, so names the operations module adds later still import.
+    dependency_stubs = importlib.import_module('test_support.app_stubs').overlay_real_modules(dependency_stubs)
     original_modules = {
         module_name: sys.modules.get(module_name)
         for module_name in dependency_stubs
@@ -849,6 +851,8 @@ def test_fork_route_preserves_conflict_response_when_logging_metadata():
         'ConversationForkConflictError': operations_module.ConversationForkConflictError,
         '_authorize_personal_conversation_read': lambda user_id, conversation_id: build_source_conversation(),
         'bump_conversation_cache_version': lambda *args, **kwargs: None,
+        # The registrar's routes serialize responses through the app's JSON provider.
+        'current_app': importlib.import_module('flask').current_app,
         'fork_personal_conversation_for_user': raise_conflict,
         'get_auth_security': lambda: [],
         'get_current_user_id': lambda: 'owner-user',
@@ -857,6 +861,8 @@ def test_fork_route_preserves_conflict_response_when_logging_metadata():
         'logging': logging,
         'login_required': identity_decorator,
         'request': request,
+        # The real filter that removes private chat-check fields from responses.
+        'strip_private_chat_checks': importlib.import_module('functions_chat_content_checks').strip_private_chat_checks,
         'swagger_route': swagger_route,
         'user_required': identity_decorator,
     })

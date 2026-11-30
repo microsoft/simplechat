@@ -65,6 +65,7 @@ from functions_orchestration_context import (
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
 from functions_orchestration_progress import ProgressLedger
+from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
     CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
@@ -112,6 +113,9 @@ from functions_orchestration_schema import (
 )
 from functions_orchestration_checkpoints import (
     CheckpointError, restore_context, step_input_fingerprint,
+)
+from functions_orchestration_usage import (
+    begin_step_observations, end_step_observations, step_context_fill,
 )
 from functions_orchestration_timing import (
     OrchestrationExecutionControl, OrchestrationExecutionStopped,
@@ -211,6 +215,32 @@ def _log_step_over_budget(context, step, reason, elapsed_seconds, step_timeout):
             'step_timeout_seconds': step_timeout,
         },
         level=logging.WARNING,
+    )
+
+
+def _log_render_step_failure(context, step, result, diagnostic, *, resumed):
+    """Why a file step did not produce its file: closed codes, never a message or a name.
+
+    A step that fails before its render attempt reports no attempt, so without this record its
+    outcome carried a failure code and nothing about the cause.
+    """
+    error = result.get('output_error') if type(result.get('output_error')) is dict else {}
+    outputs = result.get('outputs') if type(result.get('outputs')) is list else []
+    output = outputs[0] if outputs and type(outputs[0]) is dict else {}
+    failure = result.get('failure') if type(result.get('failure')) is dict else {}
+    diagnostic = diagnostic if type(diagnostic) is dict else {}
+    log_event(
+        f'{_LOG_PREFIX} A file step did not produce its file.',
+        level=logging.WARNING,
+        extra={
+            **_step_log_context(context, step), 'stage': 'render_file',
+            'status': result.get('status'), 'failure_code': failure.get('code'),
+            'output_code': error.get('code') or output.get('error_code'),
+            'output_retryable': error.get('retryable'), 'output_state': output.get('state'),
+            'output_format': step['arguments'].get('output_format'),
+            'render_attempted': diagnostic.get('attempted'), 'render_resumed': resumed,
+            'error_type': diagnostic.get('error_type'), 'execution_code': diagnostic.get('error_code'),
+        },
     )
 
 
@@ -535,6 +565,8 @@ class RunContext:
             if reference not in self.analysis_result_contexts:
                 self.analysis_result_contexts.append(deepcopy(reference))
         self.token_usage = {}
+        # Which model each request ran on, kept apart from the usage totals, which are counts.
+        self.model_observations = {}
         self.failures = []
         self.step_token_usage = {}
 
@@ -636,6 +668,37 @@ def _narrative_consumed_steps(steps, statuses, context, response_reference):
             if spec.binding.step_id in context.task_results
         )
     return accepted
+
+
+def _record_step_ended(context, step, record, result):
+    """Enter a step's outcome in the turn's ledger: codes and counts, never its result.
+
+    ``calls`` is every model request the step made, which includes the calls its own
+    correction loop recorded one by one. A reused step made none.
+    """
+    ledger = ledger_of(context)
+    failure = record.get('failure') if isinstance(record.get('failure'), dict) else {}
+    place = {
+        'run_id': getattr(context, 'run_id', None), 'step_id': step.get('step_id'),
+        'capability_id': step.get('capability_id'),
+    }
+    ledger.append(
+        'step', 'server', 'ended', outcome=record.get('status'), code=failure.get('code'),
+        rule=failure.get('calculation_cause'), reused=record.get('reused') is True,
+        calls=sum(
+            row.get('request_count', 0) for row in record.get('model_usage') or []
+            if isinstance(row, dict) and type(row.get('request_count')) is int
+        ),
+        **place,
+    )
+    completeness = result.get('task_completeness') if isinstance(result, dict) else None
+    if isinstance(completeness, dict):
+        # The answer's check: how it ended, how many checks ran and how many corrections.
+        ledger.append(
+            'answer', 'checker', 'ended', outcome=completeness.get('status'),
+            code=completeness.get('reason_code'), calls=completeness.get('checks'),
+            count=completeness.get('corrections'), **place,
+        )
 
 
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
@@ -1253,6 +1316,9 @@ def _render_dependency_step(
             )
         else:
             result = rendering.resume_render_file(step, context, saved_result, **arguments)
+    diagnostic = result.pop('render_diagnostic', None) if type(result) is dict else None
+    if type(result) is dict and result.get('status') == STEP_STATUS_FAILED:
+        _log_render_step_failure(context, step, result, diagnostic, resumed=saved_result is not None)
     result = _validate_render_step_result(step, result)
     if result['status'] == STEP_STATUS_WAITING:
         wait = result['wait']
@@ -1511,6 +1577,9 @@ def _execute_dependency_plan(
     records, statuses, hints = [], {}, []
     hint_limit = _replan_hint_limit(settings)
     context.accepted_partial_inputs = set()
+    # Where this context's ledger entries belong: this run and, below, the running step.
+    ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
+    context.ledger_place = ledger_place
     ledger = ProgressLedger(settings, context)
     context._completed_result_step_ids = set()
     context._failed_result_step_ids = set()
@@ -1525,7 +1594,9 @@ def _execute_dependency_plan(
 
     for index, step in enumerate(steps):
         step_id = step['step_id']
+        ledger_place.update(step_id=step_id, capability_id=step['capability_id'])
         context.step_token_usage = {}
+        context.step_model_usage = []
         started_at, completed_at, elapsed = None, None, 0
         reused = None
         result = None
@@ -1644,6 +1715,7 @@ def _execute_dependency_plan(
                 overrun = None
                 usage_before = deepcopy(context.token_usage)
                 prompt_usage_before = deepcopy(getattr(context, 'prompt_token_usage', {}) or {})
+                observations_before = begin_step_observations(getattr(context, 'model_observations', None))
 
                 def step_cancel():
                     nonlocal reason
@@ -1760,6 +1832,9 @@ def _execute_dependency_plan(
                         context.step_token_usage[key] = (
                             context.step_token_usage.get(key, 0) + value - prompt_usage_before.get(key, 0)
                         )
+                context.step_model_usage = end_step_observations(
+                    observations_before, getattr(context, 'model_observations', None),
+                )
                 elapsed = int((time.monotonic() - started) * 1000)
                 completed_at = None if result['status'] == STEP_STATUS_WAITING else _now_iso()
                 task = result.get('task_result')
@@ -1817,6 +1892,9 @@ def _execute_dependency_plan(
             and (result.get('task_result') is not None or bool(result.get('outputs')))
             and status in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL, STEP_STATUS_WAITING),
             'token_usage': {} if reused else deepcopy(context.step_token_usage),
+            'model_usage': [] if reused else deepcopy(getattr(context, 'step_model_usage', None) or []),
+            # The step's fullest single request against its model's limit, for the Plan tab.
+            'context_fill': None if reused else step_context_fill(getattr(context, 'step_model_usage', None)),
             'reused': bool(reused),
             'reused_from_run_id': (reused.get('provenance') or {}).get('run_id') if reused else None,
             'effects_uncertain': step['capability_id'] in _EFFECT_CAPABILITIES
@@ -1824,6 +1902,7 @@ def _execute_dependency_plan(
         })
         save(record)
         records.append(record)
+        _record_step_ended(context, step, record, result)
         _emit(emit, {'type': 'step', 'phase': status, **record, 'completed': index + 1, 'total': len(steps)})
 
     enabled = [step for step in steps if step['enabled']]

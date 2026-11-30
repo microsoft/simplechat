@@ -2,7 +2,7 @@
 """Bounded transformation specifications for tabular generated outputs."""
 
 from contextlib import nullcontext
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from decimal import (
     Context,
     Decimal,
@@ -65,6 +65,14 @@ TABULAR_TRANSFORMATION_INTERNAL_FIELD_NAMES = frozenset({
 TABULAR_TRANSFORMATION_COMPARISON_OPS = frozenset({"eq", "ne", "lt", "lte", "gt", "gte"})
 TABULAR_TRANSFORMATION_BOOLEAN_OPS = frozenset({"all", "any", "not"})
 TABULAR_TRANSFORMATION_ARITHMETIC_OPS = frozenset({"add", "subtract", "multiply", "divide"})
+# Operations of the precise grammar only. ``date_diff`` and ``date_add`` are the whole of date
+# arithmetic: a difference is a number and a shifted date is a date, so a date never has to
+# stand in for a number.
+TABULAR_TRANSFORMATION_DATE_OPS = frozenset({"date_diff", "date_add"})
+TABULAR_TRANSFORMATION_DATE_UNITS = frozenset({"days", "seconds"})
+TABULAR_TRANSFORMATION_PRECISE_OPS = frozenset({"round", *TABULAR_TRANSFORMATION_DATE_OPS})
+# What an aggregate measure reads its column as. ``sum`` reads numbers only.
+TABULAR_AGGREGATE_VALUE_TYPES = ("number", "date", "datetime")
 TABULAR_TRANSFORMATION_ALLOWED_OPS = frozenset({
     "case",
     "coalesce",
@@ -380,7 +388,7 @@ def _normalize_reference_name(expression, key_name):
 
 def _normalize_value_type(value_type):
     normalized_type = str(value_type or "").strip().lower()
-    if normalized_type not in {"", "string", "number", "integer", "date", "boolean"}:
+    if normalized_type not in {"", "string", "number", "integer", "date", "datetime", "boolean"}:
         raise TabularTransformationSpecError("Tabular transformation value type is unsupported")
     return normalized_type
 
@@ -412,8 +420,23 @@ def _normalize_expression(expression, depth=0, version=TABULAR_TRANSFORMATION_SP
 
     op_name = str(expression.get("op") or "").strip().lower()
     precise = version == TABULAR_TRANSFORMATION_PRECISE_SPEC_VERSION
-    if op_name not in TABULAR_TRANSFORMATION_ALLOWED_OPS and not (precise and op_name == "round"):
+    if op_name not in TABULAR_TRANSFORMATION_ALLOWED_OPS and not (
+        precise and op_name in TABULAR_TRANSFORMATION_PRECISE_OPS
+    ):
         raise TabularTransformationSpecError("Tabular transformation expression operation is unsupported")
+
+    if op_name in TABULAR_TRANSFORMATION_DATE_OPS:
+        operands = ("start", "end") if op_name == "date_diff" else ("value", "amount")
+        if set(expression) != {"op", "unit", *operands}:
+            raise TabularTransformationSpecError("Tabular transformation date expression has invalid properties")
+        unit = expression.get("unit")
+        if not isinstance(unit, str) or unit.strip().lower() not in TABULAR_TRANSFORMATION_DATE_UNITS:
+            raise TabularTransformationSpecError("Tabular transformation date unit is unsupported")
+        return {
+            "op": op_name,
+            **{name: normalize_child(expression.get(name)) for name in operands},
+            "unit": unit.strip().lower(),
+        }
 
     if op_name == "round":
         if set(expression) != {"op", "value", "scale", "mode"}:
@@ -579,6 +602,9 @@ def _collect_expression_references(expression, source_refs, field_refs):
     elif op_name in TABULAR_TRANSFORMATION_COMPARISON_OPS:
         _collect_expression_references(expression.get("left"), source_refs, field_refs)
         _collect_expression_references(expression.get("right"), source_refs, field_refs)
+    elif op_name in TABULAR_TRANSFORMATION_DATE_OPS:
+        for name in ("start", "end") if op_name == "date_diff" else ("value", "amount"):
+            _collect_expression_references(expression.get(name), source_refs, field_refs)
     elif op_name in TABULAR_TRANSFORMATION_ARITHMETIC_OPS:
         if "values" in expression:
             for value in expression.get("values") or []:
@@ -780,6 +806,94 @@ def _parse_date_value(value):
         raise TabularTransformationEvaluationError("Date value is not ISO formatted") from exc
 
 
+def _parse_moment_value(value):
+    """The instant a cell writes: an ISO 8601 date, read as its midnight, or a date and time.
+
+    A time zone offset is kept. An instant with an offset and one without cannot be ordered or
+    subtracted, and are never read as if they shared a zone.
+    """
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime.combine(value, time())
+    normalized_value = str(value or "").strip()
+    if not normalized_value:
+        raise TabularTransformationEvaluationError("Date value is empty")
+    try:
+        if len(normalized_value) == 10:
+            return datetime.combine(date.fromisoformat(normalized_value), time())
+        return datetime.fromisoformat(normalized_value)
+    except ValueError as exc:
+        raise TabularTransformationEvaluationError("Date value is not ISO formatted") from exc
+
+
+def _moment_text(value):
+    """ISO 8601 text for an instant, written as the table reader writes a date cell."""
+    if value.tzinfo is None and value.time() == time():
+        return value.date().isoformat()
+    return value.isoformat(timespec="seconds" if value.microsecond == 0 else "microseconds")
+
+
+def _date_operand(expression, name, context, reader, value_index):
+    value = _evaluate_expression(expression.get(name), context)
+    try:
+        return reader(value)
+    except TabularTransformationEvaluationError as exc:
+        raise _attach_evaluation_detail(
+            exc,
+            category="date_operand",
+            role="date_operand",
+            expected_type="date",
+            field_index=context.field_index,
+            expression_index=context.step_count,
+            value_index=value_index,
+            left_category=_native_value_category(value),
+            value_kind=tabular_value_kind(value),
+        ) from exc
+
+
+def _evaluate_date_expression(expression, context):
+    """A difference between two dates as a number, or a date moved by a whole amount.
+
+    ``days`` counts calendar days and leaves the time of day out, as a ``date`` comparison
+    does. ``seconds`` reads the whole instant. Both results are exact.
+    """
+    unit = expression["unit"]
+    try:
+        if expression["op"] == "date_diff":
+            reader = _parse_date_value if unit == "days" else _parse_moment_value
+            start = _date_operand(expression, "start", context, reader, 0)
+            elapsed = _date_operand(expression, "end", context, reader, 1) - start
+            if unit == "days":
+                return Decimal(elapsed.days)
+            whole = Decimal(elapsed.days * 86400 + elapsed.seconds)
+            return whole if not elapsed.microseconds else whole + Decimal(elapsed.microseconds).scaleb(-6)
+        moment = _date_operand(expression, "value", context, _parse_moment_value, 0)
+        amount_value = _evaluate_expression(expression.get("amount"), context)
+        try:
+            amount = _parse_decimal_value(amount_value, precise=True)
+        except TabularTransformationEvaluationError as exc:
+            raise _attach_evaluation_detail(
+                exc,
+                category="numeric_operand",
+                role="date_amount",
+                expected_type="integer",
+                field_index=context.field_index,
+                expression_index=context.step_count,
+                value_index=1,
+                left_category=_native_value_category(amount_value),
+                value_kind=tabular_value_kind(amount_value),
+            ) from exc
+        if amount != amount.to_integral_value():
+            raise TabularTransformationEvaluationError("Date amount is not a whole number")
+        shift = timedelta(days=int(amount)) if unit == "days" else timedelta(seconds=int(amount))
+        return _moment_text(moment + shift)
+    except TypeError as exc:
+        raise TabularTransformationEvaluationError("Date values mix a time zone offset with none") from exc
+    except OverflowError as exc:
+        raise TabularTransformationEvaluationError("Date result is out of range") from exc
+
+
 def _validate_precise_decimal(value):
     if not value.is_finite():
         raise TabularTransformationEvaluationError("Numeric value is not finite")
@@ -827,6 +941,8 @@ def _parse_decimal_value(value, precise=False):
 def _coerce_comparison_value(value, value_type, precise=False):
     if value_type == "date":
         return _parse_date_value(value)
+    if value_type == "datetime":
+        return _parse_moment_value(value)
     if value_type in {"number", "integer"}:
         return _parse_decimal_value(value, precise=precise)
     if value_type == "boolean":
@@ -949,6 +1065,7 @@ def _evaluate_numeric_operands(expression, context):
                 expression_index=context.step_count,
                 value_index=value_index,
                 left_category=_native_value_category(value),
+                value_kind=tabular_value_kind(value),
             ) from exc
     return result
 
@@ -1028,6 +1145,8 @@ def _evaluate_expression(expression, context):
         return context.prepare_value(context.source_row.get(expression["source"]))
     if op_name == "round" and context.precise:
         return _evaluate_round_expression(expression, context)
+    if op_name in TABULAR_TRANSFORMATION_DATE_OPS and context.precise:
+        return _evaluate_date_expression(expression, context)
     if op_name == "case":
         for branch in expression.get("branches") or []:
             if bool(_evaluate_expression(branch.get("when"), context)):
@@ -1222,14 +1341,70 @@ def evaluate_tabular_transformation_rows(transformation_spec, source_rows):
     ]
 
 
-def aggregate_precise_tabular_values(values, operation, *, diagnostic_detail=None):
-    """Aggregate decimal text exactly, returning decimal text without float loss."""
+def _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail):
+    """The earliest or latest date of a column, as ISO 8601 text.
+
+    ``date`` orders calendar days and leaves the time of day out. ``datetime`` orders whole
+    instants. An empty cell is not a date, exactly as an empty cell is not a number in a sum:
+    the author filters or fills it first.
+    """
+    reader = _parse_date_value if value_type == "date" else _parse_moment_value
+    result = None
+    remaining = enumerate(values)
+    for value_index, raw in remaining:
+        try:
+            value = reader(raw)
+            if result is None or (value < result if operation == "min" else value > result):
+                result = value
+        except (TabularTransformationEvaluationError, TypeError) as exc:
+            # Counted as a numeric measure counts them: one stray cell and a whole column that
+            # holds no dates are different faults.
+            unreadable, total = 1, value_index + 1
+            for _later_index, later in remaining:
+                total += 1
+                try:
+                    reader(later)
+                except TabularTransformationEvaluationError:
+                    unreadable += 1
+            failure = exc if isinstance(exc, TabularTransformationEvaluationError) else (
+                TabularTransformationEvaluationError("Date values mix a time zone offset with none")
+            )
+            raise _attach_evaluation_detail(
+                failure,
+                category="aggregate_value",
+                role="aggregate_measure",
+                expected_type=value_type,
+                value_index=value_index,
+                left_category=_native_value_category(raw),
+                value_kind=tabular_value_kind(raw),
+                unreadable_value_count=unreadable,
+                value_count=total,
+                **(diagnostic_detail or {}),
+            ) from exc
+    if result is None:
+        return None
+    return result.isoformat() if value_type == "date" else _moment_text(result)
+
+
+def aggregate_precise_tabular_values(values, operation, *, value_type="number", diagnostic_detail=None):
+    """Aggregate a column exactly: decimal text for numbers, ISO 8601 text for dates.
+
+    ``value_type`` is what the measure's author declared the column to hold. Nothing is
+    inferred from the cells: a date column read as numbers is a finding, not a guess.
+    """
     if operation not in {"sum", "min", "max"}:
         raise TabularTransformationEvaluationError("Numeric aggregation is unsupported")
+    if value_type not in TABULAR_AGGREGATE_VALUE_TYPES:
+        raise TabularTransformationEvaluationError("Aggregate value type is unsupported")
+    if value_type != "number":
+        if operation == "sum":
+            raise TabularTransformationEvaluationError("Date aggregation supports only min and max")
+        return _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail)
     result = Decimal(0) if operation == "sum" else None
     try:
         with localcontext(_PRECISE_DECIMAL_CONTEXT):
-            for value_index, raw in enumerate(values):
+            remaining = enumerate(values)
+            for value_index, raw in remaining:
                 try:
                     value = _parse_decimal_value(raw, precise=True)
                     if operation == "sum":
@@ -1237,6 +1412,16 @@ def aggregate_precise_tabular_values(values, operation, *, diagnostic_detail=Non
                     elif result is None or (value < result if operation == "min" else value > result):
                         result = value
                 except TabularTransformationEvaluationError as exc:
+                    # The rest of this measure's values are read once more, only to count how
+                    # many cannot be read as a number: one stray cell and a whole column of text
+                    # are different faults, and the first value alone does not say which.
+                    unreadable, total = 1, value_index + 1
+                    for _later_index, later in remaining:
+                        total += 1
+                        try:
+                            _parse_decimal_value(later, precise=True)
+                        except TabularTransformationEvaluationError:
+                            unreadable += 1
                     raise _attach_evaluation_detail(
                         exc,
                         category="aggregate_value",
@@ -1244,6 +1429,9 @@ def aggregate_precise_tabular_values(values, operation, *, diagnostic_detail=Non
                         expected_type="number",
                         value_index=value_index,
                         left_category=_native_value_category(raw),
+                        value_kind=tabular_value_kind(raw),
+                        unreadable_value_count=unreadable,
+                        value_count=total,
                         **(diagnostic_detail or {}),
                     ) from exc
             return None if result is None else format(result, "f")

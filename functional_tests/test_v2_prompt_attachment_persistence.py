@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for prompt attachments at actual message persistence boundaries.
-Version: 0.261.255
+Version: 0.261.499
 Implemented in: 0.261.096
 Turn-reuse integration coverage expanded in: 0.261.097
 Frozen turn-context persistence integration: 0.261.099
@@ -248,6 +248,11 @@ def _chat_namespace(info, content, storage, events):
         "assigned_knowledge_filters": None, "gpt_model": "test-deployment",
         "frontend_gpt_model": "test-deployment", "gpt_endpoint_id": None,
         "gpt_model_id": None, "gpt_provider": "azure_openai", "gpt_model_icon": None,
+        "gpt_endpoint_scope": None, "gpt_endpoint_scope_id": None,
+        # A new conversation has no earlier turn to reference. Without a submission id the stream
+        # route keeps no attempt record (attempt_store and attempt_record stay None).
+        "conversation_reference_resolution": None, "stream_conversation_reference_resolution": None,
+        "attempt_store": None, "attempt_record": None,
         "gpt_response_length": 1000, "reasoning_effort": None, "search_results": [],
         "prepared_chat_image_references": deepcopy(ROUTE_IMAGE_REFERENCES_INITIAL),
         "input_check": check_chat_content_with_checks_off(
@@ -293,7 +298,9 @@ def _chat_boundary(path, info, content):
             node.orelse for node in ast.walk(function)
             if isinstance(node, ast.If)
             and any(_assigns(statement, "user_message_doc") for statement in node.orelse)
-            and any(_is_message_write(statement) for statement in node.orelse)
+            # The stream route writes inside "if attempt_store: ... else: upsert"; the harness
+            # takes the plain write, so look through nested statements too.
+            and any(_is_message_write(inner) for statement in node.orelse for inner in ast.walk(statement))
         ]
         assert len(candidates) == 1, f"Expected one new-user persistence branch in {name}"
         body = candidates[0]
@@ -318,6 +325,9 @@ def _orchestration_boundary(info, content):
     context = load_modules().context
     memory = import_app_module("functions_orchestration_memory")
     registry = import_app_module("functions_orchestration_registry")
+    planning = import_app_module("functions_orchestration_planning")
+    public_scope = import_app_module("public_chat_scope_state")
+    public_policy = import_app_module("public_source_policy")
     authorize = Mock(return_value={"id": "conversation-1", "user_id": USER["user_id"]})
     latest_run = Mock(return_value=None)
     persisted_contexts = []
@@ -350,6 +360,11 @@ def _orchestration_boundary(info, content):
         "cosmos_messages_container": storage, "datetime": datetime,
         "timezone": timezone, "uuid": uuid, "logging": logging, "log_event": Mock(),
         "create_orchestration_run": capture_run,
+        "planning_question_id": planning.planning_question_id,
+        # No public workspace scope is bound outside a request.
+        "current_public_chat_scope": public_scope.current_public_chat_scope,
+        "current_public_source_policy": public_policy.current_public_source_policy,
+        "PLANNING_METADATA": planning.PLANNING_METADATA,
         "CHECK_METADATA": CHECK_METADATA,
         "DEPENDENCY_PLAN_CONTRACT_VERSION": registry.DEPENDENCY_PLAN_CONTRACT_VERSION,
     }
@@ -429,6 +444,8 @@ def _shared_boundary(path, info, content):
     events = []
     authorized = []
     mention = {"user_id": "colleague-2", "display_name": "Colleague", "email": ""}
+    retry = import_app_module("functions_chat_retry")
+    submissions = import_app_module("functions_assist_submissions")
 
     def authorize(user_id, document):
         assert user_id == USER["user_id"]
@@ -462,6 +479,9 @@ def _shared_boundary(path, info, content):
         "get_collaboration_visibility_mode": lambda document: "explicit_participants",
         "invalidate_conversation_cache_for_item": Mock(), "log_chat_activity": Mock(),
         "uuid": uuid,
+        # A request without a submission id starts a new shared question.
+        "ChatRetryError": retry.ChatRetryError,
+        "normalize_submission_id": submissions.normalize_submission_id,
         "COLLABORATION_EVENT_REGISTRY": SimpleNamespace(
             publish=lambda identifier, event: events.append(deepcopy(event)),
         ),
@@ -474,7 +494,7 @@ def _shared_boundary(path, info, content):
     route_name = "stream_collaboration_message_api" if path == "shared-stream" else "post_collaboration_message_api"
     _load_functions(
         "route_backend_collaboration.py", namespace, route_name,
-        "_build_collaboration_event", "_build_collaboration_stream_request_payload",
+        "_read_matching_collaboration_chat_submission", "_build_collaboration_event", "_build_collaboration_stream_request_payload",
         "_describe_collaboration_ai_target",
     )
     _load_module_definitions(

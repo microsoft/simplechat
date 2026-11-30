@@ -1,10 +1,11 @@
 # workflow_results.py
 """
 Isolated workflow result dependencies for existing sequence unit tests.
-Version: 0.261.460
+Version: 0.261.497
 Implemented in: 0.261.106
 Non-retryable workflow policy dependencies added in: 0.261.362
 Typed failure-summary import dependencies added in: 0.261.430
+Completeness-evidence sanitizer added in: 0.261.497
 """
 
 import hashlib
@@ -73,7 +74,9 @@ from functions_workflow_runtime_store import WorkflowRuntimeConflict
 from functions_workflow_policy_errors import (
     WORKFLOW_FAILURE_FIELDS, WorkflowTaskPolicyError, safe_workflow_failure_summary, workflow_policy_failure,
 )
-from functions_task_completeness import completeness_policy
+from functions_task_completeness import (
+    MAX_PAYLOAD_BYTES, CompletenessError, check_and_correct, completeness_policy, public_completeness_report,
+)
 from model_endpoint_clients import (
     bind_callable_with_timeout,
     resolve_document_action_timeout_seconds,
@@ -81,6 +84,7 @@ from model_endpoint_clients import (
     resolve_model_stream_read_timeout_seconds,
 )
 from runtime_usage import exception_outcome
+from semantic_kernel_plugins.plugin_invocation_logger import sanitize_plugin_invocation_value
 
 
 # AST extraction skips the production executor initializer.
@@ -118,6 +122,10 @@ def workflow_result_helpers():
         "WORKFLOW_FAILURE_FIELDS": WORKFLOW_FAILURE_FIELDS,
         "safe_workflow_failure_summary": safe_workflow_failure_summary,
         "completeness_policy": completeness_policy,
+        "CompletenessError": CompletenessError,
+        "MAX_PAYLOAD_BYTES": MAX_PAYLOAD_BYTES,
+        "check_and_correct": check_and_correct,
+        "public_completeness_report": public_completeness_report,
         "exception_outcome": exception_outcome,
         "time": time,
         "copy_context": copy_context,
@@ -171,4 +179,5 @@ def workflow_result_helpers():
         "isolate_request_source_fence": isolate_request_source_fence,
         "logging": logging,
         "log_event": lambda *args, **kwargs: None,
+        "sanitize_plugin_invocation_value": sanitize_plugin_invocation_value,
     }

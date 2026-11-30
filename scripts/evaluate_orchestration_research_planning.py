@@ -2,10 +2,11 @@
 """
 Small, opt-in paired evaluation of research-selection guidance and context.
 
-Version: 0.261.139
+Version: 0.261.497
 Implemented in: 0.261.099
 Planner keyword forwarding for plan contracts added in: 0.261.131
 Single orchestration contract updated in: 0.261.139
+Captured prompt replaces the per-request section prompt in: 0.261.497
 
 Default invocation lists synthetic cases without network access. Capture BEFORE changing
 planner guidance; capture never imports the application or constructs Azure/Cosmos clients:
@@ -260,6 +261,9 @@ def _run_variant(runtime, suite, case, snapshot, client, deployment, variant, re
     planner_failure = None
     with patch.dict(planner, {
         "PLANNER_SYSTEM_PROMPT": snapshot["planner_system_prompt"],
+        # The planner builds each request's prompt from its sections; the captured prompt
+        # replaces that too, so each side of a comparison sends its own guidance.
+        "planner_system_prompt": lambda offered_capability_ids=None: snapshot["planner_system_prompt"],
         "PLANNER_TEMPERATURE": snapshot["parameters"]["temperature"],
         "PLANNER_MAX_TOKENS": snapshot["parameters"]["max_tokens"],
         "build_planner_capability_projection": lambda capabilities: [

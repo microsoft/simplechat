@@ -1,7 +1,7 @@
 # test_orchestration_output_enrollment.py
 """
 Durable admission-index enrollment for interrupted conversation deletion.
-Version: 0.261.127
+Version: 0.261.498
 Implemented in: 0.261.127
 
 The real initialized cleanup root fences independently committed outputs using
@@ -49,7 +49,8 @@ def persist_deletion_intent(world, *, retain_committed=False, missing=False):
     conversation["orchestration_deleted"] = True
     world.conversations.upsert_item(conversation)
     run = world.runs.read_item("run-1", "conversation-1")
-    intent = build_output_cleanup_intent(run, retain_committed=retain_committed)
+    # dict() drops the CosmosDict wrapper, as production reads do before building the intent.
+    intent = build_output_cleanup_intent(dict(run), retain_committed=retain_committed)
     replacement = {key: value for key, value in run.items() if not key.startswith("_")}
     replacement.update(checkpoints_deleted=True, execution_lease=None, output_cleanup=intent)
     world.runs.replace_item(
@@ -310,7 +311,7 @@ def test_retention_policy_and_admission_snapshot_cannot_change_on_retry(enrollme
     world = enrollment_runtime.world
     world.run(world.prepare())
     initial = persist_deletion_intent(world, retain_committed=True)
-    run = world.runs.read_item("run-1", "conversation-1")
+    run = dict(world.runs.read_item("run-1", "conversation-1"))
     repeated = build_output_cleanup_intent(run, retain_committed=True)
     assert repeated == initial
     with pytest.raises(OutputUnavailableError):

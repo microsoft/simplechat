@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_planner.py
 """
 Functional test for planning a chat orchestration plan that waits for a quick saved workflow.
-Version: 0.261.309
+Version: 0.261.499
 Implemented in: 0.261.309
 
 This test ensures that the workflow planning context marks a catalog workflow "waitable" only
@@ -123,6 +123,16 @@ def _rejected(schema, planning, steps, final="answer"):
 # ---------------------------------------------------------------------------
 # The planning context
 # ---------------------------------------------------------------------------
+
+def _planner_calls():
+    """Planner calls when no correction succeeds: the first, then one per allowed correction."""
+    return importlib.import_module("functions_orchestration_planner").PLAN_REPAIR_ATTEMPTS + 1
+
+
+def _every_attempt(reply):
+    """The same reply for every planner call, so no correction can repair it."""
+    return [reply] * _planner_calls()
+
 
 def test_version_is_at_least_the_implementation():
     """Planning a wait ships in 0.261.309."""
@@ -328,7 +338,7 @@ def test_the_planner_is_told_about_waiting_only_for_a_waitable_workflow(monkeypa
     plain = _build(wf, [], {**RUN_SETTINGS, RESULTS: True})
     record = _record()
     kind, plan = _plan_request(
-        monkeypatch, plain, [reply, reply], record, settings={**PLANNER_ON, WAIT: False},
+        monkeypatch, plain, _every_attempt(reply), record, settings={**PLANNER_ON, WAIT: False},
     )
     system, user = record.calls[0][0]["content"], json.loads(record.calls[0][1]["content"])
     _require(instructions not in system, "With the wait off the planner must not be told about waiting.")

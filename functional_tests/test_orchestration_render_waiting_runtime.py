@@ -1,7 +1,7 @@
 # test_orchestration_render_waiting_runtime.py
 """Real Render delivery resumes under the original orchestration attempt without producer replay.
 
-Version: 0.261.141
+Version: 0.261.498
 Implemented in: 0.261.127
 Uncertain output-acknowledgement regression implemented in: 0.261.129
 Saved Render payload and diagnostic preservation implemented in: 0.261.130
@@ -38,7 +38,9 @@ def render_runtime(lifecycle, monkeypatch, request):
     monkeypatch.setattr(recovery, '_now', lambda: lifecycle.now)
     monkeypatch.setattr(run_store, 'cosmos_orchestration_runs_container', lifecycle.runs)
     monkeypatch.setattr(run_store, 'cosmos_orchestration_run_steps_container', lifecycle.results.container)
-    settings = {'chat_orchestration_max_steps': 8}
+    # These runs exercise rendering, not the default-on completeness check, which would
+    # call a verification model the scripted model does not answer.
+    settings = {'chat_orchestration_max_steps': 8, 'enable_chat_orchestration_completeness_check': False}
     calls = []
     state = {}
 

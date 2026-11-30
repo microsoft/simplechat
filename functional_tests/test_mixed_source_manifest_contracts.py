@@ -2,7 +2,7 @@
 # test_mixed_source_manifest_contracts.py
 """
 Functional test for authorized mixed-source manifest and evidence contracts.
-Version: 0.261.142
+Version: 0.261.497
 Implemented in: 0.250.062; Phase 2 request/evidence coverage added in 0.250.064;
 XSD source partition coverage added in 0.261.023
 OneNote narrative coverage ported in 0.261.142
@@ -146,6 +146,8 @@ def load_isolated_search_service():
         "functions_search": search_stub,
         "functions_settings": settings_stub,
     }
+    # Each stub sits over its real module, so names the service adds later still import.
+    module_stubs = importlib.import_module("test_support.app_stubs").overlay_real_modules(module_stubs)
     previous_modules = {
         module_name: sys.modules.get(module_name)
         for module_name in module_stubs

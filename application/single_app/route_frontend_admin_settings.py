@@ -512,6 +512,11 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         'enable_chat_orchestration_completeness_check': form_data.get('enable_chat_orchestration_completeness_check') == 'on',
         'enable_chat_orchestration_reactive_loop': form_data.get('enable_chat_orchestration_reactive_loop') == 'on',
         'chat_orchestration_max_recovery_rounds': _clamped('chat_orchestration_max_recovery_rounds', 2, 0, 5),
+        'enable_chat_orchestration_one_turn': form_data.get('enable_chat_orchestration_one_turn') == 'on',
+        'enable_chat_orchestration_turn_ledger': form_data.get('enable_chat_orchestration_turn_ledger') == 'on',
+        'enable_chat_orchestration_sources_by_name': (
+            form_data.get('enable_chat_orchestration_sources_by_name') == 'on'
+        ),
         'chat_orchestration_completeness_max_corrections': _clamped(
             'chat_orchestration_completeness_max_corrections', 2, 0, 5,
         ),
@@ -744,6 +749,8 @@ def register_route_frontend_admin_settings(bp):
             settings['enable_desktop_notifications'] = False
         if 'enable_conversation_contents_drawer' not in settings:
             settings['enable_conversation_contents_drawer'] = True
+        if 'enable_context_usage_display' not in settings:
+            settings['enable_context_usage_display'] = True
         if 'require_member_of_chat_file_upload_user' not in settings:
             settings['require_member_of_chat_file_upload_user'] = False
         if 'require_member_of_safety_violation_admin' not in settings:
@@ -2683,6 +2690,7 @@ def register_route_frontend_admin_settings(bp):
                 'enable_file_sharing': form_data.get('enable_file_sharing') == 'on',
                 'enable_chat_file_uploads': form_data.get('enable_chat_file_uploads') == 'on',
                 'enable_conversation_contents_drawer': form_data.get('enable_conversation_contents_drawer') == 'on',
+                'enable_context_usage_display': form_data.get('enable_context_usage_display') == 'on',
                 'require_member_of_chat_file_upload_user': require_member_of_chat_file_upload_user,
                 'allow_user_workflows': form_data.get('allow_user_workflows') == 'on',
                 'require_member_of_workflow_user': require_member_of_workflow_user,

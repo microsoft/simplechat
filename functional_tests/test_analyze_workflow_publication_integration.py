@@ -1,7 +1,7 @@
 # test_analyze_workflow_publication_integration.py
 """
 Analyze -> save -> reload -> explain -> optional publish in one workflow run.
-Version: 0.261.234
+Version: 0.261.497
 Implemented in: 0.261.109
 Saved results stopped re-checking their sources in: 0.261.231
 Model limit patch retargeted in: 0.261.234
@@ -153,7 +153,7 @@ def sequence(native_run, publication, monkeypatch):
 
 def execute(fixture):
     return fixture.runner["_execute_workflow_task_sequence"](
-        fixture.workflow, {}, "conversation-1", "run-1", None, {},
+        fixture.workflow, {"enable_workflow_completeness_check": False}, "conversation-1", "run-1", None, {},
     )
 
 

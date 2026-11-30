@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_approval_floor.py
 """
 Functional test for the manual approval floor on plans that start a saved workflow.
-Version: 0.261.212
+Version: 0.261.499
 Implemented in: 0.261.212
 
 This test ensures that a plan with an enabled workflow_run step always waits for the user to run
@@ -98,6 +98,16 @@ def _entry(planning, name):
 
 def _record_ids(planning):
     return [record["id"] for record in planning["handles"]["workflows"].values()]
+
+
+def _planner_calls():
+    """Planner calls when no correction succeeds: the first, then one per allowed correction."""
+    return importlib.import_module("functions_orchestration_planner").PLAN_REPAIR_ATTEMPTS + 1
+
+
+def _every_attempt(reply):
+    """The same reply for every planner call, so no correction can repair it."""
+    return [reply] * _planner_calls()
 
 
 def test_version_includes_the_approval_floor():
@@ -255,7 +265,7 @@ def test_every_planned_turn_that_starts_a_workflow_waits_for_the_user(monkeypatc
 def test_a_dropped_run_step_leaves_the_rest_of_the_plan_in_its_own_mode(monkeypatch, planning):
     reply = _raw_plan([ANSWER, _run(_handle(planning, "Contract watcher"))])
     record = _record()
-    kind, plan = _plan_request(monkeypatch, planning, [reply, reply], record, approval_mode="auto")
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(reply), record, approval_mode="auto")
     assert kind == "plan" and [step["capability_id"] for step in plan["steps"]] == ["compose"]
     assert plan["approval"]["mode"] == "auto" and plan["status"] == "approved"
     assert "floor" not in plan["approval"]

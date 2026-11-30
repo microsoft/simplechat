@@ -53,6 +53,7 @@ from functions_orchestration_plan_revisions import (
 )
 from functions_orchestration_planner import conversation_retrieval_allowed, plan_request
 from functions_orchestration_registry import required_capability_ids, resolve_available_capabilities
+from functions_orchestration_source_names import sources_by_name_enabled
 from functions_orchestration_schema import (
     PlanValidationError,
     apply_plan_edits,
@@ -501,7 +502,12 @@ def validate_edited_plan(
         *(plan.get('validation', {}).get('repairs') or []),
         *checked['validation']['repairs'],
     ]))
-    validate_plan_requirements(checked, seeds, allow_changes=True)
+    validate_plan_requirements(
+        checked, seeds, allow_changes=True,
+        coverage_names={
+            item['document_id']: item.get('file_name') for item in candidates
+        } if sources_by_name_enabled(settings) else None,
+    )
     if seeds.get('model_routing') == 'auto':
         # normalize_plan strips server-owned bindings. Re-bind an Auto plan to the current
         # authorized inventory instead of letting an edit silently turn Auto routing off.

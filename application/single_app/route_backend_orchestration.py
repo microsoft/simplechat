@@ -147,7 +147,9 @@ from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_services import (
     admitted_result_aliases, composition_profiles, discover_result_aliases, selected_conversation_results,
 )
-from functions_orchestration_checkpoints import CheckpointError, fingerprint
+from functions_orchestration_checkpoints import (
+    CheckpointError, fingerprint, orchestration_answer_message_id,
+)
 from functions_orchestration_recovery import (
     ExecutionLease, RecoveryError, prepare_retry,
     public_execution_fields, recovery_projection, request_cancellation, validate_resume,
@@ -214,7 +216,11 @@ from functions_orchestration_planner import (
 )
 from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
-    automatic_continuation, log_automatic_continuation, log_continuation_offer, reactive_loop_enabled,
+    automatic_continuation, log_automatic_continuation, log_continuation_offer, one_turn_enabled,
+    reactive_loop_enabled,
+)
+from functions_orchestration_turn_ledger import (
+    open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
 )
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION,
@@ -236,6 +242,7 @@ from functions_orchestration_runs import (
     get_orchestration_run,
     list_conversation_runs,
     list_pending_questions,
+    list_turn_runs,
     list_run_steps,
     prepare_elicitation_outcome,
     release_elicitation_submission,
@@ -353,6 +360,29 @@ def _update_planning_owner(holder, **updates):
     )
 
 
+_ATTEMPT_CHAIN_LIMIT = 8
+
+
+def _last_started_attempt(record, user_id, conversation_id):
+    """The last attempt of this run's turn that started, following each attempt to its next one.
+
+    An attempt that was prepared and never started is not followed: it is waiting for the
+    person, and the attempt before it is still what the turn shows.
+    """
+    for _step in range(_ATTEMPT_CHAIN_LIMIT):
+        latest = record.get('latest_attempt_run_id')
+        if not isinstance(latest, str) or not latest or latest == record.get('id'):
+            break
+        successor = get_orchestration_run(latest, user_id, conversation_id, strict=True)
+        if (
+            not successor or not successor.get('started_at')
+            or successor.get('retry_of_run_id') != record.get('id')
+        ):
+            break
+        record = successor
+    return record
+
+
 def _planning_turn_row(conversation_id, user_id, message_id, turn_id, *, include_request=False):
     _authorize_context_conversation(conversation_id, user_id)
     question, state = read_planning_attempt(
@@ -364,6 +394,11 @@ def _planning_turn_row(conversation_id, user_id, message_id, turn_id, *, include
         if record:
             if record.get('superseded_by_run_id'):
                 record = read_revision_run(record['run_id'], user_id, conversation_id, follow_current=True)
+                row['run_id'] = record['run_id']
+            if record.get('latest_attempt_run_id') and one_turn_enabled(get_settings()):
+                # One turn: the question's row is the last attempt that started, so a page
+                # loaded during or after a later attempt shows that attempt, not the first.
+                record = _last_started_attempt(record, user_id, conversation_id)
                 row['run_id'] = record['run_id']
             row['run_started'] = bool(record.get('started_at'))
             if record.get('started_at') or record.get('status') in ('failed', 'cancelled', 'completed'):
@@ -436,6 +471,8 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
         nonlocal heartbeat
         auto_plan = None
         terminal = False
+        # How planning ended, for the turn's summary record when no run follows it here.
+        planning_outcome = None
         scope = {
             'seeds': context['seeds'], 'conversation_id': context.get('conversation_id'),
             'resolve_public_chat_workspace_ids': resolve_public_chat_workspace_ids,
@@ -465,10 +502,12 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                                    if key in payload},
                             )
                             terminal = True
+                            planning_outcome = 'plan_failed'
                             continue
                         if payload.get('type') == 'orchestration_elicitation':
                             _update_planning_owner(holder, status='awaiting_clarification')
                             terminal = True
+                            planning_outcome = 'question'
                         elif payload.get('type') == 'orchestration_plan':
                             plan = payload['plan']
                             automatic = (
@@ -484,6 +523,7 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                             payload['server_managed'] = True
                             auto_plan = plan if automatic else None
                             terminal = True
+                            planning_outcome = None if automatic else 'awaiting_review'
                     emit(serialize_sse(payload))
                     if holder.get('owned') and payload.get('type') == 'user_message_persisted':
                         scope.update(seeds=context['seeds'], conversation_id=holder['conversation_id'])
@@ -523,6 +563,10 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                         response.close()
                 elif holder.get('owned') and not terminal:
                     fail('Planning ended without a saved result. Your question was saved. Retry to create a new plan.')
+                    planning_outcome = 'plan_failed'
+                if planning_outcome and holder.get('turn_ledger') is not None and holder['turn_ledger'].saved:
+                    # A run this worker starts logs the turn when its last attempt ends.
+                    holder['turn_ledger'].log_summary(planning_outcome)
         except PlanningStateError as exc:
             log_event(
                 '[ORCHESTRATION] Planning stopped because its saved attempt changed.',
@@ -646,11 +690,15 @@ def _plan_result_options(record, user_id, settings):
     }
 
 
-def _stream_execution(execution, *, run_id, conversation_id, settings=None, after=None):
+def _stream_execution(execution, *, run_id, conversation_id, settings=None, after=None, terminal=None):
     """Detach the browser on stream loss, not the owning durable execution.
 
     ``after`` runs on the worker once the run has been closed and its stream ended, whether or
     not a browser is still attached. It is how a failed attempt is followed by the next one.
+
+    ``terminal`` is given the run's last frames once the run is closed, before they are sent,
+    and returns the frames to send. It is how a failed attempt's last frame says that its turn
+    goes on.
     """
     worker_started = False
 
@@ -667,7 +715,20 @@ def _stream_execution(execution, *, run_id, conversation_id, settings=None, afte
 
         def worker():
             try:
-                for frame in execution.execute(emit=emit):
+                frames = list(execution.execute(emit=emit))
+                if terminal is not None:
+                    try:
+                        frames = terminal(frames)
+                    except Exception as exc:
+                        # The frames the run produced are sent as they are.
+                        log_event(
+                            '[ORCHESTRATION_RUNS] The last frames of this execution were sent unchanged.',
+                            level=logging.WARNING, extra={
+                                **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                                'stage': 'execution_terminal', **exception_log_fields(exc),
+                            },
+                        )
+                for frame in frames:
                     emit(frame)
             except Exception as exc:
                 log_event(
@@ -731,6 +792,7 @@ def _stream_execution(execution, *, run_id, conversation_id, settings=None, afte
 
 def _prepare_execution_stream(
     record, data, user_id, settings, snapshot, identity, execution_identity, services, after=None,
+    terminal=None,
 ):
     # Initialize the shared web/scheduler runner only after the run is authorized.
     from functions_orchestration_execution import HarnessExecutionError, prepare_harness_execution
@@ -815,6 +877,7 @@ def _prepare_execution_stream(
         }), 503
     return _stream_execution(
         execution, run_id=run_id, conversation_id=conversation_id, settings=settings, after=after,
+        terminal=terminal,
     )
 
 
@@ -2230,6 +2293,106 @@ def _automatic_continuation(record, recovery, user_id, settings):
     return automatic_continuation(record, recovery, settings, parent=parent)
 
 
+def _turn_continuation(record, decision, user_id, settings):
+    """What a failed attempt's reader is told when its turn goes on past it, or ``None``.
+
+    The turn goes on when another attempt of it has started after this one, or when the
+    server has decided to start one. A later attempt that was prepared and never started is
+    waiting for the person, so it does not count.
+    """
+    if not one_turn_enabled(settings) or not isinstance(record, dict) or record.get('status') != PLAN_STATUS_FAILED:
+        return None
+    latest = record.get('latest_attempt_run_id')
+    if isinstance(latest, str) and latest and latest != record.get('id'):
+        try:
+            successor = get_orchestration_run(
+                latest, user_id, conversation_id=record.get('conversation_id'), strict=True,
+            )
+        except AzureError:
+            return None
+        if (
+            isinstance(successor, dict) and successor.get('started_at')
+            and successor.get('retry_of_run_id') == record.get('id')
+        ):
+            return {'run_id': latest}
+        return None
+    if decision is not None:
+        return {'round': decision['round'], 'round_limit': decision['round_limit']}
+    return None
+
+
+_TERMINAL_RELEASE_CHECKS = 6
+_TERMINAL_RELEASE_PAUSE_SECONDS = 0.25
+
+
+def _with_turn_continuation(frames, run_id, conversation_id, user_id, settings):
+    """Say on a failed attempt's last frame that its turn goes on, when the server will go on.
+
+    Called once the attempt is closed and before its last frames are sent. The decision is
+    the one the server acts on a moment later, so a page is never told a turn goes on when
+    the server would not go on. Any other run's frames are returned as they are.
+    """
+    if not one_turn_enabled(settings) or not frames:
+        return frames
+    last = frames[-1]
+    if not isinstance(last, str) or not last.startswith('data:'):
+        return frames
+    payload = json.loads(last.partition('data:')[2].strip())
+    if type(payload) is not dict or payload.get('done') is not True or payload.get('status') != PLAN_STATUS_FAILED:
+        return frames
+    authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
+    record, recovery = None, {}
+    for _check in range(_TERMINAL_RELEASE_CHECKS):
+        record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+        if not record or record.get('status') != PLAN_STATUS_FAILED:
+            return frames
+        record = reconcile_checkpoints(record, authorize)
+        recovery = recovery_projection(record)
+        if recovery.get('reason_code') != 'execution_live':
+            break
+        # The attempt is released just after its outcome is saved.
+        time.sleep(_TERMINAL_RELEASE_PAUSE_SECONDS)
+    decision, _reason = _automatic_continuation(record, recovery, user_id, settings)
+    continuation = _turn_continuation(record, decision, user_id, settings)
+    if continuation is None:
+        return frames
+    return [*frames[:-1], serialize_sse({**payload, 'turn_continues': continuation})]
+
+
+def _mark_attempt_replaced(conversation_id, run_id, successor_run_id):
+    """Record on a failed attempt's saved message the attempt the server started after it.
+
+    Every reader hides a replaced attempt. Without this mark a reader could do so only once
+    the next attempt had a message of its own, so a page loaded in between showed the
+    failure beside a turn that was still running. Returns whether the mark is saved.
+    """
+    message_id = orchestration_answer_message_id(run_id)
+    for _try in range(4):
+        try:
+            message = cosmos_messages_container.read_item(item=message_id, partition_key=conversation_id)
+        except exceptions.CosmosResourceNotFoundError:
+            return False
+        metadata = message.get('metadata') if isinstance(message.get('metadata'), dict) else {}
+        orchestration = metadata.get('orchestration') if isinstance(metadata.get('orchestration'), dict) else {}
+        if message.get('role') != 'assistant' or orchestration.get('run_id') != run_id:
+            return False
+        if orchestration.get('superseded_by_run_id') == successor_run_id:
+            return True
+        body = {key: value for key, value in message.items() if not str(key).startswith('_')}
+        body['metadata'] = {
+            **metadata, 'orchestration': {**orchestration, 'superseded_by_run_id': successor_run_id},
+        }
+        try:
+            cosmos_messages_container.replace_item(
+                item=message_id, body=body, etag=message.get('_etag'),
+                match_condition=MatchConditions.IfNotModified,
+            )
+            return True
+        except exceptions.CosmosAccessConditionFailedError:
+            continue
+    return False
+
+
 _CONTINUATION_RELEASE_CHECKS = 10
 _CONTINUATION_RELEASE_PAUSE_SECONDS = 1.0
 # How long the request's worker waits between tries to continue its own paused run. The pause
@@ -2362,8 +2525,17 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             # The attempt is released just after its outcome is saved.
             time.sleep(_CONTINUATION_RELEASE_PAUSE_SECONDS)
         decision, reason = _automatic_continuation(record, recovery, user_id, settings)
+        turn_ledger = open_turn_ledger(
+            settings, cosmos_orchestration_runs_container, conversation_id, user_id, record.get('turn_id'),
+        )
+        failure = record.get('failure') if isinstance(record.get('failure'), dict) else {}
         if decision is None:
             log_continuation_offer(None, reason, record, recovery)
+            # Why this failed attempt is the turn's last one, in the server's code for it.
+            turn_ledger.append(
+                'attempt', 'server', 'recovery', run_id=run_id, outcome=reason, code=failure.get('code'),
+                attempt=record.get('attempt_index') or 1,
+            )
             return
         use_available = decision['kind'] == 'available_information'
 
@@ -2389,11 +2561,16 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             authorize=authorize, validate=validate_retry, message_container=cosmos_messages_container,
         )
         log_automatic_continuation(decision, None, record, successor_run_id=child['id'])
+        turn_ledger.append(
+            'attempt', 'server', 'recovery', run_id=child['id'], follows_run_id=run_id,
+            recovery=decision['recovery'], outcome='applied', code=failure.get('code'),
+            round=decision['round'], round_limit=decision['round_limit'],
+        )
         response = make_response(run_plan({
             'run_id': child['id'], 'conversation_id': conversation_id,
             'plan_id': (child.get('plan') or {}).get('plan_id'),
             'expected_version': child.get('edit_version'),
-        }))
+        }, chained=True))
         try:
             if response.status_code >= 400:
                 refusal = response.get_json(silent=True) or {}
@@ -2406,6 +2583,24 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                     },
                 )
             else:
+                if one_turn_enabled(settings):
+                    # The next attempt is admitted, so the failed one is no longer the turn's
+                    # answer for any reader. A mark that cannot be saved changes nothing else.
+                    try:
+                        marked = _mark_attempt_replaced(conversation_id, run_id, child['id'])
+                    except AzureError as exc:
+                        marked = False
+                        log_event(
+                            '[ORCHESTRATION_RUNS] A replaced attempt could not be marked on its message.',
+                            level=logging.WARNING, extra={
+                                **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                                'stage': 'automatic_continuation', 'error_type': type(exc).__name__,
+                            },
+                        )
+                    turn_ledger.append(
+                        'attempt', 'server', 'observation', run_id=run_id,
+                        code='attempt_replaced', outcome='marked' if marked else 'not_marked',
+                    )
                 # Reading the stream to its end is what runs the attempt; nobody is listening.
                 for _frame in response.response:
                     pass
@@ -2420,6 +2615,46 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 **_refusal_detail(exc),
             },
         )
+
+
+def _log_turn_summary(run_id, conversation_id, user_id, settings):
+    """One record for the turn when its last attempt here has ended: counts and codes only."""
+    if not turn_ledger_enabled(settings):
+        return
+    record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+    if not record or not record.get('turn_id'):
+        return
+    latest = get_latest_turn_run(conversation_id, user_id, record['turn_id']) or record
+    open_turn_ledger(
+        settings, cosmos_orchestration_runs_container, conversation_id, user_id, record['turn_id'],
+    ).log_summary(latest.get('status'))
+
+
+def _turn_attempt_row(record):
+    """One run of a turn, for the person whose turn it is: its plan and how each step ended."""
+    plan = record.get('plan')
+    return {
+        'run_id': record.get('id'), 'attempt_index': record.get('attempt_index') or 1,
+        'retry_of_run_id': record.get('retry_of_run_id'),
+        'superseded_by_run_id': record.get('superseded_by_run_id'),
+        'revision': _coerce_int(record.get('revision')),
+        'status': record.get('status'), 'outcome': record.get('outcome'),
+        'created_at': record.get('created_at'), 'started_at': record.get('started_at'),
+        'completed_at': record.get('completed_at'),
+        'failure': safe_failure(record['failure']) if record.get('failure') else None,
+        'assistant_message_id': record.get('assistant_message_id'),
+        'plan': deepcopy(plan) if isinstance(plan, dict) and not is_legacy_plan(plan) else None,
+        'steps': [
+            {
+                'step_id': step.get('step_id'), 'capability_id': step.get('capability_id'),
+                'status': step.get('status'), 'reused': step.get('reused') is True,
+                'duration_ms': step.get('duration_ms'),
+                'failure': safe_failure(step['failure']) if step.get('failure') else None,
+            }
+            for step in record.get('execution_steps') or [] if isinstance(step, dict)
+        ],
+        'progress_ledger': deepcopy(record.get('progress_ledger') or []),
+    }
 
 
 def _refusal_detail(exc):
@@ -2926,6 +3161,48 @@ def register_route_backend_orchestration(bp):
                 level=logging.ERROR, extra={'stage': 'planning_status', 'error_type': type(exc).__name__},
             )
             return jsonify({'error': 'Planning status is unavailable. Reload to try again.'}), 503
+
+    @bp.route("/api/v2/orchestration/turns/<turn_id>/ledger", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def orchestration_turn_ledger(turn_id):
+        """The record of one turn, for the person whose turn it is.
+
+        The ledger's entries are codes and counts. They are joined here with that person's
+        own runs of the turn: each plan and how each of its steps ended. Nothing is returned
+        for a turn that is someone else's, and nothing while the ledger is not kept.
+        """
+        settings = get_settings()
+        if not _orchestration_enabled(settings):
+            return jsonify({'error': 'Chat orchestration is not enabled.'}), 403
+        user_id = get_current_user_id()
+        conversation_id = _text(request.args.get('conversation_id'))
+        if not user_id:
+            return jsonify({'error': 'User not authenticated'}), 401
+        if not conversation_id or not turn_id or len(turn_id) > 256:
+            return jsonify({'error': 'A conversation id and a turn id are required.'}), 400
+        try:
+            _authorize_context_conversation(conversation_id, user_id)
+            ledger = read_turn_ledger(cosmos_orchestration_runs_container, conversation_id, user_id, turn_id)
+            if ledger is None:
+                return jsonify({'error': 'No record is kept for this turn.', 'code': 'not_found'}), 404
+            response = jsonify({
+                'turn_ledger': ledger,
+                'attempts': [
+                    _turn_attempt_row(record) for record in list_turn_runs(conversation_id, user_id, turn_id)
+                ],
+            })
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except ConversationContextError:
+            return jsonify({'error': 'Conversation not found.'}), 404
+        except AzureError as exc:
+            log_event(
+                '[ORCHESTRATION] A turn record could not be read.',
+                level=logging.ERROR, extra={'stage': 'turn_ledger_export', 'error_type': type(exc).__name__},
+            )
+            return jsonify({'error': 'The turn record is unavailable. Reload to try again.'}), 503
 
     @bp.route("/api/v2/orchestration/turns/<turn_id>/cancel", methods=["POST"])
     @swagger_route(security=get_auth_security())
@@ -3551,12 +3828,18 @@ def register_route_backend_orchestration(bp):
                     if turn_context.get('requires_fresh_review') else None
                 )
                 ledger = _load_ledger(resolved_conversation_id, user_id, settings, message_ids=context_ids)
+                # What is done to answer this message is recorded from here on.
+                turn_ledger = open_turn_ledger(
+                    settings, cosmos_orchestration_runs_container, resolved_conversation_id, user_id, turn_id,
+                )
+                planning_holder['turn_ledger'] = turn_ledger
                 resolution = resolve_conversation_request(
                     message, snapshot, settings=settings, answered_questions=answered_record,
                     planner_model=planner_model, seeds=seeds, memory_context=memory_context,
                     selected_sources=selected_sources,
                     previous_source_requests=ledger.get('runs') or [],
                     conversation_id=resolved_conversation_id, turn_id=turn_id,
+                    ledger=turn_ledger,
                 )
                 log_event(
                     '[ORCHESTRATION_PLANNER] Resolved request with saved memory context.',
@@ -3895,6 +4178,7 @@ def register_route_backend_orchestration(bp):
                         contract_version=contract_version, existing_results=existing_results,
                         export_catalog=context['export_catalog'],
                         composition_profiles=composition_profiles(),
+                        ledger=turn_ledger,
                     )
 
                 try:
@@ -4289,8 +4573,12 @@ def register_route_backend_orchestration(bp):
             )
             return jsonify({'error': 'Saved progress could not be verified. Please retry.', 'code': 'recovery_unavailable'}), 503
 
-    def _run_saved_plan(data):
-        """One execution-admission boundary for reviewed and server-owned Auto plans."""
+    def _run_saved_plan(data, *, chained=False):
+        """One execution-admission boundary for reviewed and server-owned Auto plans.
+
+        ``chained`` is set for an attempt this server started after a failed one. The request
+        that started the first attempt logs the turn once, when the last one has ended.
+        """
         settings = get_settings()
         if not _orchestration_enabled(settings):
             return jsonify({'error': 'Chat orchestration is not enabled.'}), 403
@@ -4495,10 +4783,18 @@ def register_route_backend_orchestration(bp):
                 )
             if reactive_loop_enabled(settings):
                 _continue_failed_run(run_id, conversation_id or record['conversation_id'], user_id, _run_saved_plan)
+            if not chained:
+                _log_turn_summary(run_id, conversation_id or record['conversation_id'], user_id, settings)
+
+        @copy_current_request_context
+        def terminal(frames):
+            return _with_turn_continuation(
+                frames, run_id, conversation_id or record['conversation_id'], user_id, settings,
+            )
 
         return _prepare_execution_stream(
             record, data, user_id, settings, snapshot, identity, agent_execution_identity, services,
-            after=after,
+            after=after, terminal=terminal if one_turn_enabled(settings) else None,
         )
 
     @bp.route("/api/v2/orchestration/run", methods=["POST"])
@@ -4711,6 +5007,10 @@ def register_route_backend_orchestration(bp):
             log_continuation_offer(decision, reason, record, public.get('recovery'))
             if decision is not None:
                 public['recovery'] = {**public['recovery'], 'auto_continue': {'kind': decision['kind']}}
+            continuation = _turn_continuation(record, decision, user_id, get_settings())
+            if continuation is not None:
+                # The turn goes on past this failed attempt, so it is not shown as the turn's end.
+                public['turn_continues'] = continuation
         except (ConversationContextError, PermissionError) as exc:
             log_event(
                 '[ORCHESTRATION_RUNS] Current access did not permit a saved run projection.',

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_planner.py
 """
 Functional test for the chat orchestration workflow hand-off planner guidance.
-Version: 0.261.250
+Version: 0.261.500
 Implemented in: 0.261.250
 
 This test ensures that the planner offers ``workflow_handoff`` only when every hand-off gate
@@ -155,11 +155,27 @@ def _messages(result, call=0):
 
 
 def _repair(result):
+    """The first correction the planner was sent."""
     calls = result["calls"]
-    _require(len(calls) == 2, f"Expected one repair round, got {len(calls)} planner calls.")
+    _require(len(calls) >= 2, f"Expected a repair round, got {len(calls)} planner calls.")
     last = calls[1][-1]
     _same(last["role"], "user", "the repair message's role")
     return last["content"]
+
+
+def _planner_calls():
+    """Planner calls when the same reply comes back: the first, then the one correction.
+
+    From 0.261.500 a finding is returned to the planner while it is new. A reply that earns the
+    finding it was already told ends the exchange, so an unchanged reply is asked for twice,
+    not once per allowed correction.
+    """
+    return 2
+
+
+def _every_attempt(reply):
+    """The same reply for as many planner calls as could be made, so no correction can repair it."""
+    return [reply] * (importlib.import_module("functions_orchestration_planner").PLAN_REPAIR_ATTEMPTS + 1)
 
 
 def _codes(result):
@@ -481,9 +497,9 @@ def test_a_budget_overflow_is_repaired_once_when_hand_off_is_offered(plan_with):
 def test_a_second_budget_overflow_says_the_request_is_too_big(plan_with):
     planner = _planner()
     settings, context = _context("on")
-    result = plan_with(settings, context, [STEP_OVERFLOW_PLAN, STEP_OVERFLOW_PLAN])
+    result = plan_with(settings, context, _every_attempt(STEP_OVERFLOW_PLAN))
 
-    _same(len(result["calls"]), 2, "the planner calls")
+    _same(len(result["calls"]), _planner_calls(), "the planner calls")
     _same(result["outcome"], {"planner_error": {
         "reason": "invalid_plan_or_missing_requirement", "message": planner.PLAN_BUDGET_FAILURE_MESSAGE,
     }}, "the planner error")
@@ -580,14 +596,15 @@ def test_a_hand_off_that_breaks_the_rules_twice_is_dropped_and_reported(plan_wit
     handoffs = importlib.import_module("functions_orchestration_workflow_handoffs")
     settings, context = _context("on")
     plan = _mixed_plan(_hosted_agent_handoff(context))
-    result = plan_with(settings, context, [plan, plan])
+    result = plan_with(settings, context, _every_attempt(plan))
     repair = _repair(result)
     document = _document(result)
     reasons = [entry["extra"].get("reason") for entry in result["logs"]]
     dropped = [entry["extra"] for entry in result["logs"] if entry["extra"].get("reason") == "workflow_handoff_dropped"]
     expected_repair = handoffs.workflow_handoff_repair_text({"reason": "handoff_agent_unsupported"})
 
-    _same(_codes(result), [("workflow_handoff_invalid", "handoff_agent_unsupported")] * 2, "the validation errors")
+    _same(_codes(result), [("workflow_handoff_invalid", "handoff_agent_unsupported")] * _planner_calls(),
+          "the validation errors")
     _require(
         repair.startswith("The server rejected the workflow_handoff step in that plan:"),
         f"The repair must explain the hand-off rules: {repair!r}",
@@ -620,9 +637,9 @@ def test_a_plan_of_only_an_unrepairable_hand_off_fails_with_its_reason(plan_with
     handoffs = importlib.import_module("functions_orchestration_workflow_handoffs")
     settings, context = _context("on")
     plan = _handoff_plan(_hosted_agent_handoff(context))
-    result = plan_with(settings, context, [plan, plan])
+    result = plan_with(settings, context, _every_attempt(plan))
 
-    _same(len(result["calls"]), 2, "the planner calls")
+    _same(len(result["calls"]), _planner_calls(), "the planner calls")
     _same(result["outcome"], {"planner_error": {
         "reason": "invalid_plan_or_missing_requirement",
         "message": handoffs.workflow_handoff_failure_message([{"reason": "handoff_agent_unsupported"}]),
@@ -648,7 +665,7 @@ def test_a_model_cannot_report_a_dropped_hand_off(plan_with, key_state):
 def test_a_dropped_hand_off_reports_the_servers_reason_not_the_models(plan_with):
     settings, context = _context("on")
     plan = {**_mixed_plan(_hosted_agent_handoff(context)), "workflow_handoff_notes": [{"reason": "handoff_unavailable"}]}
-    result = plan_with(settings, context, [plan, plan])
+    result = plan_with(settings, context, _every_attempt(plan))
 
     _same(_document(result).get("workflow_handoff_notes"), [{"reason": "handoff_agent_unsupported"}], "the notes")
 

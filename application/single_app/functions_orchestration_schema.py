@@ -93,6 +93,7 @@ from functions_orchestration_result_contracts import (
 from functions_orchestration_deliverables import DeliverableError, compile_deliverables
 # The wait rules import this module lazily, so importing them here does not form a cycle.
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
+from functions_orchestration_source_names import source_coverage, source_coverage_review
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -1969,13 +1970,22 @@ def validate_plan_native_source_schemas(plan, selected_sources):
             ) from exc
 
 
-def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
+def validate_plan_requirements(
+    plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
+):
     """Do not silently lose selected operations or sources during normalization.
 
     Editor revisions require explicit review and may change earlier selections. Make
     those changes visible rather than blocking a user's later narrowing instruction.
+
+    ``unused_sources_stand`` accepts a plan that leaves selected documents unread, after its
+    planner was told which. A selected operation the plan does not use is still refused.
+    ``coverage_names`` are file names by document ID. When given, a plan accepted with
+    selected documents unread carries ``source_coverage`` and says so for review.
     """
     seeds = seeds or {}
+    # Server-owned: stated again below for the plan as it now stands.
+    plan.pop('source_coverage', None)
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
     used = {step.get('capability_id') for step in steps}
     missing = set(required_capability_ids(seeds)) - used
@@ -1988,7 +1998,16 @@ def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
     ]
     if selected_documents - used_documents:
         messages.append('The plan does not use all selected documents.')
-    if messages and not allow_changes:
+    stands = unused_sources_stand is True and not missing
+    coverage = source_coverage(
+        _string_list(seeds.get('document_ids')), used_documents, coverage_names,
+    ) if coverage_names is not None and (allow_changes or stands) else None
+    if coverage:
+        plan['source_coverage'] = coverage
+    if stands:
+        # Only the review note that names the sources is added.
+        messages = [source_coverage_review(coverage)] if coverage else []
+    if messages and not allow_changes and not stands:
         raise PlanValidationError(
             ' '.join(messages), code='selected_requirements_missing',
             feedback={
@@ -2003,7 +2022,7 @@ def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
     if messages:
         repairs = plan.setdefault('validation', {}).setdefault('repairs', [])
         for message in messages:
-            warning = f'{message} Review this change before running.'
+            warning = message if stands else f'{message} Review this change before running.'
             if warning not in repairs:
                 repairs.append(warning)
     _validate_tabular_composition_requirements(
@@ -3259,6 +3278,32 @@ def build_step_result(
 # Elicitation
 # --------------------------------------------------------------------------------------
 
+_ELICITATION_PROBLEM_TEXT = {
+    'fields_missing': 'The question set declared no fields.',
+    'field_not_object': "Field '{field_name}' is not an object.",
+    'array_items_not_primitive': "Field '{field_name}' is an array of a non-primitive type.",
+    'field_type_unsupported': "Field '{field_name}' uses unsupported type '{field_type}'.",
+    'fields_not_renderable': 'No renderable fields survived validation.',
+}
+
+
+def json_value_kind(value):
+    """The JSON kind of a value, as a closed code that says nothing of its content."""
+    if value is None:
+        return 'null'
+    if isinstance(value, bool):
+        return 'boolean'
+    if isinstance(value, (int, float)):
+        return 'number'
+    if isinstance(value, str):
+        return 'string'
+    if isinstance(value, dict):
+        return 'object' if value else 'empty_object'
+    if isinstance(value, (list, tuple)):
+        return 'array'
+    return 'other'
+
+
 def validate_elicitation_schema(requested_schema):
     """Enforce the MCP restriction: a flat object of primitive properties.
 
@@ -3267,17 +3312,68 @@ def validate_elicitation_schema(requested_schema):
     holds to the restriction rather than merely aiming at it -- the card is a paged form,
     and a nested object would arrive as something it cannot draw.
     """
+    schema, problems = elicitation_schema_problems(requested_schema)
+    return schema, [_ELICITATION_PROBLEM_TEXT[problem['rule']].format(**problem) for problem in problems]
+
+
+def elicitation_problem_locations(problems, limit=8):
+    """Where a question's schema departs from the restriction, without its author's text.
+
+    Each entry names the rule, the field's position among the declared properties and the
+    types the restriction allows there. A field's own name and the type it asked for are the
+    author's words and stay out, so the result can be logged and returned to that author.
+    """
+    locations = []
+    for problem in problems[:limit]:
+        location = {'validation_rule': problem['rule']}
+        if 'field_index' in problem:
+            location['field_index'] = problem['field_index']
+        if problem['rule'] == 'fields_missing':
+            # Where the fields belong and what was there instead, as kinds: the rule alone
+            # did not say which part of the specification to change.
+            location.update({
+                key: problem[key] for key in (
+                    'argument_path', 'expected_type', 'minimum_properties',
+                    'requested_schema_kind', 'properties_kind',
+                ) if key in problem
+            })
+        if problem['rule'] == 'field_type_unsupported':
+            location['allowed_values'] = [*ELICITATION_PRIMITIVE_TYPES, 'array']
+        elif problem['rule'] == 'array_items_not_primitive':
+            location['allowed_values'] = list(ELICITATION_PRIMITIVE_TYPES)
+        elif problem['rule'] == 'field_not_object':
+            location['expected_type'] = 'object'
+        locations.append(location)
+    return locations
+
+
+def elicitation_schema_problems(requested_schema):
+    """The one implementation of the restriction: ``(schema, problems)``.
+
+    A problem is a rule and, for a field, its position, name and requested type. Callers that
+    speak to a person render them as text (``validate_elicitation_schema``); callers that
+    return a finding to the question's author use ``elicitation_problem_locations``.
+    """
     errors = []
+    written_schema = requested_schema
     requested_schema = requested_schema if isinstance(requested_schema, dict) else {}
 
     properties = requested_schema.get('properties')
     if not isinstance(properties, dict) or not properties:
-        return None, ['The question set declared no fields.']
+        return None, [{
+            'rule': 'fields_missing',
+            'argument_path': 'requested_schema.properties', 'expected_type': 'object',
+            'minimum_properties': 1,
+            'requested_schema_kind': json_value_kind(written_schema),
+            'properties_kind': (
+                'missing' if 'properties' not in requested_schema else json_value_kind(properties)
+            ),
+        }]
 
     clean_properties = {}
-    for name, rules in list(properties.items())[:ELICITATION_MAX_PROPERTIES]:
+    for field_index, (name, rules) in enumerate(list(properties.items())[:ELICITATION_MAX_PROPERTIES]):
         if not isinstance(rules, dict):
-            errors.append(f"Field '{name}' is not an object.")
+            errors.append({'rule': 'field_not_object', 'field_index': field_index, 'field_name': name})
             continue
 
         field_type = _text(rules.get('type')).lower() or 'string'
@@ -3288,10 +3384,15 @@ def validate_elicitation_schema(requested_schema):
             items = rules.get('items') if isinstance(rules.get('items'), dict) else {}
             item_type = _text(items.get('type')).lower() or 'string'
             if item_type not in ELICITATION_PRIMITIVE_TYPES:
-                errors.append(f"Field '{name}' is an array of a non-primitive type.")
+                errors.append({
+                    'rule': 'array_items_not_primitive', 'field_index': field_index, 'field_name': name,
+                })
                 continue
         elif field_type not in ELICITATION_PRIMITIVE_TYPES:
-            errors.append(f"Field '{name}' uses unsupported type '{field_type}'.")
+            errors.append({
+                'rule': 'field_type_unsupported', 'field_index': field_index, 'field_name': name,
+                'field_type': field_type,
+            })
             continue
 
         clean = {'type': 'array' if is_array else field_type}
@@ -3318,7 +3419,7 @@ def validate_elicitation_schema(requested_schema):
         clean_properties[_text(name)] = clean
 
     if not clean_properties:
-        return None, errors or ['No renderable fields survived validation.']
+        return None, errors or [{'rule': 'fields_not_renderable'}]
 
     required = [
         name for name in _string_list(requested_schema.get('required'))
@@ -3382,7 +3483,13 @@ def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=
             try:
                 resource_fields[name] = normalize_choice_hint(schema['properties'][name], hint)
             except ValueError as exc:
-                raise PlanValidationError('The planner supplied an invalid choice question.') from exc
+                # The validator names its rule and where; the field is located by position
+                # among the declared properties, not by the name its author gave it.
+                raise PlanValidationError(
+                    'The planner supplied an invalid choice question.',
+                    rule=getattr(exc, 'rule', None),
+                    diagnostics={**getattr(exc, 'detail', {}), 'field_index': names.index(name)},
+                ) from exc
             continue
         if hint.get('input') != 'files':
             continue

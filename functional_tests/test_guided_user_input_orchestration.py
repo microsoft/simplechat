@@ -1,9 +1,10 @@
 # test_guided_user_input_orchestration.py
 """Functional tests for durable user-input waits in real orchestration execution.
 
-Version: 0.261.412
+Version: 0.261.500
 Implemented in: 0.261.411
 Question recovery cache coverage added in: 0.261.412
+The initialized question validator says where a specification is wrong: 0.261.495
 Uses the existing initialized application and SDK-default offline harness.
 """
 
@@ -179,3 +180,92 @@ def test_planner_question_projection_and_cancellation_keep_sdk_etags(harness, mo
     assert cancelled["status"] == "completed" and cancelled["cancelled"]
     remaining = runs.list_pending_questions("owner", "conversation-1")
     assert remaining == []
+
+
+def test_the_initialized_question_validator_says_where_a_specification_is_wrong(harness, monkeypatch):
+    """0.261.495: the validator the application binds refused a faulty requested schema with one
+    rule and no position, and a faulty choice hint as "unavailable". Both are faults in what the
+    question's author wrote, so each now says where and is marked as correctable by that author."""
+    owner = importlib.import_module("functions_user_input")
+    monkeypatch.setattr(owner, "_services", owner._services)
+    configure_real_credentials(harness, monkeypatch, manifest())
+    normalize = owner.services().normalize_question
+
+    def spec(properties, fields=None):
+        return {
+            "message": "PRIVATE_MESSAGE", "requested_schema": {"type": "object", "properties": properties},
+            **({"ui_hints": {"fields": fields}} if fields else {}),
+        }
+
+    def refused(specification):
+        with pytest.raises(owner.UserInputError) as failure:
+            normalize(specification, "checkpoint")
+        error = failure.value
+        assert (error.code, error.status_code, error.in_specification) == ("input_invalid", 400, True)
+        assert "PRIVATE" not in repr(error.detail).upper()
+        return error.rule, error.detail
+
+    accepted = normalize(spec({"audience": {"type": "string"}}, {"audience": {
+        "input": "choices", "choices": ["Team", "Leadership"], "allow_custom": True,
+    }}), "checkpoint")
+    assert list(accepted["requested_schema"]["properties"]) == ["audience"]
+    assert accepted["ui_hints"]["fields"]["audience"]["allow_custom"] is True
+
+    assert refused(spec({
+        "audience": {"type": "string"},
+        "PRIVATE_ADDRESS": {"type": "object"},
+        "PRIVATE_ROWS": {"type": "array", "items": {"type": "object"}},
+    })) == ("requested_schema_invalid", {
+        "schema_problem_count": 2, "first_schema_problem_rule": "field_type_unsupported",
+        "requested_schema_kind": "object", "unread_name_count": 0,
+        "read_names": ["message", "requested_schema", "ui_hints"],
+        "schema_problems": [
+            {"validation_rule": "field_type_unsupported", "field_index": 1,
+             "allowed_values": ["string", "number", "integer", "boolean", "array"]},
+            {"validation_rule": "array_items_not_primitive", "field_index": 2,
+             "allowed_values": ["string", "number", "integer", "boolean"]},
+        ],
+    })
+    # 0.261.500: a specification with no fields is told where the fields go and what it held
+    # there instead, as kinds. The rule alone did not say which part to change.
+    missing = {
+        "validation_rule": "fields_missing", "argument_path": "requested_schema.properties",
+        "expected_type": "object", "minimum_properties": 1,
+    }
+    names = {"read_names": ["message", "requested_schema", "ui_hints"]}
+    assert refused({"message": "PRIVATE_MESSAGE"}) == ("requested_schema_invalid", {
+        "schema_problem_count": 1, "first_schema_problem_rule": "fields_missing",
+        "requested_schema_kind": "missing", "properties_kind": "missing", "unread_name_count": 0, **names,
+        "schema_problems": [{**missing, "requested_schema_kind": "null", "properties_kind": "missing"}],
+    })
+    # The fields were written under a name the specification is not read by.
+    assert refused({"message": "PRIVATE_MESSAGE", "PRIVATE_QUESTIONS": [{"PRIVATE_NAME": "x"}]}) == (
+        "requested_schema_invalid", {
+            "schema_problem_count": 1, "first_schema_problem_rule": "fields_missing",
+            "requested_schema_kind": "missing", "properties_kind": "missing", "unread_name_count": 1, **names,
+            "schema_problems": [{**missing, "requested_schema_kind": "null", "properties_kind": "missing"}],
+        },
+    )
+    # A schema that declares an object and lists nothing in it.
+    assert refused({"message": "PRIVATE_MESSAGE", "requested_schema": {"type": "object", "properties": {}}}) == (
+        "requested_schema_invalid", {
+            "schema_problem_count": 1, "first_schema_problem_rule": "fields_missing",
+            "requested_schema_kind": "object", "properties_kind": "empty_object", "unread_name_count": 0, **names,
+            "schema_problems": [{**missing, "requested_schema_kind": "object", "properties_kind": "empty_object"}],
+        },
+    )
+    # A schema written as text inside the specification, and fields written as a list.
+    assert refused({"requested_schema": "PRIVATE_TEXT"})[1]["requested_schema_kind"] == "string"
+    assert refused({"requested_schema": {"properties": [{"PRIVATE_NAME": "x"}]}})[1]["properties_kind"] == "array"
+    # A closed field that also allows a custom answer: the second declared field.
+    assert refused(spec(
+        {"audience": {"type": "string"}, "PRIVATE_FORMAT": {"type": "string", "enum": ["PRIVATE_A", "PRIVATE_B"]}},
+        {"PRIVATE_FORMAT": {"input": "choices", "choices": ["PRIVATE_A", "PRIVATE_B"], "allow_custom": True}},
+    )) == ("allow_custom_with_enum", {"field_index": 1})
+    assert refused(spec(
+        {"audience": {"type": "string"}},
+        {"audience": {"input": "choices", "choices": ["PRIVATE_A", {"value": "PRIVATE_B", "PRIVATE_COLOUR": "red"}]}},
+    )) == ("choice_property_unknown", {
+        "choice_index": 1, "allowed_properties": ["value", "label", "description"],
+        "extra_property_count": 1, "field_index": 0,
+    })

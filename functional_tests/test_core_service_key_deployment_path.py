@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for core service key deployment path and OpenAI endpoint-only fallback.
-Version: 0.261.489
+Version: 0.261.504
 Implemented in: 0.240.005
 Optional Web IQ supplied-secret exception added in: 0.261.405
 

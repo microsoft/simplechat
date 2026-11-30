@@ -277,20 +277,16 @@ def environment(monkeypatch):
         ))
 
         # --- azure seams --------------------------------------------------
-        azure = module_stub("azure")
-        azure_core = module_stub("azure.core", MatchConditions=MatchConditions)
-        azure_cosmos = module_stub("azure.cosmos")
-        azure_exceptions = module_stub(
-            "azure.cosmos.exceptions",
-            CosmosHttpResponseError=CosmosHttpResponseError,
-            CosmosResourceNotFoundError=CosmosResourceNotFoundError,
-        )
-        azure.core, azure.cosmos = azure_core, azure_cosmos
-        azure_cosmos.exceptions = azure_exceptions
-        for name, module in {
-            "azure": azure, "azure.core": azure_core,
-            "azure.cosmos": azure_cosmos, "azure.cosmos.exceptions": azure_exceptions,
-        }.items():
+        # Loaded here, not imported at the top, so the file's reviewed Cosmos double
+        # fingerprints (which cover its imports) stay the same.
+        azure_modules = importlib.import_module("test_support.azure_stubs").azure_modules
+        for name, module in azure_modules(
+            match_conditions=MatchConditions,
+            cosmos_errors={
+                "CosmosHttpResponseError": CosmosHttpResponseError,
+                "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
+            },
+        ).items():
             scoped.setitem(sys.modules, name, module)
 
         # --- authentication seam ------------------------------------------

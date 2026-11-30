@@ -1,8 +1,8 @@
-# Azure Government Speech routing, failure reporting, and deployment configuration (0.261.489)
+# Azure Government Speech routing, failure reporting, and deployment configuration (0.261.504)
 
 Speech routing and failure reporting fixed in version: **0.261.450**
 
-Deployment configuration fixed in version: **0.261.489**
+Deployment configuration fixed in version: **0.261.504**
 
 Tracking issue: [#1946](https://github.com/microsoft/simplechat/issues/1946).
 Application version: `application/single_app/config.py`.
@@ -24,7 +24,7 @@ These are code-level findings, not a confirmed diagnosis of a customer's inciden
 No customer logs, credentials, deployed version, authentication mode, or failing
 workflow were available.
 
-Version 0.261.489 addresses a separate deployment-time root cause. The Bicep
+Version 0.261.504 addresses a separate deployment-time root cause. The Bicep
 Speech account output is an STS token URL ending in
 `/sts/v1.0/issuetoken`, while the application requires the resource base
 endpoint for Speech SDK configuration. Post-configuration previously persisted

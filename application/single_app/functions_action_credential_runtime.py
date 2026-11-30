@@ -151,15 +151,42 @@ def configure_action_credential_runtime():
         resolve_agent=resolve_agent,
     ))
     # Bind initialized validators rather than importing orchestration/bootstrap in a tool.
-    from functions_user_input import configure_user_input, UserInputServices, UserInputError
-    from functions_orchestration_schema import normalize_elicitation, validate_elicitation_schema
+    from functions_user_input import (
+        configure_user_input, specification_refusal, UserInputServices, UserInputError,
+    )
+    from functions_orchestration_schema import (
+        elicitation_problem_locations, elicitation_schema_problems, json_value_kind, normalize_elicitation,
+        PlanValidationError,
+    )
     from functions_orchestration_context import normalize_elicitation_answer, ElicitationContextError
 
     def normalize_question(spec, checkpoint_id):
-        _schema, errors = validate_elicitation_schema(spec.get("requested_schema"))
-        if errors or _schema is None:
-            raise UserInputError("input_invalid", 400)
-        return normalize_elicitation(spec, checkpoint_id, revision=1)
+        # Both refusals are faults in what the question's author wrote, so each says where:
+        # that author is told, and can correct it, instead of the answer ending.
+        _schema, problems = elicitation_schema_problems(spec.get("requested_schema"))
+        if problems or _schema is None:
+            locations = elicitation_problem_locations(problems)
+            # The shape of what was written, as kinds and counts: which of the three names the
+            # specification is read by are present, and how many names it holds that are not
+            # read at all. The author sees where its fields went; the log shows the same.
+            known = ("message", "requested_schema", "ui_hints")
+            raise specification_refusal(
+                "requested_schema_invalid", schema_problem_count=len(problems),
+                **({"first_schema_problem_rule": locations[0]["validation_rule"]} if locations else {}),
+                requested_schema_kind=(
+                    json_value_kind(spec["requested_schema"]) if "requested_schema" in spec else "missing"
+                ),
+                **({"properties_kind": locations[0]["properties_kind"]}
+                   if locations and "properties_kind" in locations[0] else {}),
+                unread_name_count=len([name for name in spec if name not in known]),
+                read_names=list(known),
+                schema_problems=locations,
+            )
+        try:
+            return normalize_elicitation(spec, checkpoint_id, revision=1)
+        except PlanValidationError as error:
+            # The schema passed, so what remains is a choice hint the schema does not allow.
+            raise specification_refusal(error.rule or "choice_hint_invalid", **error.diagnostics) from error
 
     def normalize_answer(question, response, context, user_id, conversation_id):
         try:

@@ -18,6 +18,7 @@ import re
 
 from jsonschema import Draft202012Validator
 
+from functions_schema_diagnostics import schema_error_location
 from functions_tabular_transformations import (
     TabularTransformationEvaluationError,
     TabularTransformationSpecError,
@@ -26,6 +27,7 @@ from functions_tabular_transformations import (
     get_tabular_transformation_model_fields,
     get_tabular_transformation_source_references,
     normalize_tabular_transformation_spec,
+    TABULAR_AGGREGATE_VALUE_TYPES,
     read_formatted_number,
     tabular_number_readings,
 )
@@ -49,7 +51,8 @@ RELATIONAL_COLUMN_RULES = (
     "stepid.allocation_status; cumulative_sum preserves its input and adds stepid.cumulative_value "
     "and stepid.cumulative_status. Shared-ancestor branches may rejoin only after their output column namespaces are "
     "provably disjoint, usually through project or aggregate. Aggregated sum/min/max values are "
-    "decimal strings."
+    "decimal strings. A min or max measure with value_type date or datetime reads its column as "
+    "dates and its value is ISO 8601 text; a measure without value_type reads numbers."
 )
 RELATIONAL_EXPRESSION_GRAMMAR = (
     "Expressions (filter predicate, transform and output fields) are deterministic "
@@ -58,7 +61,9 @@ RELATIONAL_EXPRESSION_GRAMMAR = (
     "with exactly these keys: copy{op,source}; round{op,value,scale 0-12,mode half_up|half_even}; "
     "case{op,branches:[{when,then}],else}; coalesce{op,values}; all|any{op,values}; not|is_null{op,value}; "
     "in{op,value,values,case_sensitive?}; eq|ne|lt|lte|gt|gte{op,left,right,value_type?,case_sensitive?}; "
-    "add|subtract|multiply|divide{op,values} or {op,left,right}. Operands nest with the same grammar. "
+    "add|subtract|multiply|divide{op,values} or {op,left,right}; "
+    "date_diff{op,start,end,unit days|seconds}; date_add{op,value,amount,unit days|seconds}. "
+    "Operands nest with the same grammar. "
     "Arithmetic on an empty or boolean operand fails, so guard it with coalesce or case with is_null. "
     "A numeric operand is a number or text that writes one: a currency symbol, commas between groups "
     "of three digits, a minus sign or parentheses for a negative, and a trailing percent sign (divided "
@@ -66,7 +71,13 @@ RELATIONAL_EXPRESSION_GRAMMAR = (
     "The decimal mark is a point unless the dataset declares the column in comma_decimal_columns. "
     "A division whose exact quotient does not terminate must be the direct value of a round expression. "
     "A numeric output must be exactly representable as a JSON number; otherwise round it or declare "
-    "type string."
+    "type string. "
+    "A date is ISO 8601 text: YYYY-MM-DD, or a date and time. Arithmetic does not read a date. "
+    "date_diff is the number end minus start: unit days counts calendar days and leaves the time "
+    "of day out, unit seconds reads the date and time. date_add is the date moved by a whole "
+    "amount of the unit. Comparing with value_type date orders calendar days; value_type datetime "
+    "orders the date and time. A date value without a time is read as its midnight. A field of "
+    "type date holds the calendar day only; a date and time is held in a field of type string."
 )
 RELATIONAL_EXPRESSION_POINTER = "A deterministic expression; its grammar is in the relational_spec description."
 _NAME = {"type": "string", "pattern": r"^[A-Za-z][A-Za-z0-9_]{0,47}$"}
@@ -156,6 +167,13 @@ def relational_spec_schema():
             "items": _object({
                 "name": _NAME, "operation": {"enum": ["count", "sum", "min", "max", "distinct_count"]},
                 "column": _COLUMN,
+                "value_type": {
+                    "enum": list(TABULAR_AGGREGATE_VALUE_TYPES),
+                    "description": (
+                        "What a min or max measure reads its column as: number when omitted, "
+                        "date for calendar days, datetime for a date and time."
+                    ),
+                },
             }, ["name", "operation"]),
         },
     }, ["id", "op", "input", "by", "measures"])
@@ -199,6 +217,8 @@ _DETAIL_KEYS = frozenset({
     "check", "role", "category", "step_index", "step_op", "transform_code", "missing_count",
     "field_index", "expression_index", "value_index", "measure_index",
     "left_category", "right_category", "expected_type",
+    "schema_keyword", "schema_problem_count", "schema_path",
+    "value_kind", "unreadable_value_count", "value_count",
 })
 NATIVE_DIAGNOSTIC_KEYS = {
     "check": "native_check", "role": "native_role", "category": "native_category",
@@ -208,10 +228,15 @@ NATIVE_DIAGNOSTIC_KEYS = {
     "value_index": "native_value_index", "measure_index": "native_measure_index",
     "left_category": "native_left_category", "right_category": "native_right_category",
     "expected_type": "expected_type",
+    "schema_keyword": "native_schema_keyword", "schema_problem_count": "native_schema_problem_count",
+    "schema_path": "native_schema_path",
+    "value_kind": "native_value_kind", "unreadable_value_count": "native_unreadable_value_count",
+    "value_count": "native_value_count",
 }
 
 
 MODEL_FEEDBACK_MAX_NAMES = 200
+MODEL_FEEDBACK_MAX_SCHEMA_PROBLEMS = 8
 
 
 def safe_native_detail(detail):
@@ -312,13 +337,43 @@ def with_operation_version(value):
     return {**value, "version": derived}, authored
 
 
+def _schema_failure(value):
+    """The failure for a program that departs from its schema, or None when it conforms.
+
+    Every departure is located by the schema's own names: its keyword, its property path, the
+    operation a step names and what the schema allows there. The first is the failure's detail;
+    up to ``MODEL_FEEDBACK_MAX_SCHEMA_PROBLEMS`` go back to the program's author.
+    """
+    errors = sorted(
+        Draft202012Validator(relational_spec_schema()).iter_errors(value),
+        key=lambda error: [(type(part) is str, part) for part in error.absolute_path],
+    )
+    if not errors:
+        return None
+    problems = []
+    for error in errors[:MODEL_FEEDBACK_MAX_SCHEMA_PROBLEMS]:
+        path = list(error.absolute_path)
+        problems.append({
+            **({"step_index": path[1]} if len(path) > 1 and path[0] == "steps" and type(path[1]) is int else {}),
+            **schema_error_location(error),
+        })
+    first = problems[0]
+    return TabularRelationalError("relational_spec_invalid", detail={
+        "check": "schema", "schema_keyword": first["argument_keyword"],
+        # Schema-defined names and positions only, so the log says which array or object it was.
+        "schema_path": first.get("argument_path"),
+        "schema_problem_count": len(errors),
+        **({"step_index": first["step_index"]} if "step_index" in first else {}),
+        **({"step_op": first["argument_branch"]} if "argument_branch" in first else {}),
+    }, feedback={"schema_problems": problems, "schema_problem_count": len(errors)})
+
+
 def normalize_relational_spec(value, document_ids=None):
     """Reject malformed/ambiguous graphs before any file is read."""
     try:
-        valid = isinstance(value, dict) and next(
-            Draft202012Validator(relational_spec_schema()).iter_errors(value), None,
-        ) is None
-        _require(valid, check="schema")
+        failure = _schema_failure(value)
+        if failure is not None:
+            raise failure
         _require(len(json.dumps(value, allow_nan=False).encode("utf-8")) <= 65536, check="size_limit")
         spec = deepcopy(value)
         datasets = spec["datasets"]
@@ -383,6 +438,11 @@ def normalize_relational_spec(value, document_ids=None):
                     item["operation"] == "count" or "column" in item
                     for item in step["measures"]
                 ), check="measure_column_required", **where)
+                # Only an ordering reads dates: a sum or a count of dates is not a date.
+                _require(all(
+                    item.get("value_type", "number") == "number" or item["operation"] in ("min", "max")
+                    for item in step["measures"]
+                ), check="measure_value_type", **where)
                 next_namespaces = {name}
             origins[name] = set().union(*(origins[item] for item in inputs))
             namespaces[name] = next_namespaces
@@ -711,6 +771,7 @@ def _aggregate(step, table, budget):
             else:
                 value = aggregate_precise_tabular_values(
                     measure_values(group, measure["column"]), operation,
+                    value_type=measure.get("value_type", "number"),
                     diagnostic_detail={"measure_index": measure_index},
                 )
             values[f'{step["id"]}.{measure["name"]}'] = value

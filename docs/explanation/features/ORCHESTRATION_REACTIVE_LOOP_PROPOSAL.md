@@ -19,6 +19,11 @@ Implemented so far:
 - Fix (0.261.456): a multi-file calculation planned without its preparation step is rejected in planning; the prompt now matches the capability. See `../fixes/ORCHESTRATION_PREPARED_CALCULATION_BINDING_FIX.md`.
 - Phase 3, first part (0.261.457, off by default): progress ledger and one typed step recovery inside a run. Model-chosen recoveries, strict structured output and server-derived bindings are not built. See `ORCHESTRATION_PROGRESS_LEDGER.md`.
 - Phase 3, second part (0.261.458, same setting): a failed run is followed by its next attempt without sign-off when that attempt stays inside the approved plan. The successors are the two the server already defined; a plan the model rewrites after a failure is not built.
+- Fix (0.261.500, not yet run): dates in calculations, correction loops that follow the author's progress (calculation program and planner), and a larger budget after a reply cut at its limit. See `../fixes/CALCULATION_DATES_AND_RUN_495_FINDINGS_FIX.md`.
+- Section 7, build 1 (0.261.501, off by default, not yet run): the turn ledger, one record of what was done to answer each message. It records and changes no behaviour. See `ORCHESTRATION_TURN_LEDGER.md`.
+- Section 7, build 2 (0.261.502, off by default, not yet run): sources by name. The planning model reads and writes a short label in place of each document ID, a step that names no documents is connected to the selected sources, and a selected source the plan does not read is told to the planner once and then stated on the plan and after the answer, not refused. See `ORCHESTRATION_SOURCES_BY_NAME.md`.
+- Section 7, build 3, first part (0.261.503, off by default, not yet run): one turn across its attempts. A failed attempt the server goes on from says so, its saved message is marked as replaced when the next attempt starts, and the page keeps the turn in progress and ends it with one message. See `ORCHESTRATION_ONE_TURN.md`.
+- Next (section 7, not built): the planner revising a plan after a failure, and a call budget for a whole turn chosen from the ledger's first run.
 
 Second test run, 17-18 November 2026 (deployed as 0.261.450, 90 requests): no planning
 crashes; 2 requests could not be planned (25 of 181 in the baseline); 1 second-round
@@ -146,15 +151,36 @@ A running list. An item is added when a rerun or a review finds it, and marked c
 the version that closed it once a rerun confirms the fix. "Fixed" without a confirming rerun
 stays open.
 
-Last updated: 22 November 2026, from the 0.261.478 run (27 conversations, 16:37 to 17:46 UTC).
-Of 61 prompts the harness ran, 50 completed, 9 ended partial and 2 failed (74 runs counting
-next attempts). Five more prompts were refused at planning, and 10 were answered outside the
-harness (9 completed, 1 `stream_failed`). The 0.261.477 run had 51 of 62 completed, 8 partial
-and 3 failed, with 2 refused at planning.
+Last updated: 29 November 2026, from the 0.261.495 run (96 conversations, 14:00 to 18:30 UTC).
+Of 230 turns that recorded an outcome, 195 completed and 35 did not. Ten more requests could
+not be planned (item 15). 43 turns had a second or third attempt and 14 of those completed.
 
-Most text fields added to the logs in 0.261.478 did not reach telemetry: their keys were not
-on the telemetry allow-list. Fixed in 0.261.480 (`DIAGNOSTIC_RULE_FIELDS_TELEMETRY_FIX.md`).
-Where an item below says a field "will show", that needs a run on 0.261.480 or later.
+How the 35 ended, by the last step that failed: 22 on a calculation (items 2, 17 and 38 to
+41), 4 on the answer step, 3 on a file step (item 46), 3 with no failed step recorded, and 1
+each on an action (item 45), a document comparison and deep research. 263 findings were
+returned to the authors of calculation programs and 140 corrections to the planner.
+
+No run ending raised the error of item 34. Changed in 0.261.500 and not yet run: items 38 to
+40 and 42, and the question finding of item 30. See `CALCULATION_DATES_AND_RUN_495_FINDINGS_FIX.md`.
+
+Previous update: 28 November 2026, from the 0.261.490 run (59 conversations, 27 November 21:38
+to 28 November 05:43 UTC, in two sittings). Of 167 prompts the harness ran, 135 completed, 30
+ended partial and 2 failed (221 runs counting next attempts). Eleven more prompts were refused
+at planning, and 11 were answered outside the harness (10 completed, 1 `stream_failed`). The
+first sitting completed 97 of 105; the second 38 of 62. The 0.261.482 run had 63 of 79
+completed.
+
+How the 32 prompts that did not complete ended: 24 on a calculation (items 2 and 17), 2 on an
+answer step whose input did not fit (item 19), 2 on a partial document analysis (item 26), 2 on
+an action whose model called no function (item 35), 1 on a composed answer judged incomplete
+(item 25) and 1 on a file step that recorded no cause (item 36). All four runs that paused for
+a session completed afterwards.
+
+Every run ending on 0.261.490 also raised an error after its answer was saved (item 34).
+
+Changed in 0.261.495 and run on 29 November 2026: items 2, 15, 17, 19, 30, 34, 35 and 36, and
+the record of a completeness report with a rejected answer quote. See
+`RUN_ENDING_EVENT_AND_RUN_490_FINDINGS_FIX.md`. What that run showed is in each item below.
 
 0.261.476 was written and reviewed as 0.261.474. Development used 0.261.474 and 0.261.475 for
 other work before it merged, so it was renumbered.
@@ -163,28 +189,45 @@ other work before it merged, so it was renumbered.
 
 | # | Item | Found | State |
 |---|---|---|---|
-| 2 | One tabular scenario does not converge: told three times that an aggregate met a non-numeric value, the author does not correct it, on two attempts. | 0.261.473 rerun | Not investigated. Seen again on 0.261.476: the same aggregate measure met text in two conversations; one completed on its second attempt, one did not. On 0.261.477 a numeric value that is text, empty or boolean was returned 11 times and ended 2 attempts; with a comparison between incompatible types (2) and an empty date (2, item 21) these are the data-fit faults that remain. On 0.261.478 a numeric value that is text was returned 8 times; one attempt was told it three times and ended there, and the prompt ended partial after two attempts. From 0.261.481 the record of a returned finding says where it is and whether it repeats the one the author already held, so the next run shows whether that was one place or three. |
-| 3 | Follow-up prompts are refused the tabular source at planning (`source_unavailable`, `document_authorization_required`). | 0.261.472 and 0.261.473 reruns | Changed in 0.261.481. Five times on 0.261.478. Cause: the plan named a document ID outside the documents the request may read, and that refusal was not one the planner is asked to correct, so planning ended on the first proposal with two corrections unused. In the two turns traced, one had three documents selected and named a fourth ID, and one had no selection and named nine documents with fifteen candidates. The refusal is now returned to the planner with the IDs it named; the set a plan may name is unchanged. See `PLAN_DOCUMENT_UNAVAILABLE_CORRECTION_FIX.md`. Open until a rerun shows it corrected. |
+| 2 | One tabular scenario does not converge: told three times that an aggregate met a non-numeric value, the author does not correct it, on two attempts. | 0.261.473 rerun | Not investigated. Seen again on 0.261.476: the same aggregate measure met text in two conversations; one completed on its second attempt, one did not. On 0.261.477 a numeric value that is text, empty or boolean was returned 11 times and ended 2 attempts; with a comparison between incompatible types (2) and an empty date (2, item 21) these are the data-fit faults that remain. On 0.261.478 a numeric value that is text was returned 8 times; one attempt was told it three times and ended there, and the prompt ended partial after two attempts. From 0.261.481 the record of a returned finding says where it is and whether it repeats the one the author already held, so the next run shows whether that was one place or three. On 0.261.482 the finding record shows it is one place: in two runs the same aggregate measure at the same step met text, was returned, and was returned again unchanged (`correction_repeated`). A numeric value that is text was returned 13 times and one that is empty or boolean 7 times, of 72 findings; two prompts ended partial on one. On 0.261.490 a numeric value that is text was returned 45 times from an aggregate measure and ended 18 steps, the largest single cause in that run. Changed in 0.261.495: the finding carries the value's kind by the calculation's own reading and, for an aggregate, how many of the measure's values cannot be read, so one stray cell and a column of text are told apart. Not known: whether the author can correct either with the operations it has. On 0.261.495 a numeric value that is text was returned 18 times. The larger cause was a date column read as a number (item 38): the author had no operation that reads a date. |
 | 4 | A join whose matches contradict its declared cardinality is not returned to the calculation's author. | 0.261.468 rerun | Changed in 0.261.477: the three cardinality checks are returned with the side that repeats (3 runs on 0.261.476 stopped here). An overlapping effective interval is still refused. Open until a rerun shows it returned and corrected. |
-| 5 | An effective-date column must hold `YYYY-MM-DD`; a date written another way is not read as a date. | 0.261.476 review | Known limit. The finding is returned to the author from 0.261.476. |
-| 7 | `context_unavailable` after waiting. | 0.261.472 rerun (2 runs); not seen on 0.261.473 or 0.261.476 | Changed in 0.261.482. Twice on 0.261.478 (one reported as `result_unavailable`), of 5 runs that waited. Every run that waited had paused on a pending spreadsheet computation and was resumed by the scheduler, which has no session; a result that names an external source is authorized against the session on every read, so that resume could only fail. A paused run now records whether its results need a session; the scheduler leaves such a run alone and the request that started it continues it on its own worker. The session requirement is unchanged. If that worker is lost the run is closed at its deadline; a signed-in continue route for the browser is not built. See `PAUSED_RUN_SESSION_CONTINUATION_FIX.md`. Open until a rerun shows a marked run continued. |
+| 5 | An effective-date column must hold `YYYY-MM-DD`; a date written another way is not read as a date. | 0.261.476 review | Known limit. The finding is returned to the author from 0.261.476. From 0.261.500 the same limit applies to date measures, `date_diff` and `date_add`, which read ISO 8601 text with or without a time. |
 | 9 | Three more calculation faults returned to the author (shared column names, datasets that are not the planned documents, a non-date effective value). | 0.261.472 and 0.261.473 reruns | Changed in 0.261.476. Shared column names was returned once and corrected (0.261.476 rerun). The other two have not occurred since. |
 | 10 | Eleven functional test files have failures that predate this work, and three more stall or fail the same way on earlier commits (`test_action_credentials_chat_reconstruction.py`, `test_tabular_row_orchestration_scale.py`, `test_orchestration_research_selection.py`). | 0.261.470 to 0.261.476 test runs | Not investigated |
 | 11 | Release notes for 0.261.468 to 0.261.476. | | Deferred |
-| 12 | A full run of all 30 scenarios. | | Run on 0.261.477 as 28 scenarios: 51 of 62 prompts completed. The two service-now scenarios were left out and have not been run. Run again on 0.261.478: 50 of 61 completed. |
+| 12 | A full run of all 30 scenarios. | | Run on 0.261.477 as 28 scenarios: 51 of 62 prompts completed. The two service-now scenarios were left out and have not been run. Run again on 0.261.478: 50 of 61 completed. Run again on 0.261.482: 63 of 79 completed. Run on 0.261.490: 135 of 167. Run on 0.261.495 as 96 cases: 195 of 230 recorded turns completed. |
 | 14 | After a calculation's second attempt, compose stops with `result_tabular_calculation_incomplete`, twice, to the round limit. | 0.261.476 rerun (1 conversation) | Not investigated. Not seen on 0.261.477. |
-| 15 | A follow-up is refused at planning with `plan_arguments_invalid` (`tabular_requirement_sources_invalid`). | 0.261.476 rerun (1) | Not investigated. On 0.261.477 one follow-up was refused at planning with `source_binding_required` (`document_sources_required`), and one prompt after three planning tries with `deliverables_invalid` (`available_deliverable_declined`; the first two tries were refused for `invalid_unavailable_reason`). A prompt refused at planning records no execution outcome. Not seen on 0.261.478. |
-| 17 | A calculation's author still spends all three calls on program-shape faults (`relational_spec_invalid` for schema, transform or predicate, `relational_source_unused`, `relational_column_missing`), attempt after attempt, to the round limit. The next attempt starts without the last program or its finding. | 0.261.477 run (2 conversations to the round limit, and most second attempts; `relational_column_missing` was returned 12 times and `relational_spec_invalid` 24) | Changed in 0.261.478: the first call of a next attempt is given the previous attempt's last program and its finding. Only the last program is carried. Open until a rerun shows the carried record and fewer repeated findings. On 0.261.478 the program was carried into 11 next attempts: 5 completed and 6 failed again. `relational_spec_invalid` was returned 18 times and `relational_column_missing` 9, of 57 findings. Five prompts still ended partial on a calculation (7 on 0.261.477). |
-| 19 | The completeness check on a composed answer is unavailable (`completeness_unavailable`), on both attempts. | 0.261.477 run (1 prompt) | Explained by the existing log: the check's input does not fit the model's input budget (`WorkflowContextBudgetError`), so checking again fails the same way, on every attempt. Not fixed: whether an answer whose check cannot run is delivered with a note or withheld is a product decision, and the size of the overrun and the source of the limit are not known until the next run logs them. From 0.261.478 the log carries the token counts and where the limit came from. Not seen on 0.261.478 (one check was unavailable for an invalid candidate reference, and its run completed). On 0.261.478 a different compose failure appeared: item 25. |
-| 20 | An action step fails (`step_failed`, `document_action_read_failed`); a next attempt needs confirmation and is not started. | 0.261.477 run (2 prompts) | Partly explained by the existing log. `document_action_read_failed`: the fourth read was refused because the document record's storage revision had changed under a paging cursor (`native_cursor_revision_changed`), with nothing to show the bytes had. Changed in 0.261.478: the cursor is bound to the document, its uploaded version and its bytes, not the record revision. See `NATIVE_INSPECTION_CURSOR_REVISION_FIX.md`. `step_failed`: stopped on the first function call, before any source was read, by a check that did not say which. From 0.261.478 every such stop names its rule (`failure_rule`). Not fixed. On 0.261.478 one action read failed again, not on a cursor: the accessibility report raised a `ValueError` on its first call, 51 ms in, with two documents bound, and logged the class name only. From 0.261.480 that log carries the application frames that raised. No `step_failed` on 0.261.478. |
-| 21 | A calculation meets an empty date cell (`date_value_is_empty`): returned to the author once per attempt, on the last call, and not corrected, to the round limit. The first attempt of the same prompt spent its three calls on a missing join key column. | 0.261.477 run (1 prompt, 2 attempts) | Not changed directly. From 0.261.478 the next attempt starts with the program that met the empty cell and that finding (item 17). Same family as item 2. On 0.261.478 an empty date was returned twice; one prompt completed on its second attempt, from the carried program. |
-| 22 | Outside the harness (direct chat), the tabular plugin refuses a selection (`TabularSelectionError`) 177 times in two conversations, 23 to 39 times within one answer, and one of those answers ends `stream_failed`. The event carried no code or operation. | 0.261.477 run | Not investigated. Not harness code. From 0.261.478 the event carries the selection rule, the plugin function and the number of choices offered back. On 0.261.478: 254 refusals in three conversations, each offering back zero choices. The code was dropped by the telemetry allow-list and the operation named a worker closure; both fixed in 0.261.480. |
+| 15 | A follow-up is refused at planning with `plan_arguments_invalid` (`tabular_requirement_sources_invalid`). | 0.261.476 rerun (1) | Not investigated. On 0.261.477 one follow-up was refused at planning with `source_binding_required` (`document_sources_required`), and one prompt after three planning tries with `deliverables_invalid` (`available_deliverable_declined`; the first two tries were refused for `invalid_unavailable_reason`). A prompt refused at planning records no execution outcome. Not seen on 0.261.478. On 0.261.490 eleven prompts were refused at planning, eight in the second sitting, under seven rules (`tabular_requirement_sources_incomplete`, `selected_documents_missing`, `tabular_requirement_required` and `prepared_calculation_binding_required` twice each; `step_shape_invalid`, `tabular_requirement_sources_invalid` and a `plan_invalid` with no rule once each). From 0.261.495 the final record says what the earlier attempts were refused for, whether the last repeats the previous, and where it was raised. On 0.261.495 ten requests could not be planned. Eight ended at the third attempt, each on a refusal that differed from the one before (`document_authorization_required`, `document_sources_required` and `selected_documents_missing` twice each; `tabular_requirement_required` and `unknown_argument` once each). One ended at its second attempt on a rule that is not returned for correction (`action_document_reader_required`, item 45), and one when its first reply was cut at its output budget. Changed in 0.261.500 (items 39 and 40). Six of the ten ended on a rule about which documents a step names: section 7.4. |
+| 17 | A calculation's author still spends all three calls on program-shape faults (`relational_spec_invalid` for schema, transform or predicate, `relational_source_unused`, `relational_column_missing`), attempt after attempt, to the round limit. The next attempt starts without the last program or its finding. | 0.261.477 run (2 conversations to the round limit, and most second attempts; `relational_column_missing` was returned 12 times and `relational_spec_invalid` 24) | Changed in 0.261.478: the first call of a next attempt is given the previous attempt's last program and its finding. Only the last program is carried. Open until a rerun shows the carried record and fewer repeated findings. On 0.261.478 the program was carried into 11 next attempts: 5 completed and 6 failed again. `relational_spec_invalid` was returned 18 times and `relational_column_missing` 9, of 57 findings. Five prompts still ended partial on a calculation (7 on 0.261.477). On 0.261.482 the program was carried into 13 next attempts: 5 completed and 8 failed again. `relational_spec_invalid` was returned 13 times (4 of them unchanged from the finding the author already held), `relational_column_missing` 12, `relational_match_ambiguous` 9 and `relational_source_unused` 7, of 72 findings. Five prompts ended partial on a calculation. On 0.261.490 a program that failed its schema was returned 46 times, 28 of them repeating the finding the author held, and ended 13 steps: the finding said `schema` and step 0 and nothing else. Changed in 0.261.495: each departure is returned with its keyword, its path, the operation the step names and what the schema allows. Open until a rerun shows fewer repeats. On 0.261.495 the program was carried into 42 next attempts. Of 263 findings, a missing column and a join that contradicted its cardinality were each returned 26 times, a transform that is not valid 22 times, a departure from the schema 31 times (item 41) and an unused source 10 times. 65 calculation steps failed. Changed in 0.261.500: the author is asked while its finding is new (item 39). |
+| 19 | The completeness check on a composed answer is unavailable (`completeness_unavailable`), on both attempts. | 0.261.477 run (1 prompt) | Open, and a product decision. Three prompts on 0.261.482, each on both attempts (none on 0.261.478, 1 on 0.261.477). The check's input does not fit the model's input budget (`WorkflowContextBudgetError`; limit known, from the model catalog; 5 or 6 pieces of evidence). Checking again fails the same way and so does the next attempt, which recomposes and meets the same limit. The sizes are still not in telemetry: the counts were logged under names containing `token`, which the telemetry filter treats as a secret and replaces with a present flag. Undecided: whether an answer whose check cannot run is delivered with a note, withheld, or checked against reduced evidence. Decided 25 November 2026: none of the three. The check is to be redesigned so that it does not need all the evidence in one call (section 6); not built. Changed in 0.261.490: the sizes are logged under names telemetry keeps, with how they were counted (`size_estimator`). When a model has no tokenizer known to the application the budget counts UTF-8 bytes as an upper bound, which is several times the token count for ordinary text; whether the three failed checks were counted that way is not known until a run on 0.261.490. On 0.261.490 the sizes are in telemetry. No check failed on its budget; two answer steps did (`result_input_too_large`), both counted in UTF-8 bytes (`utf8_upper_bound`): 1,060,988 and 3,908,035 against an input budget of 903,560 tokens. The installed tokenizer library does not know the model. Changed in 0.261.495: the model catalog declares the tokenizer of 33 OpenAI text models and the budget reads it. The first of those two would fit; the second, about a million tokens, would not, and waits for section 6. |
+| 20 | An action step fails (`step_failed`, `document_action_read_failed`); a next attempt needs confirmation and is not started. | 0.261.477 run (2 prompts) | Partly explained by the existing log. `document_action_read_failed`: the fourth read was refused because the document record's storage revision had changed under a paging cursor (`native_cursor_revision_changed`), with nothing to show the bytes had. Changed in 0.261.478: the cursor is bound to the document, its uploaded version and its bytes, not the record revision. See `NATIVE_INSPECTION_CURSOR_REVISION_FIX.md`. `step_failed`: stopped on the first function call, before any source was read, by a check that did not say which. From 0.261.478 every such stop names its rule (`failure_rule`). Not fixed. On 0.261.478 one action read failed again, not on a cursor: the accessibility report raised a `ValueError` on its first call, 51 ms in, with two documents bound, and logged the class name only. From 0.261.480 that log carries the application frames that raised. No `step_failed` on 0.261.478. On 0.261.482 the same failure twice in one conversation, and the 0.261.480 log names it: the accessibility report was asked for the comments of a Word file together with a non-default `native_section`, a cursor or a worksheet filter, and `get_document_accessibility_payload` refuses that combination with a plain `ValueError`. A plain error ends the step; the neighbouring refusal (comments asked of a format that has none) is typed and is returned to the action's model once for correction before any read. Both prompts failed, and a next attempt needs confirmation. Changed in 0.261.490: the Word refusal is typed, is checked before any read, and is returned to the action's model once with the names of the refused arguments (`WORD_COMMENT_REQUEST_AND_BUDGET_SIZE_TELEMETRY_FIX.md`). Open until a rerun shows it returned and corrected. Still a plain error, and not observed: PDF and PowerPoint inspection refusing a worksheet filter. Not exercised on 0.261.490: all 40 accessibility reads succeeded and no request was refused, so the Word comment correction did not run. |
+| 21 | A calculation meets an empty date cell (`date_value_is_empty`): returned to the author once per attempt, on the last call, and not corrected, to the round limit. The first attempt of the same prompt spent its three calls on a missing join key column. | 0.261.477 run (1 prompt, 2 attempts) | Not changed directly. From 0.261.478 the next attempt starts with the program that met the empty cell and that finding (item 17). Same family as item 2. On 0.261.478 an empty date was returned twice; one prompt completed on its second attempt, from the carried program. On 0.261.482 returned 4 times; one prompt completed on its second attempt. |
+| 22 | Outside the harness (direct chat), the tabular plugin refuses a selection (`TabularSelectionError`) 177 times in two conversations, 23 to 39 times within one answer, and one of those answers ends `stream_failed`. The event carried no code or operation. | 0.261.477 run | Not investigated. Not harness code. From 0.261.478 the event carries the selection rule, the plugin function and the number of choices offered back. On 0.261.478: 254 refusals in three conversations, each offering back zero choices. The code was dropped by the telemetry allow-list and the operation named a worker closure; both fixed in 0.261.480. On 0.261.482 the fields are there: 243 refusals in three conversations, 142 `table_selection_invalid` and 101 `header_selection_invalid`, across `filter_rows`, `query_tabular_data`, `count_rows`, `search_rows` and `aggregate_column`, each offering back zero choices. The three `stream_failed` answers are a different fault: item 30. |
 | 23 | An offer of a next attempt is recorded two or three times for the same run, and again when the conversation is opened later. | 0.261.477 run | Not investigated. Telemetry only as far as seen. |
-| 24 | A run that fails on the scheduler gets no automatic next attempt, although the server says one is offered: the next attempt is started by a hook bound to the request, which a scheduler failure never reaches. | 0.261.478 run (1 run, offered and never started) | From 0.261.482 a paused run that needs a session ends on its request's worker, so its failure reaches the hook. A run the scheduler resumes and fails is unchanged. |
-| 25 | A composed answer is judged incomplete (`completeness_incomplete`); checking again does not recover it, on two attempts. | 0.261.478 run (1 prompt) | Not investigated. One of its three inputs had a citation that could not be located. |
-| 26 | A document analysis finishes partial on findings the validator refused and its prompt ends `result_partial`. | 0.261.478 run (2 turns in 1 conversation; 4 partial analyses in the run) | Not investigated. The compose step accepted the partial input and the answer was delivered as partial. |
-| 27 | An invalid date in the column a cumulative sum is ordered by ended the run with two authoring calls unused: the finding was not one returned to the author. | 0.261.478 run (1 prompt) | Changed in 0.261.481: returned to the author, like the effective-date column. Open until a rerun shows it returned. |
-| 28 | A paused run that needs a session is continued only by the worker of the request that started it. If that worker is lost during the pause (a restart, a deploy, a scale event), nothing continues the run and it is closed at its deadline as `run_timeout`. The continuation also uses the identity captured when the run started, so a role removed during the pause is not seen. | 0.261.482 design (not observed in a run; how often a restart lands inside a pause is not measured) | Not built, by decision: wait for a rerun to show the 0.261.482 continuation working first. The follow-up is a signed-in continue route the browser calls for its own paused run, which continues it with the session as it is at that moment. It needs a new route (ownership check, refusal of a run already claimed, no two continuations at once) and a client change in `application/v2_ui`, which is a separate build. The waits for credentials and for the user's answer are already continued this way and are the pattern to follow. |
+| 24 | A run that fails on the scheduler gets no automatic next attempt, although the server says one is offered: the next attempt is started by a hook bound to the request, which a scheduler failure never reaches. | 0.261.478 run (1 run, offered and never started) | From 0.261.482 a paused run that needs a session ends on its request's worker, so its failure reaches the hook. A run the scheduler resumes and fails is unchanged. On 0.261.482 the one marked run that failed after its pause was followed by its next attempt, as intended. No run failed on the scheduler. |
+| 25 | A composed answer is judged incomplete (`completeness_incomplete`); checking again does not recover it, on two attempts. | 0.261.478 run (1 prompt) | Not investigated. One of its three inputs had a citation that could not be located. Once on 0.261.482, again on both attempts. Not investigated. |
+| 26 | A document analysis finishes partial on findings the validator refused and its prompt ends `result_partial`. | 0.261.478 run (2 turns in 1 conversation; 4 partial analyses in the run) | Not investigated. The compose step accepted the partial input and the answer was delivered as partial. Three prompts on 0.261.482 (5 partial analyses in the run), each with every source read and one candidate unresolved. Not investigated. Two prompts on 0.261.490 (10 partial analyses in the run). |
+| 27 | An invalid date in the column a cumulative sum is ordered by ended the run with two authoring calls unused: the finding was not one returned to the author. | 0.261.478 run (1 prompt) | Changed in 0.261.481: returned to the author, like the effective-date column. Open until a rerun shows it returned. Not seen on 0.261.482. |
+| 28 | A paused run that needs a session is continued only by the worker of the request that started it. If that worker is lost during the pause (a restart, a deploy, a scale event), nothing continues the run and it is closed at its deadline as `run_timeout`. The continuation also uses the identity captured when the run started, so a role removed during the pause is not seen. | 0.261.482 design (not observed in a run; how often a restart lands inside a pause is not measured) | Not built, by decision: wait for a rerun to show the 0.261.482 continuation working first. The follow-up is a signed-in continue route the browser calls for its own paused run, which continues it with the session as it is at that moment. It needs a new route (ownership check, refusal of a run already claimed, no two continuations at once) and a client change in `application/v2_ui`, which is a separate build. The waits for credentials and for the user's answer are already continued this way and are the pattern to follow. On 0.261.482 no worker was lost during a pause. |
+| 29 | An answer was published and then not found when read back to confirm it (`message_not_saved`, a Cosmos not-found on the read that follows the publish in `_finalize`). The run failed with its answer composed, and no next attempt is offered for this failure. | 0.261.482 run (1 prompt) | Not explained. The storage calls of that second are not in the sampled dependency telemetry. Not seen in earlier runs. |
+| 30 | Outside the harness, an agent answer ends `stream_failed` when the agent calls the ask-the-user function: it raises `UserInputError` ("could not be continued") and the stream ends with no content. | 0.261.482 run (3 answers in 2 conversations) | Not investigated. Not harness code. Once on 0.261.490. No question was opened successfully in the five days of telemetry read. Every refusal raises the same message and its code was not logged, so the condition is not known. From 0.261.495 each refusal names its rule and is logged once with how the run stood (mode, resumed, depth, whether the continuation and the request allow a question), and a question offered, opened or answered is logged too, so the next occurrence says which condition and whether the run ever had the state it reads. One candidate, not verified: a kernel that holds the function is used by a later run that may not ask; the offer record says whether a kernel already held it. Also from 0.261.495, by principle 3: a fault in the specification itself (not JSON, a requested schema outside the flat-object restriction, a choice hint its field does not allow) is returned to the model as the function's result, with its rule and position, up to twice in one invocation; the model can then ask again. Refusals about the run's state or the saved request still end the answer. Whether a faulty specification is what refused the questions in the run is not known. On 0.261.495 it is known: the function was offered 20 times and called 5 times, all five specifications had no fields (`fields_missing`), each was returned once, no model called again and no question opened. No answer ended `stream_failed` on it. The kernel candidate is ruled out: no offer found the function already present. Changed in 0.261.500: the finding says where the fields belong and what kind of value was there instead, and the same kinds are logged. Open until a question opens. |
+| 31 | Outside the harness, a background spreadsheet export fails on start: its caller passes `semantic_checkpoint_run` to `_generate_and_checkpoint_batch_window_entries`, which does not take it (`TypeError`). | 0.261.482 run (1 export) | Changed in 0.261.490: the keyword is removed; the function already takes the run as its first argument and uses it. Checked by reading every call an application module makes to its own functions (`test_module_call_signatures.py`), not by running an export; open until one runs. Not changed: the other branch calls `_generate_batch_window_entries` without the run that parameter was added for, so it builds its semantic checkpoint context from no run. The one existing test of the function (`test_phase_five_completion_driven_checkpointing_commits_fast_batch_before_straggler`, in a file listed under item 10) fails before and after this change: its loader lacks a helper the function calls and its stand-in generator takes fewer arguments than the function passes. Not harness code. On 0.261.490 forty background exports started and none raised the error; 38 checkpointed a batch. Closed by that run for the call; the other branch is unchanged. |
+| 32 | The planner's first proposal leaves out a document the user selected (`selected_documents_missing`), 17 times in the run, each corrected on the second call. | 0.261.482 run | Not investigated. It costs one planner call each time and no prompt failed on it. One prompt was refused at planning after three different corrections (`native_query_unsupported`, `relational_spec_invalid`, `document_sources_required`). On 0.261.495 it was 78 of the 140 corrections, as common in turns with one to three documents selected (26 of 71) as with twenty, and two requests ended on it at the third attempt. Section 7.4 makes it an observation, as principle 5 says. |
+| 33 | The answer step, its completeness check and its corrections each need all the evidence in one model call. The check is the first to fail (item 19) because it is the answer step's input plus the answer. | 0.261.482 run and code review, 25 November 2026 | Design recorded in section 6: the check judges each claim, corrections work from findings, and the answer step writes from evidence in as many calls as it needs. Not built. Follows the run on 0.261.490, which gives the sizes. The 0.261.490 run answered the estimator question: sizes were counted in bytes (item 19). |
+| 34 | An error raised after a run is closed is reported to the run's client as a failed run whose message was not saved, although the saved record says completed. On 0.261.490 that turned one missing argument of the final event into a failure sent for every run ending (225 of 225): the answer model's metadata gained `model_scope_type` and `model_scope_id`, which the event did not take. | 0.261.490 run | The argument is fixed in 0.261.495, with a test that ties the metadata's fields to the event's arguments. Open until a rerun shows no such record. Not changed: `_finish` still tells the client a closed run failed when anything after the close raises. What a browser showed was read from the code, not observed. Confirmed on 0.261.495 for the argument: none of 292 run endings raised it (5.2). Open for `_finish`. |
+| 35 | An action's model replies once, in prose, and starts no function call; the step ends `action_results_missing` and its next attempt needs confirmation. | 0.261.490 run (2 prompts, one conversation, 10 bound documents) | Changed in 0.261.495: the reply is returned to the action's model once as a typed finding with the functions it was offered. A second reply without a call ends the step. Open until a rerun. On 0.261.495 the reply was returned once, in one run; the model again made no call and the step ended `action_results_missing` (item 45). |
+| 36 | A file step ends `step_failed` with no record of why: a render attempt reports itself, a step that fails before one reports nothing. | 0.261.490 run (1 prompt, 2 attempts) | From 0.261.495 the step owner logs the output's code, the error's type and code and whether an output existed. The cause of the one in the run is not known. On 0.261.495 seven file steps failed and each recorded its cause (item 46). |
+| 37 | A model the catalog declares no tokenizer for is still counted in UTF-8 bytes: every non-OpenAI model and `gpt-chat-latest`. The context-usage counter looks up its own encoding and does not read the catalog. | 0.261.495 review | Not changed. No encoding is declared without a first-party source naming it. |
+| 38 | A date column can only be compared. A minimum, maximum or sum over one is refused as not a number (29 findings), arithmetic on one is refused (6), and a comparison reads the calendar day only. 31 steps, 20 of which failed: the largest single cause of failed calculations in the run. | 0.261.495 run | Changed in 0.261.500: a minimum or maximum measure declares `value_type` `date` or `datetime`; `date_diff` and `date_add`; a comparison takes `value_type` `datetime`. Only ISO 8601 text is read (item 5). Open until a rerun. |
+| 39 | Every correction loop counts calls. The calculation's author was stopped at three calls in 48 steps where no finding repeated the one before it. Eight of the ten requests that could not be planned ended on a third refusal that differed from the second. No author that was given the same finding twice went on to succeed. | 0.261.495 run | Changed in 0.261.500 for the calculation program and the planner: the author is asked again while its finding is new, to a ceiling of six calls (`functions_orchestration_correction.py`). The other loops still count. Section 7.3 makes it one rule for the turn. Open until a rerun. |
+| 40 | A reply cut at its output budget is asked for again on the same budget: 17 replies in 12 calculation steps, and all 12 failed. One planner reply cut on its first call ended planning. | 0.261.495 run | Changed in 0.261.500: the next call has twice the budget, up to the model's declared output limit. A response length configured on the model is not exceeded. Open until a rerun. Not known: whether the deployed model has a configured response length. |
+| 41 | A calculation program departs from its schema: 31 findings (15 a required property, 8 a property the schema does not define, 8 an array longer than allowed). The schema is sent in the request and not enforced by the endpoint, and the expression grammar is text. | 0.261.495 run | Not changed. From 0.261.500 the record says which part of the program (`native_schema_path`), so the next run shows which arrays are too short. Strict output is principle 2 and waits for a check of what the deployed endpoint accepts. |
+| 42 | Messages typed while a question is open are not sent: three in one conversation, with no admission and no error on the server. The question came from the request resolution step. | 0.261.495 run (1 conversation) | Cause not established. The page stops a send while it believes a response is in progress, and did so without a word. Changed in 0.261.500: the composer says why a send is refused. Not reproduced. |
+| 43 | After a failed attempt the page shows its failure message and a Stop button, and a second failure message when the next attempt fails. | 0.261.495 run (5 cases reported; 43 turns had a next attempt) | By design today. Section 7.5, first part. |
+| 44 | The composer shows fewer selected sources after a turn (21 to 7, 34 to 27). The server received the same number on every turn of all 55 conversations with more than one turn. | 0.261.495 run | Not traced. Page only. |
+| 45 | An action step is planned for a request about files only. One run bound ten documents to an action whose model made no function call twice (item 35). Two requests could not be planned on an action step's document rules. | 0.261.495 run | Not investigated: the plans are not in the logs. Section 7.5, items 5 and 7. |
+| 46 | File steps: two Word files refused as invalid data and one PowerPoint file not found after rendering. Four more had no input because the calculation before them failed. | 0.261.495 run | The three render failures are not traced. |
+| 47 | Answers with wrong or unexpected content: stale shelter and bed counts, "yesterday" read as another day, a debt split, the person's first name. | 0.261.495 run, reported by the test session | Not traceable from logs that hold no content. Section 7.3, item 6 (the export). |
 
 ### 5.2 Closed
 
@@ -200,3 +243,413 @@ other work before it merged, so it was renumbered.
 | A finished calculation was refused by the result contract (`result_schema_invalid`). | 0.261.478 | 0.261.478 run: none. |
 | An invalid key cell in an allocation ended the run without being returned to the author. | 0.261.478 | 0.261.478 run: `relational_key_invalid` (`event_key`) returned once, and the attempt had a next one. |
 | Whether a complete document analysis stated gaps was not logged. | 0.261.478 | 0.261.478 run: 13 complete analyses logged between 1 and 20 stated gaps each. |
+| Follow-up prompts were refused at planning for naming a document the request may not read (`document_authorization_required`). | 0.261.481 | 0.261.482 run: refused 3 times, returned to the planner each time, and all 3 turns were then planned. |
+| A paused run with a result from an action, agent, memory or the web failed when the scheduler resumed it without a session (`context_unavailable`, `result_unavailable`). | 0.261.482 | 0.261.482 run: 4 runs paused and none failed that way. Two were marked and continued by their own request (one completed; one ended on item 25 and got its next attempt); two were resumed by the scheduler and completed. |
+| Diagnostic fields added in 0.261.478 did not reach telemetry. | 0.261.480 | 0.261.482 run: the selection rule and function of a refused spreadsheet selection, and the code location of a failed document inspection, are in the logs. Token counts are still hidden (item 19). |
+| Every run ending raised an error after its answer was saved, because the final event did not take two fields of the answer model's metadata (item 34). | 0.261.495 | 0.261.495 run: none of 292 run endings raised it. Not changed: `_finish` still reports a closed run as failed when anything after the close raises. |
+
+## 6. Following work: the answer, its check and its corrections
+
+Recorded 25 November 2026 from the 0.261.482 run and a reading of the code at 0.261.490. Not
+built. The agreed direction is one design whose number of model calls grows with the evidence.
+No single-call path is kept beside it, and size is not a way to fail.
+
+Terms used here. A **piece** is one named item of evidence: a step's result, the saved memory,
+the conversation history, the user's own message. A **claim** is one statement in the answer
+that can be true or false. A **finding** is a claim or a requested item that did not pass, with
+the reason. A **call** is one model request, which has an input budget.
+
+### 6.1 What exists today
+
+Three model calls sit at the end of a run, in `functions_orchestration_composition.py` and
+`functions_task_completeness.py`.
+
+| Call | What it is sent | What it returns |
+| --- | --- | --- |
+| Answer (`adapter_compose`) | Its policy, memory, history, the request and every named input in full | The answer. Refuses with `result_input_too_large` when the input does not fit. |
+| Check (`check_and_correct`, stage `completeness_check`) | The request, the contract, every piece and the whole answer | A verdict per requirement. Ends `completeness_unavailable` when the input does not fit. |
+| Correction (stage `completeness_correct`) | The request, the contract, every piece, the answer and the findings | A whole rewritten answer, checked again. Up to two by default, five at most. |
+
+Each needs all the evidence in one call. The check fails first because its input is the answer
+step's input plus the answer. What was found in the code:
+
+- **The check repeats what it already holds.** Its contract carries the answer step's whole
+  policy text as `generation_policy`. The request can appear three times (`approved_request`,
+  `user_provided_content` and the history). The report schema is sent both as the response
+  format and inside the message.
+- **The check reserves the answer's response length.** The check and the correction pass the
+  answer step's `output_tokens` to the budget, although a report is refused above 64 KB.
+- **The verdicts are coarse.** Under the "use what is available" policy the check returns
+  exactly three verdicts (`NARRATIVE_OBLIGATIONS`), and "every claim is supported" is one of
+  them for the whole answer. Otherwise it writes its own list of up to 100 requirements.
+- **Word lists decide a report's validity.** A passing verdict whose quote does not match the
+  answer is accepted when the requirement contains words such as "no", "without", "concise" or
+  "format" (`_NEGATIVE_REQUIREMENT_MARKERS`, `_GLOBAL_STYLE_REQUIREMENT_MARKERS`), and the
+  answer's first line is substituted for the quote. That is a heuristic under principle 6 of
+  section 3.1.
+- **The size may be an over-count.** For a model with no tokenizer known to the application the
+  budget counts UTF-8 bytes (`utf8_upper_bound`). The 0.261.490 run showed that it did: the two
+  requests that did not fit were counted in bytes. From 0.261.495 the model catalog declares the
+  tokenizer of the OpenAI text models and the budget reads it (item 19). That corrects the
+  count; it does not remove the limit.
+- **Three callers.** The answer step, the check of an already retained final answer (which
+  cannot be corrected, `immutable_report`), and saved workflows (`functions_workflow_runner.py`).
+
+### 6.2 Principles
+
+1. No call needs all the evidence and the whole answer together.
+2. One procedure. The evidence is packed into as many calls as it needs, and one call is the
+   smallest case of the same procedure, not a different path.
+3. A model answers small closed questions. The server combines the answers by fixed rules.
+4. A finding is returned to whoever can act on it (principle 3 of section 3.1).
+5. No word lists and no instruction in a prompt that compensates for a rule the code lacks.
+6. An error in any step must produce a finding. It must never produce a pass.
+
+### 6.3 The check, claim by claim
+
+1. **List.** One call reads the request, the contract and the answer, with no evidence. It
+   returns the items the request asks for, and every claim in the answer with its exact wording,
+   its kind, and the requested items it addresses.
+2. **Ask the evidence.** The pieces are packed into calls by the input budget. Every call gets
+   every claim and answers, for each, whether its pieces support it, contradict it or say
+   nothing about it, naming the piece. Small server facts (inputs that could not be read,
+   coverage) ride in every call.
+3. **Decide in code.**
+
+   | Kind of claim | Holds when |
+   | --- | --- |
+   | Taken from a source | Some call supports it and no call contradicts it |
+   | The sources do not contain something | No call finds it |
+   | Concluded from other claims | It follows from the claims it names, judged without evidence, and those hold |
+   | From the user's message, memory or history | The piece that holds it supports it |
+   | General knowledge | The contract allows it; otherwise it is a finding |
+
+   A requested item is met when a claim that holds addresses it. An item no claim addresses is
+   a finding (`missing`).
+4. **Return findings.** Each names the sentence, what is wrong, and for a contradiction the
+   source's own wording.
+
+Why the rules are sound where a vote across calls is not. Support needs one call, absence
+needs every call, and a statement that draws on two sources is listed as one claim per source
+plus a conclusion. A statement the listing fails to split is supported by no single call and is
+returned as a finding, which is the safe direction. A source disagreement the answer attributes
+("A says X, B says Y") is two claims that both hold; an unattributed claim that one source
+supports and another contradicts is a finding, as the policy requires today.
+
+What it removes: the word lists, the substituted quote, the repeated policy text, and the
+single verdict for all claims. Format validation (`validate`) is unchanged and still runs first.
+
+What it must keep: a saved state from which a paused run resumes without repeating a call that
+finished; the report the interface shows (`public_completeness_report`, read by
+`static/js/workflow/completeness.js` and the run, plan and map views in `application/v2_ui`),
+where requested items take the place of today's requirement list; content-free telemetry.
+
+Cost: two calls in the ordinary case where there is one today, and one more for each further
+call the evidence needs.
+
+### 6.4 Corrections from findings
+
+Today a correction rewrites the whole answer from all the evidence. In the redesign the kind of
+finding decides who acts and what they are given.
+
+| Finding | Who acts | Given |
+| --- | --- | --- |
+| A claim no evidence supports | An edit of the answer | The answer and the finding: remove it or say it cannot be established |
+| A claim a source contradicts | An edit of the answer | The answer, the finding and the source's wording |
+| A conclusion that does not follow | An edit of the answer | The answer and the claims it rests on |
+| A requested item no claim addresses | The answer step, as a next attempt | The finding; the evidence is read for that item |
+| An invalid format | As today | As today |
+
+- An edit never receives evidence, so it has nothing to add facts from. Anything it adds is a
+  new claim and is checked like any other.
+- After an edit, a claim whose wording is unchanged keeps its verdict. The evidence is the same
+  by its digest, so only new or reworded claims are asked again.
+- The existing limits stay: the correction allowance, and stopping when an edit changes nothing.
+  A finding returned unchanged after an edit ends the corrections, as a repeated finding does
+  for a calculation's author (`correction_repeated`).
+- A retained final answer that cannot be corrected reports its findings and is not edited.
+
+### 6.5 The answer step
+
+1. The named inputs are packed as the check packs them. When they fit one call, the answer is
+   written from them directly, as today.
+2. When they do not, one call per group of inputs returns the statements that bear on the
+   request, each naming its piece, and the answer is written from those statements. If the
+   statements do not fit, the same step is applied to them.
+3. The check asks the original evidence, never the gathered statements. A statement gathered
+   wrongly therefore surfaces as a finding and is not passed on unchecked.
+4. A next attempt that follows a finding of missing content gathers for that item.
+5. Each call reserves the response length it needs, not the answer's.
+
+Nothing is truncated and nothing is dropped without being reported. `result_input_too_large`
+remains only for a single item that cannot be divided and does not fit a call.
+
+Not examined: the document analysis capability already works through its sources in parts
+(stage `window_analysis`, counted as work units). Whether that machinery can serve the
+gathering step is to be read before building one.
+
+### 6.6 Order and measures
+
+1. **Run on 0.261.490.** Done on 27 and 28 November 2026. The sizes were a byte count, and the
+   count is corrected in 0.261.495. Of the two answer steps that did not fit, one (1,060,988
+   bytes) fits when counted in tokens; the other (3,908,035 bytes, about a million tokens) does
+   not, so the limit this section removes is real.
+2. **The check (6.3).** Until 6.4 is built, its findings go to today's correction call, which
+   can still fail on size.
+3. **Corrections (6.4).**
+4. **The answer step (6.5).**
+
+Each is its own version and its own run of the test set. The measures are the counts of
+`completeness_unavailable`, `completeness_incomplete` (item 25) and `result_input_too_large`,
+calls per check, findings by kind, and corrections per answer. Telemetry carries no content, so
+whether a finding was right has to be read from the report in the conversation.
+
+### 6.7 Open decisions
+
+1. Who lists the claims. Recommended: the check, in its own call, so the author of the answer
+   does not also say what supports it. The alternative is the answer step emitting its claims
+   with the answer, which saves the call.
+2. How the server confirms that every part of the answer is accounted for by a claim, for text
+   and for outputs that are records or JSON.
+3. A single evidence item that does not fit one call and cannot be divided.
+4. A check that is saved mid-way under the present report version when the new one is deployed:
+   restart it, or finish it under the old rules.
+5. Whether saved workflows move to the new check in the same change.
+6. A ceiling on calls per check, and what an answer becomes when it is reached.
+7. Whether gathered statements are retained as a result, so a next attempt reuses them.
+
+## 7. Next builds: one ledger, sources by name, one run per turn
+
+Recorded 29 November 2026, after the run on 0.261.495 (230 recorded turns, 195 completed) and
+the fixes in 0.261.500. Not built. The project owner asked for the three to be built together,
+as one line of work. They are three builds in a fixed order, each behind a setting. One run of
+the test set through the application follows the last, with all three on.
+
+### 7.1 Why these three
+
+What the 0.261.495 run showed, against the principles of section 3.1:
+
+| Seen in the run | Count | Principle not yet built |
+| --- | --- | --- |
+| Plans returned to the planner for correction | 118 of 218 planned turns | 1, 2 and 5 |
+| Of those corrections, "does not use all selected documents" | 78 of 140 | 5: coverage is an observation |
+| Requests that could not be planned, ending on a rule about a step's documents | 6 of 10 | 5: the server binds |
+| Turns run again as a new run, each saving its own message | 43, of which 14 then completed | 3: a failure is an observation |
+| Loops with their own count and their own state | Planner, request resolution, calculation program, action reply, question, answer check, next attempt | 3, and the ledger of 3.2 |
+
+### 7.2 Terms
+
+- A **turn** is one message from the person and everything done to answer it.
+- An **attempt** is one run of one plan revision. It stays fenced to that revision exactly as a
+  run is today (plan binding, step fingerprints, checkpoints). A turn has one or more attempts.
+- A **finding** is what an author is told about a reply the server did not accept. Its
+  **identity** is a digest of what the author reads
+  (`functions_orchestration_correction.finding_identity`, from 0.261.500).
+- An **observation** is something the server tells a model that is not a refusal. The reply
+  stands unless the model changes it.
+- The **turn ledger** is the saved, ordered record of a turn's calls, findings, observations,
+  attempts and outcomes.
+
+### 7.3 Build 1: the turn ledger
+
+Today `ProgressLedger` holds one run's recoveries in memory and is saved with the run only
+when it has an entry. The planner keeps its refusals in a local list. The calculation step
+keeps its findings in its checkpoint. The action and question findings are counters on an
+object. Nothing spans a turn.
+
+1. **One record per turn.** Record type `turn_ledger` in the orchestration runs container,
+   beside `pending_turn`, keyed by conversation and turn, created when the turn is admitted.
+   Entries are appended. None is rewritten.
+2. **One entry shape**, codes and counts only, so an entry is safe to log.
+
+   | Field | Meaning |
+   | --- | --- |
+   | `seq`, `at` | Order and time |
+   | `phase` | `resolve`, `plan`, `attempt`, `step` or `answer` |
+   | `author` | Who was called or told: `planner`, `resolver`, `program_author`, `action_model`, `agent`, `answer`, `checker` or `server` |
+   | `kind` | `call`, `finding`, `observation`, `recovery`, `started`, `ended` or `budget` |
+   | `run_id`, `step_id`, `capability_id` | Where, when it applies |
+   | `code`, `rule`, `outcome` | The server's code for the finding, recovery or outcome |
+   | `identity`, `new` | The finding's identity, and whether its author had been given it |
+   | `attempt`, `ceiling`, `calls`, `reply_budget` | The call's number, the most calls allowed, model requests made, and the output budget |
+   | `artifact` | The digest and store key of what was judged (a plan revision, a program, an answer), never its content |
+
+3. **Every loop writes to it.** Request resolution, the planner, each attempt's start and end,
+   each step's outcome, the calculation program, the action reply, the question specification,
+   the answer check, each recovery and each next attempt.
+4. **One place applies the correction rule.** An *exchange* is one author's calls and
+   corrections on one piece of work. It asks the two questions of
+   `functions_orchestration_correction.py`: was this author given this finding, and is the
+   exchange below its ceiling. It records every call and every finding. The loops' own lists
+   and counts go.
+
+   Two things were settled while building it:
+
+   - "Given before" means "is in the messages of the call being made". Its scope is the
+     exchange, not the turn. A planner asked again after the person answers a question starts
+     a new exchange and has not been given the earlier findings. A finding carried into a
+     later exchange (the calculation program on a next attempt) is recorded as given there.
+   - A loop that resumes from a checkpoint keeps its exchange's state in that checkpoint, and
+     the checkpoint stays the authority a resumed step reads. Recording never fails a turn,
+     so a stop rule cannot depend on the record having been saved.
+5. **One budget per turn.** Calls made to correct something are counted for the turn. Today
+   the ceilings multiply: six planner calls, then six program calls on each of up to three
+   attempts. The default is chosen from what this build records in its first run. Until then
+   the existing ceilings stand as the bound. Both the call budget and the time budget are
+   administrator settings (open decision 2 of section 4).
+6. **An export for the owner.** A signed-in route returns the turn's ledger joined with the
+   turn's own records: its plan revisions, its programs and the findings as they were told,
+   and its answers. The content comes from the person's own stores and goes only to that
+   person. Telemetry gets one summary record per turn (calls, findings by code, attempts,
+   outcome) with no content.
+7. `ProgressLedger` becomes a view of the turn ledger for one attempt, so `progress_ledger` on
+   a run result and `scripts/orchestration_scorecard.py` keep working.
+
+Items 1 to 3, 6 and 7 change no behaviour and are built first. Items 4 and 5 change when a
+loop stops and follow.
+
+Decided by default, to overrule if wrong: the ledger holds no content and the export does.
+
+Built in 0.261.501, behind `enable_chat_orchestration_turn_ledger` (off by default). It is
+described in [ORCHESTRATION_TURN_LEDGER.md](ORCHESTRATION_TURN_LEDGER.md).
+
+| Item | State |
+| --- | --- |
+| 1, 2 | Built. An entry is checked against a closed vocabulary, so it cannot hold content. Each entry is saved as it is recorded, under the record's ETag. Two writers of one turn keep each other's entries. A ledger that cannot be read or saved is logged and never fails the turn |
+| 3 | Built for every loop named. The question function records only when the agent that calls it runs in a context its step's scope reaches |
+| 4 | Built for the planner, request resolution and the calculation program, with no change to when they stop. The action step, the question function and the answer check keep their own limits and report to the ledger |
+| 5 | Not built. The existing ceilings stand until a run of the test set says what a turn costs |
+| 6 | The export returns the ledger joined with the turn's runs: each plan and how each step ended. The summary record is logged. A reply the server did not accept, and the finding as its author was given it, are not stored anywhere today, so the export names a finding by its code and digest. Storing them is a decision for the project owner: it keeps more of a person's content at rest |
+| 7 | Each recovery is entered in the turn's ledger as it is applied and again as it settles. `progress_ledger` on the run is unchanged |
+
+With the setting off the same code records into memory and nothing is written.
+
+### 7.4 Build 2: sources by name
+
+Today the planner is shown document IDs (`user_selected.documents`, `candidate_documents`,
+`selected_sources` and the references) and writes them back in step arguments. A step that
+reads documents must list every one. `validate_plan_requirements` refuses a plan that leaves
+a selected document out, except for a plan edit, where it adds a review note instead.
+
+1. **Labels at the boundary.** Before the planner's messages are built, every document ID in
+   its context is replaced by a short label (`d1`, `d2`, ...), stable for the turn. After the
+   reply is parsed, labels are replaced by IDs in the fields that name documents: the ones
+   `plan_document_ids` reads, a clarification's `document_ids`, and a relational program's
+   datasets. The rest of the application never sees a label and the planner never sees an ID.
+   A label the turn does not have is a finding that lists the labels it does have.
+2. **An absent list means the selected sources.** A step that reads documents and names none
+   gets the selected sources its capability reads. `document_search` already works this way,
+   and `_with_selected_source_bindings` already does it when one source is selected. This is
+   the same rule for any number. The plan records that the server connected them.
+3. **Coverage is an observation.** A selected source no step reads is told to the planner
+   once. The planner may add it or return the same plan, and the plan is accepted either way.
+   The plan carries `source_coverage`, the plan card shows it, the answer step is given it as
+   a server fact to state, and the ledger records it. `selected_documents_missing` no longer
+   ends planning. A plan edit already works this way.
+4. **A calculation's datasets take their document from the preparation.** The program's author
+   names the alias and the server fills the document, as it already fills the program's
+   version.
+
+Removed as ways to fail planning: `selected_documents_missing`, and
+`document_authorization_required` for an ID the planner wrote. `document_sources_required`
+remains for a step that needs documents when none is selected.
+
+Behind a new setting until a run confirms it.
+
+Built in 0.261.502, behind `enable_chat_orchestration_sources_by_name` (off by default). It is
+described in [ORCHESTRATION_SOURCES_BY_NAME.md](ORCHESTRATION_SOURCES_BY_NAME.md). What was
+settled while building it:
+
+| Item | As built |
+| --- | --- |
+| 1 | The label is `doc:1`, `doc:2`, ... The mapping is one boundary object, applied to everything a model is sent and to its parsed reply. Outbound, an ID is replaced wherever it is a whole token, so a finding about a refused plan speaks in labels too. Inbound, a label is replaced where it is a whole value or key, with no list of fields to keep up to date. A label inside text the model wrote becomes the file name. To the model a label is the ID, so no instruction to the planner changed. A label the request does not have needs no new finding: it is left as written and the existing check refuses it (`document_authorization_required`), naming it |
+| 2 | Built for Analyze (the selected narrative sources) and for an action that searches documents (every selected source). Search is left as written, because it already reads every selected source. If any selected source is unavailable, nothing is connected |
+| 3 | Built. The observation is typed data and one sentence that states both accepted outcomes. The plan carries `source_coverage` and a review note that names the files. The line after the answer is written by the server, not asked of a model. A selected operation the plan does not use is still a refusal |
+| 4 | Done by the same boundary: the calculation program's author reads and writes labels, so it no longer copies an ID |
+
+The same boundary is used for request resolution. An action's own model and an agent still
+receive IDs.
+
+### 7.5 Build 3: one run per turn
+
+Today a failed attempt is closed and its message saved. Then, on the same worker and with no
+page listening, the server prepares the next attempt as a new run. The next attempt's message
+replaces the earlier one for every reader, but only once it exists
+(`functions_orchestration_attempts.py`). Until then the page shows the failure message and,
+because a run is live, a Stop button.
+
+First part, the turn as the person sees it:
+
+1. When the next attempt is prepared, the failed attempt's message is marked as replaced
+   (`superseded_by_run_id`). Every reader that drops replaced attempts drops it from then on.
+2. The stream that carried the failed attempt stays attached and carries the next one. A typed
+   event, `orchestration_attempt`, says an attempt of the same turn has started: its run, the
+   attempt it follows, its round and the limit, and the ledger's code for why.
+3. The page shows the turn as in progress ("Trying another way, 2 of 3"). Stop acts on the
+   live attempt. A failure message is shown only for an attempt with no successor. A page
+   loaded in the middle of a turn reads the same state from the run records.
+4. The turn ends with one message.
+
+Second part, the plan as a ledger (principles 1 and 3):
+
+5. A third successor, `revise_plan`. When an attempt fails and neither server-defined
+   successor applies, or both have stalled, the planner is given the approved plan, the typed
+   outcome of every step from the ledger, and what remains to do. It returns a revision.
+6. The revision is checked as a plan edit is. Inside the approved scope (no new capability
+   with an effect outside the plan, no source outside the approved set) it runs as the next
+   attempt, and completed steps are reused from their checkpoints. Outside it, the turn pauses
+   for the person's approval through the plan revision store. This is decision 1 of section 4.
+7. A step may end with a typed "cannot": an action whose functions do not fit the request, a
+   file step whose input never arrived. That is an outcome in the ledger for the planner to act
+   on, not only a failure code.
+
+Bounded by the ledger of 7.3. The first part runs under the existing setting
+(`enable_chat_orchestration_reactive_loop`). The second part has its own.
+
+The first part is built in 0.261.503, behind `enable_chat_orchestration_one_turn` (off by
+default; it has no effect unless the reactive loop is on). It is described in
+[ORCHESTRATION_ONE_TURN.md](ORCHESTRATION_ONE_TURN.md). What was settled while building it:
+
+| Item | As built |
+| --- | --- |
+| 1 | Built. The failed attempt's message is marked when the next attempt is admitted, not when it is prepared: an attempt that was prepared and could not start must not hide the only message the turn has. `functions_orchestration_attempts.py` and the page honour the mark |
+| 2 | Changed. A turn whose plan is approved automatically has no stream to the page: the planning request's worker runs it and the page follows by reading saved runs. So the server does not carry the next attempt on the failed attempt's stream. It says on the failed attempt that the turn goes on (`turn_continues`), on the attempt's last frame and on its saved run, and the page follows the next attempt as it already did. The last frame is decided after the run is closed and before it is sent, so the page is not told a turn goes on when the server would not go on |
+| 3 | Built. A failed attempt that carries `turn_continues` is not shown as the turn's end. The turn stays in progress, a line says another way is being tried, and Stop acts on the next attempt once it is found. If none appears the failure is shown after all. A page loaded during or after a later attempt opens that attempt: the question's saved row follows each attempt to the next one that started |
+| 4 | Built: the turn ends with the last attempt's message |
+
+Own setting, not the loop's: the page's behaviour changes, and a second, shorter run can
+isolate it. Not built in the first part: a live stream of the next attempt's steps, and Stop
+in the moment between two attempts.
+
+The second part (items 5 to 7, the planner revising a plan after a failure) is not built.
+
+### 7.6 Order and measure
+
+Build 1 (recording, then the single rule and budget), build 2, then build 3 (first part, then
+second). Each is its own change with its own tests. One run of the test set through the
+application follows the last, with every setting on. A setting for each build lets a second,
+shorter run isolate one.
+
+The measures: plans returned for correction, requests that could not be planned, attempts per
+turn, messages per turn, turns completed, correction calls per turn, and, from the export,
+what each failed turn was told.
+
+For the run that follows these builds, in Admin Settings, Chat Orchestration:
+
+| Setting | Build | What the run then shows |
+| --- | --- | --- |
+| Recover from step failures (`enable_chat_orchestration_reactive_loop`) | Already built | Next attempts are started |
+| Keep a record of each turn (`enable_chat_orchestration_turn_ledger`) | 1 | One `[ORCHESTRATION_LEDGER] Turn recorded.` record per turn with calls, findings and attempts. The owner's export of any failed turn |
+| Refer to sources by short names (`enable_chat_orchestration_sources_by_name`) | 2 | Plans returned for `selected_documents_missing` should fall to none, and `selected_sources_unused` observations appear in their place |
+| Show attempts as one turn (`enable_chat_orchestration_one_turn`) | 3, first part | A turn with a later attempt shows one message. The ledger has an `attempt_replaced` observation for each failed attempt that was followed |
+
+What the run is to decide: the call budget for a turn (from `call_count` and
+`step_request_count` per turn), whether the planner should revise a plan after a failure
+(from the failure codes of turns whose last attempt failed), and whether refused replies
+should be stored for the export.
+
+### 7.7 Not in these builds
+
+Typed replies and strict structured output (principle 2), stacking same-shaped tables and
+declared date formats in calculations, the answer check by claims (section 6), and a page that
+reads all of its state from the server. Each follows.

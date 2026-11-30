@@ -40,6 +40,21 @@
                         <div class="form-text" id="orchestration-recovery-rounds-help">Default: 2. Recoveries one run may apply before a failed step fails the run, and attempts that may follow a failed run without asking. Zero applies none.</div>
                     </div>
                     <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_one_turn" name="enable_chat_orchestration_one_turn" aria-describedby="orchestration-one-turn-help" {% if settings.get('enable_chat_orchestration_one_turn', false) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_one_turn">Show attempts as one turn</label>
+                    </div>
+                    <p class="form-text" id="orchestration-one-turn-help">When an attempt fails and the server goes on with another, the conversation keeps showing the turn as in progress and ends with one message. The failed attempt's message is not shown. Has no effect unless Recover from step failures is on.</p>
+                    <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_sources_by_name" name="enable_chat_orchestration_sources_by_name" aria-describedby="orchestration-sources-by-name-help" {% if settings.get('enable_chat_orchestration_sources_by_name', false) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_sources_by_name">Refer to sources by short names</label>
+                    </div>
+                    <p class="form-text" id="orchestration-sources-by-name-help">The planning model is shown a short name for each document in place of its ID, and the server puts the IDs back. A step that names no documents gets the selected sources it can read. A plan that leaves a selected source unread is no longer refused: the planner is told once, and the plan and the answer then say which sources were not used.</p>
+                    <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_turn_ledger" name="enable_chat_orchestration_turn_ledger" aria-describedby="orchestration-turn-ledger-help" {% if settings.get('enable_chat_orchestration_turn_ledger', false) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_turn_ledger">Keep a record of each turn</label>
+                    </div>
+                    <p class="form-text" id="orchestration-turn-ledger-help">Keeps, with each conversation, a record of what was done to answer each message: the model calls made, what a model was told when its reply was not accepted, each attempt and how each step ended. The record holds codes and counts, not the content of messages, files or answers. The person whose conversation it is can read it, and one summary of counts is logged for each message.</p>
+                    <div class="form-check form-switch mb-2">
                         <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_completeness_check" name="enable_chat_orchestration_completeness_check" aria-describedby="orchestration-completeness-help" {% if settings.get('enable_chat_orchestration_completeness_check', true) %}checked{% endif %} />
                         <label class="form-check-label" for="enable_chat_orchestration_completeness_check">Check answer completeness</label>
                     </div>

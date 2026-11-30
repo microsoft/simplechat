@@ -32,7 +32,7 @@ def configure_user_input(services):
 
 def services():
     if _services is None:
-        raise UserInputError("input_unavailable", 503)
+        raise UserInputError("input_unavailable", 503, rule="services_not_configured")
     return _services
 
 
@@ -76,26 +76,81 @@ def pending_requests(user_id, conversation_ids):
     return result
 
 
+SPECIFICATION_MAX_BYTES = 32768
+_JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
+
+
+def specification_refusal(rule, **detail):
+    """A fault in the specification a question's author wrote, which that author can correct.
+
+    ``detail`` says where in indexes, counts, limits and closed codes, never the question's text.
+    """
+    return UserInputError("input_invalid", 400, rule=rule, detail=detail, in_specification=True)
+
+
+def question_run_state():
+    """How a run stood when its agent was given, or called, the question function.
+
+    Flags and closed codes for logs. A refusal names the one condition that failed; these say
+    whether the run had the state that condition reads, so a run that lost it can be told from
+    a run that never had it.
+    """
+    frame, descriptor = current_agent_execution(), _continuation.get()
+    continuation = descriptor if isinstance(descriptor, dict) else {}
+    mode = continuation.get("mode")
+    return {
+        "agent_execution_present": frame is not None,
+        "continuation_present": descriptor is not None,
+        "continuation_mode": mode if isinstance(mode, str) else None,
+        "continuation_resumed": bool(continuation.get("resume")),
+        "continuation_allows_questions": bool(continuation.get("user_input_enabled")),
+        "request_allows_questions": bool(getattr(getattr(frame, "identity", None), "supports_user_input", False)),
+        "agent_depth": getattr(frame, "depth", None),
+    }
+
+
 def request_user_input(specification, call_id):
     frame, descriptor = current_agent_execution(), _continuation.get()
-    if (
-        not frame or not descriptor or not descriptor.get("user_input_enabled") or not call_id
-        or descriptor.get("mode") not in {"chat", "orchestration"}
-    ):
-        raise UserInputError("input_not_interactive")
+    # Each condition is named, because they all end the same way for the person asking.
+    not_interactive = (
+        "agent_execution_missing" if not frame else
+        "continuation_missing" if not descriptor else
+        "user_input_not_enabled" if not descriptor.get("user_input_enabled") else
+        "tool_call_id_missing" if not call_id else
+        "continuation_mode_unsupported" if descriptor.get("mode") not in {"chat", "orchestration"} else
+        None
+    )
+    if not_interactive:
+        raise UserInputError("input_not_interactive", rule=not_interactive)
     if current_workflow_identity(frame.identity.user_id, frame.identity.conversation_id) is not None:
-        raise UserInputError("input_not_interactive")
-    if not isinstance(specification, str) or len(specification.encode("utf-8")) > 32768:
-        raise UserInputError("input_invalid", 400)
+        raise UserInputError("input_not_interactive", rule="workflow_execution")
+    if not isinstance(specification, str):
+        raise specification_refusal("specification_not_text", expected_type="string")
+    if len(specification.encode("utf-8")) > SPECIFICATION_MAX_BYTES:
+        raise specification_refusal(
+            "specification_too_large", specification_bytes=len(specification.encode("utf-8")),
+            schema_limit=SPECIFICATION_MAX_BYTES,
+        )
     try:
         spec = json.loads(specification)
     except (ValueError, TypeError) as error:
-        raise UserInputError("input_invalid", 400) from error
+        # Where the text stopped being JSON; the parser's position is a count, not content.
+        position = {
+            name: getattr(error, attribute)
+            for name, attribute in (
+                ("json_error_position", "pos"), ("json_error_line", "lineno"), ("json_error_column", "colno"),
+            )
+            if type(getattr(error, attribute, None)) is int
+        }
+        raise specification_refusal("specification_not_json", **position) from error
     if type(spec) is not dict:
-        raise UserInputError("input_invalid", 400)
+        raise specification_refusal(
+            "specification_not_object", expected_type="object", specification_kind=_JSON_KINDS.get(type(spec), "other"),
+        )
     user_id, conversation_id = frame.identity.user_id, frame.identity.conversation_id
     item_id = f"input_{state.key_for(descriptor['checkpoint_id'], call_id)}"
     fingerprint = state.key_for(spec)
+    created = False
     try:
         item = read_request(user_id, item_id)
     except LookupError:
@@ -119,20 +174,23 @@ def request_user_input(specification, call_id):
         }
         try:
             item = state.create(user_id, item)
+            created = True
         except CosmosHttpResponseError as error:
             if error.status_code != 409:
                 raise
             item = read_request(user_id, item_id)
-    if item["conversation_id"] != conversation_id or item["fingerprint"] != fingerprint:
-        raise UserInputError("input_changed")
+    if item["conversation_id"] != conversation_id:
+        raise UserInputError("input_changed", rule="saved_request_conversation_differs")
+    if item["fingerprint"] != fingerprint:
+        raise UserInputError("input_changed", rule="saved_request_specification_differs")
     if item["status"] in {"answered", "continuing", "completed"}:
         response, context = services().normalize_answer(
             item["question"], item["response"], item.get("answer_context"), user_id, conversation_id,
         )
         return json.dumps({"response": response, "context": context}, ensure_ascii=True)
     if item["status"] != "pending":
-        raise UserInputError("input_closed")
-    raise UserInputRequired(safe_request(item))
+        raise UserInputError("input_closed", rule="saved_request_closed")
+    raise UserInputRequired(safe_request(item), created=created)
 
 
 def answer_request(user_id, request_id, body):

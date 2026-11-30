@@ -42,8 +42,10 @@ from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, Orches
 
 
 NATIVE_WAIT_KIND = "native_tabular_compute"
-# One authoring call and up to two corrections of an authoring fault, counted durably.
-LOWERING_MAX_CALLS = 3
+# The most authoring calls one step may make, counted durably. It bounds cost only. How long
+# an author goes on is decided by functions_orchestration_correction: it is asked again
+# while the finding it is given is one it has not been given before.
+LOWERING_MAX_CALLS = 6
 _MESSAGES = {
     "native_binding_required": "The native computation bridge is not configured.",
     "native_runtime_invalid": "The native computation has no valid owning runtime.",
@@ -630,8 +632,9 @@ def _failure(step, exc, stage, context=None):
     if calculation_cause is not None:
         result["failure"]["calculation_cause"] = calculation_cause
         if calculation_cause != "generation_incomplete" and _safe_program_correction(exc) is not None:
-            # The attempt stopped on a finding that is returned to the author, so it stopped
-            # because the authoring calls ran out, not because the author had nothing to act on.
+            # The attempt stopped on a finding that is returned to the author: at the ceiling on
+            # calls, or because the finding was one it had been given. It had something to act
+            # on, so the next attempt is given that finding and its program once more.
             result["failure"]["calculation_revisable"] = True
         result["summary"] = build_failure(calculation_cause)["message"]
         result["error"] = result["summary"]
@@ -1108,11 +1111,24 @@ def _prior_attempt_correction(context, store, step):
     return correction
 
 
-def _log_program_returned(context, step, correction, state, *, given=None):
+def _finding_identity(correction):
+    """What the author is told by one finding, as the ledger's key. The program is not part of it."""
+    from functions_orchestration_correction import finding_identity
+
+    return finding_identity({
+        key: correction[key] for key in (
+            "category", "check", "step_index", "location", "feedback", "reply_tokens",
+        ) if key in correction
+    })
+
+
+def _log_program_returned(context, step, correction, state, *, given=None, new=None):
     """Record a finding going back to the author: where it is, and whether it is the same again.
 
     ``given`` is the finding the author held when it wrote this program. The same finding at
-    the same place means the revision did not change what was wrong.
+    the same place means the revision did not change what was wrong. ``new`` says whether the
+    author has been given this finding at any point in this step, which decides whether it is
+    asked again.
     """
     from functions_tabular_relational import NATIVE_DIAGNOSTIC_KEYS, safe_native_detail
 
@@ -1134,6 +1150,9 @@ def _log_program_returned(context, step, correction, state, *, given=None):
             "correction_origin": correction.get("origin") or "validation",
             "calls_used": state["calls_used"],
             "calls_limit": LOWERING_MAX_CALLS,
+            **({"finding_new": new} if isinstance(new, bool) else {}),
+            # Named a budget, not tokens: the log layer keeps only the presence of a "token" field.
+            **({"reply_budget": correction["reply_tokens"]} if type(correction.get("reply_tokens")) is int else {}),
             **{NATIVE_DIAGNOSTIC_KEYS[key]: value for key, value in place.items() if key != "check"},
             "correction_repeated": isinstance(given, dict) and all(
                 given.get(key) == correction.get(key) for key in same
@@ -1262,6 +1281,8 @@ def _execute_prepared_relational(
     """Lower one prepared calculation, with a durable call ceiling and no tools."""
     from functions_orchestration_checkpoints import CheckpointError, CheckpointStore
     from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_source_names import SourceNames, sources_by_name_enabled
+    from functions_orchestration_turn_ledger import Exchange, ledger_of
     from functions_orchestration_result_runtime import read_complete_input, resolve_step_inputs
     from functions_tabular_merge import TabularMergeSource, read_tabular_source_records
     from functions_tabular_relational import (
@@ -1442,6 +1463,8 @@ def _execute_prepared_relational(
                 state.get("completion_confirmed") is not True
                 or not isinstance(state.get("last_failure"), dict)
                 or not isinstance(state.get("program"), dict)
+                # The step already stopped on a finding its author had been given before.
+                or state.get("finding_repeated") is True
             ):
                 last_failure = state.get("last_failure") or {}
                 failure_detail = {
@@ -1466,6 +1489,35 @@ def _execute_prepared_relational(
                 )
         elif state["phase"] == "context_checked" and state["calls_used"] == 0:
             correction = _prior_attempt_correction(context, store, step)
+        # This step's author: its calls and the findings it has been given, restored from the
+        # checkpoint and recorded in the turn's ledger. The checkpoint stays the authority a
+        # resumed step reads. A finding carried from the previous attempt was given too, so
+        # meeting it again here is a repeat.
+        exchange = Exchange(
+            ledger_of(context), "step", "program_author", LOWERING_MAX_CALLS,
+            calls=state["calls_used"], given=state.get("findings"),
+            run_id=getattr(context, "run_id", None), step_id=step["step_id"],
+            capability_id=step.get("capability_id"),
+        )
+        seen = exchange.given
+        if not seen and (correction or {}).get("prior_attempt") is True:
+            exchange.carried(
+                correction, code=correction.get("category"), rule=correction.get("check"),
+                identity=_finding_identity(correction),
+            )
+        larger_budget = getattr(invoke, "larger_output_tokens", None)
+        # Sources by name: the author reads and writes a label in place of each document ID,
+        # in the preparation, in a rejected program and in the program it returns.
+        names = SourceNames.of(sources_by_name_enabled(settings), arguments["document_ids"])
+
+        def given_finding(finding):
+            """Enter a finding in the ledger. Returns whether the author is asked again."""
+            exchange.calls = state["calls_used"]
+            return exchange.finding(
+                finding, identity=_finding_identity(finding),
+                code=finding.get("category"), rule=finding.get("check"),
+            )
+
         while True:
             if state["phase"] == "call_reserved":
                 raise NativeOrchestrationBridgeError(
@@ -1487,12 +1539,16 @@ def _execute_prepared_relational(
                 reservation.pop("last_failure", None)
                 reservation.update({
                     "phase": "call_reserved", "calls_used": state["calls_used"] + 1,
-                    "completion_confirmed": False,
+                    "completion_confirmed": False, "findings": list(seen),
                 })
                 state = store.save_lowering_state(
                     step["step_id"], reservation,
                     binding=checkpoint_binding, input_fingerprint=fingerprint,
                 )
+                # The output budget of this call: the binding's own, or the larger one a cut
+                # reply was answered with.
+                reply_tokens = state.get("reply_tokens")
+                exchange.call(calls=state["calls_used"], reply_budget=reply_tokens)
 
                 def reserve_response_format_retry():
                     nonlocal state
@@ -1512,21 +1568,23 @@ def _execute_prepared_relational(
                         step["step_id"], retry_reservation,
                         binding=checkpoint_binding, input_fingerprint=fingerprint,
                     )
+                    exchange.call(calls=state["calls_used"], reply_budget=reply_tokens)
 
                 try:
                     response = invoke(
-                        _prepared_program_prompt(
+                        names.outbound(_prepared_program_prompt(
                             arguments["question"], context_value, relational_spec_schema(),
                             correction=correction,
-                        ),
+                        )),
                         stage="tabular_program_lowering",
                         metadata={
                             "json_output": True, "complete_saved_analysis_input": True,
                             "require_complete_generation": True,
                             "before_response_format_retry": reserve_response_format_retry,
+                            **({"output_tokens": reply_tokens} if reply_tokens else {}),
                         },
                     )
-                    program = json.loads(response)
+                    program = names.inbound(json.loads(response))
                     if not isinstance(program, dict):
                         raise TabularRelationalError("relational_spec_invalid", detail={"check": "json_object"})
                     # This path admits both operation sets, so the version follows from the
@@ -1583,7 +1641,16 @@ def _execute_prepared_relational(
                             "check": "complete_generation" if reply_rule == "generation_incomplete" else reply_rule,
                             "step_index": 0,
                         }
-                        _log_program_returned(context, step, incomplete, state)
+                        if reply_rule == "generation_incomplete":
+                            # The reply was cut at the budget the server gave it, so the
+                            # server corrects it: the next call has a larger budget. When the
+                            # budget cannot grow, this finding is the last one again.
+                            used = reply_tokens or getattr(invoke, "output_tokens", None)
+                            next_tokens = larger_budget(used) if callable(larger_budget) else used
+                            if type(next_tokens) is int and next_tokens > 0:
+                                incomplete["reply_tokens"] = next_tokens
+                        new, again = given_finding(incomplete)
+                        _log_program_returned(context, step, incomplete, state, new=new)
                         # A finding the author was already given still stands: this reply held
                         # no program, so it changed nothing about the last one.
                         correction = (
@@ -1597,6 +1664,8 @@ def _execute_prepared_relational(
                             "phase": "failure_saved",
                             "last_failure": incomplete,
                             "completion_confirmed": False,
+                            "findings": list(seen), "finding_repeated": not new,
+                            **({"reply_tokens": incomplete["reply_tokens"]} if "reply_tokens" in incomplete else {}),
                             "token_usage": deepcopy(
                                 getattr(context, "prompt_token_usage", {}) or {}
                             ),
@@ -1605,14 +1674,16 @@ def _execute_prepared_relational(
                             step["step_id"], failed,
                             binding=checkpoint_binding, input_fingerprint=fingerprint,
                         )
-                        if state["calls_used"] >= LOWERING_MAX_CALLS:
+                        if not again:
                             raise
                         continue
                     candidate = program if isinstance(locals().get("program"), dict) else None
                     given = correction
                     correction = _safe_program_correction(exc) if candidate is not None else None
+                    new = again = False
                     if correction is not None:
-                        _log_program_returned(context, step, correction, state, given=given)
+                        new, again = given_finding(correction)
+                        _log_program_returned(context, step, correction, state, given=given, new=new)
                     failed = deepcopy(state)
                     if correction is None:
                         failed.pop("program", None)
@@ -1625,6 +1696,7 @@ def _execute_prepared_relational(
                         "phase": "failure_saved",
                         "last_failure": correction or {"category": exc.code},
                         "completion_confirmed": correction is not None,
+                        "findings": list(seen), "finding_repeated": correction is not None and not new,
                         "token_usage": deepcopy(
                             getattr(context, "prompt_token_usage", {}) or {}
                         ),
@@ -1633,7 +1705,7 @@ def _execute_prepared_relational(
                         step["step_id"], failed,
                         binding=checkpoint_binding, input_fingerprint=fingerprint,
                     )
-                    if correction is None or state["calls_used"] >= LOWERING_MAX_CALLS:
+                    if not again:
                         raise
                     continue
             state = store.save_lowering_state(
@@ -1647,9 +1719,11 @@ def _execute_prepared_relational(
             except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
                 given = correction
                 correction = _safe_program_correction(exc)
+                new = again = False
                 if correction is not None:
+                    new, again = given_finding(correction)
                     correction["program"] = deepcopy(program)
-                    _log_program_returned(context, step, correction, state, given=given)
+                    _log_program_returned(context, step, correction, state, given=given, new=new)
                 failed = deepcopy(state)
                 if correction is None:
                     failed.pop("program", None)
@@ -1658,6 +1732,7 @@ def _execute_prepared_relational(
                     "phase": "failure_saved",
                     "last_failure": correction or {"category": exc.code},
                     "completion_confirmed": correction is not None,
+                    "findings": list(seen), "finding_repeated": correction is not None and not new,
                     "token_usage": deepcopy(
                         getattr(context, "prompt_token_usage", {}) or {}
                     ),
@@ -1666,7 +1741,7 @@ def _execute_prepared_relational(
                     step["step_id"], failed,
                     binding=checkpoint_binding, input_fingerprint=fingerprint,
                 )
-                if correction is None or state["calls_used"] >= LOWERING_MAX_CALLS:
+                if not again:
                     raise
                 continue
             break

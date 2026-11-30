@@ -2,11 +2,13 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 0.261.445
+Version: 0.261.502
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
 Harness-boundary AST dependencies aligned in: 0.261.445
+Planner refusal-site helper seeded in: 0.261.495
+Section-built planner prompt and source matches seeded in: 0.261.497
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -19,6 +21,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
 import sys
 import types
@@ -151,6 +154,12 @@ def _definitions(filename, seed=None, names=None):
         )
         seed = {
             **contracts, **storage, **web_iq, **analysis,
+            # The plan's check states which selected sources a plan does not read. Pure
+            # functions of the standard library, so the real ones are loaded.
+            **{
+                name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
+                if name in ("source_coverage", "source_coverage_review")
+            },
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
             "Draft202012Validator": _OfflineDraftValidator,
@@ -183,7 +192,34 @@ def _definitions(filename, seed=None, names=None):
             "workflow_log_context": _definitions(
                 "functions_appinsights.py", names={"workflow_log_context"},
             )["workflow_log_context"],
+            # A refused plan records where the refusal was raised. The real helper reads only
+            # the exception's class and its application frames, so it is loaded, not doubled.
+            "exception_log_fields": _definitions(
+                "functions_appinsights.py",
+                seed={"os": os, "__file__": str(APP_ROOT / "functions_appinsights.py")},
+                names={"exception_log_fields", "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT"},
+            )["exception_log_fields"],
             "is_debug_enabled": lambda: False,
+            # The rule that decides whether the planner is asked again. It depends on nothing
+            # but the standard library, so the real functions are loaded, not doubled.
+            **_definitions("functions_orchestration_correction.py"),
+            # Sources by name: the label mapping at the planner's boundary, loaded real.
+            **{
+                name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
+                if name in ("SOURCE_COVERAGE_OBSERVATION", "SourceNames", "sources_by_name_enabled")
+            },
+            # The planner's calls and findings go through an exchange of the turn's ledger.
+            # With no store it records in memory, so the real class is loaded, not doubled.
+            "Exchange": _definitions(
+                "functions_orchestration_turn_ledger.py",
+                seed={
+                    **_definitions("functions_orchestration_correction.py"),
+                    "threading": __import__("threading"), "datetime": datetime, "timezone": timezone,
+                    "contextmanager": contextmanager, "ContextVar": ContextVar,
+                    "workflow_log_context": lambda **_kwargs: {},
+                    "MatchConditions": None, "AzureError": RuntimeError, "exceptions": None,
+                },
+            )["Exchange"],
             **(seed or {}),
         }
     path = APP_ROOT / filename
@@ -284,13 +320,14 @@ def planner_runtime():
         "SELECTED_PROMPT_LENGTH", "_text", "_string_list", "_history_text",
         "_extract_urls", "_selected_prompt", "build_conversation_signals", "resolve_seeds",
         "build_planner_context", "conversation_reference_messages",
-        "_elicitation_answer_text", "build_elicitation_user_request",
+        "_elicitation_answer_text", "build_elicitation_user_request", "exact_requested_source_matches",
     })
     planner = _definitions(PLANNER_FILE, seed={
         **registry, **schema,
         **_visual_output_seed(),
         "build_model_reasoning_metadata": events["build_model_reasoning_metadata"],
         "conversation_reference_messages": context["conversation_reference_messages"],
+        "exact_requested_source_matches": context["exact_requested_source_matches"],
         "APIError": getattr(sys.modules.get("openai"), "APIError", OfflineAPIError),
         "BadRequestError": getattr(sys.modules.get("openai"), "BadRequestError", OfflineBadRequestError),
         "AzureError": OfflineAzureError,
@@ -335,6 +372,8 @@ def capture_baseline():
         definitions[name] = ast.get_source_segment(source, node or _assignment(tree, name))
     suite = load_case_suite()
     with planner_runtime() as runtime:
+        # Built from its sections at import, so read the executed value, not the source text.
+        planner_system_prompt = runtime.planner["PLANNER_SYSTEM_PROMPT"]
         contexts = {}
         for case in suite["cases"]:
             settings, caller, context = case_inputs(runtime, suite, case)
@@ -366,9 +405,7 @@ def capture_baseline():
             "Offline production context/planner/registry definitions with synthetic inputs "
             "and controlled completions; no application bootstrap or service access"
         ),
-        "planner_system_prompt": ast.literal_eval(
-            _assignment(planner_tree, "PLANNER_SYSTEM_PROMPT").value
-        ),
+        "planner_system_prompt": planner_system_prompt,
         "contexts": contexts,
         "case_inputs_sha256": {
             case["id"]: hashlib.sha256(

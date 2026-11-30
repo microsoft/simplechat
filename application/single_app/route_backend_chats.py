@@ -130,6 +130,18 @@ from functions_mixed_source_orchestration import (
     raise_if_mixed_source_cancelled,
     should_run_tabular_evidence,
 )
+from functions_request_intent import (
+    ACTION_BACKGROUND_RUN,
+    ACTION_FILE_EXPORT,
+    RequestIntentWithheldError,
+    action_withheld,
+    bind_request_intent,
+    build_request_intent_system_message,
+    build_request_intent_withheld_notice,
+    current_request_intent,
+    normalize_request_intent_check_mode,
+    resolve_request_intent,
+)
 from functions_tabular_analysis import (
     get_new_plugin_invocations as _shared_get_new_plugin_invocations,
     orchestrate_tabular_request as _shared_orchestrate_tabular_request,
@@ -140,6 +152,7 @@ from functions_tabular_orchestration import (
     build_tabular_legacy_post_tool_fallback_decision as _shared_build_tabular_legacy_post_tool_fallback_decision,
     get_tabular_generated_output_format as _shared_get_tabular_generated_output_format,
     get_tabular_generated_output_task_type as _shared_get_tabular_generated_output_task_type,
+    nominate_side_effect_actions as _shared_nominate_side_effect_actions,
     question_requests_tabular_exhaustive_row_output as _shared_question_requests_tabular_exhaustive_row_output,
     question_requests_tabular_generated_output as _shared_question_requests_tabular_generated_output,
     question_requests_tabular_hierarchical_analysis as _shared_question_requests_tabular_hierarchical_analysis,
@@ -527,6 +540,7 @@ from functions_image_references import references_from_metadata
 from functions_appinsights import log_chat_execution_outcome, log_event
 from functions_stream_timing import StreamTiming
 from functions_debug import debug_print
+from functions_context_usage import measure_context_usage, resolve_context_limits
 from functions_governance import ensure_governance_access
 from functions_notifications import create_chat_response_notification
 from functions_activity_logging import log_chat_activity, log_conversation_creation, log_token_usage
@@ -831,6 +845,59 @@ def _get_conversation_context_agent_fields(agent):
     }
 
 
+# Where model resolution leaves the selected model's limits for the context usage display.
+# The caller takes the entry out of the request payload straight after resolving the model.
+CONTEXT_LIMITS_REQUEST_FIELD = '_context_limits'
+
+
+def _resolve_chat_context_limits(settings, model_name, provider, response_length, resolved_limits=None):
+    """Return the selected model's window for the context usage display. Never raises.
+
+    A request that chose a model from Model Endpoints resolved that model once already, and the
+    limits were worked out then from the record in hand; they arrive as ``resolved_limits`` and
+    nothing is looked up again. Otherwise the model is one of the application's own configured
+    deployments, found in settings that are already loaded.
+    """
+    if isinstance(resolved_limits, dict):
+        return resolved_limits
+    model_record = None
+    try:
+        model_record = next(
+            (
+                model for model in (settings.get('gpt_model') or {}).get('selected') or ()
+                if model.get('deploymentName') == model_name
+            ),
+            None,
+        )
+    except Exception as exc:
+        debug_print(f"[CONTEXT_USAGE] Model record lookup failed: {exc}")
+    return resolve_context_limits(
+        model_record or model_name,
+        provider=provider or 'aoai',
+        response_length=response_length,
+    )
+
+
+def _record_context_usage(history_debug_info, prepared_history, model_name, context_limits):
+    """Size the request about to be sent and keep it with the reply's history details.
+
+    The display is optional; a failure here must never stop a chat request.
+    """
+    if not isinstance(history_debug_info, dict):
+        return
+    try:
+        limits = context_limits() if callable(context_limits) else context_limits
+        history_debug_info['context_usage'] = measure_context_usage(
+            prepared_history, model_name=model_name, limits=limits,
+        )
+    except Exception as exc:
+        log_event(
+            f'[CONTEXT_USAGE] Could not measure the request: {exc}',
+            level=logging.WARNING,
+            exceptionTraceback=True,
+        )
+
+
 def _prepare_conversation_context_for_invocation(
     conversation_history,
     agent_citations,
@@ -840,6 +907,8 @@ def _prepare_conversation_context_for_invocation(
     model_provider=None,
     model_endpoint_id=None,
     selected_agent=None,
+    history_debug_info=None,
+    context_limits=None,
 ):
     # Current-turn tool citations were read in this request; earlier history is
     # conversation content and is not rechecked against its sources.
@@ -866,6 +935,12 @@ def _prepare_conversation_context_for_invocation(
         context_json,
     )
     append_conversation_context_citation(agent_citations, context_json)
+    _record_context_usage(
+        history_debug_info,
+        prepared_history,
+        agent_fields.get('agent_model') or model_name,
+        context_limits,
+    )
     return prepared_history, context_json
 
 
@@ -3384,6 +3459,8 @@ def maybe_create_generated_file_output(
     analysis_result=None,
 ):
     """Save a requested CSV, DOCX, or PDF artifact from response and action evidence."""
+    if action_withheld(user_question, ACTION_FILE_EXPORT, conversation_id=conversation_id):
+        return None
     raise_if_mixed_source_cancelled(
         cancel_requested,
         'artifact_publication',
@@ -3470,6 +3547,8 @@ def maybe_create_generated_file_output(
             return background_metadata
         except MixedSourceCancellationError:
             raise
+        except RequestIntentWithheldError:
+            return None
         except Exception as exc:
             log_event(
                 '[GENERATED_FILE_EXPORT] Failed to queue large CSV export',
@@ -3693,6 +3772,8 @@ def maybe_create_assistant_file_generated_output(
     analysis_result=None,
 ):
     """Save assistant-generated JSON/XML content as a downloadable chat artifact."""
+    if action_withheld(user_question, ACTION_FILE_EXPORT, conversation_id=conversation_id):
+        return None
     output_format = get_tabular_generated_output_format(user_question)
     if output_format not in {'json', 'xml'}:
         return None
@@ -7059,6 +7140,8 @@ def maybe_queue_direct_tabular_generated_output(
     planner_metadata=None,
 ):
     """Queue an exhaustive tabular generated-output run directly from an authorized source."""
+    if action_withheld(user_question, ACTION_BACKGROUND_RUN, conversation_id=conversation_id):
+        return None
     parity_classifier = globals().get('classify_tabular_parity_request')
     parity_emitter = globals().get('emit_tabular_parity_event')
     parity_result_builder = globals().get('build_tabular_parity_planner_result')
@@ -7204,6 +7287,8 @@ def maybe_queue_direct_tabular_generated_output(
         return background_metadata
     except MixedSourceCancellationError:
         raise
+    except RequestIntentWithheldError:
+        return None
     except Exception as exc:
         emit_direct_parity_event(
             'durable_preflight_failed',
@@ -7496,6 +7581,9 @@ def _build_failed_tabular_generated_output_metadata(source_candidate, output_for
     }
 
 
+REQUEST_INTENT_MODEL_TIMEOUT_SECONDS = 12.0
+
+
 def _is_active_tabular_background_handoff(output_metadata):
     """Return True when metadata represents a queued or running background tabular handoff."""
     if not isinstance(output_metadata, dict) or not output_metadata.get('background_export'):
@@ -7531,7 +7619,11 @@ def _format_tabular_background_handoff_row_phrase(row_count):
 
 
 def _build_tabular_background_handoff_content(output_metadata):
-    """Build the concise user-facing acknowledgment for an accepted background tabular run."""
+    """Build the user-facing status for an accepted background tabular run.
+
+    The text is saved as the reply for the turn, so it is worded as an application status.
+    Worded as the assistant agreeing, it reads in later turns as something the model promised.
+    """
     if not _is_active_tabular_background_handoff(output_metadata):
         return ''
 
@@ -7543,32 +7635,32 @@ def _build_tabular_background_handoff_content(output_metadata):
     if task_type == TABULAR_RUN_TASK_COMBINED:
         if has_preview:
             return (
-                f'Understood. I am generating the complete {output_format} and analysis for {row_phrase}. '
+                f'The app started a background job to generate the complete {output_format} and analysis for {row_phrase}. '
                 'The rows shown here are a sample; both completed results will appear in this chat when ready.'
             )
         return (
-            f'Understood. I am generating the complete {output_format} and analysis for {row_phrase}. '
+            f'The app started a background job to generate the complete {output_format} and analysis for {row_phrase}. '
             'Both completed results will appear in this chat when ready.'
         )
 
     if task_type == TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS:
         if has_preview:
             return (
-                f'Understood. I am analyzing {row_phrase}. '
+                f'The app started a background job to analyze {row_phrase}. '
                 'Any content shown here is a sample; the complete analysis is continuing in the background and will appear in this chat when ready.'
             )
         return (
-            f'Understood. I am analyzing {row_phrase}. '
+            f'The app started a background job to analyze {row_phrase}. '
             'The complete analysis is continuing in the background and will appear in this chat when ready.'
         )
 
     if has_preview:
         return (
-            f'Understood. I am generating the complete {output_format} for {row_phrase}. '
+            f'The app started a background job to generate the complete {output_format} for {row_phrase}. '
             'The rows shown here are a sample; the rest is being generated in the background, and the complete file will appear in this chat when ready.'
         )
     return (
-        f'Understood. I am generating the complete {output_format} for {row_phrase}. '
+        f'The app started a background job to generate the complete {output_format} for {row_phrase}. '
         'Processing continues in the background, and the complete file will appear in this chat when ready.'
     )
 
@@ -7976,7 +8068,12 @@ async def maybe_create_tabular_generated_output(
         'export',
         request_correlation_id=request_correlation_id,
     )
-    generated_output_requested = question_requests_tabular_generated_output(user_question)
+    if action_withheld(user_question, ACTION_BACKGROUND_RUN, conversation_id=conversation_id):
+        return None
+    generated_output_requested = (
+        not action_withheld(user_question, ACTION_FILE_EXPORT, conversation_id=conversation_id)
+        and question_requests_tabular_generated_output(user_question)
+    )
     hierarchical_analysis_requested = question_requests_tabular_hierarchical_analysis(user_question)
     durable_task_type = _get_tabular_generated_output_task_type(
         generated_output_requested,
@@ -8286,6 +8383,8 @@ async def maybe_create_tabular_generated_output(
             )
         except MixedSourceCancellationError:
             raise
+        except RequestIntentWithheldError:
+            return None
         except Exception as exc:
             log_event(
                 '[TABULAR_GENERATED_OUTPUT] Durable source-backed export queueing failed',
@@ -8672,6 +8771,103 @@ def maybe_append_diagram_system_message(conversation_history, user_message, sele
         conversation_history,
         build_diagram_system_message(),
     )
+
+
+def maybe_append_request_intent_system_message(conversation_history, user_message, conversation_id=None):
+    """Tell the answering model which side-effect actions this turn withheld."""
+    system_message = build_request_intent_system_message(
+        current_request_intent(user_message, conversation_id=conversation_id)
+    )
+    if not system_message:
+        return conversation_history
+    return insert_system_message_after_existing_system_messages(conversation_history, system_message)
+
+
+def append_request_intent_withheld_notice(content, user_message, conversation_id=None):
+    """Append the visible note for actions the app, rather than the user, held back."""
+    notice = build_request_intent_withheld_notice(
+        current_request_intent(user_message, conversation_id=conversation_id)
+    )
+    normalized_content = str(content or '').rstrip()
+    if not notice or not normalized_content or notice in normalized_content:
+        return content
+    return f'{normalized_content}\n\n{notice}'
+
+
+def _normalize_suppressed_side_effects(request_data):
+    raw_value = (request_data or {}).get('suppress_side_effects') if isinstance(request_data, dict) else None
+    if raw_value is True:
+        return {ACTION_FILE_EXPORT, ACTION_BACKGROUND_RUN}
+    if isinstance(raw_value, (list, tuple, set)):
+        return {
+            str(item).strip().lower()
+            for item in raw_value
+            if str(item).strip().lower() in {ACTION_FILE_EXPORT, ACTION_BACKGROUND_RUN}
+        }
+    return set()
+
+
+def resolve_chat_turn_request_intent(
+    user_message,
+    conversation_id,
+    user_id,
+    settings,
+    gpt_client=None,
+    gpt_model=None,
+    request_data=None,
+):
+    """Decide once per chat turn which side-effect actions the user asked for, and record it.
+
+    Never raises: a failure here leaves the turn on the existing keyword behavior.
+    """
+    try:
+        create_completion = None
+        completions_create = getattr(getattr(getattr(gpt_client, 'chat', None), 'completions', None), 'create', None)
+        if (
+            callable(completions_create)
+            and gpt_model
+            and normalize_request_intent_check_mode(settings) != 'off'
+        ):
+            create_completion = guard_model_callable(
+                bind_callable_with_timeout(
+                    gpt_client,
+                    completions_create,
+                    timeout_seconds=REQUEST_INTENT_MODEL_TIMEOUT_SECONDS,
+                    max_retries=0,
+                ),
+                [{'role': 'user', 'content': user_message}],
+            )
+
+        def read_prior_assistant_text():
+            try:
+                _authorize_personal_conversation_access(
+                    str(user_id or '').strip(),
+                    str(conversation_id or '').strip(),
+                )
+                recent_messages = _read_recent_assistant_messages(str(conversation_id or '').strip(), 1)
+            except Exception:
+                return ''
+            return str((recent_messages[0].get('content') if recent_messages else '') or '')
+
+        decision = resolve_request_intent(
+            user_message,
+            nominate_actions=_shared_nominate_side_effect_actions,
+            settings=settings,
+            create_completion=create_completion,
+            model=gpt_model,
+            prior_assistant_text=read_prior_assistant_text,
+            suppressed_actions=_normalize_suppressed_side_effects(request_data),
+        )
+        bind_request_intent(decision, conversation_id=conversation_id)
+        return decision
+    except Exception as exc:
+        bind_request_intent(None)
+        log_event(
+            '[REQUEST_INTENT] Could not resolve side-effect permissions for the turn',
+            {'conversation_id': conversation_id, 'error_type': exc.__class__.__name__},
+            level=logging.WARNING,
+        )
+        return None
 
 
 MULTI_FILE_TABULAR_DISTINCT_URL_EXTRACT_PATTERN = (
@@ -16231,6 +16427,12 @@ def resolve_streaming_multi_endpoint_gpt_config(settings, data, user_id, active_
         f"response_length={model_response_length or ''} | "
         f"response_length_parameter={model_response_length_parameter or ''}"
     )
+    if isinstance(data, dict):
+        # Worked out here, from the records already in hand, so the context usage display does
+        # not have to find this model again later in the request.
+        data[CONTEXT_LIMITS_REQUEST_FIELD] = resolve_context_limits(
+            model_cfg, resolved_endpoint_cfg, provider=provider, response_length=model_response_length,
+        )
     return (
         gpt_client,
         deployment,
@@ -19706,6 +19908,7 @@ def register_route_backend_chats(bp):
             gpt_model_id = None
             gpt_model_icon = None
             gpt_response_length = None
+            chat_context_limits = None
             gpt_response_length_parameter = None
             gpt_model_route = None
             gpt_endpoint_scope = None
@@ -19729,6 +19932,7 @@ def register_route_backend_chats(bp):
                         active_group_ids=active_group_ids,
                         allow_default_selection=should_use_default_model,
                     )
+                    chat_context_limits = data.pop(CONTEXT_LIMITS_REQUEST_FIELD, None)
                     if multi_endpoint_config and should_use_default_model and not data.get('model_endpoint_id'):
                         debug_print("[GPT_CLIENT] Using default multi-endpoint model for agent request.")
                 if image_gen_enabled:
@@ -19893,6 +20097,11 @@ def register_route_backend_chats(bp):
             )
             if input_check.blocked:
                 return jsonify(_reject_chat_submission(conversation_item, user_id, input_check)), 200
+
+            resolve_chat_turn_request_intent(
+                user_message, conversation_id, user_id, settings,
+                gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
+            )
 
             if image_gen_enabled:
                 raw_image_references = chat_image_reference_request.get('raw_references')
@@ -20596,6 +20805,11 @@ def register_route_backend_chats(bp):
                             gpt_model=gpt_model,
                             user_message_id=user_message_id,
                             fallback_user_message=user_message,
+                        )
+                        log_history_summary_usage(
+                            preflight_history_segments, user_id=user_id, conversation_id=conversation_id,
+                            message_id=user_message_id, group_id=active_group_id,
+                            public_workspace_id=active_public_workspace_id,
                         )
                         history_only_answerability = assess_history_only_answerability(
                             gpt_client,
@@ -21988,6 +22202,11 @@ def register_route_backend_chats(bp):
                         and not mixed_source_explicit_selection
                     ),
                 )
+                log_history_summary_usage(
+                    history_segments, user_id=user_id, conversation_id=conversation_id,
+                    message_id=user_message_id, group_id=active_group_id,
+                    public_workspace_id=active_public_workspace_id,
+                )
                 summary_of_older = history_segments['summary_of_older']
                 chat_tabular_files = history_segments['chat_tabular_files']
                 history_debug_info = history_segments.get('debug_info', {})
@@ -22561,6 +22780,11 @@ def register_route_backend_chats(bp):
                     user_message,
                     selected_agent,
                 )
+                conversation_history_for_api = maybe_append_request_intent_system_message(
+                    conversation_history_for_api,
+                    user_message,
+                    conversation_id,
+                )
 
                 def build_agent_message_history(context_agent):
                     nonlocal conversation_history_for_api
@@ -22572,6 +22796,10 @@ def register_route_backend_chats(bp):
                         model_provider=gpt_provider,
                         model_endpoint_id=gpt_endpoint_id,
                         selected_agent=context_agent,
+                        history_debug_info=history_debug_info,
+                        context_limits=lambda: _resolve_chat_context_limits(
+                            settings, gpt_model, gpt_provider, gpt_response_length, chat_context_limits,
+                        ),
                     )
                     return [
                         ChatMessageContent(
@@ -22873,6 +23101,10 @@ def register_route_backend_chats(bp):
                             model_name=gpt_model,
                             model_provider='semantic_kernel',
                             model_endpoint_id=gpt_endpoint_id,
+                            history_debug_info=history_debug_info,
+                            context_limits=lambda: _resolve_chat_context_limits(
+                                settings, gpt_model, gpt_provider, gpt_response_length, chat_context_limits,
+                            ),
                         )
                         plugin_logger = get_plugin_logger()
                         baseline_invocation_count = len(
@@ -22982,6 +23214,11 @@ def register_route_backend_chats(bp):
                 user_message,
                 selected_agent,
             )
+            conversation_history_for_api = maybe_append_request_intent_system_message(
+                conversation_history_for_api,
+                user_message,
+                conversation_id,
+            )
 
             thought_tracker.add_thought('generation', f"Sending to '{gpt_model}'")
             def invoke_gpt_fallback():
@@ -22993,6 +23230,10 @@ def register_route_backend_chats(bp):
                     model_name=gpt_model,
                     model_provider=gpt_provider,
                     model_endpoint_id=gpt_endpoint_id,
+                    history_debug_info=history_debug_info,
+                    context_limits=lambda: _resolve_chat_context_limits(
+                        settings, gpt_model, gpt_provider, gpt_response_length, chat_context_limits,
+                    ),
                 )
                 if not conversation_history_for_api:
                     raise Exception('Cannot generate response: No conversation history available.')
@@ -23344,6 +23585,8 @@ def register_route_backend_chats(bp):
             )
             if tabular_background_handoff_content:
                 ai_message = tabular_background_handoff_content
+            else:
+                ai_message = append_request_intent_withheld_notice(ai_message, user_message, conversation_id)
             generated_analysis_metadata = _build_generated_analysis_metadata(
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
                 generated_tabular_outputs=generated_tabular_outputs_list,
@@ -24576,6 +24819,7 @@ def register_route_backend_chats(bp):
                 gpt_model_id = None
                 gpt_model_icon = None
                 gpt_response_length = None
+                chat_context_limits = None
                 gpt_response_length_parameter = None
                 gpt_model_route = None
                 gpt_endpoint_scope = None
@@ -24600,6 +24844,7 @@ def register_route_backend_chats(bp):
                             active_group_ids=active_group_ids,
                             allow_default_selection=should_use_default_model,
                         )
+                        chat_context_limits = data.pop(CONTEXT_LIMITS_REQUEST_FIELD, None)
                         if streaming_multi_endpoint_config and should_use_default_model and not frontend_model_endpoint_id:
                             debug_print("[GPT_CLIENT] Using default multi-endpoint model for agent streaming request.")
 
@@ -24710,6 +24955,11 @@ def register_route_backend_chats(bp):
                     )
                     yield build_stream_error_event('Failed to initialize AI model')
                     return
+
+                resolve_chat_turn_request_intent(
+                    user_message, conversation_id, user_id, settings,
+                    gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
+                )
 
                 # Load or create conversation (simplified)
                 if is_new_stream_conversation:
@@ -25447,6 +25697,11 @@ def register_route_backend_chats(bp):
                                 gpt_model=gpt_model,
                                 user_message_id=user_message_id,
                                 fallback_user_message=user_message,
+                            )
+                            log_history_summary_usage(
+                                preflight_history_segments, user_id=user_id, conversation_id=conversation_id,
+                                message_id=user_message_id, group_id=active_group_id,
+                                public_workspace_id=active_public_workspace_id,
                             )
                             history_only_answerability = assess_history_only_answerability(
                                 gpt_client,
@@ -26576,6 +26831,11 @@ def register_route_backend_chats(bp):
                             and not mixed_source_explicit_selection
                         ),
                     )
+                    log_history_summary_usage(
+                        history_segments, user_id=user_id, conversation_id=conversation_id,
+                        message_id=user_message_id, group_id=active_group_id,
+                        public_workspace_id=active_public_workspace_id,
+                    )
                     summary_of_older = history_segments['summary_of_older']
                     chat_tabular_files = history_segments['chat_tabular_files']
                     history_debug_info = history_segments.get('debug_info', {})
@@ -26953,6 +27213,11 @@ def register_route_backend_chats(bp):
                     user_message,
                     selected_agent,
                 )
+                conversation_history_for_api = maybe_append_request_intent_system_message(
+                    conversation_history_for_api,
+                    user_message,
+                    conversation_id,
+                )
                 conversation_history_for_api, _ = _prepare_conversation_context_for_invocation(
                     conversation_history_for_api,
                     agent_citations_list,
@@ -26961,6 +27226,10 @@ def register_route_backend_chats(bp):
                     model_provider=gpt_provider,
                     model_endpoint_id=gpt_endpoint_id,
                     selected_agent=selected_agent,
+                    history_debug_info=history_debug_info,
+                    context_limits=lambda: _resolve_chat_context_limits(
+                        settings, gpt_model, gpt_provider, gpt_response_length, chat_context_limits,
+                    ),
                 )
 
                 # Stream the response
@@ -27951,6 +28220,10 @@ def register_route_backend_chats(bp):
                     )
                     if tabular_background_handoff_content:
                         accumulated_content = tabular_background_handoff_content
+                    else:
+                        accumulated_content = append_request_intent_withheld_notice(
+                            accumulated_content, user_message, conversation_id,
+                        )
                     if mixed_source_manifest:
                         fresh_finalization_manifest = resolve_authorized_source_manifest(
                             [source.get('document_id') for source in mixed_source_manifest],
@@ -30655,6 +30928,52 @@ def _refresh_workspace_linked_history_message(message):
     return refreshed
 
 
+def _history_summary_usage(response, model):
+    """Read what the older-message summary request spent, or None when it is not reported."""
+    usage = getattr(response, 'usage', None)
+    counts = {}
+    for field in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
+        value = getattr(usage, field, None)
+        counts[field] = value if type(value) is int and value >= 0 else 0
+    if not counts['total_tokens']:
+        counts['total_tokens'] = counts['prompt_tokens'] + counts['completion_tokens']
+    if not counts['total_tokens']:
+        return None
+    return {**counts, 'model': str(model or '')}
+
+
+def log_history_summary_usage(
+    history_segments, *, user_id, conversation_id, message_id=None, group_id=None, public_workspace_id=None,
+):
+    """Add the older-message summary request to usage reporting. Never raises.
+
+    The summary is its own model request, made before the reply's. Its usage is logged as a
+    separate row so the reply's own count stays the size of one request.
+    """
+    usage = (history_segments or {}).get('summary_usage') if isinstance(history_segments, dict) else None
+    if not isinstance(usage, dict) or not usage.get('total_tokens'):
+        return False
+    try:
+        log_token_usage(
+            user_id=user_id,
+            token_type='chat',
+            total_tokens=usage['total_tokens'],
+            model=usage.get('model') or 'unknown',
+            workspace_type='public' if public_workspace_id else 'group' if group_id else 'personal',
+            prompt_tokens=usage.get('prompt_tokens'),
+            completion_tokens=usage.get('completion_tokens'),
+            conversation_id=conversation_id,
+            message_id=message_id,
+            group_id=group_id,
+            public_workspace_id=public_workspace_id,
+            additional_context={'execution_path': 'chat', 'purpose': 'history_summary'},
+        )
+        return True
+    except Exception as exc:
+        debug_print(f"[HISTORY_SUMMARY] Failed to log summary usage: {exc}")
+        return False
+
+
 def build_conversation_history_segments(
     all_messages,
     conversation_history_limit,
@@ -30674,6 +30993,7 @@ def build_conversation_history_segments(
     all_messages = _sanitize_saved_analysis_history(all_messages)
     conversation_history_messages = []
     summary_of_older = ""
+    summary_usage = None
     chat_tabular_files = set()
 
     artifact_payload_map = build_message_artifact_payload_map(all_messages or [])
@@ -30789,6 +31109,7 @@ def build_conversation_history_segments(
                             max_completion_tokens=400,
                         )
                 summary_of_older = summary_response_older.choices[0].message.content.strip()
+                summary_usage = _history_summary_usage(summary_response_older, gpt_model)
                 debug_print(f"Generated summary: {summary_of_older}")
             except ScreeningError:
                 raise
@@ -31009,6 +31330,8 @@ def build_conversation_history_segments(
 
     return {
         'summary_of_older': summary_of_older,
+        # What the summary request itself spent, for the caller to add to usage reporting.
+        'summary_usage': summary_usage,
         'history_messages': conversation_history_messages,
         'chat_tabular_files': chat_tabular_files,
         'debug_info': debug_info,

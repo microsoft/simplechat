@@ -212,6 +212,7 @@ TABULAR_GENERATION_BACKEND_SETTING_KEYS = {
     'tabular_analyze_parity_rollout_state',
     'tabular_background_handoff_mode',
     'tabular_request_planner_mode',
+    'request_intent_check_mode',
     'enable_tabular_search_shared_preflight',
     'enable_tabular_analyze_durable_preflight',
     'enable_tabular_mixed_deferred_composition_planning',
@@ -1641,6 +1642,9 @@ def get_settings(use_cosmos=False, include_source=False):
         'tabular_analyze_parity_rollout_state': 'active',
         'tabular_background_handoff_mode': 'legacy',
         'tabular_request_planner_mode': 'active',
+        # Keywords nominate file exports and background runs; this decides whether a model
+        # confirms them first. 'off' keeps keyword behavior, 'shadow' only logs the verdict.
+        'request_intent_check_mode': 'active',
         'enable_tabular_search_shared_preflight': True,
         'enable_tabular_analyze_durable_preflight': True,
         'enable_tabular_mixed_deferred_composition_planning': False,
@@ -1687,6 +1691,17 @@ def get_settings(use_cosmos=False, include_source=False):
         # failing the run. Bounded by chat_orchestration_max_recovery_rounds.
         'enable_chat_orchestration_reactive_loop': False,
         'chat_orchestration_max_recovery_rounds': 2,
+        # Off by default: a failed attempt the server goes on from is shown as part of one
+        # turn that is still in progress, not as a failure. Needs the reactive loop.
+        'enable_chat_orchestration_one_turn': False,
+        # Off by default: keeps one record per message of what was done to answer it
+        # (calls, findings, attempts, step outcomes) as codes and counts, with the
+        # conversation's own run records.
+        'enable_chat_orchestration_turn_ledger': False,
+        # Off by default: the planning model is shown a short name for each document in
+        # place of its ID, and a plan that leaves a selected source unread is accepted
+        # and says so, instead of being refused.
+        'enable_chat_orchestration_sources_by_name': False,
         'chat_orchestration_completeness_max_corrections': 2,
         'enable_chat_orchestration_actions': False,
         'chat_orchestration_default_approval_mode': 'manual',
@@ -1987,6 +2002,7 @@ def get_settings(use_cosmos=False, include_source=False):
         'file_download_allowed_public_workspace_ids': [],
         'enable_chat_file_uploads': True,
         'enable_conversation_contents_drawer': True,
+        'enable_context_usage_display': True,
         'require_member_of_chat_file_upload_user': False,
         'enforce_workspace_scope_lock': True,
 

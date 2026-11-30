@@ -154,7 +154,11 @@ from functions_orchestration_memory import (
     validate_memory_audience,
     validate_memory_context,
 )
+from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
+from functions_orchestration_correction import larger_reply_budget
+from functions_orchestration_turn_ledger import ledger_scope, open_turn_ledger
+from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
     STEP_TASKS, answer_selection, step_model_context, validate_auto_bindings,
 )
@@ -176,6 +180,9 @@ from functions_orchestration_result_runtime import (
     read_result_evidence_status,
 )
 from functions_orchestration_results import ResultUnavailableError
+from functions_orchestration_usage import (
+    log_plan_token_usage, observe_model_request, public_usage_by_model, summarize_plan_usage_by_model,
+)
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
     build_failure,
@@ -351,11 +358,12 @@ def _execution_bound_external_callback(callback, lease):
 
 def _create_answer_completion(
     model, messages, *, json_output, stage, response_format=None, before_adjustment=None,
+    max_tokens=None,
 ):
     """Preserve the review schema, with bounded endpoint-format compatibility."""
     options = {
         "messages": messages, "temperature": ANSWER_TEMPERATURE,
-        "max_tokens": ANSWER_MAX_TOKENS, "use_model_response_length": True,
+        "max_tokens": max_tokens or ANSWER_MAX_TOKENS, "use_model_response_length": True,
     }
     def adjusted(details):
         if callable(before_adjustment):
@@ -373,11 +381,31 @@ def _create_answer_completion(
     )
 
 
-def build_harness_invoke_prompt(model, *, token_usage, revalidate):
+def _request_limit(invoke_prompt):
+    """How large a request the bound model accepts, resolved once per binding, or None."""
+    if not hasattr(invoke_prompt, "request_limit"):
+        try:
+            from functions_context_usage import resolve_context_limits
+
+            invoke_prompt.request_limit = resolve_context_limits(
+                invoke_prompt.model_metadata, provider=invoke_prompt.provider,
+                response_length=invoke_prompt.output_tokens,
+            ).get("input_ceiling")
+        except Exception:
+            invoke_prompt.request_limit = None
+    return invoke_prompt.request_limit
+
+
+def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=None):
     """Bind the authorized model once, preserving exact composition budget metadata.
 
     ``metadata={"json_output": True}`` asks the endpoint for a JSON object; an endpoint that
     refuses the option is asked again without it.
+
+    ``metadata={"output_tokens": n}`` gives one call a larger output budget than the binding's
+    own, for a caller answering a reply that was cut. ``larger_output_tokens(used)`` says what
+    that budget may be. A response length configured on the model is its owner's limit and is
+    never exceeded, so for such a model the budget does not grow.
     """
     behavior_name = model.behavior_name or model.deployment
     output_tokens = model.response_length
@@ -388,18 +416,40 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate):
             else ANSWER_MAX_TOKENS
         )
 
+    def larger_output_tokens(used):
+        """The output budget for the call after a reply was cut at ``used`` tokens.
+
+        Doubled, within the model's declared output limit. ``used`` itself when the model has
+        a configured response length or its output limit is not known.
+        """
+        if model.response_length is not None:
+            return used
+        if not hasattr(invoke_prompt, "output_limit"):
+            try:
+                invoke_prompt.output_limit = resolve_model_token_budget(
+                    invoke_prompt.model_metadata, provider=invoke_prompt.provider,
+                ).output_limit
+            except Exception:
+                invoke_prompt.output_limit = None
+        return larger_reply_budget(used, invoke_prompt.output_limit)
+
     @strict_source_authority()
     def invoke_prompt(prompt_text, stage="window_analysis", metadata=None):
         messages = (
             prompt_text if isinstance(prompt_text, list)
             else [{"role": "user", "content": str(prompt_text or "")}]
         )
+        requested_tokens = (metadata or {}).get("output_tokens")
+        reply_tokens = (
+            requested_tokens if type(requested_tokens) is int and requested_tokens > output_tokens
+            and model.response_length is None else output_tokens
+        )
         revalidate()
         assert_current_request_sources_available()
         if (metadata or {}).get("complete_saved_analysis_input"):
             audit = calculate_workflow_context_budget(
                 messages, invoke_prompt.model_metadata,
-                provider=invoke_prompt.provider, output_tokens=invoke_prompt.output_tokens,
+                provider=invoke_prompt.provider, output_tokens=reply_tokens,
             )
             invoke_prompt.context_budget = audit
             if audit["decision"] != "full_input":
@@ -409,6 +459,7 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate):
                 model, messages, json_output=(metadata or {}).get("json_output") is True, stage=stage,
                 response_format=(metadata or {}).get("response_format"),
                 before_adjustment=(metadata or {}).get("before_response_format_retry"),
+                max_tokens=reply_tokens,
             )
         except Exception as exc:
             transient_check = stage == "completeness_check" and is_transient_model_error(exc)
@@ -427,6 +478,10 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate):
             value = getattr(usage, field, None)
             if type(value) is int and value >= 0:
                 token_usage[field] = token_usage.get(field, 0) + value
+        # Which model this request ran on and how much of its window it filled.
+        observe_model_request(
+            observations, model.deployment, usage, limit=_request_limit(invoke_prompt),
+        )
         revalidate()
         assert_current_request_sources_available()
         if not response or not response.choices:
@@ -457,6 +512,7 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate):
     invoke_prompt.model_metadata = model.model_metadata or behavior_name
     invoke_prompt.provider = model.provider
     invoke_prompt.output_tokens = output_tokens
+    invoke_prompt.larger_output_tokens = larger_output_tokens
     invoke_prompt.enforces_complete_generation = True
     return invoke_prompt
 
@@ -603,6 +659,8 @@ class HarnessExecution:
     def __init__(self, record, lease):
         self.record = deepcopy(record)
         self.lease = lease
+        # Which model each request ran on and how large it was, kept apart from the usage totals.
+        self.model_observations = {}
         self.checkpoint_factory = None
         self.context = None
         self.services = None
@@ -864,6 +922,7 @@ class HarnessExecution:
         )
         invoke_prompt = build_harness_invoke_prompt(
             self.answer_model, token_usage=self.prompt_token_usage, revalidate=self._revalidate_context,
+            observations=self.model_observations,
         )
         planner_client = self.research_model.as_planner_client()
         # Guard this run's private interface without replacing its attested client.
@@ -918,6 +977,7 @@ class HarnessExecution:
             full_message_ids=self.context.context_message_ids or [],
         )
         self.context.prompt_token_usage = self.prompt_token_usage
+        self.context.model_observations = self.model_observations
         if auto_routing:
             def guarded_planner_client(model):
                 client = model.as_planner_client()
@@ -933,6 +993,7 @@ class HarnessExecution:
                     resolve_model=resolve_step_model,
                     invoke_factory=lambda model: build_harness_invoke_prompt(
                         model, token_usage=self.prompt_token_usage, revalidate=self._revalidate_context,
+                        observations=self.model_observations,
                     ),
                     planner_client_factory=guarded_planner_client,
                 )
@@ -1732,6 +1793,11 @@ class HarnessExecution:
             )
             if notes:
                 content.append(notes)
+            # Deterministic, model-free: the selected sources no step of the plan read. Said
+            # only with an answer, which is what did not use them.
+            unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""
+            if unused_sources:
+                content.append(unused_sources)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never
@@ -1911,6 +1977,12 @@ class HarnessExecution:
         thread = self._regeneration_thread()
         if thread:
             metadata["thread_info"] = thread
+        # Steps can run on different models, so the run's total is also kept per model.
+        usage_rows = summarize_plan_usage_by_model(
+            self.record.get("plan"), current.get("execution_steps") or [], combined_usage, model_metadata,
+        )
+        if usage_rows:
+            metadata["usage_by_model"] = public_usage_by_model(usage_rows)
         documents, web, tools = _partition_citations([*citations, *external_citations])
         document = {
             "id": message_id, "conversation_id": self.record["conversation_id"],
@@ -1977,6 +2049,8 @@ class HarnessExecution:
         if self._bootstrap is not None:
             self._touch_conversation(documents, document)
             self._mirror_to_shared_thread(saved)
+            # Usage reporting counts plans like any other reply, once per run and model.
+            log_plan_token_usage(self.record, usage_rows, status=status, message_id=message_id)
         finalized = self.lease.close(release=True)
         self._released = True
         self._final_record = finalized
@@ -2143,26 +2217,59 @@ class HarnessExecution:
                 return checkpoints
 
             result, error = None, None
+            # This attempt in the turn's ledger: its start, every step, and how it ended.
+            turn_ledger = self._open_turn_ledger()
+            self.context.turn_ledger = turn_ledger
+            turn_ledger.append(
+                "attempt", "server", "started", run_id=self.record["id"],
+                attempt=self.record.get("attempt_index") or 1,
+                follows_run_id=self.record.get("retry_of_run_id"),
+            )
             try:
-                self._validate_capabilities()
-                self._mark_output_check_pending()
-                adjustments = self._reasoning()["reasoning_adjustments"]
-                if adjustments:
-                    self._send(build_reasoning_adjustment_event(adjustments))
-                result = execute_plan(
-                    self.record["plan"], self.context, settings=self.settings,
-                    user_id=self.record["user_id"], emit=self._progress,
-                    cancel_requested=self.lease.cancel_requested, persist=self._persist,
-                    checkpoints=create_checkpoints,
-                )
-                assert_current_request_sources_available(self.record["user_id"])
+                with ledger_scope(turn_ledger, run_id=self.record["id"]):
+                    self._validate_capabilities()
+                    self._mark_output_check_pending()
+                    adjustments = self._reasoning()["reasoning_adjustments"]
+                    if adjustments:
+                        self._send(build_reasoning_adjustment_event(adjustments))
+                    result = execute_plan(
+                        self.record["plan"], self.context, settings=self.settings,
+                        user_id=self.record["user_id"], emit=self._progress,
+                        cancel_requested=self.lease.cancel_requested, persist=self._persist,
+                        checkpoints=create_checkpoints,
+                    )
+                    assert_current_request_sources_available(self.record["user_id"])
             except Exception as exc:
                 error = exc
                 _log_failure("Headless execution did not complete.", self.record, exc)
-            return self._finish(result, error)
+            try:
+                return self._finish(result, error)
+            finally:
+                self._record_attempt_ended(turn_ledger, result)
         finally:
             self.close()
             self._execution_lock.release()
+
+    def _open_turn_ledger(self):
+        """The ledger of the turn this attempt belongs to. It is saved only while its setting is on."""
+        return open_turn_ledger(
+            self.settings,
+            getattr(getattr(self._bootstrap, "config", None), "cosmos_orchestration_runs_container", None),
+            self.record.get("conversation_id"), self.record.get("user_id"), self.record.get("turn_id"),
+        )
+
+    def _record_attempt_ended(self, turn_ledger, result):
+        """How this attempt ended, as saved: its status and the failure it closed with."""
+        saved = self._final_record if type(self._final_record) is dict else {}
+        outcome = saved if saved.get("status") else result if type(result) is dict else {}
+        failure = outcome.get("failure") if type(outcome.get("failure")) is dict else {}
+        turn_ledger.append(
+            "attempt", "server", "ended", run_id=self.record["id"],
+            attempt=self.record.get("attempt_index") or 1,
+            outcome=outcome.get("status") or "failed", code=failure.get("code"),
+            rule=failure.get("calculation_cause"), step_id=failure.get("step_id"),
+            capability_id=failure.get("capability_id"),
+        )
 
     def _mark_output_check_pending(self):
         """Keep run files private until a check-before-display reply is published."""

@@ -15,10 +15,11 @@ Only the seams that keep a pure-logic module from importing are stubbed. A test
 that needs real behaviour from one of these dependencies should not be using
 this helper.
 
-Version: 0.261.485
+Version: 0.261.497
 Workflow diagnostic import surface updated in: 0.261.140
 Workflow creation activity stub added in: 0.261.207
 Managed CA trust resolver added in: 0.261.485
+Real module values for stubs added in: 0.261.497
 """
 
 import ast
@@ -139,6 +140,53 @@ def import_app_module(module_name):
         if not previously_loaded:
             sys.modules.pop(module_name, None)
         return module
+
+
+def real_module_values(module_name):
+    """Every public name a real application module defines, for a stub to start from.
+
+    The test process imports ``config.py`` against in-memory Cosmos (``offline_cosmos``), so
+    application modules import for real. A stub built from these values has every name the app
+    imports, and a test overrides only the ones it controls. A stub another test left in
+    ``sys.modules`` is never read: the real module is imported in its place and the stub is
+    put back.
+    """
+    return {name: value for name, value in vars(_real_module(module_name)).items() if not name.startswith("__")}
+
+
+def overlay_real_modules(stubs):
+    """Lay each stub module over its real module: real names first, the stub's values on top."""
+    overlaid = {}
+    for module_name, stub in stubs.items():
+        module = types.ModuleType(module_name)
+        module.__dict__.update(real_module_values(module_name))
+        module.__dict__.update({name: value for name, value in vars(stub).items() if not name.startswith("__")})
+        overlaid[module_name] = module
+    return overlaid
+
+
+def _is_application_stub(module_name, module):
+    """A stand-in (no source file) for a module that exists under application/single_app."""
+    if module is None or getattr(module, "__file__", None):
+        return False
+    relative = Path(*module_name.split("."))
+    return (APP_ROOT / relative.with_suffix(".py")).is_file() or (APP_ROOT / relative / "__init__.py").is_file()
+
+
+@functools.lru_cache(maxsize=None)
+def _real_module(module_name):
+    current = sys.modules.get(module_name)
+    if current is not None and getattr(current, "__file__", None):
+        return current
+    # Stand-ins installed by the calling test are set aside, so the real module binds real
+    # dependencies; they are put back afterwards, so the test still sees its own.
+    stand_ins = {name: module for name, module in list(sys.modules.items()) if _is_application_stub(name, module)}
+    for name in stand_ins:
+        del sys.modules[name]
+    try:
+        return importlib.import_module(module_name)
+    finally:
+        sys.modules.update(stand_ins)
 
 
 @contextmanager
