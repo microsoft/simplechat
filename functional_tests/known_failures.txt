@@ -300,7 +300,6 @@ test_conversation_context_grounding.py::test_chat_and_document_action_paths_are_
 test_conversation_context_grounding.py::test_document_action_message_builders_place_context_before_user  # out of date: NameError: name 'build_generated_file_output_guidance' is not defined
 test_conversation_context_grounding.py::test_per_document_results_preserve_resolved_context  # out of date: NameError: name '_resolve_document_action_reply' is not defined
 test_conversation_export.py::test_tracked_export_references_exclude_uncited_sources  # assertion: AssertionError: assert 'used-policy.pdf — Page 2' in ['used-policy.pdf — Page: 2', 'Used web reference', 'Calc...
-test_core_service_key_deployment_path.py::test_version_updated                    # script-style check returned False
 test_cosmos_query_plugin.py::test_cosmos_query_key_auth_uses_account_key_credentials  # script-style check returned False
 test_cosmos_throughput_background_scheduler.py::test_background_loop_uses_dynamic_sleep_and_logging  # assertion: assert '[CosmosThroughput] Background autoscale check starting.' in ' background_tasks.py\n\n"""Shared backgro...
 test_cosmos_throughput_refresh_logging.py::test_refresh_route_logs_request_lifecycle  # assertion: AssertionError: Missing route logging marker: [CosmosThroughput] Admin status refresh requested.
