@@ -1,7 +1,7 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 0.261.499
+Version: 0.261.500
 Implemented in: 0.261.127
 Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
 Delivery summary states rows only for files of records, and a readable size, in: 0.261.481
@@ -614,7 +614,7 @@ def test_strict_source_scope_guards_the_actual_answer_model_boundary(
 
 
 def test_a_call_may_be_given_a_larger_output_budget_within_the_models_limit(harness, monkeypatch):
-    """0.261.499: a caller answering a cut reply asks for a larger budget on its next call.
+    """0.261.500: a caller answering a cut reply asks for a larger budget on its next call.
 
     The budget grows to the model's declared output limit and no further. A response length
     configured on the model is its owner's limit, so for such a model nothing grows.

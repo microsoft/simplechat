@@ -1,7 +1,7 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 0.261.501
+Version: 0.261.502
 Implemented in: 0.261.437; 0.261.446
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
@@ -233,10 +233,10 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         "evaluation_correction", "evaluation_exhausted", "schema_correction",
         "prior_attempt", "prior_attempt_other_turn", "prior_attempt_completed",
         "reply_cut_off_after_finding", "reply_empty_exhausted", "reply_refused",
-        # 0.261.499: the author is asked again while its finding is new, up to the ceiling.
+        # 0.261.500: the author is asked again while its finding is new, up to the ceiling.
         "four_corrections", "correction_ceiling", "prior_attempt_repeated",
         "reply_cut_budget_grows", "reply_cut_budget_fixed",
-        # 0.261.501: the author reads and writes a label in place of each document ID.
+        # 0.261.502: the author reads and writes a label in place of each document ID.
         "source_labels",
     ],
 )
@@ -606,7 +606,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert len(commits(runtime)) == initial_commits
             return
         if mutation in ("correction_exhausted", "evaluation_exhausted"):
-            # 0.261.499: the same finding a second time ends the step. The author was told
+            # 0.261.500: the same finding a second time ends the step. The author was told
             # nothing new, so a third call would be asked the same thing again.
             assert result["status"] == "failed", result
             assert len(calls) == 2
@@ -710,7 +710,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert returned[0]["native_schema_keyword"] == "additionalproperties"
             assert (returned[0]["native_step_index"], returned[0]["native_step_op"]) == (1, "derive")
             assert returned[0]["native_schema_problem_count"] == 1
-            # 0.261.499: the log says which part of the program it was, by the schema's names.
+            # 0.261.500: the log says which part of the program it was, by the schema's names.
             assert returned[0]["native_schema_path"] == "steps_1"
             # The property the author invented is its own text: it is counted, never logged.
             assert "private_marker" not in json.dumps(failures, default=str)

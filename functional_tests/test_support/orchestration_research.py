@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 0.261.501
+Version: 0.261.502
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309

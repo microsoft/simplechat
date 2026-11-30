@@ -833,7 +833,7 @@ class CheckpointStore:
             # The ledger of findings given to the author (one more than the calls when a
             # previous attempt's finding was carried in), whether the last one was a repeat,
             # and the output budget of the next call. Each is absent in a state saved before
-            # 0.261.499, which reads as an empty ledger and the default budget.
+            # 0.261.500, which reads as an empty ledger and the default budget.
             or not (
                 'findings' not in state or type(state['findings']) is list
                 and len(state['findings']) <= LOWERING_STATE_MAX_CALLS + 1

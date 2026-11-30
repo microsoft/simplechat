@@ -2,8 +2,8 @@
 # test_orchestration_correction_rule.py
 """
 Functional test for the rule every correction loop follows.
-Version: 0.261.499
-Implemented in: 0.261.499
+Version: 0.261.500
+Implemented in: 0.261.500
 
 This test ensures that an author is asked again only while it is given a finding it has not
 been given before, that the ceiling on calls still bounds the loop, that a reply cut at its

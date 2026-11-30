@@ -1,8 +1,8 @@
 # functions_orchestration_correction.py
 """One rule for every loop that returns a finding to the author of a rejected reply.
 
-Version: 0.261.499
-Implemented in: 0.261.499
+Version: 0.261.500
+Implemented in: 0.261.500
 
 A correction loop used to be a fixed number of calls. That stopped an author that was still
 correcting, each time on a different finding, and it kept asking an author that had been told

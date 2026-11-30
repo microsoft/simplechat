@@ -1,7 +1,7 @@
 # test_orchestration_planning_persistence.py
 """
 Regression coverage for durable initial orchestration turns.
-Version: 0.261.499
+Version: 0.261.500
 Implemented in: 0.261.415
 Typed planner failure persistence added in: 0.261.419
 Shared two-correction allowance updated in: 0.261.422
@@ -298,7 +298,7 @@ def test_typed_contract_failure_survives_reload_and_clears_on_explicit_retry(emp
     expected = {
         "error_stage": "plan_normalization",
         "error_rule": "outputs_list_required",
-        # 0.261.499: the same refusal a second time ends planning.
+        # 0.261.500: the same refusal a second time ends planning.
         "error_attempt": 2,
     }
     assert failure["code"] == "plan_outputs_invalid"

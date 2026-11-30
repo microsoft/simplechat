@@ -1,7 +1,7 @@
 # test_guided_user_input_orchestration.py
 """Functional tests for durable user-input waits in real orchestration execution.
 
-Version: 0.261.499
+Version: 0.261.500
 Implemented in: 0.261.411
 Question recovery cache coverage added in: 0.261.412
 The initialized question validator says where a specification is wrong: 0.261.495
@@ -226,7 +226,7 @@ def test_the_initialized_question_validator_says_where_a_specification_is_wrong(
              "allowed_values": ["string", "number", "integer", "boolean"]},
         ],
     })
-    # 0.261.499: a specification with no fields is told where the fields go and what it held
+    # 0.261.500: a specification with no fields is told where the fields go and what it held
     # there instead, as kinds. The rule alone did not say which part to change.
     missing = {
         "validation_rule": "fields_missing", "argument_path": "requested_schema.properties",

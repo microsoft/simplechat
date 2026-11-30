@@ -1,6 +1,6 @@
 # Calculation Dates, Correction Loops and 0.261.495 Run Findings Fix
 
-Fixed in version: **0.261.499**
+Fixed in version: **0.261.500**
 
 Six changes from the test run on 0.261.495 (230 recorded turns, 195 completed), and a list of
 what that run showed that is **not** changed here, with the reason and what is needed to go
@@ -204,7 +204,7 @@ Each item says what the run showed, why it is not changed here, and what is need
   early returns that leave the in-progress flag set; which one applied, if any, is a guess.
 - **Needed.** A reproduction in a browser with the console open, or the console and network
   log from the session where it happened. Useful details: whether the Stop button was showing,
-  and whether the typed text stayed in the box. From 0.261.499 the message the composer shows
+  and whether the typed text stayed in the box. From 0.261.500 the message the composer shows
   says which state it was in.
 
 ### B. A conversation missing from the chat list, opening blank from its link

@@ -1,8 +1,8 @@
 # functions_orchestration_source_names.py
 """Sources by name: a model reads and writes a short label in place of each document ID.
 
-Version: 0.261.501
-Implemented in: 0.261.501
+Version: 0.261.502
+Implemented in: 0.261.502
 
 A document ID is a long opaque string. A model that must copy one into every step that reads a
 document sometimes changes it, drops one, or writes one it was never given, and its plan is

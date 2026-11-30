@@ -1,8 +1,8 @@
 # functions_orchestration_turn_ledger.py
 """The turn ledger: the ordered record of what was done to answer one message.
 
-Version: 0.261.500
-Implemented in: 0.261.500
+Version: 0.261.501
+Implemented in: 0.261.501
 
 A turn is one message from the person and everything done to answer it: reading the request,
 planning, every attempt at running the plan, and the answer. Each loop that corrects a model

@@ -1,7 +1,7 @@
 # test_tabular_relational_calculations.py
 """
 Functional tests for complete multi-file calculations and per-row lineage.
-Version: 0.261.499
+Version: 0.261.500
 Implemented in: 0.261.437; 0.261.446
 Schema departures located for the author; value kind and counts on a numeric finding, in: 0.261.495
 Planner-visible grammar, column rules and content-free failure locations added in: 0.261.443
@@ -729,7 +729,7 @@ def test_documented_division_and_empty_value_rules_match_the_runtime():
     assert calculate(guarded) == [{"amount": 1}]
 
 
-# --- Dates (0.261.499) ---------------------------------------------------------------------
+# --- Dates (0.261.500) ---------------------------------------------------------------------
 # A date column could be compared and nothing else. The latest date of a group was refused as
 # "not a number", two dates could not be subtracted, and the time of day was cut off.
 TASKS = (
@@ -1119,7 +1119,7 @@ def test_a_program_that_fails_its_schema_says_where():
     with pytest.raises(TabularRelationalError) as error:
         normalize_relational_spec(spec)
     # The first departure, in program order, is the failure's own detail.
-    # 0.261.499: with the schema's own path, so the log says which array or object it was.
+    # 0.261.500: with the schema's own path, so the log says which array or object it was.
     assert error.value.detail == {
         "check": "schema", "schema_keyword": "required", "schema_problem_count": 3, "schema_path": "datasets_0",
     }

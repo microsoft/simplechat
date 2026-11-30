@@ -1,7 +1,7 @@
 # Orchestration Turn Ledger
 
-Version: 0.261.500
-Implemented in: 0.261.500
+Version: 0.261.501
+Implemented in: 0.261.501
 
 ## Overview
 
@@ -20,7 +20,7 @@ the first of three builds described in section 7 of
 This version records. It does not change when any loop stops.
 
 Dependencies: Chat Orchestration (`enable_chat_orchestration`), the orchestration runs
-container in Cosmos DB, and the correction rule of 0.261.499
+container in Cosmos DB, and the correction rule of 0.261.500
 (`functions_orchestration_correction.py`).
 
 ## Technical Specifications

@@ -2,8 +2,8 @@
 # test_orchestration_sources_by_name.py
 """
 Functional test for sources by name in planning and in the reply.
-Version: 0.261.501
-Implemented in: 0.261.501
+Version: 0.261.502
+Implemented in: 0.261.502
 
 This test ensures that, with the setting on, the planning model is sent a short label for each
 document and never its ID, that the plan the server keeps holds the IDs, that a label inside

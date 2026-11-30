@@ -1,6 +1,6 @@
 # Multi-file tabular calculations
 
-Version: **0.261.499**
+Version: **0.261.500**
 
 Implemented in version: **0.261.437**
 
@@ -17,7 +17,7 @@ allocation/cumulative operations were added in version: **0.261.446**.
 
 Date measures, date differences and shifts, comparison of a date and time, and a
 correction loop that follows the author's progress were added in version:
-**0.261.499**.
+**0.261.500**.
 
 Application version tracking remains in `application/single_app/config.py`.
 

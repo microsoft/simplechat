@@ -10,12 +10,12 @@ same way (``lib/orchestration.ts`` ``supersededOrchestrationRunIds``).
 
 When the server itself starts the next attempt it marks the failed attempt's message as
 replaced at once (``superseded_by_run_id``), so a reader does not have to wait for the next
-attempt's message to know (0.261.502).
+attempt's message to know (0.261.503).
 
 Only the standard library is imported, so any reader can use this module without pulling
 orchestration storage into its import graph.
 
-Version: 0.261.502
+Version: 0.261.503
 Implemented in: 0.261.304
 """
 

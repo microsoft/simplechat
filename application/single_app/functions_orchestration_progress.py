@@ -22,7 +22,7 @@ turn in one place.
 
 The loop is off unless ``enable_chat_orchestration_reactive_loop`` is set.
 
-Version: 0.261.500
+Version: 0.261.501
 Implemented in: 0.261.457
 """
 

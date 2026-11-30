@@ -2,7 +2,7 @@
 # test_orchestration_automatic_continuation.py
 """
 Functional test for automatic continuation of a failed orchestration attempt.
-Version: 0.261.502
+Version: 0.261.503
 Implemented in: 0.261.458
 
 This test ensures that a failed attempt is followed by the next one without the user's
