@@ -4627,7 +4627,7 @@ ADMIN_SETTINGS_FIELDS = {
                 "attempt keeps the approved plan, repeats no external action and does not repeat "
                 "the same failure."
             ),
-            "default": False,
+            "default": True,
             "depends_on": {"key": "enable_chat_orchestration", "equals": True},
         },
         {
@@ -4649,7 +4649,7 @@ ADMIN_SETTINGS_FIELDS = {
                 "showing the turn as in progress and ends with one message. The failed attempt's "
                 "message is not shown. Has no effect unless Recover From Step Failures is on."
             ),
-            "default": False,
+            "default": True,
             "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
         },
         {
@@ -4663,7 +4663,7 @@ ADMIN_SETTINGS_FIELDS = {
                 "refused: the planner is told once, and the plan and the answer then say which "
                 "sources were not used."
             ),
-            "default": False,
+            "default": True,
             "depends_on": {"key": "enable_chat_orchestration", "equals": True},
         },
         {
@@ -4677,7 +4677,7 @@ ADMIN_SETTINGS_FIELDS = {
                 "of messages, files or answers. The person whose conversation it is can read it, and "
                 "one summary of counts is logged for each message."
             ),
-            "default": False,
+            "default": True,
             "depends_on": {"key": "enable_chat_orchestration", "equals": True},
         },
         {

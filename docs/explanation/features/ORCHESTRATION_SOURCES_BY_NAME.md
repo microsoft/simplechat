@@ -1,6 +1,6 @@
 # Orchestration Sources by Name
 
-Version: 0.261.502
+Version: 0.261.506
 Implemented in: 0.261.502
 
 ## Overview
@@ -94,7 +94,7 @@ again each time the plan is checked, including after a plan edit.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `enable_chat_orchestration_sources_by_name` | Off | Labels at the model boundary, sources connected to a step that names none, and coverage as an observation |
+| `enable_chat_orchestration_sources_by_name` | On (from 0.261.506) | Labels at the model boundary, sources connected to a step that names none, and coverage as an observation |
 
 Admin Settings, Chat Orchestration, "Refer to sources by short names".
 

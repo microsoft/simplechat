@@ -2,6 +2,26 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.506)**
+
+#### New Features
+
+*   **The Orchestration Harness Behaviors Are On by Default**
+    *   Recovering from step failures, showing attempts as one turn, the turn ledger and sources by short names are now on wherever Chat Orchestration is on. Each was added off by default and had to be turned on separately, so a test run on 30 November 2026 measured none of the last three.
+    *   A deployment that ran an earlier version holds a saved "off" for each, written when the settings were loaded and not chosen by anyone. Those are turned on once when the settings are next loaded. An administrator who turns one off afterwards keeps that choice.
+    *   The four switches remain in Admin Settings, Chat Orchestration, so one can be turned off while its effect is measured.
+    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `test_orchestration_harness_defaults.py`, [Orchestration Harness Defaults and Run 5 Findings](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_HARNESS_DEFAULTS_AND_RUN5_FINDINGS_FIX.md))
+
+#### Bug Fixes
+
+*   **A Plan Refused for Its Answer Outputs Is Returned to the Planner**
+    *   A step that answers from available information may declare narrative outputs only. A plan that broke this was refused with no code, and a refusal with no code is not returned to the planner, so the turn ended on its first planning call with "The request could not be planned". Three turns ended this way in the test run on 30 November 2026.
+    *   The refusal now carries a code and a rule, and names the outputs that are not narrative, so the planner is told and can correct the plan.
+    *   (Ref: `functions_orchestration_schema.py`, `test_orchestration_harness_defaults.py`)
+*   **The Turn Ledger No Longer Warns About an Empty Code, and Its Log Records Keep Their Codes**
+    *   The answer check reports an empty reason when it has none. The ledger treated that as a value its field does not allow and logged a warning for it, 81 times in one test run. An empty value is now treated as no value.
+    *   The ledger's log records lost their text fields, because the logger keeps only the code fields it knows. The turn's outcome, how its last attempt ended, and where a dropped fact was recorded are now kept.
+    *   (Ref: `functions_orchestration_turn_ledger.py`, `functions_appinsights.py`, `test_orchestration_harness_defaults.py`)
 ### **(v0.261.505)**
 
 #### Bug Fixes

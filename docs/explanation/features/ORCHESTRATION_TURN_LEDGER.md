@@ -1,6 +1,6 @@
 # Orchestration Turn Ledger
 
-Version: 0.261.501
+Version: 0.261.506
 Implemented in: 0.261.501
 
 ## Overview
@@ -137,7 +137,7 @@ codes only:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `enable_chat_orchestration_turn_ledger` | Off | Save the ledger, serve the export and log the summary |
+| `enable_chat_orchestration_turn_ledger` | On (from 0.261.506) | Save the ledger, serve the export and log the summary |
 
 Admin Settings, Chat Orchestration, "Keep a record of each turn".
 
