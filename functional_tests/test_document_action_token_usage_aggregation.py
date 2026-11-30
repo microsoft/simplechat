@@ -1,7 +1,7 @@
 # test_document_action_token_usage_aggregation.py
 """
 Functional test for document action token usage aggregation.
-Version: 0.250.115
+Version: 0.261.508
 Implemented in: 0.241.116; updated for generated file exports in 0.250.072; updated in 0.250.073; updated for PR 1145 duplicate fixture key remediation in 0.250.115
 
 This test ensures analysis and comparison aggregate tokens across
@@ -124,9 +124,13 @@ def test_document_analysis_token_aggregation():
             '_accumulate_token_usage',
             '_finalize_token_usage',
             '_execute_document_analysis_workflow',
+            '_prepare_workflow_xsd_generation',
+            '_finalize_workflow_xsd_analysis_output',
         },
         extra_globals={
             'DOCUMENT_ACTION_TYPE_ANALYZE': 'analyze',
+            # The task asks for no structured file, so no XSD contract is bound.
+            'get_requested_structured_artifact_format': lambda prompt: None,
             'DOCUMENT_ACTION_CONTEXT_WORKFLOW': 'workflow',
             'raise_if_mixed_source_cancelled': orchestration.raise_if_mixed_source_cancelled,
             'get_document_action_max_documents': lambda *args, **kwargs: 10,
@@ -149,6 +153,10 @@ def test_document_analysis_token_aggregation():
                 }
             )[-1],
             '_resolve_model_workflow_client': lambda *args, **kwargs: (fake_client, 'gpt-5.4', 'aoai'),
+            # The shipping wrapper adds deadline and cancellation polling around this one call.
+            '_invoke_document_action_model_completion': lambda client, deployment_name, messages, **kwargs: (
+                client.chat.completions.create(model=deployment_name, messages=messages)
+            ),
             '_build_workflow_chat_messages': lambda prompt_text, **kwargs: [
                 {'role': 'user', 'content': prompt_text},
             ],
@@ -230,6 +238,10 @@ def test_document_comparison_token_aggregation():
             '_maybe_create_comparison_generated_artifacts': lambda *args, **kwargs: {'artifacts': [], 'assistant_reply': None},
             '_reauthorize_mixed_source_workflow_result': lambda *args, **kwargs: None,
             '_resolve_model_workflow_client': lambda *args, **kwargs: (fake_client, 'gpt-5.4', 'aoai'),
+            # The shipping wrapper adds deadline and cancellation polling around this one call.
+            '_invoke_document_action_model_completion': lambda client, deployment_name, messages, **kwargs: (
+                client.chat.completions.create(model=deployment_name, messages=messages)
+            ),
             '_build_workflow_chat_messages': lambda prompt_text, **kwargs: [
                 {'role': 'user', 'content': prompt_text},
             ],

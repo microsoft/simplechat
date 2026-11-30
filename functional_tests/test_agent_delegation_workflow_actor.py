@@ -1,7 +1,7 @@
 # test_agent_delegation_workflow_actor.py
 """
 Exercise workflow actor capture and all three real agent execution entry points.
-Version: 0.261.447
+Version: 0.261.508
 Implemented in: 0.261.093
 
 Group workflow ownership must not impersonate its creator when another member
@@ -58,6 +58,10 @@ def workflow_environment():
                 "DOCUMENT_ACTION_TYPE_ANALYZE": "analyze",
                 "DOCUMENT_ACTION_TYPE_COMPARISON": "compare",
                 "DOCUMENT_ACTION_CONTEXT_WORKFLOW": "workflow",
+                # A prompt that asks for no XML output binds no XSD contract.
+                "get_requested_structured_artifact_format": importlib.import_module(
+                    "functions_generated_file_exports"
+                ).get_requested_structured_artifact_format,
                 "get_document_action_max_documents": lambda *args, **kwargs: 25,
                 "_chain_activity_callbacks": lambda *args: None,
                 "_build_document_action_activity_callback": lambda *args, **kwargs: None,
@@ -76,7 +80,7 @@ def workflow_environment():
                 "_ensure_execution_context", "workflow_alert_signal_scope",
                 "run_personal_workflow", "run_group_workflow",
                 "_execute_agent_workflow", "_execute_document_analysis_workflow",
-                "_execute_document_comparison_workflow",
+                "_execute_document_comparison_workflow", "_prepare_workflow_xsd_generation",
             }, namespace)
             yield namespace, contexts, helper, services, app
 

@@ -78,10 +78,6 @@ test_agent_delegation_entrypoints.py::test_nonstream_fallback_rethrows_authentic
 test_agent_delegation_entrypoints.py::test_real_loader_filters_delegation_by_id_and_isolation_in_both_paths  # out of date: NameError: name 'copy_action_manifest' is not defined
 test_agent_delegation_entrypoints.py::test_workflow_agent_hook_executes_parent_and_child_and_preserves_cancellation[False]  # out of date: NameError: name '_saved_analysis_agent_scope' is not defined
 test_agent_delegation_entrypoints.py::test_workflow_agent_hook_executes_parent_and_child_and_preserves_cancellation[True]  # out of date: NameError: name '_saved_analysis_agent_scope' is not defined
-test_agent_delegation_workflow_actor.py::test_all_agent_sites_use_captured_member_not_workflow_creator[False-_execute_document_analysis_workflow-analyze]  # out of date: NameError: name '_prepare_workflow_xsd_generation' is not defined
-test_agent_delegation_workflow_actor.py::test_all_agent_sites_use_captured_member_not_workflow_creator[True-_execute_document_analysis_workflow-analyze]  # out of date: NameError: name '_prepare_workflow_xsd_generation' is not defined
-test_agent_delegation_workflow_actor.py::test_creator_authorization_cannot_grant_a_member_access_to_a_global_target[_execute_document_analysis_workflow-analyze]  # out of date: NameError: name '_prepare_workflow_xsd_generation' is not defined
-test_agent_delegation_workflow_actor.py::test_private_entry_without_run_scope_does_not_impersonate_creator[_execute_document_analysis_workflow-analyze]  # out of date: NameError: name '_prepare_workflow_xsd_generation' is not defined
 test_agent_delegation_workflow_actor.py::test_public_group_dispatch_captures_trusted_actor_and_preserves_storage_owner  # out of date: NameError: name 'current_public_source_policy' is not defined
 test_agent_delegation_workflow_actor.py::test_scheduled_dispatch_uses_declared_owner_without_a_request  # out of date: NameError: name 'current_public_source_policy' is not defined
 test_agent_document_search_citations.py::test_chat_and_workflow_paths_apply_the_helper  # script-style check returned False
@@ -125,11 +121,6 @@ test_analyze_orchestration_saved_integration.py::test_orchestration_saved_compos
 test_api_endpoint_investigation.py::test_api_endpoint_direct                      # script-style check returned False
 test_api_endpoint_investigation.py::test_user_settings_directly                   # script-style check returned False
 test_app_settings_cache_versioning.py::test_app_settings_cache_shared_version_contract  # assertion: AssertionError: assert 'apply_updates, expected_etag=expected_etag, write_guard=guard_embedding_write' in ' fu...
-test_approvals_api_load_fix.py::test_approval_visibility_handles_missing_roles_and_metadata  # out of date: NameError: name 'TYPE_CONTENT_SCREENING_REVIEW' is not defined
-test_approvals_api_load_fix.py::test_approvals_query_sorts_locally_without_order_by  # assertion: AssertionError: assert [] == ['newer-group...er-user-docs']
-test_approvals_route_helper_import.py::test_approve_request_rejects_requester_execution  # out of date: NameError: name 'TYPE_CONTENT_SCREENING_REVIEW' is not defined
-test_approvals_route_helper_import.py::test_authorized_approval_splits_approve_and_deny_rights  # out of date: NameError: name 'TYPE_CONTENT_SCREENING_REVIEW' is not defined
-test_approvals_route_helper_import.py::test_targeted_delete_approval_visibility_boundaries  # out of date: NameError: name 'TYPE_CONTENT_SCREENING_REVIEW' is not defined
 test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[bind_conversation_reference]  # out of date: AttributeError: 'LogRecord' object has no attribute 'sc_assist_operation'
 test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[set_task_conversation_references]  # out of date: AttributeError: 'LogRecord' object has no attribute 'sc_assist_operation'
 test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[unbind_conversation_reference]  # out of date: AttributeError: 'LogRecord' object has no attribute 'sc_assist_operation'
@@ -269,7 +260,6 @@ test_create_group_permission_fix.py::test_create_group_button_visibility        
 test_create_group_permission_fix.py::test_permission_logic_correctness            # script-style check returned False
 test_create_public_workspace_permission_fix.py::test_create_public_workspace_button_visibility  # script-style check returned False
 test_create_public_workspace_permission_fix.py::test_permission_logic_correctness  # script-style check returned False
-test_cross_format_compare_workflow.py::test_pairwise_reducer_preserves_target_order_and_partial_failure  # out of date: NameError: name 'guard_model_callable' is not defined
 test_custom_model_endpoint_on_prem.py::test_rejection_messages_are_accurate       # script-style check returned False
 test_custom_model_endpoint_synthetic_streaming.py::test_stream_options_are_kept_where_supported  # script-style check returned False
 test_custom_pages_embed_mode.py::test_real_web_app_embed_route_headers_context_and_navigation  # assertion: AssertionError: ': 'DatabricksPlugin'}
@@ -284,17 +274,12 @@ test_docs_app_surface_coverage.py::test_inventory_is_in_sync                    
 test_docs_capability_slides.py::test_feature_stubs_are_complete_and_regeneration_safe  # assertion: AssertionError: assert {'admin-revie...uploads', ...} == {'admin-revie...uploads', ...}
 test_docs_json_gem_security_fix.py::test_docs_json_gem_security_fix               # assertion: AssertionError: Expected to find 'gem "json", ">= 2.19.2"' in E:\claude\simplechat\publisher-verification-key-...
 test_document_action_debug_logging.py::test_document_action_debug_logging_markers  # assertion: AssertionError: Expected to find '[DocumentAnalysis] Starting analysis | ' in E:\claude\simplechat\publisher-v...
-test_document_action_token_usage_aggregation.py::test_document_analysis_token_aggregation  # out of date: NameError: name '_prepare_workflow_xsd_generation' is not defined
-test_document_action_token_usage_aggregation.py::test_document_comparison_token_aggregation  # out of date: NameError: name '_invoke_document_action_model_completion' is not defined
 test_document_action_token_usage_aggregation.py::test_version_update              # assertion: AssertionError: config version update: missing 'VERSION = "0.250.115"'
 test_document_action_token_usage_aggregation.py::test_workflow_assistant_persists_token_usage  # out of date: NameError: name 'assert_workflow_execution_owned' is not defined
 test_document_actions_and_comparison_feature.py::test_document_actions_and_comparison_wiring  # assertion: AssertionError: Expected the workflow modal to use Source terminology for the comparison anchor version.
 test_document_analysis_feature.py::test_document_analysis_feature_wiring          # assertion: AssertionError: Expected workflow execution to branch into the shared document action executor when configured.
-test_document_analysis_lossless_artifacts.py::test_analysis_preserves_raw_outputs  # out of date: NameError: name 'guard_model_callable' is not defined
-test_document_analysis_lossless_artifacts.py::test_lossless_artifact_helpers_build_csv_and_markdown  # out of date: NameError: name 'guard_model_callable' is not defined
 test_document_analysis_progress_and_limits.py::test_document_analysis_progress_and_limits_wiring  # assertion: AssertionError: Expected the workflow UI to reject oversized document action selections using configured limits.
 test_document_analysis_scope_select_fix.py::test_document_analysis_scope_select_fix_wiring  # assertion: AssertionError: Expected chat document actions to execute through the shared backend helper.
-test_document_analysis_structured_output.py::test_structured_analyze_skips_lossy_global_reduction  # out of date: NameError: name 'guard_model_callable' is not defined
 test_document_csv_export_data_completeness.py::test_document_csv_export_data_completeness  # script-style check returned False
 test_document_metadata_update_activity_logging.py::test_metadata_update_logging   # script-style check returned False
 test_document_provenance_versions_and_guards.py::test_a_detail_read_resolves_a_summary_only_when_asked[?origin_summary=0]  # out of date: TypeError: 'NoneType' object is not subscriptable
@@ -310,11 +295,6 @@ test_document_search_api_and_plugin.py::test_loader_and_app_registration        
 test_document_storage_caching.py::test_document_storage_caching                   # script-style check returned False
 test_document_transform_harness.py::test_chat_delivery_persists_actual_omissions_and_model_free_recovery[True-create_from_reference]  # assertion: functions_orchestration_execution.HarnessExecutionError: The original context or access changed. Review the re...
 test_document_transform_harness.py::test_chat_delivery_persists_actual_omissions_and_model_free_recovery[True-refresh]  # assertion: functions_orchestration_execution.HarnessExecutionError: The original context or access changed. Review the re...
-test_document_transform_sources.py::test_blank_template_ingestion_retains_exact_source_without_di_or_indexing[False-.dotx]  # out of date: NameError: name 'extract_office_accessibility_metadata' is not defined
-test_document_transform_sources.py::test_blank_template_ingestion_retains_exact_source_without_di_or_indexing[False-.potx]  # out of date: NameError: name 'extract_office_accessibility_metadata' is not defined
-test_document_transform_sources.py::test_blank_template_ingestion_retains_exact_source_without_di_or_indexing[True-.dotx]  # out of date: NameError: name 'extract_office_accessibility_metadata' is not defined
-test_document_transform_sources.py::test_blank_template_ingestion_retains_exact_source_without_di_or_indexing[True-.potx]  # out of date: NameError: name 'extract_office_accessibility_metadata' is not defined
-test_document_transform_sources.py::test_populated_template_ingestion_indexes_visible_text_and_reports_usage  # out of date: NameError: name 'extract_office_accessibility_metadata' is not defined
 test_dual_foundry_agent_support.py::test_dual_foundry_runtime_and_modal_hooks_exist  # assertion: AssertionError: Missing expected dual Foundry support hooks: if agent_type in {"aifoundry", "new_foundry"}:, (...
 test_dynamic_schema_generation.py::test_dynamic_schema_generation                 # script-style check returned False
 test_dynamic_schema_generation.py::test_schema_reduction                          # script-style check returned False
@@ -434,7 +414,6 @@ test_mixed_source_chat_search_consistency.py::test_workflow_search_narrative_fai
 test_mixed_source_chat_search_consistency.py::test_workflow_search_uses_mixed_evidence_for_model_and_agent_with_flag_rollback  # assertion: LookupError: Document not found or access denied.
 test_mixed_source_deferred_composition_phase5.py::test_pending_tabular_evidence_blocks_mixed_analyze_reduction  # assertion: RuntimeError: Working outside of request context.
 test_mixed_source_hardening.py::test_analyze_all_action_is_analyze_only_and_manifest_is_fresh  # out of date: NameError: name 'DOCUMENT_ACTION_TYPE_CHOOSE' is not defined
-test_mixed_source_hardening.py::test_compare_failed_source_is_fatal_and_failed_target_does_not_stop_later_targets  # out of date: NameError: name 'guard_model_callable' is not defined
 test_mixed_source_hardening.py::test_foundry_context_opt_out_filters_mixed_evidence_for_all_runtime_shapes  # assertion: AssertionError: assert 'Safe task.' in 'Current user question'
 test_mixed_source_hardening.py::test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis  # assertion: RuntimeError: Working outside of request context.
 test_mixed_source_hardening.py::test_manifest_and_tabular_cancellation_stop_work_without_failure_downgrade  # assertion: AssertionError: Tabular cancellation must abort without a failed envelope
@@ -633,7 +612,6 @@ test_saved_analysis_bounded_reports.py::test_small_followup_is_one_call_and_part
 test_saved_analysis_model_metadata.py::test_endpoint_model_metadata_preserves_custom_limits_without_credentials  # assertion: assert None == 12000
 test_saved_analysis_model_metadata.py::test_legacy_selected_model_uses_the_same_custom_limits  # assertion: assert None == 12000
 test_scope_lock_agent_unlock_fix.py::test_agent_dropdown_honors_explicit_scope_unlock  # assertion: AssertionError: Missing main agent unlock fragments: ["import { getEffectiveScopes, isScopeLocked, setEffectiv...
-test_security_authorization_hardening.py::test_approval_access_helper_enforces_visibility_and_eligibility  # out of date: NameError: name 'TYPE_CONTENT_SCREENING_REVIEW' is not defined
 test_security_authorization_hardening.py::test_chat_route_enforces_conversation_ownership_and_scope_canonicalization  # out of date: NameError: name 'aggregate_public_workspace_ids' is not defined
 test_security_authorization_hardening.py::test_fact_memory_plugin_uses_authorized_request_scope  # assertion: AssertionError: Missing fact-memory authorization snippets: ['[FactMemoryPlugin] Overriding mismatched fact-me...
 test_security_authorization_hardening.py::test_history_fallback_revalidation_filters_revoked_scope  # out of date: NameError: name 'aggregate_public_workspace_ids' is not defined
@@ -794,20 +772,7 @@ test_v2_personal_endpoints_api.py::test_personal_list_exposes_registry_not_setti
 test_v2_plan_editor_references.py::test_escape_closes_the_picker_before_the_editor  # assertion: ValueError: substring not found
 test_v2_plan_editor_references.py::test_the_request_carries_canonical_references  # assertion: assert "{ action: 'ask', instruction: text, ...(references.length ? { references } : {}) }" in "// Orchestrati...
 test_v2_plan_editor_references.py::test_the_restricted_picker_offers_documents_and_tags_only  # assertion: AssertionError: assert 'workspacesEnabled: !restricted,' in '// ComposerEditor.tsx\n\nimport { useCallback, us...
-test_v2_prompt_attachment_persistence.py::test_absent_or_unusable_metadata_does_not_change_messages[None-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_absent_or_unusable_metadata_does_not_change_messages[info1-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_absent_or_unusable_metadata_does_not_change_messages[info2-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_absent_or_unusable_metadata_does_not_change_messages[info4-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_absent_or_unusable_metadata_does_not_change_messages[invalid-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_prompt_snapshot_survives_storage_and_echo[appended-info0-Report on latency.\n\nKeep it brief.-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_prompt_snapshot_survives_storage_and_echo[composer-info2-Summarise quarterly numbers.-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_prompt_snapshot_survives_storage_and_echo[default-info4-Report on latency.\n\nKeep it brief.-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_prompt_snapshot_survives_storage_and_echo[edited-info3-Report on latency.\n\nKeep it brief.-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_prompt_snapshot_survives_storage_and_echo[prompt-only-info1-Summarise the week.-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_prompt_snapshot_survives_storage_and_echo[prototype-keys-info5-Compare Alpha with Beta.\n\nKeep it brief.-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
-test_v2_prompt_attachment_persistence.py::test_prompt_snapshot_survives_storage_and_echo[prototype-unfilled-info6-Compare {{constructor}} with {{__proto__}}.\n\nKeep it brief.-orchestration]  # out of date: NameError: name 'planning_question_id' is not defined
 test_v2_prompt_composer_card.py::test_the_prompt_is_attached_rather_than_pasted   # assertion: AssertionError: the main composer must own its complete controlled draft
-test_v2_prompt_composer_card.py::test_the_server_records_what_the_bubble_needs    # out of date: NameError: name 'conversation_reference_resolution' is not defined
 test_v2_prompt_composer_card.py::test_the_typescript_logic_checks_pass            # out of date: NameError: name 'conversation_reference_resolution' is not defined
 test_v2_research_voice.py::test_reasoning_levels_match_the_existing_client        # assertion: AssertionError: chat-reasoning.js no longer special-cases 'gpt-4o'
 test_v2_research_voice.py::test_research_controls_are_gated_on_their_settings     # assertion: assert 'is_source_review_enabled_for_user(' in ' route_backend_v2.py\n\n"""JSON APIs that back the V2 React in...

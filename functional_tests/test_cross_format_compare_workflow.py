@@ -2,7 +2,7 @@
 # test_cross_format_compare_workflow.py
 """
 Functional test for Phase 4 cross-format Compare.
-Version: 0.261.266
+Version: 0.261.508
 Implemented in: 0.250.067; derived from Enhanced Citations in 0.261.266
 
 This test ensures #1059 retains one Source and ordered Targets, uses bounded
@@ -11,7 +11,12 @@ Parent: #1055. Prerequisites: #1056, #1057, and #1058.
 """
 
 import ast
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_support.app_stubs import import_app_module  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +38,17 @@ def _load_evidence_comparison():
         type_ignores=[],
     )
     ast.fix_missing_locations(module)
-    namespace = {}
+    # The comparison wraps every model call in the content screening guard. Screening reads
+    # each document's stored state, which test_content_screening_access.py covers; here the
+    # guard passes calls through so the reducer's ordering can be checked on its own.
+    mixed_source = import_app_module('functions_mixed_source_orchestration')
+    contracts = import_app_module('content_screening.contracts')
+    namespace = {
+        'guard_model_callable': lambda invoke, evidence, user_id=None: invoke,
+        'assert_evidence_available': lambda evidence, user_id=None, **kwargs: None,
+        'MixedSourceCancellationError': mixed_source.MixedSourceCancellationError,
+        'ScreeningError': contracts.ScreeningError,
+    }
     exec(compile(module, str(COMPARISON), 'exec'), namespace)
     return namespace['run_evidence_document_comparison']
 

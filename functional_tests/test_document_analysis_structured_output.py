@@ -1,7 +1,7 @@
 # test_document_analysis_structured_output.py
 """
 Functional test for analysis structured output preservation.
-Version: 0.261.109
+Version: 0.261.508
 Implemented in: 0.241.117
 Updated in: 0.250.112
 Updated in: 0.261.106
@@ -19,7 +19,7 @@ import os
 import re
 from typing import Any, Callable, Dict, List, Optional
 
-from test_support.app_stubs import stubbed_app_imports
+from test_support.app_stubs import import_app_module, stubbed_app_imports
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -63,6 +63,14 @@ def load_module_functions(file_path, extra_globals=None):
         'logging': logging,
         're': re,
         'get_requested_structured_artifact_format': output_helpers.get_requested_structured_artifact_format,
+        # Analysis wraps every model call in the content screening guard. Screening reads each
+        # document's stored state (test_content_screening_access.py); here calls pass through.
+        'guard_model_callable': lambda invoke, evidence, user_id=None: invoke,
+        'assert_evidence_available': lambda evidence, user_id=None, **kwargs: None,
+        'generated_file_publication_allowed': import_app_module(
+            'functions_orchestration_execution_policy'
+        ).generated_file_publication_allowed,
+        'PROVENANCE_FIELD': import_app_module('content_screening.access').PROVENANCE_FIELD,
     }
     if extra_globals:
         namespace.update(extra_globals)
