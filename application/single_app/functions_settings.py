@@ -680,6 +680,13 @@ MIXED_SOURCE_DERIVED_SETTING_KEYS = (
 MIXED_SOURCE_KILL_SWITCH_ENV = 'SIMPLECHAT_DISABLE_MIXED_SOURCE'
 MIXED_SOURCE_SETTINGS_VERSION_KEY = 'mixed_source_settings_version'
 MIXED_SOURCE_SETTINGS_VERSION = 1
+ORCHESTRATION_HARNESS_SETTINGS_VERSION_KEY = 'chat_orchestration_harness_settings_version'
+ORCHESTRATION_HARNESS_SETTINGS_VERSION = 1
+# The harness behaviors that are part of orchestration: on wherever orchestration is.
+ORCHESTRATION_HARNESS_SETTING_KEYS = (
+    'enable_chat_orchestration_reactive_loop', 'enable_chat_orchestration_one_turn',
+    'enable_chat_orchestration_turn_ledger', 'enable_chat_orchestration_sources_by_name',
+)
 
 
 def normalize_mixed_source_derived_settings(settings):
@@ -724,6 +731,28 @@ def normalize_mixed_source_settings_upgrade(settings):
     settings['enable_mixed_source_relevance_candidates'] = True
     settings['enable_mixed_source_analyze_all'] = False
     settings[MIXED_SOURCE_SETTINGS_VERSION_KEY] = MIXED_SOURCE_SETTINGS_VERSION
+    return True
+
+
+def normalize_orchestration_harness_settings_upgrade(settings):
+    """Turn the orchestration harness behaviors on once for a settings document saved before 0.261.506.
+
+    Recovering from step failures, showing attempts as one turn, the turn ledger and sources
+    by short names were each added off by default, and loading settings saves the defaults.
+    So a deployment that ran an earlier version holds a stored off for each that nobody chose.
+    From 0.261.506 they default on, and a stored off from before is turned on here.
+
+    The version is stored, so an administrator who turns one off afterwards keeps that
+    choice. Returns True when the settings were changed.
+    """
+    if not isinstance(settings, dict):
+        return False
+    stored_version = settings.get(ORCHESTRATION_HARNESS_SETTINGS_VERSION_KEY)
+    if type(stored_version) is int and stored_version >= ORCHESTRATION_HARNESS_SETTINGS_VERSION:
+        return False
+    for key in ORCHESTRATION_HARNESS_SETTING_KEYS:
+        settings[key] = True
+    settings[ORCHESTRATION_HARNESS_SETTINGS_VERSION_KEY] = ORCHESTRATION_HARNESS_SETTINGS_VERSION
     return True
 
 
@@ -1687,21 +1716,23 @@ def get_settings(use_cosmos=False, include_source=False):
         # the settings document should not have to guess which is which.
         'enable_chat_orchestration': False,
         'enable_chat_orchestration_completeness_check': True,
-        # Off by default: a failed step is retried through a typed recovery instead of
-        # failing the run. Bounded by chat_orchestration_max_recovery_rounds.
-        'enable_chat_orchestration_reactive_loop': False,
+        # The next four are part of orchestration and on by default from 0.261.506. Each
+        # switch remains so one can be turned off while its effect is measured.
+        # A failed step is retried through a typed recovery instead of failing the run.
+        # Bounded by chat_orchestration_max_recovery_rounds.
+        'enable_chat_orchestration_reactive_loop': True,
         'chat_orchestration_max_recovery_rounds': 2,
-        # Off by default: a failed attempt the server goes on from is shown as part of one
-        # turn that is still in progress, not as a failure. Needs the reactive loop.
-        'enable_chat_orchestration_one_turn': False,
-        # Off by default: keeps one record per message of what was done to answer it
+        # A failed attempt the server goes on from is shown as part of one turn that is
+        # still in progress, not as a failure. Needs the reactive loop.
+        'enable_chat_orchestration_one_turn': True,
+        # Keeps one record per message of what was done to answer it
         # (calls, findings, attempts, step outcomes) as codes and counts, with the
         # conversation's own run records.
-        'enable_chat_orchestration_turn_ledger': False,
-        # Off by default: the planning model is shown a short name for each document in
+        'enable_chat_orchestration_turn_ledger': True,
+        # The planning model is shown a short name for each document in
         # place of its ID, and a plan that leaves a selected source unread is accepted
         # and says so, instead of being refused.
-        'enable_chat_orchestration_sources_by_name': False,
+        'enable_chat_orchestration_sources_by_name': True,
         'chat_orchestration_completeness_max_corrections': 2,
         'enable_chat_orchestration_actions': False,
         'chat_orchestration_default_approval_mode': 'manual',
@@ -2441,6 +2472,7 @@ def get_settings(use_cosmos=False, include_source=False):
         merged['enable_tabular_processing_plugin'] = is_tabular_processing_enabled(merged)
         normalize_mixed_source_derived_settings(merged)
         normalize_mixed_source_settings_upgrade(merged)
+        normalize_orchestration_harness_settings_upgrade(merged)
 
         return merged
 

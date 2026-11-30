@@ -185,6 +185,10 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # What a question's specification was instead of a JSON object, and the first rule its
     # requested schema departed from.
     "specificationkind", "firstschemaproblemrule",
+    # The turn ledger: how a turn and its last attempt ended, and where an entry that lost a
+    # fact was recorded. Closed vocabulary and server codes only.
+    "turnoutcome", "lastattemptoutcome", "lastattemptcode",
+    "ledgerphase", "ledgerauthor", "ledgerkind",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

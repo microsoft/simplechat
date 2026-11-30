@@ -80,10 +80,13 @@ def test_an_entry_holds_codes_counts_identifiers_and_digests_only():
         ("plan", "planner", "finding", {"message": "PRIVATE"}),
         ("plan", "planner", "finding", {"artifact": {"kind": "plan", "digest": FIRST, "content": "PRIVATE"}}),
         ("plan", "planner", "finding", {"artifact": {"kind": "plan", "digest": "short"}}),
-        ("step", "server", "ended", {"step_id": ""}),
     ):
         with pytest.raises(ValueError):
             ledger_entry(phase, author, kind, **facts)
+    # An empty value is no value: it is left out, and it is not a fact that did not fit.
+    assert ledger_entry("step", "server", "ended", step_id="", code="") == {
+        "phase": "step", "author": "server", "kind": "ended",
+    }
     # Recording is not strict about facts: the one that does not fit is left out and counted.
     lenient = ledger_entry(
         "plan", "planner", "finding", strict=False, code="plan_structure_invalid",

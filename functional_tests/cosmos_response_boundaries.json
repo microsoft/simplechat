@@ -22007,7 +22007,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6e048d38cb09e4007c9144628d79a3935747028cf97179c59e7edf323da8eb6e"
+        "module_sha256": "d20bebf23d4861c2930e0c3045d800a05a5c2990833b227b83c165465fd43f67"
       },
       "classification": "sdk-compatible",
       "contract": "TurnLedger._open: the turn ledger's point document is read, or created when it is missing, as an SDK mapping. Its ownership fields and its entries list are read by Mapping access and copied to plain lists; a creation conflict is answered by reading the record again. A record that is not this turn's own is not adopted. Storage errors are logged and leave a ledger in memory; they never reach the turn. Reviewed 0.261.501.",
@@ -22035,7 +22035,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6e048d38cb09e4007c9144628d79a3935747028cf97179c59e7edf323da8eb6e"
+        "module_sha256": "d20bebf23d4861c2930e0c3045d800a05a5c2990833b227b83c165465fd43f67"
       },
       "classification": "sdk-compatible",
       "contract": "TurnLedger._save: the whole record is replaced under its ETag (IfNotModified). The response mapping is kept for its ETag and its non-system fields only. A 412 reads the newer record, keeps its entries first and writes once more. Any other storage error is logged and the entries stay in memory. Reviewed 0.261.501.",
@@ -22058,7 +22058,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6e048d38cb09e4007c9144628d79a3935747028cf97179c59e7edf323da8eb6e"
+        "module_sha256": "d20bebf23d4861c2930e0c3045d800a05a5c2990833b227b83c165465fd43f67"
       },
       "classification": "sdk-compatible",
       "contract": "delete_turn_ledgers: point deletes of the turn ledger records among rows the caller already read, each checked by record type, person and conversation by Mapping access. No response is read. A missing record is skipped; any other storage error is logged and the record is left. Reviewed 0.261.501.",
@@ -22079,7 +22079,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6e048d38cb09e4007c9144628d79a3935747028cf97179c59e7edf323da8eb6e"
+        "module_sha256": "d20bebf23d4861c2930e0c3045d800a05a5c2990833b227b83c165465fd43f67"
       },
       "classification": "sdk-compatible",
       "contract": "read_turn_ledger: one point read, projected to a plain dictionary of closed fields for the turn's owner. A record that is not that person's turn, and a missing record, return None. Reviewed 0.261.501.",
@@ -24509,7 +24509,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bf9dcac3b41d13a7bf075c7fa7839dbdf2a527738c2cee669e38eab49b15455c"
+        "module_sha256": "31a720ac9fa8c798df1570665f4c2b4b25cf9aade84b33b3718190bb2bd1cda2"
       },
       "classification": "sdk-compatible",
       "contract": "SDK mapping reads and ETag-fenced replacement preserve unrelated settings; stale-group recovery tests execute the real owner. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -24531,7 +24531,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bf9dcac3b41d13a7bf075c7fa7839dbdf2a527738c2cee669e38eab49b15455c"
+        "module_sha256": "31a720ac9fa8c798df1570665f4c2b4b25cf9aade84b33b3718190bb2bd1cda2"
       },
       "classification": "sdk-compatible",
       "contract": "Bootstrap reads only mapping.get for Redis policy and passes the container into AppSettingsStore; interface and stale-group probes execute the real bootstrap. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -24558,7 +24558,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bf9dcac3b41d13a7bf075c7fa7839dbdf2a527738c2cee669e38eab49b15455c"
+        "module_sha256": "31a720ac9fa8c798df1570665f4c2b4b25cf9aade84b33b3718190bb2bd1cda2"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping.get supplies a plain nested history list; deduplication and bounded history update the mapping before upsert, whose return is unused. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -24585,7 +24585,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bf9dcac3b41d13a7bf075c7fa7839dbdf2a527738c2cee669e38eab49b15455c"
+        "module_sha256": "31a720ac9fa8c798df1570665f4c2b4b25cf9aade84b33b3718190bb2bd1cda2"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping is mutated and upserted; returned SDK write response is unused and the owner returns a boolean. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -24607,7 +24607,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bf9dcac3b41d13a7bf075c7fa7839dbdf2a527738c2cee669e38eab49b15455c"
+        "module_sha256": "31a720ac9fa8c798df1570665f4c2b4b25cf9aade84b33b3718190bb2bd1cda2"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping.get returns the plain nested history list; the SDK top-level wrapper never enters a strict domain validator. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -24639,7 +24639,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bf9dcac3b41d13a7bf075c7fa7839dbdf2a527738c2cee669e38eab49b15455c"
+        "module_sha256": "31a720ac9fa8c798df1570665f4c2b4b25cf9aade84b33b3718190bb2bd1cda2"
       },
       "classification": "sdk-compatible",
       "contract": "Authorized SDK mapping is read/mutated through mapping operations and cloned by the existing cache boundary; interface persistence tests cover real reads and writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -24661,7 +24661,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bf9dcac3b41d13a7bf075c7fa7839dbdf2a527738c2cee669e38eab49b15455c"
+        "module_sha256": "31a720ac9fa8c798df1570665f4c2b4b25cf9aade84b33b3718190bb2bd1cda2"
       },
       "classification": "sdk-compatible",
       "contract": "Authorized SDK point response is cloned by the existing settings boundary before nested defaults, without writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -24698,7 +24698,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bf9dcac3b41d13a7bf075c7fa7839dbdf2a527738c2cee669e38eab49b15455c"
+        "module_sha256": "31a720ac9fa8c798df1570665f4c2b4b25cf9aade84b33b3718190bb2bd1cda2"
       },
       "classification": "sdk-compatible",
       "contract": "The read response is used only as a Mapping, ETag and nested-dict owner; replace/create/upsert responses are unused. The owner remains compatible with CosmosDict while the returned public value is the boolean save result. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
