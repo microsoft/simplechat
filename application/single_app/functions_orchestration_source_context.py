@@ -44,7 +44,6 @@ def build_selected_source_context(sources, *, read_bytes):
     """Project authorized identities and bounded table structure, not complete source rows."""
     projected = []
     remaining = MAX_TOTAL_SOURCE_BYTES
-    inspected = 0
     deadline = time.monotonic() + 15
     for source in sources:
         if source.get("authorization_status") != "authorized":
@@ -59,10 +58,13 @@ def build_selected_source_context(sources, *, read_bytes):
         }
         if source["source_kind"] == "tabular":
             maximum = min(MAX_SOURCE_BYTES, remaining)
-            if maximum <= 0 or inspected >= 8 or time.monotonic() >= deadline:
+            # Bounded by what the read costs (bytes and time) and by what the planner can be
+            # shown (the context size below), not by a count of files. A count left the planner
+            # without the columns of the ninth selected table onwards: it then asked the user
+            # for them, or planned without them.
+            if maximum <= 0 or time.monotonic() >= deadline:
                 entry["inspection"].update(status="limited", reason="planning_read_budget")
             else:
-                inspected += 1
                 try:
                     content = read_bytes(source, max_bytes=maximum)
                     if not isinstance(content, bytes):
@@ -84,6 +86,16 @@ def build_selected_source_context(sources, *, read_bytes):
             for table in entry["inspection"]["tables"]:
                 table["sample_rows"] = []
             entry["inspection"]["samples_omitted"] = True
+    # Then the structure of the last tables, one at a time. Every identity is kept, and a
+    # table left out says so, with the reason, like one that was not read.
+    for entry in reversed(projected):
+        if _size(projected) <= MAX_CONTEXT_BYTES:
+            break
+        if entry["inspection"]["tables"]:
+            entry["inspection"] = {
+                "status": "limited", "reason": "planning_context_budget",
+                "content_complete": False, "tables": [],
+            }
     if _size(projected) > MAX_CONTEXT_BYTES:
         raise SourceContextError("planning_context_limit")
     return projected

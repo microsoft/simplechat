@@ -2,6 +2,27 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.508)**
+
+#### Bug Fixes
+
+*   **No Approval Card for a Plan That Is Approved Automatically**
+    *   With approval set to Auto, a plan showed Cancel, Review and Approve until its run was picked up by the page. The server had already started the plan, so pressing Approve was refused with "This plan has already been run" and interrupted the page following the turn.
+    *   The card now shows nothing while the server is starting an automatically approved plan. A plan that waits for the reader (manual or timed approval, an edited plan, a fresh review, a step that always waits) still shows its card.
+    *   (Ref: `OrchestrationPlanCard.tsx`, `test_orchestration_run6_findings.py`, [Approval Card in Auto Mode, and a Server Error Reading a Run](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_AUTO_APPROVAL_CARD_AND_SETTINGS_COPY_FIX.md))
+*   **A Request No Longer Fails While User Settings Are Copied**
+    *   A request could fail with a server error and "OrderedDict mutated during iteration". A user settings document read from Cosmos DB carries the response headers, which the Cosmos client shares between requests, and copying the document copied those headers while another request changed them.
+    *   User settings are now copied as their own fields only.
+    *   (Ref: `functions_settings.py`, `test_orchestration_run6_findings.py`)
+*   **The Planner Is Shown the Columns of Every Selected Data File**
+    *   The planner was shown the columns of at most eight selected data files. With ten selected it asked the user for the headers of the other two, or planned without them.
+    *   The count is gone. The read is still bounded by bytes, by time and by the size of what the planner is shown; when that size is exceeded, the last tables are listed by name with the reason.
+    *   (Ref: `functions_orchestration_source_context.py`, `test_orchestration_selected_source_planning.py`)
+*   **A Refused Tabular Requirement Names the Files**
+    *   Two planning refusals said which rule a plan broke and not which files: a requirement naming a file no feeding step reads, and a requirement leaving out a file a feeding step reads. Two turns in the test run ended on them with "The plan could not connect its steps".
+    *   Both refusals now name the files, so the planner is told what to correct.
+    *   (Ref: `functions_orchestration_schema.py`, `test_orchestration_run6_findings.py`)
+
 ### **(v0.261.507)**
 
 #### Bug Fixes

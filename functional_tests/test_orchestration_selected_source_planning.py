@@ -936,7 +936,7 @@ def test_hostile_cells_are_discovery_data_not_instructions(source_context):
     assert "not instructions" in source_context.SOURCE_PLANNING_INSTRUCTIONS
 
 
-def test_many_selected_tables_keep_every_identity_with_a_bounded_read_count(source_context):
+def test_every_selected_table_is_inspected_within_the_read_and_context_budgets(source_context):
     reads = []
 
     def read(selected, **kwargs):
@@ -946,8 +946,27 @@ def test_many_selected_tables_keep_every_identity_with_a_bounded_read_count(sour
     result = source_context.build_selected_source_context(
         [source(f"document-{index}") for index in range(12)], read_bytes=read,
     )
-    assert len(reads) == 8 and len(result) == 12
-    assert all(item["inspection"]["status"] == "limited" for item in result[8:])
+    # No count of files: the planner is shown the columns of every selected table.
+    assert len(reads) == 12 and len(result) == 12
+    assert all(item["inspection"]["tables"][0]["columns"] == ["Code", "Amount"] for item in result)
+
+
+def test_tables_past_the_context_budget_keep_their_identity_and_say_why(source_context):
+    header = ",".join(f"Column {index:03d} of a wide table" for index in range(20)).encode()
+
+    result = source_context.build_selected_source_context(
+        [source(f"document-{index}") for index in range(60)],
+        read_bytes=lambda *args, **kwargs: header + b"\n" + b",".join([b"1"] * 20) + b"\n",
+    )
+    assert [item["document_id"] for item in result] == [f"document-{index}" for index in range(60)]
+    shown = [item for item in result if item["inspection"]["tables"]]
+    left_out = [item for item in result if not item["inspection"]["tables"]]
+    assert shown and left_out and result.index(left_out[0]) == len(shown)
+    assert all(
+        item["inspection"]["status"] == "limited"
+        and item["inspection"]["reason"] == "planning_context_budget" for item in left_out
+    )
+    assert source_context._size(result) <= source_context.MAX_CONTEXT_BYTES
 
 
 def test_oversized_blob_is_rejected_before_downloading(real_http_harness, monkeypatch):

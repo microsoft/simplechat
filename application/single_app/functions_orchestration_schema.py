@@ -2149,14 +2149,33 @@ def _validate_tabular_composition_requirements(
             continue
         required_ids = set(requirement['document_ids'])
         if not required_ids <= upstream_ids:
+            # Named, so the planner is told which ones. Told only the rule, it repeated the
+            # plan (the most frequent planner correction in both 30 November 2026 runs).
             raise _step_contract_error(
                 'A tabular requirement may name only sources bound to this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_invalid',
+                feedback={
+                    'tabular_requirement_document_ids_not_read_upstream': sorted(required_ids - upstream_ids),
+                    'document_ids_read_upstream_of_this_step': sorted(upstream_ids),
+                    'correction': (
+                        'tabular_requirement.document_ids may name only documents that a step feeding '
+                        'this compose step reads. Bind a step that reads each document listed first, '
+                        'or remove it from the requirement.'
+                    ),
+                },
             )
         if not selected_tabular_ids <= required_ids:
             raise _step_contract_error(
                 'A tabular requirement must declare every selected tabular source used by this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_incomplete',
+                feedback={
+                    'tabular_document_ids_missing_from_requirement': sorted(selected_tabular_ids - required_ids),
+                    'tabular_requirement_document_ids': sorted(required_ids),
+                    'correction': (
+                        'Add each document listed first to tabular_requirement.document_ids: a search '
+                        'step feeding this compose step reads it. Keep the requirement.'
+                    ),
+                },
             )
         direct = _input_producer_steps(step, steps_by_id)
         if requirement['mode'] == 'calculation_answer':
