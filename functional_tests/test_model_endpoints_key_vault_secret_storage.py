@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for MultiGPT endpoint Key Vault secret storage.
-Version: 0.261.140
+Version: 0.261.506
 Implemented in: 0.241.179
 Strict screening credential hydration and safe retrieval logging: 0.261.106
 Custom credential strict hydration merge coverage: 0.261.113
@@ -116,6 +116,8 @@ def load_functions_keyvault_module():
         "azure.keyvault.secrets": secrets_stub,
     }
 
+    # Each stub lies over its real module, so the azure package keeps its other subpackages (azure.storage).
+    module_stubs = importlib.import_module("test_support.app_stubs").overlay_real_modules(module_stubs)
     for module_name, module_stub in module_stubs.items():
         original_modules[module_name] = sys.modules.get(module_name)
         sys.modules[module_name] = module_stub

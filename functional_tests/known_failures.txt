@@ -12,7 +12,6 @@
 test_admin_endpoint.py                                                            # whole file: cannot be collected: out of date: ImportError: cannot import name 'get_spec' from 'swagger_wrapper' (E:\claude\simplechat\publisher-veri
 test_admin_model_endpoint_editor_integration.js                                   # out of date JavaScript test
 test_ai_connection_text_model_choices.mjs                                         # out of date JavaScript test
-test_custom_endpoint_settings_migration.py                                        # whole file: cannot be collected: out of date: ImportError: cannot import name 'get_default_document_action_capabilities' from partially initialized
 test_custom_model_connections_ui_logic.js                                         # out of date JavaScript test
 test_foundry_workflow_agent_payload.py                                            # whole file: cannot be collected: out of date: ImportError: cannot import name '_mcp_call_tool_result_to_kernel_contents' from 'semantic_kernel.conne
 test_shared_ai_connections_ui_logic.mjs                                           # out of date JavaScript test
@@ -226,11 +225,6 @@ test_content_safety_error_handling.py::test_error_differentiation               
 test_content_safety_error_handling.py::test_frontend_content_safety_error_display  # script-style check returned False
 test_content_safety_error_handling.py::test_user_experience_improvements          # script-style check returned False
 test_content_screening_activity.py::test_document_and_embedding_reconciliation_are_idempotent  # assertion: assert 0 == 2
-test_content_screening_admin_settings_fix.py::test_failed_settings_write_never_echoes_a_successful_switch_value  # out of date: NameError: name 'KeyVaultSecretStorageError' is not defined
-test_content_screening_admin_settings_fix.py::test_policy_rejection_is_visible_at_the_screening_switch  # out of date: NameError: name 'KeyVaultSecretStorageError' is not defined
-test_content_screening_admin_settings_fix.py::test_screening_save_preserves_embedding_preflight_rejections  # out of date: NameError: name 'KeyVaultSecretStorageError' is not defined
-test_content_screening_admin_settings_fix.py::test_screening_save_succeeds_when_content_safety_is_disabled  # out of date: NameError: name 'KeyVaultSecretStorageError' is not defined
-test_content_screening_empty_policy.py::test_v2_settings_handler_uses_shared_empty_policy_persistence  # out of date: NameError: name 'KeyVaultSecretStorageError' is not defined
 test_content_screening_history.py::ScreeningHistoryTests::test_history_api_suppresses_held_attachments_but_keeps_replies_and_citations  # assertion: AssertionError: 500 != 200
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[False-False]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[False-True]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
@@ -356,10 +350,6 @@ test_foundry_delegated_user_auth.py::test_api_key_model_endpoints_do_not_back_fo
 test_foundry_delegated_user_auth.py::test_discovery_and_streaming_return_auth_required_contract  # assertion: AssertionError: Expected to find "error_payload['consent_url'] = auth_response.get('consent_url') or auth_resp...
 test_foundry_delegated_user_auth.py::test_streaming_client_renders_foundry_auth_required_link_safely  # assertion: AssertionError: Expected to find 'handleStreamError(tempAiMessageId, data.partial_content || accumulatedConten...
 test_foundry_inference_scope_fix.py::test_foundry_inference_scope_fix             # assertion: AssertionError: Expected public Foundry scope constant.
-test_foundry_model_fetch_sync_credentials.py::test_build_project_credential_returns_sync_token_provider  # out of date: ImportError: cannot import name 'RequestsTransport' from 'azure.core.pipeline.transport' (C:\Users\PAU
-test_foundry_model_fetch_sync_credentials.py::test_sync_discovery_preserves_credential_type_authority_and_identity[auth0-https://ai.azure.com/.default-expected_options0]  # out of date: ImportError: cannot import name 'RequestsTransport' from 'azure.core.pipeline.transport' (C:\Users\PAU
-test_foundry_model_fetch_sync_credentials.py::test_sync_discovery_preserves_credential_type_authority_and_identity[auth1-https://ai.azure.us/.default-expected_options1]  # out of date: ImportError: cannot import name 'RequestsTransport' from 'azure.core.pipeline.transport' (C:\Users\PAU
-test_foundry_model_fetch_sync_credentials.py::test_sync_discovery_preserves_credential_type_authority_and_identity[auth2-https://ai.custom.example/.default-expected_options2]  # out of date: ImportError: cannot import name 'RequestsTransport' from 'azure.core.pipeline.transport' (C:\Users\PAU
 test_foundry_model_list_fallback.py::test_foundry_model_list_fallback             # assertion: AssertionError: Expected Foundry project scope for discovery token.
 test_foundry_token_limit_defaults.py::test_foundry_defaults_and_runtime_forwarding  # out of date: ModuleNotFoundError: No module named 'semantic_kernel.agents.open_ai'; 'semantic_kernel.agents' is not a packa
 test_generated_markdown_artifact_extension.py::test_download_and_promotion_routes_use_resolved_artifact_name  # assertion: assert "'file_name': _resolve_generated_artifact_file_name(message_item)" in ' route_enhanced_citations.py\n B...
@@ -428,10 +418,6 @@ test_m365_source_citations.py::test_chat_route_attaches_and_aggregates_at_every_
 test_m365_source_citations.py::test_orchestration_carries_records_into_notes_message_and_done_event  # assertion: assert 0 == 2
 test_m365_source_citations.py::test_workflow_answers_record_and_mirror_their_m365_citations  # out of date: TypeError: test_workflow_answers_record_and_mirror_their_m365_citations.<locals>.<lambda>() got an u
 test_malicious_pr_security_review_checker.py::test_checker_workflow_prompt_and_version_are_wired_into_repo  # assertion: AssertionError: assert 'actions/upload-artifact@v4' in 'name: Malicious PR Security Review\n\non:\n pull_reque...
-test_markdown_chunk_size_enforcement.py::test_no_content_is_lost                  # out of date: NameError: name 'save_chunks_batch' is not defined
-test_markdown_chunk_size_enforcement.py::test_normal_markdown_still_splits_on_headings  # out of date: NameError: name 'save_chunks_batch' is not defined
-test_markdown_chunk_size_enforcement.py::test_oversized_section_is_bounded        # out of date: NameError: name 'save_chunks_batch' is not defined
-test_markdown_chunk_size_enforcement.py::test_small_markdown_is_untouched         # out of date: NameError: name 'save_chunks_batch' is not defined
 test_markdown_processing_batches_search_writes.py::test_markdown_dispatch_uses_ordered_dict_retry_helper  # assertion: AssertionError: assert '_process_markdown_with_ordered_dict_retry' in ['get_document_metadata', 'document_requ...
 test_mcp_tool_argument_normalization.py::test_factory_call_tool_normalizes_cached_tool_arguments  # out of date: TypeError: test_factory_call_tool_normalizes_cached_tool_arguments.<locals>.fake_run_with_retries()
 test_mcp_tool_argument_normalization.py::test_factory_preserves_wrapper_without_cached_tool_metadata  # out of date: TypeError: test_factory_preserves_wrapper_without_cached_tool_metadata.<locals>.fake_run_with_retrie
@@ -476,20 +462,8 @@ test_model_endpoint_app_identity_rule.py::test_the_personal_saves_refuse_a_breac
 test_model_endpoint_catalog_profile_validation_fix.py::test_legacy_group_save_refuses_a_malformed_profile_with_a_stable_400  # assertion: AssertionError: assert {'error': 'A ...ion_required'} == {'error': 'Ch...odel_profile'}
 test_model_endpoint_provider_registry.py::test_every_registered_provider_is_reachable  # script-style check returned False
 test_model_endpoints_aoai_fetch_fix.py::test_model_endpoints_aoai_fetch_fix       # assertion: AssertionError: Resource group input missing from endpoint modal.
-test_model_endpoints_key_vault_secret_storage.py::test_custom_endpoint_key_vault_secret_schemes  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_model_endpoints_key_vault_secret_storage.py::test_denied_secret_write_is_actionable_without_plaintext_fallback  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_model_endpoints_key_vault_secret_storage.py::test_explicit_diagnostic_identity_does_not_reload_saved_settings[11111111-2222-3333-4444-555555555555]  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_model_endpoints_key_vault_secret_storage.py::test_explicit_diagnostic_identity_does_not_reload_saved_settings[None]  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_model_endpoints_key_vault_secret_storage.py::test_explicit_diagnostic_identity_does_not_reload_saved_settings[]  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_model_endpoints_key_vault_secret_storage.py::test_model_endpoint_key_vault_helper_lifecycle  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_model_endpoints_key_vault_secret_storage.py::test_model_endpoint_strict_hydration_preserves_legacy_returns_and_plaintext  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_model_endpoints_key_vault_secret_storage.py::test_model_endpoint_strict_hydration_success_is_nonmutating_and_logs_no_secrets  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
 test_model_endpoints_save_toast_message.py::test_model_endpoints_save_toast_message  # assertion: AssertionError: Expected save toast reminder in endpoint save flow.
 test_model_vision_capability_resolution.py::test_the_catalog_overrules_the_name_heuristic  # assertion: AssertionError: The heuristic no longer matches gpt-5.3-chat, so this check is comparing nothing. Point it at ...
-test_modern_standalone_pages.py::test_classic_interface_never_redirects_to_v2_even_when_the_bundle_exists  # out of date: NameError: name 'has_modern_request' is not defined
-test_modern_standalone_pages.py::test_default_interface_renders_every_classic_page_with_its_original_context  # out of date: NameError: name 'has_modern_request' is not defined
-test_modern_standalone_pages.py::test_open_this_page_in_classic_keeps_the_index_page_classic_in_the_modern_interface  # out of date: NameError: name 'has_modern_request' is not defined
-test_modern_standalone_pages.py::test_signed_in_application_user_is_sent_to_v2_only_when_the_bundle_exists  # out of date: NameError: name 'has_modern_request' is not defined
 test_msg_file_upload_support.py::test_msg_processor_and_chat_paths_are_wired      # assertion: AssertionError: Missing chat picker .msg support snippets: ['.docx,.msg', 'docx, msg']
 test_msgraph_auth_consent_flow.py::test_oauth_callback_redeems_requested_plugin_scopes  # out of date: TypeError: test_oauth_callback_redeems_requested_plugin_scopes.<locals>.<lambda>() got an unexpected
 test_msgraph_plugin_operations.py::test_msgraph_plugin_auto_sends_mail            # out of date: AttributeError: module 'semantic_kernel_plugins.msgraph_plugin' has no attribute 'get_valid_access_token_
@@ -521,9 +495,6 @@ test_nist_pdf_url_processing_fix.py::test_nist_pdf_url_processing               
 test_no_auth_external_healthcheck_admin_setting.py::test_no_auth_healthcheck_admin_template  # script-style check returned False
 test_notification_polling_redirect_guard.py::test_notification_polling_redirect_guard_contract  # assertion: assert "{% if session.get('user') %}\n <!-- Notifications JavaScript (for badge polling on authenticated pages...
 test_orchestration_action_runtime.py::test_model_context_never_accepts_client_credentials_or_actor_overrides  # assertion: AssertionError: assert [{'active_gro...-model', ...}] == [{'active_gro...id': 'actor'}]
-test_orchestration_action_runtime.py::test_selected_model_governance_precedes_secret_hydration[global-governance_global_endpoints]  # out of date: NameError: name 'routing_schema_version' is not defined
-test_orchestration_action_runtime.py::test_selected_model_governance_precedes_secret_hydration[group-governance_group_endpoints]  # out of date: NameError: name 'routing_schema_version' is not defined
-test_orchestration_action_runtime.py::test_selected_model_governance_precedes_secret_hydration[personal-governance_user_endpoints]  # out of date: NameError: name 'routing_schema_version' is not defined
 test_orchestration_actions_admin.py::OrchestrationActionsAdminTests::test_every_registered_capability_is_an_admin_option  # assertion: AssertionError: Lists differ: ['act[36 chars]e', 'deep_research', 'document_analyze', 'docu[237 chars]run'] !=...
 test_orchestration_agent_selection.py::test_route_resolves_the_catalog_once_per_plan  # script-style check returned False
 test_orchestration_capability_context.py::RequirementAndNoticeTests::test_explicit_later_narrowing_stays_possible_but_visible  # out of date: KeyError: 'step_id'
@@ -615,12 +586,6 @@ test_orchestration_workflow_setting_off_golden.py::test_setting_off_resolution_a
 test_orchestration_workflow_setting_off_golden.py::test_setting_off_resolution_and_strict_error_match_the_base[setting_false_without_workflow_access]  # assertion: AssertionError: assert ['document_cr...analyze', ...] == ['document_se...r_merge', ...]
 test_orchestration_workflow_setting_off_golden.py::test_setting_on_but_unavailable_changes_only_the_documented_keys[role_missing]  # assertion: AssertionError: --- golden system prompt
 test_orchestration_workflow_setting_off_golden.py::test_setting_on_but_unavailable_changes_only_the_documented_keys[shared_conversation]  # assertion: AssertionError: --- golden system prompt
-test_per_message_export.py::test_email_export_converts_inline_charts_to_png_download_payload  # out of date: NameError: name 'append_export_evidence_notice' is not defined
-test_per_message_export.py::test_email_export_converts_inline_generated_images_to_png_download_payload  # out of date: NameError: name 'append_export_evidence_notice' is not defined
-test_per_message_export.py::test_email_export_uses_word_style_plain_text_and_message_subject  # out of date: NameError: name 'append_export_evidence_notice' is not defined
-test_per_message_powerpoint_export.py::test_powerpoint_export_prefers_message_model_and_renders_appendix  # out of date: NameError: name 'resolve_block_sources_in_content' is not defined
-test_per_message_powerpoint_export.py::test_structured_markdown_powerpoint_export_preserves_slide_count  # out of date: NameError: name 'resolve_block_sources_in_content' is not defined
-test_per_message_powerpoint_export.py::test_structured_powerpoint_export_embeds_slide_visuals_and_strips_labels  # out of date: NameError: name 'resolve_block_sources_in_content' is not defined
 test_personal_action_save_helper_regression.py::test_personal_update_reaches_the_save_helper  # out of date: TypeError: personal_writes.<locals>.prepare() got an unexpected keyword argument 'existing'
 test_personal_agent_dropdown_in_chats_fix.py::test_personal_agent_dropdown_guard  # assertion: AssertionError: Missing normalization guard in chat-agents.js: rawGroupId, activeGroupId, ['none', 'null', 'un...
 test_personal_agent_dropdown_scope_fix.py::test_personal_agent_dropdown_scope_guard  # assertion: AssertionError: Missing group chat scope guard in chat-agents.js: activeChatTabType, isGroupChat, activeGroupId
@@ -697,13 +662,8 @@ test_sql_auto_schema_companion.py::test_schema_plugin_name_derivation           
 test_sql_connection_diagnostics_runtime.py::test_scoped_identity_authorization_is_unchanged[group-False-400]  # out of date: NameError: name 'find_group_by_id' is not defined
 test_sql_container_odbc_runtime.py::test_dockerfile_packages_odbc_runtime         # assertion: AssertionError: Dockerfile is missing expected ODBC runtime snippets: ['tdnf install -y unixODBC unixODBC-deve...
 test_sql_odbc_driver_18_support.py::test_dockerfile_installs_driver_18_runtime    # script-style check returned False
-test_sql_plugin_key_vault_secret_storage.py::test_action_secret_reminder_metadata_syncs_key_vault_expiration_inventory  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_sql_plugin_key_vault_secret_storage.py::test_action_secret_rotation_writes_new_key_vault_versions_for_all_scopes  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
 test_sql_plugin_key_vault_secret_storage.py::test_global_and_group_action_wrappers_preserve_existing_sql_secret_references  # out of date: ImportError: cannot import name 'get_settings' from 'functions_settings' (unknown location). Did you m
-test_sql_plugin_key_vault_secret_storage.py::test_keyvault_placeholder_without_existing_reference_is_rejected  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
-test_sql_plugin_key_vault_secret_storage.py::test_keyvault_write_failure_is_not_persisted_as_raw_secret  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
 test_sql_plugin_key_vault_secret_storage.py::test_personal_action_wrapper_preserves_existing_sql_secret_references  # out of date: ImportError: cannot import name 'clean_name_for_keyvault' from 'functions_keyvault' (unknown location)
-test_sql_plugin_key_vault_secret_storage.py::test_sql_keyvault_helper_stores_resolves_and_deletes_secrets  # out of date: ModuleNotFoundError: No module named 'azure.storage'; 'azure' is not a package
 test_sql_query_plugin_schema_awareness.py::test_sql_query_plugin_descriptions     # script-style check returned False
 test_sql_query_plugin_schema_awareness.py::test_sql_schema_plugin_descriptions    # script-style check returned False
 test_standard_chat_document_action_payload_fix.py::test_standard_chat_omits_disabled_document_action_payloads  # assertion: AssertionError: Expected buildChatRequestPayload to return the trimmed request payload.
@@ -889,7 +849,6 @@ test_workflow_assist_operations_security.py::test_agents_and_models_come_only_fr
 test_workflow_authoring_history.py::test_replay_restores_exact_compiler_meaning[redone-preview]  # assertion: AssertionError: assert '02f5d741d10e...6ae1c2e80347a' == 'ee9028ac75ee...12b2784fe311f'
 test_workflow_auto_invoke_attempt_settings.py::test_workflow_auto_invoke_attempt_settings_wiring  # assertion: AssertionError: Expected prompt execution settings to use the configured auto-invoke attempt limit.
 test_workflow_cancellation.py::test_m365_authorization_denial_finishes_the_run_instead_of_waiting_again  # out of date: NameError: name 'capture_execution_identity' is not defined
-test_workflow_cancellation.py::test_runner_cancellation_helpers_cover_personal_and_group_items  # out of date: NameError: name 'current_workflow_execution' is not defined
 test_workflow_cancellation.py::test_runner_returns_cancelled_terminal_state_and_clears_active_run  # out of date: NameError: name 'capture_execution_identity' is not defined
 test_workflow_chat_delivery_off_golden.py::test_starting_a_workflow_with_results_in_chat_off_is_byte_identical_to_the_base[answer_and_run-absent]  # assertion: AssertionError: With Use Workflow Results In Chat absent, the first_write of the answer_and_run flow must matc...
 test_workflow_chat_delivery_off_golden.py::test_starting_a_workflow_with_results_in_chat_off_is_byte_identical_to_the_base[answer_and_run-off]  # assertion: AssertionError: With Use Workflow Results In Chat set to Off, the first_write of the answer_and_run flow must ...

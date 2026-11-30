@@ -2,7 +2,7 @@
 # test_modern_standalone_pages.py
 """
 Functional test for the modern standalone pages.
-Version: 0.261.449
+Version: 0.261.506
 Implemented in: 0.261.448
 
 The Acceptable Use Policy, the rate-limit (429) page, the landing page for signed-out and
@@ -150,6 +150,10 @@ class Pages:
                 settings, user_settings, bundle_available=lambda: self.bundle_available,
             ),
             "has_classic_escape": functions_ui_redirect.has_classic_escape,
+            "has_modern_request": functions_ui_redirect.has_modern_request,
+            "with_modern_request": functions_ui_redirect.with_modern_request,
+            # The V2 bundle probe follows the test's switch, as in is_modern_ui_available above.
+            "is_v2_bundle_ready": lambda *args, **kwargs: self.bundle_available,
         }
         run_definitions("app.py", APP_PAGE_DEFINITIONS, namespace)
         run_definitions("functions_authentication.py", {"get_signed_in_account_display"}, namespace)

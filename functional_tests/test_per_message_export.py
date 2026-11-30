@@ -2,7 +2,7 @@
 # test_per_message_export.py
 """
 Functional tests for the per-message export feature and export route regressions.
-Version: 0.250.215
+Version: 0.261.506
 Implemented in: 0.241.019; Updated in: 0.250.215
 
 Covers:
@@ -32,6 +32,8 @@ sys.path.insert(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app')
 )
 
+from functions_evidence_status import append_export_evidence_notice  # noqa: E402
+from functions_message_block_revisions import resolve_block_sources_in_content  # noqa: E402
 from functions_export_visuals import (  # noqa: E402
     EXPORT_VISUAL_KIND_CHART,
     EXPORT_VISUAL_KIND_DIAGRAM,
@@ -157,6 +159,8 @@ def _load_word_formatter_helpers():
         'DocxDocument': DocxDocument,
         'Inches': Inches,
         'Pt': Pt,
+        'append_export_evidence_notice': append_export_evidence_notice,
+        'resolve_block_sources_in_content': resolve_block_sources_in_content,
         'DOCX_MARKDOWN_EXTRAS': ['fenced-code-blocks', 'tables', 'break-on-newline', 'cuddled-lists', 'strike'],
     }
 
@@ -245,6 +249,8 @@ def _load_email_export_helpers():
         'NavigableString': NavigableString,
         'Tag': Tag,
         'Image': Image,
+        'append_export_evidence_notice': append_export_evidence_notice,
+        'resolve_block_sources_in_content': resolve_block_sources_in_content,
         'DOCX_MARKDOWN_EXTRAS': ['fenced-code-blocks', 'tables', 'break-on-newline', 'cuddled-lists', 'strike'],
         'EMAIL_CHART_ATTACHMENT_FILENAME_PREFIX': 'message_chart',
         'EMAIL_IMAGE_ATTACHMENT_FILENAME_PREFIX': 'message_image',

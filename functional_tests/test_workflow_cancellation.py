@@ -1,7 +1,7 @@
 # test_workflow_cancellation.py
 """
 Functional test for active workflow cancellation.
-Version: 0.261.305
+Version: 0.261.506
 Implemented in: 0.250.062
 Deletion/runtime conflict responses implemented in: 0.261.305
 
@@ -26,6 +26,7 @@ sys.path.insert(0, str(APP_ROOT))
 from functions_m365_workflow_binding import M365_ACTIVE_STATES
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
 from m365_interaction import M365SignInRequired
+from functions_workflow_execution import assert_workflow_execution_owned, current_workflow_execution
 RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 ROUTES_FILE = APP_ROOT / "route_backend_workflows.py"
 RUNTIME_STORE_FILE = APP_ROOT / "functions_workflow_runtime_store.py"
@@ -166,6 +167,8 @@ def _build_runner_storage_helpers():
         "list_group_workflow_run_items": lambda run_id, limit=1000: group_items.get(run_id, []),
         "_utc_now_iso": lambda: "2026-07-27T12:01:00+00:00",
         "_save_workflow_run_item_record": lambda workflow, item: saved_items.append(dict(item)),
+        "current_workflow_execution": current_workflow_execution,
+        "assert_workflow_execution_owned": assert_workflow_execution_owned,
     }
     helpers = _load_nodes(
         RUNNER_FILE,
