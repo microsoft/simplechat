@@ -1,7 +1,7 @@
 # test_content_screening_pipeline.py
 """
 Functional integration tests for workspace admission and reviewed publication.
-Version: 0.261.400
+Version: 0.261.505
 Implemented in: 0.261.106
 The exec namespace carries ONENOTE_EXTENSIONS, which the upload path reads from 0.261.189: 0.261.189
 Enabled-empty upload admission implemented in: 0.261.114
@@ -16,6 +16,7 @@ and publication services against fake Azure boundaries. No live data is used.
 import ast
 import copy
 import hashlib
+import importlib
 import json
 import logging
 import math
@@ -257,6 +258,14 @@ def pipeline(monkeypatch):
         "native_template_pages": native_template_pages,
         "_build_office_embedded_image_chunks": lambda *args: ([], 0, "native", 0),
         "chunk_word_file_into_pages": lambda **kwargs: kwargs["di_pages"],
+        "extract_office_accessibility_metadata": importlib.import_module(
+            "functions_accessibility",
+        ).extract_office_accessibility_metadata,
+        "build_word_chunk_accessibility_items": importlib.import_module(
+            "functions_accessibility",
+        ).build_word_chunk_accessibility_items,
+        # Fixture templates carry no review comments; comment extraction loads the full content module.
+        "_build_word_comment_chunks": lambda *args: ([], 0, 0),
         "WORD_CHUNK_SIZE": 1000,
         "datetime": datetime, "timezone": timezone, "current_extraction": current_extraction,
         "ScreeningError": ScreeningError, "get_settings": lambda: settings,

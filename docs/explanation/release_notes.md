@@ -22,6 +22,29 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The answer check reports an empty reason when it has none. The ledger treated that as a value its field does not allow and logged a warning for it, 81 times in one test run. An empty value is now treated as no value.
     *   The ledger's log records lost their text fields, because the logger keeps only the code fields it knows. The turn's outcome, how its last attempt ended, and where a dropped fact was recorded are now kept.
     *   (Ref: `functions_orchestration_turn_ledger.py`, `functions_appinsights.py`, `test_orchestration_harness_defaults.py`)
+### **(v0.261.505)**
+
+#### Bug Fixes
+
+*   **A Retired Stdio MCP Action Can Be Converted to a Remote Server Again**
+    *   Converting a retired stdio MCP action to a remote server from the personal actions list failed with "Discover and approve MCP tools before saving this action." even after the tools were discovered and approved.
+    *   The approval check read the old stdio connection to compare it with the new one, and reading a stdio connection is refused. The old stdio action is now treated as having no connection to compare, so the conversion needs approved tools like any new connection, and saves once they are approved.
+    *   (Ref: `functions_mcp_tool_pinning.py`, `test_mcp_tool_fingerprint_pinning.py`, `cosmos_response_boundaries.json`, [MCP Retired Stdio Conversion Pinning Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/MCP_RETIRED_STDIO_CONVERSION_PINNING_FIX.md))
+
+*   **150 More Listed Tests Pass**
+    *   Test harnesses brought up to date with the application: the Microsoft 365 loader keeps the exceptions it catches as exception classes; extracted chat, model, settings, plugin and document code gets the helpers it now calls, from the real modules; run records are read without Cosmos metadata, as production reads them; the plan revision harness patches the source check where it now runs; and agent credential checks follow the owner-bound credential names.
+    *   New MCP actions in the fixtures carry approved tool fingerprints, and planner fakes answer every repair attempt.
+    *   `functional_tests/known_failures.txt` goes from 1,095 entries to 944.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_m365_loader_preflight.py`, `test_chat_reasoning_runtime.py`, `test_document_transform_rendering.py`, `test_orchestration_plan_revision_references.py`, `test_orchestration_conversation_context_routes.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.504)**
+
+#### Bug Fixes
+
+*   **Azure Government Speech Deployment Configuration**
+    *   Speech post-configuration now converts the provisioned STS token URL into the custom-domain resource endpoint, selects the deployment authentication mode, records the managed-identity Speech resource metadata, enables the deployed voice capabilities, and preserves administrator-managed Speech settings when no resource is provisioned.
+    *   The live Azure Government configuration was validated with managed identity through voice discovery, text-to-speech, and speech-to-text; 556 Azure voices were returned and the generated speech was successfully transcribed.
+    *   (Ref: `postconfig.py`, `test_deployment_configuration.py`, [Azure Government Speech Routing and Deployment Configuration](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md))
 
 ### **(v0.261.503)**
 
@@ -279,7 +302,6 @@ Beta.-chat]`) no longer matched its entry, so a failing test counted as passing 
     *   `scripts/run_tests.py` runs the functional, JavaScript and UI suites with the flags each needs, now including the 114 `.mjs` JavaScript tests it used to miss. `scripts/normalize_test_headers.py` checks and updates test file headers. `docs/contributing/testing.md` explains setup, the suites and the known-failures list.
     *   40 tests for removed features (the old workflow and PII analysis pages, debugging scripts and tests that needed real data) were deleted after review.
     *   (Ref: `functional_tests/conftest.py`, `test_support/known_failures.py`, `test_support/offline_cosmos.py`, `test_support/module_isolation.py`, `test_support/live_services.py`, `test_support/versioning.py`, `known_failures.txt`, `run_tests.py`, `normalize_test_headers.py`, `test_functional_known_failures_list.py`, `testing.md`, `TEST_SUITE_NORMALIZATION.md`)
-
 ### **(v0.261.488)**
 
 #### Bug Fixes

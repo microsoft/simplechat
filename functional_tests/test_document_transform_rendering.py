@@ -1,7 +1,7 @@
 # test_document_transform_rendering.py
 """
 Functional tests for retained reference-document rendering and actual delivery reports.
-Version: 0.261.321
+Version: 0.261.505
 Implemented in: 0.261.321
 
 Real Office packages, transformation core, result lineage, output store and transport
@@ -30,6 +30,12 @@ from pptx import Presentation
 from test_generated_file_structured_renderers import TextSource, ValueSource
 from test_support.orchestration_results import ResultFixture, complete, source
 from test_support.orchestration_revisions import AtomicMemoryContainer
+from test_support.app_source import run_definitions
+
+# Production reads runs through get_orchestration_run, which returns them without Cosmos metadata.
+strip_cosmos_metadata = run_definitions(
+    "functions_orchestration_runs.py", {"_strip_cosmos_metadata"}, {},
+)["_strip_cosmos_metadata"]
 
 
 APP = Path(__file__).resolve().parents[1] / 'application' / 'single_app'
@@ -409,7 +415,7 @@ class RenderCase:
 
     def restart(self):
         results = self.fixture.restart()
-        results.access.read_run = lambda run_id: self.runs.read_item(run_id, 'conversation-1')
+        results.access.read_run = lambda run_id: strip_cosmos_metadata(self.runs.read_item(run_id, 'conversation-1'))
         store = output_store.OrchestrationOutputStore(
             self.runs, user_id='owner', conversation_id='conversation-1',
             read_conversation=results.access.read_conversation, clock=lambda: self.now,

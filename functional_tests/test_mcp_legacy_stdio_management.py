@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression tests for safe retired MCP management and action migration.
-Version: 0.261.030
+Version: 0.261.505
 Implemented in: 0.261.029
 Global creation and lookup-failure regression coverage added in: 0.261.030
 
@@ -141,6 +141,15 @@ def remote(action_id="remote-one", name="remote_action", endpoint="https://examp
         "type": "mcp", "endpoint": endpoint, "auth": {"type": "NoAuth"},
         "metadata": {}, "additionalFields": {"transport": "sse"},
     }
+    # New or reconnected MCP actions save only with discovered tools whose fingerprints were approved.
+    tool = {"name": "lookup", "description": "Fixture tool", "input_schema": {"type": "object"}}
+    pinning = importlib.import_module("functions_mcp_tool_pinning")
+    manifest["additionalFields"].update({
+        "mcp_tools": [deepcopy(tool)],
+        pinning.MCP_TOOL_FINGERPRINTS_FIELD: pinning.build_mcp_tool_fingerprints(
+            [deepcopy(tool)], discovered_at="2026-01-01T00:00:00+00:00",
+        ),
+    })
     if action_id is not None:
         manifest["id"] = action_id
     return manifest

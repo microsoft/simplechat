@@ -8,7 +8,7 @@ import math
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from functions_action_manifest import get_action_origin, resolve_action_type
+from functions_action_manifest import McpStdioRemovedError, get_action_origin, resolve_action_type
 from functions_appinsights import log_event
 from functions_mcp_fingerprint_metadata import (
     MCP_PROMPTS_FIELD,
@@ -201,9 +201,16 @@ def validate_mcp_tool_pinning_for_save(action: Dict[str, Any], existing_action: 
             **{key: additional.get(key) for key in relevant_keys if key not in {"endpoint", "identity_id", "auth"}},
         }
 
-    changed = existing_action is None or (
-        relevant(action, normalize_mcp_additional_fields(fields))
-        != relevant(existing_action, normalize_mcp_additional_fields(existing_fields))
+    try:
+        existing_connection = (
+            None if existing_action is None
+            else relevant(existing_action, normalize_mcp_additional_fields(existing_fields))
+        )
+    except McpStdioRemovedError:
+        # Converting a retired stdio action is a new remote connection, so it needs fresh approval.
+        existing_connection = None
+    changed = existing_connection is None or (
+        relevant(action, normalize_mcp_additional_fields(fields)) != existing_connection
     )
     if existing_action is not None and not existing_fingerprints and not changed:
         return

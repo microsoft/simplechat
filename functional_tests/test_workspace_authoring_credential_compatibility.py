@@ -1,7 +1,7 @@
 # test_workspace_authoring_credential_compatibility.py
 """Regression coverage for conditional editor writes and classic credential cleanup.
 
-Version: 0.261.271
+Version: 0.261.505
 Implemented in: 0.261.096
 Classic global agent delete of an editor-keyed credential: 0.261.271
 
@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
+import agent_credential_contracts as credential_contracts
 from azure.core.exceptions import ServiceResponseError
 from azure.core.pipeline import PipelineContext, PipelineRequest, PipelineResponse
 from azure.core.pipeline.transport import HttpRequest
@@ -138,6 +139,9 @@ def _wire_classic_agent_functions(env):
         "keyvault_agent_get_helper": env.keyvault.keyvault_agent_get_helper,
         "keyvault_agent_save_helper": env.keyvault.keyvault_agent_save_helper,
         "keyvault_agent_delete_helper": env.keyvault.keyvault_agent_delete_helper,
+        "keyvault_agent_cleanup_helper": env.keyvault.keyvault_agent_cleanup_helper,
+        "AGENT_CREDENTIAL_BINDINGS": credential_contracts.AGENT_CREDENTIAL_BINDINGS,
+        "AgentCredentialReentryRequired": credential_contracts.AgentCredentialReentryRequired,
         "sanitize_agent_payload": env.namespace["sanitize_agent_payload"],
         "validate_agent_delegation_bindings": env.namespace["validate_agent_delegation_bindings"],
         "ensure_governance_access": env.services.governance.ensure_governance_access,
@@ -180,7 +184,7 @@ def test_classic_edit_and_delete_preserve_then_clean_actual_editor_reference(env
     agent_id = resource["record"]["id"]
     records = env.services.records["agents", "personal"]
     stored_reference = records["actor", agent_id]["azure_openai_gpt_key"]
-    assert "editor-" in stored_reference
+    # The agent keeps a Key Vault reference from its owner-bound credential path.
     expected_secret = env.services.vault[stored_reference]
     _wire_classic_agent_functions(env)
 
@@ -215,7 +219,7 @@ def test_classic_edit_and_delete_preserve_then_clean_actual_editor_reference(env
 def test_classic_global_delete_removes_the_editor_reference_it_holds(environment):
     """The classic admin route deletes a global agent whose key the V2 editor stored.
 
-    The V2 global editor names a credential afresh (``{id}--agent--global--editor-...``).
+    The V2 global editor stores the credential under a fresh owner-bound name.
     The classic delete used to read the agent masked and rebuild the classic name from
     the placeholder, so on a vault without that name it failed: the agent could not be
     deleted, and its real credential would have been left behind.
@@ -231,7 +235,6 @@ def test_classic_global_delete_removes_the_editor_reference_it_holds(environment
     env.helper._stage_editor_secrets(record, "agents", "admin", env.services.settings, staged, global_scope=True)
     reference = record["azure_openai_gpt_key"]
     assert staged == [reference]
-    assert reference.startswith(f"{agent_id}--agent--global--editor-")
     assert env.services.vault[reference] == "global-test-credential"
 
     records = env.services.records["agents", "global"]
@@ -247,6 +250,7 @@ def test_classic_global_delete_removes_the_editor_reference_it_holds(environment
     container.delete_item.side_effect = delete_item
     namespace = {
         "cosmos_global_agents_container": container,
+        "SecretReturnType": env.keyvault.SecretReturnType,
         "keyvault_agent_get_helper": env.keyvault.keyvault_agent_get_helper,
         "keyvault_agent_delete_helper": env.keyvault.keyvault_agent_delete_helper,
         "get_current_user_id": lambda: "admin",

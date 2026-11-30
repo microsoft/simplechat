@@ -1,7 +1,7 @@
 # test_workspace_authoring_persistence.py
 """Editor persistence across real SDK retries and classic personal-agent flows.
 
-Version: 0.261.096
+Version: 0.261.505
 Implemented in: 0.261.096
 
 The installed Cosmos ConnectionRetryPolicy executes against a fake HTTP
@@ -211,7 +211,8 @@ def test_editor_agent_secrets_survive_classic_reads_saves_and_removal(classic_en
     agent_id = resource["record"]["id"]
     stored = env.services.records["agents", "personal"]["actor", agent_id]
     actual_reference = stored[field]
-    assert "--editor-" in actual_reference
+    # The agent stores a Key Vault reference, not the credential, through its owner-bound credential path.
+    assert env.services.vault[actual_reference] == "rotated-agent-credential"
     classic = env.client.get(f"/api/user/agents/{agent_id}")
     assert classic.status_code == 200
     assert classic.get_json()[field] == env.keyvault.ui_trigger_word

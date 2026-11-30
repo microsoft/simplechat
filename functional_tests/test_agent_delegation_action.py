@@ -1,7 +1,7 @@
 # test_agent_delegation_action.py
 """Executable regression tests for the Call agent action contract.
 
-Version: 0.261.093
+Version: 0.261.505
 Implemented in: 0.261.093
 
 Exercise real manifest normalization, save validation, and full-agent attachment
@@ -83,8 +83,17 @@ def validation_integrations(environment):
             if isinstance(node, ast.FunctionDef) and node.name == "validate_plugin_manifest"
         ]
         assert len(health_class.body) == 1
+        # The checker resolves the action type before it reaches the agent branch.
+        manifest_spec = importlib.util.spec_from_file_location(
+            "_tested_delegation_action_manifest", APP_ROOT / "functions_action_manifest.py",
+        )
+        action_manifest = importlib.util.module_from_spec(manifest_spec)
+        manifest_spec.loader.exec_module(action_manifest)
         namespace = {
             "Dict": Dict, "Any": Any, "Tuple": Tuple, "List": List,
+            "resolve_action_type": action_manifest.resolve_action_type,
+            "is_retired_mcp_stdio": action_manifest.is_retired_mcp_stdio,
+            "MCP_STDIO_REMOVED_MESSAGE": action_manifest.MCP_STDIO_REMOVED_MESSAGE,
             "AGENT_PLUGIN_TYPE": helper.AGENT_PLUGIN_TYPE,
             "AGENT_ACTION_VALIDATION_ERROR": helper.AGENT_ACTION_VALIDATION_ERROR,
             "validate_agent_action_manifest": helper.validate_agent_action_manifest,
@@ -321,7 +330,10 @@ def test_schema_and_health_checker_return_fixed_safe_validation_errors(
     assert str(direct_error.value) != helper.AGENT_ACTION_VALIDATION_ERROR
     schema_error = validator.validate_plugin(source)
     healthy, health_errors = health_checker.validate_plugin_manifest(source, "agent")
-    assert schema_error == helper.AGENT_ACTION_VALIDATION_ERROR
+    # The schema refuses a disallowed auth type with its own fixed message before the agent check.
+    assert schema_error == (
+        validator.validate_plugin_auth_type_allowed(source) or helper.AGENT_ACTION_VALIDATION_ERROR
+    )
     assert healthy is False
     assert health_errors == [helper.AGENT_ACTION_VALIDATION_ERROR]
     assert "private-" not in schema_error
