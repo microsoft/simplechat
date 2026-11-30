@@ -26,7 +26,6 @@ from test_support.m365 import CosmosContainer  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
 
-import functions_orchestration_turn_ledger as ledger_module  # noqa: E402
 from functions_orchestration_correction import finding_identity  # noqa: E402
 from functions_orchestration_turn_ledger import (  # noqa: E402
     TURN_LEDGER_MAX_ENTRIES, Exchange, TurnLedger, bind_ledger_scope, current_ledger, delete_turn_ledgers,
@@ -34,6 +33,8 @@ from functions_orchestration_turn_ledger import (  # noqa: E402
     ledger_of, ledger_scope, open_turn_ledger, read_turn_ledger, record_in_step, turn_ledger_enabled,
     turn_ledger_id,
 )
+
+ledger_module = sys.modules[TurnLedger.__module__]
 
 CONVERSATION, USER, TURN = "conversation-1", "owner", "turn-1"
 FIRST = finding_identity({"rule": "column_missing", "step_index": 1})
@@ -116,7 +117,8 @@ def test_a_turn_has_one_saved_record_and_its_entries_keep_their_order():
     # A turn opened again continues the same record.
     resumed = TurnLedger.open(CONVERSATION, USER, TURN, container=store)
     assert resumed.entries() == ledger.entries()
-    assert resumed.append("attempt", "server", "ended", run_id="run-1", outcome="completed")["seq"] == 3
+    entry = resumed.append("attempt", "server", "ended", run_id="run-1", outcome="completed")
+    assert entry["seq"] == 3
 
 
 def test_an_exchange_applies_the_correction_rule_and_records_it():
@@ -213,7 +215,8 @@ def test_recording_never_fails_the_turn(logged):
     assert ledger.summary()["ledger_saved"] is True
 
     # An entry outside the vocabulary is logged and left out. Nothing is raised.
-    assert ledger.append("plan", "planner", "note") is None
+    entry = ledger.append("plan", "planner", "note")
+    assert entry is None
     assert logged[-1][0].endswith("An entry outside the ledger vocabulary was not recorded.")
     partial = ledger.append("plan", "planner", "finding", rule="steps[2].arguments", code="plan_invalid")
     assert partial["code"] == "plan_invalid" and partial["unrecorded"] == 1 and "rule" not in partial
@@ -223,10 +226,12 @@ def test_recording_never_fails_the_turn(logged):
     broken = container()
     broken.read_item = unavailable
     in_memory = TurnLedger.open(CONVERSATION, USER, TURN, container=broken)
-    assert in_memory.append("plan", "planner", "call")["seq"] == 1 and broken.items == {}
+    entry = in_memory.append("plan", "planner", "call")
+    assert entry["seq"] == 1 and broken.items == {}
     assert in_memory.saved is False
     # A ledger with no turn at all records in memory too.
-    assert TurnLedger().append("plan", "planner", "call")["seq"] == 1
+    entry = TurnLedger().append("plan", "planner", "call")
+    assert entry["seq"] == 1
     assert TurnLedger(container=store).container is None
 
 
@@ -252,13 +257,17 @@ def test_a_full_ledger_stops_recording_and_says_so(monkeypatch, logged):
     store = container()
     ledger = TurnLedger.open(CONVERSATION, USER, TURN, container=store)
     for _call in range(3):
-        assert ledger.append("plan", "planner", "call") is not None
-    assert ledger.append("plan", "planner", "call") is None
-    assert ledger.append("plan", "planner", "call") is None
+        entry = ledger.append("plan", "planner", "call")
+        assert entry is not None
+    entry = ledger.append("plan", "planner", "call")
+    assert entry is None
+    entry = ledger.append("plan", "planner", "call")
+    assert entry is None
     assert len(ledger.entries()) == 3 and ledger.truncated is True
     assert saved(store)["truncated"] is True and len(saved(store)["entries"]) == 3
     assert sum(1 for message, _extra in logged if "ledger is full" in message) == 1
-    assert TurnLedger.open(CONVERSATION, USER, TURN, container=store).truncated is True
+    reopened = TurnLedger.open(CONVERSATION, USER, TURN, container=store)
+    assert reopened.truncated is True
     assert TURN_LEDGER_MAX_ENTRIES == 600
 
 
@@ -337,7 +346,8 @@ def test_the_ledger_is_saved_only_while_its_setting_is_on(logged):
     unreadable = container()
     unreadable.read_item = malformed
     fallback = open_turn_ledger(on, unreadable, CONVERSATION, USER, TURN)
-    assert fallback.saved is False and fallback.append("plan", "planner", "call")["seq"] == 1
+    entry = fallback.append("plan", "planner", "call")
+    assert fallback.saved is False and entry["seq"] == 1
     assert logged[-1][1]["error_type"] == "KeyError" and "PRIVATE" not in repr(logged)
 
 

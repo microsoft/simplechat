@@ -25,7 +25,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_document_planning_recovery import planning, proposal, run_plan  # noqa: E402
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: E402
-from test_orchestration_source_kind_planning import LEFT, RIGHT, source_runtime  # noqa: E402
+from test_orchestration_source_kind_planning import LEFT, source_runtime  # noqa: E402
 from test_support.orchestration_harness_execution import decoded_frames, input_binding  # noqa: E402
 
 __all__ = ["planning", "modules", "real_http_harness", "source_runtime"]

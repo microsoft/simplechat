@@ -493,6 +493,8 @@ def ledger_of(holder):
         try:
             holder.turn_ledger = ledger
         except (AttributeError, TypeError):
+            # A holder that cannot carry an attribute still gets a ledger for this call;
+            # it is only not kept on the holder.
             pass
     return ledger
 

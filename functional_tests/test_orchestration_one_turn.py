@@ -258,7 +258,8 @@ def test_a_questions_saved_row_follows_to_the_last_attempt_that_started(modules,
     })
     assert route._last_started_attempt(runs["a"], "owner", "conversation-1")["id"] in ("a", "b")
     # The row follows only while the setting is on.
-    source = open(route.__file__, encoding="utf-8").read()
+    with open(route.__file__, encoding="utf-8") as handle:
+        source = handle.read()
     row = source[source.index("def _planning_turn_row("):source.index("def _stream_planning(")]
     assert "if record.get('latest_attempt_run_id') and one_turn_enabled(get_settings()):" in row
     assert row.index("_last_started_attempt(record, user_id, conversation_id)") < row.index("row['run_started']")
