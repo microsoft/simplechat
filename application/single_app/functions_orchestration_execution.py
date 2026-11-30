@@ -158,6 +158,7 @@ from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_turn_ledger import ledger_scope, open_turn_ledger
+from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
     STEP_TASKS, answer_selection, step_model_context, validate_auto_bindings,
 )
@@ -1792,6 +1793,11 @@ class HarnessExecution:
             )
             if notes:
                 content.append(notes)
+            # Deterministic, model-free: the selected sources no step of the plan read. Said
+            # only with an answer, which is what did not use them.
+            unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""
+            if unused_sources:
+                content.append(unused_sources)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never

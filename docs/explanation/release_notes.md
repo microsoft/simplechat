@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.500)**
+
+#### New Features
+
+*   **Plans Refer to Sources by Short Names, and a Source Left Unread Is No Longer a Refusal**
+    *   A plan used to be refused when it left a selected document unread, and the planning model had to copy each document's long ID into every step. In the test run on 0.261.495, 118 of 218 plans were sent back for correction, and 78 of the 140 corrections were for a selected document the plan did not use.
+    *   The planning model is now shown a short name for each document. The server puts the IDs back, so the plan it keeps and runs is unchanged. The model that writes a calculation works the same way.
+    *   A step that names no documents is connected to the selected sources it can read. This was done before only when one source was selected.
+    *   When a plan leaves a selected source unread, the planner is told once. The plan is then accepted, the plan card lists the sources it does not read, and the answer ends by naming them.
+    *   It is off by default. Turn it on in Admin Settings, Chat Orchestration, "Refer to sources by short names". With it off nothing changes.
+    *   (Ref: `functions_orchestration_source_names.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_plan_editing.py`, `functions_orchestration_native_results.py`, `functions_orchestration_execution.py`, `test_orchestration_source_names.py`, `test_orchestration_sources_by_name.py`, [Orchestration Sources by Name](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_SOURCES_BY_NAME.md))
+
 ### **(v0.261.499)**
 
 #### New Features

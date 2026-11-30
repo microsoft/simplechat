@@ -1281,6 +1281,7 @@ def _execute_prepared_relational(
     """Lower one prepared calculation, with a durable call ceiling and no tools."""
     from functions_orchestration_checkpoints import CheckpointError, CheckpointStore
     from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_source_names import SourceNames, sources_by_name_enabled
     from functions_orchestration_turn_ledger import Exchange, ledger_of
     from functions_orchestration_result_runtime import read_complete_input, resolve_step_inputs
     from functions_tabular_merge import TabularMergeSource, read_tabular_source_records
@@ -1505,6 +1506,9 @@ def _execute_prepared_relational(
                 identity=_finding_identity(correction),
             )
         larger_budget = getattr(invoke, "larger_output_tokens", None)
+        # Sources by name: the author reads and writes a label in place of each document ID,
+        # in the preparation, in a rejected program and in the program it returns.
+        names = SourceNames.of(sources_by_name_enabled(settings), arguments["document_ids"])
 
         def given_finding(finding):
             """Enter a finding in the ledger. Returns whether the author is asked again."""
@@ -1568,10 +1572,10 @@ def _execute_prepared_relational(
 
                 try:
                     response = invoke(
-                        _prepared_program_prompt(
+                        names.outbound(_prepared_program_prompt(
                             arguments["question"], context_value, relational_spec_schema(),
                             correction=correction,
-                        ),
+                        )),
                         stage="tabular_program_lowering",
                         metadata={
                             "json_output": True, "complete_saved_analysis_input": True,
@@ -1580,7 +1584,7 @@ def _execute_prepared_relational(
                             **({"output_tokens": reply_tokens} if reply_tokens else {}),
                         },
                     )
-                    program = json.loads(response)
+                    program = names.inbound(json.loads(response))
                     if not isinstance(program, dict):
                         raise TabularRelationalError("relational_spec_invalid", detail={"check": "json_object"})
                     # This path admits both operation sets, so the version follows from the

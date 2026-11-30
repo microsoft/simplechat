@@ -21,7 +21,8 @@ Implemented so far:
 - Phase 3, second part (0.261.458, same setting): a failed run is followed by its next attempt without sign-off when that attempt stays inside the approved plan. The successors are the two the server already defined; a plan the model rewrites after a failure is not built.
 - Fix (0.261.498, not yet run): dates in calculations, correction loops that follow the author's progress (calculation program and planner), and a larger budget after a reply cut at its limit. See `../fixes/CALCULATION_DATES_AND_RUN_495_FINDINGS_FIX.md`.
 - Section 7, build 1 (0.261.499, off by default, not yet run): the turn ledger, one record of what was done to answer each message. It records and changes no behaviour. See `ORCHESTRATION_TURN_LEDGER.md`.
-- Next (section 7, not built): sources by name, and one run per turn.
+- Section 7, build 2 (0.261.500, off by default, not yet run): sources by name. The planning model reads and writes a short label in place of each document ID, a step that names no documents is connected to the selected sources, and a selected source the plan does not read is told to the planner once and then stated on the plan and after the answer, not refused. See `ORCHESTRATION_SOURCES_BY_NAME.md`.
+- Next (section 7, not built): one run per turn.
 
 Second test run, 17-18 November 2026 (deployed as 0.261.450, 90 requests): no planning
 crashes; 2 requests could not be planned (25 of 181 in the baseline); 1 second-round
@@ -553,6 +554,20 @@ Removed as ways to fail planning: `selected_documents_missing`, and
 remains for a step that needs documents when none is selected.
 
 Behind a new setting until a run confirms it.
+
+Built in 0.261.500, behind `enable_chat_orchestration_sources_by_name` (off by default). It is
+described in [ORCHESTRATION_SOURCES_BY_NAME.md](ORCHESTRATION_SOURCES_BY_NAME.md). What was
+settled while building it:
+
+| Item | As built |
+| --- | --- |
+| 1 | The label is `doc:1`, `doc:2`, ... The mapping is one boundary object, applied to everything a model is sent and to its parsed reply. Outbound, an ID is replaced wherever it is a whole token, so a finding about a refused plan speaks in labels too. Inbound, a label is replaced where it is a whole value or key, with no list of fields to keep up to date. A label inside text the model wrote becomes the file name. To the model a label is the ID, so no instruction to the planner changed. A label the request does not have needs no new finding: it is left as written and the existing check refuses it (`document_authorization_required`), naming it |
+| 2 | Built for Analyze (the selected narrative sources) and for an action that searches documents (every selected source). Search is left as written, because it already reads every selected source. If any selected source is unavailable, nothing is connected |
+| 3 | Built. The observation is typed data and one sentence that states both accepted outcomes. The plan carries `source_coverage` and a review note that names the files. The line after the answer is written by the server, not asked of a model. A selected operation the plan does not use is still a refusal |
+| 4 | Done by the same boundary: the calculation program's author reads and writes labels, so it no longer copies an ID |
+
+The same boundary is used for request resolution. An action's own model and an agent still
+receive IDs.
 
 ### 7.5 Build 3: one run per turn
 

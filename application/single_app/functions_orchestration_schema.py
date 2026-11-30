@@ -93,6 +93,7 @@ from functions_orchestration_result_contracts import (
 from functions_orchestration_deliverables import DeliverableError, compile_deliverables
 # The wait rules import this module lazily, so importing them here does not form a cycle.
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
+from functions_orchestration_source_names import source_coverage, source_coverage_review
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -1969,13 +1970,22 @@ def validate_plan_native_source_schemas(plan, selected_sources):
             ) from exc
 
 
-def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
+def validate_plan_requirements(
+    plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
+):
     """Do not silently lose selected operations or sources during normalization.
 
     Editor revisions require explicit review and may change earlier selections. Make
     those changes visible rather than blocking a user's later narrowing instruction.
+
+    ``unused_sources_stand`` accepts a plan that leaves selected documents unread, after its
+    planner was told which. A selected operation the plan does not use is still refused.
+    ``coverage_names`` are file names by document ID. When given, a plan accepted with
+    selected documents unread carries ``source_coverage`` and says so for review.
     """
     seeds = seeds or {}
+    # Server-owned: stated again below for the plan as it now stands.
+    plan.pop('source_coverage', None)
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
     used = {step.get('capability_id') for step in steps}
     missing = set(required_capability_ids(seeds)) - used
@@ -1988,7 +1998,16 @@ def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
     ]
     if selected_documents - used_documents:
         messages.append('The plan does not use all selected documents.')
-    if messages and not allow_changes:
+    stands = unused_sources_stand is True and not missing
+    coverage = source_coverage(
+        _string_list(seeds.get('document_ids')), used_documents, coverage_names,
+    ) if coverage_names is not None and (allow_changes or stands) else None
+    if coverage:
+        plan['source_coverage'] = coverage
+    if stands:
+        # Only the review note that names the sources is added.
+        messages = [source_coverage_review(coverage)] if coverage else []
+    if messages and not allow_changes and not stands:
         raise PlanValidationError(
             ' '.join(messages), code='selected_requirements_missing',
             feedback={
@@ -2003,7 +2022,7 @@ def validate_plan_requirements(plan, seeds=None, *, allow_changes=False):
     if messages:
         repairs = plan.setdefault('validation', {}).setdefault('repairs', [])
         for message in messages:
-            warning = f'{message} Review this change before running.'
+            warning = message if stands else f'{message} Review this change before running.'
             if warning not in repairs:
                 repairs.append(warning)
     _validate_tabular_composition_requirements(

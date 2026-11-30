@@ -93,6 +93,9 @@ from functions_orchestration_schema import (
     plan_contract_version,
 )
 from functions_orchestration_turn_ledger import Exchange
+from functions_orchestration_source_names import (
+    SOURCE_COVERAGE_OBSERVATION, SourceNames, sources_by_name_enabled,
+)
 from functions_orchestration_source_context import (
     SOURCE_PLANNING_INSTRUCTIONS, SourceClarificationError,
     resolver_source_context, validate_source_clarification,
@@ -1359,12 +1362,22 @@ def resolve_conversation_request(
     ]
     valid_ids = {entry['id'] for entry in history}
     token_usage = {}
+    # Sources by name: the resolver reads and writes a label in place of each selected
+    # document's ID. With the setting off the mapping changes nothing.
+    names = SourceNames.of(
+        sources_by_name_enabled(settings), (seeds or {}).get('document_ids'),
+        [source.get('document_id') for source in selected_sources or () if isinstance(source, dict)],
+        file_names={
+            source['document_id']: source.get('file_name') for source in selected_sources or ()
+            if isinstance(source, dict) and source.get('document_id')
+        },
+    )
     exchange = Exchange(ledger, 'resolve', 'resolver', RESOLUTION_MAX_ATTEMPTS)
     for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
             reply, usage = _call_planner(
-                client, deployment, messages,
+                client, deployment, names.outbound(messages),
                 max_tokens=RESOLUTION_MAX_TOKENS, temperature=0,
                 require_complete_response=True,
             )
@@ -1388,7 +1401,7 @@ def resolve_conversation_request(
             if isinstance(value, int):
                 token_usage[field] = token_usage.get(field, 0) + value
         try:
-            parsed = extract_planner_json(reply)
+            parsed = names.inbound(extract_planner_json(reply))
             resolution = _normalize_request_resolution(
                 parsed, valid_ids, has_answers=bool(answered_questions),
             )
@@ -1835,13 +1848,48 @@ def _selected_source_default(selected_sources, selected_document_ids, authorized
     return matches[0]
 
 
+def _selected_available_sources(selected_sources, selected_document_ids, authorized_document_ids):
+    """The selected sources a step may be connected to: available, of a known kind, and readable."""
+    if not isinstance(selected_document_ids, (list, tuple)) or authorized_document_ids is None:
+        return []
+    by_id = {}
+    for source in selected_sources or ():
+        if isinstance(source, dict) and isinstance(source.get('document_id'), str):
+            by_id.setdefault(source['document_id'], []).append(source)
+    sources = []
+    for document_id in dict.fromkeys(value for value in selected_document_ids if isinstance(value, str)):
+        matches = by_id.get(document_id) or []
+        if (
+            document_id not in authorized_document_ids or len(matches) != 1
+            or matches[0].get('availability') != 'available'
+            or matches[0].get('source_kind') not in ('narrative', 'tabular')
+        ):
+            # One source that cannot be connected leaves the choice with the planner.
+            return []
+        sources.append(matches[0])
+    return sources
+
+
 def _with_selected_source_bindings(
     raw, *, selected_sources, selected_document_ids, authorized_document_ids, actions,
+    every_selected=False,
 ):
-    """Fill only absent, unambiguous reader wiring; explicit and dynamic work is immutable."""
+    """Fill only absent, unambiguous reader wiring; explicit and dynamic work is immutable.
+
+    One selected source is connected to a reading step that names none. With
+    ``every_selected`` the same holds for any number: a step that names no documents gets
+    the selected sources its capability reads. Search already reads every selected source
+    when it names none, so it is left as written.
+    """
     source = _selected_source_default(selected_sources, selected_document_ids, authorized_document_ids)
-    if source is None or not isinstance(raw, dict) or not isinstance(raw.get('steps'), list):
+    sources = [source] if source is not None else (
+        _selected_available_sources(selected_sources, selected_document_ids, authorized_document_ids)
+        if every_selected else []
+    )
+    if not sources or not isinstance(raw, dict) or not isinstance(raw.get('steps'), list):
         return raw, []
+    narrative = [item['document_id'] for item in sources if item['source_kind'] == 'narrative']
+    every = [item['document_id'] for item in sources]
     plan, repairs = deepcopy(raw), []
     for step in plan['steps']:
         if (
@@ -1852,17 +1900,22 @@ def _with_selected_source_bindings(
         ):
             continue
         capability_id, arguments = step.get('capability_id'), step['arguments']
-        eligible = capability_id == 'document_search' or (
-            capability_id == CAPABILITY_DOCUMENT_ANALYZE and source['source_kind'] == 'narrative'
-        )
-        if capability_id == 'action_invoke':
-            eligible = any(
-                isinstance(action, dict) and action.get('action_ref') == arguments.get('action_ref')
-                and is_document_search_action(action) for action in actions or ()
+        connected = []
+        if capability_id == 'document_search':
+            connected = every if source is not None else []
+        elif capability_id == CAPABILITY_DOCUMENT_ANALYZE:
+            connected = narrative
+        elif capability_id == 'action_invoke' and any(
+            isinstance(action, dict) and action.get('action_ref') == arguments.get('action_ref')
+            and is_document_search_action(action) for action in actions or ()
+        ):
+            connected = every
+        if connected:
+            arguments['document_ids'] = list(connected)
+            repairs.append(
+                f'Connected the selected document to step "{step.get("step_id")}".' if source is not None
+                else f'Connected the selected documents to step "{step.get("step_id")}".'
             )
-        if eligible:
-            arguments['document_ids'] = [source['document_id']]
-            repairs.append(f'Connected the selected document to step "{step.get("step_id")}".')
     return plan, repairs
 
 
@@ -2092,6 +2145,20 @@ def plan_request(
         if isinstance(candidate, dict) and candidate.get('source_kind')
     }
     source_candidates = context.get('selected_sources') or context.get('candidate_documents') or []
+    # Sources by name: the planner reads and writes a label in place of each document ID of
+    # this request. With the setting off the mapping changes nothing.
+    by_name = sources_by_name_enabled(settings)
+    source_file_names = {
+        candidate['document_id']: candidate.get('file_name')
+        for candidate in [*(context.get('candidate_documents') or []), *(context.get('selected_sources') or [])]
+        if isinstance(candidate, dict) and isinstance(candidate.get('document_id'), str)
+    }
+    names = SourceNames.of(
+        by_name, (seeds or {}).get('document_ids'), list(source_file_names), authorized_document_ids,
+        file_names=source_file_names,
+    )
+    # Whether the planner has been told which selected sources its plan does not read.
+    coverage_told = False
     source_default = _selected_source_default(
         source_candidates, (seeds or {}).get('document_ids'), authorized_document_ids,
     )
@@ -2275,6 +2342,7 @@ def plan_request(
                 raw, selected_sources=source_candidates,
                 selected_document_ids=(seeds or {}).get('document_ids'),
                 authorized_document_ids=authorized_document_ids, actions=actions,
+                every_selected=by_name,
             )
             if local_repairs:
                 log_event('[ORCHESTRATION_PLANNER] Selected source wiring repaired.', extra={
@@ -2390,7 +2458,8 @@ def plan_request(
         exchange.call(reply_budget=reply_tokens)
         try:
             reply, usage = _call_planner(
-                client, deployment, messages, max_tokens=reply_tokens, require_complete_response=True,
+                client, deployment, names.outbound(messages), max_tokens=reply_tokens,
+                require_complete_response=True,
             )
         except (PlannerError, APIError, AzureError) as exc:
             if isinstance(exc, PlannerResponseError) and exc.finish_reason == 'length':
@@ -2421,7 +2490,7 @@ def plan_request(
                 if isinstance(value, int):
                     token_usage[field] = token_usage.get(field, 0) + value
 
-        parsed = extract_planner_json(reply)
+        parsed = names.inbound(extract_planner_json(reply))
         if not isinstance(parsed, dict) or not parsed:
             guidance = (
                 'The previous response was not a complete planner JSON object. '
@@ -2441,6 +2510,8 @@ def plan_request(
         parsed.pop('workflow_results_notes', None)
         parsed.pop('workflow_handoff_notes', None)
         parsed.pop('workflow_run_waits', None)
+        # Which selected sources a plan does not read is the server's to say.
+        parsed.pop('source_coverage', None)
 
         kind = str(parsed.get('kind') or ('plan' if isinstance(parsed.get('steps'), list) else '')).strip().lower()
         if kind not in ('plan', 'elicitation') and not (edit_context is not None and kind == 'message'):
@@ -2826,18 +2897,60 @@ def plan_request(
                         repairs.append(text)
         _diagnose('plan_normalized', plan, attempt=attempt)
         current_proposal = plan
-        try:
-            validate_plan_requirements(plan, seeds, allow_changes=edit_context is not None)
-        except PlanValidationError as exc:
-            if exc.code == 'selected_requirements_missing' and _correctable(
-                plan_repair_message(exc), exc.code, exc.rule,
-            ):
-                messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
-                continue
-            return _failure(
-                'invalid_plan_or_missing_requirement', exc, stage='selected_requirements',
-                message=SELECTED_REQUIREMENTS_FAILURE_MESSAGE, attempt=attempt,
-            )
+        asked_again = False
+        while True:
+            try:
+                validate_plan_requirements(
+                    plan, seeds, allow_changes=edit_context is not None,
+                    unused_sources_stand=coverage_told,
+                    coverage_names=source_file_names if by_name else None,
+                )
+            except PlanValidationError as exc:
+                if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:
+                    # Coverage is an observation, not a refusal. The planner is told once which
+                    # selected sources no step reads. Whether it then adds them or returns the
+                    # same plan, the plan is accepted and says which sources it does not read.
+                    coverage_told = True
+                    observation = (
+                        'An observation about that plan. It is not a refusal. '
+                        + json.dumps({'observation': {
+                            'code': SOURCE_COVERAGE_OBSERVATION,
+                            'unused_selected_document_ids': exc.feedback['unused_selected_document_ids'],
+                            'plan_accepted_if_returned_unchanged': True,
+                        }}, sort_keys=True)
+                        + ' Return the same plan if the request does not need these sources, or a '
+                        'complete plan that reads them if it does. Return one JSON object.'
+                    )
+                    if exchange.told(observation, kind='observation', code=SOURCE_COVERAGE_OBSERVATION):
+                        log_event(
+                            '[ORCHESTRATION_PLANNER] Told the planner which selected sources its plan does not read.',
+                            extra={
+                                **correlation, 'stage': 'selected_requirements', 'attempt': attempt,
+                                'revision': revision, 'validation_rule': exc.rule,
+                                'unused_source_count': len(exc.feedback['unused_selected_document_ids']),
+                            },
+                        )
+                        messages = [
+                            *messages, {'role': 'assistant', 'content': reply},
+                            {'role': 'user', 'content': observation},
+                        ]
+                        asked_again = True
+                        break
+                    # No call is left to ask with: the plan stands, and is checked as one that does.
+                    continue
+                if exc.code == 'selected_requirements_missing' and _correctable(
+                    plan_repair_message(exc), exc.code, exc.rule,
+                ):
+                    messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
+                    asked_again = True
+                    break
+                return _failure(
+                    'invalid_plan_or_missing_requirement', exc, stage='selected_requirements',
+                    message=SELECTED_REQUIREMENTS_FAILURE_MESSAGE, attempt=attempt,
+                )
+            break
+        if asked_again:
+            continue
         _diagnose('plan_validated', plan, attempt=attempt)
         break
     if (

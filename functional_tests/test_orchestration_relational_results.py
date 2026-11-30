@@ -1,7 +1,7 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 0.261.498
+Version: 0.261.500
 Implemented in: 0.261.437; 0.261.446
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
@@ -236,11 +236,15 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # 0.261.498: the author is asked again while its finding is new, up to the ceiling.
         "four_corrections", "correction_ceiling", "prior_attempt_repeated",
         "reply_cut_budget_grows", "reply_cut_budget_fixed",
+        # 0.261.500: the author reads and writes a label in place of each document ID.
+        "source_labels",
     ],
 )
 def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(monkeypatch, mutation):
     with bridge_runtime(monkeypatch) as runtime:
         documents, data = prepare(runtime)
+        if mutation == "source_labels":
+            runtime.native.settings["enable_chat_orchestration_sources_by_name"] = True
         module = importlib.import_module("functions_orchestration_native_results")
         checkpoints = importlib.import_module("functions_orchestration_checkpoints")
         contracts = importlib.import_module("functions_orchestration_result_contracts")
@@ -426,6 +430,12 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             if mutation == "authored_version":
                 # The author names the other format; the operations decide, with no correction.
                 return json.dumps({**spec, "version": "tabular-relate-v2"})
+            if mutation == "source_labels":
+                # The author names each dataset's document by the label it was shown.
+                labelled = deepcopy(spec)
+                labelled["datasets"][0]["document_id"] = "doc:1"
+                labelled["datasets"][1]["document_id"] = "doc:2"
+                return json.dumps(labelled)
             return json.dumps(spec)
 
         invoke.enforces_complete_generation = True
@@ -549,6 +559,19 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 "header_row"
             ] = 2
         result = execute(runtime)
+        if mutation == "source_labels":
+            # The preparation the author read names documents by label and never by ID, and
+            # the program it wrote with labels is the one that ran.
+            assert result["status"] == "completed", result
+            sent = json.dumps(prompts[0])
+            assert '"doc:1"' in sent and '"doc:2"' in sent
+            assert "source-1" not in sent and "source-2" not in sent and len(calls) == 1
+            saved = checkpoint_store.load_lowering_state(
+                runtime.step["step_id"], binding=binding,
+                input_fingerprint=fingerprint(runtime.step, runtime.context),
+            )
+            assert [item["document_id"] for item in saved["program"]["datasets"]] == ["source-1", "source-2"]
+            return
         if mutation == "reply_cut_budget_grows":
             # A reply cut at its budget is the server's to correct: each next call is given
             # twice the budget, and the third reply fits.

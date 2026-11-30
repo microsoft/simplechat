@@ -513,6 +513,9 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         'enable_chat_orchestration_reactive_loop': form_data.get('enable_chat_orchestration_reactive_loop') == 'on',
         'chat_orchestration_max_recovery_rounds': _clamped('chat_orchestration_max_recovery_rounds', 2, 0, 5),
         'enable_chat_orchestration_turn_ledger': form_data.get('enable_chat_orchestration_turn_ledger') == 'on',
+        'enable_chat_orchestration_sources_by_name': (
+            form_data.get('enable_chat_orchestration_sources_by_name') == 'on'
+        ),
         'chat_orchestration_completeness_max_corrections': _clamped(
             'chat_orchestration_completeness_max_corrections', 2, 0, 5,
         ),

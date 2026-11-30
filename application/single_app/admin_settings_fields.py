@@ -4641,6 +4641,20 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
         },
         {
+            "key": "enable_chat_orchestration_sources_by_name",
+            "type": "switch",
+            "label": "Refer To Sources By Short Names",
+            "help": (
+                "The planning model is shown a short name for each document in place of its ID, and "
+                "the server puts the IDs back. A step that names no documents gets the selected "
+                "sources it can read. A plan that leaves a selected source unread is no longer "
+                "refused: the planner is told once, and the plan and the answer then say which "
+                "sources were not used."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_chat_orchestration", "equals": True},
+        },
+        {
             "key": "enable_chat_orchestration_turn_ledger",
             "type": "switch",
             "label": "Keep A Record Of Each Turn",

@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 0.261.499
+Version: 0.261.500
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -154,6 +154,12 @@ def _definitions(filename, seed=None, names=None):
         )
         seed = {
             **contracts, **storage, **web_iq, **analysis,
+            # The plan's check states which selected sources a plan does not read. Pure
+            # functions of the standard library, so the real ones are loaded.
+            **{
+                name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
+                if name in ("source_coverage", "source_coverage_review")
+            },
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
             "Draft202012Validator": _OfflineDraftValidator,
@@ -197,6 +203,11 @@ def _definitions(filename, seed=None, names=None):
             # The rule that decides whether the planner is asked again. It depends on nothing
             # but the standard library, so the real functions are loaded, not doubled.
             **_definitions("functions_orchestration_correction.py"),
+            # Sources by name: the label mapping at the planner's boundary, loaded real.
+            **{
+                name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
+                if name in ("SOURCE_COVERAGE_OBSERVATION", "SourceNames", "sources_by_name_enabled")
+            },
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.
             "Exchange": _definitions(
