@@ -2,8 +2,8 @@
 # test_orchestration_harness_defaults.py
 """
 Functional test for the orchestration harness defaults and the 30 November 2026 run findings.
-Version: 0.261.504
-Implemented in: 0.261.504
+Version: 0.261.506
+Implemented in: 0.261.506
 
 This test ensures that the harness behaviors are on by default and are turned on once for a
 settings document saved before, that a plan refused for its answer outputs is returned to the

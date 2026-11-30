@@ -1,6 +1,6 @@
 # Orchestration One Turn Across Attempts
 
-Version: 0.261.504
+Version: 0.261.506
 Implemented in: 0.261.503
 
 ## Overview
@@ -87,7 +87,7 @@ prepared is not followed.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `enable_chat_orchestration_one_turn` | On (from 0.261.504) | A failed attempt the server goes on from says so and is marked as replaced. Has no effect unless the reactive loop is on |
+| `enable_chat_orchestration_one_turn` | On (from 0.261.506) | A failed attempt the server goes on from says so and is marked as replaced. Has no effect unless the reactive loop is on |
 
 Admin Settings, Chat Orchestration, "Show attempts as one turn".
 

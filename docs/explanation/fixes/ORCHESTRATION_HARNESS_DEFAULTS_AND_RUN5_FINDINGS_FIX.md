@@ -1,7 +1,7 @@
 # Orchestration Harness Defaults and Run 5 Findings
 
-Version: 0.261.504
-Fixed in: 0.261.504
+Version: 0.261.506
+Fixed in: 0.261.506
 
 ## Issue
 

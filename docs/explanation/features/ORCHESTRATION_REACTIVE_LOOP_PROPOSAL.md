@@ -17,12 +17,12 @@ Implemented so far:
 - Phase 2 (0.261.453): intent patterns and scenario wording removed, prompt sections sent by capability, three plan fields derived, corrections named. Strict structured output moved to Phase 3. See `../fixes/ORCHESTRATION_PLANNER_HEURISTICS_AND_DERIVATION_FIX.md`.
 
 - Fix (0.261.456): a multi-file calculation planned without its preparation step is rejected in planning; the prompt now matches the capability. See `../fixes/ORCHESTRATION_PREPARED_CALCULATION_BINDING_FIX.md`.
-- Phase 3, first part (0.261.457, on by default from 0.261.504): progress ledger and one typed step recovery inside a run. Model-chosen recoveries, strict structured output and server-derived bindings are not built. See `ORCHESTRATION_PROGRESS_LEDGER.md`.
+- Phase 3, first part (0.261.457, on by default from 0.261.506): progress ledger and one typed step recovery inside a run. Model-chosen recoveries, strict structured output and server-derived bindings are not built. See `ORCHESTRATION_PROGRESS_LEDGER.md`.
 - Phase 3, second part (0.261.458, same setting): a failed run is followed by its next attempt without sign-off when that attempt stays inside the approved plan. The successors are the two the server already defined; a plan the model rewrites after a failure is not built.
 - Fix (0.261.500, not yet run): dates in calculations, correction loops that follow the author's progress (calculation program and planner), and a larger budget after a reply cut at its limit. See `../fixes/CALCULATION_DATES_AND_RUN_495_FINDINGS_FIX.md`.
-- Section 7, build 1 (0.261.501, on by default from 0.261.504, not yet run): the turn ledger, one record of what was done to answer each message. It records and changes no behaviour. See `ORCHESTRATION_TURN_LEDGER.md`.
-- Section 7, build 2 (0.261.502, on by default from 0.261.504, not yet run): sources by name. The planning model reads and writes a short label in place of each document ID, a step that names no documents is connected to the selected sources, and a selected source the plan does not read is told to the planner once and then stated on the plan and after the answer, not refused. See `ORCHESTRATION_SOURCES_BY_NAME.md`.
-- Section 7, build 3, first part (0.261.503, on by default from 0.261.504, not yet run): one turn across its attempts. A failed attempt the server goes on from says so, its saved message is marked as replaced when the next attempt starts, and the page keeps the turn in progress and ends it with one message. See `ORCHESTRATION_ONE_TURN.md`.
+- Section 7, build 1 (0.261.501, on by default from 0.261.506, not yet run): the turn ledger, one record of what was done to answer each message. It records and changes no behaviour. See `ORCHESTRATION_TURN_LEDGER.md`.
+- Section 7, build 2 (0.261.502, on by default from 0.261.506, not yet run): sources by name. The planning model reads and writes a short label in place of each document ID, a step that names no documents is connected to the selected sources, and a selected source the plan does not read is told to the planner once and then stated on the plan and after the answer, not refused. See `ORCHESTRATION_SOURCES_BY_NAME.md`.
+- Section 7, build 3, first part (0.261.503, on by default from 0.261.506, not yet run): one turn across its attempts. A failed attempt the server goes on from says so, its saved message is marked as replaced when the next attempt starts, and the page keeps the turn in progress and ends it with one message. See `ORCHESTRATION_ONE_TURN.md`.
 - Next (section 7, not built): the planner revising a plan after a failure, and a call budget for a whole turn chosen from the ledger's first run.
 
 Second test run, 17-18 November 2026 (deployed as 0.261.450, 90 requests): no planning
@@ -510,7 +510,7 @@ loop stops and follow.
 
 Decided by default, to overrule if wrong: the ledger holds no content and the export does.
 
-Built in 0.261.501, behind `enable_chat_orchestration_turn_ledger` (on by default from 0.261.504). It is
+Built in 0.261.501, behind `enable_chat_orchestration_turn_ledger` (on by default from 0.261.506). It is
 described in [ORCHESTRATION_TURN_LEDGER.md](ORCHESTRATION_TURN_LEDGER.md).
 
 | Item | State |
@@ -556,7 +556,7 @@ remains for a step that needs documents when none is selected.
 
 Behind a new setting until a run confirms it.
 
-Built in 0.261.502, behind `enable_chat_orchestration_sources_by_name` (on by default from 0.261.504). It is
+Built in 0.261.502, behind `enable_chat_orchestration_sources_by_name` (on by default from 0.261.506). It is
 described in [ORCHESTRATION_SOURCES_BY_NAME.md](ORCHESTRATION_SOURCES_BY_NAME.md). What was
 settled while building it:
 

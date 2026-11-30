@@ -735,12 +735,12 @@ def normalize_mixed_source_settings_upgrade(settings):
 
 
 def normalize_orchestration_harness_settings_upgrade(settings):
-    """Turn the orchestration harness behaviors on once for a settings document saved before 0.261.504.
+    """Turn the orchestration harness behaviors on once for a settings document saved before 0.261.506.
 
     Recovering from step failures, showing attempts as one turn, the turn ledger and sources
     by short names were each added off by default, and loading settings saves the defaults.
     So a deployment that ran an earlier version holds a stored off for each that nobody chose.
-    From 0.261.504 they default on, and a stored off from before is turned on here.
+    From 0.261.506 they default on, and a stored off from before is turned on here.
 
     The version is stored, so an administrator who turns one off afterwards keeps that
     choice. Returns True when the settings were changed.
@@ -1716,7 +1716,7 @@ def get_settings(use_cosmos=False, include_source=False):
         # the settings document should not have to guess which is which.
         'enable_chat_orchestration': False,
         'enable_chat_orchestration_completeness_check': True,
-        # The next four are part of orchestration and on by default from 0.261.504. Each
+        # The next four are part of orchestration and on by default from 0.261.506. Each
         # switch remains so one can be turned off while its effect is measured.
         # A failed step is retried through a typed recovery instead of failing the run.
         # Bounded by chat_orchestration_max_recovery_rounds.
