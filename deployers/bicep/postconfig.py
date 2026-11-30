@@ -130,6 +130,15 @@ def extract_resource_name_from_endpoint(endpoint):
     return hostname.split(".")[0]
 
 
+def normalize_speech_service_endpoint(endpoint):
+    """Return the Speech resource base endpoint instead of an STS token URL."""
+    normalized = (endpoint or "").strip().rstrip("/")
+    token_path = "/sts/v1.0/issuetoken"
+    if normalized.lower().endswith(token_path):
+        normalized = normalized[:-len(token_path)]
+    return normalized.rstrip("/")
+
+
 def is_standard_azure_openai_endpoint(endpoint):
     """Return True when the endpoint points to a standard Azure OpenAI resource."""
     hostname = get_endpoint_hostname(endpoint)
@@ -422,7 +431,9 @@ var_videoIndexerName = os.getenv("var_videoIndexerName")
 # Older deployments did not report a separate Video Indexer region; it matched the deployment region.
 var_videoIndexerLocation = os.getenv("var_videoIndexerLocation") or os.getenv("var_deploymentLocation")
 var_videoIndexerAccountId = os.getenv("var_videoIndexerAccountId")
-var_speechServiceEndpoint = os.getenv("var_speechServiceEndpoint")
+var_speechServiceEndpoint = normalize_speech_service_endpoint(
+    os.getenv("var_speechServiceEndpoint")
+)
 var_speechServiceLocation = os.getenv("var_deploymentLocation")
 
 core_service_keys = get_core_service_keys(
@@ -567,10 +578,28 @@ if var_videoIndexerName and var_videoIndexerName.strip():
 # Speech Service Configuration
 if var_speechServiceEndpoint and var_speechServiceEndpoint.strip():
     item["enable_audio_file_support"] = True
-item["speech_service_endpoint"] = var_speechServiceEndpoint
-item["speech_service_location"] = var_speechServiceLocation
-if var_authenticationType == "key" and "speech_service_key" in core_service_keys:
-    item["speech_service_key"] = core_service_keys["speech_service_key"]
+    item["enable_speech_to_text_input"] = True
+    item["enable_text_to_speech"] = True
+    item["speech_service_endpoint"] = var_speechServiceEndpoint
+    item["speech_service_location"] = var_speechServiceLocation
+    item["speech_service_authentication_type"] = var_authenticationType
+    item["speech_service_subscription_id"] = var_subscriptionId
+    item["speech_service_resource_group"] = var_rgName
+
+    speech_resource_name = extract_resource_name_from_endpoint(
+        var_speechServiceEndpoint
+    )
+    item["speech_service_resource_name"] = speech_resource_name
+    item["speech_service_resource_id"] = (
+        f"/subscriptions/{var_subscriptionId}/resourceGroups/{var_rgName}"
+        f"/providers/Microsoft.CognitiveServices/accounts/{speech_resource_name}"
+    )
+
+    if var_authenticationType == "key":
+        if "speech_service_key" in core_service_keys:
+            item["speech_service_key"] = core_service_keys["speech_service_key"]
+    else:
+        item["speech_service_key"] = ""
 
 def stage_optional_secret(name, existing_reference, field):
     with SecretClient(vault_url=os.environ["var_keyVaultUri"], credential=credential) as optional_secrets:

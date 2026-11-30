@@ -1,9 +1,9 @@
 # MCP Retired Stdio Conversion Pinning Fix
 
-Fixed in version: **0.261.504**
+Fixed in version: **0.261.505**
 
 Related version update: `application/single_app/config.py` advances `VERSION`
-from `0.261.503` to `0.261.504`.
+from `0.261.504` to `0.261.505`.
 
 ## Issue and root cause
 

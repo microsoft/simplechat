@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_discovery.py
 """
 Functional tests for embedding discovery and chat-test capability isolation.
-Version: 0.261.504
+Version: 0.261.505
 Implemented in: 0.261.106
 Resolver fakes carry the optional named-group ``group_id`` (M5C §2.1): 0.261.140
 

@@ -1,7 +1,7 @@
 # test_agent_delegation_action.py
 """Executable regression tests for the Call agent action contract.
 
-Version: 0.261.504
+Version: 0.261.505
 Implemented in: 0.261.093
 
 Exercise real manifest normalization, save validation, and full-agent attachment

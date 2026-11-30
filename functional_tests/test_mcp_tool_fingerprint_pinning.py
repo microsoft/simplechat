@@ -2,10 +2,10 @@
 #!/usr/bin/env python3
 """
 Functional test for MCP tool fingerprint pinning.
-Version: 0.261.504
+Version: 0.261.505
 Implemented in: 0.261.276
 Numeric canonicalization fixed in: 0.261.459
-Retired stdio conversion fixed in: 0.261.504
+Retired stdio conversion fixed in: 0.261.505
 
 This test ensures MCP tool and prompt fingerprints are stable, drift is detected,
 and pinned runtime filtering only exposes approved unchanged tools.

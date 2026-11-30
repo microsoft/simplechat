@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression tests for safe retired MCP management and action migration.
-Version: 0.261.504
+Version: 0.261.505
 Implemented in: 0.261.029
 Global creation and lookup-failure regression coverage added in: 0.261.030
 
