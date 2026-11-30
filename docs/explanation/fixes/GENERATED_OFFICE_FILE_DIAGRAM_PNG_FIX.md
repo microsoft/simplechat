@@ -1,6 +1,6 @@
 # Diagrams in Generated Word and PowerPoint Files Showed as Raw Code
 
-Fixed in version: **0.261.497**
+Fixed in version: **0.261.498**
 
 ## Issue
 
@@ -73,7 +73,7 @@ and a text box in the same place on the slide. The file is still produced.
 | `application/single_app/functions_generated_office_adapters.py` | `draw_diagram_pictures()`, `deck_diagram_sources()`, diagram shapes in `prepare_generated_slide_deck()`, drawing before Word, PDF, and PowerPoint rendering |
 | `application/single_app/functions_generated_export_registry.py` | `diagram` shape in the prepared slide deck schema |
 | `functional_tests/test_office_diagram_png_rendering.py` | New functional test |
-| `application/single_app/config.py` | Version 0.261.497 |
+| `application/single_app/config.py` | Version 0.261.498 |
 
 ## Validation
 

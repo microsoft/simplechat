@@ -2,8 +2,8 @@
 # test_office_diagram_png_rendering.py
 """
 Functional test for Mermaid diagrams embedded as pictures in generated Office files.
-Version: 0.261.497
-Implemented in: 0.261.497
+Version: 0.261.498
+Implemented in: 0.261.498
 
 This test ensures that a Word, PDF, or PowerPoint file the assistant generates shows
 each Mermaid diagram as a PNG picture instead of its raw code. Word and PDF replace each
