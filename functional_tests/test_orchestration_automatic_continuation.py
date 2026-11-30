@@ -2,7 +2,7 @@
 # test_orchestration_automatic_continuation.py
 """
 Functional test for automatic continuation of a failed orchestration attempt.
-Version: 0.261.499
+Version: 0.261.501
 Implemented in: 0.261.458
 
 This test ensures that a failed attempt is followed by the next one without the user's
@@ -227,7 +227,7 @@ def test_the_client_only_continues_attempts_it_was_following():
     helper = controller[controller.index('async function continueFailedRunAutomatically('):]
     helper = helper[:helper.index('\n}\n')]
     assert 'automaticContinuations.has(key)' in helper and 'automaticContinuations.add(key)' in helper
-    assert 'if (!nextRunId) return;' in helper
+    assert 'if (!nextRunId) return false;' in helper
     # Two call sites: the live stream's terminal frame, and a stream this tab lost and re-read.
     assert controller.count('void continueFailedRunAutomatically(conversationId, runId);') == 2
     assert "const continueUnasked = status === 'failed' && Boolean(tracked) && !tracked?.resumed;" in controller

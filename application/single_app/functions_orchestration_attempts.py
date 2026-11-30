@@ -8,10 +8,14 @@ not be completed" text is history, not an answer. Readers that send stored messa
 model, or export them for the user, drop it with these helpers. The V2 thread hides it the
 same way (``lib/orchestration.ts`` ``supersededOrchestrationRunIds``).
 
+When the server itself starts the next attempt it marks the failed attempt's message as
+replaced at once (``superseded_by_run_id``), so a reader does not have to wait for the next
+attempt's message to know (0.261.501).
+
 Only the standard library is imported, so any reader can use this module without pulling
 orchestration storage into its import graph.
 
-Version: 0.261.304
+Version: 0.261.501
 Implemented in: 0.261.304
 """
 
@@ -32,13 +36,28 @@ def _attempt_lineage(message):
     )
 
 
+def _replaced_by(message):
+    """The run the server recorded on this message as the attempt that replaced it, or None."""
+    metadata = message.get('metadata') if isinstance(message, Mapping) else None
+    orchestration = metadata.get('orchestration') if isinstance(metadata, Mapping) else None
+    successor = orchestration.get('superseded_by_run_id') if isinstance(orchestration, Mapping) else None
+    return successor if isinstance(successor, str) and successor else None
+
+
 def superseded_orchestration_run_ids(messages):
-    """The run ids of attempts that a later attempt among ``messages`` retried."""
+    """The run ids of attempts that a later attempt replaced.
+
+    An attempt is replaced when a later attempt among ``messages`` retried it, or when its
+    own message records the attempt the server started after it.
+    """
     superseded = set()
     for message in messages or ():
         run_id, retry_of = _attempt_lineage(message)
         if retry_of and retry_of != run_id:
             superseded.add(retry_of)
+        successor = _replaced_by(message)
+        if run_id and successor and successor != run_id:
+            superseded.add(run_id)
     return superseded
 
 

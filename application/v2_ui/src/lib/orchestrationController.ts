@@ -46,6 +46,7 @@ import {
     type ElicitationResponse,
     type OrchestrationPlan,
     type OrchestrationPlanRequest,
+    type OrchestrationTurnContinuation,
     type OrchestrationSeeds,
     type OrchestrationRunRequest,
     type OrchestrationRequestError,
@@ -1377,13 +1378,22 @@ async function executeSavedPlan(
                 useOrchestrationStore.getState().mergeReasoningAdjustments(
                     conversationId, turnId, event.reasoning_adjustments ?? event.metadata?.reasoning_adjustments,
                 );
-                useChatStore.getState().settleOrchestrationTurn(conversationId, {
+                const settleTurn = () => useChatStore.getState().settleOrchestrationTurn(conversationId, {
                     turnId,
                     status,
                     event: terminal,
                     accumulated,
                     pendingUserMessageId: context?.pendingUserMessageId ?? null,
                 });
+                const continuation = status === 'failed'
+                    ? normalizeOrchestrationAttempt(terminal).turn_continues : undefined;
+                if (continuation) {
+                    // The server goes on with another attempt, so the turn is still in progress.
+                    useOrchestrationStore.getState().endRun(runId, status);
+                    holdFailedAttempt(conversationId, runId, turnId, continuation, settleTurn);
+                    return;
+                }
+                settleTurn();
                 useOrchestrationStore.getState().endRun(runId, status);
                 if (status === 'completed') {
                     announceRunReply(conversationId, runId, terminal);
@@ -1533,6 +1543,8 @@ const recoverySubmissions = new Map<string, {
 const recoveryLocks = new Set<string>();
 /** Attempts this tab already asked the server to continue; each is asked at most once. */
 const automaticContinuations = new Set<string>();
+/** Failed attempts whose failure is held back while the next attempt of their turn is found. */
+const heldAttempts = new Set<string>();
 
 /**
  * Follow a failed attempt with the next one when the server says it may start unasked.
@@ -1542,10 +1554,12 @@ const automaticContinuations = new Set<string>();
  * approved plan, repeat no external action, be within the recovery limit and not repeat the
  * failure of the attempt before it. When it declines, or anything here fails, the failed
  * attempt and its own recovery controls are left exactly as they were.
+ *
+ * Resolves to whether a next attempt was found and is now followed.
  */
-async function continueFailedRunAutomatically(conversationId: string, runId: string): Promise<void> {
+async function continueFailedRunAutomatically(conversationId: string, runId: string): Promise<boolean> {
     const key = scopeKey(conversationId, runId);
-    if (automaticContinuations.has(key)) return;
+    if (automaticContinuations.has(key)) return false;
     automaticContinuations.add(key);
     const shownError = useOrchestrationStore.getState().runRecovery[runId]?.error ?? null;
     const pause = () => new Promise((resolve) => setTimeout(resolve, 1500));
@@ -1562,18 +1576,20 @@ async function continueFailedRunAutomatically(conversationId: string, runId: str
         };
         for (let check = 0; check < 14 && record && !nextAttempt() && (isOrchestrationRunPending(record)
             || normalizeOrchestrationRecovery(record.recovery)?.reason_code === 'execution_live'
-            || normalizeOrchestrationRecovery(record.recovery)?.auto_continue); check += 1) {
+            || normalizeOrchestrationRecovery(record.recovery)?.auto_continue
+            || normalizeOrchestrationAttempt(record).turn_continues); check += 1) {
             await pause();
             record = await fetchOrchestrationRun(runId, { conversationId });
         }
         const nextRunId = nextAttempt();
-        if (!nextRunId) return;
+        if (!nextRunId) return false;
         const next = await fetchOrchestrationRun(nextRunId, { conversationId });
         const plan = next ? persistedRunPlan(next) : null;
         const normalized = plan ? normalizePlan(plan) : null;
         if (!next || !plan || !normalized || !next.turn_id || next.run_id !== nextRunId
-            || next.conversation_id !== conversationId || next.retry_of_run_id !== runId) return;
-        if (useOrchestrationStore.getState().inFlight[nextRunId]) return;
+            || next.conversation_id !== conversationId || next.retry_of_run_id !== runId) return false;
+        // Already followed here: the turn goes on through that attempt.
+        if (useOrchestrationStore.getState().inFlight[nextRunId]) return true;
         if (useChatStore.getState().activeConversationId === conversationId) {
             const steps = await fetchRunSteps(nextRunId, { conversationId }).catch(() => []);
             const current = useOrchestrationStore.getState();
@@ -1585,9 +1601,41 @@ async function continueFailedRunAutomatically(conversationId: string, runId: str
             planId: normalized.plan_id, startedAt: Date.now(),
         });
         void reconcileOrchestrationRun(conversationId, nextRunId);
+        return true;
     } catch {
         useOrchestrationStore.getState().updateRunRecovery(runId, { error: shownError });
+        return false;
     }
+}
+
+/**
+ * A failed attempt the server goes on from is not the end of its turn.
+ *
+ * The server says so on the attempt (`turn_continues`). The turn then stays in progress: the
+ * attempt's failure is not shown, and the next attempt is found and followed, so the person
+ * sees one turn that ends with one message. If no next attempt appears, `settleFailed` shows
+ * the failure after all.
+ */
+function holdFailedAttempt(
+    conversationId: string, runId: string, turnId: string | null | undefined,
+    continuation: OrchestrationTurnContinuation, settleFailed: () => void,
+): void {
+    const key = scopeKey(conversationId, runId);
+    if (heldAttempts.has(key)) return;
+    heldAttempts.add(key);
+    if (turnId) {
+        const { round, round_limit: limit } = continuation;
+        useChatStore.getState().pushOrchestrationThought(conversationId, {
+            type: 'thought', turn_id: turnId,
+            content: round && limit
+                ? `That attempt did not finish. Trying another way (attempt ${round + 1} of ${limit + 1}).`
+                : 'That attempt did not finish. Trying another way.',
+        } as RunStreamEvent);
+    }
+    void continueFailedRunAutomatically(conversationId, runId).then((followed) => {
+        heldAttempts.delete(key);
+        if (!followed) settleFailed();
+    });
 }
 
 /**
@@ -1712,28 +1760,44 @@ export async function reconcileOrchestrationRun(conversationId: string, runId: s
                 announceRunReply(conversationId, runId, event);
             }
             const continueUnasked = status === 'failed' && Boolean(tracked) && !tracked?.resumed;
-            const chat = useChatStore.getState();
-            const otherRun = Object.values(current.inFlight)
-                .some((run) => run.conversationId === conversationId && run.runId !== runId);
-            const activeTurn = current.activeTurns[conversationId];
-            if (chat.activeConversationId === conversationId && !otherRun
-                && (!chat.streaming || (chat.orchestrationSurface && (!activeTurn || activeTurn === record.turn_id)))) {
-                const partial = chat.messages.find((message) => message.id === `orchestration-status-${runId}`)?.content ?? '';
-                chat.settleOrchestrationTurn(conversationId, {
-                    turnId: record.turn_id ?? tracked?.turnId,
-                    status, event, accumulated: record.assistant_message_id ? '' : partial,
-                });
-                refreshOutgoingActions(conversationId);
-                // Saved messages own final content, citations and artifact metadata.
-                if (record.assistant_message_id) await useChatStore.getState().reloadMessages();
-                else current.updateRunRecovery(runId, {
-                    error: record.finalization_status === 'interrupted'
-                        ? 'Execution was interrupted before a final conversation message could be confirmed. Review the saved status and recovery options.'
-                        : record.message_saved === false || record.finalization_status === 'failed'
-                        ? 'The run ended, but its conversation message was not saved. This visible status is kept in this tab.'
-                        : 'This run ended without a linked conversation message. Review its saved status and recovery options.',
-                });
+            const settleTurn = async () => {
+                const latest = useOrchestrationStore.getState();
+                const chat = useChatStore.getState();
+                const otherRun = Object.values(latest.inFlight)
+                    .some((run) => run.conversationId === conversationId && run.runId !== runId);
+                const activeTurn = latest.activeTurns[conversationId];
+                if (chat.activeConversationId === conversationId && !otherRun
+                    && (!chat.streaming || (chat.orchestrationSurface && (!activeTurn || activeTurn === record.turn_id)))) {
+                    const partial = chat.messages.find((message) => message.id === `orchestration-status-${runId}`)?.content ?? '';
+                    chat.settleOrchestrationTurn(conversationId, {
+                        turnId: record.turn_id ?? tracked?.turnId,
+                        status, event, accumulated: record.assistant_message_id ? '' : partial,
+                    });
+                    refreshOutgoingActions(conversationId);
+                    // Saved messages own final content, citations and artifact metadata.
+                    if (record.assistant_message_id) await useChatStore.getState().reloadMessages();
+                    else latest.updateRunRecovery(runId, {
+                        error: record.finalization_status === 'interrupted'
+                            ? 'Execution was interrupted before a final conversation message could be confirmed. Review the saved status and recovery options.'
+                            : record.message_saved === false || record.finalization_status === 'failed'
+                            ? 'The run ended, but its conversation message was not saved. This visible status is kept in this tab.'
+                            : 'This run ended without a linked conversation message. Review its saved status and recovery options.',
+                    });
+                }
+            };
+            // Another reader of this run already holds its failure: the turn is still in progress.
+            if (heldAttempts.has(scopeKey(conversationId, runId))) return;
+            const continuation = continueUnasked ? normalizeOrchestrationAttempt(record).turn_continues : undefined;
+            if (continuation) {
+                // The server goes on with another attempt, so the turn is still in progress and
+                // this attempt's failure is shown only if no next attempt appears.
+                holdFailedAttempt(
+                    conversationId, runId, record.turn_id ?? tracked?.turnId, continuation,
+                    () => { void settleTurn(); },
+                );
+                return;
             }
+            await settleTurn();
             if (continueUnasked) void continueFailedRunAutomatically(conversationId, runId);
             return;
         }

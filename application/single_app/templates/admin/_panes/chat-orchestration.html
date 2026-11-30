@@ -40,6 +40,11 @@
                         <div class="form-text" id="orchestration-recovery-rounds-help">Default: 2. Recoveries one run may apply before a failed step fails the run, and attempts that may follow a failed run without asking. Zero applies none.</div>
                     </div>
                     <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_one_turn" name="enable_chat_orchestration_one_turn" aria-describedby="orchestration-one-turn-help" {% if settings.get('enable_chat_orchestration_one_turn', false) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_one_turn">Show attempts as one turn</label>
+                    </div>
+                    <p class="form-text" id="orchestration-one-turn-help">When an attempt fails and the server goes on with another, the conversation keeps showing the turn as in progress and ends with one message. The failed attempt's message is not shown. Has no effect unless Recover from step failures is on.</p>
+                    <div class="form-check form-switch mb-2">
                         <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_sources_by_name" name="enable_chat_orchestration_sources_by_name" aria-describedby="orchestration-sources-by-name-help" {% if settings.get('enable_chat_orchestration_sources_by_name', false) %}checked{% endif %} />
                         <label class="form-check-label" for="enable_chat_orchestration_sources_by_name">Refer to sources by short names</label>
                     </div>

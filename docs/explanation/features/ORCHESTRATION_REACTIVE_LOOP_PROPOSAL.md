@@ -22,7 +22,8 @@ Implemented so far:
 - Fix (0.261.498, not yet run): dates in calculations, correction loops that follow the author's progress (calculation program and planner), and a larger budget after a reply cut at its limit. See `../fixes/CALCULATION_DATES_AND_RUN_495_FINDINGS_FIX.md`.
 - Section 7, build 1 (0.261.499, off by default, not yet run): the turn ledger, one record of what was done to answer each message. It records and changes no behaviour. See `ORCHESTRATION_TURN_LEDGER.md`.
 - Section 7, build 2 (0.261.500, off by default, not yet run): sources by name. The planning model reads and writes a short label in place of each document ID, a step that names no documents is connected to the selected sources, and a selected source the plan does not read is told to the planner once and then stated on the plan and after the answer, not refused. See `ORCHESTRATION_SOURCES_BY_NAME.md`.
-- Next (section 7, not built): one run per turn.
+- Section 7, build 3, first part (0.261.501, off by default, not yet run): one turn across its attempts. A failed attempt the server goes on from says so, its saved message is marked as replaced when the next attempt starts, and the page keeps the turn in progress and ends it with one message. See `ORCHESTRATION_ONE_TURN.md`.
+- Next (section 7, not built): the planner revising a plan after a failure, and a call budget for a whole turn chosen from the ledger's first run.
 
 Second test run, 17-18 November 2026 (deployed as 0.261.450, 90 requests): no planning
 crashes; 2 requests could not be planned (25 of 181 in the baseline); 1 second-round
@@ -605,6 +606,23 @@ Second part, the plan as a ledger (principles 1 and 3):
 Bounded by the ledger of 7.3. The first part runs under the existing setting
 (`enable_chat_orchestration_reactive_loop`). The second part has its own.
 
+The first part is built in 0.261.501, behind `enable_chat_orchestration_one_turn` (off by
+default; it has no effect unless the reactive loop is on). It is described in
+[ORCHESTRATION_ONE_TURN.md](ORCHESTRATION_ONE_TURN.md). What was settled while building it:
+
+| Item | As built |
+| --- | --- |
+| 1 | Built. The failed attempt's message is marked when the next attempt is admitted, not when it is prepared: an attempt that was prepared and could not start must not hide the only message the turn has. `functions_orchestration_attempts.py` and the page honour the mark |
+| 2 | Changed. A turn whose plan is approved automatically has no stream to the page: the planning request's worker runs it and the page follows by reading saved runs. So the server does not carry the next attempt on the failed attempt's stream. It says on the failed attempt that the turn goes on (`turn_continues`), on the attempt's last frame and on its saved run, and the page follows the next attempt as it already did. The last frame is decided after the run is closed and before it is sent, so the page is not told a turn goes on when the server would not go on |
+| 3 | Built. A failed attempt that carries `turn_continues` is not shown as the turn's end. The turn stays in progress, a line says another way is being tried, and Stop acts on the next attempt once it is found. If none appears the failure is shown after all. A page loaded during or after a later attempt opens that attempt: the question's saved row follows each attempt to the next one that started |
+| 4 | Built: the turn ends with the last attempt's message |
+
+Own setting, not the loop's: the page's behaviour changes, and a second, shorter run can
+isolate it. Not built in the first part: a live stream of the next attempt's steps, and Stop
+in the moment between two attempts.
+
+The second part (items 5 to 7, the planner revising a plan after a failure) is not built.
+
 ### 7.6 Order and measure
 
 Build 1 (recording, then the single rule and budget), build 2, then build 3 (first part, then
@@ -615,6 +633,20 @@ shorter run isolate one.
 The measures: plans returned for correction, requests that could not be planned, attempts per
 turn, messages per turn, turns completed, correction calls per turn, and, from the export,
 what each failed turn was told.
+
+For the run that follows these builds, in Admin Settings, Chat Orchestration:
+
+| Setting | Build | What the run then shows |
+| --- | --- | --- |
+| Recover from step failures (`enable_chat_orchestration_reactive_loop`) | Already built | Next attempts are started |
+| Keep a record of each turn (`enable_chat_orchestration_turn_ledger`) | 1 | One `[ORCHESTRATION_LEDGER] Turn recorded.` record per turn with calls, findings and attempts. The owner's export of any failed turn |
+| Refer to sources by short names (`enable_chat_orchestration_sources_by_name`) | 2 | Plans returned for `selected_documents_missing` should fall to none, and `selected_sources_unused` observations appear in their place |
+| Show attempts as one turn (`enable_chat_orchestration_one_turn`) | 3, first part | A turn with a later attempt shows one message. The ledger has an `attempt_replaced` observation for each failed attempt that was followed |
+
+What the run is to decide: the call budget for a turn (from `call_count` and
+`step_request_count` per turn), whether the planner should revise a plan after a failure
+(from the failure codes of turns whose last attempt failed), and whether refused replies
+should be stored for the export.
 
 ### 7.7 Not in these builds
 

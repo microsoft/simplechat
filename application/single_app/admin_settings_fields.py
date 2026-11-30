@@ -4641,6 +4641,18 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
         },
         {
+            "key": "enable_chat_orchestration_one_turn",
+            "type": "switch",
+            "label": "Show Attempts As One Turn",
+            "help": (
+                "When an attempt fails and the server goes on with another, the conversation keeps "
+                "showing the turn as in progress and ends with one message. The failed attempt's "
+                "message is not shown. Has no effect unless Recover From Step Failures is on."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
+        },
+        {
             "key": "enable_chat_orchestration_sources_by_name",
             "type": "switch",
             "label": "Refer To Sources By Short Names",

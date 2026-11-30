@@ -9,6 +9,11 @@ This is the first and second part of Phase 3 of the
 [reactive loop proposal](ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md). It is not the whole of
 Phase 3: see "Not done".
 
+Since 0.261.499 each recovery here is also entered in the turn's ledger, which records every
+attempt of a turn in one place: see [ORCHESTRATION_TURN_LEDGER.md](ORCHESTRATION_TURN_LEDGER.md).
+Since 0.261.501 a failed attempt that is followed by another can be shown as one turn: see
+[ORCHESTRATION_ONE_TURN.md](ORCHESTRATION_ONE_TURN.md).
+
 Dependencies: the dependency plan executor (`functions_orchestration_executor.py`), the
 capability registry, Application Insights logging.
 

@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.501)**
+
+#### User Interface Enhancements
+
+*   **A Turn With More Than One Attempt Shows as One Turn**
+    *   When an attempt at a plan fails and the server goes on with another, the conversation used to show the failure message first, then a Stop button beside it while the next attempt ran, and then the next attempt's message in its place. In the test run on 0.261.495, 14 turns completed on a later attempt and each of them showed a failure first.
+    *   The turn now stays in progress until its last attempt ends, and ends with one message. A line says that another way is being tried. Stop acts on the attempt that is running.
+    *   The failed attempt's message is marked as replaced when the next attempt starts, so it is hidden at once for the conversation, for exports and for the history a model is given. Before, a conversation reloaded in between showed the failure beside a running turn.
+    *   If no next attempt appears, the failure is shown as before.
+    *   It is off by default. Turn it on in Admin Settings, Chat Orchestration, "Show attempts as one turn". It needs "Recover from step failures".
+    *   (Ref: `route_backend_orchestration.py`, `functions_orchestration_attempts.py`, `functions_orchestration_progress.py`, `orchestration.ts`, `orchestrationController.ts`, `test_orchestration_one_turn.py`, `test_v2_orchestration_one_turn.mjs`, [Orchestration One Turn Across Attempts](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_ONE_TURN.md))
+
 ### **(v0.261.500)**
 
 #### New Features

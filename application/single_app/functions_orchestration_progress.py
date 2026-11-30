@@ -35,6 +35,8 @@ from functions_orchestration_registry import (
 from functions_orchestration_turn_ledger import ledger_of
 
 REACTIVE_LOOP_SETTING = 'enable_chat_orchestration_reactive_loop'
+# A failed attempt the server goes on from is presented as part of one turn, not as its end.
+ONE_TURN_SETTING = 'enable_chat_orchestration_one_turn'
 ROUND_LIMIT_SETTING = 'chat_orchestration_max_recovery_rounds'
 DEFAULT_ROUND_LIMIT = 2
 MAX_ROUND_LIMIT = 5
@@ -109,6 +111,11 @@ RECOVERIES = {
 
 def reactive_loop_enabled(settings):
     return (settings or {}).get(REACTIVE_LOOP_SETTING) is True
+
+
+def one_turn_enabled(settings):
+    """Whether a turn's attempts are presented as one turn. It needs the loop that makes them."""
+    return reactive_loop_enabled(settings) and (settings or {}).get(ONE_TURN_SETTING) is True
 
 
 def round_limit(settings):
