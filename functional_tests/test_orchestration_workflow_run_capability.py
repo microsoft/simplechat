@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_capability.py
 """
 Functional test for the workflow_run orchestration capability and its plan checks.
-Version: 0.261.212
+Version: 0.261.499
 Implemented in: 0.261.212
 
 This test ensures that chat orchestration offers workflow_run only while starting saved workflows
@@ -165,6 +165,16 @@ def _assert_logs_carry_codes_only(logs, planning):
     text = json.dumps(logs, default=str, ensure_ascii=False)
     for secret in _secrets(planning):
         assert secret not in text, secret
+
+
+def _planner_calls():
+    """Planner calls when no correction succeeds: the first, then one per allowed correction."""
+    return importlib.import_module("functions_orchestration_planner").PLAN_REPAIR_ATTEMPTS + 1
+
+
+def _every_attempt(reply):
+    """The same reply for every planner call, so no correction can repair it."""
+    return [reply] * _planner_calls()
 
 
 def _plan_request(monkeypatch, planning, replies, record, *, settings=RUN_ONLY, edit_context=None,
@@ -702,8 +712,8 @@ def test_an_unrepaired_run_step_is_dropped_and_the_rest_of_the_plan_runs(monkeyp
     digest, watcher = _handle(planning, "Weekly digest"), _handle(planning, "Contract watcher")
     reply = _raw_plan([ANSWER, _run(digest), _run(watcher, step_id="run_watcher")])
     record = _record()
-    kind, plan = _plan_request(monkeypatch, planning, [reply, reply], record)
-    assert kind == "plan" and len(record.calls) == 2
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(reply), record)
+    assert kind == "plan" and len(record.calls) == _planner_calls()
     assert [step["step_id"] for step in plan["steps"]] == ["answer", "run_digest"]
     assert plan["final_response"]["step_id"] == "answer"
     assert plan["workflow_run_notes"] == [{"reason": "workflow_not_durable", "name": "Contract watcher"}]
@@ -719,7 +729,7 @@ def test_a_run_step_that_is_read_is_dropped_with_every_binding_to_it(monkeypatch
     answer = dict(deepcopy(ANSWER), depends_on=["run_digest"], inputs={"run": {"binding": input_binding("run_digest", "run")}})
     reply = _raw_plan([answer, _run(_handle(planning, "Weekly digest"))])
     record = _record()
-    kind, plan = _plan_request(monkeypatch, planning, [reply, reply], record)
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(reply), record)
     kept = plan["steps"][0]
     assert kind == "plan" and [step["step_id"] for step in plan["steps"]] == ["answer"]
     assert kept["depends_on"] == [] and kept["inputs"] == {}
@@ -733,12 +743,12 @@ def test_a_plan_left_with_nothing_to_do_fails_with_fixed_text(monkeypatch, plann
     reply = _raw_plan([_run(handle)], final=None)
     record = _record()
     with pytest.raises(planner.PlannerError) as caught:
-        _plan_request(monkeypatch, planning, [reply, reply], record)
+        _plan_request(monkeypatch, planning, _every_attempt(reply), record)
     reason = "workflow_not_durable" if name == "Contract watcher" else "workflow_run_unknown"
     assert caught.value.reason == "invalid_plan_or_missing_requirement"
     assert caught.value.message == runs.workflow_run_failure_message([{"reason": reason, "name": None}])
     assert name not in caught.value.message
-    assert len(record.calls) == 2 and not _dropped_logs(record)
+    assert len(record.calls) == _planner_calls() and not _dropped_logs(record)
     _assert_logs_carry_codes_only(record.logs, planning)
 
 
@@ -760,7 +770,7 @@ def test_a_plan_edit_with_a_broken_run_step_keeps_the_previous_plan(monkeypatch,
     )
     record = _record()
     with pytest.raises(planner.PlannerError) as caught:
-        _plan_request(monkeypatch, planning, [reply, reply], record,
+        _plan_request(monkeypatch, planning, _every_attempt(reply), record,
                       edit_context={"instruction": "Run the watcher too.", "current_plan": {}})
     assert caught.value.message == EDIT_FAILURE
     assert not _dropped_logs(record)
@@ -775,7 +785,7 @@ def test_the_model_cannot_write_why_a_workflow_was_not_started(monkeypatch, plan
 
     broken = dict(_raw_plan([ANSWER, _run(_handle(planning, "Contract watcher"))]), workflow_run_notes=forged)
     record = _record()
-    kind, plan = _plan_request(monkeypatch, planning, [broken, broken], record)
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(broken), record)
     assert kind == "plan"
     assert plan["workflow_run_notes"] == [{"reason": "workflow_not_durable", "name": "Contract watcher"}]
     assert HOSTILE_NAME not in json.dumps(plan)
@@ -789,7 +799,7 @@ def test_after_a_proposal_is_dropped_the_run_steps_are_still_checked(monkeypatch
         [ANSWER, bad_proposal, _run(watcher, step_id="run_watcher")], deliverables=PROPOSAL_DELIVERABLES,
     )
     record = _record()
-    kind, plan = _plan_request(monkeypatch, planning, [reply, reply], record, settings=BOTH)
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(reply), record, settings=BOTH)
     workflow = next(entry for entry in plan["deliverables"] if entry["kind"] == "workflow")
     assert kind == "plan" and [step["step_id"] for step in plan["steps"]] == ["answer"]
     assert workflow["status"] == "unavailable"

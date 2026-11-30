@@ -2,7 +2,7 @@
 # test_feedback_submission_authorization.py
 """
 Functional test for feedback submission authorization hardening.
-Version: 0.241.022
+Version: 0.261.499
 Implemented in: 0.241.013; 0.241.022
 
 This test ensures feedback submission only accepts assistant messages from
@@ -125,7 +125,8 @@ def _install_route_import_stubs():
     swagger_module.get_auth_security = lambda: {}
     stub_modules['swagger_wrapper'] = swagger_module
 
-    for module_name, module in stub_modules.items():
+    # Each stub lies over its real module, so names the app imports later still exist.
+    for module_name, module in importlib.import_module("test_support.app_stubs").overlay_real_modules(stub_modules).items():
         sys.modules[module_name] = module
 
 

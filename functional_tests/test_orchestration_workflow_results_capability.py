@@ -1,7 +1,7 @@
 # test_orchestration_workflow_results_capability.py
 """
 Functional test for the workflow_results orchestration capability (registry, gates, catalog, schema, planner).
-Version: 0.261.293
+Version: 0.261.499
 Implemented in: 0.261.217
 
 This test ensures stored workflow results are offered, planned, validated, degraded, and surfaced only through the approved read-only workflow_results path.
@@ -189,6 +189,16 @@ def _assert_results_catalog_is_ready_and_no_richer_than_runs(wf, context):
     result_handles = {entry["handle"] for entry in results_projection["catalog"]["workflows"]}
     run_handles = {entry["handle"] for entry in run_projection["catalog"]["workflows"]}
     assert result_handles and result_handles.issubset(run_handles)
+
+
+def _planner_calls():
+    """Planner calls when no correction succeeds: the first, then one per allowed correction."""
+    return importlib.import_module("functions_orchestration_planner").PLAN_REPAIR_ATTEMPTS + 1
+
+
+def _every_attempt(reply):
+    """The same reply for every planner call, so no correction can repair it."""
+    return [reply] * _planner_calls()
 
 
 def _plan_request(monkeypatch, planning, replies, record, *, settings=RESULTS_ONLY, **options):
@@ -533,7 +543,7 @@ def test_degraded_normalize_keeps_remaining_valid_results_with_plan_inputs(monke
     digest = _handle(planning, "Weekly digest")
     reply = _raw_plan([_answer_from(), _result(digest), _result(digest, step_id="read_again")])
     record = _record()
-    kind, plan = _plan_request(monkeypatch, planning, [reply, reply], record)
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(reply), record)
     assert kind == "plan"
     assert [step["step_id"] for step in plan["steps"]] == ["read_digest", "answer"]
     assert plan["workflow_results_notes"] == [{"reason": "workflow_results_duplicate", "name": "Weekly digest"}]
@@ -606,7 +616,7 @@ def test_the_model_cannot_write_why_a_workflow_result_was_not_read(monkeypatch, 
         workflow_results_notes=forged,
     )
     record = _record()
-    kind, plan = _plan_request(monkeypatch, planning, [broken, broken], record)
+    kind, plan = _plan_request(monkeypatch, planning, _every_attempt(broken), record)
     text = json.dumps(plan)
     assert kind == "plan"
     assert plan["workflow_results_notes"] == [{"reason": "workflow_results_duplicate", "name": "Weekly digest"}]

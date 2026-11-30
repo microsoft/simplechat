@@ -1,7 +1,7 @@
 # test_content_screening_read_boundaries.py
 """
 Behavioral tests for search, native caches, and resumed source consumption.
-Version: 0.261.395
+Version: 0.261.499
 Implemented in: 0.261.106
 Upload-only export checks covered in: 0.261.232
 
@@ -27,6 +27,7 @@ import unittest
 from flask import jsonify, request
 from test_content_screening_access import APP_ROOT, FakeContainer, ScreeningAccessFixture
 from content_screening import access
+from document_metadata_identity import document_cache_identity
 from content_screening.contracts import DocumentHeldError, ScreeningConflictError, ScreeningError, document_is_available, hash_payload
 from functions_document_status import is_document_processing_complete, is_document_processing_failure
 from public_chat_scope_state import aggregate_public_workspace_ids, current_public_chat_scope
@@ -149,6 +150,9 @@ class SearchBoundaryTests(ScreeningAccessFixture):
 
                 namespace = {
                     "hashlib": hashlib, "SCREENING_FIELD": "content_screening", "hash_payload": hash_payload,
+                    # Names utils_cache binds at import: annotations, the shared identity, its logger.
+                    "Optional": Optional, "logger": logging.getLogger("utils_cache"),
+                    "document_cache_identity": document_cache_identity,
                     "_debug_print": lambda *_args, **_kwargs: None,
                     container_name: SimpleNamespace(query_items=query_items),
                 }

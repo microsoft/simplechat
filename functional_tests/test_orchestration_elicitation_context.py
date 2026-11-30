@@ -1,7 +1,7 @@
 # test_orchestration_elicitation_context.py
 """
 Behavioral coverage for persisted inline clarification and execution context.
-Version: 0.261.139
+Version: 0.261.499
 Implemented in: 0.261.096
 Conversation-context, prompt-snapshot, and action integration: 0.261.099
 Atomic revision-store fixture isolation: 0.261.103
@@ -90,7 +90,8 @@ def reference(document_id, kind='document', scope_kind='personal', scope_id=None
 @contextmanager
 def installed_modules(stubs):
     originals = {name: sys.modules.get(name) for name in stubs}
-    sys.modules.update(stubs)
+    # Each stub lies over its real module, so names the app imports later still exist.
+    sys.modules.update(importlib.import_module("test_support.app_stubs").overlay_real_modules(stubs))
     try:
         yield
     finally:

@@ -1,7 +1,7 @@
 # test_model_endpoint_management_cloud_environment.py
 """
 Functional test for model endpoint management cloud environment normalization.
-Version: 0.261.107
+Version: 0.261.499
 Implemented in: 0.250.004; updated in 0.250.172, 0.261.010
 
 This test ensures model endpoint normalization derives non-editable management
@@ -99,7 +99,8 @@ def load_functions_settings_module():
         if module_stub is None:
             sys.modules.pop(module_name, None)
         else:
-            sys.modules[module_name] = module_stub
+            # Each stub lies over its real module, so names the app imports later still exist.
+            sys.modules[module_name] = importlib.import_module("test_support.app_stubs").overlay_real_modules({module_name: module_stub})[module_name]
 
     return importlib.import_module("functions_settings"), original_modules
 
