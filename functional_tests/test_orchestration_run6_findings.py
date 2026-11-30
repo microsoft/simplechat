@@ -2,8 +2,8 @@
 # test_orchestration_run6_findings.py
 """
 Functional test for the 30 November 2026 second-run findings.
-Version: 0.261.508
-Implemented in: 0.261.508
+Version: 0.261.510
+Implemented in: 0.261.509
 
 This test ensures that a user settings document is copied as a plain dict without the Cosmos
 response headers, that the plan card shows no approval buttons while the server is starting

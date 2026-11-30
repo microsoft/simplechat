@@ -6619,17 +6619,19 @@
     },
     "functional_tests/test_v2_prompt_attachment_persistence.py::MemoryContainer": {
       "boundary": {
-        "sha256": "f93430525a16921d70dcf172593288b5d2a4fc29619d52609706ea0785af8559",
+        "sha256": "3522c8f0f294ca4dbdf506fbffacbcb9aba1fb9cf8c214c12778f020ee392ab2",
         "methods": [
-          "read_item",
+          "create_item",
           "upsert_item"
         ],
         "kind": "class",
-        "inherited_bases": [],
-        "imports_sha256": "88a9b01c59258447569e3e3bf72a05a3a1ec0664a7e52d50e13702c63470a748"
+        "inherited_bases": [
+          "CosmosContainer"
+        ],
+        "imports_sha256": "9da18a3c047de4516acc74b889472aa6bb7ecd0dfe1c553b696189bfe48c50f1"
       },
-      "classification": "legacy-inline",
-      "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
+      "classification": "sdk-default",
+      "contract": "Inherits the shared installed-SDK CosmosDict point/write default with ETags and partitions. A message is partitioned by its conversation and a conversation by its own id; create_item refuses an existing id, which the orchestrated question's stable ID relies on. Queries return the previous thread as plain JSON.",
       "tests": [
         "functional_tests/test_v2_prompt_attachment_persistence.py"
       ]
@@ -7706,7 +7708,6 @@
     "functional_tests/test_v2_control_center_groups.py::InventoryGroups": "0122043eeed2aaaf30d0ceeaa49b20f5cbcfc675bea809a3ec3a4ef44ab9bf02",
     "functional_tests/test_v2_control_center_public_workspaces.py::Activity": "53834ae0f934316d5a2cb15170ab10a566f0dbbf40ee32754663ea706058431f",
     "functional_tests/test_v2_control_center_public_workspaces.py::WorkspaceQueries": "702976567ccf5633b3e28f5f13684ab4a8e9303b8e7fc7f92375b7d24421c568",
-    "functional_tests/test_v2_prompt_attachment_persistence.py::MemoryContainer": "f5c64014f88e8cf6a32ecfa6504c90930996bbee835ea67c8c7706fbfe0cfdc1",
     "functional_tests/test_workflow_alert_acknowledgment.py::FakeContainer": "b5c41c4277956dceb248fd8acbf23cfda0f6a5973321f7d356bc7d05b4bb5b6b",
     "functional_tests/test_workflow_assist_dry_run_parity.py::test_a_store_outage_is_a_503_never_a_missing_workflow.Failing": "67078b330bc416001af83f5593c239854804ee654689ec60afa4e03b903ebc02",
     "functional_tests/test_workflow_assist_limits_runtime.py::LimitContainer": "4d3ac9d01d9ab958b435a2a048abbbdfe85bf99c8406996b34090eb480a8078e",

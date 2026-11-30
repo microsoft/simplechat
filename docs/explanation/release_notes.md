@@ -49,11 +49,6 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When a PDF or Word file was refused for its content, a second attempt rendered the same content again, with the files that had already been delivered. The answer was already saved, and the conversation showed Stop for 10 to 12 more minutes.
     *   That failure now ends the turn on its first attempt.
     *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_orchestration_schema.py`, `test_orchestration_run7_findings.py`)
-
-### **(v0.261.508)**
-
-#### Bug Fixes
-
 *   **No Approval Card for a Plan That Is Approved Automatically**
     *   With approval set to Auto, a plan showed Cancel, Review and Approve until its run was picked up by the page. The server had already started the plan, so pressing Approve was refused with "This plan has already been run" and interrupted the page following the turn.
     *   The card now shows nothing while the server is starting an automatically approved plan. A plan that waits for the reader (manual or timed approval, an edited plan, a fresh review, a step that always waits) still shows its card.
@@ -70,6 +65,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Two planning refusals said which rule a plan broke and not which files: a requirement naming a file no feeding step reads, and a requirement leaving out a file a feeding step reads. Two turns in the test run ended on them with "The plan could not connect its steps".
     *   Both refusals now name the files, so the planner is told what to correct.
     *   (Ref: `functions_orchestration_schema.py`, `test_orchestration_run6_findings.py`)
+
+### **(v0.261.508)**
+
+#### Bug Fixes
+
+*   **35 More Listed Tests Pass**
+    *   Test harnesses brought up to date with the application: an orchestrated question is created with a stable ID and records the public workspace search state it ran under; analysis and comparison wrap each model call in the content screening guard; Office templates read accessibility metadata and comments; approvals know the content screening review type; and the document analysis workflow prepares XSD-bound XML output.
+    *   Where a harness checks reducer order or token totals, the screening guard passes calls through. Screening itself is covered by `test_content_screening_access.py`.
+    *   `functional_tests/known_failures.txt` goes from 902 entries to 867.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_v2_prompt_attachment_persistence.py`, `test_cross_format_compare_workflow.py`, `test_document_transform_sources.py`, `test_security_authorization_hardening.py`, `test_document_action_token_usage_aggregation.py`, `docs/contributing/testing.md`)
 
 ### **(v0.261.507)**
 

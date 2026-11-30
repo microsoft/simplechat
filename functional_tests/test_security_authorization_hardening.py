@@ -1,7 +1,7 @@
 # test_security_authorization_hardening.py
 """
 Functional test for security authorization hardening.
-Version: 0.241.022
+Version: 0.261.508
 Implemented in: 0.241.007; 0.241.010; 0.241.011; 0.241.013; 0.241.014; 0.241.022
 
 This test ensures Azure AI Search filter literals are escaped, active group
@@ -302,12 +302,21 @@ def test_approval_access_helper_enforces_visibility_and_eligibility():
 
     namespace, _ = load_functions(
         APPROVALS_FILE,
-        {"_can_user_view", "_can_user_approve", "get_authorized_approval"},
+        {
+            "_can_user_view", "_can_user_approve", "_can_user_deny", "get_authorized_approval",
+            "_normalize_user_roles", "_get_approval_metadata", "get_approval_roles_for_request_type",
+        },
         {
             "Dict": Dict,
             "Any": Any,
             "List": List,
+            "Optional": sys.modules["typing"].Optional,
             "TYPE_DELETE_USER_DOCUMENTS": "delete_user_documents",
+            "TYPE_CONTENT_SCREENING_REVIEW": "content_screening_review",
+            # These are group approval requests; none is an M365 approval.
+            "is_m365_approval": lambda approval: False,
+            "is_m365_approval_subject": lambda approval, user_id: False,
+            "SAFETY_USER_APPROVAL_TYPES": {"warn_user", "suspend_user", "block_user"},
         },
     )
     approval_doc = {

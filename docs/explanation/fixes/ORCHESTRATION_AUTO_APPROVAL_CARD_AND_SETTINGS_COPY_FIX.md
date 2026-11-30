@@ -1,7 +1,7 @@
 # Second 30 November 2026 Run: Approval Card, Settings Copy, and Two Planner Findings
 
-Version: 0.261.508
-Fixed in: 0.261.508
+Version: 0.261.509
+Fixed in: 0.261.509
 
 ## Issue
 

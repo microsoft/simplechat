@@ -2,7 +2,7 @@
 # test_document_analysis_lossless_artifacts.py
 """
 Functional test for document analysis lossless artifacts.
-Version: 0.261.109
+Version: 0.261.508
 Implemented in: 0.241.040
 Updated in: 0.241.065
 Updated in: 0.241.197
@@ -116,6 +116,14 @@ def load_module_functions(file_path, extra_globals=None):
         'os': os,
         're': re,
         'WORKFLOW_FILE_SYNC_CONTEXT_MAX_CHARS': 8000,
+        # Analysis wraps every model call in the content screening guard. Screening reads each
+        # document's stored state (test_content_screening_access.py); here calls pass through.
+        'guard_model_callable': lambda invoke, evidence, user_id=None: invoke,
+        'assert_evidence_available': lambda evidence, user_id=None, **kwargs: None,
+        'generated_file_publication_allowed': import_app_module(
+            'functions_orchestration_execution_policy'
+        ).generated_file_publication_allowed,
+        'PROVENANCE_FIELD': import_app_module('content_screening.access').PROVENANCE_FIELD,
     }
     if extra_globals:
         namespace.update(extra_globals)
