@@ -8,6 +8,7 @@ from typing import Tuple
 from jsonschema import Draft202012Validator, ValidationError
 
 from functions_document_transform import DOCUMENT_TRANSFORM_SCHEMA_VERSION, get_document_transform_schema
+from functions_export_visuals import EXPORT_VISUAL_ASSET_MAX_SOURCE_LENGTH
 from functions_generated_export_contracts import (
     GeneratedFileExportError,
     GeneratedFileExportLimits,
@@ -155,6 +156,26 @@ _PREPARED_SLIDE_DECK_SCHEMA = {
                 'alt': {'type': 'string', 'default': ''},
             },
         },
+        'diagram': {
+            'type': 'object', 'additionalProperties': False, 'required': ['type', 'box', 'source'],
+            'description': (
+                'A flowchart, sequence, state, class, entity-relationship, timeline, or other Mermaid '
+                'diagram. The server draws it as a picture scaled to fit inside the box. Write Mermaid '
+                'diagrams only here, never as code in a text_box.'
+            ),
+            'properties': {
+                'type': {'const': 'diagram'},
+                'box': {'$ref': '#/$defs/box'},
+                'source': {
+                    'type': 'string', 'minLength': 1, 'maxLength': EXPORT_VISUAL_ASSET_MAX_SOURCE_LENGTH,
+                    'description': 'Mermaid source only, without the ```mermaid fence.',
+                },
+                'alt': {
+                    'type': 'string', 'default': '',
+                    'description': 'What the diagram shows, for screen readers.',
+                },
+            },
+        },
         'slide': {
             'type': 'object', 'additionalProperties': False,
             'required': ['layout', 'title', 'shapes'],
@@ -177,6 +198,7 @@ _PREPARED_SLIDE_DECK_SCHEMA = {
                     'items': {
                         'oneOf': [
                             {'$ref': '#/$defs/text_box'}, {'$ref': '#/$defs/table'}, {'$ref': '#/$defs/image'},
+                            {'$ref': '#/$defs/diagram'},
                         ],
                     },
                 },

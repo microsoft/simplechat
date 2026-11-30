@@ -89,11 +89,21 @@ from functions_export_visuals import (
     EXPORT_VISUAL_ASSET_MAX_BYTES,
     EXPORT_VISUAL_ASSET_MAX_PIXELS,
     EXPORT_VISUAL_CAPTION_CLASSES,
+    EXPORT_VISUAL_KIND_DIAGRAM,
     EXPORT_VISUAL_WRAPPER_CLASSES,
+    build_export_visual_html,
     decode_export_visual_png,
+    normalize_visual_source,
 )
+from functions_mermaid_export import build_mermaid_alt_text, build_mermaid_caption_text
 
 
+# A diagram fence opens and closes at the start of a line. A fence indented inside a list
+# or quote would put a figure where only inline content is allowed, so it stays code.
+_REPORT_DIAGRAM_FENCE = re.compile(r"^```mermaid[ \t]*\r?\n([\s\S]*?)^```[ \t]*$", re.IGNORECASE | re.MULTILINE)
+# Every diagram shares half the image pixel budget, leaving the rest for supplied images.
+_REPORT_DIAGRAM_PIXEL_SHARE = 2
+_REPORT_DIAGRAM_REFERENCE = "simplechat-diagram:{index}"
 _XML_INVALID = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 _SLIDE_WRAP_TOKENS = re.compile(r"[^\s/\-]+[/\-]*|[/\-]+|[^\S\n]+")
 _SHEET_INVALID = re.compile(r"[\[\]:*?/\\]")
@@ -222,6 +232,11 @@ class PreparedReport:
     """Complete Markdown/plain text shared by Word and PDF.
 
     images maps exact Markdown image references to authorized PNG/JPEG bytes.
+    diagrams maps a Mermaid diagram's normalized source (``report_diagram_sources``)
+    to the PNG drawn from it. Each top-level ```` ```mermaid ```` fence with a picture
+    is embedded as that picture and its caption; a fence without one stays a code
+    block. Diagrams count toward the image limits, and one that would exceed them
+    also stays a code block rather than failing the document.
     expected_block_count, when supplied, counts top-level rendered blocks (not
     the separately supplied title). Empty reports are valid, complete documents.
     """
@@ -232,6 +247,7 @@ class PreparedReport:
     images: Mapping[str, bytes] = field(default_factory=dict)
     complete: bool = True
     expected_block_count: int | None = None
+    diagrams: Mapping[str, bytes] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -737,6 +753,71 @@ class _ImageAssets:
         return result
 
 
+def report_diagram_sources(content: str) -> list[str]:
+    """The distinct Mermaid diagrams a Markdown report embeds, as normalized source.
+
+    Callers draw these and pass the pictures as ``PreparedReport.diagrams``; the keys
+    match exactly the fences the renderer will replace.
+    """
+    sources: list[str] = []
+    for match in _REPORT_DIAGRAM_FENCE.finditer(str(content or "")):
+        source = normalize_visual_source(match.group(1))
+        if source and source not in sources:
+            sources.append(source)
+    return sources
+
+
+def _place_report_diagrams(content, diagrams, reserved_references, context):
+    """Swap each top-level diagram fence that has a picture for an embedded figure.
+
+    Returns the Markdown to convert and the image references it introduced. The report's
+    own text, which its character count describes, is left unchanged.
+    """
+    _require(isinstance(diagrams, Mapping))
+    if not diagrams:
+        return content, {}
+    available_slots = context.limits.max_images - len(reserved_references)
+    pixel_budget = context.limits.max_total_image_pixels // _REPORT_DIAGRAM_PIXEL_SHARE
+    references: dict[str, str] = {}
+    images: dict[str, bytes] = {}
+    used_pixels = 0
+    for source in report_diagram_sources(content):
+        context.tick()
+        picture = diagrams.get(source)
+        if type(picture) is not bytes or not picture or len(picture) > context.limits.max_image_bytes:
+            continue
+        if len(images) >= available_slots:
+            break
+        try:
+            with io.BytesIO(picture) as stream, Image.open(stream) as image:
+                if image.format != "PNG":
+                    continue
+                pixels = image.size[0] * image.size[1]
+        except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+            continue
+        if pixels <= 0 or used_pixels + pixels > pixel_budget:
+            continue
+        reference = _REPORT_DIAGRAM_REFERENCE.format(index=len(images) + 1)
+        _require(reference not in reserved_references)
+        used_pixels += pixels
+        references[source] = reference
+        images[reference] = picture
+    if not images:
+        return content, {}
+
+    def figure(match):
+        source = normalize_visual_source(match.group(1))
+        reference = references.get(source)
+        if reference is None:
+            return match.group(0)
+        return build_export_visual_html(
+            EXPORT_VISUAL_KIND_DIAGRAM, reference,
+            alt_text=build_mermaid_alt_text(source), caption_text=build_mermaid_caption_text(source),
+        )
+
+    return _REPORT_DIAGRAM_FENCE.sub(figure, content), images
+
+
 _INLINE_TAGS = {"a", "b", "strong", "em", "i", "s", "del", "strike", "code", "span", "br", "img"}
 _BLOCK_TAGS = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "pre", "blockquote", "table", "hr", "div"}
 _REPORT_TAGS = _INLINE_TAGS | _BLOCK_TAGS | {"li", "thead", "tbody", "tr", "th", "td"}
@@ -900,12 +981,18 @@ def _prepare_report(report, context, image_resolver) -> _ReportData:
     content = context.text(report.content)
     context.text(report.title)
     _require(type(report.content_format) is str and report.content_format in {"markdown", "text"}, "unsupported_content")
-    assets = _ImageAssets(report.images, image_resolver, context)
+    _require(isinstance(report.images, Mapping))
+    markdown_content, diagram_images = content, {}
+    if report.content_format == "markdown":
+        markdown_content, diagram_images = _place_report_diagrams(
+            content, report.diagrams, set(report.images), context,
+        )
+    assets = _ImageAssets({**report.images, **diagram_images}, image_resolver, context)
     context.check()
     if not content:
         rendered = ""
     elif report.content_format == "markdown":
-        rendered = markdown2.markdown(content, extras=_MARKDOWN_EXTRAS)
+        rendered = markdown2.markdown(markdown_content, extras=_MARKDOWN_EXTRAS)
     else:
         rendered = "".join(f"<p>{escape(line)}</p>" for line in content.split("\n")) if content else ""
     _require(len(rendered.encode("utf-8")) <= context.limits.max_input_bytes, "limit_exceeded")
