@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional tests for personal action bulk-save identity and preflight safety.
-Version: 0.261.500
+Version: 0.261.504
 Implemented in: 0.240.019
 Updated in: 0.261.037
 

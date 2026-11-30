@@ -190,8 +190,8 @@ who did it, in the change that finishes it.
   or too little, adjust the rules in `scripts/select_tests.py` and
   [FUNCTIONAL_TEST_SELECTION.md](../explanation/features/FUNCTIONAL_TEST_SELECTION.md).
 - [ ] **Empty `functional_tests/known_failures.txt`.** 2,451 entries in
-  0.261.494; 531 removed in 0.261.496, 414 in 0.261.497, 250 in 0.261.498 and 161 in
-  0.261.499, leaving 1,095. Most
+  0.261.494; 531 removed in 0.261.496, 414 in 0.261.497, 250 in 0.261.498, 161 in
+  0.261.499 and 167 in 0.261.504, leaving 927. Most
   of the rest are assertions that fell behind the application and tests whose
   harness lacks a fake Cosmos method; see the reason on each line.
 

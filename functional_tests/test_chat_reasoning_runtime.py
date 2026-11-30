@@ -1,7 +1,7 @@
 # test_chat_reasoning_runtime.py
 """Functional tests for ordinary-chat reasoning integration.
 
-Version: 0.261.500
+Version: 0.261.504
 Implemented in: 0.261.104
 
 Executes the actual nonstreaming invocation and streaming branch through shared

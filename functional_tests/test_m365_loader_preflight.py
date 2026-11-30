@@ -1,7 +1,7 @@
 # test_m365_loader_preflight.py
 """
 Runtime tests for authoritative Microsoft 365 loader preflight and propagation.
-Version: 0.261.500
+Version: 0.261.504
 Implemented in: 0.261.029
 
 Loads the complete real loader module and real M365 context/capability/policy

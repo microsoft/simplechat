@@ -1,7 +1,7 @@
 # test_orchestration_plan_revision_references.py
 """
 Functional tests for `#` document and tag references in the plan editor's Ask AI.
-Version: 0.261.500
+Version: 0.261.504
 Implemented in: 0.261.201
 Refs: microsoft/simplechat#1556
 

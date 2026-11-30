@@ -1,7 +1,7 @@
 # test_document_transform_rendering.py
 """
 Functional tests for retained reference-document rendering and actual delivery reports.
-Version: 0.261.500
+Version: 0.261.504
 Implemented in: 0.261.321
 
 Real Office packages, transformation core, result lineage, output store and transport

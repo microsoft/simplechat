@@ -1,7 +1,7 @@
 # test_workspace_authoring_persistence.py
 """Editor persistence across real SDK retries and classic personal-agent flows.
 
-Version: 0.261.500
+Version: 0.261.504
 Implemented in: 0.261.096
 
 The installed Cosmos ConnectionRetryPolicy executes against a fake HTTP
