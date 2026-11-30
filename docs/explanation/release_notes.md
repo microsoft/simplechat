@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.507)**
+
+#### Bug Fixes
+
+*   **41 More Listed Tests Pass**
+    *   Test harnesses brought up to date with the application: Markdown files are saved in one batch; exports add evidence notices and resolve block sources; modern pages read the modern-request helpers; the v2 settings route stores through its persist helper; the action runtime resolves endpoint routing; and workflow cancellation reads the run's execution context.
+    *   Stubs in the Foundry and Key Vault tests now lie over the real modules, so names other libraries import (`requests` for `azure.core`, the `azure` package's other subpackages) still exist.
+    *   `functional_tests/known_failures.txt` goes from 943 entries to 902.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_markdown_chunk_size_enforcement.py`, `test_per_message_export.py`, `test_modern_standalone_pages.py`, `test_model_endpoints_key_vault_secret_storage.py`, `test_sql_plugin_key_vault_secret_storage.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.506)**
 
 #### New Features

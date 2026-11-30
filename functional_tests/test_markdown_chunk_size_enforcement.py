@@ -2,7 +2,7 @@
 # test_markdown_chunk_size_enforcement.py
 """
 Functional test for bounding Markdown chunks to the embedding token limit.
-Version: 0.261.106
+Version: 0.261.507
 Implemented in: 0.261.002
 
 Markdown was the only ingestion path with no maximum chunk size. MarkdownHeaderTextSplitter
@@ -121,6 +121,12 @@ def run_process_md(md_content, target_chunk_words=1200, max_chunk_characters=Non
         saved_chunks.append({"page_number": page_number, "content": page_text_content})
         return {"total_tokens": 1, "model_deployment_name": "test-embedding"}
 
+    def fake_save_chunks_batch(chunks, user_id, document_id, **kwargs):
+        # Markdown files save all their chunks in one batch.
+        for chunk in chunks:
+            fake_save_chunks(chunk["page_text_content"], chunk["page_number"], chunk["file_name"], user_id, document_id)
+        return {"total_tokens": len(chunks), "model_deployment_name": "test-embedding"}
+
     namespace = {
         "MarkdownHeaderTextSplitter": MarkdownHeaderTextSplitter,
         "estimate_word_count": content_ns["count_words"],
@@ -131,6 +137,7 @@ def run_process_md(md_content, target_chunk_words=1200, max_chunk_characters=Non
         "get_chunk_size_config": lambda settings=None: {"md": {"value": target_chunk_words, "unit": "words"}},
         "get_embedding_safe_chunk_characters": lambda settings=None: max_chunk_characters,
         "save_chunks": fake_save_chunks,
+        "save_chunks_batch": fake_save_chunks_batch,
         "upload_to_blob": lambda **kwargs: None,
         "extract_document_metadata": lambda **kwargs: None,
         "log_event": lambda *args, **kwargs: None,

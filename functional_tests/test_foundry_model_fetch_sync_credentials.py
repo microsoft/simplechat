@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Foundry model fetch sync credential handling.
-Version: 0.261.457
+Version: 0.261.507
 Implemented in: 0.239.156
 Enhanced in: 0.261.457 (Azure request-boundary credential compatibility)
 
@@ -143,6 +143,8 @@ def load_foundry_agent_runtime_module():
         "functions_authentication": functions_authentication_stub,
     }
 
+    # Each stub lies over its real module, so names other libraries import (requests for azure.core) still exist.
+    module_stubs = importlib.import_module("test_support.app_stubs").overlay_real_modules(module_stubs)
     for module_name, module_stub in module_stubs.items():
         original_modules[module_name] = sys.modules.get(module_name)
         sys.modules[module_name] = module_stub

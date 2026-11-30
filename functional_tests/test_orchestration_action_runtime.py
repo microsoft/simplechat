@@ -1,7 +1,7 @@
 # test_orchestration_action_runtime.py
 """Functional coverage for isolated multi-function action execution.
 
-Version: 0.261.347
+Version: 0.261.507
 Implemented in: 0.261.098; chart sub-step added in 0.261.132
 Operation replay protection added in: 0.261.321
 
@@ -690,6 +690,7 @@ def test_selected_model_governance_precedes_secret_hydration(monkeypatch, scope,
     namespace = {
         'resolve_model_endpoint_request_model': endpoint_types.resolve_model_endpoint_request_model,
         'require_model_capability': ai_connections.require_model_capability,
+        'routing_schema_version': importlib.import_module('functions_model_endpoint_urls').routing_schema_version,
     }
     exec(compile(ast.Module(body=functions, type_ignores=[]), '<model-resolution>', 'exec'), namespace)
     endpoint = {

@@ -1,7 +1,7 @@
 # test_content_screening_admin_settings_fix.py
 """
 Functional regressions for discoverable and persistent screening administration.
-Version: 0.261.389
+Version: 0.261.507
 Implemented in: 0.261.107
 Enabled-empty policies implemented in: 0.261.114
 
@@ -10,6 +10,7 @@ writes cannot report success, and Content Safety is not a screening prerequisite
 """
 
 import ast
+import copy
 from copy import deepcopy
 import logging
 from pathlib import Path
@@ -51,6 +52,11 @@ def patch_handler(settings, *, write_succeeds=True, validation_error=None):
         node for node in tree.body if isinstance(node, ast.FunctionDef)
         and node.name == "_ai_connection_error_response"
     )
+    # The route stores settings through this helper; Key Vault staging is not part of these saves.
+    persist = next(
+        node for node in tree.body if isinstance(node, ast.FunctionDef)
+        and node.name == "_persist_v2_admin_settings"
+    )
     writes = Mock(return_value=write_succeeds)
     validator = Mock(side_effect=validation_error)
     namespace = {
@@ -76,9 +82,12 @@ def patch_handler(settings, *, write_succeeds=True, validation_error=None):
         }),
         "_redact_admin_settings_for_v2": deepcopy,
         "log_event": Mock(),
+        "copy": copy, "AZURE_ENVIRONMENT": "public",
+        "KeyVaultSecretStorageError": import_app_module("functions_keyvault_errors").KeyVaultSecretStorageError,
+        "SettingsConflictError": import_app_module("app_settings_store").SettingsConflictError,
     }
     exec(compile(
-        ast.Module(body=[connection_error_response, function], type_ignores=[]),
+        ast.Module(body=[connection_error_response, persist, function], type_ignores=[]),
         str(APP_ROOT / "route_backend_v2.py"), "exec",
     ), namespace)
     return namespace

@@ -191,7 +191,7 @@ who did it, in the change that finishes it.
   [FUNCTIONAL_TEST_SELECTION.md](../explanation/features/FUNCTIONAL_TEST_SELECTION.md).
 - [ ] **Empty `functional_tests/known_failures.txt`.** 2,451 entries in
   0.261.494; 531 removed in 0.261.496, 414 in 0.261.497, 250 in 0.261.498, 161 in
-  0.261.499 and 150 in 0.261.505, leaving 944. Most
+  0.261.499, 150 in 0.261.505 and 41 in 0.261.507, leaving 902. Most
   of the rest are assertions that fell behind the application and tests whose
   harness lacks a fake Cosmos method; see the reason on each line.
 
