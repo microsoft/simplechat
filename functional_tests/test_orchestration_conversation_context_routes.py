@@ -310,7 +310,7 @@ class ConversationRouteTests(unittest.TestCase):
             )
 
         def prepare_execution(record, data, user_id, settings, snapshot, identity, execution_identity, services,
-                              after=None):
+                              after=None, terminal=None):
             try:
                 claimed = self.route.claim_plan_run(
                     record["id"], user_id, record["conversation_id"], plan_id=data.get("plan_id"),
