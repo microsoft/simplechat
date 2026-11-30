@@ -1,7 +1,7 @@
 # test_orchestration_source_access.py
 """
 Strict current-source authority errors for orchestration input reads.
-Version: 0.261.395
+Version: 0.261.497
 Implemented in: 0.261.127
 Authority check reason codes added in: 0.261.141
 Revision conflict reason codes added in: 0.261.143
@@ -108,6 +108,9 @@ def authority_runtime(monkeypatch, *, with_search=False):
         if with_search:
             patcher.setitem(sys.modules, "azure.core", before["azure.core"])
             fixture.config.cognitive_services_scope = "https://cognitiveservices.azure.com/.default"
+            fixture.config.storage_account_content_screening_container_name = importlib.import_module(
+                "test_support.app_stubs"
+            ).real_module_values("config")["storage_account_content_screening_container_name"]
             fixture.modules["functions_group"].get_user_groups = lambda user_id: [
                 {"id": group_id} for actor, group_id in fixture.memberships if actor == user_id
             ]
@@ -124,6 +127,8 @@ def authority_runtime(monkeypatch, *, with_search=False):
             patcher.setitem(sys.modules, "utils_cache", fake_module(
                 "utils_cache", generate_search_cache_key=no_network, get_cached_search_results=no_network,
                 cache_search_results=no_network, DEBUG_ENABLED=False,
+                # Caching off: this runtime forbids every cache read and write.
+                get_cache_settings=lambda: (False, 300),
             ))
             patcher.delitem(sys.modules, "functions_search_service", raising=False)
             search = importlib.import_module("functions_search_service")

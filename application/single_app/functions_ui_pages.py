@@ -112,7 +112,9 @@ def _warn_bundle_missing_once(now=None):
     moment = time.monotonic() if now is None else now
     with _bundle_warning_lock:
         last = _bundle_warning_logged_at
-        if last is not None and 0 <= moment - last < BUNDLE_WARNING_INTERVAL_SECONDS:
+        # Compared by addition, not subtraction: (last + interval) - last can round below
+        # interval, which would hold back the warning a whole interval later.
+        if last is not None and last <= moment < last + BUNDLE_WARNING_INTERVAL_SECONDS:
             return False
         _bundle_warning_logged_at = moment
     try:

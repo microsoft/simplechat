@@ -1,8 +1,9 @@
 # group_agent_harness.py
 """Shared, isolated harness for the native group agent endpoint tests (M4C).
 
-Version: 0.261.437
+Version: 0.261.497
 Implemented in: 0.261.138
+Shared real Key Vault agent save helper used in: 0.261.497
 
 Extracted verbatim from ``test_group_agent_apis.py`` so the API suite and the
 per-route fixture shape parity test (``test_group_agent_fixture_parity.py``)
@@ -269,19 +270,12 @@ def environment(monkeypatch):
         # Every agent save runs functions_keyvault.keyvault_agent_save_helper, which
         # binds each credential to its owner. Run the real helper over the real
         # credential contracts; Key Vault storage is off, so it stores nothing.
-        credential_contracts = importlib.import_module("agent_credential_contracts")
-        keyvault_namespace = {
-            **{name: value for name, value in vars(credential_contracts).items() if not name.startswith("__")},
-            "deepcopy": deepcopy, "re": re, "uuid": uuid,
-            "app_settings_cache": module_stub("app_settings_cache", get_settings_cache=lambda: settings),
-            "validate_secret_name_dynamic": lambda value: False,
-        }
-        execute_functions("functions_keyvault.py", {"keyvault_agent_save_helper"}, keyvault_namespace)
+        save_helper = importlib.import_module("test_support.agent_credentials").real_keyvault_agent_save_helper(settings)
         scoped.setitem(sys.modules, "functions_keyvault", module_stub(
             "functions_keyvault",
             redact_plugin_secret_values=lambda record: record,
             validate_secret_name_dynamic=lambda value: False,
-            keyvault_agent_save_helper=keyvault_namespace["keyvault_agent_save_helper"],
+            keyvault_agent_save_helper=save_helper,
             AGENT_SENSITIVE_SECRET_FIELDS=[],
         ))
         governance = module_stub(

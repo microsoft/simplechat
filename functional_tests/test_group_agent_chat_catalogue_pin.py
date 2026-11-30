@@ -1,7 +1,7 @@
 # test_group_agent_chat_catalogue_pin.py
 """
 Pin the group agent ``chat`` hint to the real chat catalogue.
-Version: 0.261.138
+Version: 0.261.497
 Implemented in: 0.261.138
 
 M4C §8 B2. ``group_agent_actions`` advertises ``"chat"`` for a group agent from
@@ -98,6 +98,7 @@ def catalog_env():
             "filter_actions_by_action_type_access": lambda _u, actions, _f, _s: actions or [],
             "filter_governed_global_actions_for_user": lambda _u, actions: actions or [],
             "is_governance_access_allowed": lambda feature, user_id, **k: governance.decision(feature),
+            "ensure_governance_access": _make_ensure(governance),
         },
         "functions_keyvault": {"SecretReturnType": SimpleNamespace(NAME="name")},
         "functions_personal_actions": {
@@ -141,7 +142,11 @@ def catalog_env():
         is_chat_allowed = _load_named_function(
             CHATS_FILE,
             "_is_chat_agent_allowed_by_governance",
-            {"ensure_governance_access": _make_ensure(governance)},
+            {
+                "ensure_governance_access": _make_ensure(governance),
+                # The route predicate delegates to the catalog's real one.
+                "is_chat_agent_allowed_by_governance": catalog_module.is_chat_agent_allowed_by_governance,
+            },
         )
         yield SimpleNamespace(
             governance=governance,

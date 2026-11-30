@@ -2,6 +2,31 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.497)**
+
+#### Bug Fixes
+
+*   **Structured Workflow Tasks Keep Their Answers After the Completeness Check**
+    *   In a structured workflow, a model task whose answer was checked for completeness failed with "The full task result could not be saved. Dependent tasks were not run." The check is on by default, so this affected structured workflows with model tasks on default settings.
+    *   The check rebuilt the task's result from the task's prepared copy of the workflow, whose rewritten task prompt changes the workflow's definition revision, so the result no longer matched the execution it belonged to. It now builds the result from the workflow the task was admitted under, and still checks the prompt the task was given.
+    *   (Ref: `functions_workflow_runner.py`, `test_task_completeness_runtime.py`, [Workflow Completeness Check Identity Fix](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/WORKFLOW_COMPLETENESS_CHECK_IDENTITY_FIX.md))
+
+*   **The Missing-Bundle Warning Repeats After Its Interval on Every Clock**
+    *   The warning that the V2 interface bundle is missing is written at most once an hour. It checked the elapsed time by subtraction, and for some clock values (a process clock of 893.094139618 seconds, for example) one hour later rounded to just under an hour, so the warning was held back for another full interval. It now compares by addition, the same arithmetic as the time it is checked against.
+    *   (Ref: `functions_ui_pages.py`, `test_ui_redirect_edge.py`)
+
+*   **The Research Planning Evaluation Compares the Guidance It Is Given Again**
+    *   `scripts/evaluate_orchestration_research_planning.py` replaced the planner's full prompt, but the planner now builds each request's prompt from its sections, so both sides of a comparison sent the current guidance. Each side now sends its captured prompt.
+    *   (Ref: `evaluate_orchestration_research_planning.py`, `test_orchestration_research_selection.py`)
+
+*   **414 More Listed Tests Pass Again**
+    *   Twelve names the application started importing were missing from the stubs and hand-built namespaces of 38 test files. Among them: `sanitize_plugin_invocation_value`, `bind_callable_with_timeout`, `get_cache_settings`, `consume_pending_chat_link_reference`, `TERMS_OF_USE_REVISION_KEY`, `ensure_governance_access` and `cosmos_activity_logs_container`.
+    *   Stubs of application modules can now start from the real module: `test_support.app_stubs.overlay_real_modules` lays each stub over its real module, so a name the application adds later already exists, and the test overrides only what it controls. The conversation, maintenance, fork and source manifest tests use it.
+    *   Where the real code is dependency-free, tests now use it instead of a stand-in: the model endpoint helpers, the completeness checker, the terms-of-use revision field and the Key Vault agent save helper (`test_support/agent_credentials.py`, shared with the group agent harness).
+    *   Workflow tests about dispatching and publication turn the completeness check off explicitly, as their shared fixture already did; the check has its own tests.
+    *   414 entries are off `functional_tests/known_failures.txt`. It now has 1,506 entries.
+    *   (Ref: `test_support/app_stubs.py`, `test_support/agent_credentials.py`, `test_support/workflow_results.py`, `test_support/orchestration_research.py`, `known_failures.txt`)
+
 ### **(v0.261.496)**
 
 #### Bug Fixes

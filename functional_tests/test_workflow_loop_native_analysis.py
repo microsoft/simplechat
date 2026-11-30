@@ -1,7 +1,7 @@
 # test_workflow_loop_native_analysis.py
 """
 Functional regression for current-document native Analyze in serial loops.
-Version: 0.261.231
+Version: 0.261.497
 Implemented in: 0.261.117
 Collected results stopped re-checking their sources in: 0.261.231
 
@@ -191,7 +191,7 @@ def native_loop_flow(native_run, monkeypatch, request):
             try:
                 with workflow_execution_scope(execution):
                     return runner["_execute_workflow_task_sequence"](
-                        workflow, {}, "conversation-1", "run", None, {}, actor_user_id="owner",
+                        workflow, {"enable_workflow_completeness_check": False}, "conversation-1", "run", None, {}, actor_user_id="owner",
                     )
             finally:
                 runner["_execute_workflow_analysis_publication"] = original_publication

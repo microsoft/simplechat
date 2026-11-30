@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the admin limits on workflows created from chat.
-Version: 0.261.317
+Version: 0.261.497
 Implemented in: 0.261.202
 Shared schedule policy and legacy retirement coverage implemented in: 0.261.317
 
@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 
 # Configure local paths before importing the production leaf modules.
 from app_settings_store import AppSettingsStore, COSMOS_METADATA_FIELDS, SETTINGS_REVISION_FIELD  # noqa: E402
+from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision  # noqa: E402
 from functions_workflow_definitions import WorkflowCadenceError, WorkflowPublicValidationError  # noqa: E402
 from functions_workflow_limits import (  # noqa: E402
     CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
@@ -102,6 +103,8 @@ def _settings_writer(storage):
         "copy": copy, "logging": logging, "contextmanager": contextmanager,
         "COSMOS_METADATA_FIELDS": COSMOS_METADATA_FIELDS,
         "SETTINGS_REVISION_FIELD": SETTINGS_REVISION_FIELD,
+        "TERMS_OF_USE_REVISION_KEY": TERMS_OF_USE_REVISION_KEY,
+        "normalize_terms_of_use_revision": normalize_terms_of_use_revision,
         "_get_app_settings_store": lambda: AppSettingsStore(storage),
         "validate_workflow_max_loop_items": validate_workflow_max_loop_items,
         "validate_workflow_max_repeat_iterations": validate_workflow_max_repeat_iterations,

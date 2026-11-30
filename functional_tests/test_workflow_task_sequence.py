@@ -1,7 +1,7 @@
 # test_workflow_task_sequence.py
 """
 Functional test for ordered workflow task sequences.
-Version: 0.261.463
+Version: 0.261.497
 Implemented in: 0.250.064
 Enhanced in: 0.250.065
 Enhanced in: 0.250.129
@@ -132,6 +132,7 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
             "_save_workflow_task_run_item",
             "_merge_workflow_task_execution_results",
             "_execute_workflow_task_sequence",
+            "_check_workflow_completeness",
         },
         namespace,
     )
@@ -570,7 +571,7 @@ def test_ordered_tasks_chain_context_and_apply_documents_once() -> None:
 
     result = helpers["_execute_workflow_task_sequence"](
         execution_workflow,
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-1",
         "run-1",
         None,
@@ -620,7 +621,7 @@ def test_continue_strategy_retries_and_runs_later_tasks() -> None:
             ],
             "error_handling": {"strategy": "continue", "retry_count": 1},
         },
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-2",
         "run-2",
         None,
@@ -727,7 +728,7 @@ def test_alternating_task_runners_and_audit_metadata() -> None:
             ],
             "error_handling": {"strategy": "halt", "retry_count": 0},
         },
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-alternating",
         "run-alternating",
         None,
@@ -795,7 +796,7 @@ def test_unavailable_task_runner_retries_and_continues() -> None:
             ],
             "error_handling": {"strategy": "continue", "retry_count": 1},
         },
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-unavailable",
         "run-unavailable",
         None,
@@ -818,6 +819,7 @@ def test_execution_revalidation_rejects_deleted_agent_and_disabled_model() -> No
         {"id": "agent-before-delete", "name": "agent_before_delete", "display_name": "Agent"}
     ]
     settings = {
+        "enable_workflow_completeness_check": False,
         "enable_semantic_kernel": True,
         "allow_user_agents": True,
         "per_user_semantic_kernel": True,

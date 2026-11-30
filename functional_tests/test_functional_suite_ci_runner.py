@@ -2,7 +2,7 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.496
+Version: 0.261.497
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 
@@ -184,6 +184,10 @@ def test_prune_removes_only_entries_for_tests_that_pass():
     for line, test_id in (
         ("FAILED functional_tests/test_a.py::test_broken[x] - AssertionError", "test_a.py::test_broken[x]"),
         (windows_path, "test_a.py::test_setup"),
+        # A test that fails only in a subtest still counts as failing.
+        ("SUBFAILED(hint='a (b) c') functional_tests/test_a.py::T::test_sub - AssertionError: x)",
+         "test_a.py::T::test_sub"),
+        ("SUBFAILED(hint=None) functional_tests/test_a.py::T::test_sub", "test_a.py::T::test_sub"),
     ):
         assert prune.RESULT_LINE.match(line).group(1).replace(chr(92), "/") == test_id
     assert prune.listed_python_files(text) == ["test_a.py", "test_b.py", "test_c.py", "test_whole.py"]

@@ -1,7 +1,7 @@
 # test_workflow_structured_publication.py
 """
 Native Analyze and publication service integration for structured workflows.
-Version: 0.261.231
+Version: 0.261.497
 Implemented in: 0.261.116
 Publication completion implemented in: 0.261.118
 Saved results stopped re-checking their sources in: 0.261.231
@@ -134,7 +134,7 @@ def publication_flow(native_run, publication, monkeypatch, request):
         with WorkflowRuntimeLease(store, owner_id="worker") as lease:
             controller = StructuredWorkflowExecution(store, lease, workflow, "run")
             with workflow_execution_scope(controller):
-                return runner["_execute_workflow_task_sequence"](workflow, {}, "conversation-1", "run", None, {}, actor_user_id="owner")
+                return runner["_execute_workflow_task_sequence"](workflow, {"enable_workflow_completeness_check": False}, "conversation-1", "run", None, {}, actor_user_id="owner")
 
     return SimpleNamespace(
         execute=execute, store=store, workflow=workflow, container=container, calls=calls,

@@ -1,7 +1,7 @@
 # test_workflow_run_history_source_recheck_fix.py
 """
 Functional test for the workflow run history source re-check fix.
-Version: 0.261.230
+Version: 0.261.497
 Implemented in: 0.261.230
 
 This test ensures that workflow run lists and run task items load from the
@@ -173,7 +173,7 @@ def test_saved_task_output_is_not_withheld_after_it_is_saved():
             "tasks": [{"id": "summarize", "name": "Summarize", "instructions": "Summarize the report."}],
             "error_handling": {"strategy": "halt", "retry_count": 0},
         },
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-1",
         "run-1",
         None,

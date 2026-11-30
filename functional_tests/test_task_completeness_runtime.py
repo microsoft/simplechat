@@ -1,7 +1,7 @@
 # test_task_completeness_runtime.py
 """Real-module verification, correction, result eligibility and durable storage.
 
-Version: 0.261.460
+Version: 0.261.497
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418
 Same-route capability-aware JSON verification added in: 0.261.430
 Responses transport timeout regression added in: 0.261.434
@@ -709,6 +709,65 @@ def test_workflow_checkpoint_reentry_reuses_assessment_without_model_or_tool_cal
     assert resumed["task_completeness"] == checked["task_completeness"]
     assert resumed["task_completeness"]["status"] == "complete"
     assert len(calls) == 1
+
+
+def test_structured_task_check_keeps_the_admitted_identity_of_a_prepared_workflow(initialized_application, monkeypatch):
+    """The runner checks a task with its prepared copy, whose rewritten prompt changes the revision."""
+    from test_workflow_durable_execution import RuntimeContainer, Clock
+    from functions_workflow_runtime_store import WorkflowRuntimeStore, WorkflowRuntimeLease
+    from functions_workflow_execution import workflow_execution_scope
+    from functions_workflow_structured_execution import StructuredWorkflowExecution
+    from functions_workflow_definitions import workflow_definition_revision
+    from test_workflow_structured_flow import task as structured_task
+
+    runner = importlib.import_module("functions_workflow_runner")
+    results = importlib.import_module("functions_workflow_results")
+    task = structured_task("task")
+    task["instructions"] = "Include the status."
+    workflow = {
+        "id": "wf", "user_id": "owner", "durable_execution": True, "definition_version": 3,
+        "runner_type": "model", "chat_capabilities_enabled": False, "tasks": [task],
+        "flow": {"id": "root", "nodes": [{"id": "task-node", "kind": "task", "task_id": "task"}], "outputs": []},
+    }
+    prepared = runner._build_workflow_task_execution_workflow(workflow, task, previous_reply="Earlier output.")
+    assert workflow_definition_revision(prepared) != workflow_definition_revision(workflow)
+    result = {"reply": "Evaluation"}
+    calls = []
+
+    def completion(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=report("satisfied")))], usage=None)
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+    monkeypatch.setattr(runner, "_resolve_model_workflow_client", lambda *args: (client, "gpt-4o", "aoai"))
+    monkeypatch.setattr(runner, "_raise_if_workflow_run_cancelled", lambda *args: None)
+    payloads = []
+
+    def save(*args, **kwargs):
+        payloads.append(json.loads(json.dumps(args[3])))
+        return {"index": len(payloads) - 1}
+
+    def load(*args, **kwargs):
+        return json.loads(json.dumps(payloads[args[3]["index"]]))
+
+    store = WorkflowRuntimeStore(RuntimeContainer(), workflow, "run", clock=Clock())
+    store.initialize(
+        snapshot_ref={"storage": "cosmos", "schema_version": 1, "sha256": "a" * 64, "size_bytes": 100, "chunk_count": 1},
+        definition_revision="b" * 64, actor_user_id="owner", request_id="request",
+    )
+    with WorkflowRuntimeLease(store, owner_id="worker") as lease:
+        execution = StructuredWorkflowExecution(store, lease, workflow, "run", save_result=save, load_result=load)
+        execution.set_node(workflow["flow"]["nodes"][0], "root")
+        with workflow_execution_scope(execution):
+            envelope = results.build_workflow_task_result(result, workflow=workflow, run_id="run", task=task)
+            _, checked = runner._check_workflow_completeness(
+                dict(result), envelope, workflow=prepared, task=task, settings={},
+                run_id="run", durable=execution, unit_key="task:task", identity_workflow=workflow,
+            )
+    assert checked["task_completeness"]["status"] == "complete"
+    assert checked["identity"] == envelope["identity"]
+    # The check still reads the prompt the task was actually given.
+    assert "Earlier output." in json.dumps(calls[0]["messages"])
 
 
 @pytest.mark.parametrize("failure", ["failed", "pending"])

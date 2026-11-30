@@ -1,7 +1,7 @@
 # test_workflow_document_selection.py
 """
 Functional tests for rolling per-task document selection and contextual Ask AI.
-Version: 0.261.332
+Version: 0.261.497
 Implemented in: 0.261.332
 
 Exercises typed filters, real paged/authorized catalog reads, normalization and
@@ -495,6 +495,8 @@ def test_empty_selection_dispatch_calls_no_processing_or_merge_model(kind):
     namespace = extracted_runner('_execute_workflow_dispatch', '_no_document_selection_result',
         current_workflow_execution=lambda: None, _get_document_action_config=lambda _workflow: config,
         _resolve_task_document_selection=lambda *_args: config,
+        DOCUMENT_ACTION_TYPE_ANALYZE='analyze', DOCUMENT_ACTION_TYPE_SEARCH='search',
+        DOCUMENT_ACTION_TYPE_COMPARISON='comparison', DOCUMENT_ACTION_TYPE_MERGE='merge',
     )
     result = namespace['_execute_workflow_dispatch']({'document_action': config}, {}, '', 'run-1', None, {})
     assert result['selection_summary']['status'] == 'no_matches'

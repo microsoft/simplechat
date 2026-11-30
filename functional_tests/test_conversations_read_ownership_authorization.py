@@ -2,7 +2,7 @@
 # test_conversations_read_ownership_authorization.py
 """
 Functional test for personal conversation read authorization hardening.
-Version: 0.261.306
+Version: 0.261.497
 Implemented in: 0.241.011; 0.241.022; 0.241.032; 0.250.033; 0.250.035; 0.250.074; 0.250.101
 Deletion diagnostics import compatibility and scoped test imports added in: 0.261.306
 
@@ -354,7 +354,9 @@ def _route_import_stubs():
     utils_cache_module.invalidate_personal_search_cache = lambda *args, **kwargs: None
     stub_modules['utils_cache'] = utils_cache_module
 
-    return stub_modules
+    # Each stub sits over its real module, so names the route chain adds later still import;
+    # the values set above are the ones these tests control.
+    return importlib.import_module('test_support.app_stubs').overlay_real_modules(stub_modules)
 
 
 def _load_route_backend_conversations_module():

@@ -1,7 +1,7 @@
 # test_workflow_loop_inputs.py
 """
 Closed production-backed tests for workflow document/query loop inputs.
-Version: 0.261.122
+Version: 0.261.497
 Implemented in: 0.261.117
 
 Runs the real loop adapter, paged Cosmos/Search readers, metadata filtering, and
@@ -259,6 +259,8 @@ class LoopInputTests(unittest.TestCase):
             ),
             "utils_cache": module(
                 "utils_cache", generate_search_cache_key=unexpected,
+                # Caching off: these tests forbid every cache read and write.
+                get_cache_settings=lambda: (False, 300),
                 get_cached_search_results=unexpected, cache_search_results=unexpected,
                 DEBUG_ENABLED=False,
             ),

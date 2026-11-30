@@ -1,7 +1,7 @@
 # test_workflow_saved_results_container_access.py
 """
 Functional test for workflow saved results taking their access from their container.
-Version: 0.261.231
+Version: 0.261.497
 Implemented in: 0.261.231
 
 This test ensures that saved and generated workflow results are never re-checked
@@ -623,7 +623,7 @@ def test_each_task_has_its_own_model_fence(monkeypatch):
 
     helpers, _ = load_runner_helpers(dispatch)
     with Flask("model-fence").test_request_context("/"):
-        result = helpers["_execute_workflow_task_sequence"](fenced_workflow(), {}, "conversation-1", "run-1", None, {})
+        result = helpers["_execute_workflow_task_sequence"](fenced_workflow(), {"enable_workflow_completeness_check": False}, "conversation-1", "run-1", None, {})
     assert [task["status"] for task in result["task_results"]] == ["succeeded", "succeeded"]
     assert result["task_error_count"] == 0
 
@@ -650,7 +650,7 @@ def test_a_held_input_still_blocks_its_own_tasks_model_call(monkeypatch):
 
     helpers, _ = load_runner_helpers(dispatch)
     with Flask("model-fence-held").test_request_context("/"):
-        result = helpers["_execute_workflow_task_sequence"](fenced_workflow(), {}, "conversation-1", "run-1", None, {})
+        result = helpers["_execute_workflow_task_sequence"](fenced_workflow(), {"enable_workflow_completeness_check": False}, "conversation-1", "run-1", None, {})
     assert [task["status"] for task in result["task_results"]] == ["succeeded", "failed"]
     assert model_calls == []
 

@@ -1,7 +1,7 @@
 # test_workflow_loop_reporting_integration.py
 """
 Functional integration of exact Collect with the actual saved-record report dispatcher.
-Version: 0.261.122
+Version: 0.261.497
 Implemented in: 0.261.117
 
 The production task sequence and reporting adapter use private serialized results
@@ -84,7 +84,7 @@ def test_collected_records_reach_reporting_without_an_upload_or_character_clip(m
             if pauses:
                 with pytest.raises(WorkflowSuspended):
                     runner["_execute_workflow_task_sequence"](
-                        workflow, {}, "closed-conversation", "run", None, {}, actor_user_id="owner",
+                        workflow, {"enable_workflow_completeness_check": False}, "closed-conversation", "run", None, {}, actor_user_id="owner",
                     )
                 assert store.read()["state"] == "paused" and "retained" in store.read()["gate"]["reason"]
                 assert requests == []
@@ -97,7 +97,7 @@ def test_collected_records_reach_reporting_without_an_upload_or_character_clip(m
                 assert list(retained.iter_records()) == rows
                 return
             result = runner["_execute_workflow_task_sequence"](
-                workflow, {}, "closed-conversation", "run", None, {}, actor_user_id="owner",
+                workflow, {"enable_workflow_completeness_check": False}, "closed-conversation", "run", None, {}, actor_user_id="owner",
             )
     assert result["workflow_outcome"] == {"status": "completed", "success": True}
     assert calls.count("body") == 20 and calls.count("report") == 1

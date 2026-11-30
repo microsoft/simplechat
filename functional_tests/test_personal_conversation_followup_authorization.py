@@ -2,7 +2,7 @@
 # test_personal_conversation_followup_authorization.py
 """
 Functional test for personal conversation authorization follow-up.
-Version: 0.241.022
+Version: 0.261.497
 Implemented in: 0.241.012; 0.241.022
 
 This test ensures destructive, file-content, and frontend personal
@@ -191,7 +191,9 @@ def _install_route_backend_conversations_stubs():
     thoughts_module.delete_thoughts_for_conversation = lambda *args, **kwargs: None
     stub_modules['functions_thoughts'] = thoughts_module
 
-    for module_name, module in stub_modules.items():
+    # Each stub sits over its real module, so names the route chain adds later still import.
+    overlaid = importlib.import_module('test_support.app_stubs').overlay_real_modules(stub_modules)
+    for module_name, module in overlaid.items():
         sys.modules[module_name] = module
 
 
@@ -284,7 +286,9 @@ def _install_route_backend_documents_stubs():
     swagger_module.get_auth_security = lambda: {}
     stub_modules['swagger_wrapper'] = swagger_module
 
-    for module_name, module in stub_modules.items():
+    # Each stub sits over its real module, so names the route chain adds later still import.
+    overlaid = importlib.import_module('test_support.app_stubs').overlay_real_modules(stub_modules)
+    for module_name, module in overlaid.items():
         sys.modules[module_name] = module
 
 
@@ -360,7 +364,9 @@ def _install_route_frontend_conversations_stubs():
     swagger_module.get_auth_security = lambda: {}
     stub_modules['swagger_wrapper'] = swagger_module
 
-    for module_name, module in stub_modules.items():
+    # Each stub sits over its real module, so names the route chain adds later still import.
+    overlaid = importlib.import_module('test_support.app_stubs').overlay_real_modules(stub_modules)
+    for module_name, module in overlaid.items():
         sys.modules[module_name] = module
 
 

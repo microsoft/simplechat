@@ -1,7 +1,7 @@
 # test_workflow_data_flow_execution.py
 """
 Functional tests for native data-flow execution through real workflow functions.
-Version: 0.261.234
+Version: 0.261.497
 Implemented in: 0.261.108
 Saved outputs stopped re-checking their sources in: 0.261.231
 Run entrypoint harness restored in: 0.261.234
@@ -22,7 +22,7 @@ from functions_workflow_results import authorize_workflow_task_result_read, load
 
 def run(runner, workflow):
     return runner["_execute_workflow_task_sequence"](
-        workflow, {}, "conversation-inventory", "run-inventory", None, {}, actor_user_id="owner",
+        workflow, {"enable_workflow_completeness_check": False}, "conversation-inventory", "run-inventory", None, {}, actor_user_id="owner",
     )
 
 

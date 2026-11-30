@@ -2,7 +2,7 @@
 # test_ui_redirect_edge.py
 """
 Functional test for the classic to V2 edge redirect.
-Version: 0.261.449
+Version: 0.261.497
 Implemented in: 0.261.448
 
 When the modern interface is selected, a GET of a classic page is answered with a 302 to its V2
@@ -702,6 +702,17 @@ def test_modern_mode_without_the_bundle_is_classic_with_one_throttled_warning(mo
     # After the interval the process says so again; before it, it does not.
     interval = functions_ui_pages.BUNDLE_WARNING_INTERVAL_SECONDS
     started = functions_ui_pages._bundle_warning_logged_at
+    assert functions_ui_pages._warn_bundle_missing_once(now=started + interval - 1) is False
+    assert functions_ui_pages._warn_bundle_missing_once(now=started + interval) is True
+    assert world.logged == ["warned", "warned"]
+
+
+def test_the_warning_interval_holds_for_a_clock_value_that_rounds(monkeypatch):
+    """(893.094139618 + 3600) - 893.094139618 is 3599.9999999999995; the interval still ends."""
+    world = PredicateWorld(monkeypatch)
+    started = 893.094139618
+    interval = functions_ui_pages.BUNDLE_WARNING_INTERVAL_SECONDS
+    assert functions_ui_pages._warn_bundle_missing_once(now=started) is True
     assert functions_ui_pages._warn_bundle_missing_once(now=started + interval - 1) is False
     assert functions_ui_pages._warn_bundle_missing_once(now=started + interval) is True
     assert world.logged == ["warned", "warned"]
