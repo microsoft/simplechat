@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for core service key deployment path and OpenAI endpoint-only fallback.
-Version: 0.261.405
+Version: 0.261.489
 Implemented in: 0.240.005
 Optional Web IQ supplied-secret exception added in: 0.261.405
 
@@ -14,11 +14,12 @@ back to manual key configuration when automatic retrieval is not available.
 import sys
 from pathlib import Path
 
+from test_support.versioning import assert_app_version_at_least
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 POSTCONFIG_PATH = REPO_ROOT / "deployers" / "bicep" / "postconfig.py"
 APP_SERVICE_BICEP_PATH = REPO_ROOT / "deployers" / "bicep" / "modules" / "appService.bicep"
-CONFIG_PATH = REPO_ROOT / "application" / "single_app" / "config.py"
 CORE_MODULE_PATHS = [
     REPO_ROOT / "deployers" / "bicep" / "modules" / "azureContainerRegistry.bicep",
     REPO_ROOT / "deployers" / "bicep" / "modules" / "contentSafety.bicep",
@@ -168,13 +169,7 @@ def test_version_updated():
     """Verify the config version matches this deployment fix."""
     print("🔍 Testing config version update...")
 
-    content = read_text(CONFIG_PATH)
-    expected_version = 'VERSION = "0.240.005"'
-
-    if expected_version not in content:
-        print(f"❌ Expected version not found in config.py: {expected_version}")
-        return False
-
+    assert_app_version_at_least("0.240.005")
     print("✅ Config version updated for deployment fix")
     return True
 

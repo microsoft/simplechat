@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.489)**
+
+#### Bug Fixes
+
+*   **Azure Government Speech Deployment Configuration**
+    *   Speech post-configuration now converts the provisioned STS token URL into the custom-domain resource endpoint, selects the deployment authentication mode, records the managed-identity Speech resource metadata, enables the deployed voice capabilities, and preserves administrator-managed Speech settings when no resource is provisioned.
+    *   The live Azure Government configuration was validated with managed identity through voice discovery, text-to-speech, and speech-to-text; 556 Azure voices were returned and the generated speech was successfully transcribed.
+    *   (Ref: `postconfig.py`, `test_deployment_configuration.py`, [Azure Government Speech Routing and Deployment Configuration](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md))
+
 ### **(v0.261.488)**
 
 #### Bug Fixes

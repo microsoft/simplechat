@@ -1,6 +1,8 @@
-# Azure Government Speech routing and failure reporting (0.261.450)
+# Azure Government Speech routing, failure reporting, and deployment configuration (0.261.489)
 
-Fixed in version: **0.261.450**
+Speech routing and failure reporting fixed in version: **0.261.450**
+
+Deployment configuration fixed in version: **0.261.489**
 
 Tracking issue: [#1946](https://github.com/microsoft/simplechat/issues/1946).
 Application version: `application/single_app/config.py`.
@@ -22,6 +24,17 @@ These are code-level findings, not a confirmed diagnosis of a customer's inciden
 No customer logs, credentials, deployed version, authentication mode, or failing
 workflow were available.
 
+Version 0.261.489 addresses a separate deployment-time root cause. The Bicep
+Speech account output is an STS token URL ending in
+`/sts/v1.0/issuetoken`, while the application requires the resource base
+endpoint for Speech SDK configuration. Post-configuration previously persisted
+that STS URL verbatim, left authentication on the key default without populating
+a key for managed-identity deployments, omitted the Speech resource ID, and did
+not enable chat voice input or responses. A live Government deployment confirmed
+that this combination returned fallback voices with "Speech service not
+configured" even though the Speech resource and App Service identity RBAC were
+valid.
+
 ## Changes and compatibility
 
 `application/single_app/functions_documents.py` constructs managed-identity
@@ -38,6 +51,15 @@ Token audience selection in `config.py` is unchanged. For Government deployments
 configure `AZURE_ENVIRONMENT=usgovernment`, the resource's Government endpoint
 (for example, `https://<resource-name>.cognitiveservices.azure.us`), matching
 location such as `usgovvirginia`, resource ID, and identity permissions.
+
+`deployers/bicep/postconfig.py` now normalizes a deployed Speech endpoint by
+removing the STS token path. When a Speech resource is deployed, post-configuration
+also enables audio upload transcription, chat speech-to-text, and chat
+text-to-speech; persists the selected deployment authentication mode; records the
+subscription, resource group, resource name, and full Speech resource ID; and
+clears the unused key for managed-identity deployments. If the deployment does
+not provision Speech, existing administrator-managed Speech settings are
+preserved rather than overwritten with empty values.
 
 `application/single_app/route_backend_speech.py` uses thread-safe completion and
 failure signals. Service-error cancellation and unexpected interruption raise
@@ -77,3 +99,21 @@ is checked with both the locally installed 1.47.0 and application's pinned 1.48.
 This does not prove service availability, RBAC, network access, or successful
 recognition/synthesis against a deployed Government resource; those still require
 an authorized environment-specific smoke test.
+
+`functional_tests/test_deployment_configuration.py` now runs the real
+post-configuration entry point with a Government Speech STS endpoint and verifies
+that it persists a base custom-domain endpoint, managed-identity metadata, and
+enabled voice capabilities. It also verifies that a deployment without Speech
+preserves manual settings.
+
+## Live validation
+
+In the Azure Government deployment, the corrected settings completed a
+managed-identity round trip using 556 live voices returned from the configured
+Speech resource:
+
+1. Voice discovery returned `source: "azure"` and no warning.
+2. `POST /api/chat/tts` returned HTTP 200 `audio/mpeg`.
+3. The generated MP3 was converted to 16 kHz mono WAV.
+4. `POST /api/speech/transcribe-chat` returned HTTP 200 with
+   `Testing Azure government speech integration.`

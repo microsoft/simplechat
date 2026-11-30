@@ -1,9 +1,10 @@
 # test_deployment_configuration.py
 """Postconfig environment, cache publication and create-only Search regressions.
 
-Version: 0.261.405
+Version: 0.261.489
 Implemented in: 0.261.028
 Video Indexer settings preservation and region coverage added in: 0.261.264
+Speech endpoint and managed-identity configuration coverage added in: 0.261.489
 Uses the real settings store with fake services; never contacts Azure.
 """
 
@@ -468,6 +469,66 @@ def test_postconfig_writes_deployed_video_indexer_region(monkeypatch, world, rep
     assert document["video_indexer_subscription_id"] == "subscription"
     assert document["video_indexer_endpoint"] == "https://api.videoindexer.ai"
     assert document["video_indexer_arm_api_version"] == "2025-04-01"
+
+
+MANUAL_SPEECH_SETTINGS = {
+    "enable_audio_file_support": True,
+    "enable_speech_to_text_input": True,
+    "enable_text_to_speech": True,
+    "speech_service_endpoint": "https://manual-speech.cognitiveservices.azure.us",
+    "speech_service_location": "usgovvirginia",
+    "speech_service_authentication_type": "key",
+    "speech_service_key": "manual-key",
+    "speech_service_subscription_id": "manual-subscription",
+    "speech_service_resource_group": "manual-group",
+    "speech_service_resource_name": "manual-speech",
+    "speech_service_resource_id": (
+        "/subscriptions/manual-subscription/resourceGroups/manual-group"
+        "/providers/Microsoft.CognitiveServices/accounts/manual-speech"
+    ),
+}
+
+
+def test_postconfig_configures_deployed_speech_for_managed_identity(monkeypatch, world):
+    """A deployed Government Speech account gets usable MI settings instead of the STS URL."""
+    environment = {
+        **POSTCONFIG_VIDEO_BASE_ENVIRONMENT,
+        "var_deploymentLocation": "usgovvirginia",
+        "var_speechServiceEndpoint": (
+            "https://app-env-speech.cognitiveservices.azure.us/sts/v1.0/issuetoken"
+        ),
+    }
+    run_postconfig_entrypoint(monkeypatch, world, environment)
+    document = world.cosmos.document
+    assert document["speech_service_endpoint"] == (
+        "https://app-env-speech.cognitiveservices.azure.us"
+    )
+    assert document["speech_service_location"] == "usgovvirginia"
+    assert document["speech_service_authentication_type"] == "managed_identity"
+    assert document["speech_service_subscription_id"] == "subscription"
+    assert document["speech_service_resource_group"] == "group"
+    assert document["speech_service_resource_name"] == "app-env-speech"
+    assert document["speech_service_resource_id"] == (
+        "/subscriptions/subscription/resourceGroups/group"
+        "/providers/Microsoft.CognitiveServices/accounts/app-env-speech"
+    )
+    assert document["speech_service_key"] == ""
+    assert document["enable_audio_file_support"] is True
+    assert document["enable_speech_to_text_input"] is True
+    assert document["enable_text_to_speech"] is True
+
+
+def test_postconfig_preserves_manual_speech_settings_without_deployment(monkeypatch, world):
+    """A provision without Speech must not blank administrator-managed Speech settings."""
+    world.cosmos.document.update(MANUAL_SPEECH_SETTINGS)
+    environment = {
+        **POSTCONFIG_VIDEO_BASE_ENVIRONMENT,
+        "var_speechServiceEndpoint": "",
+        "var_deploymentLocation": "usgovvirginia",
+    }
+    run_postconfig_entrypoint(monkeypatch, world, environment)
+    for key, value in MANUAL_SPEECH_SETTINGS.items():
+        assert world.cosmos.document[key] == value, key
 
 
 @pytest.mark.parametrize("failure", [False, True])
