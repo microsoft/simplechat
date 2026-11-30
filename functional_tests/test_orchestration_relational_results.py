@@ -1,7 +1,7 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 0.261.495
+Version: 0.261.502
 Implemented in: 0.261.437; 0.261.446
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
@@ -233,11 +233,18 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         "evaluation_correction", "evaluation_exhausted", "schema_correction",
         "prior_attempt", "prior_attempt_other_turn", "prior_attempt_completed",
         "reply_cut_off_after_finding", "reply_empty_exhausted", "reply_refused",
+        # 0.261.500: the author is asked again while its finding is new, up to the ceiling.
+        "four_corrections", "correction_ceiling", "prior_attempt_repeated",
+        "reply_cut_budget_grows", "reply_cut_budget_fixed",
+        # 0.261.502: the author reads and writes a label in place of each document ID.
+        "source_labels",
     ],
 )
 def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(monkeypatch, mutation):
     with bridge_runtime(monkeypatch) as runtime:
         documents, data = prepare(runtime)
+        if mutation == "source_labels":
+            runtime.native.settings["enable_chat_orchestration_sources_by_name"] = True
         module = importlib.import_module("functions_orchestration_native_results")
         checkpoints = importlib.import_module("functions_orchestration_checkpoints")
         contracts = importlib.import_module("functions_orchestration_result_contracts")
@@ -364,7 +371,10 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             "two_corrections": 2, "correction_exhausted": 3,
             "evaluation_correction": 1, "evaluation_exhausted": 3, "schema_correction": 1,
             "reply_cut_off_after_finding": 1,
+            "four_corrections": 4, "correction_ceiling": 9, "prior_attempt_repeated": 3,
         }.get(mutation, 0)
+        # These authors name a different missing column on every call, so each finding is new.
+        new_finding_each_call = mutation in ("two_corrections", "four_corrections", "correction_ceiling")
         # The harness's own error names its rule as ``validation_rule``. Its module needs the
         # application's logging, which this offline runtime doubles, so the class is stood in
         # for where the owner looks it up: by name in the loaded module.
@@ -373,7 +383,10 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 self.code, self.validation_rule, self.stage = code, rule, stage
                 super().__init__(code)
 
-        if mutation in ("reply_cut_off_after_finding", "reply_empty_exhausted", "reply_refused"):
+        if mutation in (
+            "reply_cut_off_after_finding", "reply_empty_exhausted", "reply_refused",
+            "reply_cut_budget_grows", "reply_cut_budget_fixed",
+        ):
             runtime.native.patcher.setitem(
                 sys.modules, "functions_orchestration_execution",
                 types.SimpleNamespace(HarnessExecutionError=harness_error),
@@ -382,6 +395,8 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             "reply_cut_off_after_finding": ("generation_incomplete", (2,)),
             "reply_empty_exhausted": ("reply_empty", (1, 2, 3)),
             "reply_refused": ("reply_refused", (1,)),
+            "reply_cut_budget_grows": ("generation_incomplete", (1, 2)),
+            "reply_cut_budget_fixed": ("generation_incomplete", (1, 2, 3)),
         }.get(mutation, (None, ()))
 
         def invoke(prompt, *, stage, metadata):
@@ -407,14 +422,29 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                     # a property its operation does not define.
                     faulty["steps"][1]["private_marker"] = True
                 else:
-                    faulty["steps"][0]["on"][0]["right"] = "catalog.missing"
+                    faulty["steps"][0]["on"][0]["right"] = (
+                        f"catalog.missing{len(calls)}" if new_finding_each_call and len(calls) > 1
+                        else "catalog.missing"
+                    )
                 return json.dumps(faulty)
             if mutation == "authored_version":
                 # The author names the other format; the operations decide, with no correction.
                 return json.dumps({**spec, "version": "tabular-relate-v2"})
+            if mutation == "source_labels":
+                # The author names each dataset's document by the label it was shown.
+                labelled = deepcopy(spec)
+                labelled["datasets"][0]["document_id"] = "doc:1"
+                labelled["datasets"][1]["document_id"] = "doc:2"
+                return json.dumps(labelled)
             return json.dumps(spec)
 
         invoke.enforces_complete_generation = True
+        if mutation in ("reply_cut_budget_grows", "reply_cut_budget_fixed"):
+            # What the bound model call offers: its own output budget, and the larger one a
+            # cut reply may be answered with. A budget that cannot grow is returned unchanged.
+            limit = 4000 if mutation == "reply_cut_budget_grows" else 1000
+            invoke.output_tokens = 1000
+            invoke.larger_output_tokens = lambda used: min(used * 2, limit)
         runtime.context.invoke_prompt = invoke
         binding = "lowering-binding"
         checkpoint_container = ResultContainer()
@@ -437,6 +467,21 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             rejected = deepcopy(spec)
             rejected["steps"][0]["on"][0]["right"] = "catalog.missing"
             completed = mutation == "prior_attempt_completed"
+            last_failure = {
+                "category": "relational_column_missing", "check": "column_missing",
+                "step_index": 0, "program": rejected,
+                "feedback": {"missing_columns": ["catalog.missing"]},
+            }
+            if mutation == "prior_attempt_repeated":
+                # The finding exactly as the previous attempt saved it, so that meeting it
+                # again is recognised: the one the validator raises for this program.
+                relational = importlib.import_module("functions_tabular_relational")
+                with pytest.raises(relational.TabularRelationalError) as refused:
+                    relational.check_relational_columns(
+                        relational.normalize_relational_spec(rejected, ["source-1", "source-2"]),
+                        {"sales": ["code", "quantity"], "catalog": ["sku", "price"]},
+                    )
+                last_failure = {**module._safe_program_correction(refused.value), "program": rejected}
             prior_store.save_lowering_state(
                 runtime.step["step_id"], {
                     "version": "tabular-program-lowering-v1",
@@ -444,11 +489,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                     "completion_contract_version": "harness-stop-v1",
                     "completion_confirmed": True, "program": rejected,
                     "program_sha256": hashlib.sha256(contracts.canonical_bytes(rejected)).hexdigest(),
-                    **({} if completed else {"last_failure": {
-                        "category": "relational_column_missing", "check": "column_missing",
-                        "step_index": 0, "program": rejected,
-                        "feedback": {"missing_columns": ["catalog.missing"]},
-                    }}),
+                    **({} if completed else {"last_failure": last_failure}),
                 }, binding="prior-binding", input_fingerprint="0" * 64,
             )
         runtime.context.completeness_store = checkpoint_store
@@ -518,25 +559,85 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 "header_row"
             ] = 2
         result = execute(runtime)
-        if mutation in ("reply_empty_exhausted", "reply_refused"):
-            # No whole program came back. An empty reply is asked again while calls remain; a
-            # refused one is not. Either way the cause is logged by its rule.
+        if mutation == "source_labels":
+            # The preparation the author read names documents by label and never by ID, and
+            # the program it wrote with labels is the one that ran.
+            assert result["status"] == "completed", result
+            sent = json.dumps(prompts[0])
+            assert '"doc:1"' in sent and '"doc:2"' in sent
+            assert "source-1" not in sent and "source-2" not in sent and len(calls) == 1
+            saved = checkpoint_store.load_lowering_state(
+                runtime.step["step_id"], binding=binding,
+                input_fingerprint=fingerprint(runtime.step, runtime.context),
+            )
+            assert [item["document_id"] for item in saved["program"]["datasets"]] == ["source-1", "source-2"]
+            return
+        if mutation == "reply_cut_budget_grows":
+            # A reply cut at its budget is the server's to correct: each next call is given
+            # twice the budget, and the third reply fits.
+            assert result["status"] == "completed", result
+            assert [metadata.get("output_tokens") for _stage, metadata in calls] == [None, 2000, 4000]
+            cut = [item for item in failures if (item or {}).get("correction_check") == "complete_generation"]
+            assert [(item["reply_budget"], item["finding_new"]) for item in cut] == [(2000, True), (4000, True)]
+            return
+        if mutation == "reply_cut_budget_fixed":
+            # The budget cannot grow, so the second cut reply is the first finding again and
+            # the step stops there instead of spending every call on the same budget.
             assert result["status"] == "failed", result
-            assert len(calls) == (3 if mutation == "reply_empty_exhausted" else 1)
+            assert [metadata.get("output_tokens") for _stage, metadata in calls] == [None, 1000]
+            cut = [item for item in failures if (item or {}).get("correction_check") == "complete_generation"]
+            assert [(item["reply_budget"], item["finding_new"]) for item in cut] == [(1000, True), (1000, False)]
+            assert result["failure"].get("calculation_cause") == "generation_incomplete"
+            assert len(commits(runtime)) == initial_commits
+            return
+        if mutation in ("reply_empty_exhausted", "reply_refused"):
+            # No whole program came back. An empty reply is asked again once: a second empty
+            # reply is the same finding, which ends the step. A refused reply is not asked
+            # again at all. Either way the cause is logged by its rule.
+            assert result["status"] == "failed", result
+            assert len(calls) == (2 if mutation == "reply_empty_exhausted" else 1)
             bridge = [item for item in failures if (item or {}).get("execution_code") == "model_failed"]
             assert [item["execution_rule"] for item in bridge] == [no_program[0]]
             assert (result["failure"].get("calculation_cause") == "generation_incomplete") == (
                 mutation == "reply_empty_exhausted"
             )
             asked_again = [item for item in failures if (item or {}).get("correction_check") == "reply_empty"]
-            assert len(asked_again) == (3 if mutation == "reply_empty_exhausted" else 0)
+            assert len(asked_again) == (2 if mutation == "reply_empty_exhausted" else 0)
             assert len(commits(runtime)) == initial_commits
             return
         if mutation in ("correction_exhausted", "evaluation_exhausted"):
+            # 0.261.500: the same finding a second time ends the step. The author was told
+            # nothing new, so a third call would be asked the same thing again.
             assert result["status"] == "failed", result
-            assert len(calls) == module.LOWERING_MAX_CALLS == checkpoints.LOWERING_STATE_MAX_CALLS == 3
+            assert len(calls) == 2
+            returned = [item for item in failures if "finding_new" in (item or {})]
+            assert [item["finding_new"] for item in returned] == [True, False]
+            assert [item["correction_repeated"] for item in returned] == [False, True]
             assert len(commits(runtime)) == initial_commits
             assert "catalog.missing" not in json.dumps(failures, default=str)
+            # The stop is saved: the step entered again does not call its author again.
+            state = checkpoint_store.load_lowering_state(
+                "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
+            )
+            assert (state["phase"], state["finding_repeated"], len(state["findings"])) == ("failure_saved", True, 2)
+            assert execute(runtime)["status"] == "failed" and len(calls) == 2
+            return
+        if mutation == "correction_ceiling":
+            # Every finding is new, so the author is asked up to the ceiling and no further.
+            assert result["status"] == "failed", result
+            assert len(calls) == module.LOWERING_MAX_CALLS == checkpoints.LOWERING_STATE_MAX_CALLS == 6
+            returned = [item for item in failures if "finding_new" in (item or {})]
+            assert [item["finding_new"] for item in returned] == [True] * 6
+            assert [item["calls_used"] for item in returned] == [1, 2, 3, 4, 5, 6]
+            assert len(commits(runtime)) == initial_commits
+            return
+        if mutation == "prior_attempt_repeated":
+            # The previous attempt ended on this finding and the author was given it. Meeting
+            # it again on the first call is a repeat, so this attempt spends one call, not all.
+            assert result["status"] == "failed", result
+            assert len(calls) == 1
+            returned = [item for item in failures if "finding_new" in (item or {})]
+            assert [item["finding_new"] for item in returned] == [False]
             return
         if (mutation or "").startswith("prior_attempt"):
             assert result["status"] == "completed", result
@@ -573,7 +674,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             return
         if mutation not in (
             None, "resume_correction", "two_corrections", "authored_version", "evaluation_correction",
-            "schema_correction",
+            "schema_correction", "four_corrections",
         ):
             assert result["status"] == "failed", result
             assert result["failure"]["native_code"] in {
@@ -587,6 +688,8 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         )
         assert len(calls) == {
             "two_corrections": 3, "evaluation_correction": 2, "schema_correction": 2,
+            # Four different findings used to end the step at its third call.
+            "four_corrections": 5,
         }.get(mutation, 1)
         if mutation == "schema_correction":
             # 0.261.495: a program that fails its schema was returned as "schema, step 0" and
@@ -599,6 +702,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert problem["allowed_properties"] == ["id", "input", "op", "transform"]
             assert prompts[1]["rejection"]["location"] == {
                 "schema_keyword": "additionalproperties", "schema_problem_count": 1, "step_op": "derive",
+                "schema_path": "steps_1",
             }
             assert prompts[1]["rejected_program"]["steps"][1]["private_marker"] is True
             returned = [item for item in failures if (item or {}).get("correction_check") == "schema"]
@@ -606,6 +710,8 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert returned[0]["native_schema_keyword"] == "additionalproperties"
             assert (returned[0]["native_step_index"], returned[0]["native_step_op"]) == (1, "derive")
             assert returned[0]["native_schema_problem_count"] == 1
+            # 0.261.500: the log says which part of the program it was, by the schema's names.
+            assert returned[0]["native_schema_path"] == "steps_1"
             # The property the author invented is its own text: it is counted, never logged.
             assert "private_marker" not in json.dumps(failures, default=str)
         if mutation == "evaluation_correction":
@@ -618,15 +724,16 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert prompts[1]["rejected_program"]["steps"][1]["transform"]["fields"][0]["expression"]["op"] == "case"
             assert "comparison_operands_have_incompatible_types" in prompts[1]["instructions"]
             returned = [item for item in failures if (item or {}).get("correction_origin") == "evaluation"]
-            assert len(returned) == 1 and returned[0]["calls_used"] == 1 and returned[0]["calls_limit"] == 3
+            assert len(returned) == 1 and returned[0]["calls_used"] == 1 and returned[0]["calls_limit"] == 6
+            assert returned[0]["finding_new"] is True
         assert calls[0][1]["require_complete_generation"] is True
         if mutation == "two_corrections":
             assert "rejection" not in prompts[0]
-            for corrected in prompts[1:]:
+            for corrected, missing in zip(prompts[1:], ("catalog.missing", "catalog.missing2")):
                 feedback = corrected["rejection"]["feedback"]
-                assert feedback["missing_columns"] == ["catalog.missing"]
+                assert feedback["missing_columns"] == [missing]
                 assert "catalog.sku" in feedback["available_columns"]
-                assert corrected["rejected_program"]["steps"][0]["on"][0]["right"] == "catalog.missing"
+                assert corrected["rejected_program"]["steps"][0]["on"][0]["right"] == missing
             assert "catalog.missing" not in json.dumps(failures, default=str)
         state = checkpoint_store.load_lowering_state(
             "compute", binding=binding, input_fingerprint=fingerprint(
@@ -636,7 +743,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         assert state["phase"] == "retained"
         assert state["calls_used"] == {
             "resume_correction": 2, "two_corrections": 3, "evaluation_correction": 2,
-            "schema_correction": 2,
+            "schema_correction": 2, "four_corrections": 5,
         }.get(mutation, 1)
         assert state["completion_confirmed"] is True
         assert state["program_sha256"] == hashlib.sha256(

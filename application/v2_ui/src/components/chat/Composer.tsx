@@ -1474,7 +1474,28 @@ export function Composer({
             }
             return;
         }
-        if (streaming || !canPost || uploadsBlocked || workflowResultOpening) {
+        // A send that is refused says why. Returning without a word left a typed message in
+        // the box with nothing to show it had not been sent.
+        if (streaming) {
+            toast.info('A response is still in progress. Stop it, or wait for it to finish, then send again.');
+            return;
+        }
+        if (!canPost) {
+            toast.error('You cannot post messages in this conversation.');
+            return;
+        }
+        if (uploadsBlocked) {
+            toast.info(
+                agreementPending
+                    ? AGREEMENT_PENDING_MESSAGE
+                    : uploading
+                      ? 'Wait for the upload to finish, then send again.'
+                      : 'Remove the upload that failed, or upload it again, then send.',
+            );
+            return;
+        }
+        if (workflowResultOpening) {
+            toast.info('The workflow result is still opening. Send again in a moment.');
             return;
         }
         if (orchestrating && orchestrationBlocked) {

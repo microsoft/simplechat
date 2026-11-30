@@ -10,6 +10,8 @@ from azure.core.exceptions import AzureError
 from agent_execution_context import current_agent_execution
 from agent_interaction_contracts import agent_tool_call_id, UserInputError, UserInputRequired
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
+from functions_orchestration_correction import finding_identity
+from functions_orchestration_turn_ledger import FINDING_ASKED_AGAIN, FINDING_CEILING, current_ledger
 from functions_user_input import question_run_state, request_user_input
 
 
@@ -92,7 +94,14 @@ class UserInputPlugin:
         no question was opened. ``None`` when the fault is not in the specification or the
         limit is reached.
         """
+        # Recorded in the ledger of the turn this invocation runs in, when it runs in one.
+        ledger, place = current_ledger()
         if not error.in_specification or self._findings_returned >= SPECIFICATION_FINDING_LIMIT:
+            if error.in_specification:
+                ledger.append(
+                    "step", "agent", "finding", code=error.code, rule=error.rule,
+                    outcome=FINDING_CEILING, count=self._findings_returned, **place,
+                )
             return None
         self._findings_returned += 1
         log_event(
@@ -106,11 +115,16 @@ class UserInputPlugin:
                 specification_finding_limit=SPECIFICATION_FINDING_LIMIT,
             ),
         )
-        return json.dumps({"finding": {
+        finding = {
             "error_code": error.code, "validation_rule": error.rule, **error.detail,
             "question_opened": False, "findings_returned": self._findings_returned,
             "finding_limit": SPECIFICATION_FINDING_LIMIT,
-        }}, ensure_ascii=True)
+        }
+        ledger.append(
+            "step", "agent", "finding", identity=finding_identity(finding), code=error.code,
+            rule=error.rule, outcome=FINDING_ASKED_AGAIN, count=self._findings_returned, **place,
+        )
+        return json.dumps({"finding": finding}, ensure_ascii=True)
 
     @kernel_function(
         name="request_user_input",

@@ -1,6 +1,6 @@
 # known_failures.txt
 # Functional tests that are known to fail against the current application.
-# Version: 0.261.491
+# Version: 0.261.500
 #
 # Each line is `file::test  # reason` or `file  # reason`, relative to functional_tests/.
 # Listed tests run as expected failures (xfail, strict): a listed test that passes fails
@@ -516,7 +516,6 @@ test_new_foundry_ui_visibility.py::test_new_foundry_ui_visibility               
 test_nist_pdf_url_processing_fix.py::test_nist_pdf_url_processing                 # script-style check returned False
 test_no_auth_external_healthcheck_admin_setting.py::test_no_auth_healthcheck_admin_template  # script-style check returned False
 test_notification_polling_redirect_guard.py::test_notification_polling_redirect_guard_contract  # assertion: assert "{% if session.get('user') %}\n <!-- Notifications JavaScript (for badge polling on authenticated pages...
-test_orchestration_action_chart_delivery.py::test_a_gather_only_plan_gets_one_correction_round  # assertion: AssertionError: An extra content-generation call was attempted.
 test_orchestration_action_runtime.py::test_model_context_never_accepts_client_credentials_or_actor_overrides  # assertion: AssertionError: assert [{'active_gro...-model', ...}] == [{'active_gro...id': 'actor'}]
 test_orchestration_action_runtime.py::test_selected_model_governance_precedes_secret_hydration[global-governance_global_endpoints]  # out of date: NameError: name 'routing_schema_version' is not defined
 test_orchestration_action_runtime.py::test_selected_model_governance_precedes_secret_hydration[group-governance_group_endpoints]  # out of date: NameError: name 'routing_schema_version' is not defined

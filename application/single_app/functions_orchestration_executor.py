@@ -65,6 +65,7 @@ from functions_orchestration_context import (
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
 from functions_orchestration_progress import ProgressLedger
+from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
     CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
@@ -667,6 +668,37 @@ def _narrative_consumed_steps(steps, statuses, context, response_reference):
             if spec.binding.step_id in context.task_results
         )
     return accepted
+
+
+def _record_step_ended(context, step, record, result):
+    """Enter a step's outcome in the turn's ledger: codes and counts, never its result.
+
+    ``calls`` is every model request the step made, which includes the calls its own
+    correction loop recorded one by one. A reused step made none.
+    """
+    ledger = ledger_of(context)
+    failure = record.get('failure') if isinstance(record.get('failure'), dict) else {}
+    place = {
+        'run_id': getattr(context, 'run_id', None), 'step_id': step.get('step_id'),
+        'capability_id': step.get('capability_id'),
+    }
+    ledger.append(
+        'step', 'server', 'ended', outcome=record.get('status'), code=failure.get('code'),
+        rule=failure.get('calculation_cause'), reused=record.get('reused') is True,
+        calls=sum(
+            row.get('request_count', 0) for row in record.get('model_usage') or []
+            if isinstance(row, dict) and type(row.get('request_count')) is int
+        ),
+        **place,
+    )
+    completeness = result.get('task_completeness') if isinstance(result, dict) else None
+    if isinstance(completeness, dict):
+        # The answer's check: how it ended, how many checks ran and how many corrections.
+        ledger.append(
+            'answer', 'checker', 'ended', outcome=completeness.get('status'),
+            code=completeness.get('reason_code'), calls=completeness.get('checks'),
+            count=completeness.get('corrections'), **place,
+        )
 
 
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
@@ -1545,6 +1577,9 @@ def _execute_dependency_plan(
     records, statuses, hints = [], {}, []
     hint_limit = _replan_hint_limit(settings)
     context.accepted_partial_inputs = set()
+    # Where this context's ledger entries belong: this run and, below, the running step.
+    ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
+    context.ledger_place = ledger_place
     ledger = ProgressLedger(settings, context)
     context._completed_result_step_ids = set()
     context._failed_result_step_ids = set()
@@ -1559,6 +1594,7 @@ def _execute_dependency_plan(
 
     for index, step in enumerate(steps):
         step_id = step['step_id']
+        ledger_place.update(step_id=step_id, capability_id=step['capability_id'])
         context.step_token_usage = {}
         context.step_model_usage = []
         started_at, completed_at, elapsed = None, None, 0
@@ -1866,6 +1902,7 @@ def _execute_dependency_plan(
         })
         save(record)
         records.append(record)
+        _record_step_ended(context, step, record, result)
         _emit(emit, {'type': 'step', 'phase': status, **record, 'completed': index + 1, 'total': len(steps)})
 
     enabled = [step for step in steps if step['enabled']]

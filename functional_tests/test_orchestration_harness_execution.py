@@ -1,7 +1,7 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 0.261.495
+Version: 0.261.500
 Implemented in: 0.261.127
 Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
 Delivery summary states rows only for files of records, and a readable size, in: 0.261.481
@@ -611,6 +611,54 @@ def test_strict_source_scope_guards_the_actual_answer_model_boundary(
     assert usage.get("total_tokens", 0) == (0 if boundary == "before_call" else 10)
     assert messages == [] and all(client.closed for client in harness.clients)
     assert execution.lease.stopped.is_set() and enabled is False
+
+
+def test_a_call_may_be_given_a_larger_output_budget_within_the_models_limit(harness, monkeypatch):
+    """0.261.500: a caller answering a cut reply asks for a larger budget on its next call.
+
+    The budget grows to the model's declared output limit and no further. A response length
+    configured on the model is its owner's limit, so for such a model nothing grows.
+    """
+    harness.create(replies=["unused"])
+    execution = harness.prepare()
+    response = SimpleNamespace(
+        usage=SimpleNamespace(prompt_tokens=11, completion_tokens=7, total_tokens=18),
+        choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="ok", refusal=None))],
+    )
+    create = Mock(return_value=response)
+    monkeypatch.setattr(execution.answer_model, "create_completion", create)
+    execution_module = importlib.import_module("functions_orchestration_execution")
+    monkeypatch.setattr(
+        execution_module, "resolve_model_token_budget",
+        lambda *args, **kwargs: SimpleNamespace(output_limit=10000),
+    )
+    try:
+        # This model has no configured response length, so the budget is the harness's own.
+        monkeypatch.setattr(execution.answer_model, "response_length", None)
+        invoke = build_harness_invoke_prompt(
+            execution.answer_model, token_usage={}, revalidate=execution._revalidate_context,
+        )
+        own = invoke.output_tokens
+        assert own == 4000
+        assert invoke.larger_output_tokens(own) == 8000
+        assert invoke.larger_output_tokens(8000) == invoke.larger_output_tokens(10000) == 10000
+        invoke("Return complete content.", stage="compose")
+        invoke("Return complete content.", stage="compose", metadata={"output_tokens": 8000})
+        # Never less than the binding's own budget, and only a whole number of tokens.
+        invoke("Return complete content.", stage="compose", metadata={"output_tokens": 1})
+        invoke("Return complete content.", stage="compose", metadata={"output_tokens": "8000"})
+        assert [call.kwargs["max_tokens"] for call in create.call_args_list] == [4000, 8000, 4000, 4000]
+
+        create.reset_mock()
+        monkeypatch.setattr(execution.answer_model, "response_length", 3000)
+        configured = build_harness_invoke_prompt(
+            execution.answer_model, token_usage={}, revalidate=execution._revalidate_context,
+        )
+        assert configured.output_tokens == configured.larger_output_tokens(3000) == 3000
+        configured("Return complete content.", stage="compose", metadata={"output_tokens": 9000})
+        assert [call.kwargs["max_tokens"] for call in create.call_args_list] == [3000]
+    finally:
+        execution.close()
 
 
 @pytest.mark.parametrize("finish_reason", ["length", "tool_calls", "function_call", "other"])

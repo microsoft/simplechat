@@ -104,6 +104,15 @@ export interface OrchestrationDeliverableCheck {
     message?: string;
 }
 
+/** What the server says on a failed attempt when the same turn goes on with another attempt. */
+export interface OrchestrationTurnContinuation {
+    /** The attempt that follows, once the server has started it. */
+    run_id?: string;
+    /** Which automatic attempt follows, and how many the server allows. */
+    round?: number;
+    round_limit?: number;
+}
+
 export interface OrchestrationAttempt {
     run_id?: string;
     turn_id?: string | null;
@@ -114,6 +123,8 @@ export interface OrchestrationAttempt {
     attempt_index?: number;
     retry_of_run_id?: string | null;
     latest_attempt_run_id?: string;
+    /** Present on a failed attempt whose turn is still in progress: the server goes on from it. */
+    turn_continues?: OrchestrationTurnContinuation;
     finalization_status?: OrchestrationFinalizationStatus;
     message_saved?: boolean;
     outputs?: OrchestrationOutput[];
@@ -186,6 +197,23 @@ export function normalizeDeliverableChecks(value: unknown): OrchestrationDeliver
     });
 }
 
+function normalizeTurnContinuation(value: unknown): OrchestrationTurnContinuation | undefined {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const data = recordOf(value);
+    const count = (entry: unknown): number | undefined => typeof entry === 'number'
+        && Number.isInteger(entry) && entry > 0 ? entry : undefined;
+    const runId = typeof data.run_id === 'string' && data.run_id ? data.run_id : undefined;
+    const round = count(data.round);
+    const roundLimit = count(data.round_limit);
+    // The server names the next attempt or the round it will start. Anything else says nothing.
+    if (!runId && !round) return undefined;
+    return {
+        ...(runId ? { run_id: runId } : {}),
+        ...(round ? { round } : {}),
+        ...(roundLimit ? { round_limit: roundLimit } : {}),
+    };
+}
+
 export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAttempt {
     const outer = recordOf(value);
     const metadata = recordOf(outer.metadata);
@@ -194,6 +222,7 @@ export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAtte
     const finalization = data.finalization_status;
     const outputs = normalizeOrchestrationOutputs(data.outputs);
     const deliverableStates = normalizeDeliverableChecks(data.deliverable_states);
+    const turnContinues = normalizeTurnContinuation(data.turn_continues);
     return {
         run_id: typeof data.run_id === 'string' ? data.run_id : undefined,
         turn_id: typeof data.turn_id === 'string' ? data.turn_id : undefined,
@@ -216,6 +245,7 @@ export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAtte
             ? { generated_artifacts: readGeneratedArtifacts({ ...metadata, ...data }) } : {}),
         ...(Array.isArray(data.export_catalog) ? { export_catalog: data.export_catalog } : {}),
         ...(deliverableStates ? { deliverable_states: deliverableStates } : {}),
+        ...(turnContinues ? { turn_continues: turnContinues } : {}),
     };
 }
 
@@ -223,14 +253,14 @@ export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAtte
  * The run id and the retried run id an assistant message records, read the way
  * `normalizeOrchestrationAttempt` reads them: top-level fields win over `metadata.orchestration`.
  */
-function attemptLineage(message: unknown): { runId?: string; retryOf?: string } {
+function attemptLineage(message: unknown): { runId?: string; retryOf?: string; supersededBy?: string } {
     const outer = recordOf(message);
     const saved = recordOf(recordOf(outer.metadata).orchestration);
     const text = (key: string): string | undefined => {
         const value = outer[key] ?? saved[key];
         return typeof value === 'string' && value ? value : undefined;
     };
-    return { runId: text('run_id'), retryOf: text('retry_of_run_id') };
+    return { runId: text('run_id'), retryOf: text('retry_of_run_id'), supersededBy: text('superseded_by_run_id') };
 }
 
 /**
@@ -239,12 +269,16 @@ function attemptLineage(message: unknown): { runId?: string; retryOf?: string } 
  * A retry saves its answer as a new assistant message and keeps the earlier attempt's message
  * for the record. Once the retry's message is in the thread, the earlier attempt no longer
  * describes the request: its failure and its retry controls are history, not the answer.
+ *
+ * When the server itself starts the next attempt it marks the failed attempt's message as
+ * replaced at once (`superseded_by_run_id`), before the next attempt has a message of its own.
  */
 export function supersededOrchestrationRunIds(messages: readonly unknown[]): Set<string> {
     const superseded = new Set<string>();
     for (const message of messages) {
-        const { runId, retryOf } = attemptLineage(message);
+        const { runId, retryOf, supersededBy } = attemptLineage(message);
         if (retryOf && retryOf !== runId) superseded.add(retryOf);
+        if (runId && supersededBy && supersededBy !== runId) superseded.add(runId);
     }
     return superseded;
 }
