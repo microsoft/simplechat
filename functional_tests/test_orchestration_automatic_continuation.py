@@ -2,7 +2,7 @@
 # test_orchestration_automatic_continuation.py
 """
 Functional test for automatic continuation of a failed orchestration attempt.
-Version: 0.261.462
+Version: 0.261.499
 Implemented in: 0.261.458
 
 This test ensures that a failed attempt is followed by the next one without the user's
@@ -216,7 +216,7 @@ def test_the_route_decides_and_a_click_is_not_held_to_the_rule():
     assert "if type(data['automatic']) is not bool:" in route
     assert "code='automatic_continuation_unavailable'" in route
     assert "public['recovery'] = {**public['recovery'], 'auto_continue': {'kind': decision['kind']}}" in route
-    retry = route[route.index('def orchestration_retry(run_id):'):route.index('def _run_saved_plan(data):')]
+    retry = route[route.index('def orchestration_retry(run_id):'):route.index('def _run_saved_plan(data, *, chained=False):')]
     assert retry.index('if automatic:') < retry.index('_validate_retry_context(record, user_id, settings, preparing=True)')
     recovery = _read('single_app', 'functions_orchestration_recovery.py')
     assert "'automatic'" not in recovery

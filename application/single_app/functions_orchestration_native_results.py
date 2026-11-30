@@ -1280,8 +1280,8 @@ def _execute_prepared_relational(
 ):
     """Lower one prepared calculation, with a durable call ceiling and no tools."""
     from functions_orchestration_checkpoints import CheckpointError, CheckpointStore
-    from functions_orchestration_correction import may_ask_again, record_finding
     from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_turn_ledger import Exchange, ledger_of
     from functions_orchestration_result_runtime import read_complete_input, resolve_step_inputs
     from functions_tabular_merge import TabularMergeSource, read_tabular_source_records
     from functions_tabular_relational import (
@@ -1488,17 +1488,31 @@ def _execute_prepared_relational(
                 )
         elif state["phase"] == "context_checked" and state["calls_used"] == 0:
             correction = _prior_attempt_correction(context, store, step)
-        # The findings this step's author has been given. A finding carried from the previous
-        # attempt was given too, so meeting it again here is a repeat.
-        seen = list(state.get("findings") or [])
+        # This step's author: its calls and the findings it has been given, restored from the
+        # checkpoint and recorded in the turn's ledger. The checkpoint stays the authority a
+        # resumed step reads. A finding carried from the previous attempt was given too, so
+        # meeting it again here is a repeat.
+        exchange = Exchange(
+            ledger_of(context), "step", "program_author", LOWERING_MAX_CALLS,
+            calls=state["calls_used"], given=state.get("findings"),
+            run_id=getattr(context, "run_id", None), step_id=step["step_id"],
+            capability_id=step.get("capability_id"),
+        )
+        seen = exchange.given
         if not seen and (correction or {}).get("prior_attempt") is True:
-            seen.append(_finding_identity(correction))
+            exchange.carried(
+                correction, code=correction.get("category"), rule=correction.get("check"),
+                identity=_finding_identity(correction),
+            )
         larger_budget = getattr(invoke, "larger_output_tokens", None)
 
         def given_finding(finding):
             """Enter a finding in the ledger. Returns whether the author is asked again."""
-            new = record_finding(seen, _finding_identity(finding))
-            return new, may_ask_again(state["calls_used"], LOWERING_MAX_CALLS, new)
+            exchange.calls = state["calls_used"]
+            return exchange.finding(
+                finding, identity=_finding_identity(finding),
+                code=finding.get("category"), rule=finding.get("check"),
+            )
 
         while True:
             if state["phase"] == "call_reserved":
@@ -1530,6 +1544,7 @@ def _execute_prepared_relational(
                 # The output budget of this call: the binding's own, or the larger one a cut
                 # reply was answered with.
                 reply_tokens = state.get("reply_tokens")
+                exchange.call(calls=state["calls_used"], reply_budget=reply_tokens)
 
                 def reserve_response_format_retry():
                     nonlocal state
@@ -1549,6 +1564,7 @@ def _execute_prepared_relational(
                         step["step_id"], retry_reservation,
                         binding=checkpoint_binding, input_fingerprint=fingerprint,
                     )
+                    exchange.call(calls=state["calls_used"], reply_budget=reply_tokens)
 
                 try:
                     response = invoke(

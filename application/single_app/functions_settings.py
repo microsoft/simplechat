@@ -1691,6 +1691,10 @@ def get_settings(use_cosmos=False, include_source=False):
         # failing the run. Bounded by chat_orchestration_max_recovery_rounds.
         'enable_chat_orchestration_reactive_loop': False,
         'chat_orchestration_max_recovery_rounds': 2,
+        # Off by default: keeps one record per message of what was done to answer it
+        # (calls, findings, attempts, step outcomes) as codes and counts, with the
+        # conversation's own run records.
+        'enable_chat_orchestration_turn_ledger': False,
         'chat_orchestration_completeness_max_corrections': 2,
         'enable_chat_orchestration_actions': False,
         'chat_orchestration_default_approval_mode': 'manual',

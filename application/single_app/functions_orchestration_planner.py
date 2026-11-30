@@ -46,9 +46,7 @@ from config import cognitive_services_scope
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import exception_log_fields, is_debug_enabled, log_event, workflow_log_context
 from functions_document_analysis_results import narrative_analysis_options
-from functions_orchestration_correction import (
-    finding_identity, larger_reply_budget, may_ask_again, record_finding,
-)
+from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_context import (
     conversation_reference_messages, exact_requested_source_matches, resolve_elicitation_candidates,
 )
@@ -94,6 +92,7 @@ from functions_orchestration_schema import (
     validate_plan_requirements,
     plan_contract_version,
 )
+from functions_orchestration_turn_ledger import Exchange
 from functions_orchestration_source_context import (
     SOURCE_PLANNING_INSTRUCTIONS, SourceClarificationError,
     resolver_source_context, validate_source_clarification,
@@ -1286,9 +1285,12 @@ def _normalize_request_resolution(parsed, valid_ids, *, has_answers=False):
 def resolve_conversation_request(
     user_message, snapshot, settings=None, answered_questions=None, planner_model=None,
     *, seeds=None, memory_context=None, selected_sources=None, previous_source_requests=None,
-    conversation_id=None, turn_id=None,
+    conversation_id=None, turn_id=None, ledger=None,
 ):
-    """Resolve context before retrieval, using the captured model binding when supplied."""
+    """Resolve context before retrieval, using the captured model binding when supplied.
+
+    ``ledger`` is the turn's ledger. Every call and every refused reply is recorded in it.
+    """
     message = str(user_message or '').strip()
     history = conversation_reference_messages(snapshot)
     default = {
@@ -1357,7 +1359,9 @@ def resolve_conversation_request(
     ]
     valid_ids = {entry['id'] for entry in history}
     token_usage = {}
+    exchange = Exchange(ledger, 'resolve', 'resolver', RESOLUTION_MAX_ATTEMPTS)
     for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
+        exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
             reply, usage = _call_planner(
                 client, deployment, messages,
@@ -1373,6 +1377,9 @@ def resolve_conversation_request(
                     'stage': 'request_resolution', 'reason': reason,
                     'attempt': attempt, 'error_type': type(exc).__name__,
                 },
+            )
+            exchange.ledger.append(
+                'resolve', 'resolver', 'ended', outcome='failed', code=reason, attempt=attempt,
             )
             raise ConversationResolutionError(reason=reason, attempts=attempt) from exc
 
@@ -1408,20 +1415,20 @@ def resolve_conversation_request(
                     'history_message_count': len(history), 'response_length': len(reply),
                 },
             )
-            if attempt == RESOLUTION_MAX_ATTEMPTS:
+            guidance = (
+                'The previous response did not satisfy the JSON contract. '
+                f'Validation reason: {exc.reason}. Return a corrected JSON object '
+                'for the unchanged request and conversation above. Use only supplied '
+                'historical IDs and do not invent or discard context to satisfy the schema.'
+            )
+            # The same rule as every correction: asked again for something it has not been
+            # told, and never past RESOLUTION_MAX_ATTEMPTS calls.
+            if not exchange.told(guidance, code=exc.reason):
+                exchange.ledger.append(
+                    'resolve', 'resolver', 'ended', outcome='failed', code=exc.reason, attempt=attempt,
+                )
                 raise ConversationResolutionError(reason=exc.reason, attempts=attempt) from exc
-            messages = [
-                *messages,
-                {
-                    'role': 'user',
-                    'content': (
-                        'The previous response did not satisfy the JSON contract. '
-                        f'Validation reason: {exc.reason}. Return a corrected JSON object '
-                        'for the unchanged request and conversation above. Use only supplied '
-                        'historical IDs and do not invent or discard context to satisfy the schema.'
-                    ),
-                },
-            ]
+            messages = [*messages, {'role': 'user', 'content': guidance}]
 
     if resolution['relationship'] == 'new_topic' and not answered_questions:
         resolution['resolved_message'] = message
@@ -1437,6 +1444,9 @@ def resolve_conversation_request(
                 selected.add(user_source)
         resolution['message_ids'] = [entry['id'] for entry in history if entry['id'] in selected]
     resolution['token_usage'] = token_usage
+    exchange.ledger.append(
+        'resolve', 'resolver', 'ended', outcome=resolution['relationship'], attempt=attempt,
+    )
     log_event(
         '[ORCHESTRATION_PLANNER] Resolved the conversational request.',
         debug_only=True,
@@ -1878,6 +1888,7 @@ def plan_request(
     existing_results=None,
     composition_profiles=None,
     export_catalog=None,
+    ledger=None,
 ):
     """Produce a validated plan, or a question set, for one request.
 
@@ -1894,6 +1905,9 @@ def plan_request(
 
     A failed planner cannot justify an answer-only plan. Failures are surfaced explicitly;
     an editor failure preserves the previous plan.
+
+    ``ledger`` is the turn's ledger. The planner's calls, what it is told about each reply
+    the server does not accept, and how planning ended are recorded in it.
     """
     settings = settings if isinstance(settings, dict) else {}
     plan_contract_version({'planner_contract_version': contract_version})
@@ -1985,17 +1999,23 @@ def plan_request(
     proposal_documents = {}
     # What each corrected attempt was refused for, in order: (code, rule).
     refusals = []
-    # What the planner has been told, as the ledger of this request's correction loop.
-    told = []
+    # The planner's calls and what it has been told in this request, recorded in the turn's
+    # ledger. The exchange applies the correction rule.
+    exchange = Exchange(ledger, 'plan', 'planner', PLAN_REPAIR_ATTEMPTS + 1)
 
-    def _correctable(finding):
+    def _correctable(finding, code=None, rule=None):
         """Enter what the planner would be told in the ledger. Returns whether it is asked again.
 
         It is asked again only for something it has not been told before, and never past
         ``PLAN_REPAIR_ATTEMPTS`` corrections.
         """
-        new = record_finding(told, finding_identity(finding))
-        return may_ask_again(attempt, PLAN_REPAIR_ATTEMPTS + 1, new)
+        return exchange.told(finding, code=code, rule=rule)
+
+    def _ended(outcome, code=None, rule=None):
+        exchange.ledger.append(
+            'plan', 'planner', 'ended', outcome=outcome, code=code, rule=rule,
+            attempt=exchange.calls, count=len(refusals),
+        )
 
     def _planner_output_limit():
         """The planner model's declared output limit, or None when it is not known."""
@@ -2044,6 +2064,13 @@ def plan_request(
                 'validation_rule': getattr(error, 'rule', None) if isinstance(error, PlanValidationError) else None,
                 **(error.diagnostics if isinstance(error, PlanValidationError) else {}),
             },
+        )
+        _ended(
+            'failed', code=error.code if isinstance(error, PlanValidationError) else reason,
+            rule=(
+                error.rule if isinstance(error, PlanValidationError)
+                else error.reason if isinstance(error, PlannerResponseError) else None
+            ),
         )
         raise PlannerError(
             'The requested change could not be planned. Your previous plan is unchanged.'
@@ -2360,6 +2387,7 @@ def plan_request(
     elicitation_plan_correction = False
     reply_tokens = PLANNER_MAX_TOKENS
     for attempt in range(1, PLAN_REPAIR_ATTEMPTS + 2):
+        exchange.call(reply_budget=reply_tokens)
         try:
             reply, usage = _call_planner(
                 client, deployment, messages, max_tokens=reply_tokens, require_complete_response=True,
@@ -2371,7 +2399,7 @@ def plan_request(
                 # same finding comes back and the request is not planned.
                 used = max(reply_tokens, exc.completion_tokens or 0)
                 larger = larger_reply_budget(used, _planner_output_limit())
-                if _correctable({'reply_cut_at': used, 'reply_tokens': larger}):
+                if _correctable({'reply_cut_at': used, 'reply_tokens': larger}, 'incomplete_completion'):
                     log_event(
                         '[ORCHESTRATION_PLANNER] Asking the planner again after a reply cut at its budget.',
                         level=logging.INFO, extra={
@@ -2399,7 +2427,7 @@ def plan_request(
                 'The previous response was not a complete planner JSON object. '
                 'Return exactly one complete corrected JSON plan for the unchanged request.'
             )
-            if _correctable(guidance):
+            if _correctable(guidance, 'unparseable_plan'):
                 messages = _protocol_correction_messages(
                     'unparseable_plan', guidance, 'plan_parsing', attempt, reply,
                 )
@@ -2420,7 +2448,7 @@ def plan_request(
                 'The response kind is unsupported. Return one complete JSON plan, or an '
                 'allowed elicitation, for the unchanged request and authorized selections.'
             )
-            if _correctable(guidance):
+            if _correctable(guidance, 'invalid_planner_response_kind'):
                 messages = _protocol_correction_messages(
                     'invalid_planner_response_kind', guidance, 'plan_protocol', attempt, reply,
                 )
@@ -2432,6 +2460,7 @@ def plan_request(
                 message = parsed.get('message')
                 if not isinstance(message, str) or not message.strip() or len(message) > 2000:
                     return _failure('invalid_editor_explanation')
+                _ended('message')
                 return 'message', {
                     'message': message.strip(),
                     'reasoning_adjustments': reasoning_metadata.get('reasoning_adjustments', []),
@@ -2490,7 +2519,7 @@ def plan_request(
                     'clarification_context for a genuinely missing choice. An available '
                     'source can be read after approval; missing prompt bytes are not missing input.'
                 )
-                if not _correctable(guidance):
+                if not _correctable(guidance, exc.reason):
                     return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
                 refusals.append((exc.reason, None))
                 messages = [*messages, {'role': 'user', 'content': guidance}]
@@ -2512,6 +2541,7 @@ def plan_request(
                 elicitation['reasoning_adjustments'] = reasoning_metadata.get('reasoning_adjustments', [])
                 if usage_seen:
                     elicitation['token_usage'] = dict(token_usage)
+                _ended('question')
                 return 'elicitation', elicitation
             except PlanValidationError as exc:
                 log_event(
@@ -2525,7 +2555,7 @@ def plan_request(
                     'The clarification could not be rendered. Return a complete corrected plan '
                     'for the unchanged request and authorized source selection, not another elicitation.'
                 )
-                if not _correctable(guidance):
+                if not _correctable(guidance, exc.code, exc.rule):
                     return _failure('invalid_elicitation', exc, stage='plan_clarification', attempt=attempt)
                 refusals.append((exc.code, exc.rule))
                 allow_elicitation = False
@@ -2543,7 +2573,9 @@ def plan_request(
                 'authorized sources and requested deliverables, not another elicitation. '
                 'Do not invent choices, missing facts or source access.'
             )
-            if elicitation_plan_correction and _correctable(guidance):
+            if elicitation_plan_correction and _correctable(
+                guidance, 'plan_structure_invalid', 'elicitation_not_allowed',
+            ):
                 log_event(
                     '[ORCHESTRATION_PLANNER] Discarding an unrenderable question set.',
                     level=logging.WARNING, extra={
@@ -2565,7 +2597,7 @@ def plan_request(
                 'The response must contain a nonempty steps array. Return the complete '
                 'corrected JSON plan for the unchanged request and authorized selections.'
             )
-            if _correctable(guidance):
+            if _correctable(guidance, 'invalid_plan_work'):
                 messages = _protocol_correction_messages(
                     'invalid_plan_work', guidance, 'plan_protocol', attempt, reply,
                 )
@@ -2611,7 +2643,9 @@ def plan_request(
                 from functions_orchestration_workflow_handoffs import plan_has_workflow_handoff
 
                 handoff_present = plan_has_workflow_handoff(pristine)
-            if repairable and _correctable(plan_repair_message(exc, handoff_present=handoff_present)):
+            if repairable and _correctable(
+                plan_repair_message(exc, handoff_present=handoff_present), exc.code, exc.rule,
+            ):
                 # A correction round: the planner sees exactly why the server refused the plan,
                 # such as a promised file no step renders, and answers the same request. It is
                 # asked while what it is told is new to it, PLAN_REPAIR_ATTEMPTS times at most.
@@ -2795,7 +2829,9 @@ def plan_request(
         try:
             validate_plan_requirements(plan, seeds, allow_changes=edit_context is not None)
         except PlanValidationError as exc:
-            if exc.code == 'selected_requirements_missing' and _correctable(plan_repair_message(exc)):
+            if exc.code == 'selected_requirements_missing' and _correctable(
+                plan_repair_message(exc), exc.code, exc.rule,
+            ):
                 messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
                 continue
             return _failure(
@@ -2832,4 +2868,5 @@ def plan_request(
             for field in ('prompt_tokens', 'completion_tokens', 'total_tokens')
         }
 
+    _ended('plan')
     return 'plan', plan

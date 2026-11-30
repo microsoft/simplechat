@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.499)**
+
+#### New Features
+
+*   **A Record of What Was Done to Answer Each Message**
+    *   Orchestration can now keep one record for each message: every call to a model, what a model was told when its reply was not accepted, each attempt at running the plan, and how each step ended. Until now each part of the work kept its own count, so nothing could say what answering one message had cost.
+    *   The record holds codes and counts. It holds no part of a message, a file, a plan or an answer.
+    *   The person whose conversation it is can read the record for one of their messages, joined with their own plans and step outcomes for it. One summary of counts is logged for each message.
+    *   It is off by default. Turn it on in Admin Settings, Chat Orchestration, "Keep a record of each turn". With it off nothing is saved.
+    *   This version records. It does not change when a correction stops. The planner, request resolution and the calculation step now apply the one correction rule through the same code.
+    *   (Ref: `functions_orchestration_turn_ledger.py`, `functions_orchestration_planner.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_execution.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_turn_ledger.py`, `test_orchestration_turn_ledger_recording.py`, [Orchestration Turn Ledger](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/ORCHESTRATION_TURN_LEDGER.md))
+
 ### **(v0.261.498)**
 
 #### Bug Fixes

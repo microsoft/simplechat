@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 0.261.498
+Version: 0.261.499
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -197,6 +197,18 @@ def _definitions(filename, seed=None, names=None):
             # The rule that decides whether the planner is asked again. It depends on nothing
             # but the standard library, so the real functions are loaded, not doubled.
             **_definitions("functions_orchestration_correction.py"),
+            # The planner's calls and findings go through an exchange of the turn's ledger.
+            # With no store it records in memory, so the real class is loaded, not doubled.
+            "Exchange": _definitions(
+                "functions_orchestration_turn_ledger.py",
+                seed={
+                    **_definitions("functions_orchestration_correction.py"),
+                    "threading": __import__("threading"), "datetime": datetime, "timezone": timezone,
+                    "contextmanager": contextmanager, "ContextVar": ContextVar,
+                    "workflow_log_context": lambda **_kwargs: {},
+                    "MatchConditions": None, "AzureError": RuntimeError, "exceptions": None,
+                },
+            )["Exchange"],
             **(seed or {}),
         }
     path = APP_ROOT / filename

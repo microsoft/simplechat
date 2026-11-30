@@ -216,6 +216,9 @@ from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
     automatic_continuation, log_automatic_continuation, log_continuation_offer, reactive_loop_enabled,
 )
+from functions_orchestration_turn_ledger import (
+    open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
+)
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION,
     CapabilityResolutionError,
@@ -236,6 +239,7 @@ from functions_orchestration_runs import (
     get_orchestration_run,
     list_conversation_runs,
     list_pending_questions,
+    list_turn_runs,
     list_run_steps,
     prepare_elicitation_outcome,
     release_elicitation_submission,
@@ -436,6 +440,8 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
         nonlocal heartbeat
         auto_plan = None
         terminal = False
+        # How planning ended, for the turn's summary record when no run follows it here.
+        planning_outcome = None
         scope = {
             'seeds': context['seeds'], 'conversation_id': context.get('conversation_id'),
             'resolve_public_chat_workspace_ids': resolve_public_chat_workspace_ids,
@@ -465,10 +471,12 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                                    if key in payload},
                             )
                             terminal = True
+                            planning_outcome = 'plan_failed'
                             continue
                         if payload.get('type') == 'orchestration_elicitation':
                             _update_planning_owner(holder, status='awaiting_clarification')
                             terminal = True
+                            planning_outcome = 'question'
                         elif payload.get('type') == 'orchestration_plan':
                             plan = payload['plan']
                             automatic = (
@@ -484,6 +492,7 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                             payload['server_managed'] = True
                             auto_plan = plan if automatic else None
                             terminal = True
+                            planning_outcome = None if automatic else 'awaiting_review'
                     emit(serialize_sse(payload))
                     if holder.get('owned') and payload.get('type') == 'user_message_persisted':
                         scope.update(seeds=context['seeds'], conversation_id=holder['conversation_id'])
@@ -523,6 +532,10 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                         response.close()
                 elif holder.get('owned') and not terminal:
                     fail('Planning ended without a saved result. Your question was saved. Retry to create a new plan.')
+                    planning_outcome = 'plan_failed'
+                if planning_outcome and holder.get('turn_ledger') is not None and holder['turn_ledger'].saved:
+                    # A run this worker starts logs the turn when its last attempt ends.
+                    holder['turn_ledger'].log_summary(planning_outcome)
         except PlanningStateError as exc:
             log_event(
                 '[ORCHESTRATION] Planning stopped because its saved attempt changed.',
@@ -2362,8 +2375,17 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             # The attempt is released just after its outcome is saved.
             time.sleep(_CONTINUATION_RELEASE_PAUSE_SECONDS)
         decision, reason = _automatic_continuation(record, recovery, user_id, settings)
+        turn_ledger = open_turn_ledger(
+            settings, cosmos_orchestration_runs_container, conversation_id, user_id, record.get('turn_id'),
+        )
+        failure = record.get('failure') if isinstance(record.get('failure'), dict) else {}
         if decision is None:
             log_continuation_offer(None, reason, record, recovery)
+            # Why this failed attempt is the turn's last one, in the server's code for it.
+            turn_ledger.append(
+                'attempt', 'server', 'recovery', run_id=run_id, outcome=reason, code=failure.get('code'),
+                attempt=record.get('attempt_index') or 1,
+            )
             return
         use_available = decision['kind'] == 'available_information'
 
@@ -2389,11 +2411,16 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             authorize=authorize, validate=validate_retry, message_container=cosmos_messages_container,
         )
         log_automatic_continuation(decision, None, record, successor_run_id=child['id'])
+        turn_ledger.append(
+            'attempt', 'server', 'recovery', run_id=child['id'], follows_run_id=run_id,
+            recovery=decision['recovery'], outcome='applied', code=failure.get('code'),
+            round=decision['round'], round_limit=decision['round_limit'],
+        )
         response = make_response(run_plan({
             'run_id': child['id'], 'conversation_id': conversation_id,
             'plan_id': (child.get('plan') or {}).get('plan_id'),
             'expected_version': child.get('edit_version'),
-        }))
+        }, chained=True))
         try:
             if response.status_code >= 400:
                 refusal = response.get_json(silent=True) or {}
@@ -2420,6 +2447,46 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 **_refusal_detail(exc),
             },
         )
+
+
+def _log_turn_summary(run_id, conversation_id, user_id, settings):
+    """One record for the turn when its last attempt here has ended: counts and codes only."""
+    if not turn_ledger_enabled(settings):
+        return
+    record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+    if not record or not record.get('turn_id'):
+        return
+    latest = get_latest_turn_run(conversation_id, user_id, record['turn_id']) or record
+    open_turn_ledger(
+        settings, cosmos_orchestration_runs_container, conversation_id, user_id, record['turn_id'],
+    ).log_summary(latest.get('status'))
+
+
+def _turn_attempt_row(record):
+    """One run of a turn, for the person whose turn it is: its plan and how each step ended."""
+    plan = record.get('plan')
+    return {
+        'run_id': record.get('id'), 'attempt_index': record.get('attempt_index') or 1,
+        'retry_of_run_id': record.get('retry_of_run_id'),
+        'superseded_by_run_id': record.get('superseded_by_run_id'),
+        'revision': _coerce_int(record.get('revision')),
+        'status': record.get('status'), 'outcome': record.get('outcome'),
+        'created_at': record.get('created_at'), 'started_at': record.get('started_at'),
+        'completed_at': record.get('completed_at'),
+        'failure': safe_failure(record['failure']) if record.get('failure') else None,
+        'assistant_message_id': record.get('assistant_message_id'),
+        'plan': deepcopy(plan) if isinstance(plan, dict) and not is_legacy_plan(plan) else None,
+        'steps': [
+            {
+                'step_id': step.get('step_id'), 'capability_id': step.get('capability_id'),
+                'status': step.get('status'), 'reused': step.get('reused') is True,
+                'duration_ms': step.get('duration_ms'),
+                'failure': safe_failure(step['failure']) if step.get('failure') else None,
+            }
+            for step in record.get('execution_steps') or [] if isinstance(step, dict)
+        ],
+        'progress_ledger': deepcopy(record.get('progress_ledger') or []),
+    }
 
 
 def _refusal_detail(exc):
@@ -2926,6 +2993,48 @@ def register_route_backend_orchestration(bp):
                 level=logging.ERROR, extra={'stage': 'planning_status', 'error_type': type(exc).__name__},
             )
             return jsonify({'error': 'Planning status is unavailable. Reload to try again.'}), 503
+
+    @bp.route("/api/v2/orchestration/turns/<turn_id>/ledger", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def orchestration_turn_ledger(turn_id):
+        """The record of one turn, for the person whose turn it is.
+
+        The ledger's entries are codes and counts. They are joined here with that person's
+        own runs of the turn: each plan and how each of its steps ended. Nothing is returned
+        for a turn that is someone else's, and nothing while the ledger is not kept.
+        """
+        settings = get_settings()
+        if not _orchestration_enabled(settings):
+            return jsonify({'error': 'Chat orchestration is not enabled.'}), 403
+        user_id = get_current_user_id()
+        conversation_id = _text(request.args.get('conversation_id'))
+        if not user_id:
+            return jsonify({'error': 'User not authenticated'}), 401
+        if not conversation_id or not turn_id or len(turn_id) > 256:
+            return jsonify({'error': 'A conversation id and a turn id are required.'}), 400
+        try:
+            _authorize_context_conversation(conversation_id, user_id)
+            ledger = read_turn_ledger(cosmos_orchestration_runs_container, conversation_id, user_id, turn_id)
+            if ledger is None:
+                return jsonify({'error': 'No record is kept for this turn.', 'code': 'not_found'}), 404
+            response = jsonify({
+                'turn_ledger': ledger,
+                'attempts': [
+                    _turn_attempt_row(record) for record in list_turn_runs(conversation_id, user_id, turn_id)
+                ],
+            })
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except ConversationContextError:
+            return jsonify({'error': 'Conversation not found.'}), 404
+        except AzureError as exc:
+            log_event(
+                '[ORCHESTRATION] A turn record could not be read.',
+                level=logging.ERROR, extra={'stage': 'turn_ledger_export', 'error_type': type(exc).__name__},
+            )
+            return jsonify({'error': 'The turn record is unavailable. Reload to try again.'}), 503
 
     @bp.route("/api/v2/orchestration/turns/<turn_id>/cancel", methods=["POST"])
     @swagger_route(security=get_auth_security())
@@ -3551,12 +3660,18 @@ def register_route_backend_orchestration(bp):
                     if turn_context.get('requires_fresh_review') else None
                 )
                 ledger = _load_ledger(resolved_conversation_id, user_id, settings, message_ids=context_ids)
+                # What is done to answer this message is recorded from here on.
+                turn_ledger = open_turn_ledger(
+                    settings, cosmos_orchestration_runs_container, resolved_conversation_id, user_id, turn_id,
+                )
+                planning_holder['turn_ledger'] = turn_ledger
                 resolution = resolve_conversation_request(
                     message, snapshot, settings=settings, answered_questions=answered_record,
                     planner_model=planner_model, seeds=seeds, memory_context=memory_context,
                     selected_sources=selected_sources,
                     previous_source_requests=ledger.get('runs') or [],
                     conversation_id=resolved_conversation_id, turn_id=turn_id,
+                    ledger=turn_ledger,
                 )
                 log_event(
                     '[ORCHESTRATION_PLANNER] Resolved request with saved memory context.',
@@ -3895,6 +4010,7 @@ def register_route_backend_orchestration(bp):
                         contract_version=contract_version, existing_results=existing_results,
                         export_catalog=context['export_catalog'],
                         composition_profiles=composition_profiles(),
+                        ledger=turn_ledger,
                     )
 
                 try:
@@ -4289,8 +4405,12 @@ def register_route_backend_orchestration(bp):
             )
             return jsonify({'error': 'Saved progress could not be verified. Please retry.', 'code': 'recovery_unavailable'}), 503
 
-    def _run_saved_plan(data):
-        """One execution-admission boundary for reviewed and server-owned Auto plans."""
+    def _run_saved_plan(data, *, chained=False):
+        """One execution-admission boundary for reviewed and server-owned Auto plans.
+
+        ``chained`` is set for an attempt this server started after a failed one. The request
+        that started the first attempt logs the turn once, when the last one has ended.
+        """
         settings = get_settings()
         if not _orchestration_enabled(settings):
             return jsonify({'error': 'Chat orchestration is not enabled.'}), 403
@@ -4495,6 +4615,8 @@ def register_route_backend_orchestration(bp):
                 )
             if reactive_loop_enabled(settings):
                 _continue_failed_run(run_id, conversation_id or record['conversation_id'], user_id, _run_saved_plan)
+            if not chained:
+                _log_turn_summary(run_id, conversation_id or record['conversation_id'], user_id, settings)
 
         return _prepare_execution_stream(
             record, data, user_id, settings, snapshot, identity, agent_execution_identity, services,

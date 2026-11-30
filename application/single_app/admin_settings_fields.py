@@ -4641,6 +4641,20 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
         },
         {
+            "key": "enable_chat_orchestration_turn_ledger",
+            "type": "switch",
+            "label": "Keep A Record Of Each Turn",
+            "help": (
+                "Keeps, with each conversation, a record of what was done to answer each message: "
+                "the model calls made, what a model was told when its reply was not accepted, each "
+                "attempt and how each step ended. The record holds codes and counts, not the content "
+                "of messages, files or answers. The person whose conversation it is can read it, and "
+                "one summary of counts is logged for each message."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_chat_orchestration", "equals": True},
+        },
+        {
             "key": "enable_chat_orchestration_completeness_check",
             "type": "switch",
             "label": "Check Answer Completeness",

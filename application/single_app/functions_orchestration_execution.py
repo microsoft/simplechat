@@ -157,6 +157,7 @@ from functions_orchestration_memory import (
 from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_correction import larger_reply_budget
+from functions_orchestration_turn_ledger import ledger_scope, open_turn_ledger
 from functions_orchestration_model_routing import (
     STEP_TASKS, answer_selection, step_model_context, validate_auto_bindings,
 )
@@ -2210,26 +2211,59 @@ class HarnessExecution:
                 return checkpoints
 
             result, error = None, None
+            # This attempt in the turn's ledger: its start, every step, and how it ended.
+            turn_ledger = self._open_turn_ledger()
+            self.context.turn_ledger = turn_ledger
+            turn_ledger.append(
+                "attempt", "server", "started", run_id=self.record["id"],
+                attempt=self.record.get("attempt_index") or 1,
+                follows_run_id=self.record.get("retry_of_run_id"),
+            )
             try:
-                self._validate_capabilities()
-                self._mark_output_check_pending()
-                adjustments = self._reasoning()["reasoning_adjustments"]
-                if adjustments:
-                    self._send(build_reasoning_adjustment_event(adjustments))
-                result = execute_plan(
-                    self.record["plan"], self.context, settings=self.settings,
-                    user_id=self.record["user_id"], emit=self._progress,
-                    cancel_requested=self.lease.cancel_requested, persist=self._persist,
-                    checkpoints=create_checkpoints,
-                )
-                assert_current_request_sources_available(self.record["user_id"])
+                with ledger_scope(turn_ledger, run_id=self.record["id"]):
+                    self._validate_capabilities()
+                    self._mark_output_check_pending()
+                    adjustments = self._reasoning()["reasoning_adjustments"]
+                    if adjustments:
+                        self._send(build_reasoning_adjustment_event(adjustments))
+                    result = execute_plan(
+                        self.record["plan"], self.context, settings=self.settings,
+                        user_id=self.record["user_id"], emit=self._progress,
+                        cancel_requested=self.lease.cancel_requested, persist=self._persist,
+                        checkpoints=create_checkpoints,
+                    )
+                    assert_current_request_sources_available(self.record["user_id"])
             except Exception as exc:
                 error = exc
                 _log_failure("Headless execution did not complete.", self.record, exc)
-            return self._finish(result, error)
+            try:
+                return self._finish(result, error)
+            finally:
+                self._record_attempt_ended(turn_ledger, result)
         finally:
             self.close()
             self._execution_lock.release()
+
+    def _open_turn_ledger(self):
+        """The ledger of the turn this attempt belongs to. It is saved only while its setting is on."""
+        return open_turn_ledger(
+            self.settings,
+            getattr(getattr(self._bootstrap, "config", None), "cosmos_orchestration_runs_container", None),
+            self.record.get("conversation_id"), self.record.get("user_id"), self.record.get("turn_id"),
+        )
+
+    def _record_attempt_ended(self, turn_ledger, result):
+        """How this attempt ended, as saved: its status and the failure it closed with."""
+        saved = self._final_record if type(self._final_record) is dict else {}
+        outcome = saved if saved.get("status") else result if type(result) is dict else {}
+        failure = outcome.get("failure") if type(outcome.get("failure")) is dict else {}
+        turn_ledger.append(
+            "attempt", "server", "ended", run_id=self.record["id"],
+            attempt=self.record.get("attempt_index") or 1,
+            outcome=outcome.get("status") or "failed", code=failure.get("code"),
+            rule=failure.get("calculation_cause"), step_id=failure.get("step_id"),
+            capability_id=failure.get("capability_id"),
+        )
 
     def _mark_output_check_pending(self):
         """Keep run files private until a check-before-display reply is published."""

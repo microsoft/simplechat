@@ -20,7 +20,8 @@ Implemented so far:
 - Phase 3, first part (0.261.457, off by default): progress ledger and one typed step recovery inside a run. Model-chosen recoveries, strict structured output and server-derived bindings are not built. See `ORCHESTRATION_PROGRESS_LEDGER.md`.
 - Phase 3, second part (0.261.458, same setting): a failed run is followed by its next attempt without sign-off when that attempt stays inside the approved plan. The successors are the two the server already defined; a plan the model rewrites after a failure is not built.
 - Fix (0.261.498, not yet run): dates in calculations, correction loops that follow the author's progress (calculation program and planner), and a larger budget after a reply cut at its limit. See `../fixes/CALCULATION_DATES_AND_RUN_495_FINDINGS_FIX.md`.
-- Next (section 7, not built): one ledger for a turn, sources by name, and one run per turn.
+- Section 7, build 1 (0.261.499, off by default, not yet run): the turn ledger, one record of what was done to answer each message. It records and changes no behaviour. See `ORCHESTRATION_TURN_LEDGER.md`.
+- Next (section 7, not built): sources by name, and one run per turn.
 
 Second test run, 17-18 November 2026 (deployed as 0.261.450, 90 requests): no planning
 crashes; 2 requests could not be planned (25 of 181 in the baseline); 1 second-round
@@ -464,22 +465,31 @@ object. Nothing spans a turn.
    | `seq`, `at` | Order and time |
    | `phase` | `resolve`, `plan`, `attempt`, `step` or `answer` |
    | `author` | Who was called or told: `planner`, `resolver`, `program_author`, `action_model`, `agent`, `answer`, `checker` or `server` |
-   | `kind` | `call`, `finding`, `observation`, `recovery`, `attempt_started`, `attempt_ended` or `budget` |
+   | `kind` | `call`, `finding`, `observation`, `recovery`, `started`, `ended` or `budget` |
    | `run_id`, `step_id`, `capability_id` | Where, when it applies |
-   | `code`, `rule` | The server's code for the finding, recovery or outcome |
+   | `code`, `rule`, `outcome` | The server's code for the finding, recovery or outcome |
    | `identity`, `new` | The finding's identity, and whether its author had been given it |
-   | `spent` | Model calls and output budget this entry used |
+   | `attempt`, `ceiling`, `calls`, `reply_budget` | The call's number, the most calls allowed, model requests made, and the output budget |
    | `artifact` | The digest and store key of what was judged (a plan revision, a program, an answer), never its content |
 
 3. **Every loop writes to it.** Request resolution, the planner, each attempt's start and end,
    each step's outcome, the calculation program, the action reply, the question specification,
    the answer check, each recovery and each next attempt.
-4. **Every loop reads its stop rule from it.** Each asks the same two questions: was this
-   author given this finding before, and is there budget left. The rule is the one in
-   `functions_orchestration_correction.py`. The per-loop counters and state go: `refusals` and
-   `told` in `plan_request`, `findings` in the lowering state (which keeps only what it needs
-   to resume a call), `_findings_returned` on the question plugin, and the single action
-   finding.
+4. **One place applies the correction rule.** An *exchange* is one author's calls and
+   corrections on one piece of work. It asks the two questions of
+   `functions_orchestration_correction.py`: was this author given this finding, and is the
+   exchange below its ceiling. It records every call and every finding. The loops' own lists
+   and counts go.
+
+   Two things were settled while building it:
+
+   - "Given before" means "is in the messages of the call being made". Its scope is the
+     exchange, not the turn. A planner asked again after the person answers a question starts
+     a new exchange and has not been given the earlier findings. A finding carried into a
+     later exchange (the calculation program on a next attempt) is recorded as given there.
+   - A loop that resumes from a checkpoint keeps its exchange's state in that checkpoint, and
+     the checkpoint stays the authority a resumed step reads. Recording never fails a turn,
+     so a stop rule cannot depend on the record having been saved.
 5. **One budget per turn.** Calls made to correct something are counted for the turn. Today
    the ceilings multiply: six planner calls, then six program calls on each of up to three
    attempts. The default is chosen from what this build records in its first run. Until then
@@ -497,6 +507,20 @@ Items 1 to 3, 6 and 7 change no behaviour and are built first. Items 4 and 5 cha
 loop stops and follow.
 
 Decided by default, to overrule if wrong: the ledger holds no content and the export does.
+
+Built in 0.261.499, behind `enable_chat_orchestration_turn_ledger` (off by default). It is
+described in [ORCHESTRATION_TURN_LEDGER.md](ORCHESTRATION_TURN_LEDGER.md).
+
+| Item | State |
+| --- | --- |
+| 1, 2 | Built. An entry is checked against a closed vocabulary, so it cannot hold content. Each entry is saved as it is recorded, under the record's ETag. Two writers of one turn keep each other's entries. A ledger that cannot be read or saved is logged and never fails the turn |
+| 3 | Built for every loop named. The question function records only when the agent that calls it runs in a context its step's scope reaches |
+| 4 | Built for the planner, request resolution and the calculation program, with no change to when they stop. The action step, the question function and the answer check keep their own limits and report to the ledger |
+| 5 | Not built. The existing ceilings stand until a run of the test set says what a turn costs |
+| 6 | The export returns the ledger joined with the turn's runs: each plan and how each step ended. The summary record is logged. A reply the server did not accept, and the finding as its author was given it, are not stored anywhere today, so the export names a finding by its code and digest. Storing them is a decision for the project owner: it keeps more of a person's content at rest |
+| 7 | Each recovery is entered in the turn's ledger as it is applied and again as it settles. `progress_ledger` on the run is unchanged |
+
+With the setting off the same code records into memory and nothing is written.
 
 ### 7.4 Build 2: sources by name
 

@@ -16,11 +16,13 @@ this module instead of failing the run at once:
   ends the loop; so does the round limit (``chat_orchestration_max_recovery_rounds``).
 
 Everything recorded here is server vocabulary (step and capability identifiers, failure and
-recovery codes), so entries are safe to log and to keep with the run.
+recovery codes), so entries are safe to log and to keep with the run. Each is also entered in
+the turn's ledger (functions_orchestration_turn_ledger), which records every attempt of the
+turn in one place.
 
 The loop is off unless ``enable_chat_orchestration_reactive_loop`` is set.
 
-Version: 0.261.459
+Version: 0.261.499
 Implemented in: 0.261.457
 """
 
@@ -30,6 +32,7 @@ from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, external_effect_capability_ids, get_capability,
 )
+from functions_orchestration_turn_ledger import ledger_of
 
 REACTIVE_LOOP_SETTING = 'enable_chat_orchestration_reactive_loop'
 ROUND_LIMIT_SETTING = 'chat_orchestration_max_recovery_rounds'
@@ -229,6 +232,7 @@ class ProgressLedger:
         self.enabled = reactive_loop_enabled(settings)
         self.limit = round_limit(settings)
         self.context = context
+        self.turn = ledger_of(context)
         self.entries = []
         self._observed = set()
 
@@ -251,6 +255,14 @@ class ProgressLedger:
         return entry
 
     def _log(self, entry):
+        # The turn's ledger takes the entry as it stands now. A settled recovery is a second
+        # entry there: nothing in that ledger is rewritten.
+        self.turn.append(
+            'step', 'server', 'recovery', run_id=getattr(self.context, 'run_id', None),
+            step_id=entry['step_id'], capability_id=entry['capability_id'], code=entry['failure_code'],
+            recovery=entry['recovery'], outcome=entry['outcome'], round=entry['round'],
+            round_limit=self.limit, producer_capability_id=entry.get('producer_capability_id'),
+        )
         log_event(
             f'{_LOG_PREFIX} Progress recorded.',
             level=logging.INFO if entry['outcome'] in (OUTCOME_APPLIED, OUTCOME_RECOVERED) else logging.WARNING,
