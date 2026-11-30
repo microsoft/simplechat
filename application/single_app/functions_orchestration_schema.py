@@ -810,7 +810,24 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
         arguments.get('response_policy') == AVAILABLE_INFORMATION_POLICY
         and not all(is_narrative_output(item) for item in outputs)
     ):
-        raise PlanValidationError('Available-information responses require narrative outputs, not datasets.')
+        # Coded, so the planner is told and can correct it. Uncoded, this refusal ended a
+        # turn on its first planning call (three turns in the 30 November 2026 run).
+        raise _step_contract_error(
+            'Available-information responses require narrative outputs, not datasets.', raw,
+            code='plan_outputs_invalid', rule='available_information_outputs_must_be_narrative',
+            feedback={
+                'response_policy': AVAILABLE_INFORMATION_POLICY,
+                'outputs_that_are_not_narrative': [
+                    {'name': item.get('name'), 'kind': item.get('kind')}
+                    for item in outputs if not is_narrative_output(item)
+                ],
+                'correction': (
+                    'A step with this response_policy may declare narrative outputs only. Remove the '
+                    'response_policy when the step must produce records or a dataset, or keep the '
+                    'policy and declare only narrative outputs.'
+                ),
+            },
+        )
     return deepcopy(outputs)
 
 

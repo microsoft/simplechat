@@ -124,7 +124,8 @@ def ledger_entry(phase, author, kind, *, strict=True, **facts):
     entry = {'phase': phase, 'author': author, 'kind': kind}
     unrecorded = 0
     for name, value in facts.items():
-        if value is None:
+        if value is None or value == '':
+            # No value. An empty code is how some records say "none", not a fact to record.
             continue
         allowed = _fact_allowed(name, value)
         if allowed is True:
@@ -289,7 +290,8 @@ class TurnLedger:
         if entry.get('unrecorded'):
             self._log_storage(
                 'A ledger entry was recorded without a fact its field does not allow.',
-                phase=phase, author=author, entry_kind=kind, unrecorded=entry['unrecorded'],
+                ledger_phase=phase, ledger_author=author, ledger_kind=kind,
+                unrecorded=entry['unrecorded'],
             )
         with self._lock:
             if len(self._entries) >= TURN_LEDGER_MAX_ENTRIES:

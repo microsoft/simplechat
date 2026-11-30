@@ -1,9 +1,9 @@
 # Orchestration progress ledger, step recoveries and automatic continuation
 
-Version: **0.261.462**
+Version: **0.261.504**
 
 Implemented in version: **0.261.457** (ledger and step recovery), **0.261.458** (automatic
-continuation). Off by default.
+continuation). On by default from 0.261.504.
 
 This is the first and second part of Phase 3 of the
 [reactive loop proposal](ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md). It is not the whole of
@@ -117,7 +117,7 @@ How it runs:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `enable_chat_orchestration_reactive_loop` | `false` | Apply defined recoveries to failed steps |
+| `enable_chat_orchestration_reactive_loop` | `true` (from 0.261.504) | Apply defined recoveries to failed steps |
 | `chat_orchestration_max_recovery_rounds` | `2` | Recoveries one run may apply |
 
 Both are in Admin Settings, Chat Orchestration ("Recover From Step Failures", "Maximum Step
