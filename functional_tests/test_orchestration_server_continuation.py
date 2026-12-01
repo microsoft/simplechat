@@ -26,7 +26,7 @@ from test_support.orchestration_harness_execution import compose_step, input_bin
 def _answer_report(status):
     return json.dumps({"requirements": [{
         "id": "details", "requirement": "Include status, proposal deadline and response days.",
-        "status": status, "reason": "Requested facts omitted." if status == "missing" else "",
+        "status": status, "reason": "Requested facts omitted." if status != "satisfied" else "",
         "evidence_refs": [], "answer_quote": "Evaluation" if status == "satisfied" else "",
     }]})
 
@@ -64,11 +64,11 @@ def test_the_server_runs_the_next_attempt_after_the_response_has_ended(real_http
     record = harness.create(
         steps=[compose_step()],
         replies=[
-            "Evaluation", _answer_report("missing"), "Evaluation first", _answer_report("missing"),
-            "Evaluation final", _answer_report("missing"),
+            "Evaluation", _answer_report("unsupported"), "Evaluation first", _answer_report("unsupported"),
+            "Evaluation final", _answer_report("unsupported"),
             # One round inside the run: checked again, corrected twice, still incomplete.
-            _answer_report("missing"), "Evaluation third", _answer_report("missing"),
-            "Evaluation fourth", _answer_report("missing"),
+            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
+            "Evaluation fourth", _answer_report("unsupported"),
             # The attempt the server starts by itself checks the retained answer again.
             _answer_report("satisfied"),
         ],
@@ -98,8 +98,8 @@ def test_the_server_starts_nothing_when_the_setting_is_off(real_http_harness):
     record = harness.create(
         steps=[compose_step()],
         replies=[
-            "Evaluation", _answer_report("missing"), "Evaluation first", _answer_report("missing"),
-            "Evaluation final", _answer_report("missing"),
+            "Evaluation", _answer_report("unsupported"), "Evaluation first", _answer_report("unsupported"),
+            "Evaluation final", _answer_report("unsupported"),
         ],
         final_response=input_binding("prepare"),
     )

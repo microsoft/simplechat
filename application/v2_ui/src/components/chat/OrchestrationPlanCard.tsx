@@ -52,6 +52,7 @@ import {
     isOrchestrationRunSettled,
     isOrchestrationRunWaiting,
 } from '../../lib/orchestration';
+import { messageOrchestrationTurn } from '../../lib/chatRetryAttempts';
 import { completenessActivity } from '../../lib/taskCompleteness';
 import { CheckStageList } from '../ui/TaskCompletenessDetails';
 
@@ -119,6 +120,16 @@ export function OrchestrationPlanCard({
         const metadata = message.metadata?.orchestration;
         return metadata && typeof metadata === 'object' && 'run_id' in metadata
             && metadata.run_id === plan?.run_id;
+    }));
+
+    // The server runs an automatically approved plan itself and marks the saved question
+    // `planning` until this tab adopts the run it started. Nothing is waiting for the reader then.
+    const serverIsStartingRun = useChatStore((state) => state.messages.some((message) => {
+        if (message.role !== 'user' || message.conversation_id !== conversationId
+            || messageOrchestrationTurn(message) !== turnId) return false;
+        const saved = message.metadata?.orchestration;
+        return Boolean(saved && typeof saved === 'object' && !Array.isArray(saved)
+            && (saved as Record<string, unknown>).planning_status === 'planning');
     }));
 
     const editedPlan = useMemo(
@@ -260,6 +271,14 @@ export function OrchestrationPlanCard({
                 <OrchestrationOutputs conversationId={conversationId} runId={plan.run_id} />
             </div>
         );
+    }
+
+    // An automatically approved plan the server is starting: there is no decision to make, and
+    // Approve here would ask to run a plan that is already running (refused as `already_run`) and
+    // abort the stream following it. The planning status line under the card says what is happening.
+    if (serverIsStartingRun && !awaitingApproval && !held && !plan.requires_fresh_review
+        && !planHasApprovalFloor(plan)) {
+        return null;
     }
 
     // Awaiting approval (manual or timed), or approved-but-not-yet-running for the brief instant

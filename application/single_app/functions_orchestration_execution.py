@@ -204,7 +204,7 @@ from functions_workflow_context import (
     WorkflowContextBudgetError,
     calculate_workflow_context_budget,
 )
-from functions_task_completeness import CompletenessError
+from functions_task_completeness import CompletenessError, unmet_requirements_note
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
     extract_chat_completion_response_text, is_transient_model_error,
@@ -1798,6 +1798,14 @@ class HarnessExecution:
             unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""
             if unused_sources:
                 content.append(unused_sources)
+            # Deterministic, model-free: what the answer's own check left unmet in an answer
+            # that was delivered anyway.
+            unmet = unmet_requirements_note(
+                step.get("task_completeness") for step in current.get("execution_steps") or []
+                if isinstance(step, dict)
+            ) if prepared else ""
+            if unmet:
+                content.append(unmet)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never

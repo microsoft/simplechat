@@ -13,6 +13,70 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `functional_tests/known_failures.txt` goes from 867 entries to 821.
     *   (Ref: `functional_tests/known_failures.txt`, `functional_tests/test_support/module_imports.py`, `test_workflow_cancellation.py`, `test_plugin_type_discovery_custom_databricks.py`, `test_chat_stream_history_context_fix.py`, `test_agent_delegation_entrypoints.py`, `test_security_authorization_hardening.py`, `docs/contributing/testing.md`)
 
+### **(v0.261.510)**
+
+#### Bug Fixes
+
+*   **A Calculation May Leave a Selected Table Unread, and Says So**
+    *   One calculation had to read every table it was given. With eight to ten tables selected, the program could not satisfy that rule and the rules of its joins together, and the turn ended with "The complete calculation could not be expressed by a valid deterministic program". This was the largest group of failed turns in each test run.
+    *   The calculation's author is told once which tables its result does not read. A program that still leaves one unread then runs, and its result reports the tables it did not read.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `test_orchestration_reported_not_refused.py`, [Reported, Not Refused](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_REPORTED_NOT_REFUSED_FIX.md))
+*   **An Answer With Something Missing Is Delivered With That Stated**
+    *   An answer its check did not pass was withheld, along with every file made from it, even when the check had only found something left out.
+    *   When the only unmet requirements are missing or unsettled items, the answer and its files are delivered and the reply lists what the check found not fully covered. An answer with an unsupported or contradicted claim is still withheld.
+    *   (Ref: `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `test_orchestration_reported_not_refused.py`)
+
+### **(v0.261.509)**
+
+#### New Features
+
+*   **Records for Reading a Run**
+    *   A run's records now say which planned documents a calculation left unread, whether a calculation stopped on a finding its author is given, how many documents each planned step reads, and why an answer check did not pass.
+    *   (Ref: `functions_orchestration_native_results.py`, `functions_orchestration_composition.py`, `functions_task_completeness.py`, `functions_orchestration_planner.py`)
+
+#### Bug Fixes
+
+*   **A Calculation Is Told Which Dataset Its Result Does Not Read**
+    *   A calculation over several files was refused when its result did not read every file, without saying which one. Two programs that left out two different files produced the same finding, and the second one ended the step as "told twice". 9 of the 15 calculation steps that ended this way in the test run ended on this finding.
+    *   The finding now names the datasets the result reads and does not read. The calculation's author is also given every finding its step has produced, not only the latest, so a correction no longer undoes an earlier one.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_run7_findings.py`, [Third 30 November 2026 Run](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_THIRD_RUN_FINDINGS_FIX.md))
+*   **A Join That Must Match Every Row Says How Many Rows Do Not**
+    *   A join declared to fail on an unmatched row ended its calculation on the first such row, with the remaining authoring calls unused. Four turns in the test run ended this way, in two cases that had passed the run before.
+    *   The finding is returned to the calculation's author with the side, the number of unmatched rows and the key columns.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `test_orchestration_run7_findings.py`)
+*   **The Answer Check Reads a Chart Token as It Was Written**
+    *   An answer with a chart was failed by its check for "not placing the chart token": the check was reading the answer after the server had replaced the token with the chart, and no correction could put it back. Two turns were lost, with their slide deck.
+    *   The check and its corrections now read the answer with the token in place. The chart is placed in the delivered answer afterwards.
+    *   (Ref: `functions_orchestration_composition.py`, `test_orchestration_run7_findings.py`)
+*   **Rows Bound to Word Comments Are Told the Rule They Broke**
+    *   A comment-disposition table was refused as "The declared output format is invalid", the same rows came back, and the file was not delivered. The same case failed in two runs.
+    *   The refusal now states the rule: a missing or unknown comment identity, a comment with no row or more than one, or comment metadata that differs from the document.
+    *   (Ref: `functions_orchestration_excel.py`, `functions_orchestration_composition.py`, `test_orchestration_run7_findings.py`, `test_word_comment_extraction.py`)
+*   **A Plan That Names a Result It Was Not Offered Is Asked to Correct It**
+    *   A follow-up that asked for files from the previous answer ended with "The request could not be planned" after one refusal.
+    *   The planner is now told the name it used and the earlier results it was offered, and plans again.
+    *   (Ref: `functions_orchestration_result_contracts.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `test_orchestration_run7_findings.py`)
+*   **A File Refused for Its Content Is Not Rendered a Second Time Unchanged**
+    *   When a PDF or Word file was refused for its content, a second attempt rendered the same content again, with the files that had already been delivered. The answer was already saved, and the conversation showed Stop for 10 to 12 more minutes.
+    *   That failure now ends the turn on its first attempt.
+    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_orchestration_schema.py`, `test_orchestration_run7_findings.py`)
+*   **No Approval Card for a Plan That Is Approved Automatically**
+    *   With approval set to Auto, a plan showed Cancel, Review and Approve until its run was picked up by the page. The server had already started the plan, so pressing Approve was refused with "This plan has already been run" and interrupted the page following the turn.
+    *   The card now shows nothing while the server is starting an automatically approved plan. A plan that waits for the reader (manual or timed approval, an edited plan, a fresh review, a step that always waits) still shows its card.
+    *   (Ref: `OrchestrationPlanCard.tsx`, `test_orchestration_run6_findings.py`, [Approval Card in Auto Mode, and a Server Error Reading a Run](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_AUTO_APPROVAL_CARD_AND_SETTINGS_COPY_FIX.md))
+*   **A Request No Longer Fails While User Settings Are Copied**
+    *   A request could fail with a server error and "OrderedDict mutated during iteration". A user settings document read from Cosmos DB carries the response headers, which the Cosmos client shares between requests, and copying the document copied those headers while another request changed them.
+    *   User settings are now copied as their own fields only.
+    *   (Ref: `functions_settings.py`, `test_orchestration_run6_findings.py`)
+*   **The Planner Is Shown the Columns of Every Selected Data File**
+    *   The planner was shown the columns of at most eight selected data files. With ten selected it asked the user for the headers of the other two, or planned without them.
+    *   The count is gone. The read is still bounded by bytes, by time and by the size of what the planner is shown; when that size is exceeded, the last tables are listed by name with the reason.
+    *   (Ref: `functions_orchestration_source_context.py`, `test_orchestration_selected_source_planning.py`)
+*   **A Refused Tabular Requirement Names the Files**
+    *   Two planning refusals said which rule a plan broke and not which files: a requirement naming a file no feeding step reads, and a requirement leaving out a file a feeding step reads. Two turns in the test run ended on them with "The plan could not connect its steps".
+    *   Both refusals now name the files, so the planner is told what to correct.
+    *   (Ref: `functions_orchestration_schema.py`, `test_orchestration_run6_findings.py`)
+
 ### **(v0.261.508)**
 
 #### Bug Fixes

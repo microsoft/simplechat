@@ -368,8 +368,22 @@ def _schema_failure(value):
     }, feedback={"schema_problems": problems, "schema_problem_count": len(errors)})
 
 
-def normalize_relational_spec(value, document_ids=None):
-    """Reject malformed/ambiguous graphs before any file is read."""
+def result_datasets(spec):
+    """The aliases of the declared datasets a normalized program's result derives from."""
+    origins = {item["alias"]: {item["alias"]} for item in spec["datasets"]}
+    for step in spec["steps"]:
+        inputs = [step["left"], step["right"]] if step["op"] in ("join", "allocate") else [step["input"]]
+        origins[step["id"]] = set().union(*(origins.get(item, set()) for item in inputs))
+    return origins.get(spec["result"], set())
+
+
+def normalize_relational_spec(value, document_ids=None, *, allow_unread=False):
+    """Reject malformed/ambiguous graphs before any file is read.
+
+    A result that does not derive from every declared dataset is refused unless
+    ``allow_unread`` is set. The caller sets it only after the program's author has been
+    told which datasets are unread; the calculation then reports them in its coverage.
+    """
     try:
         failure = _schema_failure(value)
         if failure is not None:
@@ -446,10 +460,27 @@ def normalize_relational_spec(value, document_ids=None):
                 next_namespaces = {name}
             origins[name] = set().union(*(origins[item] for item in inputs))
             namespaces[name] = next_namespaces
-        _require(
-            spec["result"] in origins and origins[spec["result"]] == set(aliases), "relational_source_unused",
-            check="result_sources",
-        )
+        if spec["result"] not in origins or (origins[spec["result"]] != set(aliases) and not allow_unread):
+            # Named, so the author knows which dataset to bring into the result and two different
+            # omissions are two different findings.
+            read = origins.get(spec["result"], set())
+            unread = [alias for alias in aliases if alias not in read]
+            raise TabularRelationalError("relational_source_unused", detail={
+                "check": "result_sources", "missing_count": len(unread), "value_count": len(aliases),
+            }, feedback={
+                "result": spec["result"], "result_is_a_dataset_or_step": spec["result"] in origins,
+                # Positions in the declared order, which is the planned document order: the
+                # only part of this finding that is logged, so a run's record says which file.
+                "positions_of_datasets_not_read": [
+                    position for position, alias in enumerate(aliases) if alias not in read
+                ][:MODEL_FEEDBACK_MAX_NAMES],
+                "datasets_the_result_does_not_read": unread[:MODEL_FEEDBACK_MAX_NAMES],
+                "datasets_the_result_reads": [alias for alias in aliases if alias in read][:MODEL_FEEDBACK_MAX_NAMES],
+                "steps_reading_an_unread_dataset": [
+                    step["id"] for step in spec["steps"]
+                    if origins.get(step["id"], set()) & set(unread)
+                ][:MODEL_FEEDBACK_MAX_NAMES],
+            })
         new_operations = any(step["op"] in V2_OPERATIONS for step in spec["steps"])
         _require(
             new_operations == (spec["version"] == RELATIONAL_VERSION_V2),
@@ -683,6 +714,21 @@ def _join(step, left, right, budget):
     used = defaultdict(int)
     rows = []
     matched = unmatched = 0
+    # ``unmatched: error`` is the author's statement that every row has a match. When the data
+    # says otherwise the finding states which side and how many rows, in the author's own key
+    # names, so the statement or the keys can be corrected.
+    must_match = step.get("unmatched", "allow") == "error"
+
+    def match_missing(check, role, missing, total):
+        return TabularRelationalError("relational_match_missing", detail={
+            "check": check, "role": role, "missing_count": missing, "value_count": total,
+        }, feedback={
+            "join_declares": {"unmatched": "error"},
+            "left_rows": len(left.rows), "right_rows": len(right.rows),
+            "rows_without_a_match": {"side": "left" if check == "left_unmatched" else "right", "count": missing},
+            "left_key_columns": list(left_keys), "right_key_columns": list(right_keys),
+        })
+
     for left_position, row in enumerate(left.rows):
         budget.check()
         key = _key(row, left_keys, normalization)
@@ -705,7 +751,9 @@ def _join(step, left, right, budget):
         )
         if not matches:
             unmatched += 1
-            _require(step.get("unmatched", "allow") != "error", "relational_match_missing")
+            if must_match:
+                # Counted to the end, so the finding says how many rows the declaration is wrong for.
+                continue
             if step["how"] in ("left", "full", "anti"):
                 values = dict(row.values)
                 if step["how"] != "anti":
@@ -725,9 +773,12 @@ def _join(step, left, right, budget):
                         {**row.values, **candidate.values}, tuple(sorted(set(row.lineage + candidate.lineage))),
                     ))
                 _require(len(rows) <= budget.limits.max_total_rows, "relational_row_limit")
+    if must_match and unmatched:
+        raise match_missing("left_unmatched", "join_left_rows", unmatched, len(left.rows))
     unmatched_right = len(right.rows) - len(used)
     if step["how"] == "full":
-        _require(not unmatched_right or step.get("unmatched", "allow") != "error", "relational_match_missing")
+        if must_match and unmatched_right:
+            raise match_missing("right_unmatched", "join_right_rows", unmatched_right, len(right.rows))
         for position, row in enumerate(right.rows):
             if position not in used:
                 budget.append(rows, RelationalRow({**dict.fromkeys(left.columns), **row.values}, row.lineage))
@@ -1142,14 +1193,15 @@ def check_relational_columns(spec, headers):
     require_references(tables.get(spec["result"]), spec["output"], "output_expression", {"step_op": "output"})
 
 
-def calculate_relational_sources(spec, datasets, *, limits, cancel_requested=None):
+def calculate_relational_sources(spec, datasets, *, limits, cancel_requested=None, allow_unread=False):
     """Compute from complete authorized tables without models or persistent effects.
 
     Each dataset is (columns, (row_number, values) rows, sheet), or a caller-owned
     context-manager factory returning that tuple. Factories are opened one at a
     time; the caller owns authorization and byte/workbook limits.
     """
-    spec = normalize_relational_spec(spec)
+    spec = normalize_relational_spec(spec, allow_unread=allow_unread)
+    read = result_datasets(spec)
     _require(set(datasets) == {item["alias"] for item in spec["datasets"]}, "relational_selection_invalid")
     _require(len(datasets) <= limits.max_sources, "relational_source_limit")
     budget = _Budget(limits, cancel_requested)
@@ -1205,6 +1257,9 @@ def calculate_relational_sources(spec, datasets, *, limits, cancel_requested=Non
         tables[alias] = budget.table(qualified, rows)
         sources.append({
             "dataset": alias, "document_id": selected["document_id"], "sheet": sheet,
+            # Whether the result derives from this table. A table that is declared and not
+            # read is reported here and in ``sources_not_read``, never counted as read.
+            "read_by_result": alias in read,
             "row_count": len(rows), "columns": list(columns),
             "selection": {name: selected[name] for name in ("header_row", "cell_range", "table_id") if name in selected},
             **({"comma_decimal_columns": sorted(comma_decimal)} if comma_decimal else {}),
@@ -1280,5 +1335,9 @@ def calculate_relational_sources(spec, datasets, *, limits, cancel_requested=Non
                      "operation_sha256": hashlib.sha256(
                          json.dumps(spec, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
                      ).hexdigest(),
+                     "sources_not_read": [
+                         {"dataset": item["dataset"], "document_id": item["document_id"]}
+                         for item in sources if not item["read_by_result"]
+                     ],
                      "input_rows": total_rows, "output_rows": len(records), "complete": True},
     }
