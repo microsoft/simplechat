@@ -2,7 +2,7 @@
 # test_form_detection.py
 """Test script for form data detection in swagger_wrapper.
 
-Version: 0.261.474
+Version: 0.261.512
 Implemented in: 0.230.045
 """
 
@@ -12,7 +12,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'application', 'singl
 
 # Mock request for testing
 class MockRequest:
+    # pytest also calls the sample endpoints below, so the mock answers every attribute they read.
     form = {}
+    files = {}
+
+    def get_json(self):
+        return {}
 
 request = MockRequest()
 

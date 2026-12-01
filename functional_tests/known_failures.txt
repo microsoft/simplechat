@@ -58,16 +58,14 @@ test_admin_settings_template_composition.py::test_no_functional_test_reads_the_t
 test_admin_update_banner_version_comparison.py::UpdateStatusTests::test_v2_settings_get_never_waits_for_release_check  # assertion: AssertionError: 500 != 200
 test_agent_actions_with_workspace_evidence.py::test_mixed_source_handoff_permits_action_invocation  # script-style check returned False
 test_agent_citation_full_results_modal.py::test_route_exposes_agent_citation_artifact_endpoint  # assertion: AssertionError: Missing route snippets: ["return jsonify({'citation': citation})"]
-test_agent_credential_security.py::test_credential_contract_cold_imports_remain_bootstrap_free[import agent_credential_contracts; import functions_agent_payload]  # out of date: ModuleNotFoundError: No module named 'agent_credential_contracts'
-test_agent_credential_security.py::test_credential_contract_cold_imports_remain_bootstrap_free[import functions_agent_payload; import agent_credential_contracts]  # out of date: ModuleNotFoundError: No module named 'functions_agent_payload'
 test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[False-personal-actor]  # blocked: the personal save reads legacy settings and Key Vault, as in test_user_plugin_bulk_save_id_preservation.py
 test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[True-personal-actor]  # blocked: the personal save reads legacy settings and Key Vault, as in test_user_plugin_bulk_save_id_preservation.py
 test_agent_delegation_auth_handoff.py::test_nested_local_parent_preserves_the_foundry_leaf_handoff  # out of date: ImportError: cannot import name 'CosmosResourceExistsError' from 'azure.cosmos.exceptions' (unknown lo
 test_agent_delegation_auth_handoff.py::test_streamed_consent_persists_server_derived_scopes_before_oauth_redirect  # out of date: ImportError: cannot import name 'CosmosResourceExistsError' from 'azure.cosmos.exceptions' (unknown lo
 test_agent_delegation_classic_ui.py::test_stepper_treats_agent_as_a_structured_internal_type  # script-style check returned False
-test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[-False]  # out of date: NameError: name 'suppress_streamed_file_payload' is not defined
-test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[partial answer-False]  # out of date: NameError: name 'suppress_streamed_file_payload' is not defined
-test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[rolled-back root answer-True]  # out of date: NameError: name 'suppress_streamed_file_payload' is not defined
+test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[-False]  # out of date: the finalizer now saves through _persist_screened_assistant and replace_item; changing the recorded Cosmos doubles needs runtime fault-injection evidence
+test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[partial answer-False]  # out of date: the finalizer now saves through _persist_screened_assistant and replace_item; changing the recorded Cosmos doubles needs runtime fault-injection evidence
+test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[rolled-back root answer-True]  # out of date: the finalizer now saves through _persist_screened_assistant and replace_item; changing the recorded Cosmos doubles needs runtime fault-injection evidence
 test_agent_delegation_entrypoints.py::test_real_loader_filters_delegation_by_id_and_isolation_in_both_paths  # out of date: NameError: name 'copy_action_manifest' is not defined
 test_agent_document_search_citations.py::test_chat_and_workflow_paths_apply_the_helper  # script-style check returned False
 test_agent_document_search_citations.py::test_merge_runs_before_tracking_and_persistence  # script-style check returned False
@@ -94,8 +92,6 @@ test_ai_search_index_management_fix.py::test_index_schema_files_exist           
 test_ai_search_index_management_fix.py::test_javascript_index_management          # script-style check returned False
 test_ai_search_index_management_fix.py::test_version_consistency                  # script-style check returned False
 test_all_executor_fixes.py::test_background_task_submission                       # script-style check returned False
-test_analyze_backend_saved_integration.py::test_cancellation_after_model_response_does_not_publish_explanation  # out of date: NameError: name '_apply_admin_new_conversation_model_defaults' is not defined
-test_analyze_backend_saved_integration.py::test_stream_followup_uses_saved_records_before_any_source_action  # out of date: NameError: name '_apply_admin_new_conversation_model_defaults' is not defined
 test_analyze_native_saved_integration.py::test_foreground_adapter_captures_complete_native_values_without_reduction  # out of date: TypeError: test_foreground_adapter_captures_complete_native_values_without_reduction.<locals>.<lambd
 test_analyze_orchestration_saved_integration.py::test_orchestration_keeps_full_data_in_saved_sections_not_evidence_or_checkpoints  # assertion: AssertionError: {'artifacts': [], 'citations': [], 'error': "I couldn't finish checking the prepared answer. Y...
 test_analyze_orchestration_saved_integration.py::test_orchestration_model_boundary_blocks_oversized_saved_records  # out of date: ImportError: cannot import name 'log_chat_execution_outcome' from 'functions_appinsights' (unknown loc
@@ -105,9 +101,9 @@ test_analyze_orchestration_saved_integration.py::test_orchestration_saved_compos
 test_api_endpoint_investigation.py::test_api_endpoint_direct                      # script-style check returned False
 test_api_endpoint_investigation.py::test_user_settings_directly                   # script-style check returned False
 test_app_settings_cache_versioning.py::test_app_settings_cache_shared_version_contract  # assertion: AssertionError: assert 'apply_updates, expected_etag=expected_etag, write_guard=guard_embedding_write' in ' fu...
-test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[bind_conversation_reference]  # out of date: AttributeError: 'LogRecord' object has no attribute 'sc_assist_operation'
-test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[set_task_conversation_references]  # out of date: AttributeError: 'LogRecord' object has no attribute 'sc_assist_operation'
-test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[unbind_conversation_reference]  # out of date: AttributeError: 'LogRecord' object has no attribute 'sc_assist_operation'
+test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[bind_conversation_reference]  # product: #1981 added the conversation-reference workflow assist operations without adding them to the assist_operation allowlist in functions_assist_diagnostics.py, so diagnostics drop their names
+test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[set_task_conversation_references]  # product: #1981 added the conversation-reference workflow assist operations without adding them to the assist_operation allowlist in functions_assist_diagnostics.py, so diagnostics drop their names
+test_ask_ai_debug_diagnostics.py::test_all_workflow_operation_names_survive_both_diagnostic_sinks[unbind_conversation_reference]  # product: #1981 added the conversation-reference workflow assist operations without adding them to the assist_operation allowlist in functions_assist_diagnostics.py, so diagnostics drop their names
 test_assistant_citation_artifact_storage.py::test_config_and_route_reference_phase_one_storage_fix  # assertion: AssertionError: Expected chat history assembly to exclude assistant artifact docs.
 test_assistant_table_csv_artifact.py::test_chat_route_wires_assistant_table_artifacts  # assertion: AssertionError: Expected large generated CSV artifacts to use the durable background export threshold.
 test_audio_ffmpeg_fallback.py::test_admin_audio_runtime_status_is_rendered        # assertion: AssertionError: Missing admin route snippets: ['audio_runtime_capabilities = get_audio_runtime_capabilities()']
@@ -200,9 +196,6 @@ test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lea
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[False-True]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[True-False]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[True-True]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
-test_content_screening_read_boundaries.py::SearchBoundaryTests::test_explicit_selection_held_during_search_never_becomes_empty_context  # out of date: ImportError: cannot import name 'cosmos_document_access_index_container' from 'config' (unknown locati
-test_content_screening_read_boundaries.py::SearchBoundaryTests::test_hybrid_cache_hit_is_not_a_positive_authorization  # out of date: ImportError: cannot import name 'cosmos_document_access_index_container' from 'config' (unknown locati
-test_content_screening_read_boundaries.py::SearchBoundaryTests::test_hybrid_fresh_results_are_checked_again_before_return  # out of date: ImportError: cannot import name 'cosmos_document_access_index_container' from 'config' (unknown locati
 test_content_understanding_extraction_engine.py::test_settings_and_admin_surface_contract  # assertion: AssertionError: Missing key registered as a redacted admin secret: "azure_content_understanding_key",
 test_control_center_auto_refresh_schedule.py::test_default_schedule               # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
 test_control_center_auto_refresh_schedule.py::test_dst_aware_utc_next_runs        # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
@@ -258,14 +251,6 @@ test_document_analysis_progress_and_limits.py::test_document_analysis_progress_a
 test_document_analysis_scope_select_fix.py::test_document_analysis_scope_select_fix_wiring  # assertion: AssertionError: Expected chat document actions to execute through the shared backend helper.
 test_document_csv_export_data_completeness.py::test_document_csv_export_data_completeness  # script-style check returned False
 test_document_metadata_update_activity_logging.py::test_metadata_update_logging   # script-style check returned False
-test_document_provenance_versions_and_guards.py::test_a_detail_read_resolves_a_summary_only_when_asked[?origin_summary=0]  # out of date: TypeError: 'NoneType' object is not subscriptable
-test_document_provenance_versions_and_guards.py::test_a_detail_read_resolves_a_summary_only_when_asked[?origin_summary=yes]  # out of date: TypeError: 'NoneType' object is not subscriptable
-test_document_provenance_versions_and_guards.py::test_a_detail_read_resolves_a_summary_only_when_asked[]  # out of date: TypeError: 'NoneType' object is not subscriptable
-test_document_provenance_versions_and_guards.py::test_a_detail_read_returns_the_kind_and_its_resolved_summary_but_never_the_origin  # out of date: TypeError: 'NoneType' object is not subscriptable
-test_document_provenance_versions_and_guards.py::test_a_document_without_an_origin_resolves_nothing  # out of date: TypeError: 'NoneType' object is not subscriptable
-test_document_provenance_versions_and_guards.py::test_a_held_document_exposes_no_origin_and_never_resolves_a_summary  # out of date: TypeError: 'NoneType' object is not subscriptable
-test_document_provenance_versions_and_guards.py::test_a_summary_of_another_kind_is_never_attached  # out of date: TypeError: 'NoneType' object is not subscriptable
-test_document_provenance_versions_and_guards.py::test_the_external_api_never_attaches_a_summary  # out of date: TypeError: 'NoneType' object is not subscriptable
 test_document_search_api_and_plugin.py::test_functions_search_contract            # script-style check returned False
 test_document_search_api_and_plugin.py::test_loader_and_app_registration          # script-style check returned False
 test_document_storage_caching.py::test_document_storage_caching                   # script-style check returned False
@@ -299,8 +284,6 @@ test_file_sync_capability.py::test_file_sync_admin_and_sidebar_discovery        
 test_file_sync_capability.py::test_file_sync_settings_and_routes                  # assertion: assert 0 > 0
 test_file_sync_workspace_assignment_gates.py::test_admin_settings_assignment_ui_and_persistence  # assertion: assert 'setupFileSyncAssignments' in '// admin_settings.js\nimport { showToast } from "../chat/chat-toast.js";...
 test_final_executor_validation.py::test_personal_workspace_upload                 # script-style check returned False
-test_form_detection.py::test_file_upload                                          # out of date: AttributeError: 'MockRequest' object has no attribute 'files'
-test_form_detection.py::test_json_endpoint                                        # out of date: AttributeError: 'MockRequest' object has no attribute 'get_json'
 test_foundry_chat_scope_resolution.py::test_foundry_chat_scope_resolution         # assertion: AssertionError: Expected public Foundry scope constant.
 test_foundry_delegated_user_auth.py::test_api_key_model_endpoints_do_not_back_foundry_agent_invocation  # assertion: AssertionError: Expected to find "const foundryAuthenticationType = 'delegated_user';" in E:\claude\simplechat...
 test_foundry_delegated_user_auth.py::test_discovery_and_streaming_return_auth_required_contract  # assertion: AssertionError: Expected to find "error_payload['consent_url'] = auth_response.get('consent_url') or auth_resp...
@@ -368,8 +351,6 @@ test_m365_source_citations.py::test_orchestration_carries_records_into_notes_mes
 test_m365_source_citations.py::test_workflow_answers_record_and_mirror_their_m365_citations  # out of date: TypeError: test_workflow_answers_record_and_mirror_their_m365_citations.<locals>.<lambda>() got an u
 test_malicious_pr_security_review_checker.py::test_checker_workflow_prompt_and_version_are_wired_into_repo  # assertion: AssertionError: assert 'actions/upload-artifact@v4' in 'name: Malicious PR Security Review\n\non:\n pull_reque...
 test_markdown_processing_batches_search_writes.py::test_markdown_dispatch_uses_ordered_dict_retry_helper  # assertion: AssertionError: assert '_process_markdown_with_ordered_dict_retry' in ['get_document_metadata', 'document_requ...
-test_mcp_tool_argument_normalization.py::test_factory_call_tool_normalizes_cached_tool_arguments  # out of date: TypeError: test_factory_call_tool_normalizes_cached_tool_arguments.<locals>.fake_run_with_retries()
-test_mcp_tool_argument_normalization.py::test_factory_preserves_wrapper_without_cached_tool_metadata  # out of date: TypeError: test_factory_preserves_wrapper_without_cached_tool_metadata.<locals>.fake_run_with_retrie
 test_media_enhanced_citations_metadata_flag.py::test_blob_upload_persists_enhanced_flag  # assertion: AssertionError: Missing upload/create metadata snippets: ['current_document["enhanced_citations"] = True']
 test_media_enhanced_citations_metadata_flag.py::test_document_reads_use_normalized_enhanced_flag  # assertion: AssertionError: Missing document normalization snippets: ['return jsonify(_normalize_document_enhanced_citatio...
 test_microphone_permission_management.py::test_profile_html_section               # script-style check returned False
@@ -445,17 +426,12 @@ test_notification_polling_redirect_guard.py::test_notification_polling_redirect_
 test_orchestration_action_runtime.py::test_model_context_never_accepts_client_credentials_or_actor_overrides  # assertion: AssertionError: assert [{'active_gro...-model', ...}] == [{'active_gro...id': 'actor'}]
 test_orchestration_actions_admin.py::OrchestrationActionsAdminTests::test_every_registered_capability_is_an_admin_option  # assertion: AssertionError: Lists differ: ['act[36 chars]e', 'deep_research', 'document_analyze', 'docu[237 chars]run'] !=...
 test_orchestration_agent_selection.py::test_route_resolves_the_catalog_once_per_plan  # script-style check returned False
-test_orchestration_capability_context.py::RequirementAndNoticeTests::test_explicit_later_narrowing_stays_possible_but_visible  # out of date: KeyError: 'step_id'
-test_orchestration_capability_context.py::RequirementAndNoticeTests::test_normalization_cannot_silently_lose_selected_work  # out of date: KeyError: 'step_id'
-test_orchestration_capability_context.py::RequirementAndNoticeTests::test_selected_documents_must_be_in_the_effective_search_or_read_scope  # out of date: KeyError: 'step_id'
 test_orchestration_compose_output_retry.py::test_an_endpoint_refusing_json_mode_is_asked_again_without_it  # assertion: AssertionError: assert [{'error_type...object', ...}] == [{'error_type...ion_compose'}]
 test_orchestration_continuation.py::test_native_wait_reopens_original_handle_once_and_preserves_child_and_fingerprint  # out of date: KeyError: 'compute'
 test_orchestration_dependency_allowlist.py::test_registry_metadata_expresses_roles_without_phases_or_a_terminal_step  # assertion: AssertionError: assert {'capability_...n', 'render']} == {'capability_...n', 'render']}
 test_orchestration_external_configuration.py::ExternalConfigurationTests::test_pinned_request_uses_actual_explicit_overrides_for_absent_definition_fields  # assertion: ValueError: Connection ID 'connection-1' does not fit the format:'/subscriptions/<subscription_id>/resourceGro...
 test_orchestration_external_metadata.py::test_bound_action_model_is_still_authorized_only_with_the_run_groups  # assertion: AssertionError: assert [(['document-...roup'], True)] == [(['document-group'], True)]
 test_orchestration_plan_schema.py::test_dependency_cycles_and_step_budgets_are_refused  # assertion: AssertionError: assert {'plan_step_c...tep_limit': 3} == {}
-test_orchestration_visual_outputs.py::test_planner_context_reports_visual_outputs_and_the_image_selection[False]  # out of date: KeyError: 'validation'
-test_orchestration_visual_outputs.py::test_planner_context_reports_visual_outputs_and_the_image_selection[True]  # out of date: KeyError: 'validation'
 test_orchestration_workflow_handoff_adapter.py::test_the_step_keeps_its_sidecar_on_the_server_and_retains_only_the_card  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
 test_orchestration_workflow_handoff_capability.py::test_an_offered_hand_off_is_resolved_and_shown_on_the_plan_card[on-all_on]  # assertion: AssertionError: the last resolved capability: expected 'workflow_handoff', got 'conversation_send'
 test_orchestration_workflow_handoff_capability.py::test_an_offered_hand_off_is_resolved_and_shown_on_the_plan_card[on-catalog_unreadable]  # assertion: AssertionError: the last resolved capability: expected 'workflow_handoff', got 'conversation_send'
@@ -569,12 +545,6 @@ test_refresh_mechanism_debug.py::test_enhance_user_with_specific_user           
 test_refresh_mechanism_debug.py::test_storage_client_initialization               # script-style check returned False
 test_refresh_mechanism_debug.py::test_update_user_settings                        # script-style check returned False
 test_route_backend_models_safe_logging.py::test_route_backend_models_uses_safe_logging_and_errors  # assertion: AssertionError: route_backend_models.py must not return raw exception text from handled exceptions.
-test_saved_analysis_bounded_reports.py::test_a_page_cannot_omit_records_publish_revoked_data_or_invent_values[omitted]  # out of date: AttributeError: <module 'functions_workflow_context' from 'E:\\claude\\simplechat\\publisher-verification
-test_saved_analysis_bounded_reports.py::test_a_page_cannot_omit_records_publish_revoked_data_or_invent_values[revoked]  # out of date: AttributeError: <module 'functions_workflow_context' from 'E:\\claude\\simplechat\\publisher-verification
-test_saved_analysis_bounded_reports.py::test_a_page_cannot_omit_records_publish_revoked_data_or_invent_values[wrong_number]  # out of date: AttributeError: <module 'functions_workflow_context' from 'E:\\claude\\simplechat\\publisher-verification
-test_saved_analysis_bounded_reports.py::test_large_report_reads_every_record_and_reloads_cross_page_support  # out of date: AttributeError: <module 'functions_workflow_context' from 'E:\\claude\\simplechat\\publisher-verification
-test_saved_analysis_bounded_reports.py::test_more_than_eight_megabytes_uses_record_pages_not_whole_materialization  # out of date: AttributeError: <module 'functions_workflow_context' from 'E:\\claude\\simplechat\\publisher-verification
-test_saved_analysis_bounded_reports.py::test_small_followup_is_one_call_and_partial_records_remain_readable  # out of date: AttributeError: <module 'functions_workflow_context' from 'E:\\claude\\simplechat\\publisher-verification
 test_saved_analysis_model_metadata.py::test_endpoint_model_metadata_preserves_custom_limits_without_credentials  # assertion: assert None == 12000
 test_saved_analysis_model_metadata.py::test_legacy_selected_model_uses_the_same_custom_limits  # assertion: assert None == 12000
 test_scope_lock_agent_unlock_fix.py::test_agent_dropdown_honors_explicit_scope_unlock  # assertion: AssertionError: Missing main agent unlock fragments: ["import { getEffectiveScopes, isScopeLocked, setEffectiv...
@@ -592,10 +562,7 @@ test_sidebar_group_badge_fix.py::test_sidebar_group_badge_script_update         
 test_sidebar_navigation_tab_preservation.py::test_search_extract_tab_specific     # script-style check returned False
 test_sidebar_navigation_tab_preservation.py::test_sidebar_navigation_structure    # script-style check returned False
 test_simplechat_agent_action.py::test_simplechat_action_defaults_feed_runtime_overlay  # assertion: AssertionError: Runtime overlay should honor action-level SimpleChat capability defaults when no agent overrid...
-test_simplechat_generated_office_exports.py::test_word_and_powerpoint_upload_helpers_queue_supported_files  # out of date: KeyError: 'workspace_scope'
 test_simplechat_group_conversation_member_invites.py::test_invite_group_conversation_members_for_current_user_rejects_non_group_chat  # assertion: LookupError: Conversation not found or access denied
-test_simplechat_markdown_upload.py::test_upload_markdown_document_to_group_workspace_uses_group_permissions  # out of date: KeyError: 'workspace_scope'
-test_simplechat_markdown_upload.py::test_upload_markdown_document_to_personal_workspace  # out of date: KeyError: 'workspace_scope'
 test_simplechat_operation_notifications.py::test_simplechat_member_addition_and_personal_conversation_notifications  # assertion: LookupError: Group not found
 test_simplechat_operation_notifications.py::test_simplechat_notifications_for_group_and_conversation_actions  # assertion: ValueError: too many values to unpack (expected 2)
 test_simplechat_workflow_and_group_inactive.py::test_make_group_inactive_for_current_user_updates_status_and_history  # assertion: AssertionError: assert '[SIMPLE_CHAT...rked inactive' == '[SimpleChat]...rked inactive'
@@ -812,8 +779,6 @@ test_workflow_handoff_builder.py::test_the_builder_imports_nothing_from_flask_az
 test_workflow_handoff_builder.py::test_the_phase_4_blueprint_and_payloads_are_unchanged  # assertion: AssertionError: the Phase 4 digests: expected {'schema': '520139cbce120ca017106bf200832712913e395c6cd3e6fa9b53...
 test_workflow_handoff_end_to_end.py::test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat[three-documents]  # out of date: TypeError: replace() should be called on dataclass instances
 test_workflow_handoff_end_to_end.py::test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat[two-hundred-documents]  # out of date: TypeError: replace() should be called on dataclass instances
-test_workflow_orchestration_limits_settings.py::test_real_settings_load_discards_legacy_floor_without_changing_shared_policy[False]  # out of date: ModuleNotFoundError: No module named 'test_support'
-test_workflow_orchestration_limits_settings.py::test_real_settings_load_discards_legacy_floor_without_changing_shared_policy[True]  # out of date: ModuleNotFoundError: No module named 'test_support'
 test_workflow_plan_replay_off_golden.py::test_workflows_without_a_saved_plan_match_the_base[group_build]  # assertion: AssertionError: --- base
 test_workflow_plan_replay_off_golden.py::test_workflows_without_a_saved_plan_match_the_base[personal_save]  # assertion: AssertionError: --- base
 test_workflow_plan_replay_off_golden.py::test_workflows_without_a_saved_plan_match_the_base[task_sequence]  # assertion: AssertionError: --- base

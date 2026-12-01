@@ -2,8 +2,8 @@
 # test_content_screening_release_withheld.py
 """
 Functional test for withholding Content Screening from the 1.0 release.
-Version: 0.261.512
-Implemented in: 0.261.512
+Version: 0.261.513
+Implemented in: 0.261.513
 
 This test ensures that Content Screening cannot be turned on while the release
 withholds it: stored settings load with it off, a save that turns it on is

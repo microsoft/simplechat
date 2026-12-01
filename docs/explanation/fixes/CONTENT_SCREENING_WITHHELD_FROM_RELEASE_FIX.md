@@ -1,6 +1,6 @@
 # Content Screening Withheld From The 1.0 Release
 
-Fixed/Implemented in version: **0.261.512**
+Fixed/Implemented in version: **0.261.513**
 
 ## Issue
 

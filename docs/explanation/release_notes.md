@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.512)**
+### **(v0.261.513)**
 
 #### Breaking Changes
 
@@ -11,6 +11,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Documents held while it was on stay held. Their owners can delete and re-upload them, and reviewers can still resolve them at `/content-review`.
     *   "When to show AI replies" and "When a chat check cannot finish" now sit under Admin Settings > Content Safety.
     *   (Ref: `content_screening/contracts.py` `CONTENT_SCREENING_AVAILABLE`, `functions_settings.py`, `admin_settings_nav.py`, `admin_settings_fields.py`, `templates/admin/_panes/content-safety.html`, `ScreeningWorkspaceControls.tsx`, `test_content_screening_release_withheld.py`, [Content Screening Withheld](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CONTENT_SCREENING_WITHHELD_FROM_RELEASE_FIX.md))
+
+### **(v0.261.512)**
+
+#### Bug Fixes
+
+*   **35 More Listed Tests Pass**
+    *   Test harnesses brought up to date with the application: the document detail read takes the names `get_document` now imports; saved-analysis reports use the model token budget, and their revocation case revokes the conversation, since saved results take their conversation's access (#1621); planner plans carry step identifiers and a validation record; the search boundary tests supply the document access index that `hybrid_search` binds when it runs; the Markdown and Office upload tests read `workspace_scope` and `group_id` where the result has always returned them; the chat stream route test supplies the conversation handoff and reference seams; subprocess probes put the test helpers and application on their path; and the MCP retry double accepts the new `usage_operation` argument.
+    *   Three listed tests now record a product cause: #1981 added the conversation-reference workflow assist operations without adding them to the diagnostics allowlist, so Ask AI diagnostics drop their names.
+    *   The stream-stop finalizer test stays listed: its harness needs changed Cosmos doubles, which wait on runtime fault-injection evidence.
+    *   `functional_tests/known_failures.txt` goes from 821 entries to 786.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_document_provenance_versions_and_guards.py`, `test_saved_analysis_bounded_reports.py`, `test_content_screening_read_boundaries.py`, `test_analyze_backend_saved_integration.py`, `test_ask_ai_debug_diagnostics.py`, `docs/contributing/testing.md`)
 
 ### **(v0.261.511)**
 
