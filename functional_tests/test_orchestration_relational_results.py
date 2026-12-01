@@ -1,7 +1,7 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 0.261.502
+Version: 0.261.514
 Implemented in: 0.261.437; 0.261.446
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
@@ -238,6 +238,8 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         "reply_cut_budget_grows", "reply_cut_budget_fixed",
         # 0.261.502: the author reads and writes a label in place of each document ID.
         "source_labels",
+        # 0.261.514: the call in which the author reads its result fails; the result stands.
+        "review_reply_refused", "review_reply_unreadable",
     ],
 )
 def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(monkeypatch, mutation):
@@ -245,6 +247,9 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         documents, data = prepare(runtime)
         if mutation == "source_labels":
             runtime.native.settings["enable_chat_orchestration_sources_by_name"] = True
+        if mutation == "correction_ceiling":
+            # 0.261.514: the ceiling is the turn's budget of model calls.
+            runtime.native.settings["chat_orchestration_turn_call_budget"] = 6
         module = importlib.import_module("functions_orchestration_native_results")
         checkpoints = importlib.import_module("functions_orchestration_checkpoints")
         contracts = importlib.import_module("functions_orchestration_result_contracts")
@@ -367,6 +372,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         spec["datasets"][1]["document_id"] = "source-2"
         calls = []
         prompts = []
+        reviews = []
         faulty_replies = {
             "two_corrections": 2, "correction_exhausted": 3,
             "evaluation_correction": 1, "evaluation_exhausted": 3, "schema_correction": 1,
@@ -385,7 +391,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
 
         if mutation in (
             "reply_cut_off_after_finding", "reply_empty_exhausted", "reply_refused",
-            "reply_cut_budget_grows", "reply_cut_budget_fixed",
+            "reply_cut_budget_grows", "reply_cut_budget_fixed", "review_reply_refused",
         ):
             runtime.native.patcher.setitem(
                 sys.modules, "functions_orchestration_execution",
@@ -400,6 +406,15 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         }.get(mutation, (None, ()))
 
         def invoke(prompt, *, stage, metadata):
+            if "result_review" in json.loads(prompt):
+                # 0.261.514: the author reads what its program produced and keeps it. Kept
+                # apart from ``calls`` so each scenario still counts its authoring calls.
+                reviews.append(json.loads(prompt))
+                if mutation == "review_reply_refused":
+                    raise harness_error("model_failed", rule="reply_refused", stage=stage)
+                if mutation == "review_reply_unreadable":
+                    return "kept"
+                return json.dumps({"result_accepted": True})
             calls.append((stage, metadata))
             prompts.append(json.loads(prompt))
             if len(calls) in no_program[1]:
@@ -442,7 +457,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         if mutation in ("reply_cut_budget_grows", "reply_cut_budget_fixed"):
             # What the bound model call offers: its own output budget, and the larger one a
             # cut reply may be answered with. A budget that cannot grow is returned unchanged.
-            limit = 4000 if mutation == "reply_cut_budget_grows" else 1000
+            limit = 8000 if mutation == "reply_cut_budget_grows" else 1000
             invoke.output_tokens = 1000
             invoke.larger_output_tokens = lambda used: min(used * 2, limit)
         runtime.context.invoke_prompt = invoke
@@ -574,17 +589,18 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             return
         if mutation == "reply_cut_budget_grows":
             # A reply cut at its budget is the server's to correct: each next call is given
-            # twice the budget, and the third reply fits.
+            # twice the budget, and the third reply fits. From 0.261.514 the first call
+            # already has one step more than the binding's own budget.
             assert result["status"] == "completed", result
-            assert [metadata.get("output_tokens") for _stage, metadata in calls] == [None, 2000, 4000]
+            assert [metadata.get("output_tokens") for _stage, metadata in calls] == [2000, 4000, 8000]
             cut = [item for item in failures if (item or {}).get("correction_check") == "complete_generation"]
-            assert [(item["reply_budget"], item["finding_new"]) for item in cut] == [(2000, True), (4000, True)]
+            assert [(item["reply_budget"], item["finding_new"]) for item in cut] == [(4000, True), (8000, True)]
             return
         if mutation == "reply_cut_budget_fixed":
             # The budget cannot grow, so the second cut reply is the first finding again and
             # the step stops there instead of spending every call on the same budget.
             assert result["status"] == "failed", result
-            assert [metadata.get("output_tokens") for _stage, metadata in calls] == [None, 1000]
+            assert [metadata.get("output_tokens") for _stage, metadata in calls] == [1000, 1000]
             cut = [item for item in failures if (item or {}).get("correction_check") == "complete_generation"]
             assert [(item["reply_budget"], item["finding_new"]) for item in cut] == [(1000, True), (1000, False)]
             assert result["failure"].get("calculation_cause") == "generation_incomplete"
@@ -623,9 +639,11 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert execute(runtime)["status"] == "failed" and len(calls) == 2
             return
         if mutation == "correction_ceiling":
-            # Every finding is new, so the author is asked up to the ceiling and no further.
+            # Every finding is new, so the author is asked until the turn's budget of calls
+            # is spent and no further. One saved state may count 24 calls at most.
             assert result["status"] == "failed", result
-            assert len(calls) == module.LOWERING_MAX_CALLS == checkpoints.LOWERING_STATE_MAX_CALLS == 6
+            assert len(calls) == 6 and reviews == []
+            assert module.LOWERING_MAX_CALLS == checkpoints.LOWERING_STATE_MAX_CALLS == 24
             returned = [item for item in failures if "finding_new" in (item or {})]
             assert [item["finding_new"] for item in returned] == [True] * 6
             assert [item["calls_used"] for item in returned] == [1, 2, 3, 4, 5, 6]
@@ -660,7 +678,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             state = checkpoint_store.load_lowering_state(
                 "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
             )
-            assert state["phase"] == "retained" and state["calls_used"] == 1
+            assert state["phase"] == "retained" and state["calls_used"] == 2 and len(reviews) == 1
             return
         if mutation == "reply_cut_off_after_finding":
             # Call 1 was told a column is missing; call 2's reply was cut off. Call 3 still holds
@@ -674,7 +692,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             return
         if mutation not in (
             None, "resume_correction", "two_corrections", "authored_version", "evaluation_correction",
-            "schema_correction", "four_corrections",
+            "schema_correction", "four_corrections", "review_reply_refused", "review_reply_unreadable",
         ):
             assert result["status"] == "failed", result
             assert result["failure"]["native_code"] in {
@@ -724,7 +742,8 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert prompts[1]["rejected_program"]["steps"][1]["transform"]["fields"][0]["expression"]["op"] == "case"
             assert "comparison_operands_have_incompatible_types" in prompts[1]["instructions"]
             returned = [item for item in failures if (item or {}).get("correction_origin") == "evaluation"]
-            assert len(returned) == 1 and returned[0]["calls_used"] == 1 and returned[0]["calls_limit"] == 6
+            assert len(returned) == 1 and returned[0]["calls_used"] == 1 and returned[0]["calls_limit"] == 24
+            assert returned[0]["pass_finding_count"] == 1
             assert returned[0]["finding_new"] is True
         assert calls[0][1]["require_complete_generation"] is True
         if mutation == "two_corrections":
@@ -741,14 +760,35 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             ),
         )
         assert state["phase"] == "retained"
+        # One more than the authoring calls: the call in which the author read its result.
         assert state["calls_used"] == {
-            "resume_correction": 2, "two_corrections": 3, "evaluation_correction": 2,
-            "schema_correction": 2, "four_corrections": 5,
-        }.get(mutation, 1)
+            "resume_correction": 3, "two_corrections": 4, "evaluation_correction": 3,
+            "schema_correction": 3, "four_corrections": 6,
+        }.get(mutation, 2)
+        if (mutation or "").startswith("review_reply"):
+            unavailable = [item for item in failures if (item or {}).get("review_outcome") == "unavailable"]
+            assert len(unavailable) == 1 and unavailable[0]["calls_used"] == 2
+        (review,) = reviews
+        assert review["reviewed_program"]["result"] == spec["result"] and "rejection" not in review
+        assert review["result_review"]["records_returned"] >= 1
+        assert [item["dataset"] for item in review["result_review"]["rows_read"]] == ["sales", "catalog"]
+        assert all(
+            field["records_without_a_value"] == 0 for field in review["result_review"]["output_fields"]
+        )
         assert state["completion_confirmed"] is True
         assert state["program_sha256"] == hashlib.sha256(
             contracts.canonical_bytes(spec)
         ).hexdigest()
+        # 0.261.514: the program that ran and what its author was told can be read back by
+        # the turn's owner. It is the saved record, read without the run's binding.
+        authored = checkpoint_store.read_authoring_record("compute")
+        assert authored["phase"] == "retained" and authored["program"] == state["program"]
+        assert authored["calls_used"] == state["calls_used"]
+        assert authored["findings_given"] == (state.get("told") or [])
+        # A retained step ended on no finding: the last one was answered by the kept program.
+        assert authored["last_finding"] is None
+        assert checkpoint_store.read_authoring_record("another-step") is None
+        assert checkpoint_store.read_authoring_record("") is None
 
 
 def test_a_refused_table_selection_logs_its_rule_and_operation(monkeypatch):
@@ -952,14 +992,26 @@ def test_program_correction_never_repairs_genuine_interval_or_numeric_faults(mon
     }
     assert native._saved_correction_admissible(returned)
     assert not native._saved_correction_admissible({"category": "relational_match_ambiguous", "step_index": 1})
-    assert native._safe_program_correction(relational.TabularRelationalError(
-        "relational_match_ambiguous",
-        detail={"check": "effective_interval_overlap", "step_index": 1},
-    )) is None
-    assert native._safe_program_correction(relational.TabularRelationalError(
-        "relational_numeric_invalid",
-        detail={"check": "cumulative_value", "step_index": 2},
-    )) is None
+    # From 0.261.514 every located finding goes back to the author, these two included:
+    # what the reference data holds is the answer to the tables and keys the author chose.
+    for category, check in (
+        ("relational_match_ambiguous", "effective_interval_overlap"),
+        ("relational_numeric_invalid", "cumulative_value"),
+        ("relational_identity_ambiguous", "allocate_event_key"),
+    ):
+        assert native._safe_program_correction(relational.TabularRelationalError(
+            category, detail={"check": check, "step_index": 1},
+        )) == {"category": category, "check": check, "step_index": 1}
+    # Still not returned: a limit, a stop, a source that changed, and a fault with no place
+    # in the program.
+    for error in (
+        relational.TabularRelationalError("relational_row_limit", detail={"check": "step_evaluation"}),
+        relational.TabularRelationalError("relational_cancelled"),
+        relational.TabularRelationalError("relational_schema_changed"),
+        relational.TabularRelationalError("relational_columns_ambiguous"),
+        relational.TabularRelationalError("relational_spec_invalid", detail={"check": "json_parse"}),
+    ):
+        assert native._safe_program_correction(error) is None
     # From 0.261.476: three faults in how the program is written or which column it reads are
     # returned, each for one named check. The same codes for any other check stay refused.
     for category, check in (
@@ -977,9 +1029,8 @@ def test_program_correction_never_repairs_genuine_interval_or_numeric_faults(mon
         assert native._saved_correction_admissible(returned)
     for category, check in (
         ("relational_columns_ambiguous", None), ("relational_selection_invalid", "duplicate_dataset"),
-        ("relational_selection_invalid", None), ("relational_date_invalid", "effective_start"),
-        ("relational_date_invalid", "effective_end"), ("relational_date_invalid", None),
-        ("relational_numeric_invalid", "effective_value"), ("relational_column_limit", "join_columns_ambiguous"),
+        ("relational_selection_invalid", None), ("relational_date_invalid", None),
+        ("relational_column_limit", "join_columns_ambiguous"),
     ):
         detail = {"step_index": 3, **({"check": check} if check else {})}
         assert native._safe_program_correction(relational.TabularRelationalError(category, detail=detail)) is None
@@ -1185,7 +1236,7 @@ def test_an_attempt_that_ran_out_of_authoring_calls_may_have_a_next_attempt():
          "relationship_grain_invalid", True),
         (relational.TabularRelationalError(
             "relational_match_ambiguous", detail={"check": "effective_interval_overlap"}),
-         "relationship_grain_invalid", False),
+         "relationship_grain_invalid", True),
         (relational.TabularRelationalError("relational_spec_invalid", detail={"check": "json_parse"}),
          "calculation_program_invalid", False),
         (relational.TabularRelationalError("relational_row_limit"), "calculation_program_invalid", False),

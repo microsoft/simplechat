@@ -454,44 +454,79 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
             invoke_prompt.context_budget = audit
             if audit["decision"] != "full_input":
                 raise WorkflowContextBudgetError(audit)
-        try:
-            response = _create_answer_completion(
-                model, messages, json_output=(metadata or {}).get("json_output") is True, stage=stage,
-                response_format=(metadata or {}).get("response_format"),
-                before_adjustment=(metadata or {}).get("before_response_format_retry"),
-                max_tokens=reply_tokens,
-            )
-        except Exception as exc:
-            transient_check = stage == "completeness_check" and is_transient_model_error(exc)
-            if transient_check or isinstance(exc, (OpenAIError, AzureError)):
-                log_event(
-                    "[ORCHESTRATION] The answer model request failed.",
-                    level=logging.WARNING,
-                    extra={"stage": stage, "error_type": type(exc).__name__},
+        # A reply cut at its output budget is the server's finding, not its author's: the server
+        # set the budget. It is asked for again with a larger one, here, for every caller, and
+        # that is not a call of the caller's own. When the budget cannot grow, the cut reply is
+        # handled by the caller as before.
+        while True:
+            try:
+                response = _create_answer_completion(
+                    model, messages, json_output=(metadata or {}).get("json_output") is True, stage=stage,
+                    response_format=(metadata or {}).get("response_format"),
+                    before_adjustment=(metadata or {}).get("before_response_format_retry"),
+                    max_tokens=reply_tokens,
                 )
-                if transient_check:
-                    raise CompletenessError("completeness_checker_unavailable") from exc
-                raise HarnessExecutionError("model_failed", rule="request_failed", stage=stage) from exc
-            raise
-        usage = getattr(response, "usage", None)
-        for field in _USAGE_FIELDS:
-            value = getattr(usage, field, None)
-            if type(value) is int and value >= 0:
-                token_usage[field] = token_usage.get(field, 0) + value
-        # Which model this request ran on and how much of its window it filled.
-        observe_model_request(
-            observations, model.deployment, usage, limit=_request_limit(invoke_prompt),
-        )
-        revalidate()
-        assert_current_request_sources_available()
-        if not response or not response.choices:
-            if stage == "completeness_check":
-                raise CompletenessError("completeness_report_invalid")
-            raise HarnessExecutionError("model_failed", rule="reply_empty", stage=stage)
-        choice = response.choices[0]
-        finish_reason = getattr(choice, "finish_reason", None)
-        if finish_reason == "content_filter" or getattr(choice.message, "refusal", None):
-            raise HarnessExecutionError("model_failed", rule="reply_refused", stage=stage)
+            except Exception as exc:
+                transient_check = stage == "completeness_check" and is_transient_model_error(exc)
+                if transient_check or isinstance(exc, (OpenAIError, AzureError)):
+                    log_event(
+                        "[ORCHESTRATION] The answer model request failed.",
+                        level=logging.WARNING,
+                        extra={"stage": stage, "error_type": type(exc).__name__},
+                    )
+                    if transient_check:
+                        raise CompletenessError("completeness_checker_unavailable") from exc
+                    raise HarnessExecutionError("model_failed", rule="request_failed", stage=stage) from exc
+                raise
+            usage = getattr(response, "usage", None)
+            for field in _USAGE_FIELDS:
+                value = getattr(usage, field, None)
+                if type(value) is int and value >= 0:
+                    token_usage[field] = token_usage.get(field, 0) + value
+            # Which model this request ran on and how much of its window it filled.
+            observe_model_request(
+                observations, model.deployment, usage, limit=_request_limit(invoke_prompt),
+            )
+            revalidate()
+            assert_current_request_sources_available()
+            if not response or not response.choices:
+                if stage == "completeness_check":
+                    raise CompletenessError("completeness_report_invalid")
+                raise HarnessExecutionError("model_failed", rule="reply_empty", stage=stage)
+            choice = response.choices[0]
+            finish_reason = getattr(choice, "finish_reason", None)
+            if finish_reason == "content_filter" or getattr(choice.message, "refusal", None):
+                # Which of the two it was, and for a filter which categories: codes only.
+                filtered = getattr(choice, "content_filter_results", None)
+                log_event(
+                    "[ORCHESTRATION] The model refused a reply.",
+                    level=logging.WARNING,
+                    extra={
+                        "stage": stage,
+                        "refusal_kind": "content_filter" if finish_reason == "content_filter" else "model_refusal",
+                        "filtered_categories": ",".join(sorted(
+                            str(name)[:40] for name, verdict in filtered.items()
+                            if isinstance(verdict, dict) and verdict.get("filtered") is True
+                        ))[:300] if isinstance(filtered, dict) else None,
+                    },
+                )
+                raise HarnessExecutionError("model_failed", rule="reply_refused", stage=stage)
+            if finish_reason == "length":
+                larger = larger_output_tokens(reply_tokens)
+                grows = type(larger) is int and larger > reply_tokens
+                if grows and (metadata or {}).get("complete_saved_analysis_input"):
+                    grows = calculate_workflow_context_budget(
+                        messages, invoke_prompt.model_metadata,
+                        provider=invoke_prompt.provider, output_tokens=larger,
+                    )["decision"] == "full_input"
+                if grows:
+                    log_event(
+                        "[ORCHESTRATION] A reply cut at its output budget was asked for again with a larger one.",
+                        extra={"stage": stage, "reply_budget": reply_tokens, "next_reply_budget": larger},
+                    )
+                    reply_tokens = larger
+                    continue
+            break
         if (metadata or {}).get("require_complete_generation") is True and finish_reason != "stop":
             raise HarnessExecutionError(
                 "model_failed", rule="generation_incomplete", stage=stage,

@@ -8,6 +8,11 @@ from typing import Any, Mapping, Sequence
 
 
 SCHEMA_VERSION = 1
+# Content Screening is withheld from the 1.0 release. While this is False the
+# capability cannot be turned on, stored settings load with it off, and the
+# admin surfaces are hidden. Documents enrolled earlier keep their holds and can
+# still be deleted, and /content-review still resolves them.
+CONTENT_SCREENING_AVAILABLE = False
 SCREENING_FIELD = "content_screening"
 # Server-managed marker for workspace documents that SimpleChat generated. The
 # "screening" prefix keeps it out of client payloads in both directions.
@@ -54,6 +59,14 @@ class ScreeningConfigurationError(ScreeningError):
     code = "screening_configuration_required"
     retryable = False
     public_message = "Content screening requires a valid policy and configured Enhanced Citations."
+
+
+class ScreeningUnavailableError(ScreeningConfigurationError):
+    code = "content_screening_unavailable"
+    status_code = 400
+    public_message = (
+        "Content Screening is not available in this release. Existing document holds are unchanged."
+    )
 
 
 class ScreeningPolicyRequiredError(ScreeningConfigurationError):

@@ -11,6 +11,14 @@ the rendered page; card ids are stable and are what cross-references
 resolve against, so cards can move between tabs without breaking links.
 """
 
+from copy import deepcopy
+
+from content_screening.contracts import CONTENT_SCREENING_AVAILABLE
+
+# Tabs declared below but left out of the navigation while their capability is
+# withheld from the release. The admin settings page renders no pane for them.
+WITHHELD_TAB_IDS = frozenset() if CONTENT_SCREENING_AVAILABLE else frozenset({"content-screening"})
+
 
 ADMIN_NAV = [
     {
@@ -578,6 +586,14 @@ ADMIN_NAV = [
                 "sections": [
                     {"id": "application-insights-section", "label": "Application Insights", "icon": "bi-graph-up"},
                     {"id": "debug-logging-section", "label": "Debug Logging", "icon": "bi-bug"},
+                    {
+                        "id": "orchestration-harness-telemetry-section",
+                        "label": "Orchestration Harness Telemetry", "icon": "bi-diagram-3",
+                    },
+                    {
+                        "id": "cosmos-throughput-telemetry-section",
+                        "label": "Cosmos Throughput Telemetry", "icon": "bi-speedometer2",
+                    },
                     {"id": "support-log-export-section", "label": "Support Log Export", "icon": "bi-file-earmark-zip"},
                     {"id": "file-processing-logs-section", "label": "File Process Logging", "icon": "bi-file-earmark-text"},
                     {"id": "health-check-section", "label": "Health Check", "icon": "bi-heart-pulse"},
@@ -632,6 +648,14 @@ ADMIN_NAV = [
         ],
     },
 ]
+
+# Every tab as declared, withheld ones included, for checks that the field
+# schema and the navigation still describe the same sections.
+DECLARED_ADMIN_NAV = deepcopy(ADMIN_NAV)
+
+for _group in ADMIN_NAV:
+    _group["tabs"] = [tab for tab in _group["tabs"] if tab["id"] not in WITHHELD_TAB_IDS]
+del _group
 
 
 def iter_tabs():

@@ -32,7 +32,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent))
 
 from test_support.app_stubs import import_app_module
-from test_support.nav import ADMIN_NAV
+from test_support.nav import ADMIN_NAV, DECLARED_ADMIN_NAV
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -146,7 +146,8 @@ def test_security_panes_match_navigation():
 
     assert_app_version_at_least("0.261.063")
 
-    group = next((g for g in ADMIN_NAV if g["id"] == SECURITY_GROUP_ID), None)
+    # Declared tabs, so a tab withheld from the release still has to match its panes.
+    group = next((g for g in DECLARED_ADMIN_NAV if g["id"] == SECURITY_GROUP_ID), None)
     assert group, "ADMIN_NAV no longer defines a 'security' group."
 
     nav_tabs = {tab["id"]: tuple(s["id"] for s in tab["sections"]) for tab in group["tabs"]}

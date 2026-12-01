@@ -151,10 +151,11 @@ from functions_orchestration_checkpoints import (
     CheckpointError, fingerprint, orchestration_answer_message_id,
 )
 from functions_orchestration_recovery import (
-    ExecutionLease, RecoveryError, prepare_retry,
+    ExecutionLease, RecoveryError, checkpoint_store, prepare_retry,
     public_execution_fields, recovery_projection, request_cancellation, validate_resume,
-    reconcile_checkpoints,
+    reconcile_for_reading,
 )
+from functions_orchestration_correction import turn_call_budget
 from functions_orchestration_memory import (
     OrchestrationMemoryError,
     load_orchestration_memory,
@@ -252,6 +253,7 @@ from functions_orchestration_runs import (
     update_orchestration_run,
 )
 from functions_orchestration_schema import (
+    build_failure,
     ELICITATION_ACTION_ACCEPT,
     ELICITATION_ACTION_CANCEL,
     LEGACY_PLAN_CODE,
@@ -2290,7 +2292,28 @@ def _automatic_continuation(record, recovery, user_id, settings):
         except AzureError:
             # History that cannot be read is treated as a repeat: nothing continues by itself.
             parent = None
-    return automatic_continuation(record, recovery, settings, parent=parent)
+    decision, reason = automatic_continuation(record, recovery, settings, parent=parent)
+    if decision is not None and _turn_calls_used(record, user_id, settings) >= turn_call_budget(settings):
+        # The turn's budget of model calls is spent (from 0.261.514): no attempt follows.
+        return None, 'turn_call_budget'
+    return decision, reason
+
+
+def _turn_calls_used(record, user_id, settings):
+    """How many model calls this run's turn has made, from its saved ledger. Read only.
+
+    Asked by every reader of a failed run, so nothing is created or written here. A turn
+    with no saved ledger, or one that cannot be read, has used none that this can count.
+    """
+    if not turn_ledger_enabled(settings) or not record.get('conversation_id') or not record.get('turn_id'):
+        return 0
+    try:
+        ledger = read_turn_ledger(
+            cosmos_orchestration_runs_container, record['conversation_id'], user_id, record['turn_id'],
+        )
+    except Exception:
+        return 0
+    return sum(1 for entry in (ledger or {}).get('entries') or () if entry.get('kind') == 'call')
 
 
 def _turn_continuation(record, decision, user_id, settings):
@@ -2311,13 +2334,75 @@ def _turn_continuation(record, decision, user_id, settings):
         except AzureError:
             return None
         if (
-            isinstance(successor, dict) and successor.get('started_at')
-            and successor.get('retry_of_run_id') == record.get('id')
+            isinstance(successor, dict) and successor.get('retry_of_run_id') == record.get('id')
+            and (successor.get('started_at') or _server_start_pending(successor))
         ):
             return {'run_id': latest}
         return None
     if decision is not None:
         return {'round': decision['round'], 'round_limit': decision['round_limit']}
+    return None
+
+
+# How long the server may take to start an attempt it has prepared, or to prepare one it has
+# decided on, before readers stop counting the turn as going on. It only bounds a worker
+# that died in between; the attempt itself is not stopped by it.
+_SERVER_START_GRACE_SECONDS = 600
+
+
+def _within_start_grace(timestamp):
+    try:
+        moment = datetime.fromisoformat(str(timestamp))
+    except (TypeError, ValueError):
+        return False
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return 0 <= (datetime.now(timezone.utc) - moment).total_seconds() <= _SERVER_START_GRACE_SECONDS
+
+
+def _server_start_pending(record):
+    """Whether this attempt was prepared by the server and is about to be started by it."""
+    return (
+        isinstance(record, dict) and record.get('server_continuation') is True
+        and not record.get('started_at') and not record.get('completed_at')
+        and not record.get('cancellation_requested_at')
+        and _within_start_grace(record.get('created_at'))
+    )
+
+
+def _turn_in_progress(conversation_id, user_id, settings, turn_id):
+    """The server code for why another turn of this conversation is still being worked on, or None.
+
+    One turn at a time (from 0.261.514). A turn is being worked on while an attempt of it
+    runs, while the server has prepared its next attempt and not yet started it, and while
+    the server has decided to follow a failed attempt and not yet prepared the next. A turn
+    planned alongside it read a conversation that was about to change, and was refused at
+    the end of its planning or ran beside the attempt. Anything this cannot read is not a
+    reason to refuse a request.
+    """
+    if not one_turn_enabled(settings) or not conversation_id:
+        return None
+    try:
+        runs = list_conversation_runs(conversation_id, user_id, limit=6)
+    except Exception:
+        return None
+    for run in reversed(runs or []):
+        if not isinstance(run, dict) or run.get('turn_id') == turn_id or _is_workflow_replay_run(run):
+            continue
+        try:
+            if run.get('status') == PLAN_STATUS_RUNNING:
+                if recovery_projection(run).get('reason_code') == 'execution_live':
+                    return 'attempt_running'
+            elif _server_start_pending(run):
+                return 'attempt_prepared'
+            elif (
+                run.get('status') == PLAN_STATUS_FAILED and not run.get('latest_attempt_run_id')
+                and _within_start_grace(run.get('completed_at'))
+                and _automatic_continuation(run, recovery_projection(run), user_id, settings)[0] is not None
+            ):
+                return 'attempt_decided'
+        except Exception:
+            continue
     return None
 
 
@@ -2346,7 +2431,7 @@ def _with_turn_continuation(frames, run_id, conversation_id, user_id, settings):
         record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
         if not record or record.get('status') != PLAN_STATUS_FAILED:
             return frames
-        record = reconcile_checkpoints(record, authorize)
+        record = reconcile_for_reading(record, authorize)
         recovery = recovery_projection(record)
         if recovery.get('reason_code') != 'execution_live':
             break
@@ -2357,6 +2442,36 @@ def _with_turn_continuation(frames, run_id, conversation_id, user_id, settings):
     if continuation is None:
         return frames
     return [*frames[:-1], serialize_sse({**payload, 'turn_continues': continuation})]
+
+
+def _release_server_continuation(record, user_id, conversation_id, refusal_code):
+    """Hand an attempt the server prepared and could not start back to the person.
+
+    It stays what a prepared retry always was: saved, not started, and theirs to start.
+    Only the mark that the server is about to start it is taken off, so no reader counts
+    the turn as going on through it. A failure here changes nothing else: the mark lapses
+    by itself after the start grace.
+    """
+    if not isinstance(record, dict) or record.get('started_at') or not record.get('id'):
+        return
+    try:
+        update_orchestration_run(
+            record['id'], user_id, {'server_continuation': False}, conversation_id=conversation_id,
+        )
+        outcome = 'released'
+    except Exception as exc:
+        outcome = type(exc).__name__
+    log_event(
+        '[ORCHESTRATION_RUNS] An attempt the server could not start was left for the person.',
+        level=logging.WARNING, extra={
+            **workflow_log_context(
+                run_id=record['id'], conversation_id=conversation_id, turn_id=record.get('turn_id'),
+            ),
+            'stage': 'automatic_continuation',
+            'validation_code': refusal_code if isinstance(refusal_code, str) else None,
+            'release_outcome': outcome,
+        },
+    )
 
 
 def _mark_attempt_replaced(conversation_id, run_id, successor_run_id):
@@ -2510,20 +2625,23 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
     """
     settings = get_settings()
     if not reactive_loop_enabled(settings):
-        return
+        return False
     authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
     record, recovery = None, None
+    entered_at = time.monotonic()
+    started_next = False
     try:
         for _check in range(_CONTINUATION_RELEASE_CHECKS):
             record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
             if not record or record.get('status') != PLAN_STATUS_FAILED:
-                return
-            record = reconcile_checkpoints(record, authorize)
+                return False
+            record = reconcile_for_reading(record, authorize)
             recovery = recovery_projection(record)
             if recovery.get('reason_code') != 'execution_live':
                 break
             # The attempt is released just after its outcome is saved.
             time.sleep(_CONTINUATION_RELEASE_PAUSE_SECONDS)
+        released_at = time.monotonic()
         decision, reason = _automatic_continuation(record, recovery, user_id, settings)
         turn_ledger = open_turn_ledger(
             settings, cosmos_orchestration_runs_container, conversation_id, user_id, record.get('turn_id'),
@@ -2536,7 +2654,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 'attempt', 'server', 'recovery', run_id=run_id, outcome=reason, code=failure.get('code'),
                 attempt=record.get('attempt_index') or 1,
             )
-            return
+            return False
         use_available = decision['kind'] == 'available_information'
 
         def validate_retry(current):
@@ -2559,7 +2677,9 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 **({'use_available_information': True} if use_available else {}),
             },
             authorize=authorize, validate=validate_retry, message_container=cosmos_messages_container,
+            server_continuation=True,
         )
+        prepared_at = time.monotonic()
         log_automatic_continuation(decision, None, record, successor_run_id=child['id'])
         turn_ledger.append(
             'attempt', 'server', 'recovery', run_id=child['id'], follows_run_id=run_id,
@@ -2571,6 +2691,20 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             'plan_id': (child.get('plan') or {}).get('plan_id'),
             'expected_version': child.get('edit_version'),
         }, chained=True))
+        # Where the time between a failed attempt and the next one goes (from 0.261.514):
+        # waiting for the failed attempt to be released, preparing the next, admitting it.
+        log_event(
+            '[ORCHESTRATION_RUNS] The next attempt was prepared and admitted.',
+            extra={
+                **workflow_log_context(run_id=child['id'], conversation_id=conversation_id),
+                'stage': 'automatic_continuation', 'status_code': response.status_code,
+                'attempt_index': child.get('attempt_index'),
+                'release_wait_ms': int((released_at - entered_at) * 1000),
+                'prepare_ms': int((prepared_at - released_at) * 1000),
+                'admission_ms': int((time.monotonic() - prepared_at) * 1000),
+            },
+        )
+        started_next = response.status_code < 400
         try:
             if response.status_code >= 400:
                 refusal = response.get_json(silent=True) or {}
@@ -2582,6 +2716,9 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                         'status_code': response.status_code,
                     },
                 )
+                # An attempt the server prepared and could not start is the person's to start,
+                # and no reader counts the turn as going on through it.
+                _release_server_continuation(child, user_id, conversation_id, refusal.get('code'))
             else:
                 if one_turn_enabled(settings):
                     # The next attempt is admitted, so the failed one is no longer the turn's
@@ -2615,6 +2752,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 **_refusal_detail(exc),
             },
         )
+    return started_next
 
 
 def _log_turn_summary(run_id, conversation_id, user_id, settings):
@@ -2630,8 +2768,46 @@ def _log_turn_summary(run_id, conversation_id, user_id, settings):
     ).log_summary(latest.get('status'))
 
 
-def _turn_attempt_row(record):
-    """One run of a turn, for the person whose turn it is: its plan and how each step ended."""
+def _answer_check_row(step):
+    """What the answer's check found for each requirement of one step, or None."""
+    report = step.get('task_completeness')
+    if not isinstance(report, dict):
+        return None
+    return {
+        'status': report.get('status'), 'reason_code': report.get('reason_code'),
+        'corrections': report.get('corrections'), 'checks': report.get('checks'),
+        'delivered_with_gaps': report.get('delivered_with_gaps') is True,
+        'requirements': [
+            {key: item.get(key) for key in ('id', 'status', 'requirement', 'reason') if key in item}
+            for item in report.get('requirements') or () if isinstance(item, dict)
+        ],
+    }
+
+
+def _calculation_authoring_row(record, step, authorize):
+    """The program a calculation step ran, or last wrote, and what its author was told, or None."""
+    if step.get('capability_id') != 'tabular_analyze' or not isinstance(step.get('step_id'), str):
+        return None
+    try:
+        return checkpoint_store(record, authorize).read_authoring_record(step['step_id'])
+    except Exception as exc:
+        log_event(
+            '[ORCHESTRATION] A calculation\'s authoring record could not be read.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(run_id=record.get('id'), conversation_id=record.get('conversation_id')),
+                'stage': 'turn_ledger_export', 'error_type': type(exc).__name__,
+            },
+        )
+        return None
+
+
+def _turn_attempt_row(record, authorize=None):
+    """One run of a turn, for the person whose turn it is: its plan and how each step ended.
+
+    With ``authorize`` (the turn's own record route), each calculation step also carries
+    the program it ran and what its author was told, and each answer step what its check
+    found for every requirement (from 0.261.514).
+    """
     plan = record.get('plan')
     return {
         'run_id': record.get('id'), 'attempt_index': record.get('attempt_index') or 1,
@@ -2650,6 +2826,12 @@ def _turn_attempt_row(record):
                 'status': step.get('status'), 'reused': step.get('reused') is True,
                 'duration_ms': step.get('duration_ms'),
                 'failure': safe_failure(step['failure']) if step.get('failure') else None,
+                **({
+                    name: value for name, value in (
+                        ('answer_check', _answer_check_row(step)),
+                        ('calculation_authoring', _calculation_authoring_row(record, step, authorize)),
+                    ) if value is not None
+                } if authorize is not None else {}),
             }
             for step in record.get('execution_steps') or [] if isinstance(step, dict)
         ],
@@ -3190,7 +3372,9 @@ def register_route_backend_orchestration(bp):
             response = jsonify({
                 'turn_ledger': ledger,
                 'attempts': [
-                    _turn_attempt_row(record) for record in list_turn_runs(conversation_id, user_id, turn_id)
+                    _turn_attempt_row(
+                        record, lambda: _authorize_context_conversation(conversation_id, user_id),
+                    ) for record in list_turn_runs(conversation_id, user_id, turn_id)
                 ],
             })
             response.headers['Cache-Control'] = 'no-store'
@@ -3307,6 +3491,23 @@ def register_route_backend_orchestration(bp):
 
         conversation_id = _text(data.get('conversation_id'))
         turn_id = _text(data.get('turn_id')) or f"turn_{uuid.uuid4().hex}"
+        busy = None if is_reply else _turn_in_progress(conversation_id, user_id, settings, turn_id)
+        if busy:
+            log_event(
+                '[ORCHESTRATION] A new request waited on the turn before it.',
+                level=logging.WARNING, extra={
+                    **workflow_log_context(conversation_id=conversation_id, turn_id=turn_id),
+                    'stage': 'turn_admission', 'validation_code': 'turn_in_progress',
+                    'validation_rule': busy,
+                },
+            )
+            return jsonify({
+                'error': (
+                    'The request before this one is still being worked on in this conversation. '
+                    'Send this one when it finishes.'
+                ),
+                'code': 'turn_in_progress',
+            }), 409
         revision = 0
         try:
             revision = max(0, int(data.get('revision') or 0))
@@ -3880,24 +4081,30 @@ def register_route_backend_orchestration(bp):
                             reason='conversation_target_required',
                         )
                 if resolution['relationship'] == 'clarification':
-                    question = resolution['clarification']
-                    elicitation = normalize_elicitation({
-                        'message': question,
-                        'requested_schema': {
-                            'type': 'object',
-                            'properties': {'clarification': {'type': 'string', 'title': question}},
-                            'required': ['clarification'],
+                    # One author asks the person about the work: the planner, which knows the
+                    # capabilities, agents and actions this request has (from 0.261.514). The
+                    # resolver reads the conversation only, and asked which source to use for
+                    # a request an available action could answer. Its question goes to the
+                    # planner as an open question, with what the resolver said it was about;
+                    # the planner asks it, as its own question, or plans the work.
+                    resolution['open_question'] = resolution['clarification']
+                    resolution['relationship'] = 'follow_up' if resolution.get('message_ids') else 'new_topic'
+                    resolution['clarification'] = ''
+                    if resolution['relationship'] == 'new_topic' and not answered_record:
+                        resolution['resolved_message'] = message
+                    turn_ledger.append(
+                        'resolve', 'server', 'observation', code='resolver_question_given_to_planner',
+                        outcome='open_question',
+                    )
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] The resolver\'s question was given to the planner.',
+                        extra={
+                            **workflow_log_context(conversation_id=resolved_conversation_id, turn_id=turn_id),
+                            'stage': 'request_resolution', 'outcome': resolution['relationship'],
+                            'selected_source_count': len(selected_sources or ()),
+                            'history_message_count': len(snapshot.get('messages') or ()),
                         },
-                    }, run_id=None, revision=current_revision)
-                    _require_planning_owner(planning_holder)
-                    outcome = _save_pending_elicitation(
-                        elicitation, turn_context, user_id, resolved_conversation_id, turn_id,
-                        submission=submission, expected_pending=observed_pending,
                     )
-                    yield from _elicitation_outcome_events(
-                        outcome, turn_context, user_id, resolved_conversation_id,
-                    )
-                    return
 
                 effective_message = resolution['resolved_message']
                 turn_context['request_resolution'] = resolution
@@ -4645,7 +4852,21 @@ def register_route_backend_orchestration(bp):
                 },
             )
             return jsonify({'error': 'Saved progress or access changed. Create a new plan.', 'code': 'recovery_unavailable'}), 409
-        except ConversationContextError:
+        except ConversationContextError as exc:
+            # Which message of the plan's saved conversation is not what it was, by what
+            # happened to it and whose it is. Not logged before 0.261.514.
+            log_event(
+                '[ORCHESTRATION_RUNS] Execution admission refused a changed conversation.',
+                level=logging.WARNING, extra={
+                    **workflow_log_context(
+                        run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
+                    ),
+                    'stage': 'execution_admission', 'validation_code': 'plan_changed',
+                    'validation_rule': getattr(exc, 'reason', None),
+                    'message_role': getattr(exc, 'role', None),
+                    'attempt_index': record.get('attempt_index') or 1,
+                },
+            )
             return jsonify({
                 'error': 'Conversation context changed or is unavailable. Create a new plan.',
                 'code': 'plan_changed',
@@ -4781,9 +5002,13 @@ def register_route_backend_orchestration(bp):
                         'stage': 'session_continuation', **exception_log_fields(exc),
                     },
                 )
+            # The turn's one summary record is written by its last attempt (from 0.261.514).
+            # It was written by the first attempt's request once the second had ended, which
+            # was before a third attempt ran.
+            followed = False
             if reactive_loop_enabled(settings):
-                _continue_failed_run(run_id, conversation_id or record['conversation_id'], user_id, _run_saved_plan)
-            if not chained:
+                followed = _continue_failed_run(run_id, conversation_id or record['conversation_id'], user_id, _run_saved_plan)
+            if not followed:
                 _log_turn_summary(run_id, conversation_id or record['conversation_id'], user_id, settings)
 
         @copy_current_request_context
@@ -4923,7 +5148,27 @@ def register_route_backend_orchestration(bp):
         try:
             _authorize_context_conversation(conversation_id, user_id)
             runs = list_conversation_runs(conversation_id, user_id, limit=limit, strict=True)
-            runs = [reconcile_checkpoints(run, lambda: _authorize_context_conversation(conversation_id, user_id)) for run in runs]
+            authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
+
+            def reconciled(run):
+                # One run whose saved progress cannot be verified is listed as it is saved,
+                # and says so in the log. Before 0.261.514 it failed the whole list.
+                try:
+                    return reconcile_for_reading(run, authorize)
+                except CheckpointError as exc:
+                    log_event(
+                        '[ORCHESTRATION_RUNS] A listed run could not be reconciled with its saved progress.',
+                        level=logging.WARNING, extra={
+                            **workflow_log_context(run_id=run.get('id'), conversation_id=conversation_id),
+                            'stage': 'run_list', 'validation_code': exc.code,
+                            'validation_rule': exc.validation_rule, 'checkpoint_stage': exc.stage,
+                            'attempt_index': run.get('attempt_index'),
+                            'inherited_checkpoint_count': len(run.get('inherited_checkpoints') or {}),
+                        },
+                    )
+                    return {**run, 'recovery_blocked_code': exc.code}
+
+            runs = [reconciled(run) for run in runs]
             project = _run_detail_row if include_plan else _run_summary_row
             rows = [project(run) for run in runs]
         except ConversationContextError:
@@ -4997,7 +5242,7 @@ def register_route_backend_orchestration(bp):
             _authorize_context_conversation(record['conversation_id'], user_id)
             if is_legacy_plan(record.get('plan')):
                 return _legacy_plan_response()
-            record = reconcile_checkpoints(
+            record = reconcile_for_reading(
                 record, lambda: _authorize_context_conversation(record['conversation_id'], user_id),
             )
             public = _run_detail_row(record)
@@ -5021,7 +5266,15 @@ def register_route_backend_orchestration(bp):
                 },
             )
             return jsonify({'error': 'Run not found.'}), 404
-        except CheckpointError:
+        except CheckpointError as exc:
+            log_event(
+                '[ORCHESTRATION_RUNS] A run could not be reconciled with its saved progress.',
+                level=logging.WARNING, extra={
+                    **workflow_log_context(run_id=run_id, conversation_id=record['conversation_id']),
+                    'stage': 'run_detail', 'validation_code': exc.code,
+                    'validation_rule': exc.validation_rule, 'checkpoint_stage': exc.stage,
+                },
+            )
             return jsonify({'error': 'Saved progress could not be verified.', 'code': 'recovery_unavailable'}), 503
         except (
             OutputError, OutputStorageError, AzureError, ResultContractError,
@@ -5057,7 +5310,7 @@ def register_route_backend_orchestration(bp):
             if is_legacy_plan(record.get('plan')):
                 return _legacy_plan_response()
             steps = list_run_steps(run_id, user_id=user_id, conversation_id=conversation_id, strict=True)
-            reconciled = reconcile_checkpoints(record, lambda: _authorize_context_conversation(record['conversation_id'], user_id))
+            reconciled = reconcile_for_reading(record, lambda: _authorize_context_conversation(record['conversation_id'], user_id))
             committed = {
                 step['step_id']: step for step in reconciled.get('execution_steps') or []
                 if step.get('status') == 'completed' and step.get('checkpoint_available')

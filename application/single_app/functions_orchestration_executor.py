@@ -1181,7 +1181,13 @@ def _run_dependency_step(
         elif step['capability_id'] == 'document_search' and isinstance(exc, CollectionSizeError):
             failure = build_failure('search_result_too_large')
         elif isinstance(exc, ResultContractError):
-            failure = build_failure('result_invalid')
+            # A step that did not produce an output its plan declares produces the same
+            # outputs from the same inputs: the server does not start that attempt again
+            # by itself (from 0.261.514). The person may still ask for it.
+            failure = build_failure(
+                'result_invalid',
+                repeats_on_retry=True if _error_code(exc) == 'result_output_missing' else None,
+            )
         else:
             failure = failure_from_exception(exc)
         log_event(

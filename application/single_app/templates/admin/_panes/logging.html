@@ -91,6 +91,176 @@
                     </div>
                 </div>
 
+                <div class="card p-3 mb-3" id="orchestration-harness-telemetry-section">
+                    <h5>
+                        <i class="bi bi-diagram-3 me-2"></i>Orchestration Harness Telemetry Logging
+                    </h5>
+                    <p class="text-muted">Send the orchestration harness's detail records to Application Insights: what the planner bound to each step, each correction a model was asked for, and the timing of each attempt.</p>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_orchestration_harness_telemetry" name="enable_orchestration_harness_telemetry" {% if settings.enable_orchestration_harness_telemetry %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_orchestration_harness_telemetry">
+                            Enable Orchestration Harness Telemetry Logging
+                        </label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Detail records hold codes, counts and hashed identifiers, never prompts, answers or file content."></i>
+                    </div>
+
+                    <!-- Time-based turnoff controls for harness telemetry -->
+                    <div id="harness-time-controls" class="mt-3 {% if not settings.enable_orchestration_harness_telemetry %}d-none{% endif %}">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" role="switch" id="orchestration_harness_telemetry_timer_enabled" name="orchestration_harness_telemetry_timer_enabled" {% if settings.orchestration_harness_telemetry_timer_enabled %}checked{% endif %}>
+                            <label class="form-check-label ms-2" for="orchestration_harness_telemetry_timer_enabled">
+                                Enable Time-based Auto Turnoff
+                            </label>
+                            <i class="bi bi-clock ms-2" data-bs-toggle="tooltip" title="Automatically disable harness telemetry after a specified time period to manage cost."></i>
+                        </div>
+
+                        <div id="harness-timer-inputs" class="row g-3 {% if not settings.orchestration_harness_telemetry_timer_enabled %}d-none{% endif %}">
+                            <div class="col-md-4">
+                                <label for="harness_timer_value" class="form-label">Duration</label>
+                                <input type="number" class="form-control" id="harness_timer_value" name="harness_timer_value" min="1" max="120" value="{{ settings.harness_timer_value or 1 }}">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="harness_timer_unit" class="form-label">Time Unit</label>
+                                <select class="form-select" id="harness_timer_unit" name="harness_timer_unit">
+                                    <option value="minutes" {% if settings.harness_timer_unit == 'minutes' %}selected{% endif %}>Minutes (1-120)</option>
+                                    <option value="hours" {% if not settings.harness_timer_unit or settings.harness_timer_unit == 'hours' %}selected{% endif %}>Hours (1-24)</option>
+                                    <option value="days" {% if settings.harness_timer_unit == 'days' %}selected{% endif %}>Days (1-7)</option>
+                                    <option value="weeks" {% if settings.harness_timer_unit == 'weeks' %}selected{% endif %}>Weeks (1-52)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Will turn off at:</label>
+                                <div id="harness-turnoff-time" class="form-control-plaintext text-info fw-bold">
+                                    {% if settings.orchestration_harness_telemetry_turnoff_time %}
+                                        {{ settings.orchestration_harness_telemetry_turnoff_time }}
+                                    {% else %}
+                                        Will be calculated when saved
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info mt-2" role="alert">
+                        <strong>Info:</strong> While this is off, each request still writes one record for the turn, one for each attempt, and one for every failure or refusal. The detail records are many times that volume, so leave this off, or on a timer, to manage Application Insights cost.
+                    </div>
+                    <script>
+                        // Show the timer controls only while the log, and then its timer, are on.
+                        (function () {
+                            const logSwitch = document.getElementById('enable_orchestration_harness_telemetry');
+                            const timerSwitch = document.getElementById('orchestration_harness_telemetry_timer_enabled');
+                            const timeControls = document.getElementById('harness-time-controls');
+                            const timerInputs = document.getElementById('harness-timer-inputs');
+                            const unitSelect = document.getElementById('harness_timer_unit');
+                            const valueInput = document.getElementById('harness_timer_value');
+                            const unitLimits = { minutes: 120, hours: 24, days: 7, weeks: 52 };
+                            if (!logSwitch || !timerSwitch || !timeControls || !timerInputs || !unitSelect || !valueInput) {
+                                return;
+                            }
+                            function applyUnitLimit() {
+                                const limit = unitLimits[unitSelect.value] || 24;
+                                valueInput.max = String(limit);
+                                if (Number(valueInput.value) > limit) {
+                                    valueInput.value = String(limit);
+                                }
+                            }
+                            logSwitch.addEventListener('change', function () {
+                                timeControls.classList.toggle('d-none', !logSwitch.checked);
+                            });
+                            timerSwitch.addEventListener('change', function () {
+                                timerInputs.classList.toggle('d-none', !timerSwitch.checked);
+                            });
+                            unitSelect.addEventListener('change', applyUnitLimit);
+                            applyUnitLimit();
+                        })();
+                    </script>
+                </div>
+
+                <div class="card p-3 mb-3" id="cosmos-throughput-telemetry-section">
+                    <h5>
+                        <i class="bi bi-speedometer2 me-2"></i>Cosmos Throughput Telemetry Logging
+                    </h5>
+                    <p class="text-muted">Send one record for every request the Cosmos throughput check makes to Azure Resource Manager and Azure Monitor: when it started, when it was sent and how long it took.</p>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_cosmos_throughput_telemetry" name="enable_cosmos_throughput_telemetry" {% if settings.enable_cosmos_throughput_telemetry %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_cosmos_throughput_telemetry">
+                            Enable Cosmos Throughput Telemetry Logging
+                        </label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Use it to investigate a slow or failing throughput check."></i>
+                    </div>
+
+                    <!-- Time-based turnoff controls for Cosmos throughput telemetry -->
+                    <div id="cosmos-time-controls" class="mt-3 {% if not settings.enable_cosmos_throughput_telemetry %}d-none{% endif %}">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" role="switch" id="cosmos_throughput_telemetry_timer_enabled" name="cosmos_throughput_telemetry_timer_enabled" {% if settings.cosmos_throughput_telemetry_timer_enabled %}checked{% endif %}>
+                            <label class="form-check-label ms-2" for="cosmos_throughput_telemetry_timer_enabled">
+                                Enable Time-based Auto Turnoff
+                            </label>
+                            <i class="bi bi-clock ms-2" data-bs-toggle="tooltip" title="Automatically disable Cosmos throughput telemetry after a specified time period to manage cost."></i>
+                        </div>
+
+                        <div id="cosmos-timer-inputs" class="row g-3 {% if not settings.cosmos_throughput_telemetry_timer_enabled %}d-none{% endif %}">
+                            <div class="col-md-4">
+                                <label for="cosmos_timer_value" class="form-label">Duration</label>
+                                <input type="number" class="form-control" id="cosmos_timer_value" name="cosmos_timer_value" min="1" max="120" value="{{ settings.cosmos_timer_value or 1 }}">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="cosmos_timer_unit" class="form-label">Time Unit</label>
+                                <select class="form-select" id="cosmos_timer_unit" name="cosmos_timer_unit">
+                                    <option value="minutes" {% if settings.cosmos_timer_unit == 'minutes' %}selected{% endif %}>Minutes (1-120)</option>
+                                    <option value="hours" {% if not settings.cosmos_timer_unit or settings.cosmos_timer_unit == 'hours' %}selected{% endif %}>Hours (1-24)</option>
+                                    <option value="days" {% if settings.cosmos_timer_unit == 'days' %}selected{% endif %}>Days (1-7)</option>
+                                    <option value="weeks" {% if settings.cosmos_timer_unit == 'weeks' %}selected{% endif %}>Weeks (1-52)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Will turn off at:</label>
+                                <div id="cosmos-turnoff-time" class="form-control-plaintext text-info fw-bold">
+                                    {% if settings.cosmos_throughput_telemetry_turnoff_time %}
+                                        {{ settings.cosmos_throughput_telemetry_turnoff_time }}
+                                    {% else %}
+                                        Will be calculated when saved
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info mt-2" role="alert">
+                        <strong>Info:</strong> While this is off, every refresh, every throughput change and every failure is still written. The per-request records are written by the background check all day, whether or not anyone is using the application, so leave this off, or on a timer, to manage Application Insights cost.
+                    </div>
+                    <script>
+                        // Show the timer controls only while the log, and then its timer, are on.
+                        (function () {
+                            const logSwitch = document.getElementById('enable_cosmos_throughput_telemetry');
+                            const timerSwitch = document.getElementById('cosmos_throughput_telemetry_timer_enabled');
+                            const timeControls = document.getElementById('cosmos-time-controls');
+                            const timerInputs = document.getElementById('cosmos-timer-inputs');
+                            const unitSelect = document.getElementById('cosmos_timer_unit');
+                            const valueInput = document.getElementById('cosmos_timer_value');
+                            const unitLimits = { minutes: 120, hours: 24, days: 7, weeks: 52 };
+                            if (!logSwitch || !timerSwitch || !timeControls || !timerInputs || !unitSelect || !valueInput) {
+                                return;
+                            }
+                            function applyUnitLimit() {
+                                const limit = unitLimits[unitSelect.value] || 24;
+                                valueInput.max = String(limit);
+                                if (Number(valueInput.value) > limit) {
+                                    valueInput.value = String(limit);
+                                }
+                            }
+                            logSwitch.addEventListener('change', function () {
+                                timeControls.classList.toggle('d-none', !logSwitch.checked);
+                            });
+                            timerSwitch.addEventListener('change', function () {
+                                timerInputs.classList.toggle('d-none', !timerSwitch.checked);
+                            });
+                            unitSelect.addEventListener('change', applyUnitLimit);
+                            applyUnitLimit();
+                        })();
+                    </script>
+                </div>
+
                 {% include "admin/_support_log_export.html" %}
 
                 <div class="card p-3 mb-3" id="file-processing-logs-section">

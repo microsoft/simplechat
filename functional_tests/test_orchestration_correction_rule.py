@@ -2,7 +2,7 @@
 # test_orchestration_correction_rule.py
 """
 Functional test for the rule every correction loop follows.
-Version: 0.261.500
+Version: 0.261.514
 Implemented in: 0.261.500
 
 This test ensures that an author is asked again only while it is given a finding it has not
@@ -81,20 +81,20 @@ def _state(**changes):
 def test_the_saved_program_loop_state_holds_the_ledger_and_the_next_budget():
     checkpoints = importlib.import_module("functions_orchestration_checkpoints")
     native = importlib.import_module("functions_orchestration_native_results")
-    assert native.LOWERING_MAX_CALLS == checkpoints.LOWERING_STATE_MAX_CALLS == 6
+    assert native.LOWERING_MAX_CALLS == checkpoints.LOWERING_STATE_MAX_CALLS == 24
     validate = lambda state: checkpoints.CheckpointStore._validate_lowering_state(None, state)
     digest = finding_identity({"rule": "a"})
     # A state saved before the ledger existed still reads.
     validate(_state())
     validate(_state(findings=[digest] * 7, finding_repeated=True, reply_tokens=16384, calls_used=6))
     for refused in (
-        _state(findings=[digest] * 8),
+        _state(findings=[digest] * 51),
         _state(findings=["not a digest"]),
         _state(findings=digest),
         _state(finding_repeated="yes"),
         _state(reply_tokens=0),
         _state(reply_tokens=True),
-        _state(calls_used=7),
+        _state(calls_used=25),
         _state(another_key=1),
     ):
         with pytest.raises(checkpoints.CheckpointError):

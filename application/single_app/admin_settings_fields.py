@@ -321,6 +321,12 @@ NON_PATCHABLE_KEYS = {
     "file_processing_logs_turnoff_time": (
         "The turnoff time is calculated from the file processing log timer when it is saved."
     ),
+    "orchestration_harness_telemetry_turnoff_time": (
+        "The turnoff time is calculated from the harness telemetry timer when it is saved."
+    ),
+    "cosmos_throughput_telemetry_turnoff_time": (
+        "The turnoff time is calculated from the Cosmos throughput telemetry timer when it is saved."
+    ),
 }
 
 # ``input_type`` values a text field may ask the browser for. Anything else would
@@ -6405,30 +6411,6 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_content_screening", "equals": True},
         },
         {
-            "key": "chat_content_output_mode",
-            "type": "select",
-            "group": "Chat check behavior (both scanners)",
-            "label": "When to show AI replies",
-            "help": "Applies to Content Screening and Content Safety. Streaming first cannot undo text someone already read or copied. Holding the reply still follows the failure setting if a check cannot finish.",
-            "default": "stream_then_check",
-            "options": [
-                {"value": "stream_then_check", "label": "Stream first, then remove flagged replies"},
-                {"value": "check_before_display", "label": "Check before displaying the reply"},
-            ],
-        },
-        {
-            "key": "chat_content_scan_failure_action",
-            "type": "select",
-            "group": "Chat check behavior (both scanners)",
-            "label": "When a chat check cannot finish",
-            "help": "Allowing content records private not-checked metadata for administrator rechecks without warning the user. Actual findings always block messages or remove replies. Document holds are not affected.",
-            "default": "allow_unchecked",
-            "options": [
-                {"value": "allow_unchecked", "label": "Allow quietly and mark not checked for admins"},
-                {"value": "block", "label": "Stop messages or remove unchecked replies"},
-            ],
-        },
-        {
             "type": "component",
             "component": "content-screening-policy",
             "label": "Screening policies and scans",
@@ -6461,9 +6443,33 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "switch",
             "group": "Where to check",
             "label": "Check AI replies with Content Safety",
-            "help": "Check complete AI replies and remove confirmed violations. The shared response and failure settings are under Content Screening > Chat check behavior.",
+            "help": "Check complete AI replies and remove confirmed violations. How replies are shown and what happens when a check cannot finish are set under Chat check behavior.",
             "default": False,
             "depends_on": {"key": "enable_content_safety", "equals": True},
+        },
+        {
+            "key": "chat_content_output_mode",
+            "type": "select",
+            "group": "Chat check behavior",
+            "label": "When to show AI replies",
+            "help": "Streaming first cannot undo text someone already read or copied. Holding the reply still follows the failure setting if a check cannot finish.",
+            "default": "stream_then_check",
+            "options": [
+                {"value": "stream_then_check", "label": "Stream first, then remove flagged replies"},
+                {"value": "check_before_display", "label": "Check before displaying the reply"},
+            ],
+        },
+        {
+            "key": "chat_content_scan_failure_action",
+            "type": "select",
+            "group": "Chat check behavior",
+            "label": "When a chat check cannot finish",
+            "help": "Allowing content records private not-checked metadata for administrator rechecks without warning the user. Actual findings always block messages or remove replies. Document holds are not affected.",
+            "default": "allow_unchecked",
+            "options": [
+                {"value": "allow_unchecked", "label": "Allow quietly and mark not checked for admins"},
+                {"value": "block", "label": "Stop messages or remove unchecked replies"},
+            ],
         },
         {
             "key": "enable_content_safety_apim",
@@ -8760,6 +8766,149 @@ ADMIN_SETTINGS_FIELDS = {
                 "section_id": "document-access-index-section",
                 "label": "DAI Metrics",
             },
+        },
+    ],
+    "orchestration-harness-telemetry-section": [
+        {
+            "key": "enable_orchestration_harness_telemetry",
+            "type": "switch",
+            "role": "capability",
+            "label": "Enable Orchestration Harness Telemetry Logging",
+            "help": (
+                "Sends the orchestration harness's detail records to Application Insights: "
+                "what the planner bound to each step, each correction a model was asked for, "
+                "and the timing of each attempt. They hold codes, counts and hashed "
+                "identifiers, never prompts, answers or file content. Turn it on to "
+                "investigate how requests are planned and run."
+            ),
+            "notice": (
+                "While this is off, each request still writes one record for the turn, one "
+                "for each attempt, and one for every failure or refusal. The detail records "
+                "are many times that volume, so leave this off, or on a timer, to manage "
+                "Application Insights cost."
+            ),
+            "notice_level": "info",
+            "default": False,
+        },
+        {
+            "key": "orchestration_harness_telemetry_timer_enabled",
+            "type": "switch",
+            "label": "Turn off automatically",
+            "help": (
+                "Switches harness telemetry off by itself once the time below has passed, "
+                "so a test run's logging does not keep running after it."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_orchestration_harness_telemetry", "equals": True},
+        },
+        {
+            "key": "harness_timer_value",
+            "type": "number",
+            "label": "Duration",
+            "help": "How long harness telemetry stays on, counted from the save that starts the timer.",
+            "default": 1,
+            "min": 1,
+            "max": 120,
+            "depends_on": [
+                {"key": "enable_orchestration_harness_telemetry", "equals": True},
+                {"key": "orchestration_harness_telemetry_timer_enabled", "equals": True},
+            ],
+        },
+        {
+            "key": "harness_timer_unit",
+            "type": "select",
+            "label": "Time Unit",
+            "help": "Each unit has its own cap, shown beside it. The longest a timer can run is 52 weeks.",
+            "default": "hours",
+            "options": [
+                {"value": "minutes", "label": "Minutes (1-120)"},
+                {"value": "hours", "label": "Hours (1-24)"},
+                {"value": "days", "label": "Days (1-7)"},
+                {"value": "weeks", "label": "Weeks (1-52)"},
+            ],
+            "depends_on": [
+                {"key": "enable_orchestration_harness_telemetry", "equals": True},
+                {"key": "orchestration_harness_telemetry_timer_enabled", "equals": True},
+            ],
+        },
+        {
+            "type": "component",
+            "component": "logging-timer-status",
+            "label": "Turns off",
+            "help": "Calculated when the timer is saved, and shown in your own timezone.",
+            "timer_keys": LOGGING_TIMERS["harness"],
+            "depends_on": {"key": "enable_orchestration_harness_telemetry", "equals": True},
+        },
+    ],
+    "cosmos-throughput-telemetry-section": [
+        {
+            "key": "enable_cosmos_throughput_telemetry",
+            "type": "switch",
+            "role": "capability",
+            "label": "Enable Cosmos Throughput Telemetry Logging",
+            "help": (
+                "Sends one record for every request the Cosmos throughput check makes to "
+                "Azure Resource Manager and Azure Monitor: when it started, when it was sent "
+                "and how long it took. Turn it on to investigate a slow or failing "
+                "throughput check."
+            ),
+            "notice": (
+                "While this is off, every refresh, every throughput change and every failure "
+                "is still written. The per-request records are written by the background "
+                "check all day, whether or not anyone is using the application, so leave "
+                "this off, or on a timer, to manage Application Insights cost."
+            ),
+            "notice_level": "info",
+            "default": False,
+        },
+        {
+            "key": "cosmos_throughput_telemetry_timer_enabled",
+            "type": "switch",
+            "label": "Turn off automatically",
+            "help": (
+                "Switches Cosmos throughput telemetry off by itself once the time below has "
+                "passed, so an investigation's logging does not keep running after it."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_cosmos_throughput_telemetry", "equals": True},
+        },
+        {
+            "key": "cosmos_timer_value",
+            "type": "number",
+            "label": "Duration",
+            "help": "How long Cosmos throughput telemetry stays on, counted from the save that starts the timer.",
+            "default": 1,
+            "min": 1,
+            "max": 120,
+            "depends_on": [
+                {"key": "enable_cosmos_throughput_telemetry", "equals": True},
+                {"key": "cosmos_throughput_telemetry_timer_enabled", "equals": True},
+            ],
+        },
+        {
+            "key": "cosmos_timer_unit",
+            "type": "select",
+            "label": "Time Unit",
+            "help": "Each unit has its own cap, shown beside it. The longest a timer can run is 52 weeks.",
+            "default": "hours",
+            "options": [
+                {"value": "minutes", "label": "Minutes (1-120)"},
+                {"value": "hours", "label": "Hours (1-24)"},
+                {"value": "days", "label": "Days (1-7)"},
+                {"value": "weeks", "label": "Weeks (1-52)"},
+            ],
+            "depends_on": [
+                {"key": "enable_cosmos_throughput_telemetry", "equals": True},
+                {"key": "cosmos_throughput_telemetry_timer_enabled", "equals": True},
+            ],
+        },
+        {
+            "type": "component",
+            "component": "logging-timer-status",
+            "label": "Turns off",
+            "help": "Calculated when the timer is saved, and shown in your own timezone.",
+            "timer_keys": LOGGING_TIMERS["cosmos"],
+            "depends_on": {"key": "enable_cosmos_throughput_telemetry", "equals": True},
         },
     ],
     "file-processing-logs-section": [

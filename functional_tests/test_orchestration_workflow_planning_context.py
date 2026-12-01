@@ -27,6 +27,7 @@ import pytest
 from test_orchestration_harness_routes import login, modules, real_http_harness  # noqa: F401
 from test_support.orchestration_harness_execution import HarnessEnvironment, compose_step, input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.resolver_questions import planner_question, resolver_question  # noqa: E402,F401
 
 
 OWNER = "owner"
@@ -1099,7 +1100,7 @@ def test_real_http_a_question_answer_keeps_the_zone_from_the_pending_turn(
     harness = runtime.harness
     _enable_proposals(runtime, wf, monkeypatch)
     message = "Plan my week."
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": message,
         "message_ids": [], "requires_retrieval": False, "clarification": "Which week do you mean?",
     })]

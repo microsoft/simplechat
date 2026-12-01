@@ -42,6 +42,7 @@ from content_screening.contracts import (
     ScreeningConfigurationError,
     ScreeningConflictError,
     ScreeningError,
+    ScreeningUnavailableError,
     ScreeningValidationError,
     Subject,
     content_fingerprint,
@@ -94,6 +95,10 @@ def settings_functions(**overrides):
         "ScreeningConflictError": ScreeningConflictError,
         "ScreeningError": ScreeningError,
         "ScreeningValidationError": ScreeningValidationError,
+        "ScreeningUnavailableError": ScreeningUnavailableError,
+        # These tests cover activation as the capability works when it is available;
+        # test_content_screening_release_withheld.py covers the withheld release.
+        "CONTENT_SCREENING_AVAILABLE": True,
         "copy": copy, "logging": logging, "log_event": Mock(),
         "contextmanager": contextmanager,
         "COSMOS_METADATA_FIELDS": COSMOS_METADATA_FIELDS,

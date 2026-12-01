@@ -24,10 +24,12 @@ from model_catalog_runtime import configure_catalog_provider
 from model_catalog_updates import CatalogUpdates
 from config import *
 from content_screening.contracts import (
+    CONTENT_SCREENING_AVAILABLE,
     ScreeningCitationsRequiredError,
     ScreeningConfigurationError,
     ScreeningConflictError,
     ScreeningError,
+    ScreeningUnavailableError,
     ScreeningValidationError,
 )
 from functions_appinsights import log_event
@@ -336,6 +338,21 @@ def normalize_retired_orchestration_settings(settings):
     for key in removed:
         settings.pop(key, None)
     return bool(removed)
+
+
+def normalize_content_screening_availability(settings):
+    """Load Content Screening as off while the release withholds it.
+
+    Returns whether anything changed. The loader persists the change, so a
+    deployment that had it on stops enrolling new uploads. Existing document
+    markers are not touched: their holds stay enforced.
+    """
+    if CONTENT_SCREENING_AVAILABLE or not isinstance(settings, dict):
+        return False
+    if settings.get('enable_content_screening') is not True:
+        return False
+    settings['enable_content_screening'] = False
+    return True
 
 
 def attach_public_workspace_label_context(settings):
@@ -1651,6 +1668,20 @@ def get_settings(use_cosmos=False, include_source=False):
         'debug_timer_value': 1,
         'debug_timer_unit': 'hours',
         'debug_logging_turnoff_time': None,
+        # The orchestration harness's detail records in Application Insights (from 0.261.514).
+        # Off by default: one record a turn, an attempt and a failure is always written.
+        'enable_orchestration_harness_telemetry': False,
+        'orchestration_harness_telemetry_timer_enabled': False,
+        'harness_timer_value': 1,
+        'harness_timer_unit': 'hours',
+        'orchestration_harness_telemetry_turnoff_time': None,
+        # The Cosmos throughput check's per-request records (from 0.261.514). Off by
+        # default: each refresh, each change and each failure is always written.
+        'enable_cosmos_throughput_telemetry': False,
+        'cosmos_throughput_telemetry_timer_enabled': False,
+        'cosmos_timer_value': 1,
+        'cosmos_timer_unit': 'hours',
+        'cosmos_throughput_telemetry_turnoff_time': None,
         # Semantic Kernel plugin/action manifests (MCP, Databricks, RAG, etc.)
         'enable_time_plugin': True,
         'm365_retrieval_provider': 'auto',
@@ -1730,6 +1761,8 @@ def get_settings(use_cosmos=False, include_source=False):
         # Bounded by chat_orchestration_max_recovery_rounds.
         'enable_chat_orchestration_reactive_loop': True,
         'chat_orchestration_max_recovery_rounds': 2,
+        # The most model calls one turn may make, over all its attempts (from 0.261.514).
+        'chat_orchestration_turn_call_budget': 48,
         # A failed attempt the server goes on from is shown as part of one turn that is
         # still in progress, not as a failure. Needs the reactive loop.
         'enable_chat_orchestration_one_turn': True,
@@ -2469,6 +2502,7 @@ def get_settings(use_cosmos=False, include_source=False):
         normalize_inbound_mcp_settings(merged)
         normalize_public_workspace_display_settings(merged)
         normalize_retired_orchestration_settings(merged)
+        normalize_content_screening_availability(merged)
         normalize_key_vault_reminder_settings(merged)
         normalize_model_endpoint_identity_header_settings(merged)
         normalize_tabular_parity_durable_preflight_defaults(merged)
@@ -2617,6 +2651,10 @@ def validate_content_screening_settings(new_settings, current_settings, *, repos
     }.items():
         if key in new_settings and new_settings[key] not in choices:
             raise ScreeningValidationError("The chat content check behavior is invalid.")
+    if not CONTENT_SCREENING_AVAILABLE:
+        if new_settings.get('enable_content_screening') is True:
+            raise ScreeningUnavailableError()
+        return
     merged = {**current_settings, **new_settings}
     if merged.get('enable_content_screening') is not True:
         return

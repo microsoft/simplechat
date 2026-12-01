@@ -377,43 +377,72 @@ def result_datasets(spec):
     return origins.get(spec["result"], set())
 
 
-def normalize_relational_spec(value, document_ids=None, *, allow_unread=False):
+def normalize_relational_spec(value, document_ids=None, *, allow_unread=False, findings=None):
     """Reject malformed/ambiguous graphs before any file is read.
 
     A result that does not derive from every declared dataset is refused unless
     ``allow_unread`` is set. The caller sets it only after the program's author has been
     told which datasets are unread; the calculation then reports them in its coverage.
+
+    With ``findings`` (a list), a fault in one step is appended to it and the pass goes on to
+    the next step, so one pass states every fault it can find. The program is then returned
+    whether or not it has findings; the caller reads the list. A program that departs from
+    its schema, or names its datasets wrongly, is still raised: nothing after it can be read.
     """
+    def fail(error):
+        if findings is None:
+            raise error
+        findings.append(error)
+
+    def _require(condition, code="relational_spec_invalid", **detail):
+        # Shadows the module's ``_require`` for this pass: the same check, collected.
+        if not condition:
+            fail(TabularRelationalError(code, detail=detail))
+        return bool(condition)
+
+    def _checked_spec(expression, **detail):
+        try:
+            _precise_spec(expression, **detail)
+        except TabularRelationalError as error:
+            fail(error)
+
     try:
         failure = _schema_failure(value)
         if failure is not None:
             raise failure
-        _require(len(json.dumps(value, allow_nan=False).encode("utf-8")) <= 65536, check="size_limit")
+        if len(json.dumps(value, allow_nan=False).encode("utf-8")) > 65536:
+            raise TabularRelationalError("relational_spec_invalid", detail={"check": "size_limit"})
         spec = deepcopy(value)
         datasets = spec["datasets"]
         identifiers = [item["document_id"] for item in datasets]
         aliases = [item["alias"] for item in datasets]
-        _require(
-            len(set(identifiers)) == len(identifiers) and len(set(aliases)) == len(aliases),
-            check="duplicate_dataset",
-        )
-        _require(all(
-            not ("cell_range" in item and ("header_row" not in item or "table_id" in item))
+        if len(set(identifiers)) != len(identifiers) or len(set(aliases)) != len(aliases):
+            raise TabularRelationalError("relational_spec_invalid", detail={"check": "duplicate_dataset"})
+        if any(
+            "cell_range" in item and ("header_row" not in item or "table_id" in item)
             for item in datasets
-        ), check="cell_range_selector")
-        if document_ids is not None:
-            _require(identifiers == document_ids, "relational_selection_invalid", check="document_ids_mismatch")
+        ):
+            raise TabularRelationalError("relational_spec_invalid", detail={"check": "cell_range_selector"})
+        if document_ids is not None and identifiers != document_ids:
+            raise TabularRelationalError(
+                "relational_selection_invalid", detail={"check": "document_ids_mismatch"},
+            )
         origins = {alias: {alias} for alias in aliases}
         namespaces = {alias: {alias} for alias in aliases}
         for position, step in enumerate(spec["steps"]):
             where = {"step_index": position, "step_op": step["op"]}
             name = step["id"]
-            _require(name not in origins, check="duplicate_step_id", **where)
             inputs = (
                 [step["left"], step["right"]]
                 if step["op"] in ("join", "allocate") else [step["input"]]
             )
-            _require(all(item in origins for item in inputs), check="unknown_input", **where)
+            if not (
+                _require(name not in origins, check="duplicate_step_id", **where)
+                and _require(all(item in origins for item in inputs), check="unknown_input", **where)
+            ):
+                # Only reached while collecting. The step is left out of what later steps may
+                # read, so a step that reads it is found as reading an unknown input.
+                continue
             if step["op"] == "join":
                 overlap = origins[inputs[0]] & origins[inputs[1]]
                 if overlap:
@@ -437,13 +466,13 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False):
                     else namespaces[inputs[0]] | {name}
                 )
                 if step["op"] == "cumulative_sum":
-                    _precise_spec(_predicate_spec(step["include_when"]), check="include_when", **where)
+                    _checked_spec(_predicate_spec(step["include_when"]), check="include_when", **where)
             elif step["op"] in ("derive", "project"):
-                _precise_spec(step["transform"], check="transform", **where)
+                _checked_spec(step["transform"], check="transform", **where)
                 next_namespaces = ({name} if step["op"] == "project"
                                    else namespaces[inputs[0]] | {name})
             elif step["op"] == "filter":
-                _precise_spec(_predicate_spec(step["predicate"]), check="predicate", **where)
+                _checked_spec(_predicate_spec(step["predicate"]), check="predicate", **where)
                 next_namespaces = namespaces[inputs[0]]
             else:
                 names = [item["name"] for item in step["by"] + step["measures"]]
@@ -465,7 +494,7 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False):
             # omissions are two different findings.
             read = origins.get(spec["result"], set())
             unread = [alias for alias in aliases if alias not in read]
-            raise TabularRelationalError("relational_source_unused", detail={
+            fail(TabularRelationalError("relational_source_unused", detail={
                 "check": "result_sources", "missing_count": len(unread), "value_count": len(aliases),
             }, feedback={
                 "result": spec["result"], "result_is_a_dataset_or_step": spec["result"] in origins,
@@ -480,13 +509,13 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False):
                     step["id"] for step in spec["steps"]
                     if origins.get(step["id"], set()) & set(unread)
                 ][:MODEL_FEEDBACK_MAX_NAMES],
-            })
+            }))
         new_operations = any(step["op"] in V2_OPERATIONS for step in spec["steps"])
         _require(
             new_operations == (spec["version"] == RELATIONAL_VERSION_V2),
             check="version_operations",
         )
-        _precise_spec(spec["output"], check="output")
+        _checked_spec(spec["output"], check="output")
         return spec
     except (TypeError, ValueError, RecursionError) as exc:
         if isinstance(exc, TabularRelationalError):
@@ -1089,8 +1118,11 @@ def _lineage(ranges):
     return result
 
 
-def check_relational_columns(spec, headers):
+def check_relational_columns(spec, headers, *, findings=None):
     """Reject a column reference no run can satisfy, from complete headers already known.
+
+    With ``findings`` (a list), every missing reference is appended and the check goes on. A
+    step the normalizer already faulted is skipped, with every table derived from it.
 
     ``spec`` is a normalized relational spec. ``headers`` maps a dataset alias to its complete
     ordered native header; a dataset without one, and every table derived from it, is left to the
@@ -1105,17 +1137,22 @@ def check_relational_columns(spec, headers):
         frozenset(item["alias"] for item in spec["datasets"]) | frozenset(step["id"] for step in spec["steps"])
     )
 
+    def fail(error):
+        if findings is None:
+            raise error
+        findings.append(error)
+
     def require(columns, requested, role, where):
         error = _missing_columns_error(columns, requested, role, prefixes, where)
         if error is not None:
-            raise error
+            fail(error)
 
     def require_references(columns, expression, role, where):
         # The runtime applies no source-column check to a table without columns.
         if columns:
             require(columns, get_tabular_transformation_source_references(expression), role, where)
 
-    for position, step in enumerate(spec["steps"]):
+    def check_step(position, step):
         operation = step["op"]
         where = {"step_index": position, "step_op": operation}
         if operation == "join":
@@ -1131,13 +1168,12 @@ def check_relational_columns(spec, headers):
                     require(right, [effective["start"]], "effective_start", where)
                     require(right, [effective["end"]], "effective_end", where)
             if left is not None and right is not None:
-                _require(
-                    step["how"] == "anti" or not set(left) & set(right),
-                    "relational_columns_ambiguous",
-                    check="join_columns_ambiguous", step_index=position, step_op=operation,
-                )
+                if step["how"] != "anti" and set(left) & set(right):
+                    fail(TabularRelationalError("relational_columns_ambiguous", detail={
+                        "check": "join_columns_ambiguous", "step_index": position, "step_op": operation,
+                    }))
                 tables[step["id"]] = left if step["how"] == "anti" else left + right
-            continue
+            return
         if operation == "allocate":
             left, right = tables.get(step["left"]), tables.get(step["right"])
             if left is not None:
@@ -1150,18 +1186,17 @@ def check_relational_columns(spec, headers):
                     step["weight"], *step["detail_order"],
                 ], "allocate_right", where)
             if left is not None and right is not None:
-                _require(
-                    not set(left) & set(right),
-                    "relational_columns_ambiguous",
-                    check="allocate_columns_ambiguous", **where,
-                )
+                if set(left) & set(right):
+                    fail(TabularRelationalError("relational_columns_ambiguous", detail={
+                        "check": "allocate_columns_ambiguous", **where,
+                    }))
                 tables[step["id"]] = left + right + (
                     f'{step["id"]}.allocated_amount', f'{step["id"]}.allocation_status',
                 )
-            continue
+            return
         table = tables.get(step["input"])
         if table is None:
-            continue
+            return
         if operation == "aggregate":
             require(table, [item["column"] for item in step["by"]], "aggregate_by", where)
             require(
@@ -1169,7 +1204,7 @@ def check_relational_columns(spec, headers):
                 "aggregate_measure", where,
             )
             tables[step["id"]] = tuple(f'{step["id"]}.{item["name"]}' for item in step["by"] + step["measures"])
-            continue
+            return
         if operation == "cumulative_sum":
             require(table, [
                 *step["partition_by"], step["order_by"], step["value"],
@@ -1180,7 +1215,7 @@ def check_relational_columns(spec, headers):
             tables[step["id"]] = table + (
                 f'{step["id"]}.cumulative_value', f'{step["id"]}.cumulative_status',
             )
-            continue
+            return
         expression = step["transform"] if operation in ("derive", "project") else _predicate_spec(step["predicate"])
         require_references(
             table, expression, "filter_predicate" if operation == "filter" else f"{operation}_expression", where,
@@ -1190,11 +1225,100 @@ def check_relational_columns(spec, headers):
         else:
             added = tuple(f'{step["id"]}.{field["name"]}' for field in _precise_spec(expression)["fields"])
             tables[step["id"]] = table + added if operation == "derive" else added
+
+    for position, step in enumerate(spec["steps"]):
+        if findings is None:
+            check_step(position, step)
+            continue
+        try:
+            check_step(position, step)
+        except (TabularRelationalError, TabularTransformationSpecError):
+            # An expression the normalizer already faulted. Its table is left unknown.
+            pass
+    if findings is not None:
+        try:
+            require_references(
+                tables.get(spec["result"]), spec["output"], "output_expression", {"step_op": "output"},
+            )
+        except (TabularRelationalError, TabularTransformationSpecError):
+            pass
+        return
     require_references(tables.get(spec["result"]), spec["output"], "output_expression", {"step_op": "output"})
 
 
-def calculate_relational_sources(spec, datasets, *, limits, cancel_requested=None, allow_unread=False):
+# A limit or a stop is about the run, not about one step: nothing after it is evaluated.
+_PASS_STOPPING_CODES = frozenset({"relational_cancelled", "relational_schema_changed"})
+
+
+def _stops_the_pass(error):
+    code = getattr(error, "code", None)
+    return code in _PASS_STOPPING_CODES or (isinstance(code, str) and code.endswith("_limit"))
+
+
+def _evaluate_step(step, tables, budget, limits):
+    """One step's table and its coverage details, from the tables before it."""
+    if step["op"] == "join":
+        result, details = _join(step, tables[step["left"]], tables[step["right"]], budget)
+    elif step["op"] == "allocate":
+        result = _allocate(step, tables[step["left"]], tables[step["right"]], budget)
+        details = {}
+    elif step["op"] == "cumulative_sum":
+        result = _cumulative_sum(step, tables[step["input"]], budget)
+        details = {}
+    else:
+        table = tables[step["input"]]
+        details = {}
+        if step["op"] == "aggregate":
+            result = _aggregate(step, table, budget)
+        else:
+            expression = (
+                step["transform"] if step["op"] in ("derive", "project")
+                else _predicate_spec(step["predicate"])
+            )
+            normalized = _precise_spec(expression, table.columns)
+            columns = [] if step["op"] == "project" else list(table.columns)
+            if step["op"] in ("derive", "project"):
+                columns.extend(f'{step["id"]}.{field["name"]}' for field in normalized["fields"])
+            _require(len(columns) <= limits.max_columns, "relational_column_limit")
+            rows = []
+            for row in table.rows:
+                budget.check()
+                calculated = evaluate_tabular_transformation_row(normalized, row.values)
+                if step["op"] in ("derive", "project"):
+                    budget.append(rows, RelationalRow({
+                        **({} if step["op"] == "project" else row.values),
+                        **{f'{step["id"]}.{name}': value for name, value in calculated.items()},
+                    }, row.lineage))
+                elif calculated["keep"]:
+                    budget.append(rows, row)
+            result = budget.table(columns, rows)
+    return result, details
+
+
+def relational_program_findings(value, document_ids=None, headers=None, *, allow_unread=False):
+    """Every finding one pass over a program makes before any file is read, in program order.
+
+    Empty for a program the two checks accept. A program that cannot be read at all gives the
+    one finding that says so.
+    """
+    findings = []
+    try:
+        spec = normalize_relational_spec(value, document_ids, allow_unread=allow_unread, findings=findings)
+        if headers is not None:
+            check_relational_columns(spec, headers, findings=findings)
+    except TabularRelationalError as error:
+        findings.append(error)
+    return findings
+
+
+def calculate_relational_sources(
+    spec, datasets, *, limits, cancel_requested=None, allow_unread=False, findings=None,
+):
     """Compute from complete authorized tables without models or persistent effects.
+
+    With ``findings`` (a list), a step the data refuses is appended to it and every step that
+    does not read that step is still evaluated, so one pass states every such step. The first
+    finding is then raised as it is without the list.
 
     Each dataset is (columns, (row_number, values) rows, sheet), or a caller-owned
     context-manager factory returning that tuple. Factories are opened one at a
@@ -1266,47 +1390,33 @@ def calculate_relational_sources(spec, datasets, *, limits, cancel_requested=Non
             "schema_sha256": hashlib.sha256(json.dumps(list(columns)).encode()).hexdigest(),
         })
     diagnostics = []
+    refused = set()
     for position, step in enumerate(spec["steps"]):
         budget.check()
         budget.position = position
+        if findings is not None:
+            inputs = [step["left"], step["right"]] if step["op"] in ("join", "allocate") else [step["input"]]
+            if refused.intersection(inputs):
+                refused.add(step["id"])
+                continue
+            try:
+                with _locating("step_evaluation", step["op"], position):
+                    result, details = _evaluate_step(step, tables, budget, limits)
+            except (TabularRelationalError, TabularTransformationEvaluationError) as error:
+                if _stops_the_pass(error):
+                    raise
+                findings.append(error)
+                refused.add(step["id"])
+                continue
+            tables[step["id"]] = result
+            diagnostics.append({"step_id": step["id"], "operation": step["op"], "row_count": len(result.rows), **details})
+            continue
         with _locating("step_evaluation", step["op"], position):
-            if step["op"] == "join":
-                result, details = _join(step, tables[step["left"]], tables[step["right"]], budget)
-            elif step["op"] == "allocate":
-                result = _allocate(step, tables[step["left"]], tables[step["right"]], budget)
-                details = {}
-            elif step["op"] == "cumulative_sum":
-                result = _cumulative_sum(step, tables[step["input"]], budget)
-                details = {}
-            else:
-                table = tables[step["input"]]
-                details = {}
-                if step["op"] == "aggregate":
-                    result = _aggregate(step, table, budget)
-                else:
-                    expression = (
-                        step["transform"] if step["op"] in ("derive", "project")
-                        else _predicate_spec(step["predicate"])
-                    )
-                    normalized = _precise_spec(expression, table.columns)
-                    columns = [] if step["op"] == "project" else list(table.columns)
-                    if step["op"] in ("derive", "project"):
-                        columns.extend(f'{step["id"]}.{field["name"]}' for field in normalized["fields"])
-                    _require(len(columns) <= limits.max_columns, "relational_column_limit")
-                    rows = []
-                    for row in table.rows:
-                        budget.check()
-                        calculated = evaluate_tabular_transformation_row(normalized, row.values)
-                        if step["op"] in ("derive", "project"):
-                            budget.append(rows, RelationalRow({
-                                **({} if step["op"] == "project" else row.values),
-                                **{f'{step["id"]}.{name}': value for name, value in calculated.items()},
-                            }, row.lineage))
-                        elif calculated["keep"]:
-                            budget.append(rows, row)
-                    result = budget.table(columns, rows)
+            result, details = _evaluate_step(step, tables, budget, limits)
         tables[step["id"]] = result
         diagnostics.append({"step_id": step["id"], "operation": step["op"], "row_count": len(result.rows), **details})
+    if findings:
+        raise findings[0]
     final = tables[spec["result"]]
     records, lineage = [], []
     with _locating("output_evaluation", "output"):

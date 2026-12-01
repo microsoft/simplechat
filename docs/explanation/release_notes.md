@@ -11,6 +11,47 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The workflow hand-off planner tests follow 0.261.445, which shows the Plan limits section on every planner request (a request without hand-off is told to report the limit instead), defaults the plan run time to 15 minutes, and gives an over-budget draft one correction; they also expect the conversation capabilities from #1835 after `workflow_handoff` and the document-limit code `source_binding_invalid`.
     *   `functional_tests/known_failures.txt` goes from 786 entries to 742.
     *   (Ref: `functional_tests/known_failures.txt`, `test_workflow_draft_save_parity.py`, `fixtures/workflow_save_parity_golden.json`, `test_orchestration_workflow_handoff_planner.py`, `docs/contributing/testing.md`)
+### **(v0.261.514)**
+
+#### New Features
+
+*   **Two Switches for High-Volume Telemetry**
+    *   **Admin Settings > Logging & Health** has two new switches, each with the same automatic turnoff timer as Debug Logging: **Orchestration Harness Telemetry Logging** and **Cosmos Throughput Telemetry Logging**. Both are off by default.
+    *   While off, the orchestration harness sends one record for each turn, attempt and failure, and the Cosmos throughput check sends one for each refresh, change and failure. Their detail records, about two thirds of what one test run sent to Application Insights, are sent only while the switch is on.
+    *   Turn harness telemetry on, with a timer, before a run you want to investigate afterwards.
+    *   (Ref: `functions_appinsights.py`, `functions_cosmos_throughput.py`, `functions_logging_timers.py`, `admin_settings_fields.py`, `test_telemetry_logging_switches.py`, [Telemetry Logging Switches](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/TELEMETRY_LOGGING_SWITCHES.md))
+
+#### Bug Fixes
+
+*   **A Calculation's Author Is Told Everything at Once, and Reads Its Result**
+    *   A calculation that could not be written ended a turn with "The complete calculation could not be expressed by a valid deterministic program". The author was told one fault a call and had six calls.
+    *   One pass now returns every fault it finds, every located fault goes back to the author, and the author goes on while it is told something new and the turn's budget of model calls is not spent (`chat_orchestration_turn_call_budget`, 48).
+    *   Before a result is kept, its author is shown what the program produced, such as how many records hold no value in each output field, and keeps it or corrects the program.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_correction.py`, `test_orchestration_run8_findings.py`, [Findings of the Fourth Test Run](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_FOURTH_RUN_FINDINGS_FIX.md))
+*   **A Reply Cut for Length Is Asked for Again**
+    *   A reply that ended at its output budget failed the answer, a document comparison or an answer correction. It is asked for again with a larger budget, up to the model's limit.
+    *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_harness_execution.py`)
+*   **A Request Is Not Run Beside the One Before It**
+    *   After a failed attempt the page stopped waiting for the next one after 21 seconds and enabled the composer, while the server went on. A request sent then could fail with "Conversation context changed" and be lost.
+    *   The page waits as long as the server says the turn goes on, and the server answers a request sent during it with "The request before this one is still being worked on in this conversation."
+    *   (Ref: `route_backend_orchestration.py`, `functions_orchestration_recovery.py`, `orchestrationController.ts`, `test_orchestration_run8_findings.py`)
+*   **Run History Loads for a Conversation With a Retried Run**
+    *   The run list of a conversation could answer "The run history could not be loaded" from then on, after a retry reused a step of the attempt before it.
+    *   (Ref: `functions_orchestration_recovery.py`, `route_backend_orchestration.py`)
+*   **Requests That Could Not Be Planned**
+    *   Three plan rules now tell the planner which outputs or documents are wrong, and a tabular requirement is narrowed on the server to the documents its step reads.
+    *   A question about a missing source is asked by the planner, which knows the available agents and actions, and no longer by the step before it, which asked for a source an action could have supplied.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `test_orchestration_run8_findings.py`)
+
+### **(v0.261.513)**
+
+#### Breaking Changes
+
+*   **Content Screening Is Withheld From This Release**
+    *   Content Screening can no longer be turned on. Stored settings load with it off, and a save that turns it on returns `content_screening_unavailable`. The Content Screening admin tab and the workspace screening controls are hidden. It is planned to return in a later release.
+    *   Documents held while it was on stay held. Their owners can delete and re-upload them, and reviewers can still resolve them at `/content-review`.
+    *   "When to show AI replies" and "When a chat check cannot finish" now sit under Admin Settings > Content Safety.
+    *   (Ref: `content_screening/contracts.py` `CONTENT_SCREENING_AVAILABLE`, `functions_settings.py`, `admin_settings_nav.py`, `admin_settings_fields.py`, `templates/admin/_panes/content-safety.html`, `ScreeningWorkspaceControls.tsx`, `test_content_screening_release_withheld.py`, [Content Screening Withheld](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CONTENT_SCREENING_WITHHELD_FROM_RELEASE_FIX.md))
 
 ### **(v0.261.512)**
 

@@ -342,6 +342,45 @@ def plan_argument_feedback(raw_steps):
     return {'steps': reported} if reported else None
 
 
+def _narrow_tabular_requirement(step, steps):
+    """Leave out of a compose step's tabular requirement the documents nothing feeding it reads.
+
+    The one valid reading of such a requirement: a step cannot use complete rows of a
+    document that no step before it reads. Refusing it cost a planner call in 16 turns of
+    one test run. Nothing is changed when every named document is read, when none is (the
+    validator says so), or when a search step upstream reads the selected sources by
+    default, which this pass cannot name. Returns whether the requirement was narrowed.
+    """
+    arguments = step.get('arguments')
+    requirement = arguments.get('tabular_requirement') if type(arguments) is dict else None
+    named = requirement.get('document_ids') if type(requirement) is dict else None
+    if type(named) is not list or not named or not all(isinstance(item, str) for item in named):
+        return False
+    try:
+        steps_by_id = {
+            item['step_id']: item for item in steps
+            if isinstance(item.get('step_id'), str) and item.get('enabled', True)
+        }
+        upstream = _tabular_upstream_producers(step, steps_by_id)
+        if any(
+            producer.get('capability_id') == 'document_search' and not plan_document_ids({'steps': [producer]})
+            for producer, _output in upstream
+        ):
+            return False
+        read = {
+            document_id for producer, _output in upstream
+            for document_id in plan_document_ids({'steps': [producer]})
+        }
+    except Exception:
+        # A proposal this pass cannot walk is reported by validation, not guessed around.
+        return False
+    kept = [document_id for document_id in named if document_id in read]
+    if not kept or len(kept) == len(named):
+        return False
+    requirement['document_ids'] = kept
+    return True
+
+
 def derive_plan_defaults(raw):
     """Fill what the server can determine from a new proposal, before it is validated.
 
@@ -351,7 +390,10 @@ def derive_plan_defaults(raw):
     - complete tabular composition never uses the available-information policy, so a declared
       one is removed (the stricter reading is kept);
     - when no answer is selected and exactly one enabled compose step leaves a single narrative
-      output that no step reads, that output is the answer.
+      output that no step reads, that output is the answer;
+    - a compose step's tabular requirement names only documents a step feeding it reads (from
+      0.261.514). A document it named and no such step reads is left out; a selected source
+      the plan does not read is told to the planner by the selected-source check, once.
 
     Returns the plan and the names of the derivations applied. Stored plans are not passed here.
     """
@@ -373,6 +415,8 @@ def derive_plan_defaults(raw):
         ):
             del arguments['response_policy']
             derived.append('complete_tabular_policy')
+        if _narrow_tabular_requirement(step, steps):
+            derived.append('tabular_requirement_sources')
     if plan.get('final_response') in (None, {}):
         consumed = set()
         for step in steps:
@@ -761,6 +805,20 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
         raise _step_contract_error(
             'Native Word comment provenance requires exactly one records-v1 composition output.',
             raw, code='plan_outputs_invalid', rule='annotation_provenance_records_required',
+            # What the step declared and what it may declare (from 0.261.514). Told only the
+            # rule, a planner returned the same plan and the request could not be planned.
+            feedback={
+                'outputs_this_step_declares': [
+                    {'name': item.get('name'), 'kind': item.get('kind')}
+                    for item in (outputs if type(outputs) is list else ()) if isinstance(item, dict)
+                ][:PLAN_FEEDBACK_MAX_PROBLEMS],
+                'correction': (
+                    'A compose step that sets annotation_provenance_input declares exactly one '
+                    'output, and its kind is records-v1. Any other output this step declares, such '
+                    'as a note or the content of a file, belongs on a separate compose step that '
+                    'takes this step\'s records output as an input.'
+                ),
+            },
         )
     for item in outputs:
         if (
@@ -2146,6 +2204,20 @@ def _validate_tabular_composition_requirements(
                 raise _step_contract_error(
                     'Composed tabular content must declare how complete rows or calculations are used.',
                     step, code='plan_arguments_invalid', rule='tabular_requirement_required',
+                    feedback={
+                        'tabular_document_ids_read_upstream_of_this_step': sorted(
+                            {*selected_tabular_ids, *(
+                                document_id for producer, _output in native_tabular
+                                for document_id in plan_document_ids({'steps': [producer]})
+                            )}
+                        )[:PLAN_FEEDBACK_MAX_STEPS],
+                        'correction': (
+                            'This compose step reads tabular content, so its arguments need '
+                            'tabular_requirement: the document_ids it uses and a mode. Name only '
+                            'documents listed here. A mode that needs complete rows also needs the '
+                            'records output of a tabular step bound to this step with allow_partial false.'
+                        ),
+                    },
                 )
             continue
         required_ids = set(requirement['document_ids'])
@@ -2274,6 +2346,22 @@ def _validate_tabular_composition_requirements(
             raise _step_contract_error(
                 'Complete tabular work must bind complete records from every declared source.',
                 step, code='plan_arguments_invalid', rule='tabular_complete_records_required',
+                # Which documents, and what would satisfy it (from 0.261.514). A planner told
+                # only the rule moved between this rule and tabular_requirement_required.
+                feedback={
+                    'tabular_requirement_document_ids_without_complete_records': sorted(
+                        required_ids - record_coverage,
+                    )[:PLAN_FEEDBACK_MAX_STEPS],
+                    'document_ids_whose_complete_records_are_bound': sorted(record_coverage)[:PLAN_FEEDBACK_MAX_STEPS],
+                    'tabular_requirement_mode': requirement.get('mode'),
+                    'correction': (
+                        'For this mode, every document in tabular_requirement.document_ids must '
+                        'reach this compose step through an input bound directly to the records '
+                        'output of a tabular step that reads it, with allow_partial false. Bind '
+                        'one for each document listed first, or name in tabular_requirement only '
+                        'the documents whose complete records are bound. Keep tabular_requirement.'
+                    ),
+                },
             )
         if requirement['mode'] == 'calculation':
             calculations = {

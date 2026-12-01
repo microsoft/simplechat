@@ -32,6 +32,7 @@ from test_orchestration_native_results import (
     USER, bridge_runtime, finish_native, use_production_builder,
 )
 from test_support.orchestration_harness_execution import compose_step, decoded_frames, input_binding, render_step
+from test_support.resolver_questions import planner_question, resolver_question  # noqa: E402,F401
 
 
 # Re-export shared fixtures for pytest's name-based discovery.
@@ -399,6 +400,7 @@ def test_resolver_missing_source_question_restores_exact_references_before_publi
         "final_response": input_binding("answer"),
     }
     harness.replies = [
+        # The server restores the exact earlier sources for this question, so nobody asks it.
         json.dumps({
             "relationship": "clarification", "resolved_message": message,
             "message_ids": [previous["user_message_id"]],
@@ -871,7 +873,8 @@ def test_http_real_question_then_continuation_rejects_missing_source_contents(so
         "conversation_id": "conversation-1", "turn_id": "rule-question",
         "message": request, "selected_document_ids": ["tabular-doc"], "approval_mode": "manual",
     }
-    harness.replies = [json.dumps(question)]
+    # 0.261.514: the resolver's question is asked by the planner.
+    harness.replies = resolver_question(question)
     first = frames(runtime.client.post("/api/v2/orchestration/plan", json=body, buffered=True))
     elicitation = next(frame["elicitation"] for frame in first if frame.get("elicitation"))
     bad = {
@@ -885,7 +888,7 @@ def test_http_real_question_then_continuation_rejects_missing_source_contents(so
     }, buffered=True))
     assert any(frame.get("error") for frame in continued)
     assert not any(frame.get("elicitation") for frame in continued)
-    assert len(harness.model_calls) == 3
+    assert len(harness.model_calls) == 4
     for call in harness.model_calls:
         payload = json.loads(call["messages"][1]["content"])
         assert payload["selected_sources"][0]["document_id"] == "tabular-doc"
@@ -1242,7 +1245,7 @@ def test_clarification_adds_an_authorized_source_without_duplicate_turns(
         "conversation_id": "conversation-1", "turn_id": "add-source",
         "message": request, "selected_document_ids": ["narrative-doc"], "approval_mode": "manual",
     }
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": request,
         "message_ids": [], "requires_retrieval": True,
         "clarification": "Which spreadsheet belongs with this report?",

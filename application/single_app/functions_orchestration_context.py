@@ -2162,7 +2162,14 @@ def collect_answered_questions(runs):
 # --------------------------------------------------------------------------------------
 
 class ConversationContextError(ValueError):
-    """Conversation context could not be safely prepared or reused."""
+    """Conversation context could not be safely prepared or reused.
+
+    ``reason`` and ``role`` say which check refused a saved snapshot, for the log only.
+    """
+
+    def __init__(self, *args, reason=None, role=None):
+        super().__init__(*args)
+        self.reason, self.role = reason, role
 
 
 def authorize_conversation_source_access(conversation, user_id):
@@ -2415,7 +2422,14 @@ def validate_conversation_snapshot(snapshot, messages):
             or previous.get('fingerprint') != current[message_id]['fingerprint']
         ):
             raise ConversationContextError(
-                'Conversation context changed. Create a new plan before running this request.'
+                'Conversation context changed. Create a new plan before running this request.',
+                # Which message, by what happened to it: the log could not say before 0.261.514.
+                reason=(
+                    'message_unidentified' if not message_id or message_id in seen
+                    else 'message_no_longer_readable' if message_id not in current
+                    else 'message_changed'
+                ),
+                role=previous.get('role') if previous.get('role') in ('user', 'assistant') else None,
             )
         seen.add(message_id)
     if snapshot['schema_version'] == 1:
