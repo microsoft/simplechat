@@ -1,4 +1,6 @@
 <!-- _content_screening_toolbar.html -->
+{# Scans and policies have nothing to act on while the capability is off. #}
+{% if app_settings and app_settings.enable_content_screening %}
 <section class="content-screening card mb-3" data-content-screening-workspace
     data-scope-type="{{ content_screening_scope }}" aria-label="Content screening">
     <div class="card-body">
@@ -28,3 +30,4 @@
         <div data-screening-workspace-jobs class="mt-2" aria-live="polite"></div>
     </div>
 </section>
+{% endif %}

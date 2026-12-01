@@ -18,7 +18,7 @@ import sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.templates import resolve_template_includes
-from test_support.nav import get_group_for_tab, get_tab_ids
+from test_support.nav import WITHHELD_TAB_IDS, get_group_for_tab, get_tab_ids
 
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -443,9 +443,12 @@ def test_admin_settings_tab_uniqueness():
     assert template_content.count('tab-pane fade show active') == 0, (
         'No pane should hardcode "show active"; it is derived from admin_landing_tab'
     )
+    # A withheld tab's pane is still in the template source, inside a guard that
+    # leaves it out of the rendered page, so it is counted here too.
+    declared_tab_count = len(tab_ids) + len(WITHHELD_TAB_IDS)
     landing_conditionals = template_content.count("{% if admin_landing_tab == '")
-    assert landing_conditionals == len(tab_ids), (
-        f'Every one of the {len(tab_ids)} panes should derive its active state '
+    assert landing_conditionals == declared_tab_count, (
+        f'Every one of the {declared_tab_count} panes should derive its active state '
         f'from admin_landing_tab, found {landing_conditionals}'
     )
     assert 'Managesecuritysettingsforkeyvaultandothersecurityconfigurations.</p>' in normalized_template, 'Security intro paragraph should be properly closed'

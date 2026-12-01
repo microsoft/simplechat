@@ -101,7 +101,8 @@ def invoke(namespace, updates):
 
 
 def test_screening_has_its_own_visible_admin_section_and_editor():
-    security = next(group for group in nav.ADMIN_NAV if group["id"] == "security")
+    # Declared navigation: the tab is withheld from the release but keeps its definition.
+    security = next(group for group in nav.DECLARED_ADMIN_NAV if group["id"] == "security")
     screening_tab = next(tab for tab in security["tabs"] if tab["id"] == "content-screening")
     assert screening_tab["label"] == "Content Screening"
     assert screening_tab["sections"][0]["id"] == "content-screening-section"
