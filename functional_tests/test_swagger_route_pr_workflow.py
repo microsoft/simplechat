@@ -2,7 +2,7 @@
 # test_swagger_route_pr_workflow.py
 """
 Functional test for swagger route PR workflow and parser failure annotations.
-Version: 0.240.003
+Version: 0.261.518
 Implemented in: 0.240.003
 
 This test ensures that the pull request workflow and checker script validate
@@ -11,6 +11,7 @@ and report read or parse failures as GitHub Actions annotations.
 """
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -62,7 +63,6 @@ def test_workflow_exists_and_targets_pull_requests():
             'pull_request:',
             "application/single_app/**/*.py",
             'scripts/check_swagger_routes.py',
-            'tj-actions/changed-files@v46.0.1',
             'python scripts/check_swagger_routes.py $CHANGED_ROUTE_FILES',
         ]
 
@@ -70,6 +70,11 @@ def test_workflow_exists_and_targets_pull_requests():
             if fragment not in content:
                 print(f'❌ Missing workflow fragment: {fragment}')
                 return False
+
+        # Third-party actions are pinned to a full commit SHA, not a movable tag.
+        if not re.search(r'uses: tj-actions/changed-files@[0-9a-f]{40}\b', content):
+            print('❌ tj-actions/changed-files is not pinned to a commit SHA')
+            return False
 
         print('✅ Swagger route workflow file is present and configured for pull requests')
         return True

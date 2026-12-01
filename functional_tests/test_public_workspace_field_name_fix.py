@@ -2,7 +2,7 @@
 # test_public_workspace_field_name_fix.py
 """
 Functional test for public workspace field name fix.
-Version: 0.230.081
+Version: 0.261.518
 Implemented in: 0.230.081
 
 This test verifies that public workspace metrics properly use public_workspace_id 
@@ -70,8 +70,10 @@ def test_public_workspace_field_name_fix():
                 "SELECT c.upload_date FROM c WHERE c.public_workspace_id"
             ]
             
+            # Queries are written over several lines; compare with whitespace collapsed.
+            flat_source = ' '.join(source.split())
             for query_pattern in queries_to_check:
-                assert query_pattern in source, f"Query pattern '{query_pattern}' not found"
+                assert query_pattern in flat_source, f"Query pattern '{query_pattern}' not found"
             
             print("✅ All expected query patterns found")
             

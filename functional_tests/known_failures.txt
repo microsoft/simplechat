@@ -29,21 +29,14 @@ test_v2_workspace_agent_picker_rendering.mjs                                    
 
 # Individual tests
 test_action_test_connection_modal_wiring.py::test_buttons_are_wired_to_matching_backend_routes  # script-style check returned False
-test_activity_trends_chat_creation_date_export.py::test_export_includes_chat_creation_date  # script-style check returned False
-test_activity_trends_chat_creation_date_export.py::test_frontend_update           # script-style check returned False
-test_activity_trends_chat_creation_date_export.py::test_function_structure        # script-style check returned False
-test_activity_trends_field_mapping.py::test_activity_trends_field_mapping         # script-style check returned False
-test_activity_trends_implementation.py::test_activity_trends_api                  # script-style check returned False
-test_activity_trends_implementation.py::test_chartjs_local_file                   # script-style check returned False
-test_activity_trends_implementation.py::test_config_version_update                # script-style check returned False
-test_activity_trends_implementation.py::test_frontend_integration                 # script-style check returned False
+test_activity_trends_field_mapping.py::test_activity_trends_field_mapping         # blocked: needs a live server
+test_activity_trends_implementation.py::test_activity_trends_api                  # blocked: needs a live server
 test_activity_trends_implementation.py::test_javascript_functionality             # script-style check returned False
-test_activity_trends_implementation.py::test_real_data_containers                 # script-style check returned False
 test_activity_trends_implementation.py::test_route_definition                     # script-style check returned False
-test_admin_configuration_improvements.py::test_admin_form_processing              # script-style check returned False
-test_admin_configuration_improvements.py::test_admin_settings_accessibility       # script-style check returned False
-test_admin_configuration_improvements.py::test_health_check_consolidation         # script-style check returned False
-test_admin_configuration_improvements.py::test_workspace_dependency_validation_js  # script-style check returned False
+test_admin_configuration_improvements.py::test_admin_form_processing              # blocked: needs a live server
+test_admin_configuration_improvements.py::test_admin_settings_accessibility       # blocked: needs a live server
+test_admin_configuration_improvements.py::test_health_check_consolidation         # blocked: needs a live server
+test_admin_configuration_improvements.py::test_workspace_dependency_validation_js  # blocked: needs a live server
 test_admin_global_item_enabled_state.py::test_admin_global_item_enabled_state     # assertion: AssertionError: Expected global agents helper to support admin-only disabled-item reads.
 test_admin_release_notifications_registration.py::test_release_notifications_javascript_markers  # assertion: AssertionError: Mailto body should explain the registration intent
 test_admin_send_feedback_tab.py::test_send_feedback_javascript_and_backend        # assertion: AssertionError: Missing Send Feedback JavaScript markers: ['querySelectorAll(\'input:not([data-ignore-settings...
@@ -85,10 +78,6 @@ test_ai_connections_capabilities.py::CapabilityResolutionTests::test_native_non_
 test_ai_connections_capabilities.py::CapabilityResolutionTests::test_reasoning_only_catalog_records_do_not_disable_legacy_chat  # out of date: TypeError: argument of type 'NoneType' is not iterable
 test_ai_connections_capabilities.py::CatalogMetadataTests::test_each_positive_tool_flag_has_a_model_specific_official_source  # assertion: AssertionError: False is not true
 test_ai_connections_capabilities.py::ProjectionAndSelectionTests::test_public_catalog_and_descriptions_do_not_expose_secrets  # assertion: AssertionError: Items in the first set but not the second:
-test_ai_search_index_management_fix.py::test_ai_search_index_error_handling       # script-style check returned False
-test_ai_search_index_management_fix.py::test_index_schema_files_exist             # script-style check returned False
-test_ai_search_index_management_fix.py::test_javascript_index_management          # script-style check returned False
-test_ai_search_index_management_fix.py::test_version_consistency                  # script-style check returned False
 test_all_executor_fixes.py::test_background_task_submission                       # script-style check returned False
 test_analyze_native_saved_integration.py::test_foreground_adapter_captures_complete_native_values_without_reduction  # out of date: TypeError: test_foreground_adapter_captures_complete_native_values_without_reduction.<locals>.<lambd
 test_analyze_orchestration_saved_integration.py::test_orchestration_keeps_full_data_in_saved_sections_not_evidence_or_checkpoints  # assertion: AssertionError: {'artifacts': [], 'citations': [], 'error': "I couldn't finish checking the prepared answer. Y...
@@ -112,10 +101,6 @@ test_azure_di_diagnostics.py::test_azure_di_client_diagnostics                  
 test_azure_di_parameter_fix.py::test_api_consistency_with_settings_route          # script-style check returned False
 test_azure_maps_inline_artifact_hydration_fix.py::test_inline_maps_prefers_hydrated_artifacts  # assertion: AssertionError: Artifact hydration preference checks failed.
 test_azure_maps_inline_artifact_hydration_fix.py::test_inline_maps_shows_container_before_initialization  # assertion: AssertionError: Visibility fragment missing.
-test_azure_search_exception_handling_fix.py::test_create_index_exception_handling  # script-style check returned False
-test_azure_search_exception_handling_fix.py::test_fallback_error_patterns         # script-style check returned False
-test_azure_search_exception_handling_fix.py::test_proper_logging                  # script-style check returned False
-test_azure_search_exception_handling_fix.py::test_version_consistency             # script-style check returned False
 test_azurecli_aoai_model_deployments.py::test_azurecli_aoai_model_deployment_support  # assertion: AssertionError: Missing Azure CLI model deployment create command: az cognitiveservices account deployment create
 test_backend_agents_swagger_integration.py::test_backend_agents_swagger_integration  # script-style check returned False
 test_backend_conversations_swagger_integration.py::test_conversations_auth_security_integration  # script-style check returned False
@@ -133,14 +118,12 @@ test_backend_group_prompts_swagger_integration.py::test_group_prompts_endpoints_
 test_background_task_distributed_locks.py::test_background_task_distributed_locks  # assertion: AssertionError: Expected to find 'from config import cosmos_settings_container, exceptions' in E:\claude\simpl...
 test_bing_web_search_removal.py::test_settings_bing_removal                       # script-style check returned False
 test_bing_web_search_removal.py::test_template_bing_removal                       # script-style check returned False
-test_bing_web_search_removal.py::test_version_updated                             # script-style check returned False
 test_cache_investigation.py::test_after_cache_clear                               # script-style check returned False
 test_changed_files_action_version.py::test_changed_files_action_version           # assertion: AssertionError: Expected to find 'tj-actions/changed-files@v46.0.1' in E:\claude\simplechat\publisher-verifica...
 test_chat_activity_logging_consistency.py::test_control_center_activity_logs_surface_chat_activity  # assertion: AssertionError: Expected the Activity Logs search path to include chat activity source fields.
 test_chat_ai_message_min_width_fix.py::test_ai_message_min_width_rule_present     # assertion: AssertionError: assert 'min-width: min(320px, 90%);' in '.ai-message .message-bubble {\n background-color: f1f...
 test_chat_backend_inline_chart_handoff.py::test_standard_chat_fallback_receives_chart_guidance  # assertion: assert "conversation_history_for_api = maybe_append_chart_tool_system_message(\n conversation_history_for_api,...
 test_chat_citation_page_sort_fix.py::test_route_uses_shared_sort_helper_for_standard_and_streaming_paths  # assertion: assert 3 == 2
-test_chat_completion_notifications.py::test_version_updated_for_feature           # script-style check returned False
 test_chat_document_action_followup_persistence.py::test_chat_document_action_followups_are_persisted  # assertion: AssertionError: Expected document-action chat requests to update default conversation titles from the first us...
 test_chat_document_action_select_all_toggle.py::test_chat_document_action_select_all_toggle_wiring  # assertion: AssertionError: Expected the chat document picker to offer a select-all action label in document-action mode.
 test_chat_error_response_sanitization.py::test_intentional_user_facing_contracts_are_preserved  # assertion: AssertionError: Expected safe response pattern is missing: Image generation was blocked by content safety poli...
@@ -193,14 +176,14 @@ test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lea
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[True-False]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[True-True]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
 test_content_understanding_extraction_engine.py::test_settings_and_admin_surface_contract  # assertion: AssertionError: Missing key registered as a redacted admin secret: "azure_content_understanding_key",
-test_control_center_document_metrics_endpoint.py::test_control_center_document_metrics  # script-style check returned False
+test_control_center_document_metrics_endpoint.py::test_control_center_document_metrics  # blocked: needs a live server
 test_control_center_functionality.py::test_comprehensive_control_center_functionality  # script-style check returned False
 test_control_center_functionality.py::test_control_center_api_endpoints           # script-style check returned False
 test_control_center_functionality.py::test_control_center_javascript_exists       # script-style check returned False
 test_control_center_functionality.py::test_control_center_route_registration      # script-style check returned False
 test_control_center_functionality.py::test_sidebar_navigation_integration         # script-style check returned False
 test_control_center_management_pagination.py::test_management_search_fields_include_ids  # product: #923 (0.250.001) dropped the ID clauses from the Control Center user, group and public workspace management searches; the search boxes still say 'or ID'
-test_control_center_metrics_caching.py::test_metrics_caching_functionality        # script-style check returned False
+test_control_center_metrics_caching.py::test_metrics_caching_functionality        # blocked: needs a live server
 test_conversation_chart_and_tabular_reuse.py::test_proactive_chart_guidance_for_analytical_outputs  # assertion: AssertionError: [PROACTIVE_ANALYTICAL_CHART_GUIDANCE]
 test_conversation_chart_and_tabular_reuse.py::test_workflow_prompts_apply_proactive_chart_guidance  # assertion: AssertionError: Expected a reusable proactive chart guidance marker.
 test_conversation_context_grounding.py::test_chat_and_document_action_paths_are_wired  # product: document analysis and comparison no longer pass conversation context (lost in the #1145 merge)
@@ -243,8 +226,7 @@ test_document_storage_caching.py::test_document_storage_caching                 
 test_document_transform_harness.py::test_chat_delivery_persists_actual_omissions_and_model_free_recovery[True-create_from_reference]  # assertion: functions_orchestration_execution.HarnessExecutionError: The original context or access changed. Review the re...
 test_document_transform_harness.py::test_chat_delivery_persists_actual_omissions_and_model_free_recovery[True-refresh]  # assertion: functions_orchestration_execution.HarnessExecutionError: The original context or access changed. Review the re...
 test_dual_foundry_agent_support.py::test_dual_foundry_runtime_and_modal_hooks_exist  # assertion: AssertionError: Missing expected dual Foundry support hooks: if agent_type in {"aifoundry", "new_foundry"}:, (...
-test_dynamic_schema_generation.py::test_dynamic_schema_generation                 # script-style check returned False
-test_dynamic_schema_generation.py::test_schema_reduction                          # script-style check returned False
+test_dynamic_schema_generation.py::test_dynamic_schema_generation                 # blocked: needs a live server
 test_embedding_token_tracking.py::test_create_document_has_embedding_fields       # script-style check returned False
 test_embedding_token_tracking.py::test_generate_embedding_returns_token_usage     # script-style check returned False
 test_enable_group_creation_setting.py::test_admin_settings_backend_processes_toggle  # script-style check returned False
@@ -255,9 +237,8 @@ test_enhanced_citations_csp_fix.py::test_chat_toast_container_anchors_below_tuto
 test_enhanced_citations_pdf_error_logging_fix.py::test_pdf_modal_prefetches_and_surfaces_backend_errors  # assertion: AssertionError: Failed PDF loads should still fall back to text citations.
 test_enhanced_citations_pdf_error_logging_fix.py::test_route_imports_blob_helper_and_structured_logging  # assertion: AssertionError: Enhanced citations route should import get_document_blob_storage_info explicitly.
 test_enhanced_citations_pdf_modal_fix.py::test_pdf_modal_server_side_rendering    # script-style check returned False
-test_enhanced_citations_storage_deployment_fix.py::test_version_updated           # script-style check returned False
-test_enhanced_control_center_api.py::test_activity_trends_api                     # script-style check returned False
-test_enhanced_control_center_api.py::test_user_management_api                     # script-style check returned False
+test_enhanced_control_center_api.py::test_activity_trends_api                     # blocked: needs a live server
+test_enhanced_control_center_api.py::test_user_management_api                     # blocked: needs a live server
 test_enhanced_document_metrics.py::test_enhanced_document_metrics                 # script-style check returned False
 test_enhanced_user_management.py::test_enhanced_user_activity                     # script-style check returned False
 test_export_mermaid_server_render.py::test_container_image_installs_scalable_fonts  # assertion: AssertionError: no scalable font family is installed in the image
@@ -302,9 +283,6 @@ test_group_document_metrics_display.py::test_control_center_js_structure        
 test_group_document_metrics_fix.py::test_group_document_metrics                   # script-style check returned False
 test_group_document_write_inventory.py::test_the_container_never_escapes_unreviewed  # assertion: AssertionError: assert {'route_backe...Stores', 96)]} == {}
 test_group_endpoint_hint_seam.py::test_list_and_read_carry_whatever_the_policy_function_returns  # assertion: AssertionError: assert [('ep-a', 'me...p-a', 'User')] == [('ep-a', 'me...p-a', 'User')]
-test_group_error_handling_fix.py::test_backend_group_api_error_conditions         # script-style check returned False
-test_group_error_handling_fix.py::test_group_prompts_js_error_handling            # script-style check returned False
-test_group_error_handling_fix.py::test_version_consistency                        # script-style check returned False
 test_group_file_share_approval_notifications.py::test_group_share_backend_requires_approval_and_manager_roles  # assertion: AssertionError: Missing group share approval backend snippets: ['Shared documents can be removed from this gro...
 test_group_member_deleted_activity_logging.py::test_group_member_deleted_logging  # script-style check returned False
 test_group_notification_context.py::test_group_notification_context               # script-style check returned False
@@ -316,16 +294,14 @@ test_groups_refresh_comprehensive.py::test_comprehensive_groups_refresh         
 test_groups_refresh_fix.py::test_groups_refresh_functionality                     # script-style check returned False
 test_historical_enhanced_citation_revision_rendering_fix.py::test_enhanced_citations_route_exposes_exact_document_metadata_lookup  # assertion: assert '"enhanced_citations": bool(blob_path)' in ' route_enhanced_citations.py\n Backend endpoints for enhanc...
 test_image_description_indexing_without_ocr_text.py::test_model_name_lookup_prefers_deployments_then_first_endpoint  # assertion: functions_model_endpoint_types.AmbiguousModelEndpointSelectionError: The stored model name matches multiple en...
-test_image_generation_model_compatibility.py::test_image_generation_api_version   # script-style check returned False
-test_image_generation_model_compatibility.py::test_version_updated                # script-style check returned False
 test_increased_content_size.py::test_increased_content_size                       # assertion: Failed: async def functions are not natively supported.
 test_index_auto_login.py::test_index_redirects_unauthenticated_users_when_enabled  # assertion: AssertionError: Expected index route to begin with the auto-login guard
 test_inline_schema_generation.py::test_inline_schema_generation                   # script-style check returned False
 test_inline_schema_generation_clean.py::test_inline_schema_generation             # script-style check returned False
-test_legacy_ppt_ole_extraction.py::test_legacy_ppt_metadata_from_sample           # script-style check returned False
-test_legacy_ppt_ole_extraction.py::test_legacy_ppt_slide_extraction_from_sample   # script-style check returned False
-test_live_refresh_mechanism.py::test_live_refresh_mechanism                       # script-style check returned False
-test_live_refresh_mechanism.py::test_storage_client_directly                      # script-style check returned False
+test_legacy_ppt_ole_extraction.py::test_legacy_ppt_metadata_from_sample           # blocked: needs artifacts/UCCSChapter2_Spring2012.ppt, which was never committed
+test_legacy_ppt_ole_extraction.py::test_legacy_ppt_slide_extraction_from_sample   # blocked: needs artifacts/UCCSChapter2_Spring2012.ppt, which was never committed
+test_live_refresh_mechanism.py::test_live_refresh_mechanism                       # blocked: needs a live server
+test_live_refresh_mechanism.py::test_storage_client_directly                      # blocked: needs a live server
 test_local_agent_cognitive_services_scope.py::test_local_agent_cognitive_services_scope  # assertion: AssertionError: Per-user agent loading should keep routing personal and group local agents through the shared ...
 test_logging_tag_standardization.py::test_logging_tags_are_normalized_and_documented  # assertion: AssertionError: Nonstandard logging tags found: {'CosmosContainers': ['application\\single_app\\config.py:701'...
 test_m365_chat_action_cards.py::test_real_typed_tools_reach_json_live_sse_replay_and_authorized_history  # assertion: AssertionError: IN_FUNCTION_LOGGER] Decorating function for plugin -- {'function_name': 'divide', 'plugin_name...
@@ -383,11 +359,7 @@ test_msgraph_plugin_operations.py::test_msgraph_plugin_reads_mailbox_timezone   
 test_msgraph_plugin_operations.py::test_msgraph_plugin_schedules_delayed_mail     # out of date: AttributeError: module 'semantic_kernel_plugins.msgraph_plugin' has no attribute 'get_valid_access_token_
 test_msgraph_plugin_operations.py::test_msgraph_plugin_surfaces_token_consent_errors  # out of date: AttributeError: module 'semantic_kernel_plugins.msgraph_plugin' has no attribute 'get_valid_access_token_
 test_multi_endpoint_migration_auth_preserved.py::test_multi_endpoint_migration_auth_preserved  # assertion: AssertionError: Expected legacy auth type mapping for migration.
-test_multi_workspace_document_access_fix.py::test_blob_naming_patterns            # script-style check returned False
 test_multi_workspace_document_access_fix.py::test_enhanced_citations_multi_workspace  # script-style check returned False
-test_multi_workspace_document_access_fix.py::test_multi_workspace_document_routes  # script-style check returned False
-test_multi_workspace_document_access_fix.py::test_version_consistency             # script-style check returned False
-test_multi_workspace_document_access_fix.py::test_workspace_container_determination  # script-style check returned False
 test_multimedia_support_reorganization.py::test_multimedia_settings_preserved     # script-style check returned False
 test_multimedia_support_reorganization.py::test_multimedia_support_move           # script-style check returned False
 test_multimedia_support_reorganization.py::test_speech_service_modal              # script-style check returned False
@@ -400,7 +372,6 @@ test_new_foundry_fetch_support.py::test_new_foundry_fetch_support_present       
 test_new_foundry_streaming_runtime.py::test_new_foundry_streaming_runtime         # assertion: AssertionError: Expected to find 'response = loop.run_until_complete(agent_stream.__anext__())' in E:\claude\s...
 test_new_foundry_ui_visibility.py::test_new_foundry_ui_visibility                 # assertion: AssertionError: Expected to find 'return normalized_provider in {"aoai", "aifoundry", "new_foundry"}' in E:\cl...
 test_nist_pdf_url_processing_fix.py::test_nist_pdf_url_processing                 # script-style check returned False
-test_no_auth_external_healthcheck_admin_setting.py::test_no_auth_healthcheck_admin_template  # script-style check returned False
 test_notification_polling_redirect_guard.py::test_notification_polling_redirect_guard_contract  # assertion: assert "{% if session.get('user') %}\n <!-- Notifications JavaScript (for badge polling on authenticated pages...
 test_orchestration_action_runtime.py::test_model_context_never_accepts_client_credentials_or_actor_overrides  # assertion: AssertionError: assert [{'active_gro...-model', ...}] == [{'active_gro...id': 'actor'}]
 test_orchestration_actions_admin.py::OrchestrationActionsAdminTests::test_every_registered_capability_is_an_admin_option  # assertion: AssertionError: Lists differ: ['act[36 chars]e', 'deep_research', 'document_analyze', 'docu[237 chars]run'] !=...
@@ -490,7 +461,6 @@ test_public_documents_export_support.py::test_public_documents_export_support   
 test_public_workspace_display_name_settings.py::test_top_navigation_renders_public_workspace_labels  # out of date: TypeError: no loader for this environment specified
 test_public_workspace_document_write_inventory.py::test_the_container_never_escapes_unreviewed  # assertion: AssertionError: assert {'route_backe...Stores', 97)]} == {}
 test_public_workspace_dropdown_public_access.py::test_public_workspace_routes_and_dropdown_search_are_wired  # assertion: assert 'No public workspaces are available. Select My Workspaces to create one.' in "// public_workspace.js\n'...
-test_public_workspace_field_name_fix.py::test_public_workspace_field_name_fix     # script-style check returned False
 test_public_workspace_notification_links_fix.py::test_every_v2_link_matches_a_v2_route  # assertion: AssertionError: assert [('app.py:955...-restricted')] == []
 test_public_workspace_statistics.py::test_activity_calculations                   # script-style check returned False
 test_public_workspace_statistics.py::test_status_management                       # script-style check returned False
@@ -505,13 +475,12 @@ test_saved_analysis_model_metadata.py::test_endpoint_model_metadata_preserves_cu
 test_saved_analysis_model_metadata.py::test_legacy_selected_model_uses_the_same_custom_limits  # assertion: assert None == 12000
 test_scope_lock_agent_unlock_fix.py::test_agent_dropdown_honors_explicit_scope_unlock  # assertion: AssertionError: Missing main agent unlock fragments: ["import { getEffectiveScopes, isScopeLocked, setEffectiv...
 test_security_authorization_hardening.py::test_public_workspace_details_route_limits_non_member_payloads  # product: the non-member workspace summary includes the owner's email again (since #912)
-test_security_headers_comprehensive.py::test_security_headers                     # script-style check returned False
+test_security_headers_comprehensive.py::test_security_headers                     # blocked: needs a live server
 test_session_upload.py::test_authenticated_session_upload                         # script-style check returned False
 test_settings_secrets_exposure_hardening.py::test_admin_secret_redaction_and_preservation  # assertion: AssertionError: Missing redaction sentinel: ADMIN_SETTINGS_SECRET_REDACTED_VALUE = "***REDACTED***"
 test_shared_conversation_file_approval_fix.py::test_admin_setting_is_exposed_and_safe_to_share  # assertion: AssertionError: The admin settings page must expose the toggle
 test_shared_conversation_file_approval_fix.py::test_artifact_upload_stages_participant_files  # assertion: AssertionError: Participant artifact writes must no longer fail with a bare Forbidden
 test_shared_conversation_file_approval_fix.py::test_download_route_enforces_approval_before_publication  # assertion: AssertionError: The artifact download route must surface the specific permission message
-test_sidebar_group_badge_fix.py::test_sidebar_group_badge_script_update           # script-style check returned False
 test_sidebar_navigation_tab_preservation.py::test_search_extract_tab_specific     # script-style check returned False
 test_sidebar_navigation_tab_preservation.py::test_sidebar_navigation_structure    # script-style check returned False
 test_simplechat_agent_action.py::test_simplechat_action_defaults_feed_runtime_overlay  # assertion: AssertionError: Runtime overlay should honor action-level SimpleChat capability defaults when no agent overrid...
@@ -522,7 +491,6 @@ test_simplechat_workflow_and_group_inactive.py::test_make_group_inactive_for_cur
 test_single_app_template_json_bootstrap_safety.py::test_single_app_templates_bootstrap_json_with_direct_literals  # assertion: AssertionError: workspace.html missing safe snippets: ['window.workspaceModelEndpoints = {{ personal_model_end...
 test_sql_auto_schema_companion.py::test_schema_plugin_name_derivation             # script-style check returned False
 test_sql_container_odbc_runtime.py::test_dockerfile_packages_odbc_runtime         # assertion: AssertionError: Dockerfile is missing expected ODBC runtime snippets: ['tdnf install -y unixODBC unixODBC-deve...
-test_sql_odbc_driver_18_support.py::test_dockerfile_installs_driver_18_runtime    # script-style check returned False
 test_sql_plugin_key_vault_secret_storage.py::test_global_and_group_action_wrappers_preserve_existing_sql_secret_references  # out of date: ImportError: cannot import name 'get_settings' from 'functions_settings' (unknown location). Did you m
 test_sql_plugin_key_vault_secret_storage.py::test_personal_action_wrapper_preserves_existing_sql_secret_references  # out of date: ImportError: cannot import name 'clean_name_for_keyvault' from 'functions_keyvault' (unknown location)
 test_sql_query_plugin_schema_awareness.py::test_sql_query_plugin_descriptions     # script-style check returned False
@@ -542,20 +510,15 @@ test_swagger_caching.py::test_cache_management                                  
 test_swagger_caching.py::test_cache_refresh                                       # assertion: requests.exceptions.ConnectionError: HTTPSConnectionPool(host='127.0.0.1', port=5000): Max retries exceeded wi...
 test_swagger_caching.py::test_rate_limiting                                       # script-style check returned False
 test_swagger_caching.py::test_swagger_caching_performance                         # assertion: requests.exceptions.ConnectionError: HTTPSConnectionPool(host='127.0.0.1', port=5000): Max retries exceeded wi...
-test_swagger_performance_impact.py::test_business_logic_performance               # script-style check returned False
-test_swagger_performance_impact.py::test_memory_usage_indicators                  # script-style check returned False
-test_swagger_performance_impact.py::test_swagger_generation_performance           # script-style check returned False
-test_swagger_performance_impact.py::test_swagger_performance_impact               # script-style check returned False
+test_swagger_performance_impact.py::test_business_logic_performance               # blocked: needs a live server
+test_swagger_performance_impact.py::test_memory_usage_indicators                  # blocked: needs a live server
+test_swagger_performance_impact.py::test_swagger_generation_performance           # blocked: needs a live server
+test_swagger_performance_impact.py::test_swagger_performance_impact               # blocked: needs a live server
 test_swagger_request_body_auto_generation.py::test_auto_request_body_generation   # script-style check returned False
-test_swagger_route_pr_workflow.py::test_workflow_exists_and_targets_pull_requests  # script-style check returned False
 test_swagger_wrapper_system.py::test_swagger_wrapper_system                       # script-style check returned False
 test_tabular_all_scope_group_source_context.py::test_selected_tabular_document_lookup_checks_all_scope_containers  # assertion: AssertionError: []
-test_tabular_analysis_rejects_discovery_only.py::test_new_invocation_slicing_supports_attempt_retries  # script-style check returned False
-test_tabular_author_metadata_normalization_fix.py::test_tabular_chunk_indexing_uses_normalized_authors_everywhere  # script-style check returned False
 test_tabular_claude_model_endpoint_support.py::test_runtime_helper_supports_claude_sk_services  # assertion: AssertionError: Missing Custom provider allowlist: MODEL_ENDPOINT_PROVIDER_CUSTOM
 test_tabular_combined_output_schema_deferral_fix.py::test_run_creation_source_uses_the_deferral_fix  # assertion: AssertionError: queue_tabular_generated_output_run must use the deferral fix
-test_tabular_computed_results_prompt_priority.py::test_tabular_results_prompt_marks_results_authoritative  # script-style check returned False
-test_tabular_cross_sheet_bridge_analysis.py::test_cross_sheet_bridge_questions_stay_in_analysis_mode  # script-style check returned False
 test_tabular_csv_ansi_encoding.py::test_tabular_analysis_routes_repeated_failures_without_cutting_analysis_depth  # assertion: assert 0 == 2
 test_tabular_entity_lookup_mode.py::test_per_row_exports_route_to_exhaustive_mode  # script-style check returned False
 test_tabular_generated_output_exports.py::test_generated_tabular_output_diagnostics_hooks  # assertion: AssertionError: Expected route_backend_chats.py to log the tabular export candidate set before choosing an exp...
@@ -563,10 +526,8 @@ test_tabular_generated_output_exports.py::test_generated_tabular_output_download
 test_tabular_inline_chart_handoff.py::test_chart_guidance_rejects_mermaid_as_visual_response  # assertion: assert 'Do not output Mermaid' in ' functions_chart_operations.py\n"""Shared configuration helpers for the bui...
 test_tabular_multi_file_distinct_url_union.py::test_route_uses_multi_file_tabular_wrapper_and_version_bump  # out of date: TypeError:
 test_tabular_processing_enhanced_citations_dependency.py::test_admin_plugin_settings_remove_independent_toggle  # assertion: AssertionError: Admin plugin POST should tolerate legacy callers
-test_tabular_raw_tool_fallback.py::test_computed_results_system_message_truncates_large_handoffs  # script-style check returned False
 test_tabular_related_document_evidence.py::test_route_wires_related_document_augmentation_into_all_tabular_flows  # script-style check returned False
 test_tabular_related_document_evidence.py::test_tabular_plugin_preserves_attachment_columns_when_return_columns_trim_rows  # script-style check returned False
-test_tabular_workbook_schema_summary_mode.py::test_workbook_structure_questions_route_to_schema_summary_mode  # script-style check returned False
 test_thoughts_feature.py::test_thoughts_app_registration                          # script-style check returned False
 test_thoughts_feature.py::test_thoughts_chat_instrumentation                      # script-style check returned False
 test_top_nav_sidebar_offset_fix.py::test_sidebar_offset_alignment                 # assertion: AssertionError: Unable to locate sidebar nav style attribute in template.
@@ -666,10 +627,8 @@ test_v2_user_agreement_gate.py::test_the_elicitation_card_holds_its_controls_whi
 test_v2_workflow_ask_ai_parity.py::test_the_tab_applies_every_answer_as_the_server_reported_it  # assertion: AssertionError: FAIL flow task target and runner: applyAssist applies the answer under the turn's id {
 test_v2_workflows_admin_design_language.py::test_the_typescript_logic_checks_pass  # assertion: AssertionError: the TypeScript logic checks failed
 test_video_indexer_debug_logging_enhancement.py::test_video_indexer_debug_logging  # script-style check returned False
-test_video_indexer_dual_authentication_support.py::test_admin_ui_authentication_controls  # script-style check returned False
 test_visio_ingestion_preview.py::test_visio_reference_geometry_fixture            # blocked: needs artifacts/architecture.svg, a Visio SVG export of artifacts/architecture.vsdx that was never committed
 test_vision_model_parameter_fix.py::test_vision_analysis_parameter_handling       # script-style check returned False
-test_vision_model_parameter_fix.py::test_vision_test_parameter_handling           # script-style check returned False
 test_web_search_without_agent_assigned_knowledge.py::test_web_search_agent_is_not_chat_agent_fallback  # assertion: AssertionError: Expected Web Search chat-agent isolation snippet missing: [SKChat] No chat agent selected for ...
 test_workflow_access_controls.py::test_workflow_access_control_wiring             # assertion: AssertionError: Expected fourteen backend personal workflow API route gates.
 test_workflow_alert_agent_signal.py::test_plugin_function_is_registered_and_gated  # assertion: assert 'with workflow_alert_signal_scope(workflow, resolved_run_id),' in ' functions_workflow_runner.py\n"""\n...
@@ -717,4 +676,3 @@ test_workspace_authoring_backend.py::test_every_action_type_create_edit_reload_d
 test_workspace_branding_hero_and_logo.py::test_workspace_manage_and_active_pages_include_branding_hooks  # assertion: AssertionError: Missing required public workspace script snippets: ['No public workspaces are available. Selec...
 test_workspace_endpoint_disabled_state_quiet.py::test_workspace_endpoint_disabled_state_quiet  # assertion: AssertionError: Expected workspace.html to gate the endpoint module behind the same conditions as the endpoint...
 test_workspace_scope_prompts_fix.py::test_prompt_scope_filtering_and_searchable_picker_implementation  # script-style check returned False
-test_workspace_workflow_prompt_ui_refresh.py::test_workspace_workflow_prompt_ui_refresh_contract  # script-style check returned False

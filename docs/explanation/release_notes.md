@@ -2,6 +2,20 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.518)**
+
+#### Bug Fixes
+
+*   **42 More Listed Tests Pass**
+    *   Script-style tests that opened `../application/...` relative to the working directory now resolve paths from their own file, so they pass when the runner starts from the repository root.
+    *   Exact-version checks (`app.config['VERSION'] = "0.227.0xx"` and similar) became minimum-version checks through `test_support.versioning`.
+    *   Source checks follow changed code that keeps the same behavior: the index check accepts the public index type and logs through `log_event`, `create_index` reports a missing index only through the typed `ResourceNotFoundError` (the message-text fallback is gone), group prompts load from the preloaded prompt list, the sidebar group badge shows the group's short name, Docker installs the ODBC Driver 18 RPMs from `docker-customization/azurelinux-packages.lock.json`, the swagger route workflow pins `tj-actions/changed-files` to a commit SHA, and the image generation API version default lives in a named constant.
+    *   Admin Settings checks read the template with its `admin/_panes` partials inlined.
+    *   Tabular route harnesses load the imports and constants their copied helpers read (`load_module_imports`), and the hand-off truncation test follows the 100,000-character cap from #913.
+    *   Tests that only work against a running app on localhost (18 entries) are now listed as `blocked: needs a live server`, and the legacy PowerPoint tests as blocked on a sample file that was never committed.
+    *   `functional_tests/known_failures.txt` goes from 707 entries to 665.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_ai_search_index_management_fix.py`, `test_azure_search_exception_handling_fix.py`, `test_group_error_handling_fix.py`, `test_tabular_raw_tool_fallback.py`, `test_sql_odbc_driver_18_support.py`, `test_support/templates.py`, `test_support/versioning.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.516)**
 
 #### Bug Fixes

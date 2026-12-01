@@ -2,7 +2,7 @@
 # test_video_indexer_dual_authentication_support.py
 """
 Functional test for current Video Indexer managed-identity guidance.
-Version: 0.241.007
+Version: 0.261.518
 Implemented in: 0.241.007
 
 This legacy-named test now ensures the admin and backend flows reflect the
@@ -14,6 +14,10 @@ import sys
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app'))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.templates import compose_if_admin_settings  # noqa: E402
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def test_video_indexer_settings_shape():
@@ -21,7 +25,7 @@ def test_video_indexer_settings_shape():
     print("🔍 Testing current Video Indexer settings shape...")
 
     try:
-        settings_file_path = os.path.join('application', 'single_app', 'functions_settings.py')
+        settings_file_path = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_settings.py')
 
         if not os.path.exists(settings_file_path):
             print("❌ functions_settings.py not found")
@@ -63,7 +67,7 @@ def test_authentication_functions():
     print("🔍 Testing Video Indexer authentication functions...")
 
     try:
-        auth_file_path = os.path.join('application', 'single_app', 'functions_authentication.py')
+        auth_file_path = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_authentication.py')
 
         if not os.path.exists(auth_file_path):
             print(f"❌ functions_authentication.py not found at {os.path.abspath(auth_file_path)}")
@@ -102,7 +106,7 @@ def test_video_processing_authentication_support():
     print("🔍 Testing video processing authentication support...")
 
     try:
-        docs_file_path = os.path.join('application', 'single_app', 'functions_documents.py')
+        docs_file_path = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_documents.py')
 
         if not os.path.exists(docs_file_path):
             print("❌ functions_documents.py not found")
@@ -136,14 +140,14 @@ def test_admin_ui_authentication_controls():
     print("🔍 Testing admin UI authentication controls...")
 
     try:
-        template_file_path = os.path.join('application', 'single_app', 'templates', 'admin_settings.html')
+        template_file_path = os.path.join(REPO_ROOT, 'application', 'single_app', 'templates', 'admin_settings.html')
 
         if not os.path.exists(template_file_path):
             print("❌ admin_settings.html template not found")
             return False
 
         with open(template_file_path, 'r', encoding='utf-8') as file_handle:
-            template_content = file_handle.read()
+            template_content = compose_if_admin_settings(template_file_path, file_handle.read())
 
         required_ui_elements = [
             'id="video_indexer_cloud"',
@@ -184,7 +188,7 @@ def test_backend_form_handling():
     print("🔍 Testing backend form handling...")
 
     try:
-        route_file_path = os.path.join('application', 'single_app', 'route_frontend_admin_settings.py')
+        route_file_path = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_frontend_admin_settings.py')
 
         if not os.path.exists(route_file_path):
             print("❌ route_frontend_admin_settings.py not found")

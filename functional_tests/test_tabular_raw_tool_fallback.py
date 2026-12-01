@@ -2,7 +2,7 @@
 # test_tabular_raw_tool_fallback.py
 """
 Functional test for tabular raw tool fallback summaries.
-Version: 0.240.048
+Version: 0.261.518
 Implemented in: 0.239.125; 0.240.013; 0.240.036; 0.240.038; 0.240.039; 0.240.040; 0.240.041; 0.240.042; 0.240.043; 0.240.048 (prompt-budgeted fallback handoff)
 
 This test ensures successful tabular tool calls are not discarded when the
@@ -14,6 +14,8 @@ import ast
 import json
 import os
 import sys
+
+from test_support.module_imports import load_module_imports  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,7 +61,9 @@ def load_fallback_helpers():
             selected_nodes.append(node)
 
     module = ast.Module(body=selected_nodes, type_ignores=[])
-    namespace = {'json': json}
+    namespace = {'json': json, 'logging': __import__('logging'), 'log_event': lambda *args, **kwargs: None}
+    # Module-level names the copied helpers read (imports and constants).
+    load_module_imports('route_backend_chats.py', selected_nodes, namespace, assignments=True)
     exec(compile(module, ROUTE_FILE, 'exec'), namespace)
     return namespace, route_content
 
@@ -629,11 +633,17 @@ def test_computed_results_system_message_truncates_large_handoffs():
     try:
         helpers, _ = load_fallback_helpers()
         build_system_message = helpers['build_tabular_computed_results_system_message']
+        # #913 raised the cap from 25,000 to TABULAR_COMPUTED_RESULTS_HANDOFF_MAX_CHARS.
+        max_handoff_chars = helpers['TABULAR_COMPUTED_RESULTS_HANDOFF_MAX_CHARS']
 
-        message = build_system_message('the file workbook.xlsx', 'A' * 30000)
+        message = build_system_message('the file workbook.xlsx', 'A' * (max_handoff_chars + 5000))
 
-        assert len(message) <= 25000, len(message)
+        assert message.count('A') == max_handoff_chars, message.count('A')
+        assert len(message) < max_handoff_chars + 5000, len(message)
         assert '[Computed results handoff truncated for prompt budget.]' in message, message
+
+        short_message = build_system_message('the file workbook.xlsx', 'B' * 1000)
+        assert '[Computed results handoff truncated for prompt budget.]' not in short_message
 
         print('✅ Computed-results handoff truncation passed')
         return True
