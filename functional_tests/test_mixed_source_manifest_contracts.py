@@ -367,7 +367,7 @@ def test_onenote_sources_use_narrative_processing():
         assert source_kind == orchestration.SOURCE_KIND_NARRATIVE
 
 
-def test_xsd_summary_evidence_preserves_schema_source_kind(monkeypatch):
+def test_xsd_summary_evidence_preserves_schema_source_kind():
     schema_source = {
         "document_id": "personal-xsd",
         "source_kind": "xml_schema",
@@ -392,16 +392,17 @@ def test_xsd_summary_evidence_preserves_schema_source_kind(monkeypatch):
     # The handoff re-checks each authorized source through content screening (816d1448b),
     # which reads the signed-in user and the stored document. Screening has its own tests;
     # this manifest is already authorized, so the check is switched off here.
-    monkeypatch.setitem(
-        orchestration.build_mixed_source_evidence_handoff.__globals__,
-        "assert_evidence_available",
-        lambda evidence, user_id=None, **kwargs: None,
-    )
-    handoff = orchestration.build_mixed_source_evidence_handoff(
-        [schema_source],
-        envelopes,
-        "selected",
-    )
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = orchestration.build_mixed_source_evidence_handoff(
+            [schema_source],
+            envelopes,
+            "selected",
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
     assert handoff["mixed_source_coverage"]["completed_source_count"] == 1
     assert handoff["mixed_source_coverage"]["failed_source_count"] == 0
 
@@ -634,7 +635,7 @@ def test_phase_2_document_context_request_contract():
             raise AssertionError("Invalid Phase 2 request contracts must fail closed")
 
 
-def test_phase_2_evidence_execution_and_partial_coverage(monkeypatch):
+def test_phase_2_evidence_execution_and_partial_coverage():
     manifest = [
         {
             "document_id": "personal-pdf",
@@ -670,27 +671,28 @@ def test_phase_2_evidence_execution_and_partial_coverage(monkeypatch):
     # screening (816d1448b), which reads the signed-in user and the stored document.
     # Screening has its own tests; this manifest is already authorized, so the check is
     # switched off here.
-    monkeypatch.setitem(
-        orchestration.build_mixed_source_evidence_handoff.__globals__,
-        "assert_evidence_available",
-        lambda evidence, user_id=None, **kwargs: None,
-    )
-    executor_calls = []
-    tabular_envelopes = orchestration.execute_tabular_evidence_sources(
-        [manifest[1]],
-        lambda source: executor_calls.append(source["document_id"]) or {
-            "summary": "Computed total: 42",
-            "evidence": [{"total": 42}],
-            "citations": [{"tool_name": "count_rows"}],
-            "coverage": {"tool_call_count": 1},
-        },
-        "selected",
-    )
-    handoff = orchestration.build_mixed_source_evidence_handoff(
-        manifest,
-        narrative_envelopes + tabular_envelopes,
-        "selected",
-    )
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        executor_calls = []
+        tabular_envelopes = orchestration.execute_tabular_evidence_sources(
+            [manifest[1]],
+            lambda source: executor_calls.append(source["document_id"]) or {
+                "summary": "Computed total: 42",
+                "evidence": [{"total": 42}],
+                "citations": [{"tool_name": "count_rows"}],
+                "coverage": {"tool_call_count": 1},
+            },
+            "selected",
+        )
+        handoff = orchestration.build_mixed_source_evidence_handoff(
+            manifest,
+            narrative_envelopes + tabular_envelopes,
+            "selected",
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
 
     assert executor_calls == ["personal-xlsx"]
     assert narrative_envelopes[0]["status"] == "completed"

@@ -37,7 +37,7 @@ from functions_mixed_source_orchestration import (  # noqa: E402
 )
 
 
-def test_pending_tabular_evidence_blocks_mixed_analyze_reduction(monkeypatch):
+def test_pending_tabular_evidence_blocks_mixed_analyze_reduction():
     """Pending generated-output metadata must not count as completed evidence."""
     manifest = [
         {
@@ -84,28 +84,21 @@ def test_pending_tabular_evidence_blocks_mixed_analyze_reduction(monkeypatch):
     ]
 
     # The handoff re-checks each authorized source through content screening (816d1448b),
-
     # which reads the signed-in user and the stored document. Screening has its own tests;
-
     # this manifest is already authorized, so the check is switched off here.
-
-    monkeypatch.setitem(
-
-        build_mixed_source_evidence_handoff.__globals__,
-
-        "assert_evidence_available",
-
-        lambda evidence, user_id=None, **kwargs: None,
-
-    )
-
-    handoff = build_mixed_source_evidence_handoff(
-        manifest,
-        envelopes,
-        'selected',
-        mode='analyze',
-        telemetry_settings={},
-    )
+    handoff_globals = build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = build_mixed_source_evidence_handoff(
+            manifest,
+            envelopes,
+            'selected',
+            mode='analyze',
+            telemetry_settings={},
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
     coverage = handoff['mixed_source_coverage']
     assert coverage['completed_source_count'] == 1
     assert coverage['pending_source_count'] == 1

@@ -170,7 +170,7 @@ def _load_document_analysis_module():
                 sys.modules[name] = original
 
 
-def test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis(monkeypatch):
+def test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis():
     """Analyze and Compare receive the compacted envelopes represented in the prompt."""
     manifest = [{
         "document_id": "table-1",
@@ -191,26 +191,19 @@ def test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis(monkeypat
     )
 
     # The handoff re-checks each authorized source through content screening (816d1448b),
-
     # which reads the signed-in user and the stored document. Screening has its own tests;
-
     # this manifest is already authorized, so the check is switched off here.
-
-    monkeypatch.setitem(
-
-        orchestration.build_mixed_source_evidence_handoff.__globals__,
-
-        "assert_evidence_available",
-
-        lambda evidence, user_id=None, **kwargs: None,
-
-    )
-
-    handoff = orchestration.build_mixed_source_evidence_handoff(
-        manifest,
-        [envelope],
-        orchestration.SELECTION_MODE_SELECTED,
-    )
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = orchestration.build_mixed_source_evidence_handoff(
+            manifest,
+            [envelope],
+            orchestration.SELECTION_MODE_SELECTED,
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
 
     assert handoff["evidence_envelopes"] == [envelope]
     assert handoff["mixed_source_coverage"]["completed_source_count"] == 1

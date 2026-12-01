@@ -128,7 +128,7 @@ def test_planner_source_coverage_starts_as_nonterminal_pending_lifecycle():
     assert source_coverage[0]["generated_reference_present"] is False
 
 
-def test_canceled_durable_evidence_is_terminal_but_incomplete(monkeypatch):
+def test_canceled_durable_evidence_is_terminal_but_incomplete():
     """Canceled durable work must not be pending or complete coverage."""
     manifest = [{
         "document_id": "table-1",
@@ -158,28 +158,21 @@ def test_canceled_durable_evidence_is_terminal_but_incomplete(monkeypatch):
     )
 
     # The handoff re-checks each authorized source through content screening (816d1448b),
-
     # which reads the signed-in user and the stored document. Screening has its own tests;
-
     # this manifest is already authorized, so the check is switched off here.
-
-    monkeypatch.setitem(
-
-        build_mixed_source_evidence_handoff.__globals__,
-
-        "assert_evidence_available",
-
-        lambda evidence, user_id=None, **kwargs: None,
-
-    )
-
-    handoff = build_mixed_source_evidence_handoff(
-        manifest,
-        [canceled_envelope],
-        "selected",
-        mode="analyze",
-        telemetry_settings={},
-    )
+    handoff_globals = build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = build_mixed_source_evidence_handoff(
+            manifest,
+            [canceled_envelope],
+            "selected",
+            mode="analyze",
+            telemetry_settings={},
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
     coverage = handoff["mixed_source_coverage"]
     assert coverage["completed_source_count"] == 0
     assert coverage["pending_source_count"] == 0
