@@ -12,6 +12,7 @@ from urllib.parse import quote, unquote, urlparse
 import requests
 from azure.identity import DefaultAzureCredential
 
+import functions_appinsights
 from functions_appinsights import log_event
 
 
@@ -888,7 +889,20 @@ def _get_credential_scope():
     return f"{_get_resource_manager_endpoint()}/.default"
 
 
-def _log_refresh_event(message, refresh_id='', extra=None, level=logging.INFO):
+def _log_refresh_event(message, refresh_id='', extra=None, level=logging.INFO, detail=False):
+    """Write one record of a throughput refresh.
+
+    ``detail`` marks a record written for every request the check makes. It is sent only
+    while Cosmos Throughput Telemetry Logging is on (from 0.261.513). A warning or an error
+    is always sent.
+    """
+    if detail and level < logging.WARNING:
+        # Read through the module at call time: the setting can change while the process
+        # runs. A caller that supplies only ``log_event`` has no setting, so nothing is
+        # held back for it.
+        enabled = getattr(functions_appinsights, 'is_cosmos_throughput_telemetry_enabled', None)
+        if callable(enabled) and not enabled():
+            return
     log_extra = dict(extra or {})
     if refresh_id:
         log_extra['refresh_id'] = refresh_id
@@ -912,6 +926,7 @@ def _build_arm_request_context(refresh_id='', resource_kind='unknown'):
     _log_refresh_event(
         '[CosmosThroughput] ARM credential acquisition starting.',
         refresh_id=refresh_id,
+        detail=True,
         extra={'resource_kind': resource_kind},
     )
     credential = _build_credential()
@@ -920,6 +935,7 @@ def _build_arm_request_context(refresh_id='', resource_kind='unknown'):
     _log_refresh_event(
         '[CosmosThroughput] ARM credential acquired.',
         refresh_id=refresh_id,
+        detail=True,
         extra={'resource_kind': resource_kind, 'credential_elapsed_ms': credential_elapsed_ms},
     )
     return {
@@ -954,6 +970,7 @@ def _arm_request(method, resource_path, payload=None, refresh_id='', request_con
     _log_refresh_event(
         '[CosmosThroughput] ARM request starting.',
         refresh_id=refresh_id,
+        detail=True,
         extra={'method': method, 'resource_kind': resource_kind},
     )
 
@@ -971,6 +988,7 @@ def _arm_request(method, resource_path, payload=None, refresh_id='', request_con
     _log_refresh_event(
         '[CosmosThroughput] ARM HTTP request sending.',
         refresh_id=refresh_id,
+        detail=True,
         extra={'method': method, 'resource_kind': resource_kind},
     )
     try:
@@ -1001,6 +1019,7 @@ def _arm_request(method, resource_path, payload=None, refresh_id='', request_con
     _log_refresh_event(
         '[CosmosThroughput] ARM request completed.',
         refresh_id=refresh_id,
+        detail=response.status_code < 400,
         extra={
             'method': method,
             'resource_kind': resource_kind,
@@ -1114,6 +1133,7 @@ def list_database_containers(settings=None, resource_ids=None, refresh_id=''):
     _log_refresh_event(
         '[CosmosThroughput] Container list resolved.',
         refresh_id=refresh_id,
+        detail=True,
         extra={
             'container_count': len(container_names),
             'elapsed_ms': int((time.perf_counter() - list_start) * 1000),
@@ -1584,6 +1604,7 @@ def query_cosmos_metrics(settings=None, refresh_id=''):
     _log_refresh_event(
         '[CosmosThroughput] Azure Monitor metrics query starting.',
         refresh_id=refresh_id,
+        detail=True,
         extra={
             'window_minutes': normalized['cosmos_throughput_metrics_window_minutes'],
             'container_metric_filter': build_cosmos_container_metric_filter(resource_ids.get('database_name')),
@@ -1771,6 +1792,7 @@ def get_cosmos_throughput_status(settings=None, include_metrics=True, refresh_id
     _log_refresh_event(
         '[CosmosThroughput] Throughput status refresh starting.',
         refresh_id=refresh_id,
+        detail=True,
         extra={
             'account_name': resource_ids.get('account_name'),
             'database_name': resource_ids.get('database_name'),

@@ -1,7 +1,7 @@
 # functions_orchestration_correction.py
 """One rule for every loop that returns a finding to the author of a rejected reply.
 
-Version: 0.261.500
+Version: 0.261.513
 Implemented in: 0.261.500
 
 A correction loop used to be a fixed number of calls. That stopped an author that was still
@@ -52,3 +52,26 @@ def larger_reply_budget(used, limit):
     if type(used) is not int or used <= 0 or type(limit) is not int or limit <= used:
         return used
     return min(used * 2, limit)
+
+
+# One budget of model calls for a whole turn (from 0.261.513): every author's calls in every
+# attempt of the turn count against it, as the turn's ledger records them. It replaces a fixed
+# number of calls for one step's author, which stopped an author that was still correcting,
+# each time on a finding it had not been given before. It bounds cost only.
+TURN_CALL_BUDGET_SETTING = "chat_orchestration_turn_call_budget"
+DEFAULT_TURN_CALL_BUDGET = 48
+MAX_TURN_CALL_BUDGET = 400
+
+
+def turn_call_budget(settings):
+    """The most model calls one turn may make, from settings or the default."""
+    raw = (settings or {}).get(TURN_CALL_BUDGET_SETTING)
+    if type(raw) is int and 1 <= raw <= MAX_TURN_CALL_BUDGET:
+        return raw
+    return DEFAULT_TURN_CALL_BUDGET
+
+
+def calls_left_in_turn(ledger, settings):
+    """How many more model calls the turn's budget allows, from the calls its ledger holds."""
+    used = ledger.calls() if callable(getattr(ledger, "calls", None)) else 0
+    return max(0, turn_call_budget(settings) - used)

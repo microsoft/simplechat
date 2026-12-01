@@ -1,5 +1,5 @@
 # functions_logging_timers.py
-"""Time-based automatic turnoff for the debug and file processing logs.
+"""Time-based automatic turnoff for the debug, file processing and harness telemetry logs.
 
 Each log carries three controls besides its own switch: a timer switch, a duration
 and a unit. When the timer is on, saving works out a turnoff time, and the
@@ -55,6 +55,22 @@ LOGGING_TIMERS = {
         'value_key': 'file_timer_value',
         'unit_key': 'file_timer_unit',
         'turnoff_key': 'file_processing_logs_turnoff_time',
+    },
+    # The orchestration harness's detail records in Application Insights (from 0.261.513).
+    # The per-request records of the Cosmos throughput check (from 0.261.513).
+    'cosmos': {
+        'enabled_key': 'enable_cosmos_throughput_telemetry',
+        'timer_key': 'cosmos_throughput_telemetry_timer_enabled',
+        'value_key': 'cosmos_timer_value',
+        'unit_key': 'cosmos_timer_unit',
+        'turnoff_key': 'cosmos_throughput_telemetry_turnoff_time',
+    },
+    'harness': {
+        'enabled_key': 'enable_orchestration_harness_telemetry',
+        'timer_key': 'orchestration_harness_telemetry_timer_enabled',
+        'value_key': 'harness_timer_value',
+        'unit_key': 'harness_timer_unit',
+        'turnoff_key': 'orchestration_harness_telemetry_turnoff_time',
     },
 }
 
@@ -147,7 +163,7 @@ def is_logging_turnoff_due(value, now=None):
 def resolve_logging_timer_settings(kind, incoming, existing=None, now=None):
     """Return the timer settings a save of one log leaves behind.
 
-    ``kind`` is ``'debug'`` or ``'file'``. ``incoming`` holds the values being
+    ``kind`` is a key of ``LOGGING_TIMERS``. ``incoming`` holds the values being
     saved, keyed by their settings keys; any key it does not carry keeps its
     stored value from ``existing``. The server-rendered form submits every key and
     the V2 PATCH only the edited ones, and both take this one path.

@@ -59,8 +59,9 @@ INPUT_FIELDS = (
 )
 
 
-# Must equal functions_orchestration_native_results.LOWERING_MAX_CALLS.
-LOWERING_STATE_MAX_CALLS = 6
+# Must equal functions_orchestration_native_results.LOWERING_MAX_CALLS. It bounds what one
+# saved state may hold; how many calls a step's author gets is the turn's budget (0.261.513).
+LOWERING_STATE_MAX_CALLS = 24
 
 
 class CheckpointError(OrchestrationInvocationControlError):
@@ -775,6 +776,50 @@ class CheckpointStore:
         self._validate_lowering_state(document['state'])
         return deepcopy(document['state'])
 
+    def read_authoring_record(self, step_id):
+        """What this run's calculation step saved of its authoring, for its owner to read.
+
+        Returns ``{'phase', 'calls_used', 'program', 'last_finding', 'findings_given'}`` or
+        None. Read only and never state for a run: the binding and inputs are not checked,
+        so nothing executes from it. The record must be this user's, in this conversation,
+        turn and run. Added in 0.261.513: the program a calculation ran and what its author
+        was told could not be read back by any route.
+        """
+        if type(step_id) is not str or not step_id:
+            return None
+        self._authorized()
+        try:
+            document = self.container.read_item(
+                item=f'lowering:{fingerprint(step_id)}', partition_key=self.identity['run_id'],
+            )
+        except exceptions.CosmosResourceNotFoundError:
+            return None
+        except Exception as exc:
+            raise CheckpointError(self._storage_error_code) from exc
+        if (
+            not isinstance(document, dict)
+            or any(document.get(key) != value for key, value in self.identity.items())
+            or document.get('record_type') != 'lowering_state'
+            or document.get('step_id') != step_id
+            or type(document.get('state')) is not dict
+        ):
+            return None
+        state = document['state']
+        try:
+            json_bytes(state)
+            self._validate_lowering_state(state)
+        except CheckpointError:
+            return None
+        last = state.get('last_failure')
+        return {
+            'phase': state['phase'], 'calls_used': state['calls_used'],
+            'program': deepcopy(state.get('program')),
+            'last_finding': {
+                key: deepcopy(value) for key, value in last.items() if key != 'program'
+            } if isinstance(last, dict) else None,
+            'findings_given': deepcopy(state.get('told') or []),
+        }
+
     def load_prior_attempt_lowering(self, step_id):
         """The previous attempt's last program for this step and the finding it ended on.
 
@@ -839,7 +884,7 @@ class CheckpointStore:
             # 0.261.500, which reads as an empty ledger and the default budget.
             or not (
                 'findings' not in state or type(state['findings']) is list
-                and len(state['findings']) <= LOWERING_STATE_MAX_CALLS + 1
+                and len(state['findings']) <= 2 * (LOWERING_STATE_MAX_CALLS + 1)
                 and all(
                     type(item) is str and re.fullmatch(r'[a-f0-9]{64}', item) is not None
                     for item in state['findings']
@@ -850,7 +895,7 @@ class CheckpointStore:
             # every one the author of this step has been given (from 0.261.509).
             or not (
                 'told' not in state or type(state['told']) is list
-                and len(state['told']) <= 2 * (LOWERING_STATE_MAX_CALLS + 1)
+                and len(state['told']) <= 4 * (LOWERING_STATE_MAX_CALLS + 1)
                 and all(
                     type(item) is dict and type(item.get('category')) is str
                     and not set(item) - {'category', 'check', 'location', 'feedback'}

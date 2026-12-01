@@ -321,6 +321,12 @@ NON_PATCHABLE_KEYS = {
     "file_processing_logs_turnoff_time": (
         "The turnoff time is calculated from the file processing log timer when it is saved."
     ),
+    "orchestration_harness_telemetry_turnoff_time": (
+        "The turnoff time is calculated from the harness telemetry timer when it is saved."
+    ),
+    "cosmos_throughput_telemetry_turnoff_time": (
+        "The turnoff time is calculated from the Cosmos throughput telemetry timer when it is saved."
+    ),
 }
 
 # ``input_type`` values a text field may ask the browser for. Anything else would
@@ -8760,6 +8766,149 @@ ADMIN_SETTINGS_FIELDS = {
                 "section_id": "document-access-index-section",
                 "label": "DAI Metrics",
             },
+        },
+    ],
+    "orchestration-harness-telemetry-section": [
+        {
+            "key": "enable_orchestration_harness_telemetry",
+            "type": "switch",
+            "role": "capability",
+            "label": "Enable Orchestration Harness Telemetry Logging",
+            "help": (
+                "Sends the orchestration harness's detail records to Application Insights: "
+                "what the planner bound to each step, each correction a model was asked for, "
+                "and the timing of each attempt. They hold codes, counts and hashed "
+                "identifiers, never prompts, answers or file content. Turn it on to "
+                "investigate how requests are planned and run."
+            ),
+            "notice": (
+                "While this is off, each request still writes one record for the turn, one "
+                "for each attempt, and one for every failure or refusal. The detail records "
+                "are many times that volume, so leave this off, or on a timer, to manage "
+                "Application Insights cost."
+            ),
+            "notice_level": "info",
+            "default": False,
+        },
+        {
+            "key": "orchestration_harness_telemetry_timer_enabled",
+            "type": "switch",
+            "label": "Turn off automatically",
+            "help": (
+                "Switches harness telemetry off by itself once the time below has passed, "
+                "so a test run's logging does not keep running after it."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_orchestration_harness_telemetry", "equals": True},
+        },
+        {
+            "key": "harness_timer_value",
+            "type": "number",
+            "label": "Duration",
+            "help": "How long harness telemetry stays on, counted from the save that starts the timer.",
+            "default": 1,
+            "min": 1,
+            "max": 120,
+            "depends_on": [
+                {"key": "enable_orchestration_harness_telemetry", "equals": True},
+                {"key": "orchestration_harness_telemetry_timer_enabled", "equals": True},
+            ],
+        },
+        {
+            "key": "harness_timer_unit",
+            "type": "select",
+            "label": "Time Unit",
+            "help": "Each unit has its own cap, shown beside it. The longest a timer can run is 52 weeks.",
+            "default": "hours",
+            "options": [
+                {"value": "minutes", "label": "Minutes (1-120)"},
+                {"value": "hours", "label": "Hours (1-24)"},
+                {"value": "days", "label": "Days (1-7)"},
+                {"value": "weeks", "label": "Weeks (1-52)"},
+            ],
+            "depends_on": [
+                {"key": "enable_orchestration_harness_telemetry", "equals": True},
+                {"key": "orchestration_harness_telemetry_timer_enabled", "equals": True},
+            ],
+        },
+        {
+            "type": "component",
+            "component": "logging-timer-status",
+            "label": "Turns off",
+            "help": "Calculated when the timer is saved, and shown in your own timezone.",
+            "timer_keys": LOGGING_TIMERS["harness"],
+            "depends_on": {"key": "enable_orchestration_harness_telemetry", "equals": True},
+        },
+    ],
+    "cosmos-throughput-telemetry-section": [
+        {
+            "key": "enable_cosmos_throughput_telemetry",
+            "type": "switch",
+            "role": "capability",
+            "label": "Enable Cosmos Throughput Telemetry Logging",
+            "help": (
+                "Sends one record for every request the Cosmos throughput check makes to "
+                "Azure Resource Manager and Azure Monitor: when it started, when it was sent "
+                "and how long it took. Turn it on to investigate a slow or failing "
+                "throughput check."
+            ),
+            "notice": (
+                "While this is off, every refresh, every throughput change and every failure "
+                "is still written. The per-request records are written by the background "
+                "check all day, whether or not anyone is using the application, so leave "
+                "this off, or on a timer, to manage Application Insights cost."
+            ),
+            "notice_level": "info",
+            "default": False,
+        },
+        {
+            "key": "cosmos_throughput_telemetry_timer_enabled",
+            "type": "switch",
+            "label": "Turn off automatically",
+            "help": (
+                "Switches Cosmos throughput telemetry off by itself once the time below has "
+                "passed, so an investigation's logging does not keep running after it."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_cosmos_throughput_telemetry", "equals": True},
+        },
+        {
+            "key": "cosmos_timer_value",
+            "type": "number",
+            "label": "Duration",
+            "help": "How long Cosmos throughput telemetry stays on, counted from the save that starts the timer.",
+            "default": 1,
+            "min": 1,
+            "max": 120,
+            "depends_on": [
+                {"key": "enable_cosmos_throughput_telemetry", "equals": True},
+                {"key": "cosmos_throughput_telemetry_timer_enabled", "equals": True},
+            ],
+        },
+        {
+            "key": "cosmos_timer_unit",
+            "type": "select",
+            "label": "Time Unit",
+            "help": "Each unit has its own cap, shown beside it. The longest a timer can run is 52 weeks.",
+            "default": "hours",
+            "options": [
+                {"value": "minutes", "label": "Minutes (1-120)"},
+                {"value": "hours", "label": "Hours (1-24)"},
+                {"value": "days", "label": "Days (1-7)"},
+                {"value": "weeks", "label": "Weeks (1-52)"},
+            ],
+            "depends_on": [
+                {"key": "enable_cosmos_throughput_telemetry", "equals": True},
+                {"key": "cosmos_throughput_telemetry_timer_enabled", "equals": True},
+            ],
+        },
+        {
+            "type": "component",
+            "component": "logging-timer-status",
+            "label": "Turns off",
+            "help": "Calculated when the timer is saved, and shown in your own timezone.",
+            "timer_keys": LOGGING_TIMERS["cosmos"],
+            "depends_on": {"key": "enable_cosmos_throughput_telemetry", "equals": True},
         },
     ],
     "file-processing-logs-section": [

@@ -319,7 +319,9 @@ def test_every_writer_uses_the_shared_helpers():
     checker = (APP_ROOT / "background_tasks.py").read_text(encoding="utf-8")
     schema = (APP_ROOT / "admin_settings_fields.py").read_text(encoding="utf-8")
 
-    assert classic.count("resolve_logging_timer_settings(") == 2, "The classic form has its own timer rules."
+    # One call for each timed log: debug, file processing, and from 0.261.513 the harness and
+    # Cosmos throughput telemetry switches.
+    assert classic.count("resolve_logging_timer_settings(") == 4, "The classic form has its own timer rules."
     assert "resolve_control_center_auto_refresh_settings(" in classic
     assert "timer_limits = {" not in classic, "The classic form still carries a private copy of the limits."
     assert "is_logging_turnoff_due(" in checker

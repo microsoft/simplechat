@@ -1651,6 +1651,20 @@ def get_settings(use_cosmos=False, include_source=False):
         'debug_timer_value': 1,
         'debug_timer_unit': 'hours',
         'debug_logging_turnoff_time': None,
+        # The orchestration harness's detail records in Application Insights (from 0.261.513).
+        # Off by default: one record a turn, an attempt and a failure is always written.
+        'enable_orchestration_harness_telemetry': False,
+        'orchestration_harness_telemetry_timer_enabled': False,
+        'harness_timer_value': 1,
+        'harness_timer_unit': 'hours',
+        'orchestration_harness_telemetry_turnoff_time': None,
+        # The Cosmos throughput check's per-request records (from 0.261.513). Off by
+        # default: each refresh, each change and each failure is always written.
+        'enable_cosmos_throughput_telemetry': False,
+        'cosmos_throughput_telemetry_timer_enabled': False,
+        'cosmos_timer_value': 1,
+        'cosmos_timer_unit': 'hours',
+        'cosmos_throughput_telemetry_turnoff_time': None,
         # Semantic Kernel plugin/action manifests (MCP, Databricks, RAG, etc.)
         'enable_time_plugin': True,
         'm365_retrieval_provider': 'auto',
@@ -1730,6 +1744,8 @@ def get_settings(use_cosmos=False, include_source=False):
         # Bounded by chat_orchestration_max_recovery_rounds.
         'enable_chat_orchestration_reactive_loop': True,
         'chat_orchestration_max_recovery_rounds': 2,
+        # The most model calls one turn may make, over all its attempts (from 0.261.513).
+        'chat_orchestration_turn_call_budget': 48,
         # A failed attempt the server goes on from is shown as part of one turn that is
         # still in progress, not as a failure. Needs the reactive loop.
         'enable_chat_orchestration_one_turn': True,

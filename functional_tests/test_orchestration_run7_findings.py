@@ -2,7 +2,7 @@
 # test_orchestration_run7_findings.py
 """
 Functional test for the 30 November 2026 third-run findings.
-Version: 0.261.509
+Version: 0.261.513
 Implemented in: 0.261.509
 
 This test ensures that each finding the third run lost a turn to now reaches the author that
@@ -141,7 +141,7 @@ def test_the_author_of_a_calculation_is_given_every_finding_of_its_step():
         "completion_contract_version": "harness-stop-v1", "completion_confirmed": False,
     }
     validate({**state, "told": told})
-    for refused in ([{"check": "result_sources"}], [{**native._told(unread), "program": {}}], "told", [told[0]] * 15):
+    for refused in ([{"check": "result_sources"}], [{**native._told(unread), "program": {}}], "told", [told[0]] * 101):
         with pytest.raises(checkpoints.CheckpointError):
             validate({**state, "told": refused})
 

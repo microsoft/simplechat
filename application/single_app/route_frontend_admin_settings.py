@@ -2133,6 +2133,44 @@ def register_route_frontend_admin_settings(bp):
             debug_timer_unit = debug_logging_timer['debug_timer_unit']
             debug_logging_turnoff_time_str = debug_logging_timer['debug_logging_turnoff_time']
 
+            # --- Orchestration Harness Telemetry Logging and its timer ---
+            harness_telemetry = {
+                'enable_orchestration_harness_telemetry': (
+                    form_data.get('enable_orchestration_harness_telemetry') == 'on'
+                ),
+            }
+            harness_telemetry.update(resolve_logging_timer_settings(
+                'harness',
+                {
+                    **harness_telemetry,
+                    'orchestration_harness_telemetry_timer_enabled': (
+                        form_data.get('orchestration_harness_telemetry_timer_enabled') == 'on'
+                    ),
+                    'harness_timer_value': form_data.get('harness_timer_value', 1),
+                    'harness_timer_unit': form_data.get('harness_timer_unit', 'hours'),
+                },
+                settings,
+            ))
+
+            # --- Cosmos Throughput Telemetry Logging and its timer ---
+            cosmos_throughput_telemetry = {
+                'enable_cosmos_throughput_telemetry': (
+                    form_data.get('enable_cosmos_throughput_telemetry') == 'on'
+                ),
+            }
+            cosmos_throughput_telemetry.update(resolve_logging_timer_settings(
+                'cosmos',
+                {
+                    **cosmos_throughput_telemetry,
+                    'cosmos_throughput_telemetry_timer_enabled': (
+                        form_data.get('cosmos_throughput_telemetry_timer_enabled') == 'on'
+                    ),
+                    'cosmos_timer_value': form_data.get('cosmos_timer_value', 1),
+                    'cosmos_timer_unit': form_data.get('cosmos_timer_unit', 'hours'),
+                },
+                settings,
+            ))
+
             # --- File Processing Logs Timer Settings ---
             enable_file_processing_logs = form_data.get('enable_file_processing_logs') == 'on'
             file_processing_logs_timer = resolve_logging_timer_settings(
@@ -2533,6 +2571,8 @@ def register_route_frontend_admin_settings(bp):
                 'debug_timer_value': debug_timer_value,
                 'debug_timer_unit': debug_timer_unit,
                 'debug_logging_turnoff_time': debug_logging_turnoff_time_str,
+                **harness_telemetry,
+                **cosmos_throughput_telemetry,
                 # General
                 'app_title': app_title,
                 'show_logo': form_data.get('show_logo') == 'on',

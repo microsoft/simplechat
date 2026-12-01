@@ -42,10 +42,14 @@ from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, Orches
 
 
 NATIVE_WAIT_KIND = "native_tabular_compute"
-# The most authoring calls one step may make, counted durably. It bounds cost only. How long
-# an author goes on is decided by functions_orchestration_correction: it is asked again
-# while the finding it is given is one it has not been given before.
-LOWERING_MAX_CALLS = 6
+# The most authoring calls one saved step state may count. How long an author goes on is
+# decided by functions_orchestration_correction: it is asked again while what it is given is
+# new to it and the turn's budget of model calls is not spent (from 0.261.513; a step had
+# six calls before, and 13 steps of one test run ended at six with a new finding in hand).
+LOWERING_MAX_CALLS = 24
+# How many findings of one pass go back in one message, and how many earlier ones.
+PASS_FINDINGS_MAX = 12
+EARLIER_FINDINGS_MAX = 12
 _MESSAGES = {
     "native_binding_required": "The native computation bridge is not configured.",
     "native_runtime_invalid": "The native computation has no valid owning runtime.",
@@ -956,6 +960,59 @@ def _told(finding):
     }
 
 
+def _pass_findings(errors, first=None, *, told=()):
+    """The other findings of the pass that made ``first``, as corrections without a program.
+
+    One pass over a program states every fault it finds. The first is the correction; these
+    go with it. An unread dataset the author has been told about is left out: it stands.
+    """
+    others, seen = [], {_finding_identity(first)} if isinstance(first, dict) else set()
+    for error in errors or ():
+        if _unread_stands(error, told):
+            continue
+        correction = _safe_program_correction(error)
+        if correction is None:
+            continue
+        identity = _finding_identity(correction)
+        if identity not in seen:
+            seen.add(identity)
+            others.append(correction)
+    return others[:PASS_FINDINGS_MAX - 1]
+
+
+def _result_profile(calculated):
+    """What a program produced, for its author to read before the result is kept.
+
+    Counts and the author's own names only: rows read from each dataset, rows after each
+    step, records returned, and for each output field how many records hold no value and
+    how many different values there are. No cell value.
+    """
+    coverage = calculated.get("coverage") or {}
+    records = calculated.get("records") or []
+    fields = []
+    for column in calculated.get("columns") or ():
+        name = column.get("name")
+        values = [record.get(name) for record in records]
+        fields.append({
+            "name": name,
+            "records_without_a_value": sum(1 for value in values if value is None or value == ""),
+            "different_values": len({json.dumps(value, sort_keys=True, default=str) for value in values}),
+        })
+    return {
+        "rows_read": [
+            {"dataset": item.get("dataset"), "rows": item.get("row_count"),
+             "read_by_result": item.get("read_by_result")}
+            for item in coverage.get("sources") or ()
+        ],
+        "rows_after_each_step": [
+            {key: value for key, value in item.items() if key != "operation"}
+            for item in coverage.get("steps") or () if isinstance(item, dict)
+        ],
+        "records_returned": len(records),
+        "output_fields": fields,
+    }
+
+
 def _earlier_findings(told, correction):
     """The findings this step's author was given before the one it is being given now.
 
@@ -968,7 +1025,8 @@ def _earlier_findings(told, correction):
     for finding in told or ():
         if finding != current and finding not in earlier and finding.get("category") != "generation_incomplete":
             earlier.append(finding)
-    return earlier[-LOWERING_MAX_CALLS:]
+    also = [_told(item) for item in (correction or {}).get("also") or () if isinstance(item, dict)]
+    return [item for item in earlier if item not in also][-EARLIER_FINDINGS_MAX:]
 
 
 def _prepared_program_prompt(question, context_value, schema, *, correction=None, earlier=None):
@@ -982,6 +1040,31 @@ def _prepared_program_prompt(question, context_value, schema, *, correction=None
         "relevant population before filtering: retain explicit unknown and excluded dispositions "
         "instead of turning an excluded record into a missing one or dropping it."
     )
+    if (correction or {}).get("category") == RESULT_REVIEW:
+        instructions += (
+            " The program in reviewed_program passed every check and ran on the complete "
+            "sources. result_review states what it produced: the rows read from each dataset, "
+            "the rows after each step, the records returned, and for each output field how "
+            "many records hold no value and how many different values there are. Read it "
+            "against the question. If that is the result the question needs, return exactly "
+            '{"result_accepted": true}. If it shows the program does not answer the question, '
+            "return the whole corrected program instead. Do not change the approved sources, "
+            "question, horizon, output fields, token budget or requested effects."
+        )
+        if earlier:
+            instructions += (
+                " earlier_rejections lists what earlier programs for this same calculation "
+                "were rejected for. Each still applies to a program you return."
+            )
+        payload = {
+            "instructions": instructions, "question": question,
+            "program_schema": schema, "complete_preparation": context_value,
+            "reviewed_program": deepcopy(correction.get("program")),
+            "result_review": deepcopy(correction.get("review")),
+        }
+        if earlier:
+            payload["earlier_rejections"] = deepcopy(earlier)
+        return json.dumps(payload, sort_keys=True, ensure_ascii=False)
     if correction is not None:
         instructions += (
             f" Correct the prior authored program. The closed validation category is "
@@ -999,6 +1082,12 @@ def _prepared_program_prompt(question, context_value, schema, *, correction=None
             instructions += (
                 " The rejected program and its finding are from the previous attempt at this "
                 "same calculation."
+            )
+        if correction.get("also"):
+            instructions += (
+                " other_rejections lists every other fault the same pass found in the same "
+                "program, each with its step index. Correct all of them in the program you "
+                "return."
             )
         if earlier:
             instructions += (
@@ -1019,6 +1108,13 @@ def _prepared_program_prompt(question, context_value, schema, *, correction=None
         # What was wrong, in the terms the authoring model already has: its own program and the
         # prepared headers. Never logged; the telemetry path reads the closed detail only.
         payload["rejection"] = rejection
+    others = [
+        {key: deepcopy(item[key]) for key in ("category", "check", "step_index", "location", "feedback")
+         if key in item}
+        for item in (correction or {}).get("also") or () if isinstance(item, dict)
+    ]
+    if others:
+        payload["other_rejections"] = others
     if correction is not None and earlier:
         payload["earlier_rejections"] = deepcopy(earlier)
     return json.dumps(payload, sort_keys=True, ensure_ascii=False)
@@ -1065,6 +1161,8 @@ def _saved_correction_admissible(correction):
     """Whether a correction read back from saved state is one this code would have saved."""
     from functions_tabular_relational import TabularRelationalError
 
+    if correction.get("category") == RESULT_REVIEW:
+        return isinstance(correction.get("review"), dict)
     if correction.get("origin") == "evaluation":
         return (
             isinstance(correction.get("category"), str)
@@ -1096,18 +1194,21 @@ def _saved_correction_admissible(correction):
 # The column a cumulative sum is ordered by is the same kind of choice (from 0.261.481): the
 # author named it as the date to order on, like the effective-date column, and a cell in it
 # that is not a date is corrected by ordering on another column or filtering first.
-_RETURNED_PROGRAM_CHECKS = {
-    "relational_key_invalid": frozenset({"event_key", "detail_key", "cumulative_partition"}),
-    "relational_columns_ambiguous": frozenset({"join_columns_ambiguous", "allocate_columns_ambiguous"}),
-    "relational_selection_invalid": frozenset({"document_ids_mismatch"}),
-    "relational_date_invalid": frozenset({"effective_value", "cumulative_order"}),
-    "relational_match_ambiguous": frozenset({"right_cardinality", "right_match_cardinality", "left_reuse"}),
-    # A join declared ``unmatched: error`` whose rows do not all match is the same kind of
-    # finding as a declared cardinality the data contradicts (from 0.261.509): the declaration
-    # is the author's and the count of unmatched rows is the data's answer. Held back, it ended
-    # the step on the first such row without telling the author anything.
-    "relational_match_missing": frozenset({"left_unmatched", "right_unmatched"}),
-}
+#
+# From 0.261.513 the list is the other way round: every finding goes back unless it is named
+# below. What the reference data holds (overlapping intervals, an allocation the data cannot
+# support) is told to the author too: it chose the tables, the keys and the filters, and the
+# finding says what the data answered.
+_NOT_RETURNED_CODES = frozenset({"relational_cancelled", "relational_schema_changed"})
+# No program was read, or the fault is the server's own.
+_NOT_RETURNED_CHECKS = frozenset({
+    "json_parse", "json_object", "unexpected", "saved_program_normalization", "saved_program_selection",
+})
+_RETURNED_WITHOUT_A_CHECK = frozenset({
+    "relational_spec_invalid", "relational_expression_invalid", "relational_source_unused",
+})
+# What the author is given when its program ran: not a rejection.
+RESULT_REVIEW = "result_review"
 
 
 def _prior_attempt_correction(context, store, step):
@@ -1161,7 +1262,7 @@ def _finding_identity(correction):
 
     return finding_identity({
         key: correction[key] for key in (
-            "category", "check", "step_index", "location", "feedback", "reply_tokens",
+            "category", "check", "step_index", "location", "feedback", "reply_tokens", "also", "review",
         ) if key in correction
     })
 
@@ -1192,7 +1293,7 @@ def _unread_dataset_positions(correction):
     return {"unread_dataset_positions": ",".join(str(item) for item in positions[:50])}
 
 
-def _log_program_returned(context, step, correction, state, *, given=None, new=None):
+def _log_program_returned(context, step, correction, state, *, given=None, new=None, calls_limit=None):
     """Record a finding going back to the author: where it is, and whether it is the same again.
 
     ``given`` is the finding the author held when it wrote this program. The same finding at
@@ -1219,7 +1320,9 @@ def _log_program_returned(context, step, correction, state, *, given=None, new=N
             "correction_check": correction.get("check"),
             "correction_origin": correction.get("origin") or "validation",
             "calls_used": state["calls_used"],
-            "calls_limit": LOWERING_MAX_CALLS,
+            "calls_limit": calls_limit if type(calls_limit) is int else LOWERING_MAX_CALLS,
+            # How many findings of this pass went back together, this one included.
+            "pass_finding_count": 1 + len(correction.get("also") or ()),
             **({"finding_new": new} if isinstance(new, bool) else {}),
             # Named a budget, not tokens: the log layer keeps only the presence of a "token" field.
             **({"reply_budget": correction["reply_tokens"]} if type(correction.get("reply_tokens")) is int else {}),
@@ -1242,19 +1345,18 @@ def _safe_program_correction(error):
         return None
     category = error.code
     detail = error.detail or {}
-    if category in _RETURNED_PROGRAM_CHECKS:
-        # Returned only for the named check: the same code also covers faults that stay refused.
-        if detail.get("check") not in _RETURNED_PROGRAM_CHECKS[category]:
-            return None
-    elif category not in {
-        "relational_column_missing", "relational_spec_invalid",
-        "relational_expression_invalid", "relational_source_unused",
-    }:
-        return None
+    check = detail.get("check")
+    # Every finding goes back to the program's author unless it is marked here (from
+    # 0.261.513). Before, a finding went back only if its check was listed, and the list kept
+    # missing some: a step ended on the first unlisted one without its author being told.
     if (
-        detail.get("check") in {"json_parse", "json_object"}
-        or category == "relational_column_missing"
-        and detail.get("check") != "column_missing"
+        type(category) is not str or category in _NOT_RETURNED_CODES or category.endswith("_limit")
+        or check in _NOT_RETURNED_CHECKS
+        # Which documents the program reads is the plan's, except their order, which it wrote.
+        or category == "relational_selection_invalid" and check != "document_ids_mismatch"
+        # A fault with no check is not located in the program: a source that changed under
+        # the run, or a table the reader could not use. Four codes went back without one.
+        or not check and category not in _RETURNED_WITHOUT_A_CHECK
     ):
         return None
     correction = {
@@ -1358,8 +1460,10 @@ def _execute_prepared_relational(
     from functions_tabular_merge import TabularMergeSource, read_tabular_source_records
     from functions_tabular_relational import (
         TabularRelationalError, calculate_relational_sources, check_relational_columns,
-        normalize_relational_spec, relational_spec_schema, with_operation_version,
+        normalize_relational_spec, relational_program_findings, relational_spec_schema,
+        with_operation_version,
     )
+    from functions_orchestration_correction import calls_left_in_turn
     from functions_tabular_transformations import TabularTransformationEvaluationError
 
     invoke = getattr(context, "invoke_prompt", None)
@@ -1567,7 +1671,9 @@ def _execute_prepared_relational(
         told = [dict(item) for item in state.get("told") or () if isinstance(item, dict)]
         if not told and isinstance(correction, dict):
             told = list(correction.pop("told_before", ()))
-            if not told or told[-1] != _told(correction):
+            # A reviewed result is not a rejection: it is not among what the author was told
+            # was wrong.
+            if correction.get("category") != RESULT_REVIEW and (not told or told[-1] != _told(correction)):
                 told.append(_told(correction))
             del told[:-(LOWERING_MAX_CALLS + 1)]
         elif isinstance(correction, dict):
@@ -1593,11 +1699,19 @@ def _execute_prepared_relational(
         # in the preparation, in a rejected program and in the program it returns.
         names = SourceNames.of(sources_by_name_enabled(settings), arguments["document_ids"])
 
+        def calls_limit():
+            """The most calls this step's author may make: its own so far and what the turn has left."""
+            return min(
+                LOWERING_MAX_CALLS, state["calls_used"] + calls_left_in_turn(exchange.ledger, settings),
+            )
+
         def given_finding(finding):
             """Enter a finding in the ledger. Returns whether the author is asked again."""
             exchange.calls = state["calls_used"]
+            exchange.ceiling = calls_limit()
             told.append(_told(finding))
-            del told[:-2 * (LOWERING_MAX_CALLS + 1)]
+            told.extend(_told(item) for item in finding.get("also") or ())
+            del told[:-4 * (LOWERING_MAX_CALLS + 1)]
             return exchange.finding(
                 finding, identity=_finding_identity(finding),
                 code=finding.get("category"), rule=finding.get("check"),
@@ -1614,7 +1728,7 @@ def _execute_prepared_relational(
             ):
                 program = deepcopy(state["program"])
             else:
-                if state["calls_used"] >= LOWERING_MAX_CALLS:
+                if state["calls_used"] >= calls_limit():
                     raise NativeOrchestrationBridgeError(
                         "native_execution_failed", rule="lowering_call_limit",
                     )
@@ -1633,11 +1747,17 @@ def _execute_prepared_relational(
                 # The output budget of this call: the binding's own, or the larger one a cut
                 # reply was answered with.
                 reply_tokens = state.get("reply_tokens")
+                if not reply_tokens and callable(larger_budget):
+                    # A whole program is a long reply: the author starts one step above the
+                    # binding's own budget (from 0.261.513; 14 first replies of one test run
+                    # were cut at it).
+                    first_budget = larger_budget(getattr(invoke, "output_tokens", None))
+                    reply_tokens = first_budget if type(first_budget) is int and first_budget > 0 else None
                 exchange.call(calls=state["calls_used"], reply_budget=reply_tokens)
 
                 def reserve_response_format_retry():
                     nonlocal state
-                    if state["calls_used"] >= LOWERING_MAX_CALLS:
+                    if state["calls_used"] >= calls_limit():
                         raise NativeOrchestrationBridgeError(
                             "native_execution_failed", rule="lowering_call_limit",
                         )
@@ -1670,6 +1790,29 @@ def _execute_prepared_relational(
                         },
                     )
                     program = names.inbound(json.loads(response))
+                    if (correction or {}).get("category") == RESULT_REVIEW:
+                        # The author read what its program produced. It keeps the program, or
+                        # returns another, which is checked and run as any program is.
+                        kept = program == {"result_accepted": True}
+                        if kept:
+                            program = deepcopy(correction["program"])
+                        exchange.ledger.append(
+                            "step", "program_author", "observation", code=RESULT_REVIEW,
+                            outcome="accepted" if kept else "revised", attempt=state["calls_used"],
+                            **exchange.where,
+                        )
+                        log_event(
+                            "[ORCHESTRATION_NATIVE] Calculation result reviewed by its author.",
+                            extra={
+                                **workflow_log_context(
+                                    run_id=getattr(context, "run_id", None),
+                                    conversation_id=getattr(context, "conversation_id", None),
+                                    step_id=step["step_id"],
+                                ),
+                                "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
+                                "review_outcome": "accepted" if kept else "revised",
+                            },
+                        )
                     if not isinstance(program, dict):
                         raise TabularRelationalError("relational_spec_invalid", detail={"check": "json_object"})
                     # This path admits both operation sets, so the version follows from the
@@ -1743,44 +1886,125 @@ def _execute_prepared_relational(
 
                     if not isinstance(exc, (json.JSONDecodeError, TabularRelationalError, HarnessExecutionError)):
                         raise
-                    reply_rule = _failure_rule(exc) if isinstance(exc, HarnessExecutionError) else None
-                    if isinstance(exc, HarnessExecutionError) and reply_rule not in _REPLY_INCOMPLETE_RULES:
-                        raise
-                    if isinstance(exc, json.JSONDecodeError):
-                        exc = TabularRelationalError(
-                            "relational_spec_invalid", detail={"check": "json_parse"},
+                    if (correction or {}).get("category") == RESULT_REVIEW and (
+                        isinstance(exc, (json.JSONDecodeError, HarnessExecutionError))
+                        or (getattr(exc, "detail", None) or {}).get("check") == "json_object"
+                    ):
+                        # The author could not be asked, or its reply was neither a program nor
+                        # the word that keeps one. The result it was shown had passed every
+                        # check and run, so it stands, as it does when no call is left to ask
+                        # with. A good result is never lost to the call that reads it.
+                        program = deepcopy(correction["program"])
+                        exchange.ledger.append(
+                            "step", "program_author", "observation", code=RESULT_REVIEW,
+                            outcome="unavailable", attempt=state["calls_used"], **exchange.where,
                         )
-                    elif isinstance(exc, HarnessExecutionError):
-                        incomplete = {
-                            "category": "generation_incomplete",
-                            "check": "complete_generation" if reply_rule == "generation_incomplete" else reply_rule,
-                            "step_index": 0,
-                        }
-                        if reply_rule == "generation_incomplete":
-                            # The reply was cut at the budget the server gave it, so the
-                            # server corrects it: the next call has a larger budget. When the
-                            # budget cannot grow, this finding is the last one again.
-                            used = reply_tokens or getattr(invoke, "output_tokens", None)
-                            next_tokens = larger_budget(used) if callable(larger_budget) else used
-                            if type(next_tokens) is int and next_tokens > 0:
-                                incomplete["reply_tokens"] = next_tokens
-                        new, again = given_finding(incomplete)
-                        _log_program_returned(context, step, incomplete, state, new=new)
-                        # A finding the author was already given still stands: this reply held
-                        # no program, so it changed nothing about the last one.
-                        correction = (
-                            {**correction, "reply_incomplete": True}
-                            if isinstance((correction or {}).get("program"), dict) else incomplete
+                        log_event(
+                            "[ORCHESTRATION_NATIVE] Calculation result reviewed by its author.",
+                            level=logging.WARNING,
+                            extra={
+                                **workflow_log_context(
+                                    run_id=getattr(context, "run_id", None),
+                                    conversation_id=getattr(context, "conversation_id", None),
+                                    step_id=step["step_id"],
+                                ),
+                                "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
+                                "review_outcome": "unavailable", "error_type": type(exc).__name__,
+                                "execution_rule": _failure_rule(exc),
+                            },
                         )
+                        state = store.save_lowering_state(
+                            step["step_id"], {
+                                **state, "phase": "program_saved", "program": deepcopy(program),
+                                "program_sha256": hashlib.sha256(canonical_bytes(program)).hexdigest(),
+                                "completion_confirmed": True,
+                                "token_usage": deepcopy(getattr(context, "prompt_token_usage", {}) or {}),
+                            }, binding=checkpoint_binding, input_fingerprint=fingerprint,
+                        )
+                        correction = None
+                    else:
+                        reply_rule = _failure_rule(exc) if isinstance(exc, HarnessExecutionError) else None
+                        if isinstance(exc, HarnessExecutionError) and reply_rule not in _REPLY_INCOMPLETE_RULES:
+                            raise
+                        if isinstance(exc, json.JSONDecodeError):
+                            exc = TabularRelationalError(
+                                "relational_spec_invalid", detail={"check": "json_parse"},
+                            )
+                        elif isinstance(exc, HarnessExecutionError):
+                            incomplete = {
+                                "category": "generation_incomplete",
+                                "check": "complete_generation" if reply_rule == "generation_incomplete" else reply_rule,
+                                "step_index": 0,
+                            }
+                            if reply_rule == "generation_incomplete":
+                                # The reply was cut at the budget the server gave it, so the
+                                # server corrects it: the next call has a larger budget. When the
+                                # budget cannot grow, this finding is the last one again.
+                                used = reply_tokens or getattr(invoke, "output_tokens", None)
+                                next_tokens = larger_budget(used) if callable(larger_budget) else used
+                                if type(next_tokens) is int and next_tokens > 0:
+                                    incomplete["reply_tokens"] = next_tokens
+                            new, again = given_finding(incomplete)
+                            _log_program_returned(context, step, incomplete, state, new=new)
+                            # A finding the author was already given still stands: this reply held
+                            # no program, so it changed nothing about the last one.
+                            correction = (
+                                {**correction, "reply_incomplete": True}
+                                if isinstance((correction or {}).get("program"), dict) else incomplete
+                            )
+                            failed = deepcopy(state)
+                            failed.pop("program", None)
+                            failed.pop("program_sha256", None)
+                            failed.update({
+                                "phase": "failure_saved",
+                                "last_failure": incomplete,
+                                "completion_confirmed": False,
+                                "findings": list(seen), "finding_repeated": not new, "told": deepcopy(told),
+                                **({"reply_tokens": incomplete["reply_tokens"]} if "reply_tokens" in incomplete else {}),
+                                "token_usage": deepcopy(
+                                    getattr(context, "prompt_token_usage", {}) or {}
+                                ),
+                            })
+                            state = store.save_lowering_state(
+                                step["step_id"], failed,
+                                binding=checkpoint_binding, input_fingerprint=fingerprint,
+                            )
+                            if not again:
+                                raise
+                            continue
+                        candidate = program if isinstance(locals().get("program"), dict) else None
+                        given = correction
+                        correction = _safe_program_correction(exc) if candidate is not None else None
+                        new = again = False
+                        if correction is not None:
+                            # Every other fault the same pass finds in this program goes back with
+                            # it (from 0.261.513). One finding a call cost a call for each fault.
+                            try:
+                                also = _pass_findings(relational_program_findings(
+                                    candidate, arguments["document_ids"], source_headers,
+                                ), correction, told=told)
+                            except Exception:
+                                also = []
+                            if also:
+                                correction["also"] = also
+                            new, again = given_finding(correction)
+                            _log_program_returned(
+                                context, step, correction, state, given=given, new=new, calls_limit=calls_limit(),
+                            )
                         failed = deepcopy(state)
-                        failed.pop("program", None)
-                        failed.pop("program_sha256", None)
+                        if correction is None:
+                            failed.pop("program", None)
+                            failed.pop("program_sha256", None)
+                        else:
+                            correction["program"] = deepcopy(candidate)
+                            failed["program"] = deepcopy(candidate)
+                            failed["program_sha256"] = hashlib.sha256(canonical_bytes(candidate)).hexdigest()
                         failed.update({
                             "phase": "failure_saved",
-                            "last_failure": incomplete,
-                            "completion_confirmed": False,
-                            "findings": list(seen), "finding_repeated": not new, "told": deepcopy(told),
-                            **({"reply_tokens": incomplete["reply_tokens"]} if "reply_tokens" in incomplete else {}),
+                            "last_failure": correction or {"category": exc.code},
+                            "completion_confirmed": correction is not None,
+                            "findings": list(seen), "finding_repeated": correction is not None and not new,
+                            "told": deepcopy(told),
                             "token_usage": deepcopy(
                                 getattr(context, "prompt_token_usage", {}) or {}
                             ),
@@ -1792,55 +2016,30 @@ def _execute_prepared_relational(
                         if not again:
                             raise
                         continue
-                    candidate = program if isinstance(locals().get("program"), dict) else None
-                    given = correction
-                    correction = _safe_program_correction(exc) if candidate is not None else None
-                    new = again = False
-                    if correction is not None:
-                        new, again = given_finding(correction)
-                        _log_program_returned(context, step, correction, state, given=given, new=new)
-                    failed = deepcopy(state)
-                    if correction is None:
-                        failed.pop("program", None)
-                        failed.pop("program_sha256", None)
-                    else:
-                        correction["program"] = deepcopy(candidate)
-                        failed["program"] = deepcopy(candidate)
-                        failed["program_sha256"] = hashlib.sha256(canonical_bytes(candidate)).hexdigest()
-                    failed.update({
-                        "phase": "failure_saved",
-                        "last_failure": correction or {"category": exc.code},
-                        "completion_confirmed": correction is not None,
-                        "findings": list(seen), "finding_repeated": correction is not None and not new,
-                        "told": deepcopy(told),
-                        "token_usage": deepcopy(
-                            getattr(context, "prompt_token_usage", {}) or {}
-                        ),
-                    })
-                    state = store.save_lowering_state(
-                        step["step_id"], failed,
-                        binding=checkpoint_binding, input_fingerprint=fingerprint,
-                    )
-                    if not again:
-                        raise
-                    continue
             state = store.save_lowering_state(
                 step["step_id"], {**state, "phase": "evaluating"},
                 binding=checkpoint_binding, input_fingerprint=fingerprint,
             )
+            refused_steps = []
             try:
                 calculated = calculate_relational_sources(
                     program, datasets, limits=limits, cancel_requested=cancel_requested,
-                    allow_unread=True,
+                    allow_unread=True, findings=refused_steps,
                 )
             except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
                 given = correction
                 correction = _safe_program_correction(exc)
                 new = again = False
                 if correction is not None:
+                    # Every step the data refused in this run of the program, not the first.
+                    also = _pass_findings(refused_steps, correction, told=told)
+                    if also:
+                        correction["also"] = also
                     new, again = given_finding(correction)
                     correction["program"] = deepcopy(program)
-                    _log_program_returned(context, step, correction, state, given=given, new=new)
+                    _log_program_returned(
+                        context, step, correction, state, given=given, new=new, calls_limit=calls_limit(),
+                    )
                 failed = deepcopy(state)
                 if correction is None:
                     failed.pop("program", None)
@@ -1861,6 +2060,49 @@ def _execute_prepared_relational(
                 )
                 if not again:
                     raise
+                continue
+            # The program ran. Its author reads what it produced before the result is kept
+            # (from 0.261.513): a program can pass every check and still not answer the
+            # question, and nothing after this step can tell. Each different result is read
+            # once; a result the author has read, or one there is no call left to read, stands.
+            review = {
+                "category": RESULT_REVIEW, "check": "result_profile", "step_index": 0,
+                "origin": "review", "review": _result_profile(calculated),
+            }
+            review_identity = _finding_identity(review)
+            if review_identity not in seen and state["calls_used"] < calls_limit():
+                exchange.calls = state["calls_used"]
+                exchange.ceiling = calls_limit()
+                exchange.finding(
+                    review, identity=review_identity, kind="observation",
+                    code=RESULT_REVIEW, rule="result_profile",
+                )
+                correction = {**review, "program": deepcopy(program)}
+                state = store.save_lowering_state(
+                    step["step_id"], {
+                        **state, "phase": "failure_saved", "last_failure": deepcopy(correction),
+                        "completion_confirmed": True, "findings": list(seen),
+                        "finding_repeated": False, "told": deepcopy(told),
+                        "token_usage": deepcopy(getattr(context, "prompt_token_usage", {}) or {}),
+                    }, binding=checkpoint_binding, input_fingerprint=fingerprint,
+                )
+                log_event(
+                    "[ORCHESTRATION_NATIVE] Calculation result given to its author to review.",
+                    extra={
+                        **workflow_log_context(
+                            run_id=getattr(context, "run_id", None),
+                            conversation_id=getattr(context, "conversation_id", None),
+                            step_id=step["step_id"],
+                        ),
+                        "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
+                        "calls_limit": calls_limit(), "record_count": len(calculated["records"]),
+                        "output_field_count": len(review["review"]["output_fields"]),
+                        "output_field_without_a_value_count": sum(
+                            1 for field in review["review"]["output_fields"]
+                            if field["records_without_a_value"] == len(calculated["records"]) > 0
+                        ),
+                    },
+                )
                 continue
             break
     service.access.authorize_input_sources(snapshots, require_snapshot=True)

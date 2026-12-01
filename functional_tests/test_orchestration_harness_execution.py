@@ -1,7 +1,7 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 0.261.500
+Version: 0.261.513
 Implemented in: 0.261.127
 Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
 Delivery summary states rows only for files of records, and a readable size, in: 0.261.481
@@ -657,6 +657,73 @@ def test_a_call_may_be_given_a_larger_output_budget_within_the_models_limit(harn
         assert configured.output_tokens == configured.larger_output_tokens(3000) == 3000
         configured("Return complete content.", stage="compose", metadata={"output_tokens": 9000})
         assert [call.kwargs["max_tokens"] for call in create.call_args_list] == [3000]
+    finally:
+        execution.close()
+
+
+def test_a_reply_cut_at_its_budget_is_asked_for_again_with_a_larger_one(harness, monkeypatch):
+    """0.261.513: a cut reply is the server's finding, corrected where the model is called.
+
+    Every caller gets this: the composer, document comparison and the answer correction had
+    no such rule and ended on the first cut reply. When the budget cannot grow, the cut reply
+    reaches the caller as before.
+    """
+    harness.create(replies=["unused"])
+    execution = harness.prepare()
+
+    def reply(reason):
+        return SimpleNamespace(
+            usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1, total_tokens=2),
+            choices=[SimpleNamespace(finish_reason=reason, message=SimpleNamespace(content="ok", refusal=None))],
+        )
+
+    execution_module = importlib.import_module("functions_orchestration_execution")
+    limit = {"value": 16000}
+    monkeypatch.setattr(
+        execution_module, "resolve_model_token_budget",
+        lambda *args, **kwargs: SimpleNamespace(output_limit=limit["value"]),
+    )
+    logged = []
+    monkeypatch.setattr(
+        execution_module, "log_event", lambda message, extra=None, **_kwargs: logged.append((message, extra)),
+    )
+    try:
+        monkeypatch.setattr(execution.answer_model, "response_length", None)
+        create = Mock(side_effect=[reply("length"), reply("length"), reply("stop")])
+        monkeypatch.setattr(execution.answer_model, "create_completion", create)
+        usage = {}
+        invoke = build_harness_invoke_prompt(
+            execution.answer_model, token_usage=usage, revalidate=execution._revalidate_context,
+        )
+        assert invoke("Return complete content.", stage="compose") == "ok"
+        assert [call.kwargs["max_tokens"] for call in create.call_args_list] == [4000, 8000, 16000]
+        # Every request is counted, the cut ones included.
+        assert usage["total_tokens"] == 6
+        grown = [extra for message, extra in logged if "asked for again with a larger one" in message]
+        assert [(item["reply_budget"], item["next_reply_budget"]) for item in grown] == [(4000, 8000), (8000, 16000)]
+
+        # At the model's limit nothing grows: the caller is given the cut reply, once.
+        limit["value"] = 4000
+        create = Mock(side_effect=[reply("length")] * 3)
+        monkeypatch.setattr(execution.answer_model, "create_completion", create)
+        fixed = build_harness_invoke_prompt(
+            execution.answer_model, token_usage={}, revalidate=execution._revalidate_context,
+        )
+        with pytest.raises(HarnessExecutionError) as cut:
+            fixed("Return complete content.", stage="compose")
+        assert cut.value.validation_rule == "incomplete_completion" and create.call_count == 1
+
+        # A refused reply says which kind it was.
+        refused = reply("content_filter")
+        refused.choices[0].content_filter_results = {"violence": {"filtered": True}, "hate": {"filtered": False}}
+        monkeypatch.setattr(execution.answer_model, "create_completion", Mock(return_value=refused))
+        with pytest.raises(HarnessExecutionError) as refusal:
+            fixed("Return complete content.", stage="compose")
+        assert refusal.value.validation_rule == "reply_refused"
+        (record,) = [extra for message, extra in logged if "refused a reply" in message]
+        assert (record["refusal_kind"], record["filtered_categories"], record["stage"]) == (
+            "content_filter", "violence", "compose",
+        )
     finally:
         execution.close()
 
