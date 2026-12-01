@@ -2,10 +2,11 @@
 #!/usr/bin/env python3
 """
 Functional test for workflow save parity across the workflow draft service refactor.
-Version: 0.261.343
+Version: 0.261.515
 Implemented in: 0.261.202
 Chat delivery contract loaded by the harness in: 0.261.234
 New workflow configuration defaults baseline updated in: 0.261.343
+Model scope baseline updated in: 0.261.515
 
 This test pins ``save_personal_workflow`` and ``save_group_workflow`` results and
 their dependency calls across the write-free build and persist boundaries.
@@ -13,6 +14,9 @@ their dependency calls across the write-free build and persist boundaries.
 The golden file ``fixtures/workflow_save_parity_golden.json`` began at the unrefactored
 Phase 1 head (c5a375f06). Version 0.261.343 deliberately refreshes ordinary new-workflow
 results defaults, their authored fingerprints and the classic unsupported-definition guard.
+Version 0.261.515 recaptures it for e7c179a0f, which records each saved workflow's and model
+runner's ``model_scope_type`` and ``model_scope_id``; the definition and Microsoft 365 revision
+digests cover those fields, so they changed with them. Nothing else in any step changed.
 Existing legacy records are separately covered by ``test_workflow_configuration.py``.
 Each scenario replays real personal and group modules over doubled I/O and records:
 

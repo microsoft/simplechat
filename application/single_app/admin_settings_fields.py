@@ -9578,6 +9578,19 @@ SUPPRESSED_CAPABILITY_KEYS = {
         "SIMPLECHAT_DISABLE_TABULAR_PARITY_DURABLE_PREFLIGHT environment variable is the "
         "only way to turn it off."
     ),
+    # Backend contract telemetry (TABULAR_GENERATION_BACKEND_SETTING_KEYS). Neither had a
+    # home in the V2 admin UI until 0.261.513 added the Orchestration Harness Telemetry
+    # section, whose name drew both into it by guess; that section's switches are unrelated.
+    "enable_analysis_deliverable_contract_telemetry": (
+        "Backend setting. Records deliverable-contract shadow telemetry only while "
+        "analysis_deliverable_contract_mode is an observation mode, which no admin "
+        "screen sets, so a switch alone would change nothing."
+    ),
+    "enable_tabular_parity_contract_telemetry": (
+        "Backend setting. Records tabular parity-contract shadow telemetry only while "
+        "tabular_parity_contract_mode is an observation mode, which no admin screen "
+        "sets, so a switch alone would change nothing."
+    ),
     # Forced on by normalize_document_access_index_required_settings on every
     # settings read and write. The fallback scan filed all four under DAI Metrics,
     # where a switch appeared to save and then quietly reverted.

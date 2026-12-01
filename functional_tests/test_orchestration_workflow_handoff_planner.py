@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_planner.py
 """
 Functional test for the chat orchestration workflow hand-off planner guidance.
-Version: 0.261.500
+Version: 0.261.515
 Implemented in: 0.261.250
 
 This test ensures that the planner offers ``workflow_handoff`` only when every hand-off gate
@@ -53,9 +53,11 @@ from test_support.versioning import assert_app_version_at_least
 MINIMUM_VERSION = "0.261.250"
 HANDOFF_CAPABILITY = "workflow_handoff"
 DOCUMENTS = ["document-record-1"]
-PLAN_LIMITS_HEADER = (
-    "Plan limits. One chat plan must fit all of these; a request that needs more is what a "
-    "workflow_handoff step is for."
+PLAN_LIMITS_HEADER = "Plan limits. One chat plan must fit all of these."
+# Since 0.261.445 every request carries the Plan limits section; one without hand-off is told to
+# report the limit instead.
+NO_HANDOFF_LIMIT_LINE = (
+    "- If the requested work cannot fit these limits, report the precise limit instead of adding steps."
 )
 STEER = (
     " This plan hands work off: remove the answer deliverable, and do not answer the handed-off "
@@ -270,7 +272,11 @@ def test_an_offered_hand_off_adds_instructions_limits_and_its_own_catalog(plan_w
         _require(handle in json.dumps(handoff["catalog"]), "The hand-off catalog must name each scope handle.")
     _require(user_text.count("scope-") == len(handles["scopes"]), "A scope handle appeared outside the hand-off catalog.")
     capability_ids = [entry.get("id") for entry in user.get("capabilities") or ()]
-    _same(capability_ids[-1], HANDOFF_CAPABILITY, "the last offered capability")
+    # The conversation capabilities (#1835) are registered after workflow_handoff, so they may follow it.
+    _same(
+        [value for value in capability_ids if value not in registry.CONVERSATION_CAPABILITIES][-1],
+        HANDOFF_CAPABILITY, "the last offered capability before the conversation capabilities",
+    )
     deliverables = user["capability_availability"]["deliverables"]
     _require(
         any(fact.startswith("workflow_handoff hands work that is too big for one chat plan") for fact in deliverables["facts"]),
@@ -292,7 +298,14 @@ def test_a_request_that_cannot_hand_off_sees_no_hand_off_guidance(plan_with, key
     user = json.loads(user_text)
 
     _require(planner.WORKFLOW_HANDOFF_INSTRUCTIONS not in system, "Hand-off instructions reached a request without it.")
-    _require("Plan limits." not in system, "The Plan limits section reached a request without hand-off.")
+    limits_at = system.find("\n\n" + PLAN_LIMITS_HEADER)
+    _require(limits_at >= 0, "Every request must carry the Plan limits section.")
+    section = system[limits_at + 2:].splitlines()
+    _require(NO_HANDOFF_LIMIT_LINE in section, f"A request without hand-off must be told to report the limit: {section!r}")
+    _require(
+        not any("workflow_handoff" in line or "Hand-off" in line for line in section),
+        f"Hand-off bounds reached a request without hand-off: {section!r}",
+    )
     _require(HANDOFF_CAPABILITY not in system, "The system prompt named workflow_handoff.")
     _require(HANDOFF_CAPABILITY not in user_text, "The request named workflow_handoff.")
     _require("scope-" not in user_text, "A scope handle reached a request without hand-off.")
@@ -382,8 +395,8 @@ def test_the_step_budget_is_clamped_like_the_validator(monkeypatch, modules, val
     (90, "- At most 90 seconds for the whole plan to run."),
     (1, "- At most 1 second for the whole plan to run."),
     (7200, "- At most 120 minutes for the whole plan to run."),
-    (0, "- At most 10 minutes for the whole plan to run."),
-    ("slow", "- At most 10 minutes for the whole plan to run."),
+    (0, "- At most 15 minutes for the whole plan to run."),
+    ("slow", "- At most 15 minutes for the whole plan to run."),
 ])
 def test_the_run_time_comes_from_the_execution_timeout(monkeypatch, modules, value, expected):
     timing = importlib.import_module("functions_orchestration_timing")
@@ -445,9 +458,9 @@ def test_the_plan_limits_section_never_raises(monkeypatch, modules, settings, ha
     _same(text.splitlines(), [
         PLAN_LIMITS_HEADER,
         "- At most 8 steps in one plan.",
-        "- At most 10 minutes for the whole plan to run.",
+        "- At most 15 minutes for the whole plan to run.",
+        NO_HANDOFF_LIMIT_LINE,
         "- At most 3 documents in one document_analyze step.",
-        '- No catalog agent can run hand-off tasks, so leave out "runner".',
     ], "the Plan limits section without settings")
 
 
@@ -513,10 +526,17 @@ def test_a_budget_overflow_without_hand_off_fails_as_before(plan_with, key_state
     documents = plan_with(settings, context, [DOCUMENT_OVERFLOW_PLAN, PLAIN_PLAN], OVERFLOW_DOCUMENTS)
     expected = {"planner_error": {"reason": "invalid_plan_or_missing_requirement", "message": GENERIC_FAILURE}}
 
+    # Since 0.261.445 an over-budget draft gets one correction, which names no hand-off.
+    step_repair = _repair(steps)
     _same(_codes(steps), [("result_step_limit", None)], "the step overflow errors")
-    _same(len(steps["calls"]), 1, "the planner calls for a step overflow")
-    _same(steps["outcome"], expected, "the step overflow outcome")
-    _same(_codes(documents), [("plan_invalid", None)], "the document overflow errors")
+    _same(len(steps["calls"]), 2, "the planner calls for a step overflow")
+    _require(
+        "exceeds the step budget" in step_repair and "Hand-off is not available for this request." in step_repair,
+        f"The step repair must not offer hand-off: {step_repair!r}",
+    )
+    _require(HANDOFF_CAPABILITY not in step_repair, f"The step repair named workflow_handoff: {step_repair!r}")
+    _same(_step_capabilities(_document(steps)), ["compose"], "the repaired plan")
+    _same(_codes(documents), [("source_binding_invalid", "document_limit_exceeded")], "the document overflow errors")
     _same(len(documents["calls"]), 1, "the planner calls for a document overflow")
     _same(documents["outcome"], expected, "the document overflow outcome")
 
