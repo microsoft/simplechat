@@ -1,7 +1,7 @@
 # test_analyze_backend_saved_integration.py
 """
 Behavioral integration tests for Analyze presentation and saved-data chat reuse.
-Version: 0.261.304
+Version: 0.261.512
 Implemented in: 0.261.109
 Container-only saved-result access covered in: 0.261.232
 Message family constants added to the chat harness in: 0.261.234
@@ -592,6 +592,12 @@ def chat(saved_chat, monkeypatch):
         "persist_chat_reply": lambda container, message: container.upsert_item(message),
         "reply_is_retracted": lambda message: False,
         "record_chat_content_incident": lambda *args, **kwargs: None,
+        # Conversation handoffs are not part of this fixture, so no destination lease is taken.
+        "_acquire_chat_destination_lease": lambda *args, **kwargs: None,
+        "ConversationHandoffError": __import__("functions_conversation_handoffs").ConversationHandoffError,
+        "ConversationReferenceError": __import__("functions_conversation_references").ConversationReferenceError,
+        # These requests name no other conversations, which the real resolver answers with None.
+        "_resolve_chat_conversation_references": lambda *args, **kwargs: None,
     })
     names = {
         "SavedAnalysisFollowupUnsupported", "_invoke_saved_analysis_chat_reply",
@@ -606,6 +612,8 @@ def chat(saved_chat, monkeypatch):
         "_persist_screened_assistant",
         "_attach_m365_citations", "_merge_m365_conversation_items",
         "_refresh_workspace_linked_history_message",
+        "_apply_admin_new_conversation_model_defaults", "_has_chat_agent_selection",
+        "_normalize_default_reasoning_effort",
     }
     load_functions("route_backend_chats.py", names, namespace)
 

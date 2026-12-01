@@ -1,7 +1,7 @@
 # test_content_screening_read_boundaries.py
 """
 Behavioral tests for search, native caches, and resumed source consumption.
-Version: 0.261.499
+Version: 0.261.512
 Implemented in: 0.261.106
 Upload-only export checks covered in: 0.261.232
 
@@ -20,12 +20,13 @@ import json
 import logging
 import os
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 import unittest
 
 from flask import jsonify, request
-from test_content_screening_access import APP_ROOT, FakeContainer, ScreeningAccessFixture
+from test_content_screening_access import APP_ROOT, FakeContainer, ScreeningAccessFixture, fake_module
 from content_screening import access
 from document_metadata_identity import document_cache_identity
 from content_screening.contracts import DocumentHeldError, ScreeningConflictError, ScreeningError, document_is_available, hash_payload
@@ -66,6 +67,15 @@ class SearchBoundaryTests(ScreeningAccessFixture):
             if self.on_cache_write:
                 self.on_cache_write()
 
+        # hybrid_search binds the document access index when it runs; the fixture's
+        # module patch removes this double when the test ends.
+        sys.modules["functions_document_access_index"] = fake_module(
+            "functions_document_access_index",
+            query_document_access_index_fingerprint=lambda *_args, **_kwargs: {"success": False},
+            get_document_access_normalization_context=lambda *_args, **_kwargs: None,
+            document_access_normalization_is_cached=lambda _context: False,
+            remember_document_access_normalization=lambda _context: True,
+        )
         namespace = {
             "hashlib": hashlib, "List": List, "Dict": Dict, "Any": Any,
             "assert_document_available": access.assert_document_available,
@@ -81,6 +91,7 @@ class SearchBoundaryTests(ScreeningAccessFixture):
             "debug_print": lambda *_args, **_kwargs: None,
             "logger": SimpleNamespace(info=lambda *_args, **_kwargs: None),
             "generate_search_cache_key": lambda **_kwargs: "test-key",
+            "get_cache_settings": lambda: (True, 300),
             "get_cached_search_results": lambda *_args, **_kwargs: self.cached_results,
             "cache_search_results": cache,
             "generate_embedding": lambda _query, **_kwargs: [0.1],

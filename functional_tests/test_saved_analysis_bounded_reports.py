@@ -1,7 +1,7 @@
 # test_saved_analysis_bounded_reports.py
 """
 Behavioral saved-result paging, support and partial-result regressions.
-Version: 0.261.109
+Version: 0.261.512
 Implemented in: 0.261.109
 
 The real narrative producer and serialized result sections survive a fresh
@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from test_analyze_backend_saved_integration import budget, saved
+from test_analyze_backend_saved_integration import budget, model_budget, saved
 from test_analysis_answer_and_export_data import docx_markdown_renderer
 from test_saved_analysis_service import ChatSections
 from test_support.document_analysis import (
@@ -71,8 +71,15 @@ def produce_saved(*, count=6, width=125000, partial=False):
         "id": "assistant-1", "conversation_id": "conversation-1", "role": "assistant",
         "metadata": {"saved_analysis": descriptor},
     }
+
+    def load_message(*args):
+        # Saved results take their conversation's access (#1621), so revocation is of the conversation.
+        if not state["allowed"]:
+            raise PermissionError("The conversation is no longer available to this user.")
+        return deepcopy(message)
+
     options = {
-        "message_loader": lambda *args: deepcopy(message),
+        "message_loader": load_message,
         "chat_loader": ChatSections(deepcopy(store.contents)).load, "source_resolver": resolve,
     }
     context = saved.saved_analysis_context(descriptor)
@@ -84,10 +91,10 @@ def produce_saved(*, count=6, width=125000, partial=False):
 
 
 def configure_model(monkeypatch, context=300000, output=2048):
-    monkeypatch.setattr(budget, "resolve_model_token_limits", lambda model, **kwargs: {
+    monkeypatch.setattr(budget, "resolve_model_token_budget", lambda model, *args, **kwargs: model_budget({
         "context_window_tokens": context, "max_input_tokens": context, "max_output_tokens": output,
         "tokenizer": None, "source": "configured", "model_id": model["id"], "status": "known",
-    })
+    }))
     return {"id": "user-selected-custom-model", "responseLength": output}
 
 
