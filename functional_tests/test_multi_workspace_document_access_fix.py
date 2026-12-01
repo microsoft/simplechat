@@ -2,7 +2,7 @@
 # test_multi_workspace_document_access_fix.py
 """
 Functional test for multi-workspace document access fix.
-Version: 0.229.013
+Version: 0.261.518
 Implemented in: 0.229.013
 
 This test ensures that PDF viewing and enhanced citations work correctly across
@@ -24,6 +24,8 @@ import os
 from test_support.versioning import app_version_is_at_least  # noqa: E402
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 def test_multi_workspace_document_routes():
     """Test that document viewing routes support multi-workspace access."""
     print("🔍 Testing Multi-Workspace Document Access Routes...")
@@ -32,7 +34,7 @@ def test_multi_workspace_document_routes():
         # Test view_pdf route in route_frontend_chats.py
         print("  📄 Checking view_pdf route implementation...")
         
-        with open('../application/single_app/route_frontend_chats.py', 'r', encoding='utf-8') as f:
+        with open(os.path.join(REPO_ROOT, "application/single_app/route_frontend_chats.py"), 'r', encoding='utf-8') as f:
             content = f.read()
             
         # Find the view_pdf function
@@ -104,7 +106,7 @@ def test_enhanced_citations_multi_workspace():
         # Test enhanced citations route implementation
         print("  📊 Checking enhanced citations route implementation...")
         
-        with open('../application/single_app/route_enhanced_citations.py', 'r', encoding='utf-8') as f:
+        with open(os.path.join(REPO_ROOT, "application/single_app/route_enhanced_citations.py"), 'r', encoding='utf-8') as f:
             content = f.read()
             
         # Check for the enhanced get_document function
@@ -159,7 +161,7 @@ def test_workspace_container_determination():
         # Check route_frontend_chats.py for inline workspace container logic
         print("  🗂️ Checking inline workspace container determination logic...")
         
-        with open('../application/single_app/route_frontend_chats.py', 'r', encoding='utf-8') as f:
+        with open(os.path.join(REPO_ROOT, "application/single_app/route_frontend_chats.py"), 'r', encoding='utf-8') as f:
             content = f.read()
             
         # Check for workspace enablement validation patterns
@@ -190,7 +192,7 @@ def test_workspace_container_determination():
         # Check route_enhanced_citations.py for the same logic
         print("  📊 Checking enhanced citations workspace determination...")
         
-        with open('../application/single_app/route_enhanced_citations.py', 'r', encoding='utf-8') as f:
+        with open(os.path.join(REPO_ROOT, "application/single_app/route_enhanced_citations.py"), 'r', encoding='utf-8') as f:
             citations_content = f.read()
             
         if 'def determine_workspace_type_and_container' in citations_content:
@@ -216,7 +218,7 @@ def test_blob_naming_patterns():
         # Test enhanced citations blob naming
         print("  📊 Checking enhanced citations blob naming...")
         
-        with open('../application/single_app/route_enhanced_citations.py', 'r', encoding='utf-8') as f:
+        with open(os.path.join(REPO_ROOT, "application/single_app/route_enhanced_citations.py"), 'r', encoding='utf-8') as f:
             content = f.read()
             
         # Check for get_blob_name function
@@ -241,7 +243,7 @@ def test_blob_naming_patterns():
         # Test frontend routes blob naming
         print("  📄 Checking frontend routes blob naming...")
         
-        with open('../application/single_app/route_frontend_chats.py', 'r', encoding='utf-8') as f:
+        with open(os.path.join(REPO_ROOT, "application/single_app/route_frontend_chats.py"), 'r', encoding='utf-8') as f:
             frontend_content = f.read()
             
         # Check view_pdf route
@@ -306,7 +308,7 @@ def test_version_consistency():
     try:
         print("  📋 Checking config.py version...")
         
-        with open('../application/single_app/config.py', 'r', encoding='utf-8') as f:
+        with open(os.path.join(REPO_ROOT, "application/single_app/config.py"), 'r', encoding='utf-8') as f:
             content = f.read()
             
         if app_version_is_at_least("0.229.013"):
@@ -329,7 +331,7 @@ def test_version_consistency():
     try:
         print("  📋 Checking config.py version...")
         
-        with open('../application/single_app/config.py', 'r', encoding='utf-8') as f:
+        with open(os.path.join(REPO_ROOT, "application/single_app/config.py"), 'r', encoding='utf-8') as f:
             content = f.read()
             
         if app_version_is_at_least("0.229.013"):

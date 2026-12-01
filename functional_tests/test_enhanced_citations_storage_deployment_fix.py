@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for enhanced citations storage deployment fix.
-Version: 0.240.003
+Version: 0.261.518
 Implemented in: 0.240.003
 
 This test ensures the azd post-provision configuration persists the storage
@@ -15,7 +15,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 POSTCONFIG_PATH = REPO_ROOT / "deployers" / "bicep" / "postconfig.py"
-CONFIG_PATH = REPO_ROOT / "application" / "single_app" / "config.py"
+sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
+
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 def read_text(path):
@@ -49,11 +51,8 @@ def test_version_updated():
     """Verify the config version matches this enhanced citations deployment fix."""
     print("🔍 Testing config version update...")
 
-    content = read_text(CONFIG_PATH)
-    expected_version = 'VERSION = "0.240.003"'
-
-    if expected_version not in content:
-        print(f"❌ Expected version not found in config.py: {expected_version}")
+    if not app_version_is_at_least("0.240.003"):
+        print("❌ config.py VERSION is older than 0.240.003")
         return False
 
     print("✅ Config version updated for enhanced citations deployment fix")

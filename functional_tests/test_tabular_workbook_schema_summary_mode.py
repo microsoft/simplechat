@@ -2,7 +2,7 @@
 # test_tabular_workbook_schema_summary_mode.py
 """
 Functional test for workbook schema-summary routing fix.
-Version: 0.239.119
+Version: 0.261.518
 Implemented in: 0.239.115
 
 This test ensures workbook-structure questions use schema-summary routing,
@@ -14,6 +14,8 @@ import ast
 import os
 import sys
 from types import SimpleNamespace
+
+from test_support.module_imports import load_module_imports  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,6 +29,7 @@ TARGET_FUNCTIONS = {
     'is_tabular_schema_summary_question',
     'is_tabular_entity_lookup_question',
     'get_tabular_execution_mode',
+    'question_requests_tabular_exhaustive_results',
     'build_tabular_fallback_system_message',
     'get_tabular_invocation_result_payload',
     'get_tabular_invocation_error_message',
@@ -53,6 +56,8 @@ def load_tabular_route_helpers():
         'json': __import__('json'),
         're': __import__('re'),
     }
+    # Module-level names the copied helpers read (imports and constants).
+    load_module_imports('route_backend_chats.py', selected_nodes, namespace, assignments=True)
     exec(compile(module, ROUTE_FILE, 'exec'), namespace)
     return namespace, route_content
 

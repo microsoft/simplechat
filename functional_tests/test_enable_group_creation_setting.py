@@ -2,7 +2,7 @@
 # test_enable_group_creation_setting.py
 """
 Functional test for enable_group_creation setting implementation.
-Version: 0.230.029
+Version: 0.261.518
 Implemented in: 0.230.029
 
 This test ensures that the enable_group_creation setting works correctly across:
@@ -17,6 +17,7 @@ import sys
 import os
 from test_support.versioning import assert_app_version_at_least
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.templates import compose_if_admin_settings  # noqa: E402
 
 def test_default_settings_include_enable_group_creation():
     """Test that default settings include enable_group_creation."""
@@ -53,7 +54,7 @@ def test_admin_settings_template_includes_toggle():
         # Read the admin settings template
         template_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'templates', 'admin_settings.html')        
         with open(template_path, 'r', encoding='utf-8') as f:
-            template_content = f.read()
+            template_content = compose_if_admin_settings(template_path, f.read())
         
         # Check for enable_group_creation toggle
         assert 'id="enable_group_creation"' in template_content, "enable_group_creation toggle missing from admin settings"
@@ -145,7 +146,7 @@ def test_control_center_integration():
         # Read the control center template
         template_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'templates', 'control_center.html')
         with open(template_path, 'r', encoding='utf-8') as f:
-            template_content = f.read()
+            template_content = compose_if_admin_settings(template_path, f.read())
         
         # Check for disable group creation toggle
         assert 'id="disableGroupCreation"' in template_content, "disableGroupCreation toggle missing"

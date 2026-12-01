@@ -2,7 +2,7 @@
 # test_bing_web_search_removal.py
 """
 Functional test for Bing Web Search removal.
-Version: 0.227.007
+Version: 0.261.518
 Implemented in: 0.227.007
 
 This test ensures that Bing Web Search functionality has been completely removed
@@ -15,6 +15,8 @@ import importlib.util
 
 # Add the parent directory to the system path to import application modules
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.templates import compose_if_admin_settings  # noqa: E402
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 def test_bing_functions_file_removed():
     """Test that functions_bing_search.py file has been removed."""
@@ -173,7 +175,7 @@ def test_template_bing_removal():
         )
         
         with open(admin_settings_path, 'r', encoding='utf-8') as f:
-            admin_content = f.read()
+            admin_content = compose_if_admin_settings(admin_settings_path, f.read())
         
         # Check for Bing-related UI elements
         if 'Bing Web Search' in admin_content:
@@ -229,7 +231,7 @@ def test_version_updated():
             config_content = f.read()
         
         # Check for correct version
-        if "app.config['VERSION'] = \"0.227.007\"" not in config_content:
+        if not app_version_is_at_least("0.227.007"):
             print("❌ Test failed: Version not updated to 0.227.007 in config.py")
             return False
         
