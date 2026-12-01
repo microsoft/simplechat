@@ -1,8 +1,10 @@
-// test_v2_admin_nested_setting_reads.mjs
+// v2_admin_nested_setting_reads.mjs
 //
 // Companion to test_v2_admin_nested_setting_reads.py.
-// Version: 0.261.260
+// Version: 0.261.516
 // Implemented in: 0.261.260
+// Moved to test_support in: 0.261.516 (as functional_tests/test_*.mjs the JavaScript
+// runner ran it as a node test, without the input file the driver passes)
 //
 // Runs the real V2 admin readers against the real field schema for each scenario the
 // Python driver supplies, and prints what they produced as JSON. The driver owns the
@@ -15,16 +17,16 @@
 
 import { readFileSync } from 'node:fs';
 
-import './test_support/tsResolve.mjs';
+import './tsResolve.mjs';
 
 const {
     buildConnectionTestPayload,
     buildFieldIndex,
     isFieldVisible,
     readStoredFieldValue,
-} = await import('../application/v2_ui/src/lib/adminFields.ts');
+} = await import('../../application/v2_ui/src/lib/adminFields.ts');
 
-const { computeSectionStatus } = await import('../application/v2_ui/src/lib/adminSections.ts');
+const { computeSectionStatus } = await import('../../application/v2_ui/src/lib/adminSections.ts');
 
 const input = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const fieldsByKey = buildFieldIndex(input.schema);

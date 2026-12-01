@@ -16,7 +16,6 @@ test_custom_model_connections_ui_logic.js                                       
 test_foundry_workflow_agent_payload.py                                            # whole file: cannot be collected: out of date: ImportError: cannot import name '_mcp_call_tool_result_to_kernel_contents' from 'semantic_kernel.conne
 test_shared_ai_connections_ui_logic.mjs                                           # out of date JavaScript test
 test_v2_action_personal_credentials.mjs                                           # out of date JavaScript test
-test_v2_admin_nested_setting_reads.mjs                                            # out of date JavaScript test
 test_v2_m365_pending_actions_stream.mjs                                           # out of date JavaScript test
 test_v2_model_connections_logic.mjs                                               # out of date JavaScript test
 test_v2_orchestration_phase_groups.mjs                                            # out of date JavaScript test
@@ -74,7 +73,6 @@ test_agent_js_loading_fix.py::test_improved_error_handling                      
 test_agent_js_loading_fix.py::test_js_file_structure                              # script-style check returned False
 test_agent_selection_recovery.py::test_agent_selection_recovery_wiring            # assertion: AssertionError: Expected chat route to normalize dict-based selected_agent settings.
 test_agent_stream_tool_retry_fallback.py::test_agent_stream_retry_wiring          # assertion: AssertionError: Expected to find 'if candidate_retry_plan and not accumulated_content and attempt_number == 0:...
-test_agent_template_gallery_actions_to_load_xss_fix.py::test_fix_documentation_and_version_exist  # assertion: AssertionError: Expected fix documentation at E:\claude\simplechat\publisher-verification-key-config-61e64a\do...
 test_agents_catalog_feature.py::test_agents_catalog_routes_and_navigation         # assertion: AssertionError: Missing expected Agents route registration: register_route_frontend_agents(app)
 test_agents_plugins_blueprint_fix.py::test_agents_plugins_endpoints               # script-style check returned False
 test_ai_connection_embedding_defaults_api.py::EmbeddingEndpointSaveTests::test_classic_preflight_blocks_before_staging_and_flashes_actionable_error  # assertion: AssertionError: Lists differ: ['preflight'] != ['preflight', 'cleanup', 'cleanup']
@@ -119,7 +117,6 @@ test_azure_search_exception_handling_fix.py::test_fallback_error_patterns       
 test_azure_search_exception_handling_fix.py::test_proper_logging                  # script-style check returned False
 test_azure_search_exception_handling_fix.py::test_version_consistency             # script-style check returned False
 test_azurecli_aoai_model_deployments.py::test_azurecli_aoai_model_deployment_support  # assertion: AssertionError: Missing Azure CLI model deployment create command: az cognitiveservices account deployment create
-test_azurecli_upgrade_script.py::test_azurecli_upgrade_script                     # assertion: FileNotFoundError: [Errno 2] No such file or directory: 'E:\\claude\\simplechat\\publisher-verification-key-co...
 test_backend_agents_swagger_integration.py::test_backend_agents_swagger_integration  # script-style check returned False
 test_backend_conversations_swagger_integration.py::test_conversations_auth_security_integration  # script-style check returned False
 test_backend_conversations_swagger_integration.py::test_conversations_swagger_decorators  # script-style check returned False
@@ -166,7 +163,6 @@ test_chat_stream_conversation_reference_scope.py::test_stream_conversation_refer
 test_chat_stream_debug_logging.py::test_chat_stream_debug_logging                 # assertion: AssertionError: Expected to find '[Streaming] Incoming /api/chat/stream request | ' in E:\claude\simplechat\pu...
 test_chat_stream_heartbeat_reattach.py::test_chat_stream_heartbeat_and_reattach   # assertion: AssertionError: Expected to find 'stream_with_context(stream_session.iter_events())' in E:\claude\simplechat\p...
 test_chat_stream_history_context_fix.py::test_streaming_and_non_streaming_paths_share_history_builder  # assertion: assert "msg.get('content', '').startswith('<Summary of previous conversation context>')" in " route_backend_ch...
-test_chat_stream_lifecycle_observability.py::test_chat_stream_lifecycle_observability  # assertion: AssertionError: Expected to find 'def mark_reattached(self):' in E:\claude\simplechat\publisher-verification-k...
 test_chat_stream_new_conversation_reattach.py::test_chat_stream_new_conversation_reattach  # assertion: AssertionError: Expected to find 'finalized_conversation_id = requested_conversation_id or str(uuid.uuid4())' ...
 test_chat_stream_retry_context_init_fix.py::test_stream_route_initializes_retry_context_before_use  # assertion: AssertionError: Expected compatibility_mode to reuse initialized is_retry.
 test_chat_streaming_sse_metadata_fix.py::test_agent_stream_uses_real_sse_delimiters  # script-style check returned False
@@ -197,21 +193,13 @@ test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lea
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[True-False]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
 test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[True-True]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
 test_content_understanding_extraction_engine.py::test_settings_and_admin_surface_contract  # assertion: AssertionError: Missing key registered as a redacted admin secret: "azure_content_understanding_key",
-test_control_center_auto_refresh_schedule.py::test_default_schedule               # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
-test_control_center_auto_refresh_schedule.py::test_dst_aware_utc_next_runs        # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
-test_control_center_auto_refresh_schedule.py::test_dst_transition_days            # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
-test_control_center_auto_refresh_schedule.py::test_enabled_and_due_checks         # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
 test_control_center_document_metrics_endpoint.py::test_control_center_document_metrics  # script-style check returned False
 test_control_center_functionality.py::test_comprehensive_control_center_functionality  # script-style check returned False
 test_control_center_functionality.py::test_control_center_api_endpoints           # script-style check returned False
 test_control_center_functionality.py::test_control_center_javascript_exists       # script-style check returned False
 test_control_center_functionality.py::test_control_center_route_registration      # script-style check returned False
 test_control_center_functionality.py::test_sidebar_navigation_integration         # script-style check returned False
-test_control_center_management_pagination.py::test_backend_pagination_parser      # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
-test_control_center_management_pagination.py::test_client_pagination_state        # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
-test_control_center_management_pagination.py::test_management_search_fields_include_ids  # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
-test_control_center_management_pagination.py::test_public_workspace_management_table_alignment  # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
-test_control_center_management_pagination.py::test_template_page_size_controls    # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
+test_control_center_management_pagination.py::test_management_search_fields_include_ids  # product: #923 (0.250.001) dropped the ID clauses from the Control Center user, group and public workspace management searches; the search boxes still say 'or ID'
 test_control_center_metrics_caching.py::test_metrics_caching_functionality        # script-style check returned False
 test_conversation_chart_and_tabular_reuse.py::test_proactive_chart_guidance_for_analytical_outputs  # assertion: AssertionError: [PROACTIVE_ANALYTICAL_CHART_GUIDANCE]
 test_conversation_chart_and_tabular_reuse.py::test_workflow_prompts_apply_proactive_chart_guidance  # assertion: AssertionError: Expected a reusable proactive chart guidance marker.
@@ -233,7 +221,6 @@ test_create_public_workspace_permission_fix.py::test_permission_logic_correctnes
 test_custom_model_endpoint_on_prem.py::test_rejection_messages_are_accurate       # script-style check returned False
 test_custom_model_endpoint_synthetic_streaming.py::test_stream_options_are_kept_where_supported  # script-style check returned False
 test_custom_pages_embed_mode.py::test_real_web_app_embed_route_headers_context_and_navigation  # assertion: AssertionError: ': 'DatabricksPlugin'}
-test_custom_pages_wiring.py::test_custom_pages_developer_guide_single_source      # assertion: FileNotFoundError: [Errno 2] No such file or directory: 'E:\\claude\\simplechat\\publisher-verification-key-co...
 test_data_management_backup_durability.py::test_backup_recovery_and_admin_progress_are_bounded_and_sanitized  # assertion: assert 0 == 1
 test_databricks_action_plugin.py::test_databricks_statement_execution_payload_and_result_shape  # assertion: assert False is True
 test_dependency_upgrade_compatibility.py::test_snowflake_cryptography_pins_are_resolvable  # assertion: packaging.requirements.InvalidRequirement: Expected package name at the start of dependency specifier
@@ -242,7 +229,6 @@ test_deployer_capacity_defaults.py::test_deployer_capacity_defaults             
 test_disable_group_creation_fix.py::test_control_center_toggle_exists             # script-style check returned False
 test_docs_app_surface_coverage.py::test_inventory_is_in_sync                      # script-style check returned False
 test_docs_capability_slides.py::test_feature_stubs_are_complete_and_regeneration_safe  # assertion: AssertionError: assert {'admin-revie...uploads', ...} == {'admin-revie...uploads', ...}
-test_docs_json_gem_security_fix.py::test_docs_json_gem_security_fix               # assertion: AssertionError: Expected to find 'gem "json", ">= 2.19.2"' in E:\claude\simplechat\publisher-verification-key-...
 test_document_action_debug_logging.py::test_document_action_debug_logging_markers  # assertion: AssertionError: Expected to find '[DocumentAnalysis] Starting analysis | ' in E:\claude\simplechat\publisher-v...
 test_document_action_token_usage_aggregation.py::test_version_update              # assertion: AssertionError: config version update: missing 'VERSION = "0.250.115"'
 test_document_actions_and_comparison_feature.py::test_document_actions_and_comparison_wiring  # assertion: AssertionError: Expected the workflow modal to use Source terminology for the comparison anchor version.
@@ -296,10 +282,10 @@ test_generic_workflow_automation.py::test_generic_workflow_runner_retains_direct
 test_generic_workflow_automation.py::test_generic_workflow_ui_defaults_to_no_document_action  # assertion: assert 'const documentActionType = normalizeText(workflowDocumentActionTypeSelect?.value) || DOCUMENT_ACTION_N...
 test_global_action_user_audit_fallback.py::test_save_global_action_uses_current_user_when_missing  # out of date: ImportError: cannot import name 'cosmos_global_workspace_identities_container' from 'config' (unknown
 test_governance_route_and_wiring_coverage.py::test_workspace_jinja_governance_gating_hooks  # assertion: AssertionError: Missing personal workspace governance route marker: workspace_governance = {
-test_gpt6_astra_catalog_record.py::TestGpt6AstraCatalogRecord::test_catalog_validates_with_the_new_record  # assertion: ValueError: Source is newer than catalog: azure-spec-gpt-6-1
-test_gpt6_astra_catalog_record.py::TestGpt6AstraCatalogRecord::test_siblings_inherit_nothing_and_suffixed_names_get_no_token_limits  # assertion: AssertionError: 'supported' != 'unknown'
-test_gpt6_sol_catalog_record.py::TestGpt6SolCatalogRecord::test_catalog_validates_with_the_new_record  # assertion: ValueError: Source is newer than catalog: azure-spec-gpt-6-1
-test_gpt6_sol_catalog_record.py::TestGpt6SolCatalogRecord::test_luna_and_the_bare_family_stay_unknown  # assertion: AssertionError: 'supported' != 'unknown'
+test_gpt6_astra_catalog_record.py::TestGpt6AstraCatalogRecord::test_catalog_validates_with_the_new_record  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
+test_gpt6_astra_catalog_record.py::TestGpt6AstraCatalogRecord::test_siblings_inherit_nothing_and_suffixed_names_get_no_token_limits  # product: a8c17078a (.438, 0.261.438) gave gpt-6-luna token limits and reasoning support, which this test requires it not to inherit from its siblings; needs the catalog owner's decision
+test_gpt6_sol_catalog_record.py::TestGpt6SolCatalogRecord::test_catalog_validates_with_the_new_record  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
+test_gpt6_sol_catalog_record.py::TestGpt6SolCatalogRecord::test_luna_and_the_bare_family_stay_unknown  # product: a8c17078a (.438, 0.261.438) gave gpt-6-luna token limits and reasoning support, which this test requires it not to inherit from its siblings; needs the catalog owner's decision
 test_group_activity_timeline_button_binding.py::test_element_existence_checks     # script-style check returned False
 test_group_activity_timeline_button_binding.py::test_error_handling_improved      # script-style check returned False
 test_group_agent_runtime_compat.py::test_catalog_serves_the_stored_group_agent_for_chat  # assertion: AssertionError: {"error":"Unable to complete this workspace request. Try again."}
@@ -341,8 +327,6 @@ test_legacy_ppt_ole_extraction.py::test_legacy_ppt_slide_extraction_from_sample 
 test_live_refresh_mechanism.py::test_live_refresh_mechanism                       # script-style check returned False
 test_live_refresh_mechanism.py::test_storage_client_directly                      # script-style check returned False
 test_local_agent_cognitive_services_scope.py::test_local_agent_cognitive_services_scope  # assertion: AssertionError: Per-user agent loading should keep routing personal and group local agents through the shared ...
-test_log_analytics_plugin_user_scope_enforcement.py::test_fix_documentation_and_version_exist  # assertion: AssertionError: Expected fix documentation at E:\claude\simplechat\publisher-verification-key-config-61e64a\do...
-test_log_analytics_plugin_user_scope_enforcement.py::test_user_settings_helpers_deny_cross_user_access_without_bypass  # assertion: AssertionError: assert 'def update_user_settings(user_id, settings_to_update, allow_cross_user=False):' in ' f...
 test_logging_tag_standardization.py::test_logging_tags_are_normalized_and_documented  # assertion: AssertionError: Nonstandard logging tags found: {'CosmosContainers': ['application\\single_app\\config.py:701'...
 test_m365_chat_action_cards.py::test_real_typed_tools_reach_json_live_sse_replay_and_authorized_history  # assertion: AssertionError: IN_FUNCTION_LOGGER] Decorating function for plugin -- {'function_name': 'divide', 'plugin_name...
 test_m365_conversation_lifecycle.py::test_real_conversation_deletion_fork_copy_and_retention_routes  # assertion: AssertionError: IN_FUNCTION_LOGGER] Decorating function for plugin -- {'function_name': 'divide', 'plugin_name...
@@ -362,10 +346,8 @@ test_mixed_source_chat_search_consistency.py::test_mixed_format_orders_and_calcu
 test_mixed_source_chat_search_consistency.py::test_narrative_only_prompt_skips_rows_and_explicit_failure_is_partial  # assertion: AssertionError: assert [] == ['working.csv', 'broken.csv']
 test_mixed_source_chat_search_consistency.py::test_workflow_search_narrative_failure_keeps_available_table_evidence  # assertion: LookupError: Document not found or access denied.
 test_mixed_source_chat_search_consistency.py::test_workflow_search_uses_mixed_evidence_for_model_and_agent_with_flag_rollback  # assertion: LookupError: Document not found or access denied.
-test_mixed_source_deferred_composition_phase5.py::test_pending_tabular_evidence_blocks_mixed_analyze_reduction  # assertion: RuntimeError: Working outside of request context.
 test_mixed_source_hardening.py::test_analyze_all_action_is_analyze_only_and_manifest_is_fresh  # out of date: NameError: name 'DOCUMENT_ACTION_TYPE_CHOOSE' is not defined
 test_mixed_source_hardening.py::test_foundry_context_opt_out_filters_mixed_evidence_for_all_runtime_shapes  # assertion: AssertionError: assert 'Safe task.' in 'Current user question'
-test_mixed_source_hardening.py::test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis  # assertion: RuntimeError: Working outside of request context.
 test_mixed_source_hardening.py::test_manifest_and_tabular_cancellation_stop_work_without_failure_downgrade  # assertion: AssertionError: Tabular cancellation must abort without a failed envelope
 test_mixed_source_hardening.py::test_mixed_analyze_forwards_observed_native_token_usage  # out of date: NameError: name 'resolve_analysis_source_manifest' is not defined
 test_mixed_source_hardening.py::test_narrative_comparison_and_reduction_cancellation_stop_later_work  # out of date: ImportError: cannot import name 'workflow_log_context' from 'functions_appinsights' (unknown location)
@@ -374,17 +356,14 @@ test_mixed_source_manifest_contracts.py::test_duplicates_and_cross_scope_filenam
 test_mixed_source_manifest_contracts.py::test_manifest_diagnostics_are_aggregate_only  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
 test_mixed_source_manifest_contracts.py::test_mixed_classification_order_and_partition  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
 test_mixed_source_manifest_contracts.py::test_personal_group_public_and_chat_authorization  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
-test_mixed_source_manifest_contracts.py::test_phase_2_evidence_execution_and_partial_coverage  # assertion: RuntimeError: Working outside of request context.
 test_mixed_source_manifest_contracts.py::test_restrictive_manifest_scope_fails_closed_and_preserves_storage_locator  # assertion: LookupError: Document not found or access denied.
 test_mixed_source_manifest_contracts.py::test_unresolved_and_unsupported_do_not_erase_valid_sources  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
-test_mixed_source_manifest_contracts.py::test_xsd_summary_evidence_preserves_schema_source_kind  # assertion: RuntimeError: Working outside of request context.
-test_model_catalog_rebase_integration.py::TestModelCatalogRebaseIntegration::test_original_audit_and_v2_inventories_coexist  # assertion: ValueError: Source is newer than catalog: azure-spec-gpt-6-1
-test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_integrity_rejects_duplicate_ids_and_non_primary_sources  # assertion: AssertionError: "Duplicate" does not match "Source is newer than catalog: azure-spec-gpt-6-1"
-test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_integrity_rejects_missing_sources_and_ambiguous_profiles  # assertion: AssertionError: "Equally specific profiles overlap" does not match "Source is newer than catalog: azure-spec-g...
-test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_profile_overlap_checks_protocol_and_version_dimensions  # assertion: AssertionError: "Equally specific profiles overlap" does not match "Source is newer than catalog: azure-spec-g...
-test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_profile_values_reject_invalid_types_and_accept_explicit_unknown  # assertion: ValueError: Source is newer than catalog: azure-spec-gpt-6-1
-test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_schema_and_cross_record_integrity  # assertion: ValueError: Source is newer than catalog: azure-spec-gpt-6-1
-test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_schema_validates_optional_tool_effort_constraints  # assertion: ValueError: Source is newer than catalog: azure-spec-gpt-6-1
+test_model_catalog_rebase_integration.py::TestModelCatalogRebaseIntegration::test_original_audit_and_v2_inventories_coexist  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
+test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_integrity_rejects_duplicate_ids_and_non_primary_sources  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
+test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_profile_overlap_checks_protocol_and_version_dimensions  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
+test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_profile_values_reject_invalid_types_and_accept_explicit_unknown  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
+test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_schema_and_cross_record_integrity  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
+test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_schema_validates_optional_tool_effort_constraints  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
 test_model_endpoint_app_identity_rule.py::test_the_legacy_group_post_refuses_a_breach  # assertion: AssertionError: assert {'error': 'A ...ion_required'} == {'code': 'ser...r endpoints.'}
 test_model_endpoint_app_identity_rule.py::test_the_legacy_group_post_resaves_an_unchanged_legacy_record  # assertion: AssertionError: {'error': 'A catalog revision is required for a whole-list endpoint save.', 'error_code': 'rev...
 test_model_endpoint_app_identity_rule.py::test_the_personal_saves_refuse_a_breach[POST-/api/user/model-endpoints-body1]  # out of date: KeyError: 'code'
@@ -518,8 +497,6 @@ test_public_workspace_statistics.py::test_status_management                     
 test_public_workspace_statistics.py::test_status_validation                       # script-style check returned False
 test_query_parameter_auto_detection.py::test_safety_logs_endpoint                 # script-style check returned False
 test_real_website_integration.py::test_real_websites                              # assertion: Failed: async def functions are not natively supported.
-test_realistic_schema_refs.py::test_chat                                          # assertion: RuntimeError: Working outside of request context.
-test_realistic_schema_refs.py::test_update_document                               # assertion: failed on setup with "file E:\claude\simplechat\publisher-verification-key-config-61e64a\functional_tests\test...
 test_refresh_mechanism_debug.py::test_enhance_user_with_specific_user             # script-style check returned False
 test_refresh_mechanism_debug.py::test_storage_client_initialization               # script-style check returned False
 test_refresh_mechanism_debug.py::test_update_user_settings                        # script-style check returned False
@@ -527,10 +504,7 @@ test_route_backend_models_safe_logging.py::test_route_backend_models_uses_safe_l
 test_saved_analysis_model_metadata.py::test_endpoint_model_metadata_preserves_custom_limits_without_credentials  # assertion: assert None == 12000
 test_saved_analysis_model_metadata.py::test_legacy_selected_model_uses_the_same_custom_limits  # assertion: assert None == 12000
 test_scope_lock_agent_unlock_fix.py::test_agent_dropdown_honors_explicit_scope_unlock  # assertion: AssertionError: Missing main agent unlock fragments: ["import { getEffectiveScopes, isScopeLocked, setEffectiv...
-test_security_authorization_hardening.py::test_fact_memory_plugin_uses_authorized_request_scope  # assertion: AssertionError: Missing fact-memory authorization snippets: ['[FactMemoryPlugin] Overriding mismatched fact-me...
 test_security_authorization_hardening.py::test_public_workspace_details_route_limits_non_member_payloads  # product: the non-member workspace summary includes the owner's email again (since #912)
-test_security_authorization_hardening.py::test_security_fix_documentation_and_version_bump_exist  # assertion: AssertionError: Expected fix documentation at E:\claude\simplechat\publisher-verification-key-config-61e64a\do...
-test_security_authorization_hardening.py::test_tabular_plugin_binds_request_scopes_before_blob_access  # assertion: AssertionError: Missing tabular authorization snippets: ['return json.dumps({"error": str(exc)})']
 test_security_headers_comprehensive.py::test_security_headers                     # script-style check returned False
 test_session_upload.py::test_authenticated_session_upload                         # script-style check returned False
 test_settings_secrets_exposure_hardening.py::test_admin_secret_redaction_and_preservation  # assertion: AssertionError: Missing redaction sentinel: ADMIN_SETTINGS_SECRET_REDACTED_VALUE = "***REDACTED***"
@@ -559,14 +533,8 @@ test_storage_container_creation_fix.py::test_storage_container_creation         
 test_storage_container_creation_lightweight.py::test_config_file_structure        # script-style check returned False
 test_storage_container_creation_lightweight.py::test_container_creation_workflow  # script-style check returned False
 test_storage_fallback_isolation.py::test_fallback_logic_isolation                 # script-style check returned False
-test_stored_xss_chat_modal_filename_fix.py::test_citation_modal_title_uses_text_content_for_filename  # assertion: AssertionError: Missing citation modal hardening snippets: [' modalTitle.textContent = `Source: ${fileName}, P...
-test_stored_xss_chat_modal_filename_fix.py::test_fix_documentation_and_version_exist  # assertion: AssertionError: Expected fix documentation at E:\claude\simplechat\publisher-verification-key-config-61e64a\do...
-test_stored_xss_chat_scope_and_conversation_details_fix.py::test_conversation_details_modal_escapes_untrusted_metadata_fields  # assertion: AssertionError: Expected safe conversation-details snippet: const safeParticipantName = escapeHtml(participant...
-test_stored_xss_chat_scope_and_conversation_details_fix.py::test_fix_documentation_and_version_are_in_sync  # assertion: AssertionError: Expected fix documentation file at E:\claude\simplechat\publisher-verification-key-config-61e6...
 test_stored_xss_share_activity_and_masking_fix.py::test_chat_toast_uses_text_nodes_for_messages  # assertion: AssertionError: Missing chat toast hardening snippets: ['const toastEl = document.createElement("div");', 'bod...
-test_stored_xss_share_activity_and_masking_fix.py::test_fix_documentation_and_version_are_in_sync  # assertion: AssertionError: Expected fix documentation file at E:\claude\simplechat\publisher-verification-key-config-61e6...
 test_stored_xss_share_activity_and_masking_fix.py::test_masking_renderer_and_backend_identity_are_hardened  # assertion: AssertionError: Missing chat masking renderer hardening snippets: ['const fragment = document.createDocumentFr...
-test_streaming_only_chat_path.py::test_streaming_only_chat_path                   # assertion: AssertionError: Expected to find "fetch('/api/chat/stream'" in E:\claude\simplechat\publisher-verification-key...
 test_streaming_thought_finalization.py::test_plugin_invocation_thoughts_stream_live_during_agent_execution  # assertion: assert False
 test_streaming_thought_finalization.py::test_streaming_parser_buffers_split_sse_events  # assertion: assert False
 test_swagger_caching.py::test_cache_headers                                       # assertion: requests.exceptions.ConnectionError: HTTPSConnectionPool(host='127.0.0.1', port=5000): Max retries exceeded wi...
@@ -594,14 +562,11 @@ test_tabular_generated_output_exports.py::test_generated_tabular_output_diagnost
 test_tabular_generated_output_exports.py::test_generated_tabular_output_download_route  # assertion: AssertionError: Expected the chat artifact download route to reuse the blob download helper with the stored bl...
 test_tabular_inline_chart_handoff.py::test_chart_guidance_rejects_mermaid_as_visual_response  # assertion: assert 'Do not output Mermaid' in ' functions_chart_operations.py\n"""Shared configuration helpers for the bui...
 test_tabular_multi_file_distinct_url_union.py::test_route_uses_multi_file_tabular_wrapper_and_version_bump  # out of date: TypeError:
-test_tabular_phase7_lifecycle_coverage.py::test_canceled_durable_evidence_is_terminal_but_incomplete  # assertion: RuntimeError: Working outside of request context.
 test_tabular_processing_enhanced_citations_dependency.py::test_admin_plugin_settings_remove_independent_toggle  # assertion: AssertionError: Admin plugin POST should tolerate legacy callers
 test_tabular_raw_tool_fallback.py::test_computed_results_system_message_truncates_large_handoffs  # script-style check returned False
 test_tabular_related_document_evidence.py::test_route_wires_related_document_augmentation_into_all_tabular_flows  # script-style check returned False
 test_tabular_related_document_evidence.py::test_tabular_plugin_preserves_attachment_columns_when_return_columns_trim_rows  # script-style check returned False
 test_tabular_workbook_schema_summary_mode.py::test_workbook_structure_questions_route_to_schema_summary_mode  # script-style check returned False
-test_teams_app_sso.py::test_config_security_and_cloud_defaults                    # assertion: AssertionError: Missing config snippets: ['VERSION = "0.242.072"']
-test_teams_app_sso.py::test_deployer_and_docs_contract                            # assertion: FileNotFoundError: [Errno 2] No such file or directory: 'E:\\claude\\simplechat\\publisher-verification-key-co...
 test_thoughts_feature.py::test_thoughts_app_registration                          # script-style check returned False
 test_thoughts_feature.py::test_thoughts_chat_instrumentation                      # script-style check returned False
 test_top_nav_sidebar_offset_fix.py::test_sidebar_offset_alignment                 # assertion: AssertionError: Unable to locate sidebar nav style attribute in template.
@@ -702,7 +667,7 @@ test_v2_workflow_ask_ai_parity.py::test_the_tab_applies_every_answer_as_the_serv
 test_v2_workflows_admin_design_language.py::test_the_typescript_logic_checks_pass  # assertion: AssertionError: the TypeScript logic checks failed
 test_video_indexer_debug_logging_enhancement.py::test_video_indexer_debug_logging  # script-style check returned False
 test_video_indexer_dual_authentication_support.py::test_admin_ui_authentication_controls  # script-style check returned False
-test_visio_ingestion_preview.py::test_visio_reference_geometry_fixture            # assertion: AssertionError: Sample Visio SVG export not found: E:\claude\simplechat\publisher-verification-key-config-61e6...
+test_visio_ingestion_preview.py::test_visio_reference_geometry_fixture            # blocked: needs artifacts/architecture.svg, a Visio SVG export of artifacts/architecture.vsdx that was never committed
 test_vision_model_parameter_fix.py::test_vision_analysis_parameter_handling       # script-style check returned False
 test_vision_model_parameter_fix.py::test_vision_test_parameter_handling           # script-style check returned False
 test_web_search_without_agent_assigned_knowledge.py::test_web_search_agent_is_not_chat_agent_fallback  # assertion: AssertionError: Expected Web Search chat-agent isolation snippet missing: [SKChat] No chat agent selected for ...

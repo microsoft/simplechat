@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Control Center auto-refresh scheduling.
-Version: 0.261.269
+Version: 0.261.516
 Implemented in: 0.241.026
 Updated in: 0.261.269 (schedule helpers moved to functions_control_center_schedule.py)
 
@@ -14,6 +14,8 @@ import importlib.util
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+import pytest
 
 from test_support.templates import read_admin_settings_template
 from test_support.versioning import assert_app_version_at_least
@@ -39,6 +41,12 @@ def load_schedule_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture
+def schedule_module():
+    """The schedule helpers module, loaded from its source file."""
+    return load_schedule_module()
 
 
 def assert_contains(source, expected, description):

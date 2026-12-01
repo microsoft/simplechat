@@ -1,7 +1,7 @@
 # test_model_catalog_token_evidence.py
 """
 Offline functional tests for the complete, evidence-backed model token catalog.
-Version: 0.261.495
+Version: 0.261.516
 Implemented in: 0.261.035
 Declared tokenizers of OpenAI text models audited against the tiktoken model table: 0.261.495
 GPT-4o, GPT-4.1 and o-series token audit: 0.261.362
@@ -555,7 +555,7 @@ SOURCE_HOSTS = {
     "docs.cohere.com",
 }
 SOURCE_PROVIDER_HOSTS = {
-    "openai": {"developers.openai.com"},
+    "openai": {"developers.openai.com", "github.com"},
     "azure": {"learn.microsoft.com"},
     "anthropic": {"platform.claude.com", "docs.anthropic.com", "web.archive.org"},
     "google": {"ai.google.dev", "github.com", "web.archive.org"},
@@ -566,6 +566,8 @@ SOURCE_PROVIDER_HOSTS = {
     "cohere": {"docs.cohere.com"},
 }
 GITHUB_PUBLISHER_PREFIXES = {
+    # OpenAI publishes the tiktoken model table (TOKENIZER_SOURCE_ID) in its own repository.
+    "openai": "/openai/tiktoken/",
     "meta": "/meta-llama/llama-models/",
     "google": "/google-gemini/cookbook/",
 }
@@ -703,7 +705,10 @@ def validate_catalog_integrity(catalog):
             raise ValueError(f"Duplicate profile ID: {model_id}")
         for scope in (model, *profiles):
             scope_id = scope["id"]
-            fields = set(PROFILE_FIELDS).intersection(scope)
+            # A tokenizer is declared on the model record only (0.261.493); the schema forbids
+            # it on a profile, so a profile's evidence never covers it.
+            scope_fields = (*PROFILE_FIELDS, "tokenizer") if scope is model else PROFILE_FIELDS
+            fields = set(scope_fields).intersection(scope)
             evidence_fields = set(scope["tokenLimitEvidence"])
             if fields != evidence_fields:
                 raise ValueError(f"Evidence does not cover exact fields: {scope_id}")

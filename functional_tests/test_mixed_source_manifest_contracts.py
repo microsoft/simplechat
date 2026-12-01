@@ -2,7 +2,7 @@
 # test_mixed_source_manifest_contracts.py
 """
 Functional test for authorized mixed-source manifest and evidence contracts.
-Version: 0.261.497
+Version: 0.261.516
 Implemented in: 0.250.062; Phase 2 request/evidence coverage added in 0.250.064;
 XSD source partition coverage added in 0.261.023
 OneNote narrative coverage ported in 0.261.142
@@ -389,11 +389,20 @@ def test_xsd_summary_evidence_preserves_schema_source_kind():
     assert len(envelopes) == 1
     assert envelopes[0]["source_kind"] == "xml_schema"
     assert envelopes[0]["status"] == "completed"
-    handoff = orchestration.build_mixed_source_evidence_handoff(
-        [schema_source],
-        envelopes,
-        "selected",
-    )
+    # The handoff re-checks each authorized source through content screening (816d1448b),
+    # which reads the signed-in user and the stored document. Screening has its own tests;
+    # this manifest is already authorized, so the check is switched off here.
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = orchestration.build_mixed_source_evidence_handoff(
+            [schema_source],
+            envelopes,
+            "selected",
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
     assert handoff["mixed_source_coverage"]["completed_source_count"] == 1
     assert handoff["mixed_source_coverage"]["failed_source_count"] == 0
 
@@ -658,22 +667,32 @@ def test_phase_2_evidence_execution_and_partial_coverage():
         }],
         "selected",
     )
-    executor_calls = []
-    tabular_envelopes = orchestration.execute_tabular_evidence_sources(
-        [manifest[1]],
-        lambda source: executor_calls.append(source["document_id"]) or {
-            "summary": "Computed total: 42",
-            "evidence": [{"total": 42}],
-            "citations": [{"tool_name": "count_rows"}],
-            "coverage": {"tool_call_count": 1},
-        },
-        "selected",
-    )
-    handoff = orchestration.build_mixed_source_evidence_handoff(
-        manifest,
-        narrative_envelopes + tabular_envelopes,
-        "selected",
-    )
+    # Tabular execution and the handoff re-check each authorized source through content
+    # screening (816d1448b), which reads the signed-in user and the stored document.
+    # Screening has its own tests; this manifest is already authorized, so the check is
+    # switched off here.
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        executor_calls = []
+        tabular_envelopes = orchestration.execute_tabular_evidence_sources(
+            [manifest[1]],
+            lambda source: executor_calls.append(source["document_id"]) or {
+                "summary": "Computed total: 42",
+                "evidence": [{"total": 42}],
+                "citations": [{"tool_name": "count_rows"}],
+                "coverage": {"tool_call_count": 1},
+            },
+            "selected",
+        )
+        handoff = orchestration.build_mixed_source_evidence_handoff(
+            manifest,
+            narrative_envelopes + tabular_envelopes,
+            "selected",
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
 
     assert executor_calls == ["personal-xlsx"]
     assert narrative_envelopes[0]["status"] == "completed"

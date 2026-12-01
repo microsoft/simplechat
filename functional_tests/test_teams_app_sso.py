@@ -1,7 +1,7 @@
 # test_teams_app_sso.py
 """
 Functional test for Microsoft Teams app SSO.
-Version: 0.242.072
+Version: 0.261.516
 Implemented in: 0.242.072
 
 This test ensures the Teams app SSO configuration, token-exchange route,
@@ -12,6 +12,8 @@ import ast
 import json
 import sys
 from pathlib import Path
+
+from test_support.versioning import assert_app_version_at_least
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +27,7 @@ MAIN_BICEP = REPO_ROOT / "deployers" / "bicep" / "main.bicep"
 APP_SERVICE_BICEP = REPO_ROOT / "deployers" / "bicep" / "modules" / "appService.bicep"
 DEPLOYER_VERSION = REPO_ROOT / "deployers" / "version.txt"
 FEATURE_DOC = REPO_ROOT / "docs" / "explanation" / "features" / "v0.242.072" / "TEAMS_APP_SSO.md"
-HOW_TO_DOC = REPO_ROOT / "docs" / "how-to" / "teams_app.md"
+HOW_TO_DOC = REPO_ROOT / "docs" / "guides" / "microsoft-teams-app.md"
 
 
 def _read(path):
@@ -44,8 +46,8 @@ def _function_names(source):
 def test_config_security_and_cloud_defaults():
     """Validate Teams SSO app settings, cloud defaults, CSP, and cookies."""
     source = _read(CONFIG_FILE)
+    assert_app_version_at_least("0.242.072")
     required_snippets = [
-        'VERSION = "0.242.072"',
         'ENABLE_TEAMS_SSO = os.getenv("ENABLE_TEAMS_SSO", "false").lower() == "true"',
         'TEAMS_APP_RESOURCE = os.getenv("TEAMS_APP_RESOURCE", "")',
         'TEAMS_SUCCESS_REDIRECT_PATH = os.getenv("TEAMS_SUCCESS_REDIRECT_PATH", "/chats")',
@@ -185,7 +187,8 @@ def test_deployer_and_docs_contract():
     missing_module = [snippet for snippet in module_required if snippet not in app_service_bicep]
     assert not missing_module, f"Missing appService.bicep snippets: {missing_module}"
 
-    assert _read(DEPLOYER_VERSION).strip() == '1.0.16'
+    deployer_version = tuple(int(part) for part in _read(DEPLOYER_VERSION).strip().split('.'))
+    assert deployer_version >= (1, 0, 16)
     assert 'Implemented in version: **0.242.072**' in feature_doc
     assert 'Teams SSO requires two layers' in how_to
     assert 'enableTeamsSso' in how_to

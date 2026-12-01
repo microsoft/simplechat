@@ -2,7 +2,7 @@
 # test_mixed_source_hardening.py
 """
 Functional tests for mixed-source hardening, extraction, and rollout.
-Version: 0.261.508
+Version: 0.261.516
 Implemented in: 0.250.070; direct-run telemetry isolation updated in 0.250.160; aggregate tabular parity harness coverage updated in 0.250.166; telemetry allowlist coverage updated in 0.261.305
 
 This test ensures Phase 6 of #1061 preserves the bounded Phase 1-5 evidence
@@ -190,11 +190,20 @@ def test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis():
         coverage={"terminal": True, "tool_call_count": 1},
     )
 
-    handoff = orchestration.build_mixed_source_evidence_handoff(
-        manifest,
-        [envelope],
-        orchestration.SELECTION_MODE_SELECTED,
-    )
+    # The handoff re-checks each authorized source through content screening (816d1448b),
+    # which reads the signed-in user and the stored document. Screening has its own tests;
+    # this manifest is already authorized, so the check is switched off here.
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = orchestration.build_mixed_source_evidence_handoff(
+            manifest,
+            [envelope],
+            orchestration.SELECTION_MODE_SELECTED,
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
 
     assert handoff["evidence_envelopes"] == [envelope]
     assert handoff["mixed_source_coverage"]["completed_source_count"] == 1

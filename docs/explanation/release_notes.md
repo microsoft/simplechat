@@ -2,6 +2,21 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.516)**
+
+#### Bug Fixes
+
+*   **35 More Listed Tests Pass**
+    *   Fix-documentation checks look in `docs/explanation/fixes/v0.241.022/`, where those notes now live, and the deployment, Custom Pages and Teams app checks read the pages the docs reorganization moved under `docs/guides/` (f3cf74e3e). Pinned versions (the app version, the deployer version and the docs `json` gem) are checked as minimums.
+    *   Source checks follow renamed code that keeps the same protection: the fact-memory log label, the sanitized tabular error payload, the citation modal title, the settings helper signature, stream reattach and status calls, the streaming endpoint default, and participant names escaped through `renderParticipantsSection`.
+    *   Mixed-source hand-off tests switch off the content-screening source check (816d1448b) for their already-authorized manifests; it reads the signed-in user, which these tests have none of.
+    *   The Control Center schedule and pagination tests define the fixtures their test functions take. `test_realistic_schema_refs.py` asserts the request bodies it generates, and its routes are no longer named `test_*`, so pytest stops collecting them as tests.
+    *   The model catalog checks accept OpenAI's own tiktoken repository as a source and the model-level `tokenizer` field that 0.261.493 added.
+    *   The Node companion of `test_v2_admin_nested_setting_reads.py` moves to `functional_tests/test_support/`, so the JavaScript runner no longer runs it as a test without its input.
+    *   Entries that stay now name their cause: #923 dropped search by ID from the Control Center management lists, and a8c17078a left `gpt-6-luna` citing a source missing from its record and declaring token limits the GPT-6 tests say it must not inherit.
+    *   `functional_tests/known_failures.txt` goes from 742 entries to 707.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_model_catalog_token_evidence.py`, `test_mixed_source_manifest_contracts.py`, `test_realistic_schema_refs.py`, `test_support/v2_admin_nested_setting_reads.mjs`, `docs/contributing/testing.md`)
+
 ### **(v0.261.515)**
 
 #### Bug Fixes
