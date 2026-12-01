@@ -36,7 +36,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent))
 
 from test_support.app_stubs import import_app_module
-from test_support.nav import ADMIN_NAV, DECLARED_ADMIN_NAV
+from test_support.nav import DECLARED_ADMIN_NAV
 from test_support.versioning import assert_app_version_at_least
 
 
