@@ -60,26 +60,15 @@ test_agent_actions_with_workspace_evidence.py::test_mixed_source_handoff_permits
 test_agent_citation_full_results_modal.py::test_route_exposes_agent_citation_artifact_endpoint  # assertion: AssertionError: Missing route snippets: ["return jsonify({'citation': citation})"]
 test_agent_credential_security.py::test_credential_contract_cold_imports_remain_bootstrap_free[import agent_credential_contracts; import functions_agent_payload]  # out of date: ModuleNotFoundError: No module named 'agent_credential_contracts'
 test_agent_credential_security.py::test_credential_contract_cold_imports_remain_bootstrap_free[import functions_agent_payload; import agent_credential_contracts]  # out of date: ModuleNotFoundError: No module named 'functions_agent_payload'
-test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[False-global-global]  # out of date: NameError: name 'log_event' is not defined
-test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[False-group-group-a]  # out of date: NameError: name 'normalize_m365_action_payload' is not defined
-test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[False-personal-actor]  # out of date: NameError: name '_save_personal_action' is not defined
-test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[True-global-global]  # out of date: NameError: name 'log_event' is not defined
-test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[True-group-group-a]  # out of date: NameError: name 'normalize_m365_action_payload' is not defined
-test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[True-personal-actor]  # out of date: NameError: name '_save_personal_action' is not defined
+test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[False-personal-actor]  # blocked: the personal save reads legacy settings and Key Vault, as in test_user_plugin_bulk_save_id_preservation.py
+test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[True-personal-actor]  # blocked: the personal save reads legacy settings and Key Vault, as in test_user_plugin_bulk_save_id_preservation.py
 test_agent_delegation_auth_handoff.py::test_nested_local_parent_preserves_the_foundry_leaf_handoff  # out of date: ImportError: cannot import name 'CosmosResourceExistsError' from 'azure.cosmos.exceptions' (unknown lo
 test_agent_delegation_auth_handoff.py::test_streamed_consent_persists_server_derived_scopes_before_oauth_redirect  # out of date: ImportError: cannot import name 'CosmosResourceExistsError' from 'azure.cosmos.exceptions' (unknown lo
 test_agent_delegation_classic_ui.py::test_stepper_treats_agent_as_a_structured_internal_type  # script-style check returned False
 test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[-False]  # out of date: NameError: name 'suppress_streamed_file_payload' is not defined
 test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[partial answer-False]  # out of date: NameError: name 'suppress_streamed_file_payload' is not defined
 test_agent_delegation_entrypoints.py::test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage[rolled-back root answer-True]  # out of date: NameError: name 'suppress_streamed_file_payload' is not defined
-test_agent_delegation_entrypoints.py::test_isolated_runtime_preserves_normal_enabled_agent_core_tools[False]  # out of date: NameError: name '_apply_agent_plugin_runtime_overlays' is not defined
-test_agent_delegation_entrypoints.py::test_isolated_runtime_preserves_normal_enabled_agent_core_tools[True]  # out of date: NameError: name '_apply_agent_plugin_runtime_overlays' is not defined
-test_agent_delegation_entrypoints.py::test_nonstream_fallback_rethrows_authentication_instead_of_generic_failure  # out of date: NameError: name 'M365ApprovalRequired' is not defined
 test_agent_delegation_entrypoints.py::test_real_loader_filters_delegation_by_id_and_isolation_in_both_paths  # out of date: NameError: name 'copy_action_manifest' is not defined
-test_agent_delegation_entrypoints.py::test_workflow_agent_hook_executes_parent_and_child_and_preserves_cancellation[False]  # out of date: NameError: name '_saved_analysis_agent_scope' is not defined
-test_agent_delegation_entrypoints.py::test_workflow_agent_hook_executes_parent_and_child_and_preserves_cancellation[True]  # out of date: NameError: name '_saved_analysis_agent_scope' is not defined
-test_agent_delegation_workflow_actor.py::test_public_group_dispatch_captures_trusted_actor_and_preserves_storage_owner  # out of date: NameError: name 'current_public_source_policy' is not defined
-test_agent_delegation_workflow_actor.py::test_scheduled_dispatch_uses_declared_owner_without_a_request  # out of date: NameError: name 'current_public_source_policy' is not defined
 test_agent_document_search_citations.py::test_chat_and_workflow_paths_apply_the_helper  # script-style check returned False
 test_agent_document_search_citations.py::test_merge_runs_before_tracking_and_persistence  # script-style check returned False
 test_agent_dropdown_scope_by_conversation_metadata.py::test_agent_dropdown_scope_guard  # assertion: AssertionError: Missing conversation metadata scope guard in chat-agents.js: data-chat-type, orderedAgents
@@ -90,13 +79,11 @@ test_agent_stream_tool_retry_fallback.py::test_agent_stream_retry_wiring        
 test_agent_template_gallery_actions_to_load_xss_fix.py::test_fix_documentation_and_version_exist  # assertion: AssertionError: Expected fix documentation at E:\claude\simplechat\publisher-verification-key-config-61e64a\do...
 test_agents_catalog_feature.py::test_agents_catalog_routes_and_navigation         # assertion: AssertionError: Missing expected Agents route registration: register_route_frontend_agents(app)
 test_agents_plugins_blueprint_fix.py::test_agents_plugins_endpoints               # script-style check returned False
-test_ai_connection_embedding_consumers.py::EmbeddingConsumerTests::test_retrieval_cache_keys_are_isolated_by_embedding_profile_for_every_scope  # out of date: NameError: name 'Dict' is not defined
 test_ai_connection_embedding_defaults_api.py::EmbeddingEndpointSaveTests::test_classic_preflight_blocks_before_staging_and_flashes_actionable_error  # assertion: AssertionError: Lists differ: ['preflight'] != ['preflight', 'cleanup', 'cleanup']
 test_ai_connection_text_consumers.py::AIConnectionTextConsumerTests::test_agent_catalog_keeps_foundry_projects_without_forcing_chat_mode  # out of date: AttributeError: 'dict' object has no attribute 'headers'
 test_ai_connection_text_consumers.py::AIConnectionTextConsumerTests::test_chat_binding_registers_adapter_and_preserves_factory_arguments  # assertion: AssertionError: expected call not found.
 test_ai_connection_text_consumers.py::AIConnectionTextConsumerTests::test_metadata_rejects_incompatible_models_before_loading_credentials  # assertion: AssertionError: assert {'_build_mode...nt_selection'} == {'_build_mode...ction_client'}
 test_ai_connection_text_consumers.py::AIConnectionTextConsumerTests::test_sync_factory_uses_canonical_identity_and_keeps_legacy_name_only_calls  # assertion: AssertionError: assert {'get_endpoin...hropic_model'} == {'endpoint_us...hropic_model'}
-test_ai_connection_text_consumers.py::AIConnectionTextConsumerTests::test_vision_analysis_requires_both_image_input_and_text_output  # out of date: NameError: name 'logging' is not defined. Did you forget to import 'logging'
 test_ai_connections_capabilities.py::CapabilityExtensionTests::test_future_catalog_flag_and_boolean_support_resolver_are_reusable  # assertion: AssertionError: False is not true
 test_ai_connections_capabilities.py::CapabilityResolutionTests::test_native_non_openai_images_need_a_provider_compatible_adapter  # assertion: AssertionError: True is not false
 test_ai_connections_capabilities.py::CapabilityResolutionTests::test_reasoning_only_catalog_records_do_not_disable_legacy_chat  # out of date: TypeError: argument of type 'NoneType' is not iterable
@@ -107,9 +94,6 @@ test_ai_search_index_management_fix.py::test_index_schema_files_exist           
 test_ai_search_index_management_fix.py::test_javascript_index_management          # script-style check returned False
 test_ai_search_index_management_fix.py::test_version_consistency                  # script-style check returned False
 test_all_executor_fixes.py::test_background_task_submission                       # script-style check returned False
-test_analysis_answer_and_export_data.py::test_workflow_explanation_exports_keep_the_original_source_restrictions[csv]  # out of date: NameError: name '_attach_workflow_m365_citations' is not defined
-test_analysis_answer_and_export_data.py::test_workflow_explanation_exports_keep_the_original_source_restrictions[docx]  # out of date: NameError: name '_attach_workflow_m365_citations' is not defined
-test_analysis_answer_and_export_data.py::test_workflow_explanation_exports_keep_the_original_source_restrictions[pdf]  # out of date: NameError: name '_attach_workflow_m365_citations' is not defined
 test_analyze_backend_saved_integration.py::test_cancellation_after_model_response_does_not_publish_explanation  # out of date: NameError: name '_apply_admin_new_conversation_model_defaults' is not defined
 test_analyze_backend_saved_integration.py::test_stream_followup_uses_saved_records_before_any_source_action  # out of date: NameError: name '_apply_admin_new_conversation_model_defaults' is not defined
 test_analyze_native_saved_integration.py::test_foreground_adapter_captures_complete_native_values_without_reduction  # out of date: TypeError: test_foreground_adapter_captures_complete_native_values_without_reduction.<locals>.<lambd
@@ -181,15 +165,10 @@ test_chat_searchable_selectors.py::test_scope_tag_and_document_search_are_wired_
 test_chat_searchable_selectors.py::test_shared_search_helper_supports_grouped_single_selects  # script-style check returned False
 test_chat_searchable_selectors.py::test_tags_dropdown_loading_state_is_visible_before_tag_results_arrive  # script-style check returned False
 test_chat_selected_document_metadata_authorization.py::test_route_uses_shared_selected_document_resolver_everywhere  # assertion: AssertionError: assert False
-test_chat_semantic_kernel_return_contract.py::test_run_sk_call_result_shapes      # out of date: NameError: name 'assert_current_request_sources_available' is not defined
 test_chat_stream_background_execution.py::test_chat_stream_background_execution   # assertion: AssertionError: Expected to find 'stream_bridge.detach_consumer()' in E:\claude\simplechat\publisher-verificat...
 test_chat_stream_conversation_reference_scope.py::test_stream_conversation_reference_scope_runtime  # assertion: AssertionError:
 test_chat_stream_debug_logging.py::test_chat_stream_debug_logging                 # assertion: AssertionError: Expected to find '[Streaming] Incoming /api/chat/stream request | ' in E:\claude\simplechat\pu...
 test_chat_stream_heartbeat_reattach.py::test_chat_stream_heartbeat_and_reattach   # assertion: AssertionError: Expected to find 'stream_with_context(stream_session.iter_events())' in E:\claude\simplechat\p...
-test_chat_stream_history_context_fix.py::test_history_builder_filters_inactive_and_masked_messages  # out of date: NameError: name 'checked_history_messages' is not defined
-test_chat_stream_history_context_fix.py::test_history_builder_includes_prior_citation_results_for_follow_ups  # out of date: NameError: name 'checked_history_messages' is not defined
-test_chat_stream_history_context_fix.py::test_history_builder_resolves_current_block_revisions_with_real_helpers  # out of date: NameError: name 'checked_history_messages' is not defined
-test_chat_stream_history_context_fix.py::test_history_builder_summarizes_older_turns_when_recent_window_is_small  # out of date: NameError: name 'checked_history_messages' is not defined
 test_chat_stream_history_context_fix.py::test_streaming_and_non_streaming_paths_share_history_builder  # assertion: assert "msg.get('content', '').startswith('<Summary of previous conversation context>')" in " route_backend_ch...
 test_chat_stream_lifecycle_observability.py::test_chat_stream_lifecycle_observability  # assertion: AssertionError: Expected to find 'def mark_reattached(self):' in E:\claude\simplechat\publisher-verification-k...
 test_chat_stream_new_conversation_reattach.py::test_chat_stream_new_conversation_reattach  # assertion: AssertionError: Expected to find 'finalized_conversation_id = requested_conversation_id or str(uuid.uuid4())' ...
@@ -243,10 +222,8 @@ test_control_center_management_pagination.py::test_template_page_size_controls  
 test_control_center_metrics_caching.py::test_metrics_caching_functionality        # script-style check returned False
 test_conversation_chart_and_tabular_reuse.py::test_proactive_chart_guidance_for_analytical_outputs  # assertion: AssertionError: [PROACTIVE_ANALYTICAL_CHART_GUIDANCE]
 test_conversation_chart_and_tabular_reuse.py::test_workflow_prompts_apply_proactive_chart_guidance  # assertion: AssertionError: Expected a reusable proactive chart guidance marker.
-test_conversation_contents_drawer_settings.py::test_user_preference_route_persists_boolean_and_rejects_invalid_type  # out of date: NameError: name 'McpConfigurationError' is not defined
-test_conversation_context_grounding.py::test_chat_and_document_action_paths_are_wired  # assertion: assert 3 == 4
-test_conversation_context_grounding.py::test_document_action_message_builders_place_context_before_user  # out of date: NameError: name 'build_generated_file_output_guidance' is not defined
-test_conversation_context_grounding.py::test_per_document_results_preserve_resolved_context  # out of date: NameError: name '_resolve_document_action_reply' is not defined
+test_conversation_context_grounding.py::test_chat_and_document_action_paths_are_wired  # product: document analysis and comparison no longer pass conversation context (lost in the #1145 merge)
+test_conversation_context_grounding.py::test_per_document_results_preserve_resolved_context  # product: per-document results no longer carry conversation_context_json (lost in the #1145 merge)
 test_conversation_export.py::test_tracked_export_references_exclude_uncited_sources  # assertion: AssertionError: assert 'used-policy.pdf — Page 2' in ['used-policy.pdf — Page: 2', 'Used web reference', 'Calc...
 test_cosmos_query_plugin.py::test_cosmos_query_key_auth_uses_account_key_credentials  # script-style check returned False
 test_cosmos_throughput_background_scheduler.py::test_background_loop_uses_dynamic_sleep_and_logging  # assertion: assert '[CosmosThroughput] Background autoscale check starting.' in ' background_tasks.py\n\n"""Shared backgro...
@@ -275,7 +252,6 @@ test_docs_capability_slides.py::test_feature_stubs_are_complete_and_regeneration
 test_docs_json_gem_security_fix.py::test_docs_json_gem_security_fix               # assertion: AssertionError: Expected to find 'gem "json", ">= 2.19.2"' in E:\claude\simplechat\publisher-verification-key-...
 test_document_action_debug_logging.py::test_document_action_debug_logging_markers  # assertion: AssertionError: Expected to find '[DocumentAnalysis] Starting analysis | ' in E:\claude\simplechat\publisher-v...
 test_document_action_token_usage_aggregation.py::test_version_update              # assertion: AssertionError: config version update: missing 'VERSION = "0.250.115"'
-test_document_action_token_usage_aggregation.py::test_workflow_assistant_persists_token_usage  # out of date: NameError: name 'assert_workflow_execution_owned' is not defined
 test_document_actions_and_comparison_feature.py::test_document_actions_and_comparison_wiring  # assertion: AssertionError: Expected the workflow modal to use Source terminology for the comparison anchor version.
 test_document_analysis_feature.py::test_document_analysis_feature_wiring          # assertion: AssertionError: Expected workflow execution to branch into the shared document action executor when configured.
 test_document_analysis_progress_and_limits.py::test_document_analysis_progress_and_limits_wiring  # assertion: AssertionError: Expected the workflow UI to reject oversized document action selections using configured limits.
@@ -339,8 +315,6 @@ test_global_action_user_audit_fallback.py::test_save_global_action_uses_current_
 test_governance_route_and_wiring_coverage.py::test_workspace_jinja_governance_gating_hooks  # assertion: AssertionError: Missing personal workspace governance route marker: workspace_governance = {
 test_gpt6_astra_catalog_record.py::TestGpt6AstraCatalogRecord::test_catalog_validates_with_the_new_record  # assertion: ValueError: Source is newer than catalog: azure-spec-gpt-6-1
 test_gpt6_astra_catalog_record.py::TestGpt6AstraCatalogRecord::test_siblings_inherit_nothing_and_suffixed_names_get_no_token_limits  # assertion: AssertionError: 'supported' != 'unknown'
-test_gpt6_reasoning_model_parameters.py::test_other_models_keep_their_parameter[gpt-4.1-max_tokens]  # out of date: NameError: name 'model_uses_mai_chat_api' is not defined
-test_gpt6_reasoning_model_parameters.py::test_other_models_keep_their_parameter[gpt-4o-max_tokens]  # out of date: NameError: name 'model_uses_mai_chat_api' is not defined
 test_gpt6_sol_catalog_record.py::TestGpt6SolCatalogRecord::test_catalog_validates_with_the_new_record  # assertion: ValueError: Source is newer than catalog: azure-spec-gpt-6-1
 test_gpt6_sol_catalog_record.py::TestGpt6SolCatalogRecord::test_luna_and_the_bare_family_stay_unknown  # assertion: AssertionError: 'supported' != 'unknown'
 test_group_activity_timeline_button_binding.py::test_element_existence_checks     # script-style check returned False
@@ -349,9 +323,6 @@ test_group_agent_runtime_compat.py::test_catalog_serves_the_stored_group_agent_f
 test_group_agent_runtime_compat.py::test_clean_agent_preserves_the_stored_group_shape  # assertion: AssertionError: {"error":"Unable to complete this workspace request. Try again."}
 test_group_ai_search_fix.py::test_ai_search_calculation_consistency               # script-style check returned False
 test_group_auth_helper_import_order_fix.py::test_group_helpers_use_session_user_without_name_errors  # assertion: LookupError: Group not found
-test_group_document_blob_upload_etag.py::test_group_upload_still_rejects_a_concurrent_change  # out of date: NameError("name 'OFFICE_REFERENCE_MIME_TYPES' is not defined"), ScreeningConflictError)
-test_group_document_blob_upload_etag.py::test_upload_completes_after_its_own_status_update[group]  # out of date: NameError: name 'OFFICE_REFERENCE_MIME_TYPES' is not defined
-test_group_document_blob_upload_etag.py::test_upload_completes_after_its_own_status_update[personal]  # out of date: NameError: name 'OFFICE_REFERENCE_MIME_TYPES' is not defined
 test_group_document_count_predicate.py::test_the_list_and_the_count_share_one_predicate[functions_group_document_reads.py-count_current_group_documents-_query_group_document_records]  # assertion: AssertionError: assert '_query_group_document_records' in {'_load_group_document_catalog', 'current_group_docu...
 test_group_document_date_fix.py::test_group_query_matches_user_query              # script-style check returned False
 test_group_document_delete_modal_wiring.py::test_group_document_delete_modal_wiring  # assertion: AssertionError: Group delete modal should not be injected through alertBox.innerHTML.
@@ -391,8 +362,6 @@ test_log_analytics_plugin_user_scope_enforcement.py::test_fix_documentation_and_
 test_log_analytics_plugin_user_scope_enforcement.py::test_user_settings_helpers_deny_cross_user_access_without_bypass  # assertion: AssertionError: assert 'def update_user_settings(user_id, settings_to_update, allow_cross_user=False):' in ' f...
 test_logging_tag_standardization.py::test_logging_tags_are_normalized_and_documented  # assertion: AssertionError: Nonstandard logging tags found: {'CosmosContainers': ['application\\single_app\\config.py:701'...
 test_m365_chat_action_cards.py::test_real_typed_tools_reach_json_live_sse_replay_and_authorized_history  # assertion: AssertionError: IN_FUNCTION_LOGGER] Decorating function for plugin -- {'function_name': 'divide', 'plugin_name...
-test_m365_chat_preflight_order.py::test_selected_action_is_bound_before_preflight_and_new_chat_survives_auth_pause[False]  # out of date: NameError: name 'get_optional_active_group' is not defined
-test_m365_chat_preflight_order.py::test_selected_action_is_bound_before_preflight_and_new_chat_survives_auth_pause[True]  # out of date: NameError: name 'get_optional_active_group' is not defined
 test_m365_conversation_lifecycle.py::test_real_conversation_deletion_fork_copy_and_retention_routes  # assertion: AssertionError: IN_FUNCTION_LOGGER] Decorating function for plugin -- {'function_name': 'divide', 'plugin_name...
 test_m365_source_citations.py::test_chat_route_attaches_and_aggregates_at_every_persistence_site  # assertion: assert 2 == 5
 test_m365_source_citations.py::test_orchestration_carries_records_into_notes_message_and_done_event  # assertion: assert 0 == 2
@@ -485,7 +454,6 @@ test_orchestration_dependency_allowlist.py::test_registry_metadata_expresses_rol
 test_orchestration_external_configuration.py::ExternalConfigurationTests::test_pinned_request_uses_actual_explicit_overrides_for_absent_definition_fields  # assertion: ValueError: Connection ID 'connection-1' does not fit the format:'/subscriptions/<subscription_id>/resourceGro...
 test_orchestration_external_metadata.py::test_bound_action_model_is_still_authorized_only_with_the_run_groups  # assertion: AssertionError: assert [(['document-...roup'], True)] == [(['document-group'], True)]
 test_orchestration_plan_schema.py::test_dependency_cycles_and_step_budgets_are_refused  # assertion: AssertionError: assert {'plan_step_c...tep_limit': 3} == {}
-test_orchestration_unseeded_agent_availability_fix.py::test_update_user_settings_defaults_missing_enable_agents_to_true  # out of date: NameError: name 'SettingsConflictError' is not defined
 test_orchestration_visual_outputs.py::test_planner_context_reports_visual_outputs_and_the_image_selection[False]  # out of date: KeyError: 'validation'
 test_orchestration_visual_outputs.py::test_planner_context_reports_visual_outputs_and_the_image_selection[True]  # out of date: KeyError: 'validation'
 test_orchestration_workflow_handoff_adapter.py::test_the_step_keeps_its_sidecar_on_the_server_and_retains_only_the_card  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
@@ -576,9 +544,7 @@ test_personal_workflows_feature.py::test_personal_workflows_feature_wiring      
 test_plugin_duplication_fix.py::test_plugin_duplication_fix                       # script-style check returned False
 test_plugin_invocation_outcomes.py::test_openapi_declared_failures_are_recorded_without_changing_results[False]  # assertion: AssertionError: [LOG] [SK_LOADER] Starting loader imports -- None
 test_plugin_invocation_outcomes.py::test_openapi_declared_failures_are_recorded_without_changing_results[True]  # assertion: AssertionError: [LOG] [SK_LOADER] Starting loader imports -- None
-test_plugin_type_discovery_custom_databricks.py::test_fake_databricks_prefixed_plugin_uses_standard_discovery_path  # out of date: NameError: name 'is_legacy_msgraph_type' is not defined
 test_plugin_validation_compatibility.py::test_generic_plugin_validation           # script-style check returned False
-test_profile_and_admin_review_tabs.py::test_feedback_stats_normalize_lowercase_feedback_types  # out of date: NameError: name 'serialize_archive_metadata' is not defined
 test_profile_and_admin_review_tabs.py::test_navigation_links_point_to_profile_tabs  # assertion: AssertionError: Missing feedback profile link in _top_nav.html
 test_profile_and_admin_review_tabs.py::test_profile_tabs_and_legacy_routes        # assertion: AssertionError: Missing frontend feedback redirect markers: ["return redirect(url_for('profile', tab='feedback...
 test_profile_workspace_tabs.py::test_profile_workspace_tabs_static_contract       # assertion: AssertionError: Expected "return redirect(url_for('profile', tab='groups'))" in application/single_app/route_f...
@@ -612,10 +578,8 @@ test_saved_analysis_bounded_reports.py::test_small_followup_is_one_call_and_part
 test_saved_analysis_model_metadata.py::test_endpoint_model_metadata_preserves_custom_limits_without_credentials  # assertion: assert None == 12000
 test_saved_analysis_model_metadata.py::test_legacy_selected_model_uses_the_same_custom_limits  # assertion: assert None == 12000
 test_scope_lock_agent_unlock_fix.py::test_agent_dropdown_honors_explicit_scope_unlock  # assertion: AssertionError: Missing main agent unlock fragments: ["import { getEffectiveScopes, isScopeLocked, setEffectiv...
-test_security_authorization_hardening.py::test_chat_route_enforces_conversation_ownership_and_scope_canonicalization  # out of date: NameError: name 'aggregate_public_workspace_ids' is not defined
 test_security_authorization_hardening.py::test_fact_memory_plugin_uses_authorized_request_scope  # assertion: AssertionError: Missing fact-memory authorization snippets: ['[FactMemoryPlugin] Overriding mismatched fact-me...
-test_security_authorization_hardening.py::test_history_fallback_revalidation_filters_revoked_scope  # out of date: NameError: name 'aggregate_public_workspace_ids' is not defined
-test_security_authorization_hardening.py::test_public_workspace_details_route_limits_non_member_payloads  # out of date: NameError: name 'get_workspace_logo_metadata' is not defined
+test_security_authorization_hardening.py::test_public_workspace_details_route_limits_non_member_payloads  # product: the non-member workspace summary includes the owner's email again (since #912)
 test_security_authorization_hardening.py::test_security_fix_documentation_and_version_bump_exist  # assertion: AssertionError: Expected fix documentation at E:\claude\simplechat\publisher-verification-key-config-61e64a\do...
 test_security_authorization_hardening.py::test_tabular_plugin_binds_request_scopes_before_blob_access  # assertion: AssertionError: Missing tabular authorization snippets: ['return json.dumps({"error": str(exc)})']
 test_security_headers_comprehensive.py::test_security_headers                     # script-style check returned False
@@ -637,7 +601,6 @@ test_simplechat_operation_notifications.py::test_simplechat_notifications_for_gr
 test_simplechat_workflow_and_group_inactive.py::test_make_group_inactive_for_current_user_updates_status_and_history  # assertion: AssertionError: assert '[SIMPLE_CHAT...rked inactive' == '[SimpleChat]...rked inactive'
 test_single_app_template_json_bootstrap_safety.py::test_single_app_templates_bootstrap_json_with_direct_literals  # assertion: AssertionError: workspace.html missing safe snippets: ['window.workspaceModelEndpoints = {{ personal_model_end...
 test_sql_auto_schema_companion.py::test_schema_plugin_name_derivation             # script-style check returned False
-test_sql_connection_diagnostics_runtime.py::test_scoped_identity_authorization_is_unchanged[group-False-400]  # out of date: NameError: name 'find_group_by_id' is not defined
 test_sql_container_odbc_runtime.py::test_dockerfile_packages_odbc_runtime         # assertion: AssertionError: Dockerfile is missing expected ODBC runtime snippets: ['tdnf install -y unixODBC unixODBC-deve...
 test_sql_odbc_driver_18_support.py::test_dockerfile_installs_driver_18_runtime    # script-style check returned False
 test_sql_plugin_key_vault_secret_storage.py::test_global_and_group_action_wrappers_preserve_existing_sql_secret_references  # out of date: ImportError: cannot import name 'get_settings' from 'functions_settings' (unknown location). Did you m
@@ -684,12 +647,8 @@ test_tabular_entity_lookup_mode.py::test_per_row_exports_route_to_exhaustive_mod
 test_tabular_generated_output_exports.py::test_generated_tabular_output_diagnostics_hooks  # assertion: AssertionError: Expected route_backend_chats.py to log the tabular export candidate set before choosing an exp...
 test_tabular_generated_output_exports.py::test_generated_tabular_output_download_route  # assertion: AssertionError: Expected the chat artifact download route to reuse the blob download helper with the stored bl...
 test_tabular_inline_chart_handoff.py::test_chart_guidance_rejects_mermaid_as_visual_response  # assertion: assert 'Do not output Mermaid' in ' functions_chart_operations.py\n"""Shared configuration helpers for the bui...
-test_tabular_model_phase_policy.py::test_invalid_model_configuration_does_not_repeat_three_analysis_attempts[error0]  # out of date: NameError: name 'close_tabular_model_http_client' is not defined
-test_tabular_model_phase_policy.py::test_invalid_model_configuration_does_not_repeat_three_analysis_attempts[error1]  # out of date: NameError: name 'close_tabular_model_http_client' is not defined
 test_tabular_multi_file_distinct_url_union.py::test_route_uses_multi_file_tabular_wrapper_and_version_bump  # out of date: TypeError:
 test_tabular_phase7_lifecycle_coverage.py::test_canceled_durable_evidence_is_terminal_but_incomplete  # assertion: RuntimeError: Working outside of request context.
-test_tabular_phase8_ui_telemetry_rollout.py::test_public_generated_output_status_exposes_only_safe_failure_details  # out of date: NameError: name '_screened_run_public_status' is not defined
-test_tabular_phase8_ui_telemetry_rollout.py::test_public_generated_output_status_has_safe_phase8_metadata  # out of date: NameError: name '_screened_run_public_status' is not defined
 test_tabular_processing_enhanced_citations_dependency.py::test_admin_plugin_settings_remove_independent_toggle  # assertion: AssertionError: Admin plugin POST should tolerate legacy callers
 test_tabular_raw_tool_fallback.py::test_computed_results_system_message_truncates_large_handoffs  # script-style check returned False
 test_tabular_related_document_evidence.py::test_route_wires_related_document_augmentation_into_all_tabular_flows  # script-style check returned False
@@ -773,7 +732,6 @@ test_v2_plan_editor_references.py::test_escape_closes_the_picker_before_the_edit
 test_v2_plan_editor_references.py::test_the_request_carries_canonical_references  # assertion: assert "{ action: 'ask', instruction: text, ...(references.length ? { references } : {}) }" in "// Orchestrati...
 test_v2_plan_editor_references.py::test_the_restricted_picker_offers_documents_and_tags_only  # assertion: AssertionError: assert 'workspacesEnabled: !restricted,' in '// ComposerEditor.tsx\n\nimport { useCallback, us...
 test_v2_prompt_composer_card.py::test_the_prompt_is_attached_rather_than_pasted   # assertion: AssertionError: the main composer must own its complete controlled draft
-test_v2_prompt_composer_card.py::test_the_typescript_logic_checks_pass            # out of date: NameError: name 'conversation_reference_resolution' is not defined
 test_v2_research_voice.py::test_reasoning_levels_match_the_existing_client        # assertion: AssertionError: chat-reasoning.js no longer special-cases 'gpt-4o'
 test_v2_research_voice.py::test_research_controls_are_gated_on_their_settings     # assertion: assert 'is_source_review_enabled_for_user(' in ' route_backend_v2.py\n\n"""JSON APIs that back the V2 React in...
 test_v2_rich_rendering.py::test_rich_fences_are_wired_into_the_renderer           # assertion: AssertionError: The rehype pipeline must stay limited to the block numberer, the media gallery and the curated...
@@ -813,8 +771,6 @@ test_workflow_assist_field_parity.py::test_authored_fields_match_the_editor_in_o
 test_workflow_assist_operations_security.py::test_agents_and_models_come_only_from_the_choices  # assertion: AssertionError: assert {'model_endpo...ype': '', ...} == {'model_endpo...ype': 'model'}
 test_workflow_authoring_history.py::test_replay_restores_exact_compiler_meaning[redone-preview]  # assertion: AssertionError: assert '02f5d741d10e...6ae1c2e80347a' == 'ee9028ac75ee...12b2784fe311f'
 test_workflow_auto_invoke_attempt_settings.py::test_workflow_auto_invoke_attempt_settings_wiring  # assertion: AssertionError: Expected prompt execution settings to use the configured auto-invoke attempt limit.
-test_workflow_cancellation.py::test_m365_authorization_denial_finishes_the_run_instead_of_waiting_again  # out of date: NameError: name 'capture_execution_identity' is not defined
-test_workflow_cancellation.py::test_runner_returns_cancelled_terminal_state_and_clears_active_run  # out of date: NameError: name 'capture_execution_identity' is not defined
 test_workflow_chat_delivery_off_golden.py::test_starting_a_workflow_with_results_in_chat_off_is_byte_identical_to_the_base[answer_and_run-absent]  # assertion: AssertionError: With Use Workflow Results In Chat absent, the first_write of the answer_and_run flow must matc...
 test_workflow_chat_delivery_off_golden.py::test_starting_a_workflow_with_results_in_chat_off_is_byte_identical_to_the_base[answer_and_run-off]  # assertion: AssertionError: With Use Workflow Results In Chat set to Off, the first_write of the answer_and_run flow must ...
 test_workflow_chat_delivery_off_golden.py::test_starting_a_workflow_with_results_in_chat_off_is_byte_identical_to_the_base[run_only-absent]  # assertion: AssertionError: With Use Workflow Results In Chat absent, the first_write of the run_only flow must match the ...
@@ -863,8 +819,6 @@ test_workflow_plan_replay_off_golden.py::test_workflows_without_a_saved_plan_mat
 test_workflow_plan_replay_off_golden.py::test_workflows_without_a_saved_plan_match_the_base[task_sequence]  # assertion: AssertionError: --- base
 test_workflow_plan_replay_routes.py::test_a_refused_replay_run_reaches_the_bell_with_its_fixed_reason  # assertion: AssertionError: The run carries the fixed reason: test_a_refused_replay_run_reaches_the_bell_with_its_fixed_re...
 test_workflow_priority_alerts.py::test_workflow_priority_alert_contracts          # assertion: assert "default_label='Open workflow'" in ' functions_workflow_runner.py\n"""\nWorkflow execution helpers for ...
-test_workflow_react_v2_integration.py::test_agent_preserves_custom_routing_and_workflow_budget_metadata[False]  # out of date: NameError: name 'resolve_model_inference_endpoint' is not defined
-test_workflow_react_v2_integration.py::test_agent_preserves_custom_routing_and_workflow_budget_metadata[True]  # out of date: NameError: name 'resolve_model_inference_endpoint' is not defined
 test_workflow_result_chat_routes.py::test_the_real_routes_answer_only_from_the_selected_stored_result  # assertion: AssertionError: , 'usage': {'total_tokens': '***REDACTED***', 'model': 'gpt-4o', 'prompt_tokens': '***REDACTED...
 test_workflow_result_review_paths.py::test_review_paths_withhold_copies_exports_replays_and_cached_searches  # assertion: AssertionError: E_MONITOR] No connection string found - skipping Application Insights setup
 test_workflow_run_history_source_recheck_fix.py::test_run_items_load_without_rechecking_the_runs_sources[group]  # assertion: assert 500 == 200

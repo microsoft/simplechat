@@ -1,7 +1,7 @@
 # test_workflow_react_v2_integration.py
 """
 Functional tests for the workflow and React V2 connection integration.
-Version: 0.261.122
+Version: 0.261.511
 Implemented in: 0.261.112
 
 The real agent configuration resolver must retain workflow budget metadata and
@@ -25,6 +25,8 @@ sys.path.insert(0, str(APP_ROOT))
 # Pure application helpers follow the standalone test's module-path setup.
 from functions_model_capabilities import project_model_budget_metadata, resolve_model_token_budget
 from functions_model_endpoint_types import get_model_endpoint_api_type, resolve_model_endpoint_request_model
+from functions_model_endpoint_urls import resolve_model_endpoint_route, routing_schema_version
+from model_endpoint_clients import resolve_model_inference_endpoint
 
 
 @pytest.mark.parametrize("per_user_enabled", [False, True])
@@ -57,6 +59,9 @@ def test_agent_preserves_custom_routing_and_workflow_budget_metadata(per_user_en
         "get_model_endpoint_api_type": get_model_endpoint_api_type,
         "resolve_model_endpoint_request_model": resolve_model_endpoint_request_model,
         "project_model_budget_metadata": project_model_budget_metadata,
+        "routing_schema_version": routing_schema_version,
+        "resolve_model_endpoint_route": resolve_model_endpoint_route,
+        "resolve_model_inference_endpoint": resolve_model_inference_endpoint,
     }
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), namespace)
     config = namespace["resolve_agent_config"](

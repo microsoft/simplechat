@@ -1,7 +1,7 @@
 # test_tabular_model_phase_policy.py
 """Functional tests for deterministic tabular failures and bounded phase telemetry.
 
-Version: 0.261.389
+Version: 0.261.511
 Implemented in: 0.261.388
 
 Executes the production retry guard with a local service, not a string assertion
@@ -34,10 +34,15 @@ def test_invalid_model_configuration_does_not_repeat_three_analysis_attempts(err
     source = Path(__file__).resolve().parents[1] / "application" / "single_app" / "route_backend_chats.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
     function = next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "run_tabular_sk_analysis")
-    invocation = next(
+    candidates = [
         node for node in ast.walk(function) if isinstance(node, ast.Try) and node.finalbody
         and any(isinstance(child, ast.Name) and child.id == "synthesis_exception" for child in ast.walk(node))
         and any(isinstance(child, ast.Name) and child.id == "model_started_at" for child in ast.walk(node))
+    ]
+    # The whole analysis now sits in an outer try/finally that closes the client; take the model call's own block.
+    invocation = next(
+        node for node in candidates
+        if not any(other is not node and other in candidates for other in ast.walk(node))
     )
     wrapper = ast.parse("async def invoke():\n    for attempt_number in range(1, 4):\n        pass\n").body[0]
     wrapper.body[0].body = [

@@ -1,7 +1,7 @@
 # test_gpt6_reasoning_model_parameters.py
 """
 Functional test for GPT-6 models using reasoning-model request parameters.
-Version: 0.261.219
+Version: 0.261.511
 Implemented in: 0.261.219
 
 GPT-6 models reject `max_tokens` ("Use 'max_completion_tokens' instead"), as GPT-5 and
@@ -19,11 +19,15 @@ from collections.abc import Mapping
 import pytest
 
 from test_support.app_source import run_definitions
+from test_support.app_stubs import import_app_module
 
 
 def load_behavior():
     namespace = run_definitions(
-        "model_endpoint_clients.py", {"OPENAI_REASONING_MODEL_PREFIXES", "ModelEndpointBehavior"}, {"Any": object},
+        "model_endpoint_clients.py", {"OPENAI_REASONING_MODEL_PREFIXES", "ModelEndpointBehavior"}, {
+            "Any": object,
+            "model_uses_mai_chat_api": import_app_module("functions_model_capabilities").model_uses_mai_chat_api,
+        },
     )
     return namespace["ModelEndpointBehavior"]
 

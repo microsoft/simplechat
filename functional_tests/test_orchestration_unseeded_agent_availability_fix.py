@@ -3,7 +3,7 @@
 """
 Functional test for V2 orchestration unseeded agent availability, workflow catalog
 ranking, and group chat upload attachment status sync.
-Version: 0.261.378
+Version: 0.261.511
 Implemented in: 0.261.378
 
 This test ensures that:
@@ -19,8 +19,11 @@ This test ensures that:
 """
 
 import ast
+from contextlib import nullcontext
+import copy
 from copy import deepcopy
 import importlib
+import logging
 import os
 import sys
 import types
@@ -89,6 +92,11 @@ def test_update_user_settings_defaults_missing_enable_agents_to_true():
         "timezone": __import__("datetime").timezone,
         "_set_request_cached_user_settings": lambda *args, **kwargs: None,
         "_delete_user_ui_settings_cache": lambda *args, **kwargs: None,
+        "copy": copy,
+        "logging": logging,
+        "SettingsConflictError": importlib.import_module("app_settings_store").SettingsConflictError,
+        # No endpoint here selects a managed CA bundle, so the product reserves nothing.
+        "reserve_model_endpoint_ca_references": lambda *args, **kwargs: nullcontext(False),
     }
     exec(compile(ast.Module(body=[node], type_ignores=[]), settings_path, "exec"), namespace)
     update_fn = namespace["update_user_settings"]

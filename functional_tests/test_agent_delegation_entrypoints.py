@@ -1,7 +1,7 @@
 # test_agent_delegation_entrypoints.py
 """Executable root/worker/stream context and cancellation coverage.
 
-Version: 0.261.139
+Version: 0.261.511
 Implemented in: 0.261.093
 Single orchestration contract updated in: 0.261.139
 """
@@ -281,7 +281,7 @@ def test_workflow_agent_hook_executes_parent_and_child_and_preserves_cancellatio
     names = {
         "_execute_agent_workflow", "_execute_cancelable_workflow_step",
         "_create_token_usage_aggregate", "_accumulate_token_usage_summary", "_finalize_token_usage",
-        "_workflow_agent_execution_context",
+        "_workflow_agent_execution_context", "_saved_analysis_agent_scope",
     }
     nodes = [node for node in source.body if isinstance(node, ast.FunctionDef) and node.name in names]
     stopped = threading.Event()
@@ -338,6 +338,7 @@ def test_workflow_agent_hook_executes_parent_and_child_and_preserves_cancellatio
         "_collect_agent_alert_targets": lambda *args: [],
         "_accumulate_token_usage": lambda *args: None,
         "_coerce_token_count": lambda value: int(value) if value is not None else None,
+        "invoke_workflow_agent": importlib.import_module("functions_workflow_context").invoke_workflow_agent,
     }
     exec(compile(ast.Module(body=nodes, type_ignores=[]), "workflow_agent_hooks", "exec"), namespace)
     app = Flask("workflow-test")
@@ -372,11 +373,15 @@ def test_isolated_runtime_preserves_normal_enabled_agent_core_tools(runtime, mon
             load_multiple_plugins=lambda manifests, user: loaded_actions.extend(manifests),
         ),
         "is_tabular_processing_enabled": lambda settings: settings.get("enable_tabular_processing", False),
+        # No Microsoft 365 actions are loaded here, so the preflight keeps the list unchanged.
+        "_preflight_m365_plugin_manifests": lambda manifests: manifests,
+        "current_agent_execution": importlib.import_module("agent_execution_context").current_agent_execution,
     }
     for name in ("time", "http", "wait", "math", "text", "fact_memory", "document_search", "tabular_processing", "chart", "embedding_model"):
         namespace[f"load_{name}_plugin"] = lambda kernel, *args, tool=name: kernel.plugins.setdefault(tool, tool)
     execute_functions("semantic_kernel_loader.py", {
-        "load_plugins_for_kernel", "load_agent_core_plugins",
+        "load_plugins_for_kernel", "load_agent_core_plugins", "_apply_agent_plugin_runtime_overlays",
+        "_prepare_plugin_manifests_for_runtime",
     }, namespace)
     settings = {
         "enable_http_plugin": enabled, "enable_wait_plugin": enabled,
@@ -573,6 +578,10 @@ def test_nonstream_fallback_rethrows_authentication_instead_of_generic_failure(r
         "FoundryAgentUserAuthenticationRequired": FoundryAgentUserAuthenticationRequired,
         "delegation_budget": SimpleNamespace(attempts=1), "log_event": lambda *args, **kwargs: None,
         "gpt_model": "model",
+        "M365ApprovalRequired": importlib.import_module("functions_m365_approvals").M365ApprovalRequired,
+        "M365SignInRequired": importlib.import_module("m365_interaction").M365SignInRequired,
+        "ActionCredentialsRequired": importlib.import_module("action_credential_contracts").ActionCredentialsRequired,
+        "UserInputRequired": importlib.import_module("agent_interaction_contracts").UserInputRequired,
     }
     exec(compile(ast.Module(body=[function], type_ignores=[]), "chat_fallback", "exec"), namespace)
     execute_functions("route_backend_chats.py", {"_agent_authentication_required_payload"}, namespace)

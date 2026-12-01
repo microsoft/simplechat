@@ -1,7 +1,7 @@
 # test_workflow_cancellation.py
 """
 Functional test for active workflow cancellation.
-Version: 0.261.507
+Version: 0.261.511
 Implemented in: 0.250.062
 Deletion/runtime conflict responses implemented in: 0.261.305
 
@@ -26,6 +26,23 @@ sys.path.insert(0, str(APP_ROOT))
 from functions_m365_workflow_binding import M365_ACTIVE_STATES
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
 from m365_interaction import M365SignInRequired
+from action_usage import action_usage_identity
+from agent_execution_context import AgentExecutionCancelled, capture_execution_identity
+from dataclasses import replace
+from functions_workflow_execution import current_workflow_execution
+from public_source_policy import current_public_source_policy, public_source_policy_context
+
+# The identity and scopes run_personal_workflow opens before it starts the run.
+RUN_SCOPE = {
+    "current_workflow_execution": current_workflow_execution,
+    "capture_execution_identity": capture_execution_identity,
+    "replace": replace,
+    "current_public_source_policy": current_public_source_policy,
+    "public_source_policy_context": public_source_policy_context,
+    "action_usage_identity": action_usage_identity,
+    "_workflow_delegation_scope": lambda identity=None: nullcontext(),
+    "AgentExecutionCancelled": AgentExecutionCancelled,
+}
 from functions_workflow_execution import assert_workflow_execution_owned, current_workflow_execution
 RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 ROUTES_FILE = APP_ROOT / "route_backend_workflows.py"
@@ -386,6 +403,7 @@ def test_runner_returns_cancelled_terminal_state_and_clears_active_run():
     cancelled_items = []
     logged_runs = []
     namespace = {
+        **RUN_SCOPE,
         "workflow_alert_signal_scope": lambda *args, **kwargs: nullcontext(),
         "_ensure_execution_context": lambda *args, **kwargs: nullcontext(),
         "workflow_m365_manifests": lambda workflow: ([], dict(workflow)),
@@ -451,11 +469,15 @@ def test_m365_authorization_denial_finishes_the_run_instead_of_waiting_again():
         RUNNER_FILE,
         function_names=("run_personal_workflow", "_fail_m365_workflow_run"),
         namespace={
+            **RUN_SCOPE,
             "workflow_alert_signal_scope": lambda *args: nullcontext(),
             "_run_personal_workflow_impl": denied,
             "_get_workflow_run_record": lambda *args: None,
             "_save_workflow_run_record": lambda workflow, run: saved.append(dict(run)),
             "_utc_now_iso": lambda: "2026-09-17T12:00:00+00:00",
+            "_get_workflow_group_id": lambda workflow: str(workflow.get("group_id") or ""),
+            "_get_workflow_scope": lambda workflow: "group" if workflow.get("group_id") else "personal",
+            "log_workflow_run": lambda **kwargs: None,
             "M365PolicyError": M365PolicyError,
             "log_event": lambda *args, **kwargs: None,
             "logging": logging,

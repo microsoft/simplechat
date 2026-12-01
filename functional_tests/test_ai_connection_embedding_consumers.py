@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_consumers.py
 """
 Functional coverage for embedding consumer wiring and persistence boundaries.
-Version: 0.261.400
+Version: 0.261.511
 Implemented in: 0.261.106
 
 Load the actual consumer functions/classes against isolated collaborators to
@@ -170,7 +170,7 @@ class EmbeddingConsumerTests(unittest.TestCase):
 
     def test_retrieval_cache_keys_are_isolated_by_embedding_profile_for_every_scope(self):
         namespace = {
-            "hashlib": hashlib, "List": List, "Optional": Optional,
+            "hashlib": hashlib, "Dict": Dict, "List": List, "Optional": Optional,
             "get_personal_document_fingerprint": lambda scope: "personal-v1",
             "get_group_document_fingerprint": lambda scope: "group-v1",
             "get_public_workspace_document_fingerprint": lambda scope: "public-v1",

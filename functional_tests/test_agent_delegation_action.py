@@ -1,7 +1,7 @@
 # test_agent_delegation_action.py
 """Executable regression tests for the Call agent action contract.
 
-Version: 0.261.505
+Version: 0.261.511
 Implemented in: 0.261.093
 
 Exercise real manifest normalization, save validation, and full-agent attachment
@@ -26,6 +26,7 @@ import pytest
 from flask import Flask, session
 from jsonschema import Draft7Validator
 
+from test_support.module_imports import load_module_imports
 from test_support.agent_delegation import (
     APP_ROOT,
     delegation_environment,
@@ -393,7 +394,23 @@ def test_storage_save_executes_shared_validation_before_persistence(environment,
         f"WORKSPACE_IDENTITY_SCOPE_{scope.upper()}": scope,
     }
     function_name = f"save_{scope}_action"
-    execute_functions(f"functions_{scope}_actions.py", {function_name}, namespace)
+    file_name = f"functions_{scope}_actions.py"
+    # The save runs with the module helpers it reaches and the module's own imports;
+    # the delegation environment stands in for storage, settings and governance.
+    functions = {
+        node.name: node for node in ast.parse((APP_ROOT / file_name).read_text(encoding="utf-8")).body
+        if isinstance(node, ast.FunctionDef)
+    }
+    selected, pending = {}, [function_name]
+    while pending:
+        name = pending.pop()
+        if name in selected or (name in namespace and name != function_name):
+            continue
+        selected[name] = functions[name]
+        pending.extend(node.id for node in ast.walk(functions[name])
+                       if isinstance(node, ast.Name) and node.id in functions)
+    load_module_imports(file_name, list(selected.values()), namespace)
+    execute_functions(file_name, set(selected), namespace)
     args = (action,) if scope == "global" else (scope_id, action)
     kwargs = {"user_id": "actor"} if scope in ("group", "global") else {"enforce_governance": False}
     app = Flask(__name__)

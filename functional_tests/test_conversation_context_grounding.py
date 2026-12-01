@@ -2,7 +2,7 @@
 # test_conversation_context_grounding.py
 """
 Functional test for conversation context grounding.
-Version: 0.250.101
+Version: 0.261.511
 Implemented in: 0.250.101
 
 This test ensures each user turn provides bounded, credential-sanitized message
@@ -14,6 +14,7 @@ import json
 import sys
 from copy import deepcopy
 from pathlib import Path
+from test_support.module_imports import load_module_imports
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -25,6 +26,7 @@ CONFIG_FILE = SINGLE_APP_DIR / 'config.py'
 
 sys.path.insert(0, str(SINGLE_APP_DIR))
 
+from functions_generated_file_exports import build_generated_file_output_guidance  # noqa: E402
 from functions_conversation_context import (  # noqa: E402
     CONVERSATION_CONTEXT_FUNCTION_NAME,
     CONVERSATION_CONTEXT_MAX_JSON_CHARS,
@@ -370,6 +372,7 @@ def test_document_action_message_builders_place_context_before_user():
         '_get_workflow_url_access_system_content': lambda context: (
             (context or {}).get('content', '')
         ),
+        'build_generated_file_output_guidance': build_generated_file_output_guidance,
     }
     module = ast.Module(body=selected_nodes, type_ignores=[])
     exec(compile(module, str(WORKFLOW_RUNNER_FILE), 'exec'), namespace)
@@ -403,18 +406,27 @@ def test_document_action_message_builders_place_context_before_user():
 def test_per_document_results_preserve_resolved_context():
     workflow_source = WORKFLOW_RUNNER_FILE.read_text(encoding='utf-8')
     parsed = ast.parse(workflow_source, filename=str(WORKFLOW_RUNNER_FILE))
-    combine_node = next(
-        node
-        for node in parsed.body
-        if isinstance(node, ast.FunctionDef)
-        and node.name == '_combine_per_document_analysis_results'
-    )
     namespace = {
         '_merge_token_usage_summaries': lambda results: None,
         '_select_preferred_workflow_alert_targets': lambda targets: targets,
     }
-    module = ast.Module(body=[combine_node], type_ignores=[])
-    exec(compile(module, str(WORKFLOW_RUNNER_FILE), 'exec'), namespace)
+    # Load the combiner with every runner helper it reaches, except the two stubbed above;
+    # the names it imports come from the runner's own import statements.
+    functions = {
+        node.name: node for node in parsed.body if isinstance(node, ast.FunctionDef)
+    }
+    selected, pending = [], ['_combine_per_document_analysis_results']
+    while pending:
+        name = pending.pop()
+        if name in namespace or any(node.name == name for node in selected):
+            continue
+        selected.append(functions[name])
+        for node in ast.walk(functions[name]):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in functions:
+                pending.append(node.id)
+    load_module_imports('functions_workflow_runner.py', selected, namespace)
+    module = ast.Module(body=selected, type_ignores=[])
+    exec(compile(ast.fix_missing_locations(module), str(WORKFLOW_RUNNER_FILE), 'exec'), namespace)
 
     combined = namespace['_combine_per_document_analysis_results']([
         {
