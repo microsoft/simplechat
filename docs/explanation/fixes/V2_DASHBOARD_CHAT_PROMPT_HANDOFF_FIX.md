@@ -1,6 +1,6 @@
 # V2 Dashboard Chat Prompt Handoff Fix
 
-Fixed/Implemented in version: **0.261.517**
+Fixed/Implemented in version: **0.261.519**
 
 The application version is recorded in `application/single_app/config.py`.
 
@@ -49,7 +49,7 @@ was doing its job; the handoff crossed the epoch boundary it had just created.
 |------|--------|
 | `application/v2_ui/src/components/chat/Composer.tsx` | The draft-handoff effect applies a new-conversation handoff in two steps |
 | `ui_tests/test_v2_control_center_dashboard.py` | Version header updated; the existing test is the regression test |
-| `application/single_app/config.py` | `VERSION` 0.261.516 → 0.261.517 |
+| `application/single_app/config.py` | `VERSION` 0.261.518 → 0.261.519 |
 
 ### Code change
 
