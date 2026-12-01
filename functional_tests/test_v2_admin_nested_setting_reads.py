@@ -2,7 +2,7 @@
 # test_v2_admin_nested_setting_reads.py
 """
 Functional test for V2 admin reads of settings saved at a nested path.
-Version: 0.261.274
+Version: 0.261.516
 Implemented in: 0.261.260
 Section status may take arguments after the field index, such as runtime flags: 0.261.274
 
@@ -17,7 +17,7 @@ shown before a saved client secret is cleared.
 
 This test saves a Foundry connection through the real normalizer, masks it the way
 the settings GET does, runs the real TypeScript readers against the real field schema
-through ``test_v2_admin_nested_setting_reads.mjs``, and hands the resulting
+through ``test_support/v2_admin_nested_setting_reads.mjs``, and hands the resulting
 connection-test payload to the real server-side Web Search test. A copy of any of
 those would prove nothing about the code that ships.
 """
@@ -42,7 +42,7 @@ from test_support.versioning import assert_app_version_at_least
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 PAGE_TSX = REPO_ROOT / "application" / "v2_ui" / "src" / "pages" / "AdminSettingsPage.tsx"
-COMPANION = Path(__file__).resolve().with_suffix(".mjs")
+COMPANION = Path(__file__).resolve().parent / "test_support" / "v2_admin_nested_setting_reads.mjs"
 
 SECTION_ID = "web-search-section"
 MINIMUM_NODE = (22, 6)

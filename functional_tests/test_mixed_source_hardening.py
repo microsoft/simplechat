@@ -2,7 +2,7 @@
 # test_mixed_source_hardening.py
 """
 Functional tests for mixed-source hardening, extraction, and rollout.
-Version: 0.261.508
+Version: 0.261.516
 Implemented in: 0.250.070; direct-run telemetry isolation updated in 0.250.160; aggregate tabular parity harness coverage updated in 0.250.166; telemetry allowlist coverage updated in 0.261.305
 
 This test ensures Phase 6 of #1061 preserves the bounded Phase 1-5 evidence
@@ -170,7 +170,7 @@ def _load_document_analysis_module():
                 sys.modules[name] = original
 
 
-def test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis():
+def test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis(monkeypatch):
     """Analyze and Compare receive the compacted envelopes represented in the prompt."""
     manifest = [{
         "document_id": "table-1",
@@ -188,6 +188,22 @@ def test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis():
         status=orchestration.EVIDENCE_STATUS_COMPLETED,
         summary="Computed row count: 42.",
         coverage={"terminal": True, "tool_call_count": 1},
+    )
+
+    # The handoff re-checks each authorized source through content screening (816d1448b),
+
+    # which reads the signed-in user and the stored document. Screening has its own tests;
+
+    # this manifest is already authorized, so the check is switched off here.
+
+    monkeypatch.setitem(
+
+        orchestration.build_mixed_source_evidence_handoff.__globals__,
+
+        "assert_evidence_available",
+
+        lambda evidence, user_id=None, **kwargs: None,
+
     )
 
     handoff = orchestration.build_mixed_source_evidence_handoff(

@@ -2,7 +2,7 @@
 # test_azurecli_upgrade_script.py
 """
 Functional test for Azure CLI code-only upgrade script.
-Version: 0.241.095
+Version: 0.261.516
 Implemented in: 0.241.079
 
 This test ensures that the Azure CLI deployer includes a standalone upgrade
@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 UPGRADE_SCRIPT = REPO_ROOT / "deployers" / "azurecli" / "upgrade-simplechat.ps1"
 DEPLOYER_README = REPO_ROOT / "deployers" / "azurecli" / "README.md"
 REFERENCE_DOC = REPO_ROOT / "docs" / "reference" / "deploy" / "azurecli_powershell_deploy.md"
-UPGRADE_GUIDE = REPO_ROOT / "docs" / "how-to" / "upgrade_paths.md"
+UPGRADE_GUIDE = REPO_ROOT / "docs" / "guides" / "upgrade-paths.md"
 
 
 def require_contains(content: str, expected: str, description: str) -> None:
@@ -42,17 +42,17 @@ def test_azurecli_upgrade_script() -> bool:
     )
     require_contains(
         script_content,
-        "az acr build",
+        "'acr', 'build',",
         "Azure CLI ACR build command",
     )
     require_contains(
         script_content,
-        "az webapp config container set",
+        "'webapp', 'config', 'container', 'set',",
         "Azure CLI web app container update command",
     )
     require_contains(
         script_content,
-        "az webapp restart",
+        "'webapp', 'restart',",
         "Azure CLI web app restart command",
     )
     require_contains(

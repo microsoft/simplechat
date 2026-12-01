@@ -1,7 +1,7 @@
 # test_custom_pages_wiring.py
 """
 Functional test for Custom Pages wiring.
-Version: 0.250.106
+Version: 0.261.516
 Implemented in: 0.242.023
 Updated in: 0.250.106
 
@@ -266,8 +266,8 @@ def test_custom_pages_developer_guide_single_source():
     """Validate the Custom Pages how-to is the source for the in-app guide."""
     dockerfile = read_text("application/single_app/Dockerfile")
     app_guide = read_text("application/single_app/docs/how-to/custom_pages.md")
-    docs_guide = read_text("docs/how-to/custom_pages.md")
-    index = read_text("docs/how-to/index.md")
+    docs_guide = read_text("docs/guides/create-custom-pages.md")
+    index = read_text("docs/guides/index.md")
 
     if "docs/how-to/custom_pages.md" in dockerfile:
         raise AssertionError("Dockerfile should not depend on repository-level docs for Custom Pages guide content.")
@@ -277,7 +277,7 @@ def test_custom_pages_developer_guide_single_source():
     assert_contains(app_guide, "Pattern 3: Python-Backed Jinja Page with Backend API", "Python-backed page guide section")
     assert_contains(docs_guide, "application/single_app/docs/how-to/custom_pages.md", "docs how-to pointer to in-app guide")
     assert_contains(docs_guide, "Do not duplicate the full guide", "docs how-to duplication warning")
-    assert_contains(index, "/how-to/custom_pages/", "how-to index custom pages link")
+    assert_contains(index, "/guides/create-custom-pages/", "guides index custom pages link")
 
 
 def run_tests():

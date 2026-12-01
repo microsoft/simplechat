@@ -2,7 +2,7 @@
 # test_agent_template_gallery_actions_to_load_xss_fix.py
 """
 Functional test for agent template gallery actions_to_load XSS hardening.
-Version: 0.241.022
+Version: 0.261.516
 Implemented in: 0.241.020
 
 This test ensures the gallery renders actions_to_load as inert text and that
@@ -38,7 +38,7 @@ FIX_DOC = os.path.join(
     'docs',
     'explanation',
     'fixes',
-    'v0.241.020',
+    'v0.241.022',
     'AGENT_TEMPLATE_GALLERY_ACTIONS_TO_LOAD_XSS_FIX.md',
 )
 

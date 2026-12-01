@@ -1,7 +1,7 @@
 # test_stored_xss_share_activity_and_masking_fix.py
 """
 Functional test for stored XSS sharing, activity, and masking hardening.
-Version: 0.241.022
+Version: 0.261.516
 Implemented in: 0.241.020
 
 This test ensures document-sharing modals, group activity rendering, and chat
@@ -22,7 +22,7 @@ GROUP_SHARE_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "wo
 WORKSPACE_SHARE_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "workspace" / "workspace-documents-sharing.js"
 CHAT_ROUTE = ROOT_DIR / "application" / "single_app" / "route_backend_chats.py"
 CONFIG_FILE = ROOT_DIR / "application" / "single_app" / "config.py"
-FIX_DOC = ROOT_DIR / "docs" / "explanation" / "fixes" / "v0.241.020" / "STORED_XSS_SHARE_ACTIVITY_AND_MASKING_FIX.md"
+FIX_DOC = ROOT_DIR / "docs" / "explanation" / "fixes" / "v0.241.022" / "STORED_XSS_SHARE_ACTIVITY_AND_MASKING_FIX.md"
 
 
 def read_text(path: Path) -> str:

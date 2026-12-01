@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Control Center management pagination.
-Version: 0.241.030
+Version: 0.261.516
 Implemented in: 0.241.030
 
 This test ensures that user, group, and public workspace management views expose
@@ -14,6 +14,8 @@ management search fields include IDs.
 import re
 import sys
 from pathlib import Path
+
+import pytest
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -28,6 +30,24 @@ PAGE_SIZE_SELECT_IDS = [
     "groupManagementPerPageSelect",
     "publicWorkspaceManagementPerPageSelect",
 ]
+
+
+@pytest.fixture
+def route_source():
+    """Source of the Control Center backend routes."""
+    return ROUTE_FILE.read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def template_source():
+    """Source of the Control Center template."""
+    return TEMPLATE_FILE.read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def js_source():
+    """Source of the Control Center client script."""
+    return JS_FILE.read_text(encoding="utf-8")
 
 
 def assert_contains(source, expected, description):

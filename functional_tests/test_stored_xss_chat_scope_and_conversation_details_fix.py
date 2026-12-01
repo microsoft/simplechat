@@ -1,7 +1,7 @@
 # test_stored_xss_chat_scope_and_conversation_details_fix.py
 """
 Functional test for chat scope-lock and conversation-details XSS hardening.
-Version: 0.241.022
+Version: 0.261.516
 Implemented in: 0.241.019
 
 This test ensures stored workspace and conversation metadata values are encoded
@@ -17,7 +17,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 CHAT_DOCUMENTS_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "chat" / "chat-documents.js"
 CHAT_CONVERSATION_DETAILS_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "chat" / "chat-conversation-details.js"
 CONFIG_FILE = ROOT_DIR / "application" / "single_app" / "config.py"
-FIX_DOC = ROOT_DIR / "docs" / "explanation" / "fixes" / "v0.241.020" / "CHAT_SCOPE_LOCK_AND_CONVERSATION_DETAILS_XSS_FIX.md"
+FIX_DOC = ROOT_DIR / "docs" / "explanation" / "fixes" / "v0.241.022" / "CHAT_SCOPE_LOCK_AND_CONVERSATION_DETAILS_XSS_FIX.md"
 
 
 def read_text(path: Path) -> str:
@@ -64,7 +64,9 @@ def test_conversation_details_modal_escapes_untrusted_metadata_fields() -> None:
         "escapeHtml(error.message || 'Unknown error')",
         "const safeConversationId = escapeHtml(conversationId);",
         "const safeDisplayName = escapeHtml(displayName);",
-        "const safeParticipantName = escapeHtml(participant.name || 'Unknown User');",
+        # Participants render through renderParticipantsSection, which escapes the name.
+        "const displayName = participant.display_name || participant.name || 'Unknown User';",
+        "<div class=\"fw-semibold text-truncate\">${safeDisplayName}${statusBadgesHtml}</div>",
         "const safeDocumentTitle = escapeHtml(documentTitle);",
         "const safeClassification = escapeHtml(doc.classification || 'None');",
         "const safeSourceUrl = sanitizeHttpUrl(sourceValue);",

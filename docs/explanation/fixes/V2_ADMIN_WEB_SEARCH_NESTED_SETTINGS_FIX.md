@@ -74,7 +74,7 @@ No settings document, API route or server-side validation changed.
 
 ### Tests
 
-- `functional_tests/test_v2_admin_nested_setting_reads.py`, with `test_v2_admin_nested_setting_reads.mjs`, runs this end to end:
+- `functional_tests/test_v2_admin_nested_setting_reads.py`, with `functional_tests/test_support/v2_admin_nested_setting_reads.mjs`, runs this end to end:
   1. Saves a Foundry connection through the real `normalize_admin_settings_updates`.
   2. Masks the saved secret with `redact_admin_settings_secrets_for_api`, as the V2 settings response does.
   3. Runs the real TypeScript readers against the real field schema.

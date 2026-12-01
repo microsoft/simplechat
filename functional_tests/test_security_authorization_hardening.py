@@ -1,7 +1,7 @@
 # test_security_authorization_hardening.py
 """
 Functional test for security authorization hardening.
-Version: 0.261.511
+Version: 0.261.516
 Implemented in: 0.241.007; 0.241.010; 0.241.011; 0.241.013; 0.241.014; 0.241.022
 
 This test ensures Azure AI Search filter literals are escaped, active group
@@ -92,7 +92,7 @@ FIX_DOC = os.path.join(
     "docs",
     "explanation",
     "fixes",
-    "v0.241.020",
+    "v0.241.022",
     "PUBLIC_WORKSPACE_DETAILS_DISCLOSURE_FIX.md",
 )
 
@@ -521,7 +521,7 @@ def test_tabular_plugin_binds_request_scopes_before_blob_access():
         "def _resolve_authorized_scope_arguments(",
         "authorized_context = self._resolve_authorized_scope_arguments(",
         "override and self._is_authorized_blob_location(",
-        "return json.dumps({\"error\": str(exc)})",
+        "return json.dumps(self._tabular_error_payload(exc))",
     ]
     missing = [snippet for snippet in required_snippets if snippet not in source]
     assert not missing, f"Missing tabular authorization snippets: {missing}"
@@ -546,7 +546,7 @@ def test_fact_memory_plugin_uses_authorized_request_scope():
         "scope_type=authorized_scope['scope_type']",
         "scope_id=authorized_scope['scope_id']",
         "conversation_id=authorized_scope['conversation_id']",
-        "[FactMemoryPlugin] Overriding mismatched fact-memory scope in tool call.",
+        "[FACT_MEMORY_PLUGIN] Overriding mismatched fact-memory scope in tool call.",
     ]
     missing = [snippet for snippet in required_snippets if snippet not in source]
     assert not missing, f"Missing fact-memory authorization snippets: {missing}"
