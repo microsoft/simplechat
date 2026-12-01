@@ -82,6 +82,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -111,8 +113,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "7adc3ed3e01efbcac6f78bd0e3a35748f4644daaac79bbd2655428465ce79fe7",
-   "stored_sha256": "952613aef25577e4a83ac9fe51ab625d7bed2e3d8c4d2460cff34379ce592f82",
+   "result_sha256": "f457b0b2d6e6fc75c83e0fc474e5117e6a24e3f15e283e8e9550a60d9177589c",
+   "stored_sha256": "80e3f6d9242f36d7c9e7a96438c504de11d24788410380ad59ae35729c130ce5",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -218,6 +220,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -247,8 +251,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "a09330708961a8e5a704e0af81d866517f6a4d3745af1945459dcfa0c83beaa9",
-   "stored_sha256": "d71c476a4904fd0c43fae824febebec2df3a984742e1ebc108f75ecf04eb13ed",
+   "result_sha256": "85349e38afa015fc58db41005c2cbfbf690d7f28302c6fbef2daf0443d09ecf7",
+   "stored_sha256": "2d725ce39fed2638a994681ba65a304d2e638e6d7902d55aaa85ed792c11293b",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -320,6 +324,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -349,8 +355,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "fe5445aaa42f36cde85d5353a52163beff86afedad7544417ded46373b0fcce0",
-   "stored_sha256": "c63005cb75aca662e004f073a8b263d440eb475924866af86c1b8b9fc82ec066",
+   "result_sha256": "ccb26753598bf823cbfea115e46d610f524a4c095d235feca55d0560df7a11e4",
+   "stored_sha256": "62f8d67b2d27e4d783411528356795696d86b5e021714baf59f6dca0154687d4",
    "summary": {
     "alert_mode": "rules",
     "conversation_id": "",
@@ -427,6 +433,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -456,8 +464,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "01f3646801e5bc1d1ac2e9bb8ddd1a8be8098c1e19461a4f156708ebfa257bd7",
-   "stored_sha256": "0edcddf6e0d432c5ab76fc9bb4b86bfb8d31fe1e594642b8c5ecf7fbe8bdf557",
+   "result_sha256": "220c4a1cdd5020da4a76ddff24aee0c36a38248dbbf31c476026cde3533cf8f9",
+   "stored_sha256": "d948469a09fb32a703fe85c46a302bf5284cde5dc227fc1aa0c8c3e4549e2a42",
    "summary": {
     "alert_mode": "rules",
     "conversation_id": "",
@@ -577,6 +585,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -606,8 +616,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "a0db4fe73db9931c151ca9135d1d9f24793a2882c17301cf290f3f24753c0083",
-   "stored_sha256": "5895a93bd668820f4a49139c5a91e852d8a3e3ddd8f0720c1c81ed5ed1ecc7a7",
+   "result_sha256": "39e8e68d467dca87f3758ea17d2c7414ac76c7c2856c9418e721a2f13d8df536",
+   "stored_sha256": "d5400f77bef7bdbe9b2f441764ba15fa0136f91405ae673f779d7507d7203d9f",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -824,6 +834,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -853,8 +865,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "2c36a30324077e487fffbf892a73307416854af101b31589e86e59c22f1a7ad7",
-   "stored_sha256": "4c76141f52d5828b4a2268789657a8bb6aa4856dc3c7902397b252f48c985b03",
+   "result_sha256": "ed701585d9db6062dde55f67a1af97777f3544f460b242cf682dcaef935085a3",
+   "stored_sha256": "d433a849150f81394ad3290e2e4346924f3a532f5e5e57d2ee0b331461a0c014",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -957,6 +969,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -986,8 +1000,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "338ed332b43e6b0dc28f4c00d8678284e8adaa1f71a81135b4978c4053e6705e",
-   "stored_sha256": "70f292bb22e976c60fe805b8fbf85552a5acfe4cb086826ab883860066b03fcc",
+   "result_sha256": "7c880be9bdb2b828bb48f4bb95b5c3ec5b503608214dab4a2c3f798751b96d10",
+   "stored_sha256": "d1dffeeea16bab51cb16ad791e4911e192187d90e8791cdbce1a5beb4070e2de",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -1066,6 +1080,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1095,8 +1111,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "6e24643724efe2378c6220de05e2d508a22546170ba6c0734839733aa3bc51c6",
-   "stored_sha256": "b998ccd0d7feebe7b554a4b36c64b8d0be5111e7ef08ea5e456c3eaceb62303e",
+   "result_sha256": "75ea6b26fdb49322ac17bada39677b084c313dbcba4078a4cc7f6f735857d895",
+   "stored_sha256": "2f4655ecb375abe081822cb2a3c7e820acc6cc36315c9705cd03c693b0148c7d",
    "summary": {
     "alert_mode": "every_run",
     "conversation_id": "",
@@ -1169,6 +1185,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1198,8 +1216,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "d8796c1751a0649b08c817b3fb0ee7ccb0e7ba14d8053caab0e9c719de02d78d",
-   "stored_sha256": "04e8ada0564858ec5310849d0968b329e37b8cefb9e27a382806498dd470db49",
+   "result_sha256": "c715b6296431d54f78e24b42d770fe5c7a1b134437ea9847bd16064ac1d00a4c",
+   "stored_sha256": "007a1a81d09eab575fd65a8fb43da4861d4c2991206da8a548cbaf8e9f178861",
    "summary": {
     "alert_mode": "every_run",
     "conversation_id": "",
@@ -1274,6 +1292,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1303,8 +1323,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "b495422f6eec7037a948e1463fd2873943a6331e4d15a75cd9795dd10018a3d8",
-   "stored_sha256": "4f95a7c7c191df5f91b450ecce9f4341510de5b302a2732e4ab542c1dc19691d",
+   "result_sha256": "d003a0457ee7cc87dad1cd4126a397cba24ec27bc001fe00994c9ce3082d763d",
+   "stored_sha256": "b550bb82d865f923b209298c67e62703684b1f534b23bb9cc965d037071900fb",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -1374,6 +1394,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1403,8 +1425,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "95720b62cd9e457ea9d1b118e83e826eceabb587aa4f68e4e247fc562ef99edc",
-   "stored_sha256": "68a45594d07ff27b3efca35587dd9e8980d28188e664a4fd53e223643400bcd6",
+   "result_sha256": "0d268c76f13fde63864c368cc2cce9727c95f9b0f1bf811043726a0ccb32ae00",
+   "stored_sha256": "490d6ed90826d50b7dd7eb719c8f2108696cb48321bd5c380e5e809d23bffb4c",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -1474,6 +1496,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1503,8 +1527,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "c04c46adb37535f56cfd4d83313dbf0d3c194e44eb005afa41401dc568516882",
-   "stored_sha256": "1fcabb29f0442dba5142122f4054634febab71c8177d77bec2b44fd29b14410c",
+   "result_sha256": "6f77179255317ee76d4012bf2ee6ced22e3081df4056b4315ca0dfda3b57f44b",
+   "stored_sha256": "6286c519a28a71950265b94485c8fdb120398ccfee04c763d4e07f3374b588c6",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -1576,6 +1600,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1605,8 +1631,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "10b0cd54fba4926fc390d9cc2af87f2a50708c844c351667e95564e18ee87e1f",
-   "stored_sha256": "2b6896568caa04c4c327fbc234a43ac9b2bdf29d48ca23d499088e46056010fa",
+   "result_sha256": "b45c10f98aba5d6b44448d256fdd15db2fbb652d9af83f81370fc1b77643b9a7",
+   "stored_sha256": "451ebf6ace26b1355e8511807e7efcf9bcc333746cbbd618cce07a849eb45969",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -1676,6 +1702,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1705,8 +1733,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "d8edbda38d2ef51498e6cacb0bb7af1f9c41b85b921284e5246871eb8462abb6",
-   "stored_sha256": "8a065d73f83bb0d9017020a41f56167a6bf07d489197880fc9e20f68eabac713",
+   "result_sha256": "db6cfcc08e01a4bcb0752d9e2b861edc322739e1aac254a25d8d1e18d4d6652e",
+   "stored_sha256": "e6cf18dc7a1e46b3ccfeb2d2dce2a3f2b62ad0d314e8d87b80af2043954f77a3",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -1776,6 +1804,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1805,8 +1835,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "770e37ace481293f92c582b5178841144eb4e0fda476b49de3bed0363dfc0fac",
-   "stored_sha256": "e2b9f548620e19a036dbcc97ec6d03628f76d702eb40354746cb1ec4ed20dfea",
+   "result_sha256": "7d0a1e75434cd8c628c112135843a12096e606112f717943bb3b3b5bff648ad2",
+   "stored_sha256": "83177e5cf52253d06dc6fa5c5be2e188db6d61b08fc650b332d5c842cdfd47c5",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -1896,6 +1926,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -1925,8 +1957,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "b71b4bdabc2b33d707df40e941b132b7ed40d2017a5d48603d23d50196f09988",
-   "stored_sha256": "ef8cec582930d0eb4251e6380aacddf5c2780248a81adece6d598610b2e9cb12",
+   "result_sha256": "d98fd7a6c40235c8367c21d2b546e335d50c1136476dee0dd401658c4c4c9891",
+   "stored_sha256": "bc38cf60341af2cbaf60aace49a1d839f6f6dbd25bcca15d9d1edd9989c7d542",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -2014,6 +2046,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2043,8 +2077,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "70d0a1149f2ba9209c2f4a23f22de487cc81d665dbf1ec955bd8fff9cef07139",
-   "stored_sha256": "16d17f1443886678b85b4c9648e1d714b79b762b1790438e5fa1265f7682fc75",
+   "result_sha256": "c826e454483683a8e69a449ea1ad7e8fd4132473b8182ede2b4c813d62b6ead7",
+   "stored_sha256": "08df0374cd7ef0d282bada6c354342c149c7c9bbab51a39488e794cb36bd32b0",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -2116,6 +2150,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2143,8 +2179,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "4c21f8f62901795331ec8c4f9350d5553e7fe27a23c2a1fbd3dad9f0f68bac28",
-   "stored_sha256": "31e8b56533f703cddc2027bbbedda8a884bd673991cd6c4ec2ea17336f065ed7",
+   "result_sha256": "577a146ada01f0d3b68bd92b48107b0cfdbea936f8b28595c6284e5fa7fb65cf",
+   "stored_sha256": "f14cf353389658af1ab62bed2f15a896f4a091f27b2570ea681cb5dbb23bbb8e",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "conv-group",
@@ -2256,6 +2292,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2287,8 +2325,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "9269149bdb28e1f3819ff396498f88182a5d30234537771a7a4e33d6265f2d1d",
-   "stored_sha256": "3623192cb608629f0858a43d81cd2dfa82ccafe978f20fd0cebde1826702723c",
+   "result_sha256": "4daddadd9b6e43f946de38a37acc6704d01184f2794f88d3b5c0e017bad91c23",
+   "stored_sha256": "eab5db91c9267009cfd72a347bb5472ce95f0198a9a181089d9479ba4ac24e29",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -2358,6 +2396,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2389,8 +2429,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "4ea00805a27cf9208358355faa5613b85f96f9897ae3666f6249d2dc3ce7e249",
-   "stored_sha256": "6a1e451434fe10133ffb552b557523696a5320de90e8177c4073dae5aff9b82c",
+   "result_sha256": "7831c33e9e29e12a35b6a155573a40f0ed83de7d39622f54455f9c05b8c4b59d",
+   "stored_sha256": "ae540a9506744a776a5e517b5a4be9147f4885508c29ce08b629da3779f07293",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -2474,6 +2514,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2503,8 +2545,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "59d59c2bad5d03e062a5905bb2b48d97b3c1c4f1f4dce29f387a6ecc78b7bd6e",
-   "stored_sha256": "9fdfcf550f074a477f381fddf291f7a031d489242c80b0b789d4784a050678e5",
+   "result_sha256": "9102c21d5a42856525b699405863242daec5a2ce6607019400007822ee2439c8",
+   "stored_sha256": "e4d02f14b8e7ca3bc54f7b6d1d863ed4bce81f1513f68b4ab336d02c577ff3b4",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -2586,6 +2628,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2615,8 +2659,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "edf6f0b837fc2a06850503fd1a65d5dddec142d97475bcbdac1d531f49f4f46b",
-   "stored_sha256": "c8f7a797d3e12e33c8bfe2b05639699d55627db4537b5cee5c0b5277ecc81b51",
+   "result_sha256": "340c44687545ac9525e199aab4313b8079312009832132a76d09e553e56b82e0",
+   "stored_sha256": "270cc5d545420998f3708d059b3de4aeb145732ef794d553fdb2928ab2120eb9",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -2685,6 +2729,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2714,8 +2760,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "25e37989312e585164e6c80d3278b14c5f7f53bc5953f26dabb8ab3b0b943b60",
-   "stored_sha256": "ed51445264eb00f0150989e82289782966365958a8677724338c53e2d31fe4b9",
+   "result_sha256": "295a8dce0262a3fbd0d93503b3649e2c1edfd1576f22ec1f9654e512d92a04f5",
+   "stored_sha256": "c52b01b08b5a5c2de7c7196a9a33da1a0bdc541ce3596167f4baeebb7fe09d78",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -2785,6 +2831,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2814,8 +2862,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "830d09e996fdc19fce87c6d1489492bfca32369a0f8d283d338e459ec05e2a96",
-   "stored_sha256": "6fc0bcba96a34da9b6b7786a0c68d3cbc83d6a2ea7ef93660391f851e66c8cab",
+   "result_sha256": "acef5699c91486273bd066deaf731fc3ccd11607f6aceb57758426167b210424",
+   "stored_sha256": "4115bc6d620ace8453df95ff87d4395144a19c8e16f33eb5d5febdd9bf4f437c",
    "summary": {
     "alert_mode": "rules",
     "conversation_id": "",
@@ -2892,6 +2940,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -2921,8 +2971,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "7659f7c25acd7c7898cf5dd9a04fe6c1d36edcb3e6a7f625230cd5e96ab1c74d",
-   "stored_sha256": "d932ae6c2e4f13a355063e2b86f3e2bd29203e94ddc518bd522117cca8d9783e",
+   "result_sha256": "4abab6924dfd9b7a1933bac86cf364082c7e1cf83adfbb84bb45391920662822",
+   "stored_sha256": "250d66b052027b7d188f4a178cc1d4ee66ed8c316f167c9d7c5e6e4bb37e5814",
    "summary": {
     "alert_mode": "rules",
     "conversation_id": "",
@@ -3000,6 +3050,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -3029,8 +3081,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "f1d01e330093636862a4cf4d4bd977904ab5724cbcb2f9329c01c4130840a9cf",
-   "stored_sha256": "4e3155ac693d0bff6c782a1a3073fd8753743a4f1b066d0a4cdefb9b68544888",
+   "result_sha256": "e822b26556e806c73f03aec61ce97950c2212fe6146e748af560a16c161f4029",
+   "stored_sha256": "194d2a6b5915fff8a2fdea3ace4246593da5dfadc0210f58f6a495ec3331db3f",
    "summary": {
     "alert_mode": "rules",
     "conversation_id": "",
@@ -3116,6 +3168,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -3145,8 +3199,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "843c14ebddcc226c3168987455f8568b5cf57ec04f60c26d81bb52f1a18d471e",
-   "stored_sha256": "4ad70967c6f590c657df70ed408168cfe0c1f2209e5a0e16ada8954d232dd6a1",
+   "result_sha256": "dcb541b83db29cf6812aea9830ba93ed576c1dbd72dc94ae94ef6e607f671a31",
+   "stored_sha256": "69a87424d686e9f4acb804c82bebcc881beee24d2a54bda2c84c737f0f476c2c",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -3410,6 +3464,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -3439,8 +3495,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "7eab7a5edf13fc9d3647dc21a9825be0691c94fed1e9b2520fcd0f8caa536f3b",
-   "stored_sha256": "997f7f81716882eba358d8ddd22e2b079f8eac265195b10a01d89e69a9706f14",
+   "result_sha256": "1a7569d1198d808a1a44922db9f655199af418bf826e0dcdebd48095fc0eea5a",
+   "stored_sha256": "76a22d1087367a7df79ecd732ac0a2df0efe616caebfad8359316843186c8e3d",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -3566,6 +3622,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -3595,8 +3653,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "e926e4f4f13da20597eade2a927a8e82cad4b56404d13c53fe9a93de123b9423",
-   "stored_sha256": "4580bc3fc4d8e5b14ba641270b484b5128fb9f3972d53b2294e16f5630bf927f",
+   "result_sha256": "d6aefcf12eb5c6b0f3cb521d4eb632d255f9da9af56f9074f873b7bee7db7af5",
+   "stored_sha256": "214db4dcf8bbc04e087ced6347a45964392d035463e361ece202369930eb836d",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -3690,6 +3748,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -3719,8 +3779,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "ae054527770e04a781afa54893c8b6af930952ca32eb96b260f376823a52e57c",
-   "stored_sha256": "c2403badab07584959da3b0518910059298a7e9891c0938f02f23d0cc2288581",
+   "result_sha256": "75636d9ff27dc2353c2cd6a6894984e6c53bf97d12d9cf038c530242499ab791",
+   "stored_sha256": "d267041a9bb667db3d4b90401c1a6b2a45ac20ce318558a424519b097f7dd4a8",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -3808,6 +3868,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -3837,8 +3899,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "95a07b652a1672039274937d7e0f3227907e21d0e13a99dbd95f910a96340a54",
-   "stored_sha256": "498459f7956c942fa792828095ea5617c7348f1028b610aa359f53257be64a6b",
+   "result_sha256": "bd979bbe31f2e21ebe2b69262aaa6b279fe318647cddd45ad407ed242c84bef8",
+   "stored_sha256": "82fc8773a95f981257c4505a9a02e392cbae0ff809614e1d7aa40ff9816e50ce",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -3911,6 +3973,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -3940,8 +4004,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "0ab47009d13de8700cb4dd9f56800707f6ad665096ae85333087633159ad4ebf",
-   "stored_sha256": "0929a46128994baad498b2ad50ad6ae1ed73972f16f0dd0a2e9295bd90652ce8",
+   "result_sha256": "ee3ae5d379b70c7e64b147455b5bb45002c6be49c61a210306ee700c844e9d48",
+   "stored_sha256": "bfd835699523af2e99cc48318e29ab322edb8bd75cc8ee6f5cd39041ac96c443",
    "summary": {
     "alert_mode": "every_run",
     "conversation_id": "",
@@ -4012,6 +4076,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4041,8 +4107,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "dcf436d1c7a45f4e563bc7b65828c42fda8927596afdcd132faeb3c62415ea20",
-   "stored_sha256": "84ab23da8fb8f712cf7c04ae65b92acd2e99f231e269f53957127ee05f0de89d",
+   "result_sha256": "5ee5f34ad0bea1e15192e830396761aaaf7b4f4ab132b9ae651a2fc4ba0ca756",
+   "stored_sha256": "4c2f25622b4f9066eef5af49c5d476d32b126aba2d64e947ecdfcf5d3b2c46b9",
    "summary": {
     "alert_mode": "every_run",
     "conversation_id": "",
@@ -4113,6 +4179,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4142,8 +4210,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "622b8e216636c9c9dfda48c34ba154867986ee639ea9101dfd64e7ef4c30b94d",
-   "stored_sha256": "71fd9e33238c5d78b9f37403fb280784d85950e1543c440afd93218e00ff3a81",
+   "result_sha256": "17aed7f67b5d3a821e35acffdf1eda59393bc2f6a962b5fbd6d5d749295c121f",
+   "stored_sha256": "89b01597ab0c5c060991be012e95496589ee22c8f102c2add2e30ff4e1754802",
    "summary": {
     "alert_mode": "every_run",
     "conversation_id": "",
@@ -4214,6 +4282,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4243,8 +4313,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "17febeef858b2f7e80f588175d5dd58b09c7ba1c8cf87d619faedf38f31ee97b",
-   "stored_sha256": "d494d938d9f931c1b21cc7a9d8f2276352fb1d8501e2679191daa960c83b7065",
+   "result_sha256": "1bab9086f50b4ac1e02ae9f396ab5d8bbda4dcd57e1ad15e8cad0132ebf13e88",
+   "stored_sha256": "e8f818535334c8cc7d2fc92a278744276e162c0ff487e8d5fbbca8f7f0fdf655",
    "summary": {
     "alert_mode": "every_run",
     "conversation_id": "",
@@ -4315,6 +4385,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4344,8 +4416,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "8c996c90ad0fd270f246943b55b73b86d604aaf8858a9034666e522f4a71d006",
-   "stored_sha256": "12e9ede60d85038290eb8813a8d380735a536c7be41881be7a20ec3c58313524",
+   "result_sha256": "f33cb823e8ed4c712bdba327977ac3c6827e3af9a29736fe752c406d5c2a8356",
+   "stored_sha256": "4aed6d1aaa0c453616803efaa23bd1c19d0f5aa9c7944774d618051d48eba7ca",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -4418,6 +4490,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4447,8 +4521,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "e431598c5f7198ff9023c1682d3c1bbc68a483a7fef08652fd746bea9db48391",
-   "stored_sha256": "70eace6d4f57dac04944cb9c24f36ae4f6d56f19a9889ddee2cee3a01e4961b1",
+   "result_sha256": "4e2c2c3a12db0225d36eeef66989e59935192385c18ecf2ae9020ca9d5c50c35",
+   "stored_sha256": "0e9c3c457861cc5188e776afd3417c190b999e47a84971dcbe8beda7a7bb902c",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -4516,6 +4590,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4545,8 +4621,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "e97e5b2b71f61524cfbbcae963e07dc54a1154b9fd66f63ac9cc9906053a65fc",
-   "stored_sha256": "b0d21cb38be5136ac8803955bb98e38bbbdf3a187889e5ce1f5e255b1d96e7fd",
+   "result_sha256": "2374aca24a6cd72d05534dde69e8ab4e94d827850b4c057cdd94b325ced5aae3",
+   "stored_sha256": "764d3f18f815aa60bfb27b7963717ac3ec895bf3b35acfd97502e82dd9765a8d",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -4614,6 +4690,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4643,8 +4721,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "6c6aea1c038518fcc48ab0ca595d7fa39de87189bbfb2e68be842477829e5a92",
-   "stored_sha256": "759cc691ca7da1161691a1b542c69f639a3ce2863e435720b29e0d05ed460e08",
+   "result_sha256": "e35d45f3c4138d71abcfe5bdeb3ca7f89729dd75018843816c158c62413a8782",
+   "stored_sha256": "f7671a4e744a785014089526fb543be4cab5f20a44dcaf771b65be7391ec2b4f",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -4722,6 +4800,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4751,8 +4831,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "2d96393639788e5169a0134c30abf01eaf3881f6173ca33da64476537161511a",
-   "stored_sha256": "69134b262175f10d0a85c70b1476c299720c70a53b2da9dc70b5595c0b59931b",
+   "result_sha256": "4f1c89b4946f8d51c9b3d117cedf7a31671cc0c01286b199534cc358fe52b648",
+   "stored_sha256": "e82cae84349153cb18331cab4c8db6a87e5ef465099d08a9cd8069f062e73f48",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -4828,6 +4908,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4857,8 +4939,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "529dd669ae7cdc115a0b55cd61cc71c1206778fd437ca8149131eb8c5c052343",
-   "stored_sha256": "38042395a15c61d262944835583a8213ec0668a0017607b5405613989ec335bc",
+   "result_sha256": "38d3ae2bd7fcd3a305377aa342a9ba13043cb0bc4868388b25fa183a23db1199",
+   "stored_sha256": "35622a580bf632bbab2aeb27082030d7fab0f75144f99e7a0f068b6a5cbecd3d",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -4950,6 +5032,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -4979,8 +5063,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "6d4785a01e02d7f5183ff8de1aac33f1256039ee5f91c6e74992f5ee9c8b8833",
-   "stored_sha256": "95757e2049469b25467fd602ac71965d4757df785cb595c03212d92b99a2d9fa",
+   "result_sha256": "8217d9adca9f28d86b5eedf39c7f410e4efc8c8ac5d47d9a6e99081ed5918c29",
+   "stored_sha256": "6ebeef4c80e522ad221a702fac9e4c4e697467210daac30653cec5947ce30a44",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -5048,6 +5132,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -5077,8 +5163,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "309d104c3f0f0628cb500fa70e0dd2340868bd958f52031e5df0b7c6450b6ca4",
-   "stored_sha256": "5504641e955a23c8adf3d6fd194fcc81c2e4664cab917f8aac168f11ba61a9d1",
+   "result_sha256": "e3aaf3033556dcbc0976c42b934a411ad1465738cabbd18d808daa0e77ce2a86",
+   "stored_sha256": "5af903ae5d7cb77b841afa2a2c813e589c01696cb5f4b79aa7282c9588d4918e",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -5146,6 +5232,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -5175,8 +5263,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "91c12068beccf77202ae8bdcaac8422394ac42c0918ab7c47f68e0510da67b80",
-   "stored_sha256": "d5ff26098cbace25d36acb65a08b8db68ce40e38a62cac1ef3f83e9f04488789",
+   "result_sha256": "33d511c25631126dd96ab558560840eca0431102092f66417aad94ebb2811269",
+   "stored_sha256": "117fe36d1b64968037997bad883202cc45856e6baea858e7d26aaac1ac3fa204",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -5280,6 +5368,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -5309,8 +5399,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "e6d2fca2064340271d2ae99b5c584c4bc364040c1b191e12ae755f3c79387d73",
-   "stored_sha256": "9deb9ece8560e265414d8f7bc2147bbc269399b53e3ca63943514d983a69c64d",
+   "result_sha256": "6e4c3c9290dc216f6d457daef4f27e39e9f80e8e8040e84f371a464779db348a",
+   "stored_sha256": "35e2f0cf3799f579b260f69b1311760c329e78f312030058b89ae0cf0b69639b",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -5412,6 +5502,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -5441,8 +5533,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "366803a49cf54bdeba89e77867e379deb28c6fa210cd9aac0c50e0218c501256",
-   "stored_sha256": "a5109803013eb91eba4612d9c48e63b6a664a9b89fe90026a6a310e4b207a45f",
+   "result_sha256": "f884a9e545197e2943df0f5cebc2fdfdccb08926c108ebef0dba7f6223b25f9f",
+   "stored_sha256": "c8fa552e04273bb896c9e472e43dc052ef031fd5c053b7da8770e89c82492bbc",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -5546,6 +5638,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -5573,8 +5667,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "d30666e79eb7fb9514e904893cbb45233d82c15457774f06ffadd0ba8a992a91",
-   "stored_sha256": "60fdcdb45b07b48e19c1f85b06da798bc5cd30c5fcce4c9a7e99bba3b5969754",
+   "result_sha256": "264a659150c062d85642298b504a011bc22efb16633f34f298971b5e0018903a",
+   "stored_sha256": "74a9e1d4a5583124fa44f6b4482ad38c350eea759ee1a522a2801552b3c16537",
    "summary": {
     "alert_mode": "rules",
     "conversation_id": "conv-personal",
@@ -5701,6 +5795,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -5732,8 +5828,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "d9a6884416f59c1ba21f476871b116a6a6cf654d5111a113d4c59a86e8a23311",
-   "stored_sha256": "3de8d7dcde7e1cd8e7eabe9313db115e9311048b34f9ca9b1251e087785d8178",
+   "result_sha256": "10b448a898cd0523fd2421c3514d6a717e6966b45411c1c3c302db73159b3b0a",
+   "stored_sha256": "24d3d46945834e1d9383d00d5829756dd915294c287f8fb251a4cf9822cbe39f",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
@@ -5801,6 +5897,8 @@
     "selected_agent",
     "model_endpoint_id",
     "model_id",
+    "model_scope_type",
+    "model_scope_id",
     "model_provider",
     "model_binding_summary",
     "conversation_id",
@@ -5832,8 +5930,8 @@
     "m365_binding_approval_id",
     "definition_revision"
    ],
-   "result_sha256": "b5be98499a39497db30ee38aacac70abbbf94d552717cd09764cff44cfe2ff07",
-   "stored_sha256": "c980ed7481d15f85455059e3eea6206997b9feddbac748ba0e856c2795647e39",
+   "result_sha256": "a9e7fcab22f57dca34ffd08a683273247d53e9652e267f003d89e85d53d60ca6",
+   "stored_sha256": "77ff50afb9b666b86fa9d819837341e8a149f059989b3c2fd45553d56fe3e952",
    "summary": {
     "alert_mode": "off",
     "conversation_id": "",
