@@ -46,10 +46,10 @@ def failing_then_completing(harness, **settings):
     return harness.create(
         steps=[compose_step()],
         replies=[
-            "Evaluation", _answer_report("missing"), "Evaluation first", _answer_report("missing"),
-            "Evaluation final", _answer_report("missing"),
-            _answer_report("missing"), "Evaluation third", _answer_report("missing"),
-            "Evaluation fourth", _answer_report("missing"),
+            "Evaluation", _answer_report("unsupported"), "Evaluation first", _answer_report("unsupported"),
+            "Evaluation final", _answer_report("unsupported"),
+            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
+            "Evaluation fourth", _answer_report("unsupported"),
             _answer_report("satisfied"),
         ],
         final_response=input_binding("prepare"),
@@ -167,8 +167,8 @@ def test_an_attempt_whose_turn_ends_with_it_says_nothing(real_http_harness):
     record = harness.create(
         steps=[compose_step()],
         replies=[
-            "Evaluation", _answer_report("missing"), "Evaluation first", _answer_report("missing"),
-            "Evaluation final", _answer_report("missing"),
+            "Evaluation", _answer_report("unsupported"), "Evaluation first", _answer_report("unsupported"),
+            "Evaluation final", _answer_report("unsupported"),
         ],
         final_response=input_binding("prepare"),
     )
