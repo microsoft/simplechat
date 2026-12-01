@@ -1,7 +1,7 @@
 # test_document_provenance_versions_and_guards.py
 """
 Functional tests for document provenance across versions, client guards, and list scopes.
-Version: 0.261.194
+Version: 0.261.512
 Implemented in: 0.261.194
 
 This test ensures that each document version stores only its own origin while
@@ -101,12 +101,19 @@ def app_tree(file_name):
     return ast.parse((APP_ROOT / file_name).read_text(encoding="utf-8-sig"), filename=file_name)
 
 
-def load_functions(file_name, names, namespace):
+def load_functions(file_name, names, namespace, *, module_imports=False):
+    """Copy ``names`` from ``file_name``; with ``module_imports``, also run the file's own imports
+    for the names they read that ``namespace`` does not provide."""
     selected = [
         node for node in app_tree(file_name).body
         if isinstance(node, ast.FunctionDef) and node.name in names
     ]
     assert {node.name for node in selected} == set(names)
+    if module_imports:
+        # This file's imports are recorded for its Cosmos doubles, so the helper is loaded by name.
+        __import__("test_support.module_imports", fromlist=["load_module_imports"]).load_module_imports(
+            file_name, selected, namespace,
+        )
     exec(compile(ast.Module(body=selected, type_ignores=[]), file_name, "exec"), namespace)
     return namespace
 
@@ -485,7 +492,7 @@ def read_client(monkeypatch):
         "public_document_payload": access.public_document_payload,
         "ORIGIN_KIND_FIELD": provenance.ORIGIN_KIND_FIELD,
         "remember_document_origin_summary": provenance.remember_document_origin_summary,
-    })
+    }, module_imports=True)
 
     def build(*, attach_origin_summary=True, document=None):
         if document is not None:

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the admin limits on workflows created from chat.
-Version: 0.261.497
+Version: 0.261.512
 Implemented in: 0.261.202
 Shared schedule policy and legacy retirement coverage implemented in: 0.261.317
 
@@ -20,6 +20,7 @@ chat-only value cannot influence it. Calendar schedules always pass.
 import ast
 import copy
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -397,6 +398,9 @@ with offline_app_imports():
 """
     result = subprocess.run(
         [sys.executable, *(["-O"] if optimized else []), "-c", probe],
-        cwd=ROOT, capture_output=True, text=True, timeout=90,
+        # A fresh interpreter needs the test helpers and the application modules on its path.
+        cwd=ROOT, capture_output=True, text=True, timeout=90, env={**os.environ, "PYTHONPATH": os.pathsep.join(
+            filter(None, [str(ROOT / "functional_tests"), str(APP_ROOT), os.environ.get("PYTHONPATH")]),
+        )},
     )
     assert result.returncode == 0, result.stdout + result.stderr

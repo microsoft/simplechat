@@ -2,7 +2,7 @@
 """
 Regression tests for truthful orchestration resources, requirements and reasoning notices.
 
-Version: 0.261.104
+Version: 0.261.512
 Implemented in: 0.261.104
 
 Executes production definitions with explicit offline storage boundaries. In particular,
@@ -151,7 +151,7 @@ class RequirementAndNoticeTests(unittest.TestCase):
         self.addCleanup(self.runtime_scope.__exit__, None, None, None)
 
     def test_normalization_cannot_silently_lose_selected_work(self):
-        plan = {"steps": [{"capability_id": "respond", "arguments": {}}]}
+        plan = {"steps": [{"step_id": "respond-1", "capability_id": "respond", "arguments": {}}]}
         check = self.runtime.schema["validate_plan_requirements"]
         with self.assertRaises(self.runtime.schema["PlanValidationError"]):
             check(deepcopy(plan), {"required_capabilities": ["deep_research"]})
@@ -160,7 +160,7 @@ class RequirementAndNoticeTests(unittest.TestCase):
         self.assertEqual(check(deepcopy(plan), {"web_search": False}), plan)
 
     def test_explicit_later_narrowing_stays_possible_but_visible(self):
-        plan = {"steps": [{"capability_id": "respond", "arguments": {}}]}
+        plan = {"steps": [{"step_id": "respond-1", "capability_id": "respond", "arguments": {}}]}
         checked = self.runtime.schema["validate_plan_requirements"](
             plan, {"web_search": True}, allow_changes=True,
         )
@@ -174,7 +174,7 @@ class RequirementAndNoticeTests(unittest.TestCase):
     def test_selected_documents_must_be_in_the_effective_search_or_read_scope(self):
         check = self.runtime.schema["validate_plan_requirements"]
         seeds = {"document_ids": ["document-a", "document-b"]}
-        plan = {"steps": [{
+        plan = {"steps": [{"step_id": "search-1",
             "capability_id": "document_search", "arguments": {"document_ids": ["document-a"]},
         }]}
         with self.assertRaises(self.runtime.schema["PlanValidationError"]):
