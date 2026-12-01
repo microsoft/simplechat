@@ -2,7 +2,7 @@
 # test_orchestration_visual_outputs.py
 """
 Functional test for charts, Mermaid diagrams, and image proposals in orchestrated answers.
-Version: 0.261.341
+Version: 0.261.512
 Implemented in: 0.261.132
 Single orchestration contract updated in: 0.261.139
 Action steps run without an invocation capture in: 0.261.270
@@ -391,8 +391,9 @@ def test_planner_context_reports_visual_outputs_and_the_image_selection(modules,
 
     monkeypatch.setattr(modules.planner, 'resolve_planner_client', lambda settings: (None, 'planner'))
     monkeypatch.setattr(modules.planner, '_call_planner', complete)
+    # A normalized plan always carries its validation record.
     monkeypatch.setattr(modules.planner, 'normalize_plan', lambda *args, **kwargs: {
-        **plan, 'planner_contract_version': 2,
+        **plan, 'planner_contract_version': 2, 'validation': {'ok': True, 'errors': [], 'repairs': []},
     })
     settings = {'enable_chat_orchestration': True, 'enable_image_generation': image_enabled}
     context = modules.context.build_planner_context(PLOT_REQUEST)

@@ -1,7 +1,7 @@
 # test_agent_credential_security.py
 """Agent credential authorization regressions.
 
-Version: 0.261.428
+Version: 0.261.512
 Implemented in: 0.261.428
 
 Real Key Vault owner helpers use the existing isolated owner fixture. No cloud
@@ -203,5 +203,8 @@ def test_credential_contract_cold_imports_remain_bootstrap_free(order):
         "if not isinstance(AgentCredentialReentryRequired(), ModelEndpointValidationError): "
         "raise RuntimeError('User-safe error boundary missing')\n"
     )
-    result = subprocess.run([sys.executable, "-O", "-c", probe], env=os.environ.copy(), capture_output=True, text=True)
+    # A fresh interpreter imports the application modules from their own folder.
+    app_root = str(Path(__file__).resolve().parents[1] / "application" / "single_app")
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [app_root, os.environ.get("PYTHONPATH")]))}
+    result = subprocess.run([sys.executable, "-O", "-c", probe], env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
