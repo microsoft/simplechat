@@ -9,8 +9,9 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **44 More Listed Tests Pass**
     *   The workflow save-parity golden is recaptured for the model scope that saved workflows and model runners now record (`model_scope_type` and `model_scope_id`, added in e7c179a0f). Every step was compared field by field first: apart from those two fields and the definition and Microsoft 365 revision digests computed over them, every result, stored record, dependency call and refusal is unchanged.
     *   The workflow hand-off planner tests follow 0.261.445, which shows the Plan limits section on every planner request (a request without hand-off is told to report the limit instead), defaults the plan run time to 15 minutes, and gives an over-budget draft one correction; they also expect the conversation capabilities from #1835 after `workflow_handoff` and the document-limit code `source_binding_invalid`.
+    *   Two backend contract-telemetry settings, `enable_analysis_deliverable_contract_telemetry` and `enable_tabular_parity_contract_telemetry`, no longer appear as switches in the V2 admin Orchestration Harness Telemetry section. 0.261.513 added that section, and its name drew both settings into it by guess. Neither does anything without a contract mode that no admin screen sets, so they are suppressed, as they were effectively hidden before.
     *   `functional_tests/known_failures.txt` goes from 786 entries to 742.
-    *   (Ref: `functional_tests/known_failures.txt`, `test_workflow_draft_save_parity.py`, `fixtures/workflow_save_parity_golden.json`, `test_orchestration_workflow_handoff_planner.py`, `docs/contributing/testing.md`)
+    *   (Ref: `functional_tests/known_failures.txt`, `admin_settings_fields.py`, `test_v2_admin_capability_placement.py`, `test_workflow_draft_save_parity.py`, `fixtures/workflow_save_parity_golden.json`, `test_orchestration_workflow_handoff_planner.py`, `docs/contributing/testing.md`)
 ### **(v0.261.514)**
 
 #### New Features
