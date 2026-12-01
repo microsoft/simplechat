@@ -1,7 +1,7 @@
 # test_document_action_token_usage_aggregation.py
 """
 Functional test for document action token usage aggregation.
-Version: 0.261.508
+Version: 0.261.511
 Implemented in: 0.241.116; updated for generated file exports in 0.250.072; updated in 0.250.073; updated for PR 1145 duplicate fixture key remediation in 0.250.115
 
 This test ensures analysis and comparison aggregate tokens across
@@ -317,6 +317,23 @@ def test_workflow_assistant_persists_token_usage():
             'log_token_usage': lambda **kwargs: logged_usage.append(kwargs),
             'debug_print': lambda *args, **kwargs: None,
             'uuid': uuid,
+            # Not inside a durable run, and the result has no saved analysis, export rows,
+            # XSD contract, citations or Microsoft 365 items: each helper has nothing to add.
+            'assert_workflow_execution_owned': lambda: None,
+            'workflow_saved_analysis_descriptor': lambda summary, workflow, **kwargs: None,
+            'saved_analysis_context': lambda descriptor: {},
+            'get_analysis_export_rows': lambda result: None,
+            'has_generated_file_output': lambda outputs, output_format: False,
+            '_maybe_create_workflow_xsd_generated_output': lambda *args: None,
+            'apply_agent_document_citations': lambda *args, **kwargs: None,
+            'build_cited_source_subsets': lambda *args, **kwargs: {
+                'cited_hybrid_citations': [], 'cited_web_search_citations': [],
+            },
+            'initialize_conversation_used_document_tracking': lambda *args, **kwargs: None,
+            'merge_cited_documents_into_conversation': lambda *args, **kwargs: None,
+            '_attach_workflow_m365_citations': lambda assistant_doc, *args: assistant_doc,
+            '_merge_workflow_m365_items': lambda *args: None,
+            'attach_m365_message_provenance': lambda assistant_doc: assistant_doc,
         },
     )
 

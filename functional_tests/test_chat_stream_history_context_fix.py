@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for shared chat history context fix.
-Version: 0.261.109
+Version: 0.261.511
 Implemented in: 0.240.053
 
 This test ensures streaming and non-streaming chat paths share the same
@@ -17,6 +17,7 @@ import json
 import os
 import sys
 
+from test_support.module_imports import load_module_imports
 from test_support.versioning import assert_app_version_at_least
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,6 +36,7 @@ FIX_DOC = os.path.join(
 TARGET_FUNCTIONS = {
     "_sanitize_saved_analysis_history",
     "_format_history_message_ref",
+    "_history_summary_usage",
     "_capture_history_refs",
     "_truncate_history_citation_text",
     "_serialize_history_citation_value",
@@ -80,6 +82,7 @@ def load_history_helpers():
     masking = load_history_dependency("functions_message_masking")
     blocks = load_history_dependency("functions_message_block_revisions")
     context = load_history_dependency("functions_conversation_context")
+    content_review = load_history_dependency("functions_chat_content_review")
     namespace = {
         "json": json,
         "filter_assistant_artifact_items": lambda messages: list(messages),
@@ -88,11 +91,21 @@ def load_history_helpers():
         "sort_messages_by_thread": lambda messages: list(messages),
         "resolve_block_sources_in_content": blocks.resolve_block_sources_in_content,
         "remove_masked_content": masking.remove_masked_content,
+        "checked_history_messages": content_review.checked_history_messages,
         "CONVERSATION_CONTEXT_METADATA_TYPE": context.CONVERSATION_CONTEXT_METADATA_TYPE,
         "CONVERSATION_CONTEXT_FUNCTION_NAME": context.CONVERSATION_CONTEXT_FUNCTION_NAME,
         "_block_revisions": blocks,
         "debug_print": lambda *args, **kwargs: None,
+        # Screening passes these messages through; it is covered by test_content_screening_access.py.
+        "guard_model_callable": lambda invoke, evidence, user_id=None: invoke,
+        "assert_evidence_available": lambda evidence, user_id=None, **kwargs: None,
+        "_refresh_workspace_linked_history_message": lambda message: message,
+        "get_current_user_id": lambda: "user-1",
+        # The fake client is not an SDK client, so there is no timeout option to bind.
+        "bind_callable_with_timeout": lambda client, create, **kwargs: create,
     }
+    # The history ordering and cleanup helpers come from the route module's own imports.
+    load_module_imports("route_backend_chats.py", selected_nodes, namespace)
     exec(compile(module, ROUTE_FILE, "exec"), namespace)
     return namespace, source
 

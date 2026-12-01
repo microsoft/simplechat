@@ -1,7 +1,7 @@
 // test_v2_prompt_composer_card_logic.ts
 //
 // Runtime test for the attached-prompt card's composition and recovery rules.
-// Version: 0.261.213
+// Version: 0.261.511
 // Implemented in: 0.261.092
 // Shared editor implemented in: 0.261.096
 // Frozen prompt snapshots implemented in: 0.261.096
@@ -756,6 +756,12 @@ for (const fixture of fixtures.filter((item) => item.case === 'appended'
             });
         }
         const originalFetch = globalThis.fetch;
+        // Node has no page: the store asks whether the finished reply is on screen, and here it is not.
+        const pageGlobals = globalThis as { document?: unknown };
+        const originalDocument = pageGlobals.document;
+        pageGlobals.document = {
+            visibilityState: 'hidden', addEventListener: () => {}, removeEventListener: () => {},
+        };
         let sent = false;
         globalThis.fetch = async (url, init) => {
             const path = String(url);
@@ -791,6 +797,7 @@ for (const fixture of fixtures.filter((item) => item.case === 'appended'
             assert.deepEqual(readMessagePrompt(saved), readMessagePrompt(fixture.stored));
         } finally {
             globalThis.fetch = originalFetch;
+            pageGlobals.document = originalDocument;
         }
     });
 }

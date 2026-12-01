@@ -2,7 +2,7 @@
 # test_chat_semantic_kernel_return_contract.py
 """
 Functional test for chat Semantic Kernel return contract cleanup.
-Version: 0.250.118
+Version: 0.261.511
 Implemented in: 0.250.118
 
 This test ensures the nested chat route run_sk_call helper keeps explicit
@@ -16,6 +16,8 @@ import logging
 import sys
 import types
 from pathlib import Path
+
+from test_support.app_stubs import import_app_module
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +74,11 @@ def load_run_sk_call():
         'logging': logging,
         'log_event': lambda *args, **kwargs: None,
         'types': types,
+        'user_id': 'user-1',  # the enclosing chat request's user
+        # No source was read in this request, so the real check has nothing to refuse.
+        'assert_current_request_sources_available': import_app_module(
+            'content_screening.access'
+        ).assert_current_request_sources_available,
     }
     exec(compile(module, str(CHAT_ROUTE_FILE), 'exec'), namespace)
     return namespace['run_sk_call']

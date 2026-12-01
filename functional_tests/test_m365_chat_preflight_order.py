@@ -1,7 +1,7 @@
 # test_m365_chat_preflight_order.py
 """
 Regression coverage for binding chat actions before Semantic Kernel loading.
-Version: 0.261.347
+Version: 0.261.511
 Implemented in: 0.261.032
 
 Reproduces the empty-tool selection with the real execution preflight, then
@@ -88,6 +88,8 @@ def test_selected_action_is_bound_before_preflight_and_new_chat_survives_auth_pa
         "validate_recovery_agent": Mock(),
         "check_chat_actions": Mock(return_value={"state": "ready"}),
         "action_binding_key": action_binding_key,
+        # The owner has no active group selected, so there is no group to re-check.
+        "get_optional_active_group": lambda user_id: None,
     })
     app = Flask(__name__)
     # Since 0.261.303 the helper also records the browser time zone for Microsoft 365 display times.

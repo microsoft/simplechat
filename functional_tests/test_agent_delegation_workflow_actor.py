@@ -1,7 +1,7 @@
 # test_agent_delegation_workflow_actor.py
 """
 Exercise workflow actor capture and all three real agent execution entry points.
-Version: 0.261.508
+Version: 0.261.511
 Implemented in: 0.261.093
 
 Group workflow ownership must not impersonate its creator when another member
@@ -9,6 +9,7 @@ runs it. Azure operations are replaced; identity capture, Flask isolation,
 workflow entry functions, and delegation authorization run unchanged.
 """
 
+from dataclasses import replace
 import importlib.util
 import sys
 from contextlib import contextmanager, nullcontext
@@ -52,6 +53,16 @@ def workflow_environment():
                 "_get_workflow_group_id": lambda workflow: workflow.get("group_id"),
                 "_get_workflow_scope": lambda workflow: "group" if workflow.get("group_id") else "personal",
                 "action_usage_identity": importlib.import_module("action_usage").action_usage_identity,
+                "current_public_source_policy": importlib.import_module(
+                    "public_source_policy"
+                ).current_public_source_policy,
+                "public_source_policy_context": importlib.import_module(
+                    "public_source_policy"
+                ).public_source_policy_context,
+                "replace": replace,
+                "M365PolicyError": importlib.import_module("functions_m365_approvals").M365PolicyError,
+                # A background run reads the owner's stored name and email; this owner has none stored.
+                "_workflow_owner_identity": lambda user_id: ("", ""),
                 "_raise_if_workflow_run_cancelled": Mock(),
                 "raise_if_mixed_source_cancelled": Mock(),
                 "_get_document_action_config": lambda workflow: workflow.get("document_action", {}),

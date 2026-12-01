@@ -1,7 +1,7 @@
 # test_analysis_answer_and_export_data.py
 """
 Functional tests for readable Analyze answers and authoritative export values.
-Version: 0.261.122
+Version: 0.261.511
 Implemented in: 0.261.109
 
 Display text is not the data handoff, and intermediate notes cannot replace
@@ -227,6 +227,8 @@ def test_workflow_explanation_exports_keep_the_original_source_restrictions(save
         **{name: noop for name in (
             "log_event", "apply_agent_document_citations", "initialize_conversation_used_document_tracking",
             "merge_cited_documents_into_conversation",
+            # This answer cites and reads no Microsoft 365 items.
+            "_attach_workflow_m365_citations", "_merge_workflow_m365_items",
         )},
     }
     load_functions("functions_workflow_runner.py", {

@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.511)**
+
+#### Bug Fixes
+
+*   **46 More Listed Tests Pass**
+    *   Test harnesses brought up to date with the application: the GPT-6 parameter policy reads the MAI chat check; the tabular model-phase test takes the model call's own block inside the new outer cleanup; workflow runs open their execution identity and public source policy; plugin discovery, the user settings route and the stream history builder take the names they read from their module's own imports; the SQL action test re-reads the group and the caller's role; and the composer card's TypeScript check runs the chat store with a hidden page.
+    *   New helper `functional_tests/test_support/module_imports.py`: `load_module_imports()` runs an application file's own import statements for the names the copied definitions read, so a harness follows the module's imports instead of keeping a copy.
+    *   Five listed tests now record a product cause rather than a stale harness: document analysis and comparison no longer pass conversation context or return `conversation_context_json` (lost in the #1145 merge), the non-member public workspace summary includes the owner's email again (since #912), and the personal action save is blocked on the same storage seams as `test_user_plugin_bulk_save_id_preservation.py`.
+    *   `functional_tests/known_failures.txt` goes from 867 entries to 821.
+    *   (Ref: `functional_tests/known_failures.txt`, `functional_tests/test_support/module_imports.py`, `test_workflow_cancellation.py`, `test_plugin_type_discovery_custom_databricks.py`, `test_chat_stream_history_context_fix.py`, `test_agent_delegation_entrypoints.py`, `test_security_authorization_hardening.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.508)**
 
 #### Bug Fixes

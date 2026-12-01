@@ -1,7 +1,7 @@
 # test_sql_connection_diagnostics_runtime.py
 """
 Functional tests for SQL connection diagnostics across routes, plugins, and logging.
-Version: 0.261.373
+Version: 0.261.511
 Implemented in: 0.261.351
 
 Run real plugin classes, connection builders, Flask handlers, and log_event against
@@ -425,6 +425,14 @@ def test_scoped_identity_authorization_is_unchanged(environment, monkeypatch, sc
     monkeypatch.setitem(env.namespace, "WORKSPACE_IDENTITY_SCOPE_GLOBAL", "global")
     monkeypatch.setitem(env.namespace, "require_active_group", env.services.groups.require_active_group)
     monkeypatch.setitem(env.namespace, "assert_group_role", env.services.groups.assert_group_role)
+    # The group test re-reads the group and the caller's role in it; roles come from the delegation services.
+    monkeypatch.setitem(env.namespace, "find_group_by_id", lambda group_id: {"id": group_id, "status": "active"})
+    monkeypatch.setitem(
+        env.namespace, "get_user_role_in_group",
+        lambda group, user_id: env.services.roles.get((user_id, group["id"])),
+    )
+    policy = load_module(monkeypatch, "functions_group_action_policy", "functions_group_action_policy.py")
+    monkeypatch.setitem(env.namespace, "group_action_management_operations", policy.group_action_management_operations)
     with env.client.session_transaction() as state:
         state["user"] = {**state["user"], "roles": ["User", "Admin"] if admin else ["User"]}
     env.identities.hydrate_action_identity_reference.return_value = {

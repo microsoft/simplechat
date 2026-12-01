@@ -2,7 +2,7 @@
 # test_profile_and_admin_review_tabs.py
 """
 Functional test for profile and admin review tabs.
-Version: 0.241.119
+Version: 0.261.511
 Implemented in: 0.241.115; 0.241.118; 0.241.119
 
 This test ensures the profile page and the admin feedback and safety review pages
@@ -12,6 +12,8 @@ experience, and the supporting stats and export endpoints remain wired.
 
 import ast
 from pathlib import Path
+
+from test_support.app_source import run_definitions
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -256,7 +258,7 @@ def test_feedback_stats_normalize_lowercase_feedback_types():
         elif isinstance(node, ast.FunctionDef) and node.name in wanted_symbols:
             selected_nodes.append(node)
 
-    namespace = {}
+    namespace = run_definitions('functions_review_lifecycle.py', {'serialize_archive_metadata'}, {})
     exec('from datetime import datetime, timedelta', namespace)
     exec(compile(ast.Module(body=selected_nodes, type_ignores=[]), 'feedback_subset', 'exec'), namespace)
 

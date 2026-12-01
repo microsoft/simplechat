@@ -2,7 +2,7 @@
 # test_conversation_contents_drawer_settings.py
 """
 Functional test for conversation contents drawer settings.
-Version: 0.250.074
+Version: 0.261.511
 Implemented in: 0.250.074
 
 This test ensures the admin feature gate and user preference default on,
@@ -14,6 +14,7 @@ import importlib.util
 from pathlib import Path
 
 from flask import Flask, jsonify, request
+from test_support.module_imports import load_module_imports
 from test_support.templates import compose_if_admin_settings
 
 
@@ -70,7 +71,6 @@ def _load_user_settings_route_for_test(saved_updates):
         if isinstance(node, ast.FunctionDef) and node.name == "user_settings"
     )
     route_function.decorator_list = []
-    isolated_module = ast.fix_missing_locations(ast.Module(body=[route_function], type_ignores=[]))
     namespace = {
         "LATEST_FEATURES_HIDDEN_VERSION_SETTING": "latestFeaturesHiddenVersion",
         "VERSION": "0.250.074",
@@ -81,6 +81,9 @@ def _load_user_settings_route_for_test(saved_updates):
         "request": request,
         "update_user_settings": lambda user_id, settings: saved_updates.append((user_id, settings)) or True,
     }
+    # The other names the route reads come from the route module's own imports.
+    load_module_imports("route_backend_users.py", [route_function], namespace)
+    isolated_module = ast.fix_missing_locations(ast.Module(body=[route_function], type_ignores=[]))
     exec(compile(isolated_module, str(route_path), "exec"), namespace)
     return namespace["user_settings"]
 

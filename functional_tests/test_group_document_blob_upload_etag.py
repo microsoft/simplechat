@@ -1,7 +1,7 @@
 # test_group_document_blob_upload_etag.py
 """
 Functional test for group document blob uploads with Enhanced Citations.
-Version: 0.261.217
+Version: 0.261.511
 Implemented in: 0.261.217
 
 Runs the real upload_to_blob and _upsert_document_and_sync_access_index definitions against
@@ -81,6 +81,7 @@ class BlobStore:
 def load_upload(container, blobs):
     namespace = {
         "logging": logging,
+        "os": __import__("os"),  # functions_documents gets os from config's star import
         "current_extraction": lambda document_id: None,
         "_get_documents_container": lambda group_id=None, public_workspace_id=None: container,
         "_get_blob_container_name": lambda **kwargs: "group-documents" if kwargs.get("group_id") else "user-documents",
@@ -104,7 +105,14 @@ def load_upload(container, blobs):
     tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
     assert {node.name for node in nodes} == names
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(APP_ROOT / "functions_documents.py"), "exec"), namespace)
+    # The Office reference MIME types are a plain constant in the transform sources module.
+    sources = ast.parse((APP_ROOT / "functions_document_transform_sources.py").read_text(encoding="utf-8"))
+    mime_types = [
+        node for node in sources.body if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "OFFICE_REFERENCE_MIME_TYPES" for target in node.targets)
+    ]
+    assert len(mime_types) == 1
+    exec(compile(ast.Module(body=mime_types + nodes, type_ignores=[]), str(APP_ROOT / "functions_documents.py"), "exec"), namespace)
     return namespace["upload_to_blob"]
 
 

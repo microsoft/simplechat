@@ -1,7 +1,7 @@
 # test_ai_connection_text_consumers.py
 """Behavioral regression tests for shared AI Connection text-consumer guards.
 
-Version: 0.261.463
+Version: 0.261.511
 Implemented in: 0.261.105
 Canonical endpoint protocol and strict credential regressions: 0.261.106
 Custom request identity and strict hydration merge coverage: 0.261.113
@@ -18,6 +18,7 @@ import base64
 import copy
 import io
 import json
+import logging
 import mimetypes
 import sys
 import unittest
@@ -988,7 +989,7 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
             "open": lambda *args, **kwargs: io.BytesIO(b"test-image"),
             "base64": base64, "mimetypes": mimetypes, "json": json,
             "traceback": SimpleNamespace(print_exc=Mock()), "print": Mock(),
-            "log_event": Mock(),
+            "log_event": Mock(), "logging": logging,
             "is_vision_capable_model": is_vision_capable_model,
             "find_enabled_model_endpoint_for_model_name": find_enabled_model_endpoint_for_model_name,
             "_build_model_endpoint_client": endpoint_builder,
