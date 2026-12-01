@@ -171,10 +171,6 @@ test_content_safety_error_handling.py::test_frontend_content_safety_error_displa
 test_content_safety_error_handling.py::test_user_experience_improvements          # script-style check returned False
 test_content_screening_activity.py::test_document_and_embedding_reconciliation_are_idempotent  # assertion: assert 0 == 2
 test_content_screening_history.py::ScreeningHistoryTests::test_history_api_suppresses_held_attachments_but_keeps_replies_and_citations  # assertion: AssertionError: 500 != 200
-test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[False-False]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
-test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[False-True]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
-test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[True-False]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
-test_content_screening_persistence_lifecycle.py::test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata[True-True]  # assertion: AssertionError: assert ['acquire', 'release'] == ['acquire', '...n', 'release']
 test_content_understanding_extraction_engine.py::test_settings_and_admin_surface_contract  # assertion: AssertionError: Missing key registered as a redacted admin secret: "azure_content_understanding_key",
 test_control_center_document_metrics_endpoint.py::test_control_center_document_metrics  # blocked: needs a live server
 test_control_center_functionality.py::test_comprehensive_control_center_functionality  # script-style check returned False
@@ -316,24 +312,12 @@ test_media_enhanced_citations_metadata_flag.py::test_document_reads_use_normaliz
 test_microphone_permission_management.py::test_profile_html_section               # script-style check returned False
 test_migration.py::test_migration                                                 # script-style check returned False
 test_missing_swagger_routes_fix.py::test_backend_speech_swagger                   # script-style check returned False
-test_mixed_source_chat_search_consistency.py::test_foundry_context_opt_out_and_compacted_handoff_are_safe  # assertion: RuntimeError: Foundry workflow invocation requires at least one message.
-test_mixed_source_chat_search_consistency.py::test_group_workflow_search_forces_stored_group_scope  # assertion: LookupError: Document not found or access denied.
-test_mixed_source_chat_search_consistency.py::test_mixed_format_orders_and_calculation_tools_have_terminal_coverage  # assertion: AssertionError: assert 'failed' == 'completed'
-test_mixed_source_chat_search_consistency.py::test_narrative_only_prompt_skips_rows_and_explicit_failure_is_partial  # assertion: AssertionError: assert [] == ['working.csv', 'broken.csv']
-test_mixed_source_chat_search_consistency.py::test_workflow_search_narrative_failure_keeps_available_table_evidence  # assertion: LookupError: Document not found or access denied.
-test_mixed_source_chat_search_consistency.py::test_workflow_search_uses_mixed_evidence_for_model_and_agent_with_flag_rollback  # assertion: LookupError: Document not found or access denied.
+test_mixed_source_chat_search_consistency.py::test_foundry_context_opt_out_and_compacted_handoff_are_safe  # product: #1160 renamed the Foundry workflow-task marker to [WORKFLOW_TASK] while functions_workflow_runner.py still writes [Workflow task] (and the filter lowercases before searching), so with document context off the task is dropped
 test_mixed_source_hardening.py::test_analyze_all_action_is_analyze_only_and_manifest_is_fresh  # out of date: NameError: name 'DOCUMENT_ACTION_TYPE_CHOOSE' is not defined
-test_mixed_source_hardening.py::test_foundry_context_opt_out_filters_mixed_evidence_for_all_runtime_shapes  # assertion: AssertionError: assert 'Safe task.' in 'Current user question'
+test_mixed_source_hardening.py::test_foundry_context_opt_out_filters_mixed_evidence_for_all_runtime_shapes  # product: #1160 renamed the Foundry workflow-task marker to [WORKFLOW_TASK] (and the filter lowercases before searching), so with document context off the workflow task is dropped
 test_mixed_source_hardening.py::test_manifest_and_tabular_cancellation_stop_work_without_failure_downgrade  # assertion: AssertionError: Tabular cancellation must abort without a failed envelope
 test_mixed_source_hardening.py::test_mixed_analyze_forwards_observed_native_token_usage  # out of date: NameError: name 'resolve_analysis_source_manifest' is not defined
 test_mixed_source_hardening.py::test_narrative_comparison_and_reduction_cancellation_stop_later_work  # out of date: ImportError: cannot import name 'workflow_log_context' from 'functions_appinsights' (unknown location)
-test_mixed_source_manifest_contracts.py::test_batch_authorization_snapshot_and_source_limit  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
-test_mixed_source_manifest_contracts.py::test_duplicates_and_cross_scope_filename_identity  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
-test_mixed_source_manifest_contracts.py::test_manifest_diagnostics_are_aggregate_only  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
-test_mixed_source_manifest_contracts.py::test_mixed_classification_order_and_partition  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
-test_mixed_source_manifest_contracts.py::test_personal_group_public_and_chat_authorization  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
-test_mixed_source_manifest_contracts.py::test_restrictive_manifest_scope_fails_closed_and_preserves_storage_locator  # assertion: LookupError: Document not found or access denied.
-test_mixed_source_manifest_contracts.py::test_unresolved_and_unsupported_do_not_erase_valid_sources  # out of date: ImportError: cannot import name 'storage_account_content_screening_container_name' from 'config' (unkn
 test_model_catalog_rebase_integration.py::TestModelCatalogRebaseIntegration::test_original_audit_and_v2_inventories_coexist  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
 test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_integrity_rejects_duplicate_ids_and_non_primary_sources  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
 test_model_catalog_token_evidence.py::TestModelCatalogTokenEvidence::test_profile_overlap_checks_protocol_and_version_dimensions  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
@@ -382,11 +366,6 @@ test_orchestration_dependency_allowlist.py::test_registry_metadata_expresses_rol
 test_orchestration_external_configuration.py::ExternalConfigurationTests::test_pinned_request_uses_actual_explicit_overrides_for_absent_definition_fields  # assertion: ValueError: Connection ID 'connection-1' does not fit the format:'/subscriptions/<subscription_id>/resourceGro...
 test_orchestration_external_metadata.py::test_bound_action_model_is_still_authorized_only_with_the_run_groups  # assertion: AssertionError: assert [(['document-...roup'], True)] == [(['document-group'], True)]
 test_orchestration_plan_schema.py::test_dependency_cycles_and_step_budgets_are_refused  # assertion: AssertionError: assert {'plan_step_c...tep_limit': 3} == {}
-test_orchestration_workflow_handoff_adapter.py::test_the_step_keeps_its_sidecar_on_the_server_and_retains_only_the_card  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_handoff_capability.py::test_an_offered_hand_off_is_resolved_and_shown_on_the_plan_card[on-all_on]  # assertion: AssertionError: the last resolved capability: expected 'workflow_handoff', got 'conversation_send'
-test_orchestration_workflow_handoff_capability.py::test_an_offered_hand_off_is_resolved_and_shown_on_the_plan_card[on-catalog_unreadable]  # assertion: AssertionError: the last resolved capability: expected 'workflow_handoff', got 'conversation_send'
-test_orchestration_workflow_handoff_capability.py::test_an_offered_hand_off_is_resolved_and_shown_on_the_plan_card[on-quota_reached]  # assertion: AssertionError: the last resolved capability: expected 'workflow_handoff', got 'conversation_send'
-test_orchestration_workflow_handoff_capability.py::test_an_offered_hand_off_is_resolved_and_shown_on_the_plan_card[on-quota_unreadable]  # assertion: AssertionError: the last resolved capability: expected 'workflow_handoff', got 'conversation_send'
 test_orchestration_workflow_handoff_editor_round_trip.py::test_saving_the_handoff_untouched_is_not_an_edit  # assertion: AssertionError: the stored origin: expected ('orchestration', True, 'f1712e2d-af01-5e8a-af14-f7b4911c9bc8', Fa...
 test_orchestration_workflow_handoff_off_golden.py::test_planning_is_byte_identical_when_handoff_is_unavailable[absent]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_handoff_off_golden.py::test_planning_is_byte_identical_when_handoff_is_unavailable[false]  # assertion: IndexError: pop from empty list
@@ -404,18 +383,9 @@ test_orchestration_workflow_proposal_editor_round_trip.py::test_saving_the_propo
 test_orchestration_workflow_proposal_editor_round_trip.py::test_saving_the_proposal_untouched_is_not_an_edit[interval]  # assertion: assert True is False
 test_orchestration_workflow_proposal_editor_round_trip.py::test_saving_the_proposal_untouched_is_not_an_edit[manual]  # assertion: assert True is False
 test_orchestration_workflow_proposal_routes.py::test_accepting_the_unchanged_draft_is_not_an_edit_and_mode_decides_enabled  # assertion: assert (True is False)
-test_orchestration_workflow_propose_capability.py::test_the_step_keeps_its_description_on_the_server_and_retains_only_a_small_card  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_results_aliases.py::test_completed_workflow_results_run_is_never_discovered_but_compose_only_run_is  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_results_aliases.py::test_partially_executed_workflow_results_run_is_not_discovered  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_results_aliases.py::test_plan_check_excludes_even_without_read_task_result_and_when_read_is_disabled  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_results_aliases.py::test_producer_check_excludes_workflow_results_task_even_if_plan_step_is_missing  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_results_aliases.py::test_stored_aliases_refuse_workflow_results_refs_and_clean_aliases_resolve  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_results_aliases.py::test_superseded_revision_and_retry_attempts_are_excluded  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
 test_orchestration_workflow_results_off_golden.py::test_planning_with_results_off_is_byte_identical_to_the_base[results_absent]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_results_off_golden.py::test_planning_with_results_off_is_byte_identical_to_the_base[results_false]  # assertion: IndexError: pop from empty list
 test_orchestration_workflow_results_off_golden.py::test_planning_with_results_off_is_byte_identical_to_the_base[results_string]  # assertion: IndexError: pop from empty list
-test_orchestration_workflow_run_adapter.py::test_the_plan_starts_the_workflow_once_and_keeps_its_ids_on_the_server  # assertion: functions_orchestration_result_contracts.ResultContractError: The orchestration result or input binding is inv...
-test_orchestration_workflow_run_adapter.py::test_the_run_module_writes_only_through_the_queue_and_never_imports_flask  # assertion: AssertionError: assert {'config': {'...utcome'}, ...} == {'config': {'...utcome'}, ...}
 test_orchestration_workflow_run_approval_floor.py::test_only_starting_a_saved_workflow_sets_an_approval_floor  # assertion: AssertionError: assert frozenset({'c...orkflow_run'}) == frozenset({'w...orkflow_run'})
 test_orchestration_workflow_run_effects.py::test_a_step_record_is_uncertain_only_while_an_effect_step_is_running[running]  # assertion: AssertionError: ('conversation_send', 'running')
 test_orchestration_workflow_run_effects.py::test_no_orchestration_module_keeps_its_own_list_of_them  # assertion: AssertionError: ('functions_orchestration_executor.py', 1321, ['action_invoke', 'agent_invoke'])
@@ -552,12 +522,6 @@ test_user_plugin_bulk_save_id_preservation.py::UserPluginBulkSaveTests::test_unc
 test_user_plugin_bulk_save_id_preservation.py::UserPluginBulkSaveTests::test_unknown_transport_does_not_default_to_http  # out of date: NameError: name '_prepare_personal_action_payload' is not defined
 test_user_plugin_bulk_save_id_preservation.py::UserPluginBulkSaveTests::test_valid_legacy_conversion_uses_its_locator_after_preflight  # out of date: NameError: name '_prepare_personal_action_payload' is not defined
 test_user_tutorial_visibility_preference.py::test_user_tutorial_visibility_preference  # assertion: AssertionError: Missing config markers: ['VERSION = "0.241.003"']
-test_v2_admin_extraction_model_settings.py::ExtractionModelSettingsSaveTests::test_classic_mode_saves_scalar_and_clears_stale_connection_selection  # assertion: AssertionError: 200 != 500
-test_v2_admin_extraction_model_settings.py::ExtractionModelSettingsSaveTests::test_duplicate_deployment_names_across_connections_stay_distinct  # out of date: KeyError: 'model_catalog'
-test_v2_admin_extraction_model_settings.py::ExtractionModelSettingsSaveTests::test_saved_selections_route_metadata_and_vision_to_chosen_connection  # assertion: AssertionError: 200 != 500
-test_v2_admin_extraction_model_settings.py::ExtractionModelSettingsSaveTests::test_saving_gpt_5_6_terra_for_metadata_and_vision_succeeds_and_reloads  # assertion: AssertionError: 200 != 500
-test_v2_admin_extraction_model_settings.py::ExtractionModelSettingsSaveTests::test_scalar_only_save_resolves_unique_connection_and_clears_cleanly  # assertion: AssertionError: 200 != 500
-test_v2_admin_extraction_model_settings.py::ExtractionModelSettingsSaveTests::test_unrelated_component_fields_and_persistence_failures_remain_guarded  # assertion: AssertionError: 503 != 500
 test_v2_admin_governance_parity.py::test_v2_saves_are_audited_like_classic_saves  # assertion: AssertionError: The PATCH handler must write the audit entry after the settings are saved, so a failed save is...
 test_v2_admin_operations_parity.py::test_operations_panes_match_navigation        # assertion: AssertionError: The Operations group's tabs or sections changed. Update OPERATIONS_PANES and the schema together.
 test_v2_admin_security_parity.py::test_every_v1_security_field_is_claimed         # assertion: AssertionError: These fields exist in the server-rendered Security panes but nothing in admin_settings_fields....
@@ -585,7 +549,6 @@ test_v2_diagram_editor.py::test_the_editor_is_not_a_second_markup_sink          
 test_v2_diagram_viewer_controls.py::test_the_sanitizer_boundary_is_still_a_single_reviewed_file  # assertion: AssertionError: unexpected HTML sink(s): ['MathBlock.tsx', 'MermaidDiagram.tsx', 'PendingActionBody.tsx']. The...
 test_v2_diagram_viewer_controls.py::test_the_thread_does_not_re_render_on_every_scroll  # assertion: AssertionError: the pinned flag must be a ref
 test_v2_generated_image_lightbox.py::test_every_image_source_kind_is_handled      # assertion: AssertionError: A data URI must be opened through an object URL; browsers block top-level navigation to data: ...
-test_v2_idle_session_warning.py::test_the_bootstrap_route_sends_the_block_built_from_the_sanitized_settings  # assertion: assert 500 == 200
 test_v2_image_editor.py::test_the_editor_adds_no_markup_sink                      # assertion: AssertionError: unexpected HTML sink(s): ['MathBlock.tsx', 'MermaidDiagram.tsx', 'PendingActionBody.tsx']
 test_v2_inline_maps.py::test_message_list_draws_maps_from_tool_results            # assertion: assert 'content={masks.ranges.length === 0\n ? stripLegacyMapBlocks(message.content)\n : message.content}' in ...
 test_v2_m365_pending_actions.py::test_a_failed_reply_still_shows_the_action_it_saved  # assertion: AssertionError: A refused request no longer reports its actions before its error.
@@ -608,10 +571,6 @@ test_v2_research_voice.py::test_reasoning_levels_match_the_existing_client      
 test_v2_research_voice.py::test_research_controls_are_gated_on_their_settings     # assertion: assert 'is_source_review_enabled_for_user(' in ' route_backend_v2.py\n\n"""JSON APIs that back the V2 React in...
 test_v2_rich_rendering.py::test_rich_fences_are_wired_into_the_renderer           # assertion: AssertionError: The rehype pipeline must stay limited to the block numberer, the media gallery and the curated...
 test_v2_rich_rendering.py::test_sanitizer_boundary_at_every_html_sink             # assertion: AssertionError: PendingActionBody.tsx uses dangerouslySetInnerHTML but is not a reviewed sanitizer boundary. M...
-test_v2_scope_and_bootstrap_timings.py::test_bootstrap_emits_one_flat_numeric_timing_event_even_on_failure[False]  # assertion: assert 500 == 200
-test_v2_scope_and_bootstrap_timings.py::test_stale_preferences_are_filtered_and_match_bootstrap[None-None]  # assertion: assert 200 == 500
-test_v2_scope_and_bootstrap_timings.py::test_stale_preferences_are_filtered_and_match_bootstrap[group-a-missing-public]  # assertion: assert 200 == 500
-test_v2_scope_and_bootstrap_timings.py::test_stale_preferences_are_filtered_and_match_bootstrap[revoked-group-hidden]  # assertion: assert 200 == 500
 test_v2_sidebar_conversation_scroll.py::test_the_chat_rail_scrolls_as_one_panel   # assertion: AssertionError: The theme toggle stays in the fixed footer
 test_v2_sidebar_primary_nav_stays_in_v2.py::test_primary_nav_links_are_never_absolute_urls  # assertion: AssertionError: Sidebar.tsx must not import from lib/adminOperations. Its safeSameOriginUrl returns a full URL...
 test_v2_sidebar_primary_nav_stays_in_v2.py::test_router_links_are_not_built_from_the_page_origin  # assertion: AssertionError: Router links must take a path relative to the /v2 base. A target built from the page origin be...

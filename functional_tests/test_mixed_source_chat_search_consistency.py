@@ -2,7 +2,7 @@
 # test_mixed_source_chat_search_consistency.py
 """
 Functional test for mixed-source Chat and Search consistency.
-Version: 0.261.408
+Version: 0.261.517
 Implemented in: 0.250.064; additive tabular evidence gating updated in 0.260.025;
 derived from Enhanced Citations in 0.261.266
 
@@ -40,6 +40,20 @@ from functions_excel_accessibility import (
     is_excel_native_inspection_question,
     merge_excel_native_evidence,
 )
+
+
+ORIGINAL_ASSERT_EVIDENCE_AVAILABLE = orchestration.assert_evidence_available
+
+
+def setup_module(module=None):
+    # Tabular execution and the evidence handoff recheck each authorized source through the
+    # content-screening gate (816d1448b), which reads Cosmos. These tests pin mixed-source
+    # chat and workflow search contracts, not screening; the gate has its own tests.
+    orchestration.assert_evidence_available = lambda evidence, user_id=None, **kwargs: None
+
+
+def teardown_module(module=None):
+    orchestration.assert_evidence_available = ORIGINAL_ASSERT_EVIDENCE_AVAILABLE
 
 
 def _read(path):
@@ -145,6 +159,8 @@ def _load_shared_tabular_executor(failing_file_name=None, emit_tool_invocation=T
         "get_tabular_tool_thought_payloads": lambda invocations: [],
         "get_tabular_status_thought_payloads": lambda invocations, analysis_succeeded: [],
         "maybe_create_tabular_generated_output": no_generated_output,
+        # Search's durable generated-output preflight (30ad80ade) queues nothing for these questions.
+        "maybe_queue_search_tabular_generated_output": lambda **kwargs: None,
         "_build_tabular_sk_citations_from_invocations": lambda invocations: [
             {
                 "tool_name": "Tabular count",

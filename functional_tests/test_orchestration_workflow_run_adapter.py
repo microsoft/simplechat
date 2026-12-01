@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_adapter.py
 """
 Functional test for the chat orchestration workflow_run step adapter.
-Version: 0.261.212
+Version: 0.261.517
 Implemented in: 0.261.212
 One-time hand-off refusal: 0.261.250
 
@@ -1228,7 +1228,7 @@ def test_the_run_module_writes_only_through_the_queue_and_never_imports_flask():
         # 6c: a waiting step's bound, its checkpoint fingerprint and the workflow results reader's
         # outcome, all loaded only when a step waits.
         "functions_workflow_limits": {"get_chat_orchestration_workflow_run_wait_max_seconds"},
-        "functions_orchestration_timing": {"positive_setting_int"},
+        "functions_orchestration_timing": {"step_timeout_seconds"},
         "functions_orchestration_checkpoints": {"step_input_fingerprint"},
         "functions_orchestration_workflow_results": {
             "WORKFLOW_RESULTS_OUTCOME_IN_PROGRESS", "WORKFLOW_RESULTS_OUTCOME_READ",
@@ -1436,7 +1436,8 @@ def test_the_plan_starts_the_workflow_once_and_keeps_its_ids_on_the_server(world
     assert results.open_result(task.output("run"), allow_partial=False).read_value() == _retained_value("queued")
 
     # A later plan is never offered the run as a saved result: only the answer is.
-    found = services.discover_result_aliases([run], results)
+    # The route lists runs through list_conversation_runs, which strips Cosmos metadata into plain dicts.
+    found = services.discover_result_aliases([env.run_store._strip_cosmos_metadata(run)], results)
     answer = contracts.TaskResult.from_dict(run["task_results"]["answer"])
     expected = sorted(json.dumps(ref.to_dict(), sort_keys=True) for ref in answer.outputs)
     offered = sorted(json.dumps(ref.to_dict(), sort_keys=True) for ref in found["aliases"].values())

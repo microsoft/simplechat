@@ -13,8 +13,21 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Admin Settings checks read the template with its `admin/_panes` partials inlined.
     *   Tabular route harnesses load the imports and constants their copied helpers read (`load_module_imports`), and the hand-off truncation test follows the 100,000-character cap from #913.
     *   Tests that only work against a running app on localhost (18 entries) are now listed as `blocked: needs a live server`, and the legacy PowerPoint tests as blocked on a sample file that was never committed.
-    *   `functional_tests/known_failures.txt` goes from 707 entries to 665.
+    *   `functional_tests/known_failures.txt` goes from 666 entries to 624.
     *   (Ref: `functional_tests/known_failures.txt`, `test_ai_search_index_management_fix.py`, `test_azure_search_exception_handling_fix.py`, `test_group_error_handling_fix.py`, `test_tabular_raw_tool_fallback.py`, `test_sql_odbc_driver_18_support.py`, `test_support/templates.py`, `test_support/versioning.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.517)**
+
+#### Bug Fixes
+
+*   **41 More Listed Tests Pass**
+    *   Saved-result discovery tests hand discovery plain run records, as the route does after `list_conversation_runs` strips Cosmos metadata; they had passed the `CosmosDict` from `read_item`, which discovery rightly refuses. The workflow run module test expects the lazy `step_timeout_seconds` import that f2d47fee1 introduced.
+    *   The hand-off capability test expects the conversation capabilities from #1835 after `workflow_handoff`, as the hand-off planner test already does.
+    *   Mixed-source manifest and chat search tests stub the content-screening source checks (816d1448b) for their already-authorized sources, read visible public workspaces through `get_public_source_workspace_ids` (785b14b7d), and supply Search's durable generated-output preflight (30ad80ade). The content-screening scheduler test supplies the model catalog pin the loop now drains under.
+    *   The V2 admin extraction-model tests save through `_persist_v2_admin_settings`, pass `include_hidden_persona_text` to the endpoint sanitizer (e7c179a0f) and call the public `resolve_metadata_extraction_client`. The V2 scope and bootstrap fixture supplies the UI policy projection that 7b4bad89f added, which also fixes the idle-session bootstrap test that shares it.
+    *   Two entries stay listed with a product reason: #1160 renamed the Foundry workflow-task marker to `[WORKFLOW_TASK]` while the workflow runner still writes `[Workflow task]`, and the filter lowercases the text before searching, so with document context off the workflow task is dropped.
+    *   `functional_tests/known_failures.txt` goes from 707 entries to 666.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_orchestration_workflow_results_aliases.py`, `test_mixed_source_manifest_contracts.py`, `test_mixed_source_chat_search_consistency.py`, `test_v2_admin_extraction_model_settings.py`, `test_v2_scope_and_bootstrap_timings.py`, `docs/contributing/testing.md`)
 
 ### **(v0.261.516)**
 

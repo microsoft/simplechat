@@ -1,7 +1,7 @@
 # test_orchestration_workflow_results_aliases.py
 """
 Functional test for the workflow_results orchestration capability (saved-result alias exclusion and new-attempt re-reads).
-Version: 0.261.217
+Version: 0.261.517
 Implemented in: 0.261.217
 
 This test ensures a run that read a stored workflow result never offers a saved-result alias to a later plan and that a new attempt re-reads the result and re-runs everything computed from it.
@@ -125,7 +125,10 @@ def _run_harness(env):
 
 
 def _discover(env, records):
-    return env.service_bindings.discover_result_aliases(records, env.services().results)
+    # The route passes records from list_conversation_runs, which strips Cosmos metadata
+    # into plain dicts; a record read with read_item is a CosmosDict, which discovery refuses.
+    plain = [env.run_store._strip_cosmos_metadata(record) for record in records]
+    return env.service_bindings.discover_result_aliases(plain, env.services().results)
 
 
 def _listed_records(env):
