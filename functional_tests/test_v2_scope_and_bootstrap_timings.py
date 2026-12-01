@@ -2,7 +2,7 @@
 """
 Functional contracts for the lightweight V2 active-scope read and phase timings.
 
-Version: 0.261.373
+Version: 0.261.517
 Implemented in: 0.261.305
 
 The real route bodies, scope helper, timer, and authentication decorators execute
@@ -21,6 +21,7 @@ from unittest.mock import Mock
 import pytest
 from flask import Blueprint, Flask, jsonify, request, session
 
+from functions_ui_mode import get_ui_policy
 from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.versioning import assert_app_version_at_least
 
@@ -67,6 +68,9 @@ def environment():
         "build_workspace_section_availability": Mock(return_value={"enabled": False, "sections": {}}),
         "count_pending_safety_warnings": Mock(return_value=0),
         "ADMIN_NAV": [],
+        # Bootstrap projects the administrator UI policy (7b4bad89f); with both settings
+        # passed in, the real projection reads no storage.
+        "get_ui_policy": get_ui_policy,
     }
     for name in (
         "is_chat_file_upload_enabled_for_user", "is_user_workflows_enabled_for_user",

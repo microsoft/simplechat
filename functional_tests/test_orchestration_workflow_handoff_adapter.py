@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_adapter.py
 """
 Functional test for the chat orchestration workflow_handoff step.
-Version: 0.261.250
+Version: 0.261.517
 Implemented in: 0.261.250
 
 This test ensures that the ``workflow_handoff`` step only dry-runs the one-time workflow it
@@ -993,7 +993,8 @@ def test_the_step_keeps_its_sidecar_on_the_server_and_retains_only_the_card(modu
     }, "retained card")
 
     # A later plan is never offered the hand-off card as a saved result.
-    found = services.discover_result_aliases([run], results)
+    # The route lists runs through list_conversation_runs, which strips Cosmos metadata into plain dicts.
+    found = services.discover_result_aliases([env.run_store._strip_cosmos_metadata(run)], results)
     answer = contracts.TaskResult.from_dict(run["task_results"]["answer"])
     expected = sorted(json.dumps(ref.to_dict(), sort_keys=True) for ref in answer.outputs)
     offered = sorted(json.dumps(ref.to_dict(), sort_keys=True) for ref in found["aliases"].values())

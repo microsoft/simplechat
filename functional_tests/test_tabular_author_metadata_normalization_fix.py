@@ -1,7 +1,7 @@
 # test_tabular_author_metadata_normalization_fix.py
 """
 Functional test for tabular author metadata normalization.
-Version: 0.261.268
+Version: 0.261.518
 Implemented in: 0.240.028
 Chunk author normalization is checked in the background search metadata sync: 0.261.268
 
@@ -90,7 +90,8 @@ def test_tabular_chunk_indexing_uses_normalized_authors_everywhere():
             "author = ensure_list(metadata.get('authors')) if metadata else []",
             # The background search metadata sync normalizes authors before merging them into chunks.
             "value = ensure_list(value)",
-            "chunk_item[field] = ensure_list(kwargs[field])",
+            # Chunk updates send a partial metadata_update and still normalize authors.
+            "metadata_update[field] = ensure_list(kwargs[field])",
         ]
 
         missing = [snippet for snippet in required_snippets if snippet not in source]

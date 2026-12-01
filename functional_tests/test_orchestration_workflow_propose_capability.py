@@ -2,7 +2,7 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 0.261.500
+Version: 0.261.517
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241
@@ -1106,7 +1106,8 @@ def test_the_step_keeps_its_description_on_the_server_and_retains_only_a_small_c
     }
 
     # A later plan is never offered the proposal as a saved result.
-    found = services.discover_result_aliases([run], results)
+    # The route lists runs through list_conversation_runs, which strips Cosmos metadata into plain dicts.
+    found = services.discover_result_aliases([env.run_store._strip_cosmos_metadata(run)], results)
     answer = contracts.TaskResult.from_dict(run["task_results"]["answer"])
     expected = sorted(json.dumps(ref.to_dict(), sort_keys=True) for ref in answer.outputs)
     offered = sorted(json.dumps(ref.to_dict(), sort_keys=True) for ref in found["aliases"].values())

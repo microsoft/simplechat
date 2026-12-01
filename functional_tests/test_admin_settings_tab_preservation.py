@@ -2,7 +2,7 @@
 # test_admin_settings_tab_preservation.py
 """
 Functional test for admin settings tab preservation fix.
-Version: 0.229.032
+Version: 0.261.518
 Implemented in: 0.229.032
 
 This test ensures that when saving admin settings from any tab, 
@@ -13,6 +13,7 @@ being redirected to the general tab.
 import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.templates import compose_if_admin_settings  # noqa: E402
 
 def test_admin_settings_tab_preservation_javascript():
     """Test the JavaScript logic for tab preservation."""
@@ -95,7 +96,7 @@ def test_admin_settings_html_structure():
             return False
             
         with open(admin_settings_html_path, 'r', encoding='utf-8') as f:
-            html_content = f.read()
+            html_content = compose_if_admin_settings(admin_settings_html_path, f.read())
             
         # Check for required HTML elements
         required_elements = [

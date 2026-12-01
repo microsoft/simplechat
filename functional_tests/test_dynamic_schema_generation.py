@@ -2,7 +2,7 @@
 # test_dynamic_schema_generation.py
 """
 Dynamic Schema Generation Test
-Version: 0.230.039
+Version: 0.261.518
 Implemented in: 0.230.039
 
 This test validates that the OpenAPI specification generation now uses 
@@ -188,10 +188,10 @@ def test_schema_reduction():
             print(f"🔍 Hardcoded schemas: {hardcoded_schemas}")
         
         # Check for dynamic generation functions
+        # _generate_minimal_required_schemas and _analyze_route_patterns were folded
+        # into _generate_dynamic_schemas (see the "Removed:" notes in swagger_wrapper.py).
         dynamic_functions = [
             '_generate_dynamic_schemas',
-            '_generate_minimal_required_schemas', 
-            '_analyze_route_patterns'
         ]
         
         found_functions = []

@@ -2,7 +2,7 @@
 # test_workspace_workflow_prompt_ui_refresh.py
 """
 Functional test for the workspace workflow and prompt UI refresh.
-Version: 0.241.045
+Version: 0.261.518
 Implemented in: 0.241.044
 
 This test ensures the personal workspace workflows tab exposes the refreshed
@@ -114,7 +114,8 @@ def test_workspace_workflow_prompt_ui_refresh_contract():
         required_prompt_snippets = [
             'window.onViewPrompt = function (promptId) {',
             "openViewModal(data, 'prompt'",
-            'title="View Prompt"',
+            # Prompt row buttons are built from option objects, not HTML strings.
+            "title: 'View Prompt'",
             'btn btn-sm btn-outline-info',
             'btn btn-sm btn-outline-secondary',
             'btn btn-sm btn-outline-danger',

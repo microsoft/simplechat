@@ -1,7 +1,7 @@
 # test_content_screening_persistence_lifecycle.py
 """
 Behavioral tests for screening migration, restore, and scheduler integration.
-Version: 0.261.106
+Version: 0.261.517
 Implemented in: 0.261.106
 
 Uses the existing Data Management test loader and private in-memory blob/Cosmos
@@ -229,6 +229,9 @@ def test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata(enabled, faile
         "check_due_scan_jobs_once": drain,
         "log_event": lambda message, **kwargs: logs.append((message, kwargs)),
         "nullcontext": nullcontext, "logging": logging, "time": types.SimpleNamespace(sleep=sleep),
+        # The loop drains under the model catalog's request pin; this file's recorded Cosmos
+        # doubles forbid new import statements, so the real context manager is loaded here.
+        "catalog_scope": __import__("model_catalog_runtime").catalog_scope,
     }
     runner = _load_scheduler_function("run_content_screening_scheduler_loop", namespace)
     with pytest.raises(TickFinished):
