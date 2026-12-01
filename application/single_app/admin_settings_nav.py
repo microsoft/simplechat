@@ -586,6 +586,14 @@ ADMIN_NAV = [
                 "sections": [
                     {"id": "application-insights-section", "label": "Application Insights", "icon": "bi-graph-up"},
                     {"id": "debug-logging-section", "label": "Debug Logging", "icon": "bi-bug"},
+                    {
+                        "id": "orchestration-harness-telemetry-section",
+                        "label": "Orchestration Harness Telemetry", "icon": "bi-diagram-3",
+                    },
+                    {
+                        "id": "cosmos-throughput-telemetry-section",
+                        "label": "Cosmos Throughput Telemetry", "icon": "bi-speedometer2",
+                    },
                     {"id": "support-log-export-section", "label": "Support Log Export", "icon": "bi-file-earmark-zip"},
                     {"id": "file-processing-logs-section", "label": "File Process Logging", "icon": "bi-file-earmark-text"},
                     {"id": "health-check-section", "label": "Health Check", "icon": "bi-heart-pulse"},

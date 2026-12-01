@@ -37,6 +37,7 @@ from test_support.app_stubs import stubbed_config
 from test_support.orchestration_harness_execution import compose_step, input_binding
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
+from test_support.resolver_questions import planner_question, resolver_question  # noqa: E402,F401
 
 
 ANSWER = "You mean the wineries near Grants Pass. I do not have verified Wednesday hours."
@@ -692,7 +693,7 @@ def test_clarification_answer_is_saved_and_reaches_planning_and_execution(real_h
     runtime = real_http_harness
     harness = runtime.harness
     _replace_history(harness)
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": ["u1", "u2"], "requires_retrieval": True,
         "clarification": "Which location do you mean?",
@@ -804,7 +805,7 @@ def test_unavailable_default_model_fails_planning_without_creating_a_run(real_ht
 def test_model_failure_releases_clarification_submission_for_retry(real_http_harness, monkeypatch, modules):
     runtime = real_http_harness
     harness = runtime.harness
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": [], "requires_retrieval": True, "clarification": "Which place?",
     })]
@@ -945,12 +946,12 @@ def test_retry_after_plan_persistence_failure_does_not_duplicate_user_message(re
 def test_declined_clarification_and_successive_questions_do_not_create_phantom_runs(real_http_harness):
     runtime = real_http_harness
     harness = runtime.harness
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": [], "requires_retrieval": True, "clarification": "Which place?",
     })]
     first = next(event["elicitation"] for event in _plan(runtime) if event.get("elicitation"))
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": [], "requires_retrieval": True, "clarification": "Which day?",
     })]
@@ -973,7 +974,7 @@ def test_pending_question_must_be_saved_before_it_is_shown(real_http_harness):
     runtime = real_http_harness
     harness = runtime.harness
     harness.runs.fail_writes = True
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": [], "requires_retrieval": False, "clarification": "Which place?",
     })]
@@ -987,7 +988,7 @@ def test_pending_question_must_be_saved_before_it_is_shown(real_http_harness):
 def test_clarification_uses_saved_schema_and_rejects_mismatches(real_http_harness, modules):
     runtime = real_http_harness
     harness = runtime.harness
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": [], "requires_retrieval": True, "clarification": "Which location do you mean?",
     })]
@@ -995,7 +996,7 @@ def test_clarification_uses_saved_schema_and_rejects_mismatches(real_http_harnes
     forged = json.loads(json.dumps(elicitation))
     forged["requested_schema"]["properties"]["clarification"]["type"] = "number"
     forged["message"] = "A forged question"
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": [], "requires_retrieval": True, "clarification": "Which day?",
     })]
@@ -1017,7 +1018,7 @@ def test_clarification_uses_saved_schema_and_rejects_mismatches(real_http_harnes
 def test_accepted_url_answer_reaches_planning_and_execution_allowlists(real_http_harness, monkeypatch, modules):
     runtime = real_http_harness
     harness = runtime.harness
-    harness.replies = [json.dumps({
+    harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": "Summarize the report.",
         "message_ids": [], "requires_retrieval": True, "clarification": "Which URL?",
     })]

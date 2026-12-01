@@ -575,6 +575,61 @@ def _emit_debug_message(
         print(debug_msg, flush=flush)
 
 
+# --- Orchestration Harness Telemetry Logging (from 0.261.514) ---------------------------
+#
+# The orchestration harness writes two kinds of record. A summary record is one per turn,
+# per attempt or per decision, and every failure or refusal is written as a warning: those
+# are always sent. A detail record is one per model call, per step or per plan binding;
+# in a test run of 100 turns they were about a third of everything the application sent
+# to Application Insights. They are sent only while the administrator has this setting on,
+# which has the same turnoff timer as debug logging.
+#
+# The rule is applied here, where every record passes, so no call site decides it:
+# a record of the harness below WARNING is a detail record unless it is named a summary.
+#
+# A record is held back only on a saved setting. The application's settings always hold
+# the switch (its default is off), so a snapshot without it means the settings could not
+# be read, or belong to a caller that supplies its own: then nothing is held back.
+HARNESS_TELEMETRY_SETTING = 'enable_orchestration_harness_telemetry'
+HARNESS_RECORD_PREFIX = '[ORCHESTRATION'
+HARNESS_SUMMARY_RECORDS = (
+    '[ORCHESTRATION] Initial planning question saved.',
+    '[ORCHESTRATION_PLANNER] Resolved request with saved memory context.',
+    '[ORCHESTRATION_PROGRESS] Progress recorded.',
+    '[ORCHESTRATION_LEDGER] Turn recorded.',
+)
+
+
+def is_harness_detail_record(message: Any, level: int) -> bool:
+    """Whether a record is one of the harness's detail records."""
+    return (
+        isinstance(message, str) and type(level) is int and level < logging.WARNING
+        and message.startswith(HARNESS_RECORD_PREFIX)
+        and not message.startswith(HARNESS_SUMMARY_RECORDS)
+    )
+
+
+def is_harness_telemetry_enabled() -> bool:
+    """Whether the harness's detail records are sent, in the current settings snapshot."""
+    return bool(_load_logging_settings().get(HARNESS_TELEMETRY_SETTING, True))
+
+
+# --- Cosmos Throughput Telemetry Logging (from 0.261.514) --------------------------------
+#
+# The Cosmos throughput check runs in the background all day and wrote three records for
+# every request it made to Azure Resource Manager: about a third of everything the
+# application sent in one three-hour test run. Those per-request records are sent only
+# while the administrator has this setting on. Each refresh, each throughput change and
+# each failure is always written. The check's own log helper applies the rule. As for the
+# harness switch, a settings snapshot that does not hold this one holds nothing back.
+COSMOS_THROUGHPUT_TELEMETRY_SETTING = 'enable_cosmos_throughput_telemetry'
+
+
+def is_cosmos_throughput_telemetry_enabled() -> bool:
+    """Whether the throughput check's per-request records are sent, in the current settings snapshot."""
+    return bool(_load_logging_settings().get(COSMOS_THROUGHPUT_TELEMETRY_SETTING, True))
+
+
 def is_debug_enabled() -> bool:
     """Check if debug logging is enabled in the current settings snapshot."""
     settings = _load_logging_settings()
@@ -713,6 +768,13 @@ def log_event(
         formatted_message = sanitize_log_message(_format_message(message, message_args))
         safe_extra = sanitize_log_properties(extra) if extra else None
         cache = _load_logging_settings()
+
+        if (
+            not debug_only and is_harness_detail_record(formatted_message, level)
+            and not cache.get(HARNESS_TELEMETRY_SETTING, True)
+        ):
+            # A harness detail record while Orchestration Harness Telemetry Logging is off.
+            return
 
         if debug_only:
             _emit_debug_message(cache, formatted_message, category, flush, safe_extra)

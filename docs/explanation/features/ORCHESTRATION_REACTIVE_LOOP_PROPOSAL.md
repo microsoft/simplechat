@@ -238,11 +238,21 @@ other work before it merged, so it was renumbered.
 | 55 | An answer the check finds incomplete is withheld, with every file that depends on it. | 0.261.508 run (1 turn: table rows not individually cited, and the correction call failed) | Changed in 0.261.510: delivered with the unmet requirements stated when they are only `missing` or `uncertain`. `unsupported`, `conflicting` and a failed format still withhold it. Open until a rerun. |
 | 56 | The web search model's rate limit ends a deep research step, on both attempts within a minute. | 0.261.502 and 0.261.508 runs (1 turn each) | Not harness code: the deployment's quota. The second attempt starts while the limit still applies. |
 | 57 | "Selected sources this answer did not use" lists files the answer cites. A follow-up that reads an earlier result counts only the documents its own steps read, not the documents that result was made from. | 0.261.508 run (7 cases reported; confirmed on one saved plan) | Not changed. The lineage of the earlier result holds its source documents; they are to be counted as used. |
+| 58 | A calculation's author is told one fault a call, has six calls, and is not given some faults at all. | 0.261.510 run (216 findings over 73 steps; 13 steps at six calls with a new finding; 3 on a finding not returned) | Changed in 0.261.514: every fault of a pass, every located fault returned, the turn's call budget in place of six. Open until a rerun. |
+| 59 | A program passes every check and does not answer the question. Nothing after the calculation can tell. | 0.261.510 run (1 wrong answer: no value in the column the question was about) | Changed in 0.261.514: the author reads a profile of the result before it is kept. Open until a rerun shows whether it corrects, and whether it harms a correct program. |
+| 60 | A reply cut at its output budget ends the composer, a document comparison or an answer correction. | 0.261.510 run (3 turns, and 3 failed corrections) | Changed in 0.261.514: asked again with a larger budget where the model is called. |
+| 61 | A request is planned and run beside an attempt of the turn before it. | 0.261.510 run (1 turn lost, 1 run left `approved`) | Changed in 0.261.514: the page waits while the server says the turn goes on; the server refuses the request (`turn_in_progress`). A queue is not built. |
+| 62 | A reader of run history fails on a checkpoint a retry inherited. | 0.261.510 run (1 conversation, run list 500) | Fixed in 0.261.514. |
+| 63 | The request resolver asks the person which source to use when an action could answer. | 0.261.510 run (1 case, in 4 seconds) | Changed in 0.261.514: the resolver's question goes to the planner as an open question, and the planner asks it or plans the work. Open until a rerun. |
+| 64 | A document analysis that is partial has no `records` output, and a plan that declared one fails the step. | 0.261.510 run (1 turn, both attempts) | Not changed, except that the server no longer starts the same attempt again. It needs the planner to revise the plan after a failed step (5.1.1, item 3). |
+| 65 | The calculation author's reply is not constrained to the program schema. | 0.261.510 run (23 schema findings) | Not changed. The schema as written is not accepted by strict structured output; to be tried in a run. |
 
 ### 5.1.1 After the next run
 
 Decided 30 November 2026: 0.261.509 and 0.261.510 are measured by one run of the same 40
-cases before anything below is built. In order:
+cases before anything below is built. That run was made on 1 December 2026 (77 of 100 turns
+completed; 72 of 101 before). Its findings are items 58 to 65, built in 0.261.514, which is
+measured by the next run. Still to build, in order:
 
 1. **A refused file goes back to the author of its content** (item 53). A slide deck is checked
    when it is prepared and the composer is told. A PDF or Word file is checked only when it is
@@ -256,8 +266,11 @@ cases before anything below is built. In order:
    plan may reuse from the failed attempt.
 4. **Sources behind an earlier result count as used** (item 57).
 5. **The answer check judges each claim** (section 6; items 19, 25, 33).
-6. A call budget for a whole turn. Removing the four switches. Image tokens read by the answer
-   check as chart tokens are (item 51).
+6. Removing the four switches. Image tokens read by the answer check as chart tokens are
+   (item 51). The call budget for a whole turn was built in 0.261.514 (item 58).
+7. A request sent while a turn is being worked on waits its turn instead of being refused
+   (item 61).
+8. The page's sign-in screen stays after one refused request although the next ones succeed.
 
 Not in the harness: the web search model's quota, file render time under load (item 54), the
 sign-in session that expires without a message, and the agent cases.

@@ -1562,7 +1562,13 @@ async function continueFailedRunAutomatically(conversationId: string, runId: str
     if (automaticContinuations.has(key)) return false;
     automaticContinuations.add(key);
     const shownError = useOrchestrationStore.getState().runRecovery[runId]?.error ?? null;
-    const pause = () => new Promise((resolve) => setTimeout(resolve, 1500));
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    // The server says for how long the turn goes on, and stops saying so when no attempt will
+    // follow. This page waits as long as it says so, up to a bound just past the server's own.
+    // It used to give up after 14 checks, about 21 seconds: under load the server took longer
+    // to prepare the next attempt, the failure was shown with the composer enabled, and the
+    // attempt then ran beside whatever was sent next.
+    const waitUntil = Date.now() + 11 * 60 * 1000;
     try {
         // The server starts the next attempt itself, shortly after it releases the failed one.
         // This page only finds that attempt and follows it; it never starts one. Read the saved
@@ -1574,11 +1580,11 @@ async function continueFailedRunAutomatically(conversationId: string, runId: str
                 ?? normalizeOrchestrationRecovery(record?.recovery)?.current_run_id;
             return next && next !== runId ? next : null;
         };
-        for (let check = 0; check < 14 && record && !nextAttempt() && (isOrchestrationRunPending(record)
+        for (let check = 0; Date.now() < waitUntil && record && !nextAttempt() && (isOrchestrationRunPending(record)
             || normalizeOrchestrationRecovery(record.recovery)?.reason_code === 'execution_live'
             || normalizeOrchestrationRecovery(record.recovery)?.auto_continue
             || normalizeOrchestrationAttempt(record).turn_continues); check += 1) {
-            await pause();
+            await pause(check < 14 ? 1500 : 5000);
             record = await fetchOrchestrationRun(runId, { conversationId });
         }
         const nextRunId = nextAttempt();

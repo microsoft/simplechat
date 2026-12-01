@@ -424,6 +424,26 @@ def _internal_comparison_summary(result, document_id):
     }
 
 
+def _closed_code(value):
+    """A server code as a log value, or None for anything else."""
+    return value if isinstance(value, str) and value.replace('_', '').isalnum() and len(value) <= 80 else None
+
+
+def _comparison_log_place():
+    """The conversation, turn, run and step of the comparison running here, for its log records."""
+    try:
+        from functions_appinsights import workflow_log_context
+        from functions_orchestration_turn_ledger import current_ledger
+
+        ledger, place = current_ledger()
+        return workflow_log_context(
+            conversation_id=getattr(ledger, 'conversation_id', None), turn_id=getattr(ledger, 'turn_id', None),
+            run_id=place.get('run_id'), step_id=place.get('step_id'),
+        )
+    except Exception:
+        return {}
+
+
 def _run_internal_document_comparison(
     user_id, comparison_prompt, action_config, invoke_prompt, *,
     activity_callback, conversation_id, cancel_requested, request_correlation_id,
@@ -449,8 +469,15 @@ def _run_internal_document_comparison(
         log_event(
             '[DOCUMENT_COMPARISON] Internal comparison work did not complete',
             extra={
+                # Which run and step this was, from the turn's ledger scope (from 0.261.514).
+                # The record named neither, so it could not be tied to a turn.
+                **_comparison_log_place(),
                 'document_id': document_id, 'phase': phase,
                 'error_type': type(error).__name__ if error is not None else 'IncompleteResult',
+                'execution_code': _closed_code(getattr(error, 'code', None)),
+                'execution_rule': _closed_code(
+                    getattr(error, 'rule', None) or getattr(error, 'validation_rule', None),
+                ),
             },
             level=logging.WARNING,
         )

@@ -29,6 +29,7 @@ from test_orchestration_conversation_context_routes import (
 )
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: F401
 from test_support.orchestration_revisions import AtomicMemoryContainer
+from test_support.resolver_questions import planner_question, resolver_question  # noqa: E402,F401
 
 
 REQUEST = (
@@ -217,7 +218,7 @@ def test_clarification_resume_refreshes_memory_without_synthetic_identity(
     real_http_harness, memories,
 ):
     runtime = real_http_harness
-    runtime.harness.replies = [json.dumps({
+    runtime.harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": REQUEST,
         "message_ids": [], "requires_retrieval": False,
         "clarification": "Which delivery date should the brief use?",
@@ -235,7 +236,9 @@ def test_clarification_resume_refreshes_memory_without_synthetic_identity(
         "action": "accept", "content": {"clarification": "October 30"},
     })
 
-    resumed = resolver_payload(runtime.harness, 1)
+    # Call 1 is the planner asking the resolver's question (0.261.514); the resumed turn's
+    # resolver is the call after it.
+    resumed = resolver_payload(runtime.harness, 2)
     assert "Casey" in json.dumps(resumed["memory"])
     assert FACT not in json.dumps(resumed["memory"])
     assert resumed["answered_questions"][0]["answer"] == {"clarification": "October 30"}
@@ -264,7 +267,7 @@ def test_unavailable_facts_do_not_suppress_valid_questions(real_http_harness, me
         memories.embedding.return_value = (QueryVector([1.0, 0.0]), None)
         memories.container.items[("owner", "memory-0")]["embedding_profile_id"] = "old-profile"
     _replace_history(runtime.harness, EARLIER_TURN)
-    runtime.harness.replies = [json.dumps({
+    runtime.harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": REQUEST,
         "message_ids": [], "requires_retrieval": False,
         "clarification": "What review name and role should I use?",
@@ -355,7 +358,7 @@ def test_audience_change_after_clarification_blocks_private_memory_reuse(
     real_http_harness, memories,
 ):
     runtime = real_http_harness
-    runtime.harness.replies = [json.dumps({
+    runtime.harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": REQUEST,
         "message_ids": [], "requires_retrieval": False,
         "clarification": "Which delivery date should the brief use?",

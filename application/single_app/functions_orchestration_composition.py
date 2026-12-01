@@ -1227,6 +1227,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'unmet_requirement_count': sum(
                             1 for item in requirements if item.get('status') != 'satisfied'
                         ),
+                        # How many requirements the check gave each verdict (from 0.261.514):
+                        # an unsupported or conflicting one withholds the answer, a missing
+                        # or uncertain one does not. The text of each is in the turn's record.
+                        **{
+                            f'requirement_{status}_count': sum(
+                                1 for item in requirements if item.get('status') == status
+                            ) for status in ('missing', 'unsupported', 'conflicting', 'uncertain')
+                        },
                         **({
                             'candidate_validation_code': candidate_validation['code'],
                             'candidate_rule_stated': candidate_validation['stated'],
