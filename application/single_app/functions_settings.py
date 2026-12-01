@@ -482,7 +482,15 @@ def redact_admin_settings_secrets_for_api(settings):
 
 
 def _clone_user_settings_doc(doc):
-    return copy.deepcopy(doc or {})
+    """Copy a user settings document as a plain ``dict``.
+
+    ``read_item`` returns ``CosmosDict``, a ``dict`` subclass that carries the response headers,
+    and ``copy.deepcopy`` copies those too. The headers object is shared with the Cosmos client,
+    which other requests change while this copy walks it: the copy then fails with
+    "OrderedDict mutated during iteration" and the request with a server error. Only the
+    document's own fields are settings, so only they are copied.
+    """
+    return copy.deepcopy(dict(doc) if isinstance(doc, dict) else {})
 
 
 def normalize_font_size_preference(value):

@@ -2,7 +2,7 @@
 # test_word_comment_extraction.py
 """
 Functional test for Word document review comment extraction (.docx, .docm, .doc, .dotx).
-Version: 0.261.444
+Version: 0.261.509
 Implemented in: 0.261.390
 Deterministic disposition provenance added in: 0.261.444
 
@@ -392,7 +392,7 @@ def test_word_comment_provenance_is_projected_without_replacing_dispositions():
         "text": "Reply text", "done": False, "resolution_available": True,
     }]
     records[0]["comment_author"] = "Invented"
-    with pytest.raises(ValueError, match="invented comment metadata"):
+    with pytest.raises(ValueError, match="differs from the comment input"):
         project_word_comment_provenance(records, prepared, {"document-1"})
 
 

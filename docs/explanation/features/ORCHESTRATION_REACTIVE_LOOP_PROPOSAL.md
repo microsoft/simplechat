@@ -228,6 +228,39 @@ other work before it merged, so it was renumbered.
 | 45 | An action step is planned for a request about files only. One run bound ten documents to an action whose model made no function call twice (item 35). Two requests could not be planned on an action step's document rules. | 0.261.495 run | Not investigated: the plans are not in the logs. Section 7.5, items 5 and 7. |
 | 46 | File steps: two Word files refused as invalid data and one PowerPoint file not found after rendering. Four more had no input because the calculation before them failed. | 0.261.495 run | The three render failures are not traced. |
 | 47 | Answers with wrong or unexpected content: stale shelter and bed counts, "yesterday" read as another day, a debt split, the person's first name. | 0.261.495 run, reported by the test session | Not traceable from logs that hold no content. Section 7.3, item 6 (the export). |
+| 48 | A calculation step ends as "told twice" on a finding that said nothing specific. `relational_source_unused` did not name the dataset, so two different omissions were one finding; and each call to the author carried only the latest finding, so a correction could undo an earlier one. | 0.261.508 run (15 of 31 ended calculation steps, 9 on this finding) | Changed in 0.261.509: the finding names the datasets, and the author is given every finding of its step and of the previous attempt. Open until a rerun shows the count. |
+| 49 | A join declared `unmatched: error` ends its calculation on the first unmatched row; the finding is not returned. | 0.261.508 run (4 turns, 2 cases that had passed) | Changed in 0.261.509: returned with the side, the counts and the key columns. |
+| 50 | One calculation must read every table its step is given, and at planning every selected table must be in the requirement. A single program over eight to ten tables is the largest group of failures in every run. | 0.261.508 run (12 turns ended `calculation_program_invalid`) | Changed in 0.261.510: the author is told once; a program that still leaves a table unread runs and its coverage reports it (`sources_not_read`). Open until a rerun shows the count, and whether any answer needed a table it did not read. |
+| 51 | The answer check reads the answer after the server replaced a chart token with its chart, and fails it for not placing the token. | 0.261.508 run (2 turns, both attempts) | Changed in 0.261.509: the check and its corrections read the token. Image tokens follow the same mechanism and are not changed. |
+| 52 | Rows bound to Word comments are refused as "The declared output format is invalid", and the same rows come back. | 0.261.502 and 0.261.508 runs (1 case, both) | Changed in 0.261.509: the rule the rows broke is stated. |
+| 53 | A file render refused for its content (`layout_overflow` for a PDF, `invalid_data` for a Word file) is run again unchanged by a second attempt. | 0.261.508 run (2 turns, 10 to 12 minutes each) | Changed in 0.261.509: no second attempt. The refusal still does not go back to the author of the content, as it does for a slide deck at preparation. Section 7.5, second part. |
+| 54 | A rendered file takes two to four minutes; most of the time is in checks around the render. | 0.261.508 run (a 45 KB deck: 250 s) | Not traced. |
+| 55 | An answer the check finds incomplete is withheld, with every file that depends on it. | 0.261.508 run (1 turn: table rows not individually cited, and the correction call failed) | Changed in 0.261.510: delivered with the unmet requirements stated when they are only `missing` or `uncertain`. `unsupported`, `conflicting` and a failed format still withhold it. Open until a rerun. |
+| 56 | The web search model's rate limit ends a deep research step, on both attempts within a minute. | 0.261.502 and 0.261.508 runs (1 turn each) | Not harness code: the deployment's quota. The second attempt starts while the limit still applies. |
+| 57 | "Selected sources this answer did not use" lists files the answer cites. A follow-up that reads an earlier result counts only the documents its own steps read, not the documents that result was made from. | 0.261.508 run (7 cases reported; confirmed on one saved plan) | Not changed. The lineage of the earlier result holds its source documents; they are to be counted as used. |
+
+### 5.1.1 After the next run
+
+Decided 30 November 2026: 0.261.509 and 0.261.510 are measured by one run of the same 40
+cases before anything below is built. In order:
+
+1. **A refused file goes back to the author of its content** (item 53). A slide deck is checked
+   when it is prepared and the composer is told. A PDF or Word file is checked only when it is
+   rendered, after the composer has finished. Needs the render's content rules to be run on the
+   prepared content.
+2. **A rate-limited step waits and is tried again in place** (item 56). The web search agent's
+   failure reaches the step as text only. Needs the run's error code carried on the exception,
+   so the step can be classed as transient without reading wording.
+3. **The planner revises the plan after a failed step** (section 7.5, second part; items 45
+   and 53). To be designed from the run: which failures reach the planner, and what a revised
+   plan may reuse from the failed attempt.
+4. **Sources behind an earlier result count as used** (item 57).
+5. **The answer check judges each claim** (section 6; items 19, 25, 33).
+6. A call budget for a whole turn. Removing the four switches. Image tokens read by the answer
+   check as chart tokens are (item 51).
+
+Not in the harness: the web search model's quota, file render time under load (item 54), the
+sign-in session that expires without a message, and the agent cases.
 
 ### 5.2 Closed
 

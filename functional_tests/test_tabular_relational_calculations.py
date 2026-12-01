@@ -1,8 +1,9 @@
 # test_tabular_relational_calculations.py
 """
 Functional tests for complete multi-file calculations and per-row lineage.
-Version: 0.261.500
+Version: 0.261.509
 Implemented in: 0.261.437; 0.261.446
+An unread dataset named, and an unmatched join counted, in: 0.261.509
 Schema departures located for the author; value kind and counts on a numeric finding, in: 0.261.495
 Planner-visible grammar, column rules and content-free failure locations added in: 0.261.443
 Namespace-separated derived rejoins and evaluator diagnostics added in: 0.261.444
@@ -1070,7 +1071,7 @@ SEMANTIC_FAULTS = {
     "forward_reference": (lambda spec: spec["steps"][0].update(input="priced"), "relational_spec_invalid",
                           {"check": "unknown_input", "step_index": 0, "step_op": "project"}),
     "unused_source": (lambda spec: spec["datasets"].append({"alias": "extra", "document_id": "extra"}),
-                      "relational_source_unused", {"check": "result_sources"}),
+                      "relational_source_unused", {"check": "result_sources", "missing_count": 1, "value_count": 3}),
     "duplicate_alias": (lambda spec: spec["datasets"][1].update(alias="sales"), "relational_spec_invalid",
                         {"check": "duplicate_dataset"}),
     "duplicate_step_id": (duplicate_step_id, "relational_spec_invalid",

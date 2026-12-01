@@ -234,10 +234,10 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
     record = harness.create(
         steps=[compose_step()],
         replies=[
-            "Evaluation", _answer_report("missing"), "Evaluation first", _answer_report("missing"),
-            "Evaluation final", _answer_report("missing"),
-            _answer_report("missing"), "Evaluation third", _answer_report("missing"),
-            "Evaluation fourth", _answer_report("missing"),
+            "Evaluation", _answer_report("unsupported"), "Evaluation first", _answer_report("unsupported"),
+            "Evaluation final", _answer_report("unsupported"),
+            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
+            "Evaluation fourth", _answer_report("unsupported"),
             _answer_report("satisfied"),
         ],
         final_response=input_binding("prepare"),

@@ -1728,6 +1728,7 @@ def validate_dependency_plan(
         raise PlanValidationError(
             'The plan has an invalid or unavailable result binding.',
             code=exc.code, rule=exc.rule or exc.code, diagnostics=exc.diagnostics,
+            feedback=getattr(exc, 'feedback', None),
         ) from exc
     except DeliverableError as exc:
         raise PlanValidationError(exc.message, code=exc.code, rule=exc.rule) from exc
@@ -2149,14 +2150,33 @@ def _validate_tabular_composition_requirements(
             continue
         required_ids = set(requirement['document_ids'])
         if not required_ids <= upstream_ids:
+            # Named, so the planner is told which ones. Told only the rule, it repeated the
+            # plan (the most frequent planner correction in both 30 November 2026 runs).
             raise _step_contract_error(
                 'A tabular requirement may name only sources bound to this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_invalid',
+                feedback={
+                    'tabular_requirement_document_ids_not_read_upstream': sorted(required_ids - upstream_ids),
+                    'document_ids_read_upstream_of_this_step': sorted(upstream_ids),
+                    'correction': (
+                        'tabular_requirement.document_ids may name only documents that a step feeding '
+                        'this compose step reads. Bind a step that reads each document listed first, '
+                        'or remove it from the requirement.'
+                    ),
+                },
             )
         if not selected_tabular_ids <= required_ids:
             raise _step_contract_error(
                 'A tabular requirement must declare every selected tabular source used by this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_incomplete',
+                feedback={
+                    'tabular_document_ids_missing_from_requirement': sorted(selected_tabular_ids - required_ids),
+                    'tabular_requirement_document_ids': sorted(required_ids),
+                    'correction': (
+                        'Add each document listed first to tabular_requirement.document_ids: a search '
+                        'step feeding this compose step reads it. Keep the requirement.'
+                    ),
+                },
             )
         direct = _input_producer_steps(step, steps_by_id)
         if requirement['mode'] == 'calculation_answer':
@@ -3065,7 +3085,7 @@ def _m365_approval_id(value):
 
 def build_failure(
     code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
-    approval_id=None, calculation_cause=None, calculation_revisable=None,
+    approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
 ):
     """Only application-owned text may cross a failure boundary."""
     code = code if code in FAILURE_MESSAGES else 'step_failed'
@@ -3096,6 +3116,9 @@ def build_failure(
         if calculation_revisable is True:
             # The attempt ended on a finding its author is given: see failure_repeats_on_retry.
             result['calculation_revisable'] = True
+    if repeats_on_retry is True:
+        # The step's own statement that the same inputs fail the same way.
+        result['repeats_on_retry'] = True
     return result
 
 
@@ -3114,6 +3137,7 @@ def safe_failure(value, *, step_id=None, capability_id=None):
         approval_id=value.get('approval_id'),
         calculation_cause=calculation_cause,
         calculation_revisable=value.get('calculation_revisable'),
+        repeats_on_retry=value.get('repeats_on_retry'),
     )
 
 
@@ -3194,6 +3218,10 @@ def failure_repeats_on_retry(failure):
     still being returned to the author (``calculation_revisable``) does not repeat: the next
     attempt authors the program again. Whether a second such attempt is a third is decided by
     the round limit and the stall check, not here.
+
+    A file render refused for the content it was given is marked ``repeats_on_retry``. That
+    mark stops only the attempt the server would start by itself (``automatic_continuation``);
+    a retry the person asks for stays available.
     """
     failure = failure if isinstance(failure, dict) else {}
     return (

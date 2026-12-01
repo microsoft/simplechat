@@ -34,7 +34,7 @@ from test_support.orchestration_harness_execution import (
 def report(status, quote="Evaluation", refs=None):
     return json.dumps({"requirements": [{
         "id": "details", "requirement": "Include status, proposal deadline and response days.",
-        "status": status, "reason": "Requested facts omitted." if status == "missing" else "",
+        "status": status, "reason": "Requested facts omitted." if status != "satisfied" else "",
         "evidence_refs": refs or [], "answer_quote": quote if status == "satisfied" else "",
     }]})
 
@@ -186,7 +186,7 @@ def model_response(content, finish_reason):
 def test_default_on_composition_corrects_twice_with_persisted_final_assessment(harness):
     harness.settings.pop("enable_chat_orchestration_completeness_check")
     harness.create([compose_step()], replies=[
-        "Evaluation", report("missing"), "Evaluation, 15 days", report("missing"),
+        "Evaluation", report("unsupported"), "Evaluation, 15 days", report("unsupported"),
         "Evaluation, 15 days, due 2027-02-15", report("satisfied"),
     ], final_response=input_binding("prepare", "answer"))
     execution = harness.prepare()
@@ -215,7 +215,7 @@ def test_default_on_composition_corrects_twice_with_persisted_final_assessment(h
 def test_exhaustion_blocks_rendering_and_reports_a_safe_failure(harness):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.create([compose_step(), render_step("save", "md")], replies=[
-        "Evaluation", report("missing"), "Evaluation first", report("missing"), "Evaluation final", report("missing"),
+        "Evaluation", report("unsupported"), "Evaluation first", report("unsupported"), "Evaluation final", report("unsupported"),
     ], final_response=input_binding("prepare", "answer"))
     harness.prepare().execute()
     saved = harness.read()
@@ -231,9 +231,9 @@ def test_a_failed_answer_check_is_run_again_inside_the_same_run(harness):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.settings["enable_chat_orchestration_reactive_loop"] = True
     harness.create([compose_step()], replies=[
-        "Evaluation", report("missing"), "Evaluation first", report("missing"), "Evaluation final", report("missing"),
+        "Evaluation", report("unsupported"), "Evaluation first", report("unsupported"), "Evaluation final", report("unsupported"),
         # The recovery: the retained answer is checked again with a new allowance of corrections.
-        report("missing"), "Evaluation, 15 days, due 2027-02-15", report("satisfied"),
+        report("unsupported"), "Evaluation, 15 days, due 2027-02-15", report("satisfied"),
     ], final_response=input_binding("prepare", "answer"))
     harness.prepare().execute()
     saved = harness.read()
@@ -248,8 +248,8 @@ def test_an_answer_that_still_fails_its_second_check_ends_the_run_once(harness):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.settings["enable_chat_orchestration_reactive_loop"] = True
     harness.create([compose_step()], replies=[
-        "Evaluation", report("missing"), "Evaluation first", report("missing"), "Evaluation final", report("missing"),
-        report("missing"), "Evaluation again", report("missing"), "Evaluation last", report("missing"),
+        "Evaluation", report("unsupported"), "Evaluation first", report("unsupported"), "Evaluation final", report("unsupported"),
+        report("unsupported"), "Evaluation again", report("unsupported"), "Evaluation last", report("unsupported"),
     ], final_response=input_binding("prepare", "answer"))
     harness.prepare().execute()
     saved = harness.read()
@@ -266,7 +266,7 @@ def test_truncated_correction_does_not_replace_the_retained_candidate(harness):
         [compose_step(), render_step("save", "md")],
         replies=[
             model_response("Evaluation", "stop"),
-            model_response(report("missing"), "stop"),
+            model_response(report("unsupported"), "stop"),
             model_response("Evaluation, incomplete ", "length"),
         ],
         final_response=input_binding("prepare", "answer"),
@@ -537,7 +537,7 @@ def test_content_intent_is_a_validated_plan_argument(harness, intent):
 def test_explicit_retry_rechecks_retained_candidate_without_regeneration(harness, with_corrections, checkpoint_missing):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     replies = (
-        ["Evaluation", report("missing"), "Evaluation first", report("missing"), "Evaluation final", report("missing")]
+        ["Evaluation", report("unsupported"), "Evaluation first", report("unsupported"), "Evaluation final", report("unsupported")]
         if with_corrections else ["Evaluation", '{"requirements":[]}', '{"requirements":[]}']
     )
     harness.create([compose_step()], replies=replies)

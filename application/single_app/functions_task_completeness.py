@@ -477,6 +477,56 @@ def normalize_assessment(payload, *, candidate, evidence, previous=()):
     return requirements
 
 
+# What a check may leave unmet in an answer that is still delivered: something asked for that
+# is not there, or that the check could not settle. A claim the evidence does not support or
+# contradicts is never delivered.
+DELIVERABLE_UNMET_STATUSES = frozenset(("missing", "uncertain"))
+ANSWER_CHECK_LIMITATION = "answer_check_requirements_unmet"
+UNMET_NOTE_HEADING = "The check of this answer found these requested items not fully covered:"
+
+
+def answer_deliverable_with_gaps(state):
+    """Whether a check that did not pass leaves an answer that may be delivered with its gaps stated.
+
+    The prepared answer passed its format rules, the check assessed this exact answer, and
+    every requirement it left unmet is one of ``DELIVERABLE_UNMET_STATUSES``.
+    """
+    if not isinstance(state, dict) or state.get("status") not in ("incomplete", "verification_unavailable"):
+        return False
+    attempts = state.get("attempts") or []
+    if (
+        state.get("deterministic_status") != "passed" or not attempts
+        or attempts[-1].get("candidate_sha256") != _digest(state.get("candidate"))
+    ):
+        return False
+    unmet = [
+        item for item in attempts[-1].get("deficiencies") or []
+        if isinstance(item, dict) and item.get("status") != "satisfied"
+    ]
+    return bool(unmet) and len(unmet) == len(attempts[-1].get("deficiencies") or []) and all(
+        item.get("status") in DELIVERABLE_UNMET_STATUSES for item in unmet
+    )
+
+
+def unmet_requirements_note(reports):
+    """What the reply says after an answer that was delivered with unmet requirements, or ''.
+
+    ``reports`` are public completeness reports of the turn's steps. The requirement text is
+    the check's own, already shown in the run details; it is flattened to one plain line.
+    """
+    lines = []
+    for report in reports or ():
+        if not isinstance(report, dict) or report.get("delivered_with_gaps") is not True:
+            continue
+        for item in report.get("requirements") or ():
+            if isinstance(item, dict) and item.get("status") in DELIVERABLE_UNMET_STATUSES:
+                text = " ".join(str(item.get("reason") or item.get("requirement") or "").split())
+                text = text.replace("`", "'").replace("[", "(").replace("]", ")")[:400]
+                if text and f"- {text}" not in lines:
+                    lines.append(f"- {text}")
+    return UNMET_NOTE_HEADING + "\n" + "\n".join(lines[:8]) if lines else ""
+
+
 def public_completeness_report(state):
     """Allowlist only inert explanation metadata, never candidates, prompts or evidence."""
     if not isinstance(state, dict) or state.get("version") not in (1, REPORT_VERSION):
@@ -792,6 +842,16 @@ def check_and_correct(
         except Exception as error:
             if callable(on_error):
                 on_error(type(error).__name__)
+            if callable(on_diagnostic):
+                # A correction call that failed used to leave no record of what failed it.
+                rule = getattr(error, "code", None) or getattr(error, "validation_rule", None)
+                on_diagnostic({
+                    "error_type": type(error).__name__,
+                    "validation_code": "completeness_correction_unavailable",
+                    "correction_number": state["corrections"],
+                    **({"error_code": rule} if type(rule) is str and rule.isidentifier() else {}),
+                    **context_budget_log_fields(getattr(error, "audit", None)),
+                })
             return stop(str(error) if isinstance(error, CompletenessError) else "completeness_correction_unavailable")
         if corrected == current:
             state.update(status="incomplete", reason_code="completeness_no_progress")

@@ -573,7 +573,7 @@ def test_word_evidence_does_not_bypass_repeated_unsupported_answer_findings(runt
     candidate = "The author accepted the higher cap of 19500."
     assessment = json.dumps({"requirements": [{
         "id": "grounding", "requirement": "Describe what the author actually replied.",
-        "status": "missing", "reason": "The source says to keep 15000, not accept 19500.",
+        "status": "conflicting", "reason": "The source says to keep 15000, not accept 19500.",
         "evidence_refs": ["comments"], "answer_quote": "",
     }]})
     case = runtime.make([

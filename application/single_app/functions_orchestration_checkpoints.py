@@ -778,7 +778,7 @@ class CheckpointStore:
     def load_prior_attempt_lowering(self, step_id):
         """The previous attempt's last program for this step and the finding it ended on.
 
-        Returns ``{'program', 'last_failure'}`` or None. The record must belong to the same
+        Returns ``{'program', 'last_failure', 'told'}`` or None. The record must belong to the same
         user, conversation and turn. It is never state for this run: its binding and inputs
         are the previous attempt's, so the caller may only show it to the author.
         """
@@ -811,7 +811,10 @@ class CheckpointStore:
         if state['phase'] != 'failure_saved' or state.get('completion_confirmed') is not True:
             return None
         failure = {key: deepcopy(value) for key, value in state['last_failure'].items() if key != 'program'}
-        return {'program': deepcopy(state['program']), 'last_failure': failure}
+        return {
+            'program': deepcopy(state['program']), 'last_failure': failure,
+            'told': deepcopy(state.get('told') or []),
+        }
 
     def _validate_lowering_state(self, state):
         if (
@@ -828,7 +831,7 @@ class CheckpointStore:
             or set(state) - {
                 'version', 'phase', 'calls_used', 'completion_contract_version',
                 'program', 'program_sha256', 'completion_confirmed', 'last_failure',
-                'token_usage', 'findings', 'finding_repeated', 'reply_tokens',
+                'token_usage', 'findings', 'finding_repeated', 'reply_tokens', 'told',
             }
             # The ledger of findings given to the author (one more than the calls when a
             # previous attempt's finding was carried in), whether the last one was a repeat,
@@ -843,6 +846,17 @@ class CheckpointStore:
                 )
             )
             or type(state.get('finding_repeated', False)) is not bool
+            # What those findings said, without their programs, so each correction carries
+            # every one the author of this step has been given (from 0.261.509).
+            or not (
+                'told' not in state or type(state['told']) is list
+                and len(state['told']) <= 2 * (LOWERING_STATE_MAX_CALLS + 1)
+                and all(
+                    type(item) is dict and type(item.get('category')) is str
+                    and not set(item) - {'category', 'check', 'location', 'feedback'}
+                    for item in state['told']
+                )
+            )
             or not (
                 'reply_tokens' not in state
                 or type(state['reply_tokens']) is int and state['reply_tokens'] > 0
