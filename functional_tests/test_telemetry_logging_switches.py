@@ -2,8 +2,8 @@
 # test_telemetry_logging_switches.py
 """
 Functional test for the two telemetry logging switches.
-Version: 0.261.513
-Implemented in: 0.261.513
+Version: 0.261.514
+Implemented in: 0.261.514
 
 This test ensures that Orchestration Harness Telemetry Logging and Cosmos Throughput Telemetry
 Logging each hold back only their detail records while off, always send a summary record, a

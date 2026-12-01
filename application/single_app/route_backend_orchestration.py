@@ -2294,7 +2294,7 @@ def _automatic_continuation(record, recovery, user_id, settings):
             parent = None
     decision, reason = automatic_continuation(record, recovery, settings, parent=parent)
     if decision is not None and _turn_calls_used(record, user_id, settings) >= turn_call_budget(settings):
-        # The turn's budget of model calls is spent (from 0.261.513): no attempt follows.
+        # The turn's budget of model calls is spent (from 0.261.514): no attempt follows.
         return None, 'turn_call_budget'
     return decision, reason
 
@@ -2373,7 +2373,7 @@ def _server_start_pending(record):
 def _turn_in_progress(conversation_id, user_id, settings, turn_id):
     """The server code for why another turn of this conversation is still being worked on, or None.
 
-    One turn at a time (from 0.261.513). A turn is being worked on while an attempt of it
+    One turn at a time (from 0.261.514). A turn is being worked on while an attempt of it
     runs, while the server has prepared its next attempt and not yet started it, and while
     the server has decided to follow a failed attempt and not yet prepared the next. A turn
     planned alongside it read a conversation that was about to change, and was refused at
@@ -2691,7 +2691,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             'plan_id': (child.get('plan') or {}).get('plan_id'),
             'expected_version': child.get('edit_version'),
         }, chained=True))
-        # Where the time between a failed attempt and the next one goes (from 0.261.513):
+        # Where the time between a failed attempt and the next one goes (from 0.261.514):
         # waiting for the failed attempt to be released, preparing the next, admitting it.
         log_event(
             '[ORCHESTRATION_RUNS] The next attempt was prepared and admitted.',
@@ -2806,7 +2806,7 @@ def _turn_attempt_row(record, authorize=None):
 
     With ``authorize`` (the turn's own record route), each calculation step also carries
     the program it ran and what its author was told, and each answer step what its check
-    found for every requirement (from 0.261.513).
+    found for every requirement (from 0.261.514).
     """
     plan = record.get('plan')
     return {
@@ -4082,7 +4082,7 @@ def register_route_backend_orchestration(bp):
                         )
                 if resolution['relationship'] == 'clarification':
                     # One author asks the person about the work: the planner, which knows the
-                    # capabilities, agents and actions this request has (from 0.261.513). The
+                    # capabilities, agents and actions this request has (from 0.261.514). The
                     # resolver reads the conversation only, and asked which source to use for
                     # a request an available action could answer. Its question goes to the
                     # planner as an open question, with what the resolver said it was about;
@@ -4854,7 +4854,7 @@ def register_route_backend_orchestration(bp):
             return jsonify({'error': 'Saved progress or access changed. Create a new plan.', 'code': 'recovery_unavailable'}), 409
         except ConversationContextError as exc:
             # Which message of the plan's saved conversation is not what it was, by what
-            # happened to it and whose it is. Not logged before 0.261.513.
+            # happened to it and whose it is. Not logged before 0.261.514.
             log_event(
                 '[ORCHESTRATION_RUNS] Execution admission refused a changed conversation.',
                 level=logging.WARNING, extra={
@@ -5002,7 +5002,7 @@ def register_route_backend_orchestration(bp):
                         'stage': 'session_continuation', **exception_log_fields(exc),
                     },
                 )
-            # The turn's one summary record is written by its last attempt (from 0.261.513).
+            # The turn's one summary record is written by its last attempt (from 0.261.514).
             # It was written by the first attempt's request once the second had ended, which
             # was before a third attempt ran.
             followed = False
@@ -5152,7 +5152,7 @@ def register_route_backend_orchestration(bp):
 
             def reconciled(run):
                 # One run whose saved progress cannot be verified is listed as it is saved,
-                # and says so in the log. Before 0.261.513 it failed the whole list.
+                # and says so in the log. Before 0.261.514 it failed the whole list.
                 try:
                     return reconcile_for_reading(run, authorize)
                 except CheckpointError as exc:

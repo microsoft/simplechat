@@ -44,7 +44,7 @@ from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, Orches
 NATIVE_WAIT_KIND = "native_tabular_compute"
 # The most authoring calls one saved step state may count. How long an author goes on is
 # decided by functions_orchestration_correction: it is asked again while what it is given is
-# new to it and the turn's budget of model calls is not spent (from 0.261.513; a step had
+# new to it and the turn's budget of model calls is not spent (from 0.261.514; a step had
 # six calls before, and 13 steps of one test run ended at six with a new finding in hand).
 LOWERING_MAX_CALLS = 24
 # How many findings of one pass go back in one message, and how many earlier ones.
@@ -1195,7 +1195,7 @@ def _saved_correction_admissible(correction):
 # author named it as the date to order on, like the effective-date column, and a cell in it
 # that is not a date is corrected by ordering on another column or filtering first.
 #
-# From 0.261.513 the list is the other way round: every finding goes back unless it is named
+# From 0.261.514 the list is the other way round: every finding goes back unless it is named
 # below. What the reference data holds (overlapping intervals, an allocation the data cannot
 # support) is told to the author too: it chose the tables, the keys and the filters, and the
 # finding says what the data answered.
@@ -1347,7 +1347,7 @@ def _safe_program_correction(error):
     detail = error.detail or {}
     check = detail.get("check")
     # Every finding goes back to the program's author unless it is marked here (from
-    # 0.261.513). Before, a finding went back only if its check was listed, and the list kept
+    # 0.261.514). Before, a finding went back only if its check was listed, and the list kept
     # missing some: a step ended on the first unlisted one without its author being told.
     if (
         type(category) is not str or category in _NOT_RETURNED_CODES or category.endswith("_limit")
@@ -1749,7 +1749,7 @@ def _execute_prepared_relational(
                 reply_tokens = state.get("reply_tokens")
                 if not reply_tokens and callable(larger_budget):
                     # A whole program is a long reply: the author starts one step above the
-                    # binding's own budget (from 0.261.513; 14 first replies of one test run
+                    # binding's own budget (from 0.261.514; 14 first replies of one test run
                     # were cut at it).
                     first_budget = larger_budget(getattr(invoke, "output_tokens", None))
                     reply_tokens = first_budget if type(first_budget) is int and first_budget > 0 else None
@@ -1978,7 +1978,7 @@ def _execute_prepared_relational(
                         new = again = False
                         if correction is not None:
                             # Every other fault the same pass finds in this program goes back with
-                            # it (from 0.261.513). One finding a call cost a call for each fault.
+                            # it (from 0.261.514). One finding a call cost a call for each fault.
                             try:
                                 also = _pass_findings(relational_program_findings(
                                     candidate, arguments["document_ids"], source_headers,
@@ -2062,7 +2062,7 @@ def _execute_prepared_relational(
                     raise
                 continue
             # The program ran. Its author reads what it produced before the result is kept
-            # (from 0.261.513): a program can pass every check and still not answer the
+            # (from 0.261.514): a program can pass every check and still not answer the
             # question, and nothing after this step can tell. Each different result is read
             # once; a result the author has read, or one there is no call left to read, stands.
             review = {

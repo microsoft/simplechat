@@ -893,7 +893,7 @@ def _log_refresh_event(message, refresh_id='', extra=None, level=logging.INFO, d
     """Write one record of a throughput refresh.
 
     ``detail`` marks a record written for every request the check makes. It is sent only
-    while Cosmos Throughput Telemetry Logging is on (from 0.261.513). A warning or an error
+    while Cosmos Throughput Telemetry Logging is on (from 0.261.514). A warning or an error
     is always sent.
     """
     if detail and level < logging.WARNING:

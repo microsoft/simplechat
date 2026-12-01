@@ -1,7 +1,7 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 0.261.513
+Version: 0.261.514
 Implemented in: 0.261.437; 0.261.446
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
@@ -238,7 +238,7 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         "reply_cut_budget_grows", "reply_cut_budget_fixed",
         # 0.261.502: the author reads and writes a label in place of each document ID.
         "source_labels",
-        # 0.261.513: the call in which the author reads its result fails; the result stands.
+        # 0.261.514: the call in which the author reads its result fails; the result stands.
         "review_reply_refused", "review_reply_unreadable",
     ],
 )
@@ -248,7 +248,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         if mutation == "source_labels":
             runtime.native.settings["enable_chat_orchestration_sources_by_name"] = True
         if mutation == "correction_ceiling":
-            # 0.261.513: the ceiling is the turn's budget of model calls.
+            # 0.261.514: the ceiling is the turn's budget of model calls.
             runtime.native.settings["chat_orchestration_turn_call_budget"] = 6
         module = importlib.import_module("functions_orchestration_native_results")
         checkpoints = importlib.import_module("functions_orchestration_checkpoints")
@@ -407,7 +407,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
 
         def invoke(prompt, *, stage, metadata):
             if "result_review" in json.loads(prompt):
-                # 0.261.513: the author reads what its program produced and keeps it. Kept
+                # 0.261.514: the author reads what its program produced and keeps it. Kept
                 # apart from ``calls`` so each scenario still counts its authoring calls.
                 reviews.append(json.loads(prompt))
                 if mutation == "review_reply_refused":
@@ -589,7 +589,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             return
         if mutation == "reply_cut_budget_grows":
             # A reply cut at its budget is the server's to correct: each next call is given
-            # twice the budget, and the third reply fits. From 0.261.513 the first call
+            # twice the budget, and the third reply fits. From 0.261.514 the first call
             # already has one step more than the binding's own budget.
             assert result["status"] == "completed", result
             assert [metadata.get("output_tokens") for _stage, metadata in calls] == [2000, 4000, 8000]
@@ -779,7 +779,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         assert state["program_sha256"] == hashlib.sha256(
             contracts.canonical_bytes(spec)
         ).hexdigest()
-        # 0.261.513: the program that ran and what its author was told can be read back by
+        # 0.261.514: the program that ran and what its author was told can be read back by
         # the turn's owner. It is the saved record, read without the run's binding.
         authored = checkpoint_store.read_authoring_record("compute")
         assert authored["phase"] == "retained" and authored["program"] == state["program"]
@@ -992,7 +992,7 @@ def test_program_correction_never_repairs_genuine_interval_or_numeric_faults(mon
     }
     assert native._saved_correction_admissible(returned)
     assert not native._saved_correction_admissible({"category": "relational_match_ambiguous", "step_index": 1})
-    # From 0.261.513 every located finding goes back to the author, these two included:
+    # From 0.261.514 every located finding goes back to the author, these two included:
     # what the reference data holds is the answer to the tables and keys the author chose.
     for category, check in (
         ("relational_match_ambiguous", "effective_interval_overlap"),

@@ -236,7 +236,7 @@ def test_clarification_resume_refreshes_memory_without_synthetic_identity(
         "action": "accept", "content": {"clarification": "October 30"},
     })
 
-    # Call 1 is the planner asking the resolver's question (0.261.513); the resumed turn's
+    # Call 1 is the planner asking the resolver's question (0.261.514); the resumed turn's
     # resolver is the call after it.
     resumed = resolver_payload(runtime.harness, 2)
     assert "Casey" in json.dumps(resumed["memory"])

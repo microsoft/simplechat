@@ -1,7 +1,7 @@
 # Telemetry Logging Switches
 
-Version: 0.261.513
-Implemented in: 0.261.513
+Version: 0.261.514
+Implemented in: 0.261.514
 
 ## Overview
 

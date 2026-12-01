@@ -60,7 +60,7 @@ INPUT_FIELDS = (
 
 
 # Must equal functions_orchestration_native_results.LOWERING_MAX_CALLS. It bounds what one
-# saved state may hold; how many calls a step's author gets is the turn's budget (0.261.513).
+# saved state may hold; how many calls a step's author gets is the turn's budget (0.261.514).
 LOWERING_STATE_MAX_CALLS = 24
 
 
@@ -782,7 +782,7 @@ class CheckpointStore:
         Returns ``{'phase', 'calls_used', 'program', 'last_finding', 'findings_given'}`` or
         None. Read only and never state for a run: the binding and inputs are not checked,
         so nothing executes from it. The record must be this user's, in this conversation,
-        turn and run. Added in 0.261.513: the program a calculation ran and what its author
+        turn and run. Added in 0.261.514: the program a calculation ran and what its author
         was told could not be read back by any route.
         """
         if type(step_id) is not str or not step_id:

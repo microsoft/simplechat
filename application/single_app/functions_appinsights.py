@@ -575,7 +575,7 @@ def _emit_debug_message(
         print(debug_msg, flush=flush)
 
 
-# --- Orchestration Harness Telemetry Logging (from 0.261.513) ---------------------------
+# --- Orchestration Harness Telemetry Logging (from 0.261.514) ---------------------------
 #
 # The orchestration harness writes two kinds of record. A summary record is one per turn,
 # per attempt or per decision, and every failure or refusal is written as a warning: those
@@ -614,7 +614,7 @@ def is_harness_telemetry_enabled() -> bool:
     return bool(_load_logging_settings().get(HARNESS_TELEMETRY_SETTING, True))
 
 
-# --- Cosmos Throughput Telemetry Logging (from 0.261.513) --------------------------------
+# --- Cosmos Throughput Telemetry Logging (from 0.261.514) --------------------------------
 #
 # The Cosmos throughput check runs in the background all day and wrote three records for
 # every request it made to Azure Resource Manager: about a third of everything the

@@ -392,7 +392,7 @@ def derive_plan_defaults(raw):
     - when no answer is selected and exactly one enabled compose step leaves a single narrative
       output that no step reads, that output is the answer;
     - a compose step's tabular requirement names only documents a step feeding it reads (from
-      0.261.513). A document it named and no such step reads is left out; a selected source
+      0.261.514). A document it named and no such step reads is left out; a selected source
       the plan does not read is told to the planner by the selected-source check, once.
 
     Returns the plan and the names of the derivations applied. Stored plans are not passed here.
@@ -805,7 +805,7 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
         raise _step_contract_error(
             'Native Word comment provenance requires exactly one records-v1 composition output.',
             raw, code='plan_outputs_invalid', rule='annotation_provenance_records_required',
-            # What the step declared and what it may declare (from 0.261.513). Told only the
+            # What the step declared and what it may declare (from 0.261.514). Told only the
             # rule, a planner returned the same plan and the request could not be planned.
             feedback={
                 'outputs_this_step_declares': [
@@ -2346,7 +2346,7 @@ def _validate_tabular_composition_requirements(
             raise _step_contract_error(
                 'Complete tabular work must bind complete records from every declared source.',
                 step, code='plan_arguments_invalid', rule='tabular_complete_records_required',
-                # Which documents, and what would satisfy it (from 0.261.513). A planner told
+                # Which documents, and what would satisfy it (from 0.261.514). A planner told
                 # only the rule moved between this rule and tabular_requirement_required.
                 feedback={
                     'tabular_requirement_document_ids_without_complete_records': sorted(

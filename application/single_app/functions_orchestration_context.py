@@ -2423,7 +2423,7 @@ def validate_conversation_snapshot(snapshot, messages):
         ):
             raise ConversationContextError(
                 'Conversation context changed. Create a new plan before running this request.',
-                # Which message, by what happened to it: the log could not say before 0.261.513.
+                # Which message, by what happened to it: the log could not say before 0.261.514.
                 reason=(
                     'message_unidentified' if not message_id or message_id in seen
                     else 'message_no_longer_readable' if message_id not in current

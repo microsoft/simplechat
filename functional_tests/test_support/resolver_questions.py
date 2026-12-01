@@ -1,7 +1,7 @@
 # resolver_questions.py
 """Scripted model replies for a turn that ends on a question the request resolver raised.
 
-From 0.261.513 the resolver does not ask the person. Its question goes to the planner, which
+From 0.261.514 the resolver does not ask the person. Its question goes to the planner, which
 knows the capabilities, agents and actions, and the planner asks it or plans the work. A test
 that scripts the resolver raising a question therefore scripts two replies: the resolver's, and
 the planner asking that question.

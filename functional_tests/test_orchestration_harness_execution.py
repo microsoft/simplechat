@@ -1,7 +1,7 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 0.261.513
+Version: 0.261.514
 Implemented in: 0.261.127
 Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
 Delivery summary states rows only for files of records, and a readable size, in: 0.261.481
@@ -662,7 +662,7 @@ def test_a_call_may_be_given_a_larger_output_budget_within_the_models_limit(harn
 
 
 def test_a_reply_cut_at_its_budget_is_asked_for_again_with_a_larger_one(harness, monkeypatch):
-    """0.261.513: a cut reply is the server's finding, corrected where the model is called.
+    """0.261.514: a cut reply is the server's finding, corrected where the model is called.
 
     Every caller gets this: the composer, document comparison and the answer correction had
     no such rule and ended on the first cut reply. When the budget cannot grow, the cut reply

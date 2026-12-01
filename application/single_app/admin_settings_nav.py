@@ -11,6 +11,14 @@ the rendered page; card ids are stable and are what cross-references
 resolve against, so cards can move between tabs without breaking links.
 """
 
+from copy import deepcopy
+
+from content_screening.contracts import CONTENT_SCREENING_AVAILABLE
+
+# Tabs declared below but left out of the navigation while their capability is
+# withheld from the release. The admin settings page renders no pane for them.
+WITHHELD_TAB_IDS = frozenset() if CONTENT_SCREENING_AVAILABLE else frozenset({"content-screening"})
+
 
 ADMIN_NAV = [
     {
@@ -640,6 +648,14 @@ ADMIN_NAV = [
         ],
     },
 ]
+
+# Every tab as declared, withheld ones included, for checks that the field
+# schema and the navigation still describe the same sections.
+DECLARED_ADMIN_NAV = deepcopy(ADMIN_NAV)
+
+for _group in ADMIN_NAV:
+    _group["tabs"] = [tab for tab in _group["tabs"] if tab["id"] not in WITHHELD_TAB_IDS]
+del _group
 
 
 def iter_tabs():

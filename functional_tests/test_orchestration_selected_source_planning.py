@@ -873,7 +873,7 @@ def test_http_real_question_then_continuation_rejects_missing_source_contents(so
         "conversation_id": "conversation-1", "turn_id": "rule-question",
         "message": request, "selected_document_ids": ["tabular-doc"], "approval_mode": "manual",
     }
-    # 0.261.513: the resolver's question is asked by the planner.
+    # 0.261.514: the resolver's question is asked by the planner.
     harness.replies = resolver_question(question)
     first = frames(runtime.client.post("/api/v2/orchestration/plan", json=body, buffered=True))
     elicitation = next(frame["elicitation"] for frame in first if frame.get("elicitation"))

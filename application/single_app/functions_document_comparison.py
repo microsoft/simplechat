@@ -469,7 +469,7 @@ def _run_internal_document_comparison(
         log_event(
             '[DOCUMENT_COMPARISON] Internal comparison work did not complete',
             extra={
-                # Which run and step this was, from the turn's ledger scope (from 0.261.513).
+                # Which run and step this was, from the turn's ledger scope (from 0.261.514).
                 # The record named neither, so it could not be tied to a turn.
                 **_comparison_log_place(),
                 'document_id': document_id, 'phase': phase,

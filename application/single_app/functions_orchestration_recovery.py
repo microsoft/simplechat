@@ -1545,7 +1545,7 @@ def reconcile_for_reading(record, authorize):
     """``reconcile_checkpoints`` for a reader that only shows a run.
 
     A checkpoint an attempt inherited is proven when that attempt is prepared and again when
-    it runs, by code that holds the result service. A reader holds none, so before 0.261.513
+    it runs, by code that holds the result service. A reader holds none, so before 0.261.514
     a run that inherited a receipt-backed checkpoint could not be read at all: its detail
     answered 503 and the run list of its whole conversation answered 500.
     """
@@ -1677,7 +1677,7 @@ def prepare_retry(
         'retry_scope': recovery.get('retry_scope', 'step'),
         'retry_confirmed_external_effects': bool(data.get('confirm_external_effects')),
         # Prepared by the server to follow a failed attempt, which it then starts itself.
-        # Until it starts, readers still count the turn as going on (from 0.261.513).
+        # Until it starts, readers still count the turn as going on (from 0.261.514).
         **({'server_continuation': True} if server_continuation is True else {}),
         'inherited_checkpoints': {
             step_id: {

@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.513)**
+### **(v0.261.514)**
 
 #### New Features
 
@@ -33,6 +33,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Three plan rules now tell the planner which outputs or documents are wrong, and a tabular requirement is narrowed on the server to the documents its step reads.
     *   A question about a missing source is asked by the planner, which knows the available agents and actions, and no longer by the step before it, which asked for a source an action could have supplied.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `test_orchestration_run8_findings.py`)
+
+### **(v0.261.513)**
+
+#### Breaking Changes
+
+*   **Content Screening Is Withheld From This Release**
+    *   Content Screening can no longer be turned on. Stored settings load with it off, and a save that turns it on returns `content_screening_unavailable`. The Content Screening admin tab and the workspace screening controls are hidden. It is planned to return in a later release.
+    *   Documents held while it was on stay held. Their owners can delete and re-upload them, and reviewers can still resolve them at `/content-review`.
+    *   "When to show AI replies" and "When a chat check cannot finish" now sit under Admin Settings > Content Safety.
+    *   (Ref: `content_screening/contracts.py` `CONTENT_SCREENING_AVAILABLE`, `functions_settings.py`, `admin_settings_nav.py`, `admin_settings_fields.py`, `templates/admin/_panes/content-safety.html`, `ScreeningWorkspaceControls.tsx`, `test_content_screening_release_withheld.py`, [Content Screening Withheld](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/CONTENT_SCREENING_WITHHELD_FROM_RELEASE_FIX.md))
 
 ### **(v0.261.512)**
 

@@ -1,7 +1,7 @@
 # functions_orchestration_correction.py
 """One rule for every loop that returns a finding to the author of a rejected reply.
 
-Version: 0.261.513
+Version: 0.261.514
 Implemented in: 0.261.500
 
 A correction loop used to be a fixed number of calls. That stopped an author that was still
@@ -54,7 +54,7 @@ def larger_reply_budget(used, limit):
     return min(used * 2, limit)
 
 
-# One budget of model calls for a whole turn (from 0.261.513): every author's calls in every
+# One budget of model calls for a whole turn (from 0.261.514): every author's calls in every
 # attempt of the turn count against it, as the turn's ledger records them. It replaces a fixed
 # number of calls for one step's author, which stopped an author that was still correcting,
 # each time on a finding it had not been given before. It bounds cost only.

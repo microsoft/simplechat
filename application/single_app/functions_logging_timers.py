@@ -56,8 +56,8 @@ LOGGING_TIMERS = {
         'unit_key': 'file_timer_unit',
         'turnoff_key': 'file_processing_logs_turnoff_time',
     },
-    # The orchestration harness's detail records in Application Insights (from 0.261.513).
-    # The per-request records of the Cosmos throughput check (from 0.261.513).
+    # The orchestration harness's detail records in Application Insights (from 0.261.514).
+    # The per-request records of the Cosmos throughput check (from 0.261.514).
     'cosmos': {
         'enabled_key': 'enable_cosmos_throughput_telemetry',
         'timer_key': 'cosmos_throughput_telemetry_timer_enabled',

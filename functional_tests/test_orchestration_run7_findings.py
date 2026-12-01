@@ -2,7 +2,7 @@
 # test_orchestration_run7_findings.py
 """
 Functional test for the 30 November 2026 third-run findings.
-Version: 0.261.513
+Version: 0.261.514
 Implemented in: 0.261.509
 
 This test ensures that each finding the third run lost a turn to now reaches the author that

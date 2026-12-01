@@ -2,7 +2,7 @@
 # test_orchestration_correction_rule.py
 """
 Functional test for the rule every correction loop follows.
-Version: 0.261.513
+Version: 0.261.514
 Implemented in: 0.261.500
 
 This test ensures that an author is asked again only while it is given a finding it has not

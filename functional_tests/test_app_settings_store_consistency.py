@@ -343,6 +343,8 @@ def load_update_settings(store):
         "copy": copy, "logging": logging,
         "contextmanager": contextmanager,
         "ScreeningError": type("ScreeningError", (Exception,), {}),
+        "ScreeningUnavailableError": type("ScreeningUnavailableError", (Exception,), {}),
+        "CONTENT_SCREENING_AVAILABLE": False,
         "COSMOS_METADATA_FIELDS": store_module.COSMOS_METADATA_FIELDS,
         "SETTINGS_REVISION_FIELD": store_module.SETTINGS_REVISION_FIELD,
         "TERMS_OF_USE_REVISION_KEY": TERMS_OF_USE_REVISION_KEY,
