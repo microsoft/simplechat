@@ -19,6 +19,8 @@ if str(APP_ROOT) not in sys.path:
 
 from admin_settings_nav import (  # noqa: E402
     ADMIN_NAV,
+    DECLARED_ADMIN_NAV,
+    WITHHELD_TAB_IDS,
     get_group_for_tab,
     get_section_ids,
     get_tab_ids,
@@ -27,6 +29,8 @@ from admin_settings_nav import (  # noqa: E402
 
 __all__ = [
     "ADMIN_NAV",
+    "DECLARED_ADMIN_NAV",
+    "WITHHELD_TAB_IDS",
     "get_group_for_tab",
     "get_section_ids",
     "get_tab_ids",

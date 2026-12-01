@@ -40,7 +40,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent))
 
 from test_support.app_stubs import import_app_module
-from test_support.nav import ADMIN_NAV
+from test_support.nav import ADMIN_NAV, DECLARED_ADMIN_NAV
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -469,9 +469,10 @@ def test_schema_sections_exist_in_navigation():
     """A field filed under an unknown section id would never render."""
     print("\nTesting schema section ids against ADMIN_NAV...")
 
+    # A withheld tab still declares its sections; the schema keeps their fields.
     nav_sections = {
         section["id"]
-        for group in ADMIN_NAV
+        for group in DECLARED_ADMIN_NAV
         for tab in group["tabs"]
         for section in tab["sections"]
     }

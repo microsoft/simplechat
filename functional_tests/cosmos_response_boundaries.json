@@ -25,7 +25,7 @@
     "functional_tests/test_analyze_live_write_fences.py::test_stop_between_guard_read_and_payload_batch_is_conditional::point-seam-1": "eca9a3d25c3efdfc044e702cb5bdadb8d01f21ff51f060e4f83d76ec7c8db238",
     "functional_tests/test_analyze_live_write_fences.py::test_user_turn_retry_association_is_conditional_and_actor_bound::point-seam-1": "65a265d658851ff14f6a4ec48ee5afb4e343c4c233304c782e8de396107c2234",
     "functional_tests/test_app_settings_embedding_write_guard.py::test_guard_covers_cas_and_shared_publication::point-seam-1": "35efd968dac1374a92b820c977f571811555f724a6daf8fc36f928be6302a8db",
-    "functional_tests/test_content_screening_settings_api.py::ScreeningApiTests.setUp::point-seam-1": "74f7f9b6775dc16f2ac73bad41be814d961fad8552fcebe0a26c2951d3f1325c",
+    "functional_tests/test_content_screening_settings_api.py::ScreeningApiTests.setUp::point-seam-1": "94cf0c6664115cc1ecdc5b696e7a6e1150ce0234c6b778db536ec8a18516db21",
     "functional_tests/test_control_center_group_writers.py::after_first_read::point-seam-1": "5de003ca45b93656241c492c9fe0aaab177004156aef1387637ccd256e0a1e8d",
     "functional_tests/test_document_analysis_work_recovery.py::test_lost_unit_completion_acknowledgement_resumes_the_committed_payload::point-seam-1": "95200f2a066f0aeb1dc0031f5adbb989e719e01fab3eaf538d69e89ede188327",
     "functional_tests/test_document_transform_sources.py::artifact_source::point-seam-1": "2ba56ec290b576c73babefd0bf5e3e5ba80783d8e52b86e5ad1c6960182008c9",
@@ -1219,7 +1219,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "b86279d8962a19604def30220a0c600e8c8b634f3eed6f09cec757441b231e22"
+        "imports_sha256": "c4c638909fcfc49f75c49e255697c777bdeb741eba1d3f05c1f2aa8a8c5f91ae"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -24510,10 +24510,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b52d67e6653328480a9d4c84a27919445ecf5d08fdd5a260c94a1e9a251ae199"
+        "module_sha256": "627e888cdff9fe9c78fd53e39480ab8723c0465caa5cdbb3645fcb073dd37a3b"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK mapping reads and ETag-fenced replacement preserve unrelated settings; stale-group recovery tests execute the real owner. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "SDK mapping reads and ETag-fenced replacement preserve unrelated settings; stale-group recovery tests execute the real owner. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.512: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
@@ -24532,10 +24532,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b52d67e6653328480a9d4c84a27919445ecf5d08fdd5a260c94a1e9a251ae199"
+        "module_sha256": "627e888cdff9fe9c78fd53e39480ab8723c0465caa5cdbb3645fcb073dd37a3b"
       },
       "classification": "sdk-compatible",
-      "contract": "Bootstrap reads only mapping.get for Redis policy and passes the container into AppSettingsStore; interface and stale-group probes execute the real bootstrap. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Bootstrap reads only mapping.get for Redis policy and passes the container into AppSettingsStore; interface and stale-group probes execute the real bootstrap. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.512: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
@@ -24559,10 +24559,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b52d67e6653328480a9d4c84a27919445ecf5d08fdd5a260c94a1e9a251ae199"
+        "module_sha256": "627e888cdff9fe9c78fd53e39480ab8723c0465caa5cdbb3645fcb073dd37a3b"
       },
       "classification": "sdk-compatible",
-      "contract": "Point mapping.get supplies a plain nested history list; deduplication and bounded history update the mapping before upsert, whose return is unused. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Point mapping.get supplies a plain nested history list; deduplication and bounded history update the mapping before upsert, whose return is unused. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.512: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
@@ -24586,10 +24586,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b52d67e6653328480a9d4c84a27919445ecf5d08fdd5a260c94a1e9a251ae199"
+        "module_sha256": "627e888cdff9fe9c78fd53e39480ab8723c0465caa5cdbb3645fcb073dd37a3b"
       },
       "classification": "sdk-compatible",
-      "contract": "Point mapping is mutated and upserted; returned SDK write response is unused and the owner returns a boolean. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Point mapping is mutated and upserted; returned SDK write response is unused and the owner returns a boolean. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.512: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
@@ -24608,10 +24608,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b52d67e6653328480a9d4c84a27919445ecf5d08fdd5a260c94a1e9a251ae199"
+        "module_sha256": "627e888cdff9fe9c78fd53e39480ab8723c0465caa5cdbb3645fcb073dd37a3b"
       },
       "classification": "sdk-compatible",
-      "contract": "Point mapping.get returns the plain nested history list; the SDK top-level wrapper never enters a strict domain validator. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Point mapping.get returns the plain nested history list; the SDK top-level wrapper never enters a strict domain validator. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.512: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
@@ -24640,10 +24640,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b52d67e6653328480a9d4c84a27919445ecf5d08fdd5a260c94a1e9a251ae199"
+        "module_sha256": "627e888cdff9fe9c78fd53e39480ab8723c0465caa5cdbb3645fcb073dd37a3b"
       },
       "classification": "sdk-compatible",
-      "contract": "Authorized SDK mapping is read/mutated through mapping operations and cloned by the existing cache boundary; interface persistence tests cover real reads and writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Authorized SDK mapping is read/mutated through mapping operations and cloned by the existing cache boundary; interface persistence tests cover real reads and writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.512: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
@@ -24662,10 +24662,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b52d67e6653328480a9d4c84a27919445ecf5d08fdd5a260c94a1e9a251ae199"
+        "module_sha256": "627e888cdff9fe9c78fd53e39480ab8723c0465caa5cdbb3645fcb073dd37a3b"
       },
       "classification": "sdk-compatible",
-      "contract": "Authorized SDK point response is cloned by the existing settings boundary before nested defaults, without writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Authorized SDK point response is cloned by the existing settings boundary before nested defaults, without writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.512: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_ui_interface_selection.py::test_real_account_preference_and_policy_workflows",
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
@@ -24699,10 +24699,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b52d67e6653328480a9d4c84a27919445ecf5d08fdd5a260c94a1e9a251ae199"
+        "module_sha256": "627e888cdff9fe9c78fd53e39480ab8723c0465caa5cdbb3645fcb073dd37a3b"
       },
       "classification": "sdk-compatible",
-      "contract": "The read response is used only as a Mapping, ETag and nested-dict owner; replace/create/upsert responses are unused. The owner remains compatible with CosmosDict while the returned public value is the boolean save result. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "The read response is used only as a Mapping, ETag and nested-dict owner; replace/create/upsert responses are unused. The owner remains compatible with CosmosDict while the returned public value is the boolean save result. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.512: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "tests": [
         "functional_tests/test_merged_cosmos_owner_contracts.py::test_update_user_settings_accepts_sdk_point_and_preserves_etag_write"
       ],

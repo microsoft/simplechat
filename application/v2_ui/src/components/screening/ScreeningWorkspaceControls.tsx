@@ -20,6 +20,7 @@ import {
     type ScreeningPolicyResponse,
     type ScreeningScope,
 } from '../../lib/contentScreeningApi';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { AdminModal } from '../admin/AdminModal';
 import { GlassButton, Skeleton } from '../ui/primitives';
 import { ScreeningScanControls, type ScreeningScanScope } from './ScreeningScanControls';
@@ -269,6 +270,9 @@ export function ScreeningWorkspaceControls({
     compact?: boolean;
 }) {
     const [open, setOpen] = useState(false);
+    // Scans and policies need the capability on; with it off the controls have nothing to act on.
+    const screeningEnabled = useBootstrapStore((state) => state.data?.features?.enable_content_screening === true);
+    if (!screeningEnabled) return null;
     return (
         <>
             <GlassButton type="button" size="sm" variant="subtle" onClick={() => setOpen(true)}
