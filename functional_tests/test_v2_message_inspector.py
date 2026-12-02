@@ -2,7 +2,7 @@
 # test_v2_message_inspector.py
 """
 Functional test for V2 per-message intelligence.
-Version: 0.261.013
+Version: 0.261.544
 Implemented in: 0.261.013
 
 The V2 chat page could not answer three questions about a response that the classic UI can:
@@ -50,7 +50,8 @@ def test_message_metadata_shape_is_role_dependent():
         assert "if message_role == 'user':" in route, (
             "The route is expected to branch on role"
         )
-        assert "return jsonify(metadata)" in route, (
+        # 038758814 strips private chat-check fields from both shapes.
+        assert "return jsonify(strip_private_chat_checks(metadata, metadata=True))" in route, (
             "A user message returns its nested metadata object alone"
         )
 
@@ -174,8 +175,13 @@ def test_untrusted_citation_urls_cannot_become_links():
         inspector = read(V2_SRC, "components", "chat", "MessageInspector.tsx")
         # xss-check: ignore - this is assertion prose in a test that verifies the scheme
         # allowlist exists. No URL is constructed or rendered here.
-        assert "/^https?:\\/\\//i.test(url)" in inspector, (
+        # 0a2e368c8 moved the allowlist into the shared safeWebSourceUrl helper.
+        assert "const safe = safeWebSourceUrl(url);" in inspector and "href={safe}" in inspector, (
             "Only http(s) may become a live link; other schemes must not"
+        )
+        web_citations = read(V2_SRC, "lib", "webCitations.ts")
+        assert "['https:', 'http:'].includes(url.protocol)" in web_citations, (
+            "safeWebSourceUrl must allow only http(s)"
         )
         assert 'rel="noopener noreferrer"' in inspector, (
             "An outbound link must not hand the opener to the target page"
@@ -242,7 +248,8 @@ def test_inspector_is_reachable_from_the_action_row():
 
         message_list = read(V2_SRC, "components", "chat", "MessageList.tsx")
         assert "MessageInspector" in message_list
-        assert "inspector ? 'opacity-100'" in message_list, (
+        # fa7eb73d1 keeps the row visible for an open plan replay too.
+        assert "inspector || replayExpanded ? 'opacity-100'" in message_list, (
             "An open panel must stay visible when the pointer leaves the message"
         )
 

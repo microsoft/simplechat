@@ -3,7 +3,7 @@
 # test_model_endpoint_provider_registry.py
 """
 Functional test for the Custom model endpoint provider registry.
-Version: 0.261.042
+Version: 0.261.544
 Implemented in: 0.261.015; schema-v2 routing contract in 0.261.041
 Protocol-specific editor labels added in: 0.261.042
 
@@ -117,10 +117,13 @@ def test_every_registered_provider_is_reachable():
             option["value"]: option["label"]
             for option in get_model_endpoint_provider_ui_options(routing_schema_version=2)
         }
-        assert ui_labels["azure_openai"] == "Azure OpenAI (Deployments)"
-        assert ui_labels["azure_openai_v1"] == "Chat Completions (Azure/Foundry)"
-        assert ui_labels["openai"] == "OpenAI API (Chat Completions)"
-        assert ui_labels["anthropic"] == "Messages (Anthropic-compatible)"
+        # a3f9df384 (custom APIM endpoints) labels each type by the request path it calls.
+        assert ui_labels["azure_openai"] == (
+            "Chat Completions (/openai/deployments/{deploymentid}/chat/completions?api-version={api-version})"
+        )
+        assert ui_labels["azure_openai_v1"] == "Chat Completions (/openai/v1/chat/completions)"
+        assert ui_labels["openai"] == "Chat Completions (/v1/chat/completions)"
+        assert ui_labels["anthropic"] == "Messages (/v1/messages)"
 
         for provider in MODEL_ENDPOINT_PROVIDERS:
             api_type = provider.api_type

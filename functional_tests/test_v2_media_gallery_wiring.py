@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for V2 media galleries, the media viewer and the drawer's Media section.
-Version: 0.261.544
+Version: 0.261.545
 Implemented in: 0.261.262
 
 This test ensures that:
