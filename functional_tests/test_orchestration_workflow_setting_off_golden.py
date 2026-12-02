@@ -2,7 +2,7 @@
 # test_orchestration_workflow_setting_off_golden.py
 """
 Functional test for the chat orchestration workflow proposal setting-off golden.
-Version: 0.261.524
+Version: 0.261.538
 Implemented in: 0.261.207
 
 This test ensures that, with ``enable_chat_orchestration_workflows`` off (the default),
@@ -37,6 +37,10 @@ that applies whatever the gated setting says:
   is offered, chart versus diagram, saved memory instructions, error_site in planner logs),
   f2d47fee1 (0.261.445: Plan limits on every request, one correction for an over-budget plan),
   5aea1e9eb (request_resolution.open_question).
+
+Recaptured in 0.261.538 (findings of the sixth orchestration test run). Every difference is
+the calculation grammar's text in the capability contracts (an empty effective date, and one
+reading of a date) or a line number in a planner log site.
 
 Recaptured in 0.261.524 (findings of the fifth orchestration test run). The capture at that
 commit was diffed line by line against the fixture, and every difference is one of three

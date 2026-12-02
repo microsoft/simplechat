@@ -10,7 +10,6 @@ available fails as ``output_sign_in_required`` and says so (0.261.303).
 
 import hashlib
 import io
-import logging
 import math
 import random
 import re
@@ -33,7 +32,6 @@ from content_screening.contracts import (
     SourceAuthorityUnverifiedError,
 )
 from functions_analysis_access import AnalysisResultUnavailable
-from functions_appinsights import log_event, workflow_log_context
 from functions_document_transform import (
     DOCUMENT_INSPECTION_VERSION,
     DocumentTransformError,
@@ -1119,6 +1117,10 @@ class OrchestrationRenderingService:
             # 0.261.538). A run waited 24 minutes on a file marked for automatic retry
             # (run 10, OIG-09) and no record said which attempt failed, why, or when the
             # next was due.
+            # Imported here: this module loads without the application's owners.
+            import logging
+            from functions_appinsights import log_event, workflow_log_context
+
             producer = failed.get("producer") if isinstance(failed.get("producer"), dict) else {}
             log_event(
                 "[ORCHESTRATION_OUTPUT] A file attempt ended without its file.",
