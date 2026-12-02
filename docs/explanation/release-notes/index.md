@@ -402,20 +402,27 @@ This page includes the latest release notes inline. Older release sections are s
 
 ### **(v0.261.523)**
 
-#### Bug Fixes
+#### New Features
 
-*   **Findings of the Fifth Orchestration Test Run**
-    *   The fifth run of the 40 test cases (build 0.261.514) completed 104 of 121 orchestration turns. All 29 calculation steps that failed ended on a finding their author had already been given, and the most frequent finding did not say which field, which column or how many rows.
-    *   A calculation's author is now told the field a value could not be read for, its type, the columns it reads and how many rows the step refused. An empty cell in a number or date field that may be empty is no value instead of an error.
-    *   A calculation's author is given up to three programs accepted earlier in the conversation over the same sources, so a figure two turns share is counted the same way.
-    *   Every calculation reads a table the same way. A column's decimal mark is read from the whole column instead of being declared by each program, and an empty cell is no value: arithmetic on it gives no value, and a sum, min or max leaves it out. The coverage counts the rows where that happened.
-    *   The planner is told what each earlier result of the conversation is (what produced it, the question it answered, its documents and columns), so a later turn can read an accepted result instead of calculating it again. The documents behind a result it reads count as read.
-    *   A document analysis is no longer partial because the evidence check left some proposed findings out, and those findings are not listed in its report. An analysis whose plan declared `records` gives its findings as records instead of failing the step.
-    *   A step that reads only a composed result (a deck written from a finished report) declares no tabular requirement, and a composer contract failure that the same inputs cannot meet is not started again by the server.
-    *   A file commit renews its lease before it starts. A 95-second commit on a half-used lease was refused as a conflict and left its run waiting 49 minutes.
-    *   The plan card hides its approval controls once the server has marked the run running, not only while it is planning.
-    *   The log keeps the values of `refusal_kind`, `filtered_categories`, `review_outcome`, `release_outcome`, `checkpoint_stage` and `message_role`, and a refused tabular requirement logs the counts that say which case it was.
-    *   (Ref: `functions_tabular_transformations.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_document_analysis_results.py`, `functions_orchestration_analysis_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_composition.py`, `functions_orchestration_rendering.py`, `functions_appinsights.py`, `OrchestrationPlanCard.tsx`, `test_orchestration_run9_findings.py`, [Findings of the Fifth Test Run](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_FIFTH_RUN_FINDINGS_FIX.md))
+*   **Links Sections for Chat Links, With Owners**
+    *   Chat links are no longer created from the chat. Each workspace has a **Links** section under a new **Sharing** heading: **My workspace → Links** for personal links, a group's **Links** for its owner and admins, and a public workspace's **Links** for its owner and admins. Administrators create global links in **Control Center → Chat Links → Global links**.
+    *   A link belongs to its owner. A group's or public workspace's links are listed, managed and revoked by that workspace's owner and admins and keep working when the person who made them leaves. Global links are managed only in Control Center.
+    *   Each owner's links may use only what belongs to it or to everyone: personal links any agent or model their creator can use and their own workspace; group links that group's and global agents and models and that group's documents; public links global agents and models and that workspace's documents; global links global agents and models, a public workspace's documents, or a whole group (individual documents in a group are refused, since the administrator may not see them). The server returns these choices through a new options route, so the builder never offers one it would refuse.
+    *   A link can now name no documents, opening a chat with only the agent or model. Agents with their own assigned knowledge can be linked this way.
+    *   **Create link** beside an agent in a workspace's Agents list, in an agent's details in the Agents catalog, and in a workspace's document list opens the builder with that agent or those documents chosen.
+    *   The builder and the list say when a personal link works only for its creator (a personal agent or model, or specific personal documents) and when **All documents** in your workspace opens each recipient's own workspace.
+    *   Links made before this release keep working and appear under their creator's personal links. A link still never grants access.
+    *   (Ref: `functions_chat_links.py`, `route_chat_links.py`, `route_backend_control_center.py`, `chat_link_contract.py`, `functions_workspace_context.py`, `functions_workspace_sections.py`, `ChatLinksManager.tsx`, `ChatLinkBuilder.tsx`, `LinksSection.tsx`, `ChatLinksSection.tsx`, [Create workspace chat links](https://microsoft.github.io/simplechat/guides/create-workspace-chat-links/), [Workspace chat deep links](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/WORKSPACE_CHAT_DEEP_LINKS.md))
+
+*   **Admin Switch for Chat Links**
+    *   **Admin Settings → Chat → Chat Experience → Chat Links → Enable Chat Links** turns the feature on or off (on by default). Off hides every Links section and stops every link from opening; links are kept and work again when it is turned back on. Control Center can still list and revoke them.
+    *   (Ref: `admin_settings_fields.py`, `admin_settings_nav.py`, `functions_settings.py`, `templates/admin/_panes/chat-experience.html`)
+
+#### User Interface Enhancements
+
+*   **Create Chat Link Removed From the Chat**
+    *   The **Create chat link** button is gone from the V2 message toolbar and the classic chat header, along with its dialog. Both chats still open links, including links without documents.
+    *   (Ref: `Composer.tsx`, `chats.html`, `chat-links.js`, `chat-messages.js`)
 
 ### **(v0.261.522)**
 

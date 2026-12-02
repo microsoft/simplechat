@@ -10,7 +10,7 @@ import {
     type GroupWorkspaceSectionId, type PublicManageSectionId, type PublicWorkspaceContext, type PublicWorkspaceSectionId,
 } from './workspaceContext';
 import { getPublicWorkspaceLabels } from './publicWorkspaceLabels';
-import { GROUP_ROLE_LABELS } from './groupWorkspaceNavigation';
+import { GROUP_ROLE_LABELS, isWorkspaceSharingSection } from './groupWorkspaceNavigation';
 import type { WorkspaceSectionGroup } from './types';
 
 export const PUBLIC_SECTION_BLURBS: Record<GroupWorkspaceSectionId, string> = {
@@ -41,7 +41,8 @@ export function isPublicManageSection(value: string | undefined): value is Publi
 
 export function publicWorkspacePath(workspaceId: string, section?: string): string {
     const base = workspaceBasePath({ kind: 'public', id: workspaceId });
-    return isPublicWorkspaceSection(section) || isPublicManageSection(section) ? `${base}/${section}` : base;
+    return isPublicWorkspaceSection(section) || isPublicManageSection(section) || isWorkspaceSharingSection(section)
+        ? `${base}/${section}` : base;
 }
 
 export function publicWorkspaceDocumentPath(workspaceId: string, documentId: string): string {

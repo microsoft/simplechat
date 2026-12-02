@@ -11,9 +11,9 @@
 // Older documents are updated in the explorer itself (its notice offers the update to the viewers the
 // server allows), so no section sends anyone to the classic interface for it.
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { FolderSync } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { DocumentExplorer } from '../../components/documents/DocumentExplorer';
 import { ScreeningWorkspaceControls } from '../../components/screening/ScreeningWorkspaceControls';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
@@ -21,10 +21,37 @@ import { createGroupDocumentReader, createPublicDocumentReader } from '../../lib
 import { createGroupDocumentOperations, createPublicDocumentOperations } from '../../lib/documentOperations';
 import { createDocumentCollaboration, createPublicDocumentCollaboration } from '../../lib/documentCollaboration';
 import type { GroupWorkspaceContext, PublicWorkspaceContext } from '../../lib/workspaceContext';
+import type { DocumentSourceScope } from '../../lib/documentSourceSelection';
+import { documentDisplayName, documentId } from '../../lib/documentExplorer';
+import type { WorkspaceDocument } from '../../lib/types';
+import { chatLinkDraftState } from './LinksSection';
+
+/** Create link on the document list: open this workspace's Links section with the selection chosen. */
+function useCreateLinkHandler(linksPath: string | undefined, scope: DocumentSourceScope) {
+    const navigate = useNavigate();
+    const scopeKey = scope.kind === 'personal' ? 'personal' : `${scope.kind}:${scope.id}`;
+    const handler = useCallback((documents: WorkspaceDocument[]) => {
+        if (!linksPath) return;
+        navigate(linksPath, {
+            state: chatLinkDraftState({
+                documents: {
+                    scope,
+                    items: documents.map((document) => ({
+                        id: documentId(document),
+                        title: documentDisplayName(document).primary,
+                    })).filter((item) => item.id),
+                },
+            }),
+        });
+        // The scope is identified by scopeKey; the object is rebuilt on every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linksPath, navigate, scopeKey]);
+    return linksPath ? handler : undefined;
+}
 
 export function GroupDocumentsSection({
     context, interactionDisabled, onDirtyChange, onBusyChange,
-    linkedDocumentId, linkedDocumentError, onClearLinkedDocument,
+    linkedDocumentId, linkedDocumentError, onClearLinkedDocument, linksPath,
 }: {
     context: GroupWorkspaceContext;
     interactionDisabled: boolean;
@@ -33,7 +60,10 @@ export function GroupDocumentsSection({
     linkedDocumentId?: string | null;
     linkedDocumentError?: string | null;
     onClearLinkedDocument?: () => void;
+    /** This group's Links section, when the viewer may create links; enables Create link. */
+    linksPath?: string;
 }) {
+    const onCreateLink = useCreateLinkHandler(linksPath, { kind: 'group', id: context.scope.id });
     const reader = useMemo(() => createGroupDocumentReader(
         context.scope.id, context.workspace.name, context.document_queries,
     ), [context.scope.id, context.workspace.name, context.document_queries]);
@@ -69,7 +99,7 @@ export function GroupDocumentsSection({
                     interactionDisabled={interactionDisabled} workspaceStatus={context.status}
                     onDirtyChange={onDirtyChange} onBusyChange={onBusyChange}
                     linkedDocumentId={linkedDocumentId} linkedDocumentError={linkedDocumentError}
-                    onClearLinkedDocument={onClearLinkedDocument} />
+                    onClearLinkedDocument={onClearLinkedDocument} onCreateLink={onCreateLink} />
             </div>
         </div>
     );
@@ -77,7 +107,7 @@ export function GroupDocumentsSection({
 
 export function PublicDocumentsSection({
     context, interactionDisabled, onDirtyChange, onBusyChange,
-    linkedDocumentId, linkedDocumentError, onClearLinkedDocument,
+    linkedDocumentId, linkedDocumentError, onClearLinkedDocument, linksPath,
 }: {
     context: PublicWorkspaceContext;
     interactionDisabled: boolean;
@@ -86,7 +116,10 @@ export function PublicDocumentsSection({
     linkedDocumentId?: string | null;
     linkedDocumentError?: string | null;
     onClearLinkedDocument?: () => void;
+    /** This public workspace's Links section, when the viewer may create links; enables Create link. */
+    linksPath?: string;
 }) {
+    const onCreateLink = useCreateLinkHandler(linksPath, { kind: 'public', id: context.scope.id });
     const reader = useMemo(() => createPublicDocumentReader(
         context.scope.id, context.workspace.name, context.document_queries,
     ), [context.scope.id, context.workspace.name, context.document_queries]);
@@ -112,14 +145,15 @@ export function PublicDocumentsSection({
                     interactionDisabled={interactionDisabled} workspaceStatus={context.status}
                     onDirtyChange={onDirtyChange} onBusyChange={onBusyChange}
                     linkedDocumentId={linkedDocumentId} linkedDocumentError={linkedDocumentError}
-                    onClearLinkedDocument={onClearLinkedDocument} />
+                    onClearLinkedDocument={onClearLinkedDocument} onCreateLink={onCreateLink} />
             </div>
         </div>
     );
 }
 
-export function DocumentsSection({ syncEnabled }: { syncEnabled: boolean }) {
+export function DocumentsSection({ syncEnabled, linksPath }: { syncEnabled: boolean; linksPath?: string }) {
     const userId = useBootstrapStore((state) => state.data?.user.id);
+    const onCreateLink = useCreateLinkHandler(linksPath, { kind: 'personal' });
     return (
         <div className="flex h-full min-h-0 flex-col gap-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -151,7 +185,7 @@ export function DocumentsSection({ syncEnabled }: { syncEnabled: boolean }) {
             </div>
 
             <div className="min-h-0 flex-1">
-                <DocumentExplorer />
+                <DocumentExplorer onCreateLink={onCreateLink} />
             </div>
         </div>
     );

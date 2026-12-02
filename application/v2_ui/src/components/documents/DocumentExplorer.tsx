@@ -166,6 +166,8 @@ interface DocumentExplorerProps {
     workspaceStatus?: GroupWorkspaceStatus;
     onDirtyChange?: (dirty: boolean) => void;
     onBusyChange?: (busy: boolean) => void;
+    /** Opens the workspace's Links section with the selection chosen; absent when links can't be made here. */
+    onCreateLink?: (documents: WorkspaceDocument[]) => void;
 }
 
 export function DocumentExplorer({
@@ -192,6 +194,7 @@ export function DocumentExplorer({
 function ScopedDocumentExplorer({
     reader, operations, scopeKey, canChat = true, interactionDisabled = false, workspaceStatus,
     onDirtyChange, onBusyChange, collaboration, linkedDocumentId, linkedDocumentError, onClearLinkedDocument,
+    onCreateLink,
 }: DocumentExplorerProps & { reader: DocumentReadAdapter; operations: DocumentOperationAdapter; scopeKey: string }) {
     const navigate = useNavigate();
     const features = useBootstrapStore((state) => state.data?.features);
@@ -1585,6 +1588,7 @@ function ScopedDocumentExplorer({
                 onDownload={() => void onDownload(selectedDocuments)}
                 onTag={() => openDialog({ kind: 'tag', documents: selectedDocuments })}
                 onChat={() => void onChat(selectedDocuments)}
+                onCreateLink={onCreateLink ? () => onCreateLink(selectedDocuments) : undefined}
                 onExtractMetadata={() => void onExtractMetadata(selectedDocuments)}
                 onDelete={() =>
                     openDialog({ kind: 'delete', documents: selectedDocuments, blocked: [] })

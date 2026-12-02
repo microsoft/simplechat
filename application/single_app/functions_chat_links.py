@@ -13,6 +13,9 @@ from azure.cosmos.exceptions import (
 
 from chat_link_contract import (
     CHAT_LINK_LIFETIME_DAYS,
+    CHAT_LINK_WORKSPACE_MANAGER_ROLES,
+    CHAT_LINKS_DISABLED_REASON,
+    chat_links_enabled,
     normalize_chat_link_reference,
 )
 from config import cosmos_chat_links_container
@@ -36,18 +39,40 @@ from functions_agent_catalog import (
 from functions_appinsights import log_event
 from functions_chat_model_catalog import build_chat_model_catalog
 from functions_document_source_discovery import admit_document_source_selection, source_catalog
-from functions_group import get_user_groups
+from functions_group import (
+    find_group_by_id,
+    get_user_groups,
+    get_user_role_in_group,
+    search_all_groups,
+)
 from functions_model_capabilities import REASONING_EFFORTS
+from functions_public_workspaces import (
+    find_public_workspace_by_id,
+    get_user_role_in_public_workspace,
+)
 from functions_settings import get_settings, get_user_settings
 
 
-CHAT_LINK_SCHEMA_VERSION = 1
+# Version 2 adds the owner (personal, group, public or global), links without a workspace,
+# the audience hint and the creator's display name. Version 1 records stay readable: they
+# belong to their creator's personal links.
+CHAT_LINK_SCHEMA_VERSION = 2
+CHAT_LINK_READABLE_SCHEMA_VERSIONS = (1, 2)
 CHAT_LINK_RECORD_TYPE = "workspace_chat_link"
 CHAT_LINK_MAX_DOCUMENTS = 500
 CHAT_LINK_LIST_DEFAULT_PAGE_SIZE = 25
 CHAT_LINK_LIST_MAX_PAGE_SIZE = 50
 CHAT_LINK_COLLISION_ATTEMPTS = 5
 CHAT_LINK_LIST_CONTINUATION_MAX_LENGTH = 16384
+CHAT_LINK_OWNER_KINDS = ("personal", "group", "public", "global")
+# Who a link can work for, worked out when it is created:
+# - "creator": it uses a personal agent or model, so only its creator can open it.
+# - "shared_documents": it names personal documents, so only the creator and the people
+#   those documents are shared with can open it.
+# - "access": anyone who already has access to everything it names.
+CHAT_LINK_AUDIENCES = ("creator", "shared_documents", "access")
+CHAT_LINK_DISPLAY_NAME_MAX_LENGTH = 256
+CHAT_LINK_GROUP_SEARCH_LIMIT = 25
 
 
 class ChatLinkError(Exception):
@@ -100,6 +125,22 @@ class ChatLinkServiceError(ChatLinkError):
             "Chat links could not be loaded. Please retry.",
             503,
         )
+
+
+class ChatLinkManagerError(ChatLinkError):
+    def __init__(self, message="Only this workspace's owner and admins can manage its chat links."):
+        super().__init__("chat_link_manager_required", message, 403)
+
+
+class ChatLinksDisabledError(ChatLinkError):
+    def __init__(self):
+        super().__init__("chat_links_disabled", CHAT_LINKS_DISABLED_REASON, 403)
+
+
+def ensure_chat_links_enabled(settings):
+    """Refuse every user-facing chat-link operation while the feature is switched off."""
+    if not chat_links_enabled(settings):
+        raise ChatLinksDisabledError()
 
 
 def utc_now():
@@ -182,12 +223,32 @@ def normalize_chat_link_configuration(value):
     if not expected.issubset(value) or not set(value).issubset(allowed):
         raise ChatLinkValidationError()
 
-    workspace = _normalize_workspace(value["workspace"])
     routing = _normalize_routing(value["routing"])
     lifetime_days = normalize_chat_link_lifetime(value["lifetime_days"])
     reasoning_effort = normalize_chat_link_reasoning_effort(
         value.get("reasoning_effort")
     )
+    if routing["kind"] == "agent" and reasoning_effort is not None:
+        raise ChatLinkValidationError(
+            "Agents use their own configured reasoning effort."
+        )
+
+    # A link may name no workspace at all: it then opens a chat with only the agent or
+    # model chosen. The workspace and its documents are named together or not at all.
+    if value["workspace"] is None or value["document_source_selection"] is None:
+        if value["workspace"] is not None or value["document_source_selection"] is not None:
+            raise ChatLinkValidationError(
+                "Choose a workspace and its documents together, or neither."
+            )
+        return {
+            "routing": routing,
+            "workspace": None,
+            "document_source_selection": None,
+            "lifetime_days": lifetime_days,
+            "reasoning_effort": reasoning_effort,
+        }
+
+    workspace = _normalize_workspace(value["workspace"])
     try:
         document_selection = normalize_document_source_selection(
             value["document_source_selection"]
@@ -219,10 +280,6 @@ def normalize_chat_link_configuration(value):
             raise ChatLinkValidationError(
                 "Every linked source must belong to the selected workspace."
             )
-    if routing["kind"] == "agent" and reasoning_effort is not None:
-        raise ChatLinkValidationError(
-            "Agents use their own configured reasoning effort."
-        )
 
     return {
         "routing": routing,
@@ -233,14 +290,192 @@ def normalize_chat_link_configuration(value):
     }
 
 
+def _normalize_owner_id(value):
+    if not isinstance(value, str) or not value.strip() or len(value.strip()) > 512:
+        raise ChatLinkValidationError("Choose who owns this link.")
+    return value.strip()
+
+
+def normalize_chat_link_owner_request(value, user_id):
+    """Return the stored owner for a creation or listing request.
+
+    A request names a personal owner as ``{"kind": "personal"}`` (or not at all) and always
+    means the caller's own links; the caller's id is filled in here, never taken from the
+    request. Group and public owners name their workspace, and a global owner names nothing.
+    """
+    if value is None:
+        value = {"kind": "personal"}
+    if type(value) is not dict:
+        raise ChatLinkValidationError("Choose who owns this link.")
+    kind = value.get("kind")
+    if kind == "personal" and set(value) <= {"kind", "id"}:
+        if "id" in value and value.get("id") != user_id:
+            raise ChatLinkManagerError("You can only manage your own personal links.")
+        return {"kind": "personal", "id": _normalize_owner_id(user_id)}
+    if kind in ("group", "public") and set(value) == {"kind", "id"}:
+        return {"kind": kind, "id": _normalize_owner_id(value.get("id"))}
+    if kind == "global" and set(value) == {"kind"}:
+        return {"kind": "global"}
+    raise ChatLinkValidationError("Choose who owns this link.")
+
+
+def _normalize_stored_owner(record, creator_id):
+    """Read a stored owner, treating a version 1 record as its creator's personal link."""
+    if record.get("schema_version") == 1:
+        return {"kind": "personal", "id": creator_id}
+    owner = record.get("owner")
+    if type(owner) is not dict:
+        raise ChatLinkUnavailableError()
+    kind = owner.get("kind")
+    if kind == "personal" and set(owner) == {"kind", "id"} and owner.get("id") == creator_id:
+        return {"kind": "personal", "id": creator_id}
+    if kind in ("group", "public") and set(owner) == {"kind", "id"}:
+        try:
+            return {"kind": kind, "id": _normalize_owner_id(owner.get("id"))}
+        except ChatLinkValidationError as error:
+            raise ChatLinkUnavailableError() from error
+    if kind == "global" and set(owner) == {"kind"}:
+        return {"kind": "global"}
+    raise ChatLinkUnavailableError()
+
+
+def _derived_audience(record):
+    """The audience of a version 1 link, which never stored one."""
+    routing_scope = str(record["routing"]["selection_key"]).split(":", 1)[0].strip().lower()
+    if record["routing"]["kind"] == "agent" and routing_scope == "personal":
+        return "creator"
+    if record["routing"]["kind"] == "model" and routing_scope == "personal":
+        return "creator"
+    return _document_audience(record["document_source_selection"]) or "access"
+
+
+def _document_audience(selection):
+    if selection and any(
+        source.get("kind") == "document" and source.get("scope", {}).get("kind") == "personal"
+        for source in selection["sources"]
+    ):
+        return "shared_documents"
+    return None
+
+
+def _routing_scope(kind, routing_record):
+    """The scope an agent or model belongs to.
+
+    A model from the single deployment-wide endpoint (no multi-endpoint configuration) has no
+    endpoint and no scope: it belongs to everyone. Anything else that does not say which scope
+    it belongs to is treated as personal, so it is never offered to a shared link.
+    """
+    record = routing_record if isinstance(routing_record, dict) else {}
+    if kind == "model" and not record.get("endpoint_id"):
+        return "global", ""
+    scope_type = str(record.get("scope_type") or "personal").strip().lower()
+    if scope_type == "enterprise":
+        scope_type = "global"
+    scope_id = record.get("scope_id")
+    if scope_type == "group" and not scope_id:
+        scope_id = record.get("group_id")
+    return scope_type, str(scope_id or "").strip()
+
+
+def _owner_allows_routing_scope(owner, scope_type, scope_id):
+    """A link may use only what belongs to its owner or to everyone.
+
+    Personal links may use anything their creator can use, as before. A group link may use
+    that group's agents and models and the global ones; public and global links only global
+    ones, because a public workspace has no agents or models of its own.
+    """
+    if owner["kind"] == "personal":
+        return True
+    if scope_type == "global":
+        return True
+    return owner["kind"] == "group" and scope_type == "group" and scope_id == owner["id"]
+
+
+def _check_owner_workspace(owner, config):
+    """Which workspace a link may name depends on who owns it."""
+    workspace = config["workspace"]
+    if workspace is None:
+        return
+    kind = owner["kind"]
+    if kind == "personal":
+        if workspace["kind"] != "personal":
+            raise ChatLinkValidationError(
+                "Personal links can use only your own workspace. Create links for a group "
+                "or public workspace from that workspace's Links section."
+            )
+        return
+    if kind in ("group", "public"):
+        if workspace != {"kind": kind, "id": owner["id"]}:
+            raise ChatLinkValidationError(
+                "This workspace's links can use only this workspace's documents."
+            )
+        return
+    if workspace["kind"] == "personal":
+        raise ChatLinkValidationError(
+            "Global links can use a public workspace or a whole group, not a personal workspace."
+        )
+    if workspace["kind"] == "group":
+        sources = config["document_source_selection"]["sources"]
+        if len(sources) != 1 or sources[0].get("kind") != "workspace":
+            raise ChatLinkValidationError(
+                "Global links can use a whole group, not individual documents in it."
+            )
+
+
+def authorize_chat_link_owner(user_id, owner, *, settings=None, control_center=False):
+    """Confirm the caller may manage the links this owner holds, and name the owner.
+
+    Personal links are managed by their creator, a group's or public workspace's links by its
+    owner and admins, and global links only through Control Center, whose route has already
+    checked the administrator capability (``control_center``).
+    """
+    settings = get_settings() if settings is None else settings
+    kind = owner["kind"]
+    if kind == "personal":
+        if owner["id"] != user_id:
+            raise ChatLinkManagerError("You can only manage your own personal links.")
+        return {**owner, "display_name": "My workspace"}
+    if kind == "global":
+        if not control_center:
+            raise ChatLinkManagerError("Only administrators can manage global links, in Control Center.")
+        return {"kind": "global", "display_name": "Global"}
+    try:
+        if kind == "group":
+            if not settings.get("enable_group_workspaces", False):
+                raise ChatLinkManagerError()
+            workspace = find_group_by_id(owner["id"])
+            role = get_user_role_in_group(workspace, user_id) if workspace else None
+            fallback_name = "Group"
+        else:
+            if not settings.get("enable_public_workspaces", False):
+                raise ChatLinkManagerError()
+            workspace = find_public_workspace_by_id(owner["id"])
+            role = get_user_role_in_public_workspace(workspace, user_id) if workspace else None
+            fallback_name = "Public workspace"
+    except ChatLinkError:
+        raise
+    except Exception as error:
+        log_event(
+            "[CHAT_LINKS] Could not read the workspace that owns a chat link.",
+            extra={"error_type": type(error).__name__, "owner_kind": kind},
+            level=logging.WARNING,
+        )
+        raise ChatLinkServiceError() from error
+    if not workspace or role not in CHAT_LINK_WORKSPACE_MANAGER_ROLES:
+        raise ChatLinkManagerError()
+    return {**owner, "display_name": str(workspace.get("name") or fallback_name)}
+
+
 def _normalize_record(record):
     if not isinstance(record, dict):
         raise ChatLinkUnavailableError()
     if (
         record.get("record_type") != CHAT_LINK_RECORD_TYPE
-        or record.get("schema_version") != CHAT_LINK_SCHEMA_VERSION
+        or type(record.get("schema_version")) is not int
+        or record.get("schema_version") not in CHAT_LINK_READABLE_SCHEMA_VERSIONS
     ):
         raise ChatLinkUnavailableError()
+    schema_version = record["schema_version"]
 
     reference = normalize_chat_link_reference(record.get("id"))
     creator_id = record.get("created_by_user_id")
@@ -266,6 +501,9 @@ def _normalize_record(record):
         })
     except ChatLinkValidationError as error:
         raise ChatLinkUnavailableError() from error
+    # Only version 2 may leave out the workspace; version 1 always named one.
+    if schema_version == 1 and config["workspace"] is None:
+        raise ChatLinkUnavailableError()
 
     if lifetime_days is None and record.get("expires_at") is not None:
         raise ChatLinkUnavailableError()
@@ -274,17 +512,35 @@ def _normalize_record(record):
     ):
         raise ChatLinkUnavailableError()
 
+    owner = _normalize_stored_owner(record, creator_id)
+    if schema_version == 1:
+        audience = None
+        display_name = None
+    else:
+        audience = record.get("audience")
+        if audience not in CHAT_LINK_AUDIENCES:
+            raise ChatLinkUnavailableError()
+        display_name = record.get("created_by_display_name")
+        if display_name is not None and (
+            not isinstance(display_name, str)
+            or len(display_name) > CHAT_LINK_DISPLAY_NAME_MAX_LENGTH
+        ):
+            raise ChatLinkUnavailableError()
+
     normalized = {
         "id": reference,
         "record_type": CHAT_LINK_RECORD_TYPE,
-        "schema_version": CHAT_LINK_SCHEMA_VERSION,
+        "schema_version": schema_version,
         "created_by_user_id": creator_id,
+        "created_by_display_name": display_name or None,
         "created_at": iso_utc(created_at),
         "expires_at": iso_utc(expires_at) if expires_at else None,
         "lifetime_days": lifetime_days,
+        "owner": owner,
         "_reasoning_effort_bound": "reasoning_effort" in record,
         **config,
     }
+    normalized["audience"] = audience or _derived_audience(normalized)
     if expires_at:
         normalized["ttl"] = int(record["ttl"])
     return normalized
@@ -329,6 +585,7 @@ def _record_is_expired(record, now=None):
 
 def _safe_agent_projection(agent):
     return {
+        "id": str(agent.get("id") or ""),
         "selection_key": str(agent.get("catalog_key") or ""),
         "display_name": str(agent.get("display_name") or agent.get("name") or "Agent"),
         "scope_type": str(agent.get("scope_type") or "personal"),
@@ -350,7 +607,30 @@ def _safe_model_projection(model):
     }
 
 
-def _resolve_agent(user_id, routing, settings):
+def _agent_allows_workspace(agent):
+    """An agent with its own assigned knowledge may refuse the user's workspace documents."""
+    assigned_knowledge = agent.get("assigned_knowledge")
+    return not (
+        isinstance(assigned_knowledge, dict)
+        and assigned_knowledge.get("enabled") is True
+        and assigned_knowledge.get("allow_user_workspace_context") is not True
+    )
+
+
+def _usable_agents(user_id, settings):
+    """The agents this user may run in chat, after governance."""
+    return [
+        agent
+        for agent in build_accessible_agent_catalog(user_id, settings=settings)
+        if is_chat_agent_allowed_by_governance(
+            user_id,
+            agent,
+            str(agent.get("scope_type") or "personal").strip().lower(),
+        )
+    ]
+
+
+def _resolve_agent(user_id, routing, settings, *, with_workspace=True):
     candidates = build_accessible_agent_catalog(user_id, settings=settings)
     agent = next(
         (
@@ -365,28 +645,27 @@ def _resolve_agent(user_id, routing, settings):
     scope_type = str(agent.get("scope_type") or "personal").strip().lower()
     if not is_chat_agent_allowed_by_governance(user_id, agent, scope_type):
         raise ChatLinkPermissionError()
-    assigned_knowledge = agent.get("assigned_knowledge")
-    if (
-        isinstance(assigned_knowledge, dict)
-        and assigned_knowledge.get("enabled") is True
-        and assigned_knowledge.get("allow_user_workspace_context") is not True
-    ):
+    if with_workspace and not _agent_allows_workspace(agent):
         raise ChatLinkUnavailableError()
     return agent, _safe_agent_projection(agent)
 
 
-def _resolve_model(user_id, routing, settings):
+def _model_catalog(user_id, settings):
     user_settings = get_user_settings(user_id) or {}
     user_settings_dict = (
         user_settings.get("settings", {}) if isinstance(user_settings, dict) else {}
     )
     user_groups = get_user_groups(user_id) or []
-    models = build_chat_model_catalog(
+    return build_chat_model_catalog(
         user_id=user_id,
         settings=settings,
         user_settings_dict=user_settings_dict,
         user_groups_raw=user_groups,
     )
+
+
+def _resolve_model(user_id, routing, settings):
+    models = _model_catalog(user_id, settings)
     model = next(
         (
             item
@@ -463,8 +742,37 @@ def _resolve_workspace(user_id, workspace, document_selection, settings):
     }
 
 
-def resolve_chat_link_configuration(user_id, config, *, settings=None):
-    """Reauthorize one normalized configuration and return server-owned resolution data."""
+def _resolve_global_group_workspace(workspace, settings):
+    """Name a whole group for a global link without requiring the administrator to be in it.
+
+    Control Center already lists every group to its administrators, so naming one discloses
+    nothing new. The link still grants nothing: everyone who opens it is checked for
+    membership like any other link. Individual documents are refused earlier, because the
+    administrator cannot see them.
+    """
+    if not settings.get("enable_group_workspaces", False):
+        raise ChatLinkValidationError("Group workspaces are turned off in this deployment.")
+    try:
+        group = find_group_by_id(workspace["id"])
+    except Exception as error:
+        log_event(
+            "[CHAT_LINKS] Could not read the group a global chat link names.",
+            extra={"error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        raise ChatLinkServiceError() from error
+    if not group:
+        raise ChatLinkValidationError("That group no longer exists.")
+    return {**workspace, "display_name": str(group.get("name") or "Group")}
+
+
+def resolve_chat_link_configuration(user_id, config, *, settings=None, creator_owner=None):
+    """Reauthorize one normalized configuration and return server-owned resolution data.
+
+    ``creator_owner`` is passed only while a link is being created. It lets an administrator
+    name a whole group in a global link without being a member; everyone who later opens the
+    link is resolved without it, so they must be members themselves.
+    """
     if (
         not isinstance(user_id, str)
         or not user_id.strip()
@@ -477,7 +785,10 @@ def resolve_chat_link_configuration(user_id, config, *, settings=None):
     try:
         if routing["kind"] == "agent":
             routing_record, routing_projection = _resolve_agent(
-                user_id, routing, settings
+                user_id,
+                routing,
+                settings,
+                with_workspace=config["workspace"] is not None,
             )
         else:
             routing_record, routing_projection = _resolve_model(
@@ -502,12 +813,21 @@ def resolve_chat_link_configuration(user_id, config, *, settings=None):
                 raise ChatLinkValidationError(
                     "The selected reasoning effort is not available for this model."
                 )
-        workspace = _resolve_workspace(
-            user_id,
-            config["workspace"],
-            config["document_source_selection"],
-            settings,
-        )
+        if config["workspace"] is None:
+            workspace = None
+        elif (
+            creator_owner is not None
+            and creator_owner["kind"] == "global"
+            and config["workspace"]["kind"] == "group"
+        ):
+            workspace = _resolve_global_group_workspace(config["workspace"], settings)
+        else:
+            workspace = _resolve_workspace(
+                user_id,
+                config["workspace"],
+                config["document_source_selection"],
+                settings,
+            )
     except ChatLinkError:
         raise
     except Exception as error:
@@ -525,34 +845,52 @@ def resolve_chat_link_configuration(user_id, config, *, settings=None):
 
 
 def _resolved_projection(record, resolution):
-    all_documents = any(
-        source.get("kind") == "workspace"
-        for source in record["document_source_selection"]["sources"]
-    )
+    return {
+        **_shared_projection(record),
+        "routing": deepcopy(resolution["routing"]),
+        "workspace": deepcopy(resolution["workspace"]),
+        "document_source_selection": deepcopy(
+            record["document_source_selection"]
+        ),
+        "reasoning_effort_bound": record.get("_reasoning_effort_bound", False),
+    }
+
+
+def _document_summary(record):
+    """How many documents a link names: none, a whole workspace, or a count."""
+    selection = record["document_source_selection"]
+    if not selection:
+        return {"document_count": 0, "all_documents": False}
+    all_documents = any(source.get("kind") == "workspace" for source in selection["sources"])
+    return {
+        "document_count": None if all_documents else len(selection["sources"]),
+        "all_documents": all_documents,
+    }
+
+
+def _owner_projection(owner):
+    return {key: owner[key] for key in ("kind", "id") if key in owner}
+
+
+def _shared_projection(record):
     return {
         "reference": record["id"],
         "path": f"/l/{record['id']}",
         "created_at": record["created_at"],
         "expires_at": record["expires_at"],
         "lifetime_days": record["lifetime_days"],
-        "routing": deepcopy(resolution["routing"]),
-        "workspace": deepcopy(resolution["workspace"]),
-        "document_source_selection": deepcopy(
-            record["document_source_selection"]
-        ),
-        "document_count": (
-            None
-            if all_documents
-            else len(record["document_source_selection"]["sources"])
-        ),
-        "all_documents": all_documents,
+        "owner": _owner_projection(record["owner"]),
+        "audience": record["audience"],
+        "created_by_display_name": record.get("created_by_display_name"),
         "reasoning_effort": record["reasoning_effort"],
-        "reasoning_effort_bound": record.get("_reasoning_effort_bound", False),
+        **_document_summary(record),
     }
 
 
 def resolve_chat_link(reference, user_id, *, settings=None, container=None, now=None):
     """Point-read and fully reauthorize a link for the current user."""
+    settings = get_settings() if settings is None else settings
+    ensure_chat_links_enabled(settings)
     record = _read_record(reference, container=container)
     if _record_is_expired(record, now=now):
         raise ChatLinkUnavailableError()
@@ -571,15 +909,37 @@ def resolve_chat_link(reference, user_id, *, settings=None, container=None, now=
     }
 
 
+def _link_audience(config, routing_record):
+    scope_type, _scope_id = _routing_scope(config["routing"]["kind"], routing_record)
+    if scope_type == "personal":
+        return "creator"
+    return _document_audience(config["document_source_selection"]) or "access"
+
+
+def _normalize_display_name(value):
+    if not isinstance(value, str):
+        return None
+    name = value.strip()[:CHAT_LINK_DISPLAY_NAME_MAX_LENGTH]
+    return name or None
+
+
 def create_chat_link(
     user_id,
     payload,
     *,
+    owner=None,
+    control_center=False,
+    creator_display_name=None,
     settings=None,
     container=None,
     now=None,
 ):
-    """Validate, authorize, and atomically persist an immutable chat link."""
+    """Validate, authorize, and atomically persist an immutable chat link.
+
+    ``owner`` is the stored owner (see ``normalize_chat_link_owner_request``); omitted, the
+    link is the creator's personal link. ``control_center`` is set only by the Control Center
+    route, which has already checked the administrator capability a global link needs.
+    """
     if (
         not isinstance(user_id, str)
         or not user_id.strip()
@@ -587,8 +947,28 @@ def create_chat_link(
     ):
         raise ChatLinkPermissionError()
     user_id = user_id.strip()
+    settings = get_settings() if settings is None else settings
+    ensure_chat_links_enabled(settings)
+    owner = owner or {"kind": "personal", "id": user_id}
+    if owner["kind"] == "personal" and owner.get("id") != user_id:
+        raise ChatLinkManagerError("You can only manage your own personal links.")
     config = normalize_chat_link_configuration(payload)
-    resolution = resolve_chat_link_configuration(user_id, config, settings=settings)
+    authorize_chat_link_owner(
+        user_id, owner, settings=settings, control_center=control_center,
+    )
+    _check_owner_workspace(owner, config)
+    resolution = resolve_chat_link_configuration(
+        user_id, config, settings=settings, creator_owner=owner,
+    )
+    scope_type, scope_id = _routing_scope(
+        config["routing"]["kind"], resolution["routing_record"],
+    )
+    if not _owner_allows_routing_scope(owner, scope_type, scope_id):
+        raise ChatLinkValidationError(
+            "This link can use only agents and models that belong to this workspace or to everyone."
+        )
+    audience = _link_audience(config, resolution["routing_record"])
+    display_name = _normalize_display_name(creator_display_name)
     created_at = now or utc_now()
     expires_at = (
         created_at + timedelta(days=config["lifetime_days"])
@@ -607,6 +987,9 @@ def create_chat_link(
             "record_type": CHAT_LINK_RECORD_TYPE,
             "schema_version": CHAT_LINK_SCHEMA_VERSION,
             "created_by_user_id": user_id,
+            "created_by_display_name": display_name,
+            "owner": deepcopy(owner),
+            "audience": audience,
             "created_at": iso_utc(created_at),
             "expires_at": iso_utc(expires_at) if expires_at else None,
             "lifetime_days": config["lifetime_days"],
@@ -645,43 +1028,48 @@ def create_chat_link(
 
 
 def _list_projection(record, *, include_creator):
-    all_documents = any(
-        source.get("kind") == "workspace"
-        for source in record["document_source_selection"]["sources"]
-    )
     projected = {
-        "reference": record["id"],
-        "path": f"/l/{record['id']}",
-        "created_at": record["created_at"],
-        "expires_at": record["expires_at"],
-        "lifetime_days": record["lifetime_days"],
+        **_shared_projection(record),
         "routing": {
             "kind": record["routing"]["kind"],
             "selection_key": record["routing"]["selection_key"],
         },
         "workspace": deepcopy(record["workspace"]),
-        "document_count": (
-            None
-            if all_documents
-            else len(record["document_source_selection"]["sources"])
-        ),
-        "all_documents": all_documents,
-        "reasoning_effort": record["reasoning_effort"],
     }
     if include_creator:
         projected["created_by_user_id"] = record["created_by_user_id"]
     return projected
 
 
+def _owner_condition(owner, parameters):
+    """The query condition that selects the links one owner holds."""
+    parameters.append({"name": "@owner_kind", "value": owner["kind"]})
+    if owner["kind"] == "personal":
+        parameters.append({"name": "@owner_id", "value": owner["id"]})
+        # Version 1 links have no owner: they are their creator's personal links.
+        return (
+            "((IS_DEFINED(c.owner) AND c.owner.kind = @owner_kind AND c.owner.id = @owner_id)"
+            " OR (NOT IS_DEFINED(c.owner) AND c.created_by_user_id = @owner_id))"
+        )
+    if owner["kind"] == "global":
+        return "(IS_DEFINED(c.owner) AND c.owner.kind = @owner_kind)"
+    parameters.append({"name": "@owner_id", "value": owner["id"]})
+    return "(IS_DEFINED(c.owner) AND c.owner.kind = @owner_kind AND c.owner.id = @owner_id)"
+
+
 def list_chat_links(
     *,
-    created_by_user_id=None,
+    owner=None,
     page_size=CHAT_LINK_LIST_DEFAULT_PAGE_SIZE,
     continuation_token=None,
     container=None,
     now=None,
 ):
-    """List active records for one creator or, when omitted, all creators."""
+    """List the active links one owner holds or, when ``owner`` is omitted, every link.
+
+    The caller authorizes the owner first (``authorize_chat_link_owner``); listing every link
+    is the Control Center inventory, whose route checks the administrator capability.
+    """
     if type(page_size) is not int:
         raise ChatLinkValidationError("Choose a valid page size.")
     if page_size < 1 or page_size > CHAT_LINK_LIST_MAX_PAGE_SIZE:
@@ -700,21 +1088,17 @@ def list_chat_links(
     parameters = [{"name": "@now", "value": iso_utc(now or utc_now())}]
     conditions = [
         "c.record_type = @record_type",
-        "c.schema_version = @schema_version",
+        "ARRAY_CONTAINS(@schema_versions, c.schema_version)",
         "(NOT IS_DEFINED(c.expires_at) OR c.expires_at = null OR c.expires_at > @now)",
     ]
     parameters.extend([
         {"name": "@record_type", "value": CHAT_LINK_RECORD_TYPE},
-        {"name": "@schema_version", "value": CHAT_LINK_SCHEMA_VERSION},
+        {"name": "@schema_versions", "value": list(CHAT_LINK_READABLE_SCHEMA_VERSIONS)},
     ])
-    if created_by_user_id is not None:
-        if not isinstance(created_by_user_id, str) or not created_by_user_id.strip():
+    if owner is not None:
+        if type(owner) is not dict or owner.get("kind") not in CHAT_LINK_OWNER_KINDS:
             raise ChatLinkValidationError("Choose a valid owner.")
-        conditions.append("c.created_by_user_id = @created_by_user_id")
-        parameters.append({
-            "name": "@created_by_user_id",
-            "value": created_by_user_id,
-        })
+        conditions.append(_owner_condition(owner, parameters))
     query = f"SELECT * FROM c WHERE {' AND '.join(conditions)} ORDER BY c.created_at DESC"
     target = container or cosmos_chat_links_container
     try:
@@ -742,7 +1126,7 @@ def list_chat_links(
         raise ChatLinkServiceError() from error
     return {
         "links": [
-            _list_projection(item, include_creator=created_by_user_id is None)
+            _list_projection(item, include_creator=owner is None)
             for item in records
             if not _record_is_expired(item, now=now)
         ],
@@ -757,11 +1141,30 @@ def revoke_chat_link(
     *,
     allow_admin=False,
     container=None,
+    settings=None,
 ):
-    """Hard-delete a link when the caller owns it or has the dedicated admin path."""
+    """Hard-delete a link when the caller manages its owner or has the Control Center path.
+
+    A personal link is revoked by its creator, a group's or public workspace's link by that
+    workspace's owner and admins, and a global link only through Control Center
+    (``allow_admin``). Anyone else is told the link is unavailable, so a revoke attempt does
+    not reveal that a reference exists.
+    """
     record = _read_record(reference, container=container)
-    if not allow_admin and record["created_by_user_id"] != actor_user_id:
-        raise ChatLinkUnavailableError()
+    if not allow_admin:
+        owner = record["owner"]
+        if owner["kind"] == "personal":
+            if record["created_by_user_id"] != actor_user_id:
+                raise ChatLinkUnavailableError()
+        elif owner["kind"] == "global":
+            raise ChatLinkUnavailableError()
+        else:
+            try:
+                authorize_chat_link_owner(actor_user_id, owner, settings=settings)
+            except ChatLinkServiceError:
+                raise
+            except ChatLinkError as error:
+                raise ChatLinkUnavailableError() from error
     target = container or cosmos_chat_links_container
     try:
         target.delete_item(
@@ -778,6 +1181,140 @@ def revoke_chat_link(
         )
         raise ChatLinkServiceError() from error
     return None
+
+
+def _reasoning_options(model):
+    policy = model.get("reasoning_capabilities") if isinstance(model, dict) else None
+    if not isinstance(policy, dict) or policy.get("status") != "supported":
+        return {"reasoning_efforts": [], "default_reasoning_effort": None}
+    efforts = [
+        str(effort) for effort in (policy.get("efforts") or [])
+        if isinstance(effort, str) and effort in REASONING_EFFORTS
+    ]
+    default = policy.get("default_effort")
+    return {
+        "reasoning_efforts": efforts,
+        "default_reasoning_effort": default if default in efforts else None,
+    }
+
+
+def _builder_workspaces(user_id, owner, settings):
+    """The workspaces a new link for this owner may name, and whether documents can be picked."""
+    kind = owner["kind"]
+    if kind == "personal":
+        if not settings.get("enable_user_workspace", True):
+            return []
+        return [{"kind": "personal", "display_name": "My workspace", "documents": True}]
+    if kind in ("group", "public"):
+        return [{
+            "kind": kind,
+            "id": owner["id"],
+            "display_name": owner.get("display_name") or kind.title(),
+            "documents": True,
+        }]
+    # Global: every public workspace the administrator can see, with its documents. Groups
+    # are found by name through ``search_chat_link_groups`` and are always whole groups.
+    if not settings.get("enable_public_workspaces", False):
+        return []
+    try:
+        catalog = source_catalog(user_id, settings)
+    except Exception as error:
+        log_event(
+            "[CHAT_LINKS] Could not load public workspaces for a global chat link.",
+            extra={"error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        raise ChatLinkServiceError() from error
+    return [
+        {
+            "kind": "public",
+            "id": item["id"],
+            "display_name": str(item.get("name") or "Public workspace"),
+            "documents": True,
+        }
+        for item in catalog
+        if item.get("kind") == "public" and item.get("id")
+    ]
+
+
+def chat_link_builder_options(user_id, owner, *, settings=None, control_center=False):
+    """Everything a new link for this owner may use, decided here rather than in each client.
+
+    The same rules ``create_chat_link`` enforces decide what is offered, so the builder never
+    shows a choice the server would refuse.
+    """
+    settings = get_settings() if settings is None else settings
+    ensure_chat_links_enabled(settings)
+    named_owner = authorize_chat_link_owner(
+        user_id, owner, settings=settings, control_center=control_center,
+    )
+    try:
+        agents = _usable_agents(user_id, settings)
+        models = _model_catalog(user_id, settings)
+    except ChatLinkError:
+        raise
+    except Exception as error:
+        log_event(
+            "[CHAT_LINKS] Could not load the agents and models for a chat link.",
+            extra={"error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        raise ChatLinkServiceError() from error
+
+    agent_options = []
+    for agent in agents:
+        scope_type, scope_id = _routing_scope("agent", agent)
+        if not agent.get("catalog_key") or not _owner_allows_routing_scope(owner, scope_type, scope_id):
+            continue
+        agent_options.append({
+            **_safe_agent_projection(agent),
+            "scope_type": scope_type,
+            "allows_workspace": _agent_allows_workspace(agent),
+        })
+    model_options = []
+    for model in models:
+        scope_type, scope_id = _routing_scope("model", model)
+        if not model.get("selection_key") or not _owner_allows_routing_scope(owner, scope_type, scope_id):
+            continue
+        model_options.append({
+            **_safe_model_projection(model),
+            "scope_type": scope_type,
+            **_reasoning_options(model),
+        })
+    return {
+        "owner": named_owner,
+        "agents": agent_options,
+        "models": model_options,
+        "workspaces": _builder_workspaces(user_id, named_owner, settings),
+        "lifetimes": [*CHAT_LINK_LIFETIME_DAYS, None],
+    }
+
+
+def search_chat_link_groups(query, *, settings=None):
+    """Groups a global link can name, found by name for a Control Center administrator."""
+    settings = get_settings() if settings is None else settings
+    ensure_chat_links_enabled(settings)
+    if not settings.get("enable_group_workspaces", False):
+        return []
+    text = str(query or "").strip()
+    if not text:
+        return []
+    if len(text) > 200:
+        raise ChatLinkValidationError("Use a shorter group search.")
+    try:
+        groups = search_all_groups(text, limit=CHAT_LINK_GROUP_SEARCH_LIMIT)
+    except Exception as error:
+        log_event(
+            "[CHAT_LINKS] Could not search groups for a global chat link.",
+            extra={"error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        raise ChatLinkServiceError() from error
+    return [
+        {"kind": "group", "id": str(group["id"]), "display_name": str(group.get("name") or "Group"), "documents": False}
+        for group in groups
+        if isinstance(group, dict) and group.get("id")
+    ]
 
 
 def _normalized_model_request(model):

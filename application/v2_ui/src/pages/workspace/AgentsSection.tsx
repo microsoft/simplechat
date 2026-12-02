@@ -9,6 +9,7 @@ import { errorMessage, useSectionResource } from '../../components/workspace/use
 import { AgentIcon } from '../../components/workspaceAgents/AgentIdentityFields';
 import { AgentNotice } from '../../components/workspaceAgents/AgentFields';
 import { chatHrefForAgent } from '../../lib/conversationUrl';
+import { chatLinkDraftState } from './LinksSection';
 import type { ActionConfiguration, AgentConfiguration } from '../../lib/workspaceAuthoring';
 import { PERSONAL_AGENT_WORKBENCH, type AgentWorkbenchAdapter } from '../../lib/agentWorkbench';
 import { AGENT_INPUT_CLASS, AGENT_TYPE_LABELS, agentText } from '../../lib/workspaceAgentAuthoring';
@@ -17,7 +18,12 @@ import { useBootstrapStore } from '../../stores/bootstrapStore';
 
 let collectionState = { owner: '', query: '', type: '', scope: '', view: 'list', scrollTop: 0 };
 
-export function AgentsSection({ actionsEnabled, adapter = PERSONAL_AGENT_WORKBENCH }: { actionsEnabled: boolean; adapter?: AgentWorkbenchAdapter }) {
+export function AgentsSection({ actionsEnabled, adapter = PERSONAL_AGENT_WORKBENCH, linksPath }: {
+    actionsEnabled: boolean;
+    adapter?: AgentWorkbenchAdapter;
+    /** This workspace's Links section, when the viewer may create links there; Create link opens it. */
+    linksPath?: string;
+}) {
     const isGroup = adapter.scope.kind === 'group';
     const owner = useBootstrapStore((state) => state.data?.user?.id ?? '');
     const refreshBootstrap = useBootstrapStore((state) => state.refresh);
@@ -153,6 +159,14 @@ export function AgentsSection({ actionsEnabled, adapter = PERSONAL_AGENT_WORKBEN
                                     <div className="flex flex-wrap items-center gap-2">
                                         <GlassButton type="button" size="sm" onClick={() => navigate(path)}>{editable ? 'Edit' : 'View details'}</GlassButton>
                                         {adapter.canUseInChat(agent) ? <Link to={chatHrefForAgent(agent.id, adapter.chatScope(agent))} className="rounded-lg px-2 py-1.5 text-xs font-medium text-accent hover:bg-accent-soft">Use in chat</Link> : null}
+                                        {linksPath && adapter.canUseInChat(agent) ? (
+                                            <button type="button" className="rounded-lg px-2 py-1.5 text-xs font-medium text-accent hover:bg-accent-soft"
+                                                onClick={() => navigate(linksPath, {
+                                                    state: chatLinkDraftState({ agent: { id: agent.id, scope: adapter.chatScope(agent) } }),
+                                                })}>
+                                                Create link
+                                            </button>
+                                        ) : null}
                                         {deletable ? <ConfirmAction icon={<Trash2 size={15} />} label={`Delete ${label}`} confirmLabel="Delete agent"
                                             busy={busyId === agent.id} disabled={busyId !== null} onConfirm={() => void remove(agent)} /> : null}
                                     </div>

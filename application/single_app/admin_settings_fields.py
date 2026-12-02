@@ -3953,6 +3953,22 @@ ADMIN_SETTINGS_FIELDS = {
             "default": True,
         },
     ],
+    "chat-links-section": [
+        {
+            "key": "enable_chat_links",
+            "type": "switch",
+            "label": "Enable Chat Links",
+            "help": (
+                "Lets people create short links that open a new chat with an agent or "
+                "model, and optionally a workspace's documents, already chosen. Each "
+                "workspace has a Links section, and administrators create global links "
+                "in Control Center. A link never grants access. Turning this off hides "
+                "the Links sections and stops every link from opening; links are kept "
+                "and work again if it is turned back on."
+            ),
+            "default": True,
+        },
+    ],
     "workspace-scope-lock-section": [
         {
             "key": "enforce_workspace_scope_lock",

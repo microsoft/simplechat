@@ -14,6 +14,7 @@ import {
     FileText,
     FolderSync,
     KeyRound,
+    Link2,
     MessageSquareQuote,
     Plug,
     Server,
@@ -32,6 +33,7 @@ import { DocumentsSection } from './DocumentsSection';
 import { EndpointsSection } from './EndpointsSection';
 import { FileSourcesSection } from './FileSourcesSection';
 import { IdentitiesSection } from './IdentitiesSection';
+import { LinksSection } from './LinksSection';
 import { PromptsSection } from './PromptsSection';
 import { TagsSection } from './TagsSection';
 import { WorkflowEditorPage } from './WorkflowEditorPage';
@@ -74,7 +76,8 @@ export const WORKSPACE_SECTIONS: WorkspaceSectionDefinition[] = [
         icon: FileText,
         blurb: 'Files you upload, indexed so the assistant can quote them.',
         layout: 'full',
-        render: (context) => <DocumentsSection syncEnabled={context.isEnabled('sync')} />,
+        render: (context) => <DocumentsSection syncEnabled={context.isEnabled('sync')}
+            linksPath={context.isEnabled('links') ? '/workspace/links' : undefined} />,
     },
     {
         id: 'tags',
@@ -110,7 +113,8 @@ export const WORKSPACE_SECTIONS: WorkspaceSectionDefinition[] = [
         layout: 'full',
         render: (context) => context.resourceId
             ? <AgentEditorPage key={`${context.ownerId}:${context.resourceId}`} />
-            : <AgentsSection actionsEnabled={context.isEnabled('actions')} />,
+            : <AgentsSection actionsEnabled={context.isEnabled('actions')}
+                linksPath={context.isEnabled('links') ? '/workspace/links' : undefined} />,
     },
     {
         id: 'actions',
@@ -156,6 +160,14 @@ export const WORKSPACE_SECTIONS: WorkspaceSectionDefinition[] = [
         icon: Server,
         blurb: 'Model endpoints of your own for agents and workflows to use.',
         render: () => <EndpointsSection />,
+    },
+    {
+        id: 'links',
+        label: 'Links',
+        group: 'sharing',
+        icon: Link2,
+        blurb: 'Links that open a chat with an agent or model, and your documents, already chosen.',
+        render: () => <LinksSection owner={{ kind: 'personal' }} />,
     },
 ];
 

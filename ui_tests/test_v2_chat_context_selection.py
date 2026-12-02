@@ -1,7 +1,7 @@
 # test_v2_chat_context_selection.py
 """
 Browser regressions for V2 context selection and explicitly chosen inline mentions.
-Version: 0.261.484
+Version: 0.261.523
 Implemented in: 0.261.094
 Single orchestration contract updated in: 0.261.181 (the React V2 branch's 0.261.139)
 Shared editor and prompt dispatch regression coverage added in: 0.261.096
@@ -10,6 +10,7 @@ awaiting publication: 0.261.183
 The workspace Chat action starts a brand-new conversation instead of reusing the open one: 0.261.226
 Workspace chat deep-link launch and creation: 0.261.473
 Whole-workspace launch and reasoning roundtrip: 0.261.474
+Links are created in the workspaces' Links sections, not from the chat: 0.261.523
 Shared-editor upload lifecycle stabilization: 0.261.484
 
 The real Composer, DocumentExplorer, stores, router, and request builders run in the
@@ -479,7 +480,7 @@ def expect_pills(page: Page, *labels):
         expect(page.get_by_role("button", name=f"Remove {label}", exact=True)).to_have_count(1)
 
 
-def test_chat_link_hydrates_exact_setup_and_creates_never_expiring_link(context_page):
+def test_chat_link_hydrates_exact_setup_and_offers_no_link_creation(context_page):
     page, api = context_page
     page.evaluate(
         """() => {
@@ -552,31 +553,8 @@ def test_chat_link_hydrates_exact_setup_and_creates_never_expiring_link(context_
     assert not api.chat_link_creations
     assert not any(path == "/api/create_conversation" for _method, path in api.requests)
 
-    create_link = page.get_by_title("Create chat link", exact=True)
-    if not create_link.is_visible():
-        page.get_by_title("Manual controls", exact=True).click()
-    create_link = page.get_by_title("Create chat link", exact=True)
-    expect(create_link).to_be_visible()
-    create_link.click()
-    expect(page.get_by_role("dialog", name="Create chat link", exact=True)).to_be_visible()
-    page.get_by_label("Expires after", exact=True).select_option("never")
-    page.get_by_role("button", name="Create link", exact=True).click()
-    expect(page.get_by_label("Shareable link", exact=True)).to_have_value(
-        "http://localhost/l/LINK1234567890abcdefgh"
-    )
-    assert api.chat_link_creations[-1]["lifetime_days"] is None
-    assert api.chat_link_creations[-1]["routing"] == {
-        "kind": "model",
-        "selection_key": "global:global:endpoint-1:model-1",
-    }
-    assert api.chat_link_creations[-1]["workspace"] == {"kind": "personal"}
-    assert api.chat_link_creations[-1]["document_source_selection"]["sources"] == [{
-        "kind": "document",
-        "id": "personal-brief",
-        "scope": {"kind": "personal"},
-    }]
-    assert api.chat_link_creations[-1]["reasoning_effort"] == "high"
-    page.get_by_role("button", name="Done", exact=True).click()
+    # Links are made in the workspaces' Links sections; the chat only opens them.
+    expect(page.get_by_title("Create chat link", exact=True)).to_have_count(0)
     page.get_by_role("textbox", name="Message", exact=True).fill("Use the linked setup.")
     with page.expect_request("**/api/chat/stream") as stream_request:
         page.get_by_role("button", name="Send message", exact=True).click()
@@ -660,26 +638,9 @@ def test_chat_link_supports_whole_personal_workspace_and_reasoning(context_page)
     expect(page.get_by_label("Current route", exact=True)).to_have_text("/chat")
     assert not any(path == "/api/create_conversation" for _method, path in api.requests)
 
-    create_link = page.get_by_title("Create chat link", exact=True)
-    if not create_link.is_visible():
-        page.get_by_title("Manual controls", exact=True).click()
-    page.get_by_title("Create chat link", exact=True).click()
-    expect(page.get_by_role("dialog", name="Create chat link", exact=True)).to_contain_text(
-        "All documents"
-    )
-    page.get_by_label("Expires after", exact=True).select_option("90")
-    page.get_by_role("button", name="Create link", exact=True).click()
-    expect(page.get_by_label("Shareable link", exact=True)).to_have_value(
-        "http://localhost/l/LINK1234567890abcdefgh"
-    )
-    created = api.chat_link_creations[-1]
-    assert created["workspace"] == {"kind": "personal"}
-    assert created["document_source_selection"]["sources"] == [{
-        "kind": "workspace",
-        "scope": {"kind": "personal"},
-    }]
-    assert created["reasoning_effort"] == "high"
-    page.get_by_role("button", name="Done", exact=True).click()
+    # Links are made in the workspaces' Links sections; the chat only opens them.
+    expect(page.get_by_title("Create chat link", exact=True)).to_have_count(0)
+    assert not api.chat_link_creations
     page.get_by_role("textbox", name="Message", exact=True).fill(
         "Use the whole linked workspace."
     )

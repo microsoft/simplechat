@@ -9,6 +9,13 @@ to a particular document or resource. Resource routes must still check access.
 import re
 from urllib.parse import quote
 
+from chat_link_contract import (
+    CHAT_LINK_WORKSPACE_MANAGER_ROLES,
+    CHAT_LINKS_DISABLED_REASON,
+    CHAT_LINKS_MANAGER_REASON,
+    CHAT_LINKS_SECTION_GROUP,
+    chat_links_enabled,
+)
 from content_screening.permissions import REVIEW_ROLES as SCREENING_REVIEW_ROLES
 from functions_file_sync import (
     is_file_sync_enabled_for_group,
@@ -126,6 +133,17 @@ class WorkspaceContextError(Exception):
         super().__init__(public_message)
         self.public_message = public_message
         self.status_code = status_code
+
+
+def _links_section(section, role, settings):
+    """The Links section of a group or public workspace, built with that context's section rule."""
+    enabled = chat_links_enabled(settings)
+    manager = role in CHAT_LINK_WORKSPACE_MANAGER_ROLES
+    return section(
+        enabled and manager,
+        enabled and manager,
+        CHAT_LINKS_MANAGER_REASON if enabled else CHAT_LINKS_DISABLED_REASON,
+    )
 
 
 def build_group_workspace_context(user_id, group_id, settings, *, user_info=None):
@@ -269,6 +287,12 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
     sections["statistics"] = {
         **section(manage_decisions["view_stats"] is None, reason=manage_reason, viewable=manage_viewable),
         "group": GROUP_MANAGE_SECTION_GROUP,
+    }
+    # Links holds the chat links this group owns. Only the Owner and Admins create, list and
+    # revoke them, in a status that lets them view the group, and only while chat links are on.
+    sections["links"] = {
+        **_links_section(section, role, settings),
+        "group": CHAT_LINKS_SECTION_GROUP,
     }
 
     logo = get_workspace_logo_metadata(group)
@@ -522,6 +546,11 @@ def build_public_workspace_context(user_id, workspace_id, settings, *, user_info
             viewable=bool(view_allowed or statistics_allowed),
         ),
         "group": GROUP_MANAGE_SECTION_GROUP,
+    }
+    # Links holds the chat links this public workspace owns, managed by its owner and admins.
+    sections["links"] = {
+        **_links_section(section, role, settings),
+        "group": CHAT_LINKS_SECTION_GROUP,
     }
 
     logo = get_workspace_logo_metadata(workspace)
