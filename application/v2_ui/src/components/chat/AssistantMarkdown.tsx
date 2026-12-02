@@ -7,7 +7,7 @@
 // types that render as something other than code, which is a distinct concern from the
 // scrolling list around it.
 
-import { Children, useCallback, useMemo } from 'react';
+import { Children, useCallback, useMemo, useRef } from 'react';
 import { clsx } from 'clsx';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -50,6 +50,10 @@ import { MATH_PLACEHOLDER_PATTERN, parseMath, type MathSegment } from '../../lib
 import type { HybridCitation } from '../../lib/types';
 import { useWebCitations } from './WebCitationCards';
 import { rehypeWebCitationMedia, WEB_SOURCE_LINK_PROPERTY } from '../../lib/webCitations';
+import { readTaskItem, rehypeTaskListItems, type TaskItemRef } from '../../lib/taskLists';
+
+/** Called when the reader ticks or clears a checklist box. */
+export type TaskItemToggle = (item: TaskItemRef, checked: boolean) => void;
 
 /** The `<code>` element a `<pre>` wraps, which is where the fence's language lives. */
 function fenceCodeElement(node: unknown): Element | undefined {
@@ -119,13 +123,19 @@ function Markdown({
     masks,
     math,
     messageId,
+    onToggleTaskItem,
 }: {
     content: string;
     citations?: CitationGroup[];
     masks?: MaskedRange[];
     math?: MathSegment[];
     messageId?: string;
+    onToggleTaskItem?: TaskItemToggle;
 }) {
+    // Read through a ref by the memoised component map below, so a new callback on each
+    // render does not rebuild the map and remount every diagram and chart in the message.
+    const toggleTaskItemRef = useRef(onToggleTaskItem);
+    toggleTaskItemRef.current = onToggleTaskItem;
     const groups = citations ?? NO_CITATIONS;
     const maskRanges = masks ?? NO_MASKS;
     const mathSegments = math ?? NO_MATH;
@@ -234,7 +244,28 @@ function Markdown({
             // Every block a citation or mask placeholder can land in. A block left
             // out here would render the raw ⟦cite:N⟧ token as visible text.
             p: ({ children }) => <p>{renderTokens(children)}</p>,
-            li: ({ children }) => <li>{renderTokens(children)}</li>,
+            li: ({ children, className }) => <li className={className}>{renderTokens(children)}</li>,
+
+            // A checklist box (`- [ ]` / `- [x]`). It can be ticked only where the caller
+            // passed a toggle, which MessageList does for a saved reply in a personal
+            // conversation; everywhere else it stays read-only, as remark-gfm renders it.
+            input: ({ node, ...props }) => {
+                const item = readTaskItem(node);
+                if (!item) {
+                    return <input {...props} />;
+                }
+                const toggle = toggleTaskItemRef.current;
+                return (
+                    <input
+                        type="checkbox"
+                        className="chat-task-checkbox mr-1.5 -ml-5 h-3.5 w-3.5 cursor-pointer align-[-0.125em] accent-accent disabled:cursor-default"
+                        checked={Boolean(props.checked)}
+                        disabled={!toggle}
+                        aria-label={item.label || 'Checklist item'}
+                        onChange={(event) => toggle?.(item, event.target.checked)}
+                    />
+                );
+            },
             table: ({ node: _node, ...props }) => (
                 <div
                     className="chat-markdown-table min-w-0 max-w-full overflow-x-auto rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
@@ -389,6 +420,8 @@ function Markdown({
                 '[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5',
                 '[&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5',
                 '[&_li]:my-0.5',
+                // A checklist item shows its box in place of the bullet.
+                '[&_li.task-list-item]:list-none',
                 '[&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold',
                 '[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold',
                 '[&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-sm [&_h3]:font-semibold',
@@ -405,7 +438,8 @@ function Markdown({
             <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkBreaks]}
                 rehypePlugins={[
-                    rehypeRichBlockIndex, [rehypeWebCitationMedia, { citations: webCitations }],
+                    rehypeRichBlockIndex, rehypeTaskListItems,
+                    [rehypeWebCitationMedia, { citations: webCitations }],
                     rehypeMediaGallery, rehypeHighlightSubset,
                 ]}
                 components={components}
@@ -442,12 +476,15 @@ export function AssistantMarkdown({
     documentCitations = NO_DOCUMENT_CITATIONS,
     streaming = false,
     messageId,
+    onToggleTaskItem,
 }: {
     content: string;
     masks?: MaskedRange[];
     documentCitations?: HybridCitation[];
     streaming?: boolean;
     messageId?: string;
+    /** Makes checklist boxes clickable. Left out, they render read-only. */
+    onToggleTaskItem?: TaskItemToggle;
 }) {
     // Keyed on what the masks say rather than on the array that carries them. The caller reads
     // them off the message, and any change to its metadata, such as a diagram's saved revision,
@@ -475,6 +512,7 @@ export function AssistantMarkdown({
             masks={ranges}
             math={segments}
             messageId={messageId}
+            onToggleTaskItem={streaming ? undefined : onToggleTaskItem}
         />
     );
 }

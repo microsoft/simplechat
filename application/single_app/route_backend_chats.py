@@ -576,6 +576,7 @@ from functions_message_visual_styles import (
     VisualStyleError,
     apply_visual_style,
 )
+from functions_markdown_task_lists import TaskListItemError, set_task_list_item_state
 from functions_message_block_revisions import (
     MAX_CHAT_CONTENT_LENGTH as BLOCK_MAX_CHAT_CONTENT_LENGTH,
     ORIGIN_AI,
@@ -29313,6 +29314,103 @@ def register_route_backend_chats(bp):
         except Exception as e:
             log_event(
                 f'[VISUAL_STYLE] Unhandled exception: {e}',
+                extra={'message_id': message_id, 'user_id': user_id},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+            return build_json_error_response()
+
+    @bp.route('/api/message/<message_id>/task-item', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def set_message_task_item_api(message_id):
+        """Tick or clear one checklist item (``- [ ]`` / ``- [x]``) in a reply.
+
+        The state is written into the message content itself, so reloading the chat, copying
+        the message and every export read the same markdown. The browser names the item by its
+        position among the rendered checkboxes, its label and how many it saw;
+        ``set_task_list_item_state`` matches those to one marker or refuses.
+        """
+        user_id = None
+        try:
+            data = request.get_json(silent=True) or {}
+            user_id = get_current_user_id()
+
+            if not user_id:
+                return jsonify({'error': 'User not authenticated'}), 401
+
+            conversation_id = str(data.get('conversation_id') or '').strip()
+            if not conversation_id:
+                return jsonify({'error': 'conversation_id is required'}), 400
+
+            try:
+                _authorize_personal_conversation_access(user_id, conversation_id)
+            except PermissionError:
+                return jsonify({'error': 'You can only update your own conversations'}), 403
+            except LookupError:
+                return jsonify({'error': 'Conversation not found'}), 404
+
+            try:
+                message_doc = cosmos_messages_container.read_item(
+                    item=message_id,
+                    partition_key=conversation_id,
+                )
+            except CosmosResourceNotFoundError:
+                return jsonify({'error': 'Message not found'}), 404
+
+            if str(message_doc.get('conversation_id') or '') != conversation_id:
+                return jsonify({'error': 'Message not found'}), 404
+
+            # Checklists are written by the model; a user's own prompt stays as they sent it.
+            if message_doc.get('role') != 'assistant':
+                return jsonify({'error': 'Only assistant replies have checklists that can be updated'}), 400
+
+            try:
+                updated_content = set_task_list_item_state(
+                    message_doc.get('content'),
+                    data.get('index'),
+                    data.get('checked'),
+                    label=data.get('label') or '',
+                    total=data.get('total'),
+                )
+            except TaskListItemError as ex:
+                status_code = 409 if ex.code in ('task_item_not_found', 'no_task_items') else 400
+                return jsonify({'error': str(ex), 'code': ex.code}), status_code
+
+            if updated_content != message_doc.get('content'):
+                message_doc['content'] = updated_content
+                try:
+                    saved_doc = persist_chat_reply(cosmos_messages_container, message_doc)
+                except ChatContentReviewConflict:
+                    return jsonify({
+                        'error': 'The message changed while saving. Reload the conversation and try again.',
+                        'code': 'message_changed',
+                    }), 409
+                except Exception as e:
+                    log_event(
+                        f'[TASK_ITEM] Failed to update message: {e}',
+                        extra={'message_id': message_id, 'user_id': user_id},
+                        level=logging.ERROR,
+                        exceptionTraceback=True,
+                    )
+                    return build_json_error_response('Failed to update message')
+                # A retracted reply is kept as the administrator left it, unchanged.
+                if (saved_doc or {}).get('content') != updated_content:
+                    return jsonify({
+                        'error': 'This message can no longer be changed.',
+                        'code': 'message_locked',
+                    }), 409
+
+            return jsonify({
+                'success': True,
+                'message_id': message_id,
+                'checked': bool(data.get('checked')),
+            }), 200
+
+        except Exception as e:
+            log_event(
+                f'[TASK_ITEM] Unhandled exception: {e}',
                 extra={'message_id': message_id, 'user_id': user_id},
                 level=logging.ERROR,
                 exceptionTraceback=True,

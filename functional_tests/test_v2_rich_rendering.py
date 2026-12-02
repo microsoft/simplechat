@@ -3,7 +3,7 @@
 """
 Functional test for V2 TeX, Mermaid and SimpleChart rendering.
 
-Version: 0.261.539
+Version: 0.261.543
 Implemented in: 0.261.024
 
 Three kinds of block the application already produces were shown in the V2 chat as raw
@@ -399,10 +399,14 @@ def test_rich_fences_are_wired_into_the_renderer():
     # `rehypeWebCitationMedia` (0a2e368c8, Web IQ) only turns an img or a element markdown
     # already produced into a text link, and only for a web citation whose URL passes
     # safeWebSourceUrl; it parses no HTML either.
+    # `rehypeTaskListItems` (0.261.543) only stamps a checklist box remark-gfm already produced
+    # with its position, label and the reply's box count; it adds no markup and parses no HTML
+    # (test_v2_markdown_task_list_logic.mjs).
     assert (
-        "rehypePlugins={[ rehypeRichBlockIndex, [rehypeWebCitationMedia, { citations: webCitations }], "
+        "rehypePlugins={[ rehypeRichBlockIndex, rehypeTaskListItems, "
+        "[rehypeWebCitationMedia, { citations: webCitations }], "
         "rehypeMediaGallery, rehypeHighlightSubset, ]}" in " ".join(source.split())
-    ),"The rehype pipeline must stay limited to the block numberer, the media gallery and the curated highlighter"
+    ),"The rehype pipeline must stay limited to the block numberer, the checklist numberer, the media gallery and the curated highlighter"
 
     print("Fence wiring test passed!")
     return True

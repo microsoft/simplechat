@@ -39,6 +39,12 @@ from functions_export_visuals import (
     normalize_visual_assets,
     replace_inline_visual_blocks_with_export_html,
 )
+from functions_markdown_task_lists import (
+    TASK_CHECKED_GLYPH,
+    TASK_UNCHECKED_GLYPH,
+    render_task_list_markers_as_glyphs,
+    split_task_glyph,
+)
 from functions_mermaid_export import extract_mermaid_sources
 from functions_message_block_revisions import resolve_block_sources_in_content
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
@@ -110,6 +116,8 @@ from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches as PptxInches, Pt as PptxPt
 from swagger_wrapper import swagger_route, get_auth_security
 from docx import Document as DocxDocument
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
 
@@ -2799,8 +2807,10 @@ def _render_message_export_content(
     if source_content is None and isinstance(raw_content, str) and raw_content:
         raw_content = resolve_block_sources_in_content(message, raw_content)
     raw_content = append_export_evidence_notice(raw_content, message)
+    # Checklist items become ballot box glyphs, which Word turns into checkbox controls and
+    # PowerPoint and email show as they are.
     rendered_content = replace_inline_visual_blocks_with_export_html(
-        _normalize_content(raw_content),
+        render_task_list_markers_as_glyphs(_normalize_content(raw_content)),
         visual_assets,
     )
     return _replace_inline_image_proposal_blocks_with_export_html(
@@ -5608,9 +5618,16 @@ def _append_list_items_to_doc(doc: DocxDocument, list_node: Tag, ordered: bool, 
     style_name = 'List Number' if ordered else 'List Bullet'
 
     for item in list_node.find_all('li', recursive=False):
-        paragraph = doc.add_paragraph(style=style_name)
-        if level:
-            paragraph.paragraph_format.left_indent = Inches(0.25 * level)
+        task_checked = _take_task_glyph_from_list_item(item)
+        if task_checked is None:
+            paragraph = doc.add_paragraph(style=style_name)
+            if level:
+                paragraph.paragraph_format.left_indent = Inches(0.25 * level)
+        else:
+            # A checklist item shows its checkbox in place of the bullet, as it does in chat.
+            paragraph = doc.add_paragraph()
+            paragraph.paragraph_format.left_indent = Inches(0.25 * (level + 1))
+            _append_docx_checkbox(paragraph, task_checked)
 
         rendered_inline = False
         for child in item.children:
@@ -5634,6 +5651,68 @@ def _append_list_items_to_doc(doc: DocxDocument, list_node: Tag, ordered: bool, 
                 ordered=(nested_list.name.lower() == 'ol'),
                 level=level + 1
             )
+
+
+def _take_task_glyph_from_list_item(item: Tag) -> Optional[bool]:
+    """Remove a leading ballot box glyph from a list item and return its state, if it had one."""
+    for child in item.children:
+        if isinstance(child, NavigableString):
+            if not str(child).strip():
+                continue
+            task_checked = split_task_glyph(child)
+            if task_checked is None:
+                return None
+            remaining = str(child).lstrip()[1:].lstrip()
+            child.replace_with(NavigableString(remaining))
+            return task_checked
+        if isinstance(child, Tag) and child.name.lower() == 'p':
+            # A loose list wraps the item text in a paragraph.
+            return _take_task_glyph_from_list_item(child)
+        return None
+    return None
+
+
+def _append_docx_checkbox(paragraph, checked: bool):
+    """Append a Word checkbox content control, which the reader can tick in Word itself."""
+    glyph_font = 'Segoe UI Symbol'
+
+    sdt = OxmlElement('w:sdt')
+    sdt_pr = OxmlElement('w:sdtPr')
+    sdt_tag = OxmlElement('w:tag')
+    sdt_tag.set(qn('w:val'), 'simplechat-task-item')
+    sdt_pr.append(sdt_tag)
+
+    checkbox = OxmlElement('w14:checkbox')
+    checked_element = OxmlElement('w14:checked')
+    checked_element.set(qn('w14:val'), '1' if checked else '0')
+    checkbox.append(checked_element)
+    for state_tag, glyph in (
+        ('w14:checkedState', TASK_CHECKED_GLYPH),
+        ('w14:uncheckedState', TASK_UNCHECKED_GLYPH),
+    ):
+        state_element = OxmlElement(state_tag)
+        state_element.set(qn('w14:val'), f'{ord(glyph):04X}')
+        state_element.set(qn('w14:font'), glyph_font)
+        checkbox.append(state_element)
+    sdt_pr.append(checkbox)
+    sdt.append(sdt_pr)
+
+    sdt_content = OxmlElement('w:sdtContent')
+    run = OxmlElement('w:r')
+    run_pr = OxmlElement('w:rPr')
+    run_fonts = OxmlElement('w:rFonts')
+    for font_attribute in ('w:ascii', 'w:hAnsi', 'w:eastAsia', 'w:cs'):
+        run_fonts.set(qn(font_attribute), glyph_font)
+    run_pr.append(run_fonts)
+    run.append(run_pr)
+    text = OxmlElement('w:t')
+    text.text = TASK_CHECKED_GLYPH if checked else TASK_UNCHECKED_GLYPH
+    run.append(text)
+    sdt_content.append(run)
+    sdt.append(sdt_content)
+
+    paragraph._p.append(sdt)
+    paragraph.add_run(' ')
 
 
 def _add_code_block_to_doc(doc: DocxDocument, node: Tag):
@@ -6009,7 +6088,7 @@ def _build_pdf_html_body(
                 f'{_escape_html(speaker)}</b>{ts_str}</p>'
             )
             content_html = markdown2.markdown(
-                replace_inline_visual_blocks_with_export_html(content, visual_assets),
+                replace_inline_visual_blocks_with_export_html(render_task_list_markers_as_glyphs(content), visual_assets),
                 extras=['fenced-code-blocks', 'tables', 'break-on-newline']
             )
             parts.append(content_html)
@@ -6106,7 +6185,7 @@ def _build_pdf_html_body(
                 )
             content = message.get('content_text', '') or 'No content recorded.'
             content_html = markdown2.markdown(
-                replace_inline_visual_blocks_with_export_html(content, visual_assets),
+                replace_inline_visual_blocks_with_export_html(render_task_list_markers_as_glyphs(content), visual_assets),
                 extras=['fenced-code-blocks', 'tables', 'break-on-newline']
             )
             parts.append(content_html)

@@ -2,7 +2,7 @@
 # test_per_message_export.py
 """
 Functional tests for the per-message export feature and export route regressions.
-Version: 0.261.507
+Version: 0.261.543
 Implemented in: 0.241.019; Updated in: 0.250.215
 
 Covers:
@@ -34,6 +34,12 @@ sys.path.insert(
 
 from functions_evidence_status import append_export_evidence_notice  # noqa: E402
 from functions_message_block_revisions import resolve_block_sources_in_content  # noqa: E402
+from functions_markdown_task_lists import (  # noqa: E402
+    TASK_CHECKED_GLYPH,
+    TASK_UNCHECKED_GLYPH,
+    render_task_list_markers_as_glyphs,
+    split_task_glyph,
+)
 from functions_export_visuals import (  # noqa: E402
     EXPORT_VISUAL_KIND_CHART,
     EXPORT_VISUAL_KIND_DIAGRAM,
@@ -110,6 +116,8 @@ def _load_word_formatter_helpers():
         import markdown2
         from bs4 import BeautifulSoup, NavigableString, Tag
         from docx import Document as DocxDocument
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
         from docx.shared import Inches, Pt
     except ImportError as exc:
         return None, exc
@@ -130,6 +138,8 @@ def _load_word_formatter_helpers():
         '_add_markdown_content_to_doc',
         '_append_html_block_to_doc',
         '_append_list_items_to_doc',
+        '_take_task_glyph_from_list_item',
+        '_append_docx_checkbox',
         '_add_code_block_to_doc',
         '_add_html_table_to_doc',
         '_populate_table_cell',
@@ -158,7 +168,12 @@ def _load_word_formatter_helpers():
         'Tag': Tag,
         'DocxDocument': DocxDocument,
         'Inches': Inches,
+        'OxmlElement': OxmlElement,
         'Pt': Pt,
+        'qn': qn,
+        'TASK_CHECKED_GLYPH': TASK_CHECKED_GLYPH,
+        'TASK_UNCHECKED_GLYPH': TASK_UNCHECKED_GLYPH,
+        'split_task_glyph': split_task_glyph,
         'append_export_evidence_notice': append_export_evidence_notice,
         'resolve_block_sources_in_content': resolve_block_sources_in_content,
         'DOCX_MARKDOWN_EXTRAS': ['fenced-code-blocks', 'tables', 'break-on-newline', 'cuddled-lists', 'strike'],
@@ -282,6 +297,7 @@ def _load_email_export_helpers():
             re.IGNORECASE,
         ),
         '_normalize_content': _normalize_content,
+        'render_task_list_markers_as_glyphs': render_task_list_markers_as_glyphs,
         'replace_inline_chart_blocks_with_export_html': lambda content: content,
         'replace_inline_visual_blocks_with_export_html': lambda content, visual_assets=None: content,
         'normalize_visual_assets': lambda raw_assets, max_count=None: [],

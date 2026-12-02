@@ -2,7 +2,7 @@
 # test_per_message_powerpoint_export.py
 """
 Functional test for per-message PowerPoint export.
-Version: 0.261.507
+Version: 0.261.543
 Implemented in: 0.241.033; Updated in: 0.250.215
 
 This test ensures the message export flow exposes a PowerPoint route,
@@ -41,6 +41,7 @@ from PIL import Image
 
 from functions_evidence_status import append_export_evidence_notice  # noqa: E402
 from functions_message_block_revisions import resolve_block_sources_in_content  # noqa: E402
+from functions_markdown_task_lists import render_task_list_markers_as_glyphs  # noqa: E402
 from functions_export_visuals import (  # noqa: E402
     EXPORT_VISUAL_WRAPPER_CLASSES,
     find_export_visual_caption_node,
@@ -353,6 +354,7 @@ def _load_powerpoint_helpers():
             re.IGNORECASE,
         ),
         '_normalize_content': _normalize_content,
+        'render_task_list_markers_as_glyphs': render_task_list_markers_as_glyphs,
         '_load_export_message_for_user': _fake_load_export_message_for_user,
         'download_blob_content': _fake_download_blob_content,
         '_role_to_label': lambda role: {
