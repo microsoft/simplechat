@@ -1,4 +1,4 @@
-// test_v2_orchestration_workflow_handoff_client.mjs
+// workflow_handoff_client_probe.mjs
 // Version: 0.261.525
 // Implemented in: 0.261.295
 // Executes V2's client for Phase 7 workflow hand-offs (7b) against a fetch that records every
@@ -10,14 +10,18 @@
 // notice for a hand-off run. Every server fact the client mirrors is read from the server modules
 // themselves, by evaluating their constants with Python's ast module, so a change on either side
 // fails here first.
+//
+// It lives in test_support/ (0.261.525) because its server probe imports the application's
+// modules, which need the app's Python packages; test_v2_orchestration_workflow_handoff_client.py
+// runs it under the Python job, where they are installed.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import './test_support/tsResolve.mjs';
-import { at, deliveredRow, statusResponse, statusRow } from './test_support/workflowRunStatusFixtures.mjs';
+import './tsResolve.mjs';
+import { at, deliveredRow, statusResponse, statusRow } from './workflowRunStatusFixtures.mjs';
 
 const calls = [];
 const allCalls = [];
@@ -67,8 +71,8 @@ const {
     workflowHandoffRetryable,
     workflowHandoffRunStatusLabel,
     workflowHandoffTrackedRun,
-} = await import('../application/v2_ui/src/lib/workflowHandoffs.ts');
-const { ApiError } = await import('../application/v2_ui/src/lib/apiClient.ts');
+} = await import('../../application/v2_ui/src/lib/workflowHandoffs.ts');
+const { ApiError } = await import('../../application/v2_ui/src/lib/apiClient.ts');
 const {
     WORKFLOW_RUN_STATUS_PATH,
     WORKFLOW_RUN_STATUS_UNAVAILABLE,
@@ -76,27 +80,27 @@ const {
     workflowRunRowControls,
     workflowRunStatusLabel,
     workflowWaitingText,
-} = await import('../application/v2_ui/src/lib/workflowRunStatus.ts');
+} = await import('../../application/v2_ui/src/lib/workflowRunStatus.ts');
 const { APPROVAL_FLOOR_CAPABILITIES, normalizePlan, planHasApprovalFloor } = await import(
-    '../application/v2_ui/src/lib/orchestrationPlan.ts'
+    '../../application/v2_ui/src/lib/orchestrationPlan.ts'
 );
 const { parseWorkflowDeliveryMetadata, workflowDeliveryRun } = await import(
-    '../application/v2_ui/src/lib/workflowDelivery.ts'
+    '../../application/v2_ui/src/lib/workflowDelivery.ts'
 );
-const { describeNotification, normalizeNotification } = await import('../application/v2_ui/src/lib/notifications.ts');
+const { describeNotification, normalizeNotification } = await import('../../application/v2_ui/src/lib/notifications.ts');
 const {
     EMPTY_WORKFLOW_RUN_TRACKER_SNAPSHOT,
     workflowRunForAnswerStep,
     workflowRunningLabel,
     workflowRunningTagLabel,
     workflowRunsForAnswer,
-} = await import('../application/v2_ui/src/stores/workflowRunTrackerStore.ts');
-const { orchestrationStartedWorkflow } = await import('../application/v2_ui/src/lib/orchestrationWorkflowRuns.ts');
-const { orchestrationProposedWorkflow } = await import('../application/v2_ui/src/lib/workflowProposals.ts');
-const { normalizeWorkflowDefinition } = await import('../application/v2_ui/src/lib/workflowEditor.ts');
+} = await import('../../application/v2_ui/src/stores/workflowRunTrackerStore.ts');
+const { orchestrationStartedWorkflow } = await import('../../application/v2_ui/src/lib/orchestrationWorkflowRuns.ts');
+const { orchestrationProposedWorkflow } = await import('../../application/v2_ui/src/lib/workflowProposals.ts');
+const { normalizeWorkflowDefinition } = await import('../../application/v2_ui/src/lib/workflowEditor.ts');
 
-const SERVER_DIR = new URL('../application/single_app/', import.meta.url);
-const CLIENT_DIR = new URL('../application/v2_ui/src/', import.meta.url);
+const SERVER_DIR = new URL('../../application/single_app/', import.meta.url);
+const CLIENT_DIR = new URL('../../application/v2_ui/src/', import.meta.url);
 
 // Reads module-level constants from the server's own source without importing it: each requested
 // name is evaluated from its literal, following `from module import name` into sibling modules.
