@@ -2,9 +2,10 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.499
+Version: 0.261.530
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
+Selection through helper code, module objects and same-module uses added in: 0.261.530
 
 This test ensures that the known-failures list guard reports only new entries and,
 like the JavaScript runner, reads the list without pytest,
@@ -12,7 +13,10 @@ that run_tests.py splits the functional files into disjoint shards that cover
 every file, that the workflow runs the selected Python files on pull requests into
 Development and every file on pull requests into Staging and main, that
 select_tests.py follows changed names through the application and test support
-modules, and that prune_known_failures.py removes only entries for tests that pass.
+modules, including a name used inside its own module, a name called on a module
+object (planner.plan_request) and a module a test reaches only through the
+helper code it imports, and that prune_known_failures.py removes only entries
+for tests that pass.
 """
 
 import importlib.util
@@ -162,6 +166,190 @@ def test_selector_follows_only_the_names_that_changed():
     assert select.changed_names(None, new) == {select.WHOLE_MODULE}
     routes = '@bp.route("/api/groups/<group_id>/agents", methods=["GET"])\ndef list_agents():\n    pass\n'
     assert select.route_prefixes(routes, {"list_agents"}) == {"/api/groups/"}
+
+
+TINY_REPOSITORY = {
+    "application/single_app/config.py": 'VERSION = "1.0.2"\n',
+    "application/single_app/planner.py": (
+        'PROMPT = "Answer the request."\n\n\n'
+        "def _messages(request):\n    return [PROMPT, request]\n\n\n"
+        "def plan(request):\n    return _messages(request)\n\n\n"
+        'def describe():\n    return "planner"\n'
+    ),
+    "application/single_app/services.py": (
+        "def discover(records):\n    return [record for record in records if record]\n\n\n"
+        "def profiles():\n    return {}\n"
+    ),
+    "application/single_app/runtime.py": (
+        "import planner as planning\n"
+        "from services import profiles as load_profiles\n\n\n"
+        "def run(request):\n    return planning.plan(request)\n\n\n"
+        "def prepare():\n    return load_profiles()\n\n\n"
+        "def idle():\n    return None\n"
+    ),
+    "functional_tests/test_support/harness.py": (
+        "import importlib\n\n\n"
+        "class Environment:\n"
+        "    def __init__(self):\n"
+        '        self.services = importlib.import_module("services")\n\n'
+        "    def profiles(self):\n"
+        "        return self.services.profiles()\n\n\n"
+        'def step(name):\n    return {"id": name}\n'
+    ),
+    "functional_tests/test_support/versioning.py": (
+        "import re\nfrom pathlib import Path\n\n"
+        'CONFIG = Path(__file__).resolve().parents[2] / "application" / "single_app" / "config.py"\n\n\n'
+        "def assert_version_at_least(floor):\n"
+        '    """Read VERSION from config.py."""\n'
+        "    found = re.search(r'^VERSION = \"([^\"]+)\"', CONFIG.read_text(), re.MULTILINE).group(1)\n"
+        "    assert found >= floor\n"
+    ),
+    # A module object from import_module, and a function that reaches the changed constant.
+    "functional_tests/test_plan_golden.py": (
+        "import importlib\n\n\n"
+        'def test_golden():\n    planner = importlib.import_module("planner")\n    assert planner.plan("x")\n'
+    ),
+    "functional_tests/test_plan_describe.py": (
+        "import importlib\n\n\n"
+        'def test_describe():\n    planner = importlib.import_module("planner")\n    assert planner.describe()\n'
+    ),
+    # Application importers: one holds the module object, one renames what it imports.
+    "functional_tests/test_run.py": "from runtime import run\n\n\ndef test_run():\n    assert run('x')\n",
+    "functional_tests/test_prepare.py": (
+        "from runtime import prepare\n\n\ndef test_prepare():\n    assert prepare() == {}\n"
+    ),
+    "functional_tests/test_idle.py": "from runtime import idle\n\n\ndef test_idle():\n    assert idle() is None\n",
+    # Helper code in test_support: it loads the module, the test calls the changed function.
+    "functional_tests/test_aliases.py": (
+        "from test_support.harness import Environment\n\n\n"
+        "def test_aliases():\n    assert Environment().services.discover([1]) == [1]\n"
+    ),
+    "functional_tests/test_profiles.py": (
+        "from test_support.harness import Environment\n\n\n"
+        "def test_profiles():\n    assert Environment().profiles() == {}\n"
+    ),
+    "functional_tests/test_step.py": (
+        "from test_support.harness import step\n\n\ndef test_step():\n    assert step('a')\n"
+    ),
+    # Helper code in another test file: fixtures.
+    "functional_tests/test_fixture_home.py": (
+        "import importlib\n\nimport pytest\n\n\n"
+        '@pytest.fixture\ndef loaded():\n    return importlib.import_module("services")\n\n\n'
+        "@pytest.fixture\ndef records():\n    return [1]\n\n\n"
+        "def test_home(records):\n    assert records\n"
+    ),
+    "functional_tests/test_fixture_user.py": (
+        "from test_fixture_home import loaded  # noqa: F401\n\n\n"
+        "def test_user(loaded):\n    assert loaded.discover([1]) == [1]\n"
+    ),
+    "functional_tests/test_fixture_other.py": (
+        "from test_fixture_home import records  # noqa: F401\n\n\n"
+        "def test_other(records):\n    assert records\n"
+    ),
+    # The version floor read from config.py as text, and a test that reads VERSION itself.
+    "functional_tests/test_floor.py": (
+        "from test_support.versioning import assert_version_at_least\n\n\n"
+        'def test_floor():\n    assert_version_at_least("1.0.0")\n'
+    ),
+    "functional_tests/test_reads_version.py": (
+        "import config\n\n\ndef test_version():\n    assert config.VERSION\n"
+    ),
+}
+
+
+def _tiny_selector(root):
+    """select_tests.py pointed at a small application and test suite written under ``root``."""
+    for name, text in TINY_REPOSITORY.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    select = _load("select_tests")
+    select.REPO_ROOT = root
+    select.FUNCTIONAL = root / "functional_tests"
+    select.SUPPORT = select.FUNCTIONAL / "test_support"
+    select.APP = root / "application" / "single_app"
+
+    def changed(module, old, new):
+        """The selection when ``old`` was ``new`` in ``module`` before the change."""
+        path = f"application/single_app/{module}.py"
+        before = TINY_REPOSITORY[path].replace(new, old, 1)
+        assert before != TINY_REPOSITORY[path]
+        return set(select.select([path], old_source=lambda asked: before if asked == path else None))
+
+    return select, changed
+
+
+def test_selector_follows_a_changed_name_inside_its_module_and_through_module_objects(tmp_path):
+    """plan() reads PROMPT through _messages(); the test calls it as planner.plan(), runtime as planning.plan()."""
+    select, changed = _tiny_selector(tmp_path)
+    assert select.closed_names(TINY_REPOSITORY["application/single_app/planner.py"], {"PROMPT"}) == {
+        "PROMPT", "_messages", "plan",
+    }
+    assert changed("planner", "Plan the request.", "Answer the request.") == {"test_plan_golden.py", "test_run.py"}
+    assert select.importer_names("import planner as planning\n", "planner", {"plan"}) == ({"plan"}, True)
+    assert select.importer_names("from planner import plan as make\n", "planner", {"plan"}) == ({"plan", "make"}, False)
+    # runtime.py binds services.profiles as load_profiles; prepare() uses it under that name.
+    assert "test_prepare.py" in changed("services", "return dict()", "return {}")
+
+
+def test_selector_follows_application_modules_through_helper_code(tmp_path):
+    """A test depends on what the helper definitions it imports load and call, not on the helper file."""
+    select, changed = _tiny_selector(tmp_path)
+    # The helper loads services; the test calls the changed function on what the helper holds.
+    assert changed("services", "if record is not None", "if record") == {"test_aliases.py", "test_fixture_user.py"}
+    # The helper calls the changed function; a test of that helper never names it.
+    assert changed("services", "return dict()", "return {}") == {
+        "test_aliases.py", "test_profiles.py", "test_prepare.py",
+    }
+    # With all of services changed, every test that can load it is selected. test_step and
+    # test_fixture_other import a definition that never touches services from the same helper files.
+    assert set(select.select(["application/single_app/services.py"])) == {
+        "test_aliases.py", "test_profiles.py", "test_prepare.py", "test_fixture_home.py", "test_fixture_user.py",
+    }
+
+
+def test_selector_does_not_follow_the_version_floor_helper_on_a_version_bump(tmp_path):
+    """Every pull request bumps VERSION. The helper finds it with a regular expression over
+    config.py; that is not a name the helper resolves, so its users are not selected for a bump."""
+    select, changed = _tiny_selector(tmp_path)
+    assert changed("config", "1.0.1", "1.0.2") == {"test_reads_version.py"}
+    assert set(select.select(["application/single_app/config.py"])) == {"test_floor.py", "test_reads_version.py"}
+    code = select.helper_code(TINY_REPOSITORY["functional_tests/test_support/versioning.py"])
+    assert "VERSION" not in code["assert_version_at_least"][2]
+    assert {"search", "read_text", "CONFIG"} <= code["assert_version_at_least"][2]
+
+
+def test_selector_selects_the_planner_goldens_and_the_alias_test():
+    """The change that showed the gap: a planner prompt edit and discover_result_aliases.
+
+    The five golden tests call planner.plan_request() on a module from import_module, and
+    plan_request reaches the prompt through other planner functions. The alias test calls
+    discover_result_aliases on the module that HarnessEnvironment in test_support loads.
+    """
+    select = _load("select_tests")
+    planner = "application/single_app/functions_orchestration_planner.py"
+    services = "application/single_app/functions_orchestration_services.py"
+    before = {
+        planner: (REPO_ROOT / planner).read_text(encoding="utf-8").replace(
+            "PLANNER_PROMPT_SECTIONS = (", "PLANNER_PROMPT_SECTIONS = (  ", 1),
+        services: (REPO_ROOT / services).read_text(encoding="utf-8").replace(
+            "def discover_result_aliases(", "def discover_result_aliases(  ", 1),
+    }
+    assert select.changed_names(before[planner], (REPO_ROOT / planner).read_text(encoding="utf-8")) == {
+        "PLANNER_PROMPT_SECTIONS",
+    }
+    assert select.changed_names(before[services], (REPO_ROOT / services).read_text(encoding="utf-8")) == {
+        "discover_result_aliases",
+    }
+    chosen = set(select.select([planner, services], old_source=before.get))
+    assert {
+        "test_orchestration_workflow_setting_off_golden.py",
+        "test_orchestration_workflow_runs_off_golden.py",
+        "test_orchestration_workflow_results_off_golden.py",
+        "test_orchestration_workflow_run_wait_off_golden.py",
+        "test_orchestration_workflow_handoff_off_golden.py",
+        "test_orchestration_workflow_results_aliases.py",
+    } <= chosen
 
 
 def test_selector_shards_and_runner_file_lists(tmp_path):
