@@ -24,11 +24,11 @@ TASK_UNCHECKED_GLYPH = '☐'  # BALLOT BOX
 # task marker followed by whitespace and some text. A bare ``- [ ]`` renders as literal text in
 # the chat (marked) and on GitHub, so it is not an item here either.
 _TASK_ITEM_PATTERN = re.compile(
-    r'^(?P<prefix>[ \t]*(?:>[ \t]?[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+)'
+    r'^(?P<prefix>[ \t]*(?:>[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+)'
     r'\[(?P<state>[ xX])\]'
     r'(?P<rest>[ \t]+\S.*)$'
 )
-_FENCE_PATTERN = re.compile(r'^[ \t]*(?:>[ \t]?[ \t]*)*(?P<fence>`{3,}|~{3,})')
+_FENCE_PATTERN = re.compile(r'^[ \t]*(?:>[ \t]*)*(?P<fence>`{3,}|~{3,})')
 _MARKDOWN_LINK_PATTERN = re.compile(r'!?\[([^\]]*)\]\([^)]*\)')
 _LABEL_NOISE_PATTERN = re.compile(r'[\W_]+', re.UNICODE)
 

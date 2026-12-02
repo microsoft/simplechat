@@ -132,6 +132,18 @@ def test_a_request_that_names_no_item_is_refused():
             raise AssertionError(f"Expected {code} for {args[1:]}")
 
 
+def test_deeply_quoted_lines_parse_in_linear_time():
+    # A run of block quote markers with whitespace between them once backtracked
+    # exponentially (CodeQL: inefficient regular expression).
+    import time
+
+    hostile = ">" + "\t>" * 5000 + " not a list"
+    started = time.perf_counter()
+    check(find_task_list_items(hostile) == [], "A quoted line without a marker is not an item")
+    check(find_task_list_items("> >\t> - [x] Deep item\n")[0]["label"] == "Deep item", "Nested quotes still match")
+    check(time.perf_counter() - started < 1.0, "Quote prefixes must parse in linear time")
+
+
 def test_glyph_rendering_for_exports():
     rendered = render_task_list_markers_as_glyphs(SAMPLE)
     check(f"- {TASK_UNCHECKED_GLYPH} Draft outline" in rendered, "Unchecked glyph missing")

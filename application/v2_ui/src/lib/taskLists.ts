@@ -25,8 +25,8 @@ export interface TaskItemRef {
     total: number;
 }
 
-const TASK_ITEM_PATTERN = /^([ \t]*(?:>[ \t]?[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\]([ \t]+\S.*)$/;
-const FENCE_PATTERN = /^[ \t]*(?:>[ \t]?[ \t]*)*(`{3,}|~{3,})/;
+const TASK_ITEM_PATTERN = /^([ \t]*(?:>[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\]([ \t]+\S.*)$/;
+const FENCE_PATTERN = /^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})/;
 
 interface MarkdownTaskItem {
     stateOffset: number;

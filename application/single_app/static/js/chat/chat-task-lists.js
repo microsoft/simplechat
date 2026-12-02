@@ -15,8 +15,8 @@ const TASK_ITEM_CLASS = "chat-task-item";
 const TASK_CHECKBOX_SELECTOR = 'li > input[type="checkbox"], li > p:first-child > input[type="checkbox"]';
 
 // Mirrors functions_markdown_task_lists.py so the copy button's markdown follows the click.
-const TASK_ITEM_PATTERN = /^([ \t]*(?:>[ \t]?[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\]([ \t]+\S.*)$/;
-const FENCE_PATTERN = /^[ \t]*(?:>[ \t]?[ \t]*)*(`{3,}|~{3,})/;
+const TASK_ITEM_PATTERN = /^([ \t]*(?:>[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\]([ \t]+\S.*)$/;
+const FENCE_PATTERN = /^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})/;
 
 export function normalizeTaskLabel(label) {
     return String(label || "")

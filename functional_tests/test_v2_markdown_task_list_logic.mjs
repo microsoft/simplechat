@@ -101,6 +101,14 @@ check('a reply without a checklist stamps nothing', () => {
     assert.ok(!html.includes('type="checkbox"'));
 });
 
+check('deeply quoted lines parse in linear time', () => {
+    const hostile = '>' + '\t>'.repeat(5000) + ' not a list';
+    const started = performance.now();
+    assert.deepEqual(findTaskListItems(hostile), []);
+    assert.equal(findTaskListItems('> >\t> - [x] Deep item\n')[0].label, 'Deep item');
+    assert.ok(performance.now() - started < 1000);
+});
+
 check('setting by position keeps the length and changes only that item', () => {
     const updated = setTaskListItemInMarkdown(SAMPLE, { index: 0, label: 'Draft outline', total: 5 }, true);
     assert.equal(updated.length, SAMPLE.length);
