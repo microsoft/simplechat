@@ -1521,7 +1521,7 @@ def _log_program_returned(context, step, correction, state, *, given=None, new=N
 
 
 def _safe_program_correction(error):
-    from functions_tabular_relational import TabularRelationalError
+    from functions_tabular_relational import PROGRAM_SIZE_LIMIT_CODES, TabularRelationalError
     from functions_tabular_transformations import TabularTransformationEvaluationError
 
     if isinstance(error, TabularTransformationEvaluationError):
@@ -1535,7 +1535,12 @@ def _safe_program_correction(error):
     # 0.261.514). Before, a finding went back only if its check was listed, and the list kept
     # missing some: a step ended on the first unlisted one without its author being told.
     if (
-        type(category) is not str or category in _NOT_RETURNED_CODES or category.endswith("_limit")
+        type(category) is not str or category in _NOT_RETURNED_CODES
+        # A limit on the sources is the plan's. A limit the program's own steps reached is its
+        # author's to correct, and says how many rows each step produced (from 0.261.544).
+        or category.endswith("_limit") and not (
+            category in PROGRAM_SIZE_LIMIT_CODES and isinstance(getattr(error, "feedback", None), dict)
+        )
         or check in _NOT_RETURNED_CHECKS
         # Which documents the program reads is the plan's, except their order, which it wrote.
         # and the names it gave the datasets, which the preparation fixed (from 0.261.540).
@@ -1647,6 +1652,7 @@ def _execute_prepared_relational(
     from functions_orchestration_result_runtime import read_complete_input, resolve_step_inputs
     from functions_tabular_merge import TabularMergeSource, read_tabular_source_records
     from functions_tabular_relational import (
+        RELATIONAL_EVALUATION_SECONDS,
         TabularRelationalError, calculate_relational_sources, check_relational_columns,
         normalize_relational_spec, relational_program_findings, relational_spec_schema,
         with_operation_version,
@@ -2219,6 +2225,7 @@ def _execute_prepared_relational(
                 calculated = calculate_relational_sources(
                     program, datasets, limits=limits, cancel_requested=cancel_requested,
                     allow_unread=True, findings=refused_steps,
+                    max_seconds=RELATIONAL_EVALUATION_SECONDS,
                 )
             except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
                 given = correction

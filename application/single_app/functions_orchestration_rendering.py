@@ -476,6 +476,7 @@ class _RenderAttempt:
         self._last_recheck = None
         self._due_at = None
         self.error_type = None
+        self.error_reason = None
         self.error_cause_type = None
         self.error_errno = None
 
@@ -491,6 +492,10 @@ class _RenderAttempt:
         if self.error_type is not None or not isinstance(error, BaseException):
             return
         self.error_type = type(error).__name__
+        # Which ownership check an abandoned attempt failed (file or run claim, expired or replaced).
+        self.error_reason = getattr(error, "reason", None) if isinstance(
+            getattr(error, "reason", None), str,
+        ) else None
         chain, current = [], error
         while current is not None and len(chain) < 8 and all(current is not seen for seen in chain):
             chain.append(current)
@@ -588,6 +593,7 @@ class _RenderAttempt:
         if self.error_type is not None:
             facts.update({
                 "error_type": self.error_type,
+                "ownership_reason": self.error_reason,
                 "error_cause_type": self.error_cause_type,
                 "error_errno": self.error_errno,
             })
@@ -1291,7 +1297,16 @@ class OrchestrationRenderingService:
             )
         if record["state"] == "cancelled" or cleaning_failure:
             return public_output(record)
-        self._authorize(record, "read").recheck()
+        try:
+            self._authorize(record, "read").recheck()
+        except Exception as exc:
+            # A file left rendering whose inputs can no longer be authorized here is closed
+            # with that reason (from 0.261.544). Before, the refusal was raised before the
+            # file could be closed, so it stayed rendering and was selected again on every
+            # scheduler tick: one run was retried every 30 seconds for over an hour.
+            if record["state"] != "rendering" or output_failure(exc)[1]:
+                raise
+            return self._record_failure(output_id, exc, None)
         if record["state"] == "completed":
             ready = self.transport.reconcile(
                 record, committed=True,

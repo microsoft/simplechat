@@ -110,8 +110,10 @@ class OutputConflictError(RuntimeError):
     retryable = False
     code = "output_ownership_lost"
 
-    def __init__(self):
+    def __init__(self, reason=None):
         super().__init__("Another worker owns the generated file attempt.")
+        # Which ownership check failed, for the log (from 0.261.544): a closed code only.
+        self.reason = reason if type(reason) is str else None
 
 
 class OutputStorageError(RuntimeError):
@@ -794,9 +796,11 @@ class OrchestrationOutputStore:
             or record["state"] != "rendering" or lease.get("token") != claim.token
             or lease.get("generation") != claim.generation
             or record["attempt_count"] != claim.attempt_number
-            or not _lease_live(record, self.clock())
         ):
-            raise OutputConflictError()
+            raise OutputConflictError("file_claim_replaced")
+        if not _lease_live(record, self.clock()):
+            # Nobody else took the file; this worker's own claim ran out between checks.
+            raise OutputConflictError("file_claim_expired")
 
     def owned(self, claim):
         record = self.get(claim.output_id)
@@ -831,13 +835,13 @@ class OrchestrationOutputStore:
             except OutputError as exc:
                 raise OutputConflictError() from exc
             if expires_at <= self.clock():
-                raise OutputConflictError()
+                raise OutputConflictError("run_claim_expired")
         return token, claim_id
 
     def _owns_run(self, record, run):
         lease = record.get("lease") or {}
         if (lease.get("run_token"), lease.get("run_claim_id")) != self._run_claim_identity(run):
-            raise OutputConflictError()
+            raise OutputConflictError("run_claim_replaced")
 
     def _mutate(self, output_id, change, *, claim=None, live=True, stopping=False, check=None):
         for _ in range(8):

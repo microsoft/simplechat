@@ -3131,6 +3131,10 @@ def _proposal_identity(user_id):
     }
 
 
+# A run read that takes this long logs where its time went.
+RUN_READ_SLOW_MS = 2000
+
+
 def register_route_backend_orchestration(bp):
     configure_orchestration_artifact_service(
         lambda user_id, conversation_id: _orchestration_services(user_id, conversation_id).rendering,
@@ -5226,6 +5230,30 @@ def register_route_backend_orchestration(bp):
             return jsonify({'error': 'User not authenticated'}), 401
 
         conversation_id = _text(request.args.get('conversation_id'))
+        # Where this read spends its time (from 0.261.544). In one test run it took 20 to 39
+        # seconds while files were pending, longer than the page waits, and nothing said
+        # which part: the page then never saw the run finish.
+        read_started = time.monotonic()
+        phases = {}
+
+        def timed(name, started):
+            phases[f'{name}_ms'] = int((time.monotonic() - started) * 1000)
+            return time.monotonic()
+
+        def log_slow_read(run_record):
+            total_ms = int((time.monotonic() - read_started) * 1000)
+            if total_ms < RUN_READ_SLOW_MS:
+                return
+            log_event(
+                '[ORCHESTRATION_RUNS] A run read was slow.', level=logging.WARNING, extra={
+                    **workflow_log_context(run_id=run_id, conversation_id=run_record.get('conversation_id')),
+                    'stage': 'run_detail', 'total_ms': total_ms, **phases,
+                    'task_status': run_record.get('status'),
+                    'output_count': len(run_record.get('render_output_ids') or []),
+                    'failure_count': len(run_record.get('failures') or []),
+                    'step_count': len(run_record.get('execution_steps') or []),
+                },
+            )
 
         try:
             record = get_orchestration_run(
@@ -5244,13 +5272,17 @@ def register_route_backend_orchestration(bp):
             return jsonify({'error': 'Run not found.'}), 404
 
         try:
+            mark = timed('read', read_started)
             _authorize_context_conversation(record['conversation_id'], user_id)
+            mark = timed('authorize', mark)
             if is_legacy_plan(record.get('plan')):
                 return _legacy_plan_response()
             record = reconcile_for_reading(
                 record, lambda: _authorize_context_conversation(record['conversation_id'], user_id),
             )
+            mark = timed('reconcile', mark)
             public = _run_detail_row(record)
+            mark = timed('project', mark)
             decision, reason = _automatic_continuation(
                 record, public.get('recovery'), user_id, get_settings(),
             )
@@ -5258,6 +5290,8 @@ def register_route_backend_orchestration(bp):
             if decision is not None:
                 public['recovery'] = {**public['recovery'], 'auto_continue': {'kind': decision['kind']}}
             continuation = _turn_continuation(record, decision, user_id, get_settings())
+            timed('continuation', mark)
+            log_slow_read(record)
             if continuation is not None:
                 # The turn goes on past this failed attempt, so it is not shown as the turn's end.
                 public['turn_continues'] = continuation

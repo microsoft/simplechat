@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.544)**
+
+#### Bug Fixes
+
+*   **Findings Of The Seventh Orchestration Test Run**
+    *   A failed run is no longer picked up by the scheduler again and again. A file left rendering whose inputs can no longer be authorized is closed with that reason, and a repeated delivery records a failure once. One run had been retried every 30 seconds for over an hour.
+    *   A join whose matches contradict its declared cardinality is told how many rows break it, the most matches one row has and the key columns, instead of a step number alone.
+    *   A calculation program may run for 180 seconds on the complete tables. A program that reaches a row, memory, work or time limit is told the rows each of its steps produced, instead of ending its step. One had run for 26 minutes.
+    *   An action that asks for a document outside its step's selection is told once which documents it may read, and may ask again once after a read request the reader refused.
+    *   An earlier result that was shown to the user as an answer says so in its description to the planner.
+    *   New log records: which claim a file attempt lost and how, where a slow run-status read spent its time, where a returned failure was raised, and an answer identical to one of its inputs.
+    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_output_store.py`, `functions_orchestration_execution.py`, `functions_tabular_relational.py`, `functions_orchestration_actions.py`, `route_backend_orchestration.py`, `test_orchestration_run11_findings.py`, `ORCHESTRATION_SEVENTH_RUN_FINDINGS_FIX.md`)
+
 ### **(v0.261.542)**
 
 #### Bug Fixes

@@ -1775,7 +1775,10 @@ class HarnessExecution:
         if error is not None:
             failure = _failure(error)
             status = "cancelled" if failure["code"] == "user_cancelled" else "failed"
-            failures.append(failure)
+            # A delivery that is refreshed again states the same failure once (from
+            # 0.261.544): one run's record held 99 copies of one failure.
+            if failure not in failures:
+                failures.append(failure)
         if status == "cancelled" or current.get("cancellation_requested_at") or current.get("status") == "cancelled":
             status, prepared, citations, assets, charts = "cancelled", "", [], {}, {}
             m365_records, external_citations = [], []

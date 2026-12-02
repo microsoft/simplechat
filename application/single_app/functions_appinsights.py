@@ -201,6 +201,9 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # a calculation program that broke its schema.
     "checkstatus", "reasoncode", "checkkind", "deterministicstatus", "candidatevalidationcode",
     "nativeschemapath",
+    # Which ownership check a file attempt lost, what the scheduler was doing when an item
+    # could not be confirmed, and which rule refused an action (0.261.544).
+    "ownershipreason", "scope",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

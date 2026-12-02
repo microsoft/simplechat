@@ -15,6 +15,7 @@ import hashlib
 import json
 import math
 import re
+import time
 
 from jsonschema import Draft202012Validator
 
@@ -557,10 +558,23 @@ class RelationalTable:
     rows: tuple
 
 
+# How long one program may run on the complete tables. A program that multiplies rows can
+# stay inside every size limit and still run for the whole step (26 minutes in one test
+# run): its author is told while calls remain, instead of the step ending on its timeout.
+RELATIONAL_EVALUATION_SECONDS = 180
+# Limits a program's own steps reach. Each is a finding for its author, with the rows each
+# step produced. Limits on the sources themselves are the plan's and are not listed.
+PROGRAM_SIZE_LIMIT_CODES = frozenset({
+    "relational_row_limit", "relational_memory_limit", "relational_work_limit", "relational_time_limit",
+})
+
+
 class _Budget:
-    def __init__(self, limits, cancel_requested):
+    def __init__(self, limits, cancel_requested, max_seconds=None, monotonic=time.monotonic):
         self.limits = limits
         self.cancel_requested = cancel_requested
+        self.monotonic = monotonic
+        self.deadline = None if max_seconds is None else monotonic() + max_seconds
         self.work = 0
         self.bytes = 0
         # Aliases and step ids, and the running step's position, only to describe a missing column.
@@ -572,6 +586,8 @@ class _Budget:
     def check(self, amount=1):
         self.work += amount
         _require(self.work <= self.limits.max_total_rows * MAX_RELATIONAL_STEPS * 3, "relational_work_limit")
+        if self.deadline is not None and self.work % 512 == 0:
+            _require(self.monotonic() <= self.deadline, "relational_time_limit")
         if self.cancel_requested is not None and self.cancel_requested():
             raise TabularRelationalError("relational_cancelled")
 
@@ -835,11 +851,35 @@ def _join(step, left, right, budget):
             intervals[position] = (start, end)
     right_unique = step["cardinality"] in ("one_to_one", "many_to_one")
     left_unique = step["cardinality"] in ("one_to_one", "one_to_many")
+    def cardinality_finding(check, role, count, most):
+        """A join whose matches contradict its declared cardinality, stated for the whole join.
+
+        How many rows break it and the most matches one row has, in the author's own key
+        names (from 0.261.544). Before, the finding gave a step number and nothing else,
+        and an author told it twice had nothing to correct it with.
+        """
+        side = "right" if check == "left_reuse" else "left"
+        return TabularRelationalError("relational_match_ambiguous", detail={
+            "check": check, "role": role, "missing_count": count,
+            "value_count": len(right.rows) if side == "right" else len(left.rows),
+        }, feedback={
+            "join_declares": {"cardinality": step["cardinality"]},
+            "left_rows": len(left.rows), "right_rows": len(right.rows),
+            "left_key_columns": list(left_keys), "right_key_columns": list(right_keys),
+            (
+                "right_rows_matched_by_more_than_one_left_row" if check == "left_reuse"
+                else "right_keys_held_by_more_than_one_right_row" if check == "right_cardinality"
+                else "left_rows_matching_more_than_one_right_row"
+            ): count,
+            "most_matches_for_one_row": most,
+        })
+
     if not effective and right_unique:
-        _require(
-            all(len(rows) == 1 for rows in index.values()), "relational_match_ambiguous",
-            check="right_cardinality", role="join_right_cardinality",
-        )
+        repeated = [len(rows) for rows in index.values() if len(rows) > 1]
+        if repeated:
+            raise cardinality_finding(
+                "right_cardinality", "join_right_cardinality", len(repeated), max(repeated),
+            )
     if effective and right_unique:
         for group in index.values():
             ordered = sorted((intervals[position] for position, _row in group), key=lambda item: item[0])
@@ -853,6 +893,7 @@ def _join(step, left, right, budget):
     used = defaultdict(int)
     rows = []
     matched = unmatched = 0
+    left_reused, several_right = False, []
     # ``unmatched: error`` is the author's statement that every row has a match. When the data
     # says otherwise the finding states which side and how many rows, in the author's own key
     # names, so the statement or the keys can be corrected.
@@ -882,10 +923,10 @@ def _join(step, left, right, budget):
                 if point >= start and (end is None or (point <= end if effective["end_inclusive"] else point < end)):
                     filtered.append((position, candidate))
             matches = filtered
-        _require(
-            not right_unique or len(matches) <= 1, "relational_match_ambiguous",
-            check="right_match_cardinality", role="join_right_cardinality",
-        )
+        if right_unique and len(matches) > 1:
+            # Counted to the end, so the finding says how many rows the declaration is wrong for.
+            several_right.append(len(matches))
+            continue
         if not matches:
             unmatched += 1
             if must_match:
@@ -901,15 +942,21 @@ def _join(step, left, right, budget):
             for position, candidate in matches:
                 budget.check()
                 used[position] += 1
-                _require(
-                    not left_unique or used[position] == 1, "relational_match_ambiguous",
-                    check="left_reuse", role="join_left_cardinality",
-                )
-                if step["how"] != "anti":
+                if left_unique and used[position] > 1:
+                    # Counted to the end; no row is built for a join that will be refused.
+                    left_reused = True
+                if step["how"] != "anti" and not left_reused and not several_right:
                     budget.append(rows, RelationalRow(
                         {**row.values, **candidate.values}, tuple(sorted(set(row.lineage + candidate.lineage))),
                     ))
                 _require(len(rows) <= budget.limits.max_total_rows, "relational_row_limit")
+    if several_right:
+        raise cardinality_finding(
+            "right_match_cardinality", "join_right_cardinality", len(several_right), max(several_right),
+        )
+    if left_reused:
+        reused = [count for count in used.values() if count > 1]
+        raise cardinality_finding("left_reuse", "join_left_cardinality", len(reused), max(reused))
     if must_match and unmatched:
         raise match_missing("left_unmatched", "join_left_rows", unmatched, len(left.rows))
     unmatched_right = len(right.rows) - len(used)
@@ -1484,8 +1531,38 @@ def relational_program_findings(value, document_ids=None, headers=None, *, allow
     return findings
 
 
+def _size_limit_feedback(error, spec, tables, sources, diagnostics, budget, limits, max_seconds):
+    """What a program that reached a size or time limit is told: the rows its steps produced.
+
+    Counts and the program's own step names only (from 0.261.544). Before, a limit ended the
+    step without a word to the author, who could not see which step multiplied the rows.
+    """
+    position = budget.position
+    running = spec["steps"][position] if type(position) is int and position < len(spec["steps"]) else None
+    feedback = {
+        "limit_reached": error.code,
+        "limits": {
+            "rows_in_one_table": limits.max_total_rows, "bytes_held": limits.max_source_bytes,
+            **({"seconds": max_seconds} if max_seconds is not None else {}),
+        },
+        "rows_read_from_each_dataset": {item["dataset"]: item["row_count"] for item in sources},
+        "rows_after_each_finished_step": [
+            {"step": item["step_id"], "op": item["operation"], "rows": item["row_count"]}
+            for item in diagnostics[-MAX_RELATIONAL_STEPS:]
+        ],
+    }
+    if running is not None and len(diagnostics) <= position:
+        names = [running["left"], running["right"]] if running["op"] in ("join", "allocate") else [running["input"]]
+        feedback["step_running_when_reached"] = {
+            "step": running["id"], "op": running["op"],
+            "rows_in_each_input": {name: len(tables[name].rows) for name in names if name in tables},
+        }
+    return feedback
+
+
 def calculate_relational_sources(
     spec, datasets, *, limits, cancel_requested=None, allow_unread=False, findings=None,
+    max_seconds=None,
 ):
     """Compute from complete authorized tables without models or persistent effects.
 
@@ -1596,6 +1673,20 @@ def calculate_relational_sources(
         })
     diagnostics = []
     refused = set()
+    # The program's time starts with its first step, after the tables are read.
+    budget.deadline = None if max_seconds is None else budget.monotonic() + max_seconds
+    try:
+        return _evaluate_program(spec, tables, sources, total_rows, diagnostics, refused, budget, limits, findings)
+    except TabularRelationalError as error:
+        if error.code in PROGRAM_SIZE_LIMIT_CODES and error.feedback is None:
+            error.feedback = _size_limit_feedback(
+                error, spec, tables, sources, diagnostics, budget, limits, max_seconds,
+            )
+        raise
+
+
+def _evaluate_program(spec, tables, sources, total_rows, diagnostics, refused, budget, limits, findings):
+    """Every step and the output of a program whose tables are loaded."""
     for position, step in enumerate(spec["steps"]):
         budget.check()
         budget.position = position
