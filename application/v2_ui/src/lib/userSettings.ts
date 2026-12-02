@@ -14,6 +14,7 @@
 
 import type { SidebarMenuState } from './sidebarMenuState';
 import type { ApprovalMode } from './orchestration';
+import type { OrchestrationLastMode, OrchestrationStartMode } from './orchestrationStartMode';
 import type { DocumentExplorerPrefs, DocumentSavedView } from './types';
 import type { ActivityLogPrefs, ActivityLogSavedView } from './activityLogs';
 
@@ -158,6 +159,14 @@ export interface UserSettings {
     /** The model pinned for Orchestrate, as a catalog `selection_key`. */
     orchestrationPreferredModelId?: string;
 
+    /**
+     * Which mode a new conversation starts in: always Orchestrate, always normal chat, or the
+     * last choice below. Absent means the last choice; see lib/orchestrationStartMode.ts.
+     */
+    orchestrationStartMode?: OrchestrationStartMode;
+    /** The Orchestrate toggle's most recent setting, written each time it is clicked. */
+    orchestrationLastMode?: OrchestrationLastMode;
+
     chatCompletionAudioEnabled?: boolean;
     chatCompletionAudioMuted?: boolean;
     chatCompletionAudioSound?: string;
@@ -265,6 +274,9 @@ export const WRITABLE_USER_SETTING_KEYS = [
     // The Orchestrate model choice. V2-only: the classic interface has no orchestration.
     'orchestrationModelRouting',
     'orchestrationPreferredModelId',
+    // Which mode a new conversation starts in, and the last setting of the toggle. V2-only.
+    'orchestrationStartMode',
+    'orchestrationLastMode',
     'chatCompletionAudioEnabled',
     'chatCompletionAudioMuted',
     'chatCompletionAudioSound',

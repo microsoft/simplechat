@@ -1,6 +1,6 @@
 # Chat Orchestration
 
-**Version: 0.261.445** (tracked in `application/single_app/config.py`)
+**Version: 0.261.520** (tracked in `application/single_app/config.py`)
 
 **Implemented in version: 0.261.086**
 **Knowledge phase added in version: 0.261.089**
@@ -34,6 +34,7 @@
 **Confirmed progress, exact native workbook citations, and saved-analysis cleanup fixed in version: 0.261.417**
 **Conservative source wiring, two shared planning corrections, native Word comments, and evidence-label checking fixed in version: 0.261.422**
 **Effective plan limits, model protocol repair, and complete-generation boundaries fixed in version: 0.261.445**
+**Starting mode preference (Orchestrate, normal chat, or the last choice) for new conversations added in version: 0.261.520**
 
 ## Overview
 
@@ -1440,6 +1441,8 @@ See [the Orchestration settings page](../../admin/orchestration.md) for the full
    controls**; file upload and voice input stay where they are. The **Orchestrate** toggle
    turns it off again for anyone who wants the classic composer. The model picker under
    **Manual controls** starts on **Auto - choose per step** wherever Auto can be used.
+   Whether a new conversation starts with Orchestrate on is the user's choice; see
+   [Starting mode](#starting-mode) below.
 4. Ask a question. If an inline clarification appears, answer it using choices, text, references, or uploads, then select **Finish**.
 5. Review the resulting plan. Use **Edit** to discuss changes with the planner, then
    explicitly run the accepted version or cancel the plan.
@@ -1448,6 +1451,32 @@ See [the Orchestration settings page](../../admin/orchestration.md) for the full
 Anything selected inside the manual controls is passed as a seed and constrains the plan,
 so a power user can still pin the work to a particular document or agent and let
 orchestration decide the rest.
+
+### Starting mode
+
+**Settings > Preferences > Chat > Starting mode** decides whether a new conversation starts
+with Orchestrate on. The card appears only where the deployment offers orchestration.
+
+| Choice | New conversations start |
+| --- | --- |
+| **Remember my last choice** (default) | The way the **Orchestrate** toggle was last set, in any conversation. With no last choice yet, in Orchestrate. |
+| **Orchestrate** | Always with Orchestrate on. |
+| **Normal chat** | Always with Orchestrate off. Turn it on in the composer when it is wanted. |
+
+The choice is saved to the account as `orchestrationStartMode`. Each click of the toggle also
+saves `orchestrationLastMode` (`orchestrate` or `chat`), which **Remember my last choice**
+follows; it is written whatever the starting mode, so switching to that choice later starts
+from what the user actually did last. Both are validated by `/api/user/settings` and follow
+the user to other browsers.
+
+The toggle still changes the mode for one conversation, and that conversation keeps it. A new
+chat that becomes a conversation keeps the mode it started in, even when the user never
+touched the toggle, so changing the starting mode or the last choice later does not switch a
+conversation that is already under way. A conversation with no mode saved in this browser
+(one started elsewhere or before this version) follows the starting mode. A page that hands
+a draft to a new chat for Orchestrate, such as the Control Center dashboard chat, starts that
+chat in Orchestrate without changing the last choice. Until preferences load, a chat with no
+mode of its own waits to send rather than guess.
 
 When the administrator allows approval overrides, choosing **Auto**, **After Ns**,
 or **Review** saves `orchestrationApprovalMode` to your account immediately, without

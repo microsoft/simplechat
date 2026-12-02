@@ -1,8 +1,12 @@
 # test_v2_conversation_mode_persistence.py
 """
 Real-Composer browser regressions for explicit per-conversation mode choices.
-Version: 0.261.342
+Version: 0.261.520
 Implemented in: 0.261.341
+Starting mode preference added in: 0.261.520
+
+Most tests here pin the starting mode to Orchestrate, so they test per-conversation
+memory alone. The starting-mode tests at the end cover the account preference.
 
 Use the existing local/Azure Playwright connection, production CSS, real stores,
 router and Composer. Only HTTP is replaced; no models, tools or deliveries run.
@@ -88,7 +92,13 @@ def mode_ui(approval_browser, approval_assets):
         assert not errors, f"Unexpected browser errors: {errors}"
 
 
-def mount(page, api, conversation_id="mode-a", fresh=True, bootstrap=True, component="ApprovalPreferenceWorkflow"):
+ALWAYS_ORCHESTRATE = {"orchestrationStartMode": "orchestrate"}
+
+
+def mount(
+    page, api, conversation_id="mode-a", fresh=True, bootstrap=True,
+    component="ApprovalPreferenceWorkflow", settings=None,
+):
     response = page.goto(f"{ORIGIN}{HARNESS_PATH}", wait_until="domcontentloaded")
     assert response and response.ok
     page.wait_for_function("() => Boolean(window.OrchHarness)")
@@ -107,12 +117,13 @@ def mount(page, api, conversation_id="mode-a", fresh=True, bootstrap=True, compo
                 streaming: false, messagesLoading: false,
             });
             H.stores.userSettings.useUserSettingsStore.setState({
-                settings: {}, loading: false, error: null,
+                settings: spec.settings, loading: false, error: null,
             });
             H.mount('mount-a', spec.component, {}, { initialEntries: ['/chat'] });
         }""",
         {"fresh": fresh, "bootstrap": api.bootstrap if bootstrap else None,
-         "conversationId": conversation_id, "component": component},
+         "conversationId": conversation_id, "component": component,
+         "settings": ALWAYS_ORCHESTRATE if settings is None else settings},
     )
     expect(message_box(page)).to_be_visible()
     open_composer_tools(page)
@@ -425,3 +436,51 @@ def test_sign_out_clears_this_accounts_modes_and_invalidates_the_runtime(mode_ui
     assert stored_choices(page) == {f"{MODE_PREFIX}other-account:mode-a": "off"}
     assert_mode(page, True)
     assert not api.chats and not api.plans
+
+
+def settings_write(request):
+    return urlsplit(request.url).path == "/api/user/settings" and request.method == "POST"
+
+
+def test_new_chats_remember_the_last_choice_by_default(mode_ui):
+    page, api = mode_ui
+    mount(page, api, settings={})
+    assert_mode(page, True)
+    with page.expect_request(settings_write):
+        toggle(page).click()
+    assert_mode(page, False)
+    assert api.writes[-1] == {"settings": {"orchestrationLastMode": "chat"}}
+
+    start_new(page)
+    assert_mode(page, False)
+    send_direct(page, "Start this one in normal chat.")
+    assert api.chats[0]["conversation_id"] == "mode-created-1" and not api.plans
+    assert stored_choices(page)[f"{MODE_PREFIX}mode-user:mode-created-1"] == "off", \
+        "a new conversation keeps the mode it started in"
+
+    start_new(page)
+    assert_mode(page, False)
+    with page.expect_request(settings_write):
+        toggle(page).click()
+    assert_mode(page, True)
+    assert api.writes[-1] == {"settings": {"orchestrationLastMode": "orchestrate"}}
+    select_conversation(page, "mode-created-1")
+    assert_mode(page, False)
+    start_new(page)
+    assert_mode(page, True)
+
+
+def test_always_normal_chat_ignores_the_last_choice(mode_ui):
+    page, api = mode_ui
+    mount(
+        page, api, conversation_id=None,
+        settings={"orchestrationStartMode": "chat", "orchestrationLastMode": "orchestrate"},
+    )
+    assert_mode(page, False)
+    toggle(page).click()
+    assert_mode(page, True)
+    start_new(page)
+    assert_mode(page, False)
+    send_direct(page, "Normal chat unless I turn Orchestrate on.")
+    assert len(api.chats) == 1 and not api.plans
+    assert not api.writes, "choosing the mode the account already had last writes nothing"

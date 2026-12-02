@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.520)**
+
+#### New Features
+
+*   **Choose Whether New Conversations Start in Orchestrate**
+    *   Turning Orchestrate off applied only to that conversation, so every new chat started with it on again.
+    *   **Settings > Preferences > Chat > Starting mode** now offers **Remember my last choice** (the default), **Orchestrate** and **Normal chat**. With no last choice yet, a new chat starts in Orchestrate, so nothing changes for anyone who never turns it off. The card appears only where the deployment offers orchestration.
+    *   The choice and the last setting of the toggle are saved to the account (`orchestrationStartMode`, `orchestrationLastMode`), checked by `/api/user/settings`, and follow the user to other browsers.
+    *   The toggle still changes the mode for one conversation, and each new conversation keeps the mode it started in, so a later change to the starting mode does not switch a chat already under way. A chat with no mode of its own waits for preferences to load before it sends.
+    *   Control Center's **Chat with this dashboard** still opens its chat in Orchestrate, and does not count as the user's last choice.
+    *   (Ref: `orchestrationStartMode.ts`, `conversationMode.ts`, `Composer.tsx`, `PreferencesTab.tsx`, `userSettingsStore.ts`, `route_backend_users.py`, `test_v2_orchestration_start_mode_preference.py`, `test_v2_orchestration_start_mode_logic.mjs`, `test_v2_conversation_mode_persistence.py`, [Chat Orchestration](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/CHAT_ORCHESTRATION.md#starting-mode))
+
 ### **(v0.261.516)**
 
 #### Bug Fixes

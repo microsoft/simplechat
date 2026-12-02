@@ -565,6 +565,9 @@ def register_route_backend_users(bp):
                     'orchestrationApprovalMode',
                     # The Orchestrate model choice, used by the V2 interface only.
                     'orchestrationModelRouting', 'orchestrationPreferredModelId',
+                    # Which mode a new V2 conversation starts in, and the last setting
+                    # of the Orchestrate toggle, which one of those start modes follows.
+                    'orchestrationStartMode', 'orchestrationLastMode',
                     'aiNoticeDismissal',
                     'sidebarToggleStyle', 'sidebarMenuState', 'fontSizePreference',
                     'conversationContentsDrawerEnabled',
@@ -666,6 +669,16 @@ def register_route_backend_users(bp):
                     if not pinned_model or len(pinned_model) > 512 or not pinned_model.isprintable():
                         return jsonify({"error": "Invalid orchestration model"}), 400
                     settings_to_update["orchestrationPreferredModelId"] = pinned_model
+
+                if "orchestrationStartMode" in settings_to_update:
+                    start_mode = settings_to_update["orchestrationStartMode"]
+                    if not isinstance(start_mode, str) or start_mode not in ("orchestrate", "chat", "last"):
+                        return jsonify({"error": "Invalid orchestration start mode"}), 400
+
+                if "orchestrationLastMode" in settings_to_update:
+                    last_mode = settings_to_update["orchestrationLastMode"]
+                    if not isinstance(last_mode, str) or last_mode not in ("orchestrate", "chat"):
+                        return jsonify({"error": "Invalid orchestration last mode"}), 400
 
                 if "sidebarToggleStyle" in settings_to_update:
                     sidebar_toggle_style = str(settings_to_update.get("sidebarToggleStyle") or "large").strip().lower()
