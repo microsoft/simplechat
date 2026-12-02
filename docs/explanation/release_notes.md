@@ -2,6 +2,33 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.532)**
+
+#### Bug Fixes
+
+*   **Asking for a Transparent Background Makes One**
+    *   Asking the image editor's **Ask AI** to make the background transparent returned a painted grey-and-white checkerboard instead of real transparency; only the **Transparent** button under **Controls** worked. Transparency is an image API setting, not something the model can draw from words, and Ask AI sent only the instruction text.
+    *   Ask AI now reads the instruction for the settings the Controls offer (background, size, quality). A short call to the configured chat model picks only from the values the selected image model supports. Settings chosen in Controls still win. If that call fails, the edit still runs without the setting.
+    *   Image mode in chat reads the same settings from the request, so "a logo with a transparent background" gets a real transparent background too.
+    *   (Ref: `functions_image_instruction_options.py`, `functions_image_edit.py`, `route_backend_chats.py`, `test_image_instruction_rendering_options.py`)
+
+*   **Edits of an Uploaded Image Keep the Original**
+    *   Editing an uploaded image (for example "remove the text") produced a loose re-creation. With one reference image, the request was worded "Use the attached reference image as the visual basis", which asks for a new picture based on it. It is now worded as an edit: change what was asked and keep the composition, framing, subjects, colors, lettering and style. Requests with several reference images keep their numbered wording.
+    *   Ask AI edits of a generated image now send `input_fidelity: high` when the image model supports it, as uploaded-image edits already did.
+    *   GPT image models still regenerate the whole picture, so an edit is close but not pixel-for-pixel. Painting a region in the editor limits a small change, such as removing a caption, to that area.
+    *   (Ref: `functions_image_references.py`, `functions_image_edit.py`, `docs/explanation/fixes/IMAGE_EDIT_TRANSPARENCY_AND_FIDELITY_FIX.md`)
+
+### **(v0.261.531)**
+
+#### Bug Fixes
+
+*   **Test Selection Sees a Changed Decorator**
+    *   `scripts/select_tests.py` compared top-level functions and classes from the `def` or `class` line, so their decorators belonged to no definition. A pull request that removed `@login_required` from one route handler and edited another function in the same module ran the tests of the other function only.
+    *   A definition's source now starts at its first decorator. A changed decorator selects the tests of the function or class it decorates, and a change to a decorator such as `swagger_route` reaches the top-level handlers that carry it.
+    *   A change to a decorator alone selects the tests of the decorated definition, where it used to select every test of the module.
+    *   Selections grow only where a decorator's own code changes: a change to `get_auth_security` or `swagger_route` selects 34 more files (413 to 447 and 419 to 453 of 2,045). A version bump (402) and a change to `login_required` (672) select the same files as before.
+    *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, [Functional Test Selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/FUNCTIONAL_TEST_SELECTION.md), `FUNCTIONAL_TEST_SELECTION_DECORATOR_CHANGES_FIX.md`)
+
 ### **(v0.261.530)**
 
 #### Bug Fixes

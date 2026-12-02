@@ -1,10 +1,11 @@
 # select_tests.py
 """Choose the Python functional test files a change can affect.
 
-Version: 0.261.530
+Version: 0.261.531
 Implemented in: 0.261.496
 Test files that import a changed test file selected in: 0.261.499
 Helper code, module objects and uses inside the changed module followed in: 0.261.530
+Decorators counted as part of a definition in: 0.261.531
 
 Pull requests into Development run only these files; pull requests into Staging
 and main run every file (see docs/contributing/testing.md, "Test plan").
@@ -25,7 +26,8 @@ selected when it:
   module that names one, at any depth;
 - depends on an affected application module. A changed module in
   ``application/single_app/`` is affected. Its affected names are the top-level
-  functions, classes and assignments whose source differs from the base, and
+  functions, classes and assignments whose source differs from the base (the
+  decorators of a function or class are part of its source), and
   the module's own definitions that use them, at any depth: a function that
   builds its prompt from a changed constant is affected with it. Each module
   that imports an affected one (``import x``, ``from x import``,
@@ -240,7 +242,8 @@ def top_level_sources(source):
     """``{name: source of the statements that define it}`` for a module's top level.
 
     Imports and the docstring are skipped. Statements that define no name are
-    collected under ``WHOLE_MODULE``. Returns ``None`` when the source does not parse.
+    collected under ``WHOLE_MODULE``. A decorated function or class starts at its
+    first decorator (``first_line``). Returns ``None`` when the source does not parse.
     """
     try:
         tree = ast.parse(source)
@@ -262,10 +265,20 @@ def top_level_sources(source):
             names = []
         # Slicing the lines once is linear; ast.get_source_segment re-splits the
         # whole file for every statement.
-        segment = "\n".join(lines[node.lineno - 1:node.end_lineno])
+        segment = "\n".join(lines[first_line(node) - 1:node.end_lineno])
         for name in names or [WHOLE_MODULE]:
             sources[name] = sources.get(name, "") + segment + "\n"
     return sources
+
+
+def first_line(node):
+    """The line a statement's source starts on: its first decorator, if it has any.
+
+    ``node.lineno`` of a decorated function or class is the ``def``/``class`` line.
+    The decorators are part of the definition: they run when the module is
+    imported, and what they return is what the name is bound to.
+    """
+    return min([node.lineno] + [decorator.lineno for decorator in getattr(node, "decorator_list", ())])
 
 
 def changed_names(old_source, new_source):
@@ -462,7 +475,8 @@ def helper_code(source):
     parameter name). ``names resolved`` are what Python looks up when the
     definition runs: identifiers, attributes (``module.name``), imported names and
     strings that are exactly a name (``setattr(module, "name", ...)``). A name in a
-    comment, a docstring or a longer string is not one of them.
+    comment, a docstring or a longer string is not one of them. ``text`` starts at
+    the first decorator, like the names, which ``ast.walk`` takes from decorators too.
     """
     tree = parsed(source)
     if tree is None:
@@ -492,7 +506,7 @@ def helper_code(source):
                 elif (isinstance(child, ast.Constant) and isinstance(child.value, str)
                       and DOTTED_NAME.fullmatch(child.value)):
                     resolved.update(child.value.split("."))
-        text = "\n".join(lines[node.lineno - 1:node.end_lineno]) + "\n"
+        text = "\n".join(lines[first_line(node) - 1:node.end_lineno]) + "\n"
         for key in keys:
             entry = code.setdefault(key, ["", set(), set()])
             entry[0] += text
