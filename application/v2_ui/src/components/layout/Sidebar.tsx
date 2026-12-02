@@ -65,6 +65,8 @@ interface NavItem {
     icon: typeof MessagesSquare;
     /** Hover text. Two entries are easily confused without it, so both say what they are. */
     hint?: string;
+    /** The bootstrap `features` flag that must be on for the row to show. */
+    feature?: string;
 }
 
 // Home is deliberately absent. The brand mark above this list is the link to it, which is
@@ -89,7 +91,15 @@ const NAV_ITEMS: NavItem[] = [
     { to: '/groups', label: 'Group Workspaces', icon: Users },
     { to: '/public', label: DEFAULT_PUBLIC_WORKSPACE_LABELS.plural, icon: Globe2 },
     { to: '/approvals', label: 'Approval requests', icon: CheckCircle2, hint: 'Approve or deny requests waiting on you' },
-    { to: '/content-review', label: 'Content review', icon: ShieldCheck, hint: 'Review screened knowledge, including existing holds when new scanning is disabled' },
+    {
+        to: '/content-review',
+        label: 'Content review',
+        icon: ShieldCheck,
+        hint: 'Review screened knowledge',
+        // Hidden while screening is off. Documents still held from before it was turned
+        // off are reached from their document details and approval notices instead.
+        feature: 'enable_content_screening',
+    },
 ];
 
 /**
@@ -396,6 +406,8 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
     const NextColorModeIcon = nextColorMode === 'custom' ? Palette : nextColorMode === 'dark' ? Moon : Sun;
     const startNewConversation = useChatStore((state) => state.startNewConversation);
     const publicLabels = usePublicWorkspaceLabels();
+    const features = useBootstrapStore((state) => state.data?.features);
+    const navItems = NAV_ITEMS.filter((item) => !item.feature || features?.[item.feature] === true);
     const activeConversationId = useChatStore((state) => state.activeConversationId);
     const location = useLocation();
     const expandRef = useRef<HTMLButtonElement>(null);
@@ -591,7 +603,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
                 className={clsx('flex-1', (showConversations || mobile) && 'min-h-0 overflow-y-auto')}
             >
                 <ul className={clsx('space-y-0.5 px-3', onChatPage && 'mt-3')}>
-                    {NAV_ITEMS.map((item) => (
+                    {navItems.map((item) => (
                         <li key={item.to}>
                             {(() => {
                                 const label = item.to === '/public' ? publicLabels.plural : item.label;
