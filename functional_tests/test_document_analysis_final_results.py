@@ -439,7 +439,7 @@ def test_collected_but_unsupported_candidates_are_not_authoritative(uncertainty)
         assert result['analysis_validation']['coverage']['completed_sources'] == 1
         # From 0.261.477 a finding the model itself did not conclude is a stated gap; a finding
         # the validator could not accept still makes the result partial.
-        # 0.261.522: a finding the evidence check left out is adjudicated, not unfinished work.
+        # 0.261.523: a finding the evidence check left out is adjudicated, not unfinished work.
         assert result['analysis_validation']['status'] == 'valid'
         assert result['analysis_validation']['unresolved_candidate_count'] == 1
         assert result['analysis_diagnostics']['candidates'][0]['resolution'] == 'unresolved'

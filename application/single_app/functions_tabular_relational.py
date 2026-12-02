@@ -1256,7 +1256,7 @@ def _stops_the_pass(error):
 
 
 def _count_refused_rows(error, spec, rows, position, budget):
-    """Say how many rows the spec refuses, not only that one did (from 0.261.522).
+    """Say how many rows the spec refuses, not only that one did (from 0.261.523).
 
     One refused row in a thousand and every row refused call for different corrections,
     and the author was told neither. The rows after the first refused one are evaluated

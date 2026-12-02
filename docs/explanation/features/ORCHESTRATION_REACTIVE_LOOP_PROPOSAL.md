@@ -244,15 +244,26 @@ other work before it merged, so it was renumbered.
 | 61 | A request is planned and run beside an attempt of the turn before it. | 0.261.510 run (1 turn lost, 1 run left `approved`) | Changed in 0.261.514: the page waits while the server says the turn goes on; the server refuses the request (`turn_in_progress`). A queue is not built. |
 | 62 | A reader of run history fails on a checkpoint a retry inherited. | 0.261.510 run (1 conversation, run list 500) | Fixed in 0.261.514. |
 | 63 | The request resolver asks the person which source to use when an action could answer. | 0.261.510 run (1 case, in 4 seconds) | Changed in 0.261.514: the resolver's question goes to the planner as an open question, and the planner asks it or plans the work. Open until a rerun. |
-| 64 | A document analysis that is partial has no `records` output, and a plan that declared one fails the step. | 0.261.510 run (1 turn, both attempts) | Not changed, except that the server no longer starts the same attempt again. It needs the planner to revise the plan after a failed step (5.1.1, item 3). |
+| 64 | A document analysis that is partial has no `records` output, and a plan that declared one fails the step. | 0.261.510 run (1 turn, both attempts) | Changed in 0.261.523: an analysis is not partial for findings the evidence check left out, and one with no projection gives its findings as `records` where the plan declared them. Open until a rerun. |
 | 65 | The calculation author's reply is not constrained to the program schema. | 0.261.510 run (23 schema findings) | Not changed. The schema as written is not accepted by strict structured output; to be tried in a run. |
+| 66 | A calculation's author is told a number could not be read, and not which field, which column or how many rows. Every failed authoring step ends on a finding already given. | 0.261.514 run (88 steps, 59 accepted; 29 ended `repeated`; this finding 83 of 345) | Changed in 0.261.523: the field, its type, its columns, the operand and the row counts are returned; an empty cell in a field that may be empty is no value. Open until a rerun. |
+| 67 | Two turns of one conversation give two figures for the same thing. Each calculation is authored from nothing. | 0.261.514 run, reported by the test session | Changed in 0.261.523: the author is given up to three programs accepted earlier in the conversation over the same sources. Two conversations asked the same question are not covered. Open until a rerun. |
+| 68 | An analysis that read every source is partial because the evidence check left findings out. | 0.261.514 run (117 proposed, 99 kept, in one analysis) | Changed in 0.261.523: left-out findings are adjudication; the analysis is valid and they are not listed. |
+| 69 | A step that reads only a composed result is required to declare the tables behind it, and its composer then fails on them. | 0.261.514 run (1 turn, both attempts, `result_tabular_sources_incomplete`) | Changed in 0.261.523: the rule stops at a compose step; the requirement is removed; the failure is not started again. |
+| 70 | A file commit loses its lease, is refused as a conflict with the file written, and the run waits to its deadline. | 0.261.514 run (1 turn: 95 s commit, 49 minutes waiting) | Changed in 0.261.523: the commit renews its lease first. A bound on the wait itself is not built, and the log does not say what a waiting run waits on. |
+| 71 | The derived tabular requirement (0.261.514) does not apply. | 0.261.514 run (13 planner corrections for `tabular_requirement_sources_invalid`) | Cause not established. One case fixed in 0.261.523 (item 69); the refusal now logs the counts that tell the cases apart. |
+| 72 | The approval card shows its controls in the middle of a turn the server is running. | 0.261.514 run (2 reported) | Changed in 0.261.523: hidden while the saved question says planning or running. |
+| 73 | New log fields reach the log as a length only. | 0.261.514 run (`refusal_kind`, `review_outcome` and four more) | Fixed in 0.261.523. |
 
 ### 5.1.1 After the next run
 
 Decided 30 November 2026: 0.261.509 and 0.261.510 are measured by one run of the same 40
 cases before anything below is built. That run was made on 1 December 2026 (77 of 100 turns
 completed; 72 of 101 before). Its findings are items 58 to 65, built in 0.261.514, which is
-measured by the next run. Still to build, in order:
+measured by the next run. That run was made the same day on 0.261.514 (104 of 121 turns
+completed; 59 of 88 authoring steps accepted; 58 of 65 result reviews accepted as they were,
+7 revised; 7 of 21 second attempts completed their turn). Its findings are items 66 to 73,
+built in 0.261.523. Still to build, in order:
 
 1. **A refused file goes back to the author of its content** (item 53). A slide deck is checked
    when it is prepared and the composer is told. A PDF or Word file is checked only when it is
@@ -271,6 +282,11 @@ measured by the next run. Still to build, in order:
 7. A request sent while a turn is being worked on waits its turn instead of being refused
    (item 61).
 8. The page's sign-in screen stays after one refused request although the next ones succeed.
+9. **A run that cannot get an output stops waiting for it** (item 70), and the log says what
+   a waiting run waits on.
+10. **Column types and an empty-value rule declared once for a table** (item 66), so each
+    program does not state them again, and **a later turn reads an accepted result** instead
+    of calculating it again (item 67). Neither is designed.
 
 Not in the harness: the web search model's quota, file render time under load (item 54), the
 sign-in session that expires without a message, and the agent cases.

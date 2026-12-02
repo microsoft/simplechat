@@ -270,7 +270,7 @@ def _attach_evaluation_detail(error, **detail):
 
 
 def _attach_evaluation_feedback(error, **feedback):
-    """What the author of the spec is told about a row it could not evaluate (from 0.261.522).
+    """What the author of the spec is told about a row it could not evaluate (from 0.261.523).
 
     ``detail`` holds closed tokens and counts for the log. ``feedback`` holds the author's
     own names: the field it declared and the columns that field reads. It goes back to
@@ -1248,7 +1248,7 @@ def _validate_evaluated_field_value(field_descriptor, field_value, precise=False
     if field_value == "" and str(field_descriptor.get("type") or "").strip().lower() in (
         "integer", "number", "date",
     ):
-        # An empty cell is no value (from 0.261.522). In a number or date field it is null,
+        # An empty cell is no value (from 0.261.523). In a number or date field it is null,
         # which a field that may be empty holds and one declared non-nullable refuses below.
         # It was refused as "a number is empty" whether or not the field could be empty,
         # the most frequent finding of a calculation's author in every test run.

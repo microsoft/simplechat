@@ -279,7 +279,7 @@ def persist_saved_analysis_result(
     elif "records" in (declared_outputs or ()):
         # The plan declared records and this analysis has no public-values projection: it is
         # partial, or it holds source observations. Its findings are its records (from
-        # 0.261.522), with the completeness they really have, so a step that reads them
+        # 0.261.523), with the completeness they really have, so a step that reads them
         # decides with that in hand. Before, the step failed for not producing an output
         # its plan named, and everything after it was skipped.
         outputs.append(NamedOutput(

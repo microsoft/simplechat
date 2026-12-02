@@ -2,8 +2,8 @@
 # test_orchestration_run9_findings.py
 """
 Functional test for the findings of the fifth test run (build 0.261.514).
-Version: 0.261.522
-Implemented in: 0.261.522
+Version: 0.261.523
+Implemented in: 0.261.523
 
 This test ensures that an evaluation finding names the field, the columns it reads and the rows
 it refused; that an empty cell in a number field that may be empty is no value, not an error;

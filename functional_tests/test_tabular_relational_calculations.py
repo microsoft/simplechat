@@ -1252,7 +1252,7 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
         "category": "numeric_operand", "role": "arithmetic_operand",
         "expected_type": "number", "field_index": 0, "expression_index": 2,
         "value_index": 0, "left_category": "empty_text", "value_kind": "blank",
-        # 0.261.522: how many rows the step refused, of how many.
+        # 0.261.523: how many rows the step refused, of how many.
         "unreadable_value_count": 1, "value_count": 1,
     }
     # And, for the author only, which field and which column.
@@ -1276,7 +1276,7 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
     with pytest.raises(TabularTransformationEvaluationError) as error:
         run(spec, {"sales": b"code,quantity\n007,0\n", "catalog": b"sku,price\n007,0.10\n"})
     assert error.value.code == "division_by_zero_is_not_allowed"
-    # 0.261.522: an output field that cannot be evaluated is named, with the rows it refused.
+    # 0.261.523: an output field that cannot be evaluated is named, with the rows it refused.
     assert error.value.detail == {
         "check": "output_evaluation", "step_op": "output", "field_index": 0,
         "unreadable_value_count": 1, "value_count": 1,

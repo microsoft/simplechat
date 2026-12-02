@@ -1037,7 +1037,7 @@ def _established_programs(context, store, step, arguments, user_id):
 
     Every calculation was authored from nothing, so two turns of one conversation could
     count the same population differently and give two figures for one thing (from
-    0.261.522 the author is given what was accepted before it). Read only: the earlier
+    0.261.523 the author is given what was accepted before it). Read only: the earlier
     runs are this person's, in this conversation, and each program is read from the record
     its own step saved. The newest ``ESTABLISHED_PROGRAMS_MAX`` are returned, newest first.
     Anything that cannot be read is left out; a calculation never fails for it.

@@ -2,6 +2,21 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.523)**
+
+#### Bug Fixes
+
+*   **Findings of the Fifth Orchestration Test Run**
+    *   The fifth run of the 40 test cases (build 0.261.514) completed 104 of 121 orchestration turns. All 29 calculation steps that failed ended on a finding their author had already been given, and the most frequent finding did not say which field, which column or how many rows.
+    *   A calculation's author is now told the field a value could not be read for, its type, the columns it reads and how many rows the step refused. An empty cell in a number or date field that may be empty is no value instead of an error.
+    *   A calculation's author is given up to three programs accepted earlier in the conversation over the same sources, so a figure two turns share is counted the same way.
+    *   A document analysis is no longer partial because the evidence check left some proposed findings out, and those findings are not listed in its report. An analysis whose plan declared `records` gives its findings as records instead of failing the step.
+    *   A step that reads only a composed result (a deck written from a finished report) declares no tabular requirement, and a composer contract failure that the same inputs cannot meet is not started again by the server.
+    *   A file commit renews its lease before it starts. A 95-second commit on a half-used lease was refused as a conflict and left its run waiting 49 minutes.
+    *   The plan card hides its approval controls once the server has marked the run running, not only while it is planning.
+    *   The log keeps the values of `refusal_kind`, `filtered_categories`, `review_outcome`, `release_outcome`, `checkpoint_stage` and `message_role`, and a refused tabular requirement logs the counts that say which case it was.
+    *   (Ref: `functions_tabular_transformations.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_document_analysis_results.py`, `functions_orchestration_analysis_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_composition.py`, `functions_orchestration_rendering.py`, `functions_appinsights.py`, `OrchestrationPlanCard.tsx`, `test_orchestration_run9_findings.py`, [Findings of the Fifth Test Run](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/fixes/ORCHESTRATION_FIFTH_RUN_FINDINGS_FIX.md))
+
 ### **(v0.261.522)**
 
 #### New Features

@@ -472,7 +472,7 @@ def _issue(code, message, **context):
 # gap, in the model's words, and does not make the analysis partial. A finding the validator
 # could not accept (evidence, identity, structure, conflicting values) is never one of these.
 STATED_GAP_CODES = frozenset({'unresolved_finding', 'window_requirement_unresolved'})
-# What the evidence check found about one proposed finding (from 0.261.522): its quoted passage
+# What the evidence check found about one proposed finding (from 0.261.523): its quoted passage
 # could not be located where it was cited, or the finding was not well formed. Such a finding
 # is left out. That is adjudication of what the model proposed, not unfinished work: every
 # source was read, and what remains is what the check could stand behind. It was counted as
@@ -1361,6 +1361,10 @@ def build_document_analysis_report(result):
     other_issues = [
         issue for issue in validation.get('issues') or []
         if not (stated_gaps and issue.get('code') in STATED_GAP_CODES)
+        # A finding the evidence check left out is not reported (from 0.261.523): listing it
+        # tells the reader about something the analysis does not stand behind. The count stays
+        # in the validation record and the log.
+        and issue.get('code') not in ADJUDICATED_ISSUE_CODES
     ]
     if other_issues:
         lines.extend(['', '## Validation notes' if validation.get('status') == 'valid' else '## Unresolved work', ''])
