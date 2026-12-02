@@ -13,7 +13,6 @@ works only for its creator, and revokes after confirmation.
 Missing browser/toolchain dependencies fail rather than silently skip these checks.
 """
 
-import json
 import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
