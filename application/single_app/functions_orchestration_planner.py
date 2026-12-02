@@ -590,7 +590,11 @@ Each step's arguments must match its capability input schema. Use unique stable 
 Named inputs have the shape {"findings":{"binding":{"version":"orchestration-input-binding-v1",
 "step_id":"producer","output_name":"findings","existing_result":null},"allow_partial":false}}.
 An existing-result binding uses step_id:null, output_name:null, and an exact server-provided
-existing_result alias. The server infers dependencies from bindings. Additional depends_on
+existing_result alias. retained_results lists those aliases: each is a result an earlier
+turn of this conversation produced and the server kept, with the capability that produced
+it, the question its step answered, the document_ids it was made from, its columns and its
+item_count. A step that reads one reads exactly the data the earlier answer was written
+from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
 edges express ordering, not permission to consume undeclared sibling data. Missing producers,
 disabled producers, unsupported kinds, unknown output names, and cycles are errors.
 Do not put raw result references, producer identity, storage handles, callbacks, or file
@@ -2002,12 +2006,22 @@ def plan_request(
         model_candidates = authorized_routing_candidates(settings, user_id)
         context.update(model_routing='auto', model_tasks=TASKS, model_candidates=model_candidates)
     context['capabilities'] = build_planner_capability_projection(capabilities)
+    result_details = context.pop('retained_result_details', None)
+    result_details = result_details if isinstance(result_details, dict) else {}
     context['retained_results'] = [
         {
             'alias': alias, 'kind': reference.kind,
             'completeness': reference.completeness.to_dict(),
+            **(result_details.get(alias) if isinstance(result_details.get(alias), dict) else {}),
         } for alias, reference in (existing_results or {}).items()
     ]
+    # The documents behind each offered result: a plan that reads the result reads them.
+    # Server-side only, and whole; what the planner is shown above is bounded.
+    result_documents = context.pop('retained_result_documents', None)
+    result_documents = {
+        alias: [item for item in value if isinstance(item, str)]
+        for alias, value in result_documents.items() if isinstance(value, list)
+    } if isinstance(result_documents, dict) else {}
     context['composition_profiles'] = composition_profiles or {}
     # What this caller's plan can deliver, from the same resolution the planner is shown.
     deliverable_truth = build_deliverable_availability(
@@ -2194,11 +2208,12 @@ def plan_request(
                 'capability_id': step.get('capability_id'),
                 'enabled': step.get('enabled', True),
                 'arguments': step.get('arguments') if isinstance(step.get('arguments'), dict) else {},
+                'inputs': step.get('inputs') if isinstance(step.get('inputs'), dict) else {},
             } for step in steps
         ]}
         selected = {value for value in (seeds or {}).get('document_ids') or [] if isinstance(value, str)}
         authorized = {value for value in authorized_document_ids or [] if isinstance(value, str)}
-        used = set(effective_plan_document_ids(readable, seeds))
+        used = set(effective_plan_document_ids(readable, seeds, result_documents))
         missing = selected - used
         if stage == 'plan_proposal':
             proposal_documents[attempt] = used
@@ -2921,6 +2936,7 @@ def plan_request(
                     plan, seeds, allow_changes=edit_context is not None,
                     unused_sources_stand=coverage_told,
                     coverage_names=source_file_names if by_name else None,
+                    result_documents=result_documents,
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:

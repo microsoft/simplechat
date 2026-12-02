@@ -28,6 +28,10 @@ from functions_tabular_transformations import (
     get_tabular_transformation_source_references,
     normalize_tabular_transformation_spec,
     TABULAR_AGGREGATE_VALUE_TYPES,
+    TABULAR_VALUE_KINDS,
+    tabular_column_reading,
+    tabular_text_reads_only_with_a_point,
+    tabular_value_kind,
     read_formatted_number,
     tabular_number_readings,
 )
@@ -64,11 +68,18 @@ RELATIONAL_EXPRESSION_GRAMMAR = (
     "add|subtract|multiply|divide{op,values} or {op,left,right}; "
     "date_diff{op,start,end,unit days|seconds}; date_add{op,value,amount,unit days|seconds}. "
     "Operands nest with the same grammar. "
-    "Arithmetic on an empty or boolean operand fails, so guard it with coalesce or case with is_null. "
+    "An empty cell is no value, in every program alike. Arithmetic, round, date_diff and date_add on "
+    "no value give no value; a comparison with value_type number, integer, date or datetime against "
+    "no value is false; sum, min and max leave it out, and over cells that are all empty give no "
+    "value. coalesce supplies a value where the question wants one. The coverage counts, for each "
+    "field and measure, the rows where this happened (empty_values). Arithmetic on a boolean fails. "
     "A numeric operand is a number or text that writes one: a currency symbol, commas between groups "
     "of three digits, a minus sign or parentheses for a negative, and a trailing percent sign (divided "
     "by 100) are read. Comparing text that writes a number with a number needs value_type number. "
-    "The decimal mark is a point unless the dataset declares the column in comma_decimal_columns. "
+    "The decimal mark of a column is read from the whole column: a column in which some cell can "
+    "only be read with a decimal comma and none only with a point is read with a comma, without "
+    "being declared (column_values[].decimal_mark in the preparation says so). Any other column is "
+    "read with a point unless the dataset declares it in comma_decimal_columns. "
     "A division whose exact quotient does not terminate must be the direct value of a round expression. "
     "A numeric output must be exactly representable as a JSON number; otherwise round it or declare "
     "type string. "
@@ -550,6 +561,8 @@ class _Budget:
         # Aliases and step ids, and the running step's position, only to describe a missing column.
         self.prefixes = frozenset()
         self.position = None
+        # For the running step: fields and measures that met an empty cell, and in how many rows.
+        self.empty_values = []
 
     def check(self, amount=1):
         self.work += amount
@@ -834,6 +847,7 @@ def _aggregate(step, table, budget):
         groups[()] = []
     columns = tuple(f'{step["id"]}.{item["name"]}' for item in step["by"] + step["measures"])
     result = []
+    left_out = {}
 
     def measure_values(group, column):
         for row in group:
@@ -844,6 +858,7 @@ def _aggregate(step, table, budget):
         values = {f'{step["id"]}.{item["name"]}': value for item, value in zip(step["by"], key)}
         for measure_index, measure in enumerate(step["measures"]):
             operation = measure["operation"]
+            notes = {}
             if operation == "count":
                 value = len(group)
             elif operation == "distinct_count":
@@ -852,11 +867,16 @@ def _aggregate(step, table, budget):
                 value = aggregate_precise_tabular_values(
                     measure_values(group, measure["column"]), operation,
                     value_type=measure.get("value_type", "number"),
-                    diagnostic_detail={"measure_index": measure_index},
+                    diagnostic_detail={"measure_index": measure_index}, notes=notes,
                 )
+                if notes.get("empty"):
+                    left_out[measure["name"]] = left_out.get(measure["name"], 0) + notes["empty"]
             values[f'{step["id"]}.{measure["name"]}'] = value
         lineage = tuple(sorted({source for row in group for source in row.lineage}))
         budget.append(result, RelationalRow(values, lineage))
+    budget.empty_values = [
+        {"measure": name, "rows": rows, "of": len(table.rows)} for name, rows in left_out.items()
+    ]
     return budget.table(columns, result)
 
 
@@ -1255,8 +1275,38 @@ def _stops_the_pass(error):
     return code in _PASS_STOPPING_CODES or (isinstance(code, str) and code.endswith("_limit"))
 
 
+def _count_refused_rows(error, spec, rows, position, budget):
+    """Say how many rows the spec refuses, not only that one did (from 0.261.524).
+
+    One refused row in a thousand and every row refused call for different corrections,
+    and the author was told neither. The rows after the first refused one are evaluated
+    only to be counted; the first error is the one raised.
+    """
+    refused = 1
+    for row in rows[position + 1:]:
+        budget.check()
+        try:
+            evaluate_tabular_transformation_row(spec, row.values, empty_is_no_value=True)
+        except TabularTransformationEvaluationError:
+            refused += 1
+    detail = dict(error.detail) if isinstance(getattr(error, "detail", None), dict) else {}
+    detail.setdefault("unreadable_value_count", refused)
+    detail.setdefault("value_count", len(rows))
+    error.detail = detail
+    return error
+
+
 def _evaluate_step(step, tables, budget, limits):
     """One step's table and its coverage details, from the tables before it."""
+    budget.empty_values = []
+    result, details = _evaluate_step_table(step, tables, budget, limits)
+    if budget.empty_values:
+        # Where an empty cell stood in for a value, stated with the step (from 0.261.524).
+        details = {**details, "empty_values": budget.empty_values}
+    return result, details
+
+
+def _evaluate_step_table(step, tables, budget, limits):
     if step["op"] == "join":
         result, details = _join(step, tables[step["left"]], tables[step["right"]], budget)
     elif step["op"] == "allocate":
@@ -1281,9 +1331,15 @@ def _evaluate_step(step, tables, budget, limits):
                 columns.extend(f'{step["id"]}.{field["name"]}' for field in normalized["fields"])
             _require(len(columns) <= limits.max_columns, "relational_column_limit")
             rows = []
-            for row in table.rows:
+            notes = {}
+            for position, row in enumerate(table.rows):
                 budget.check()
-                calculated = evaluate_tabular_transformation_row(normalized, row.values)
+                try:
+                    calculated = evaluate_tabular_transformation_row(
+                        normalized, row.values, notes, empty_is_no_value=True,
+                    )
+                except TabularTransformationEvaluationError as error:
+                    raise _count_refused_rows(error, normalized, table.rows, position, budget)
                 if step["op"] in ("derive", "project"):
                     budget.append(rows, RelationalRow({
                         **({} if step["op"] == "project" else row.values),
@@ -1291,6 +1347,9 @@ def _evaluate_step(step, tables, budget, limits):
                     }, row.lineage))
                 elif calculated["keep"]:
                     budget.append(rows, row)
+            budget.empty_values = [
+                {"field": name, "rows": count, "of": len(table.rows)} for name, count in notes.items()
+            ]
             result = budget.table(columns, rows)
     return result, details
 
@@ -1352,6 +1411,23 @@ def calculate_relational_sources(
             if undeclared is not None:
                 raise undeclared
             rows = []
+            raw_rows = list(raw_rows)
+            # The decimal mark the whole column determines (from 0.261.524), the same for
+            # every program over this table. Only text cells can decide it.
+            kinds = {name: dict.fromkeys(TABULAR_VALUE_KINDS, 0) for name in columns}
+            point_only = dict.fromkeys(columns, 0)
+            for number, values in raw_rows:
+                budget.check()
+                _require(isinstance(values, dict) and set(values) == set(columns), "relational_schema_changed")
+                for name in columns:
+                    cell = values[name]
+                    kinds[name][tabular_value_kind(cell)] += 1
+                    point_only[name] += int(isinstance(cell, str) and tabular_text_reads_only_with_a_point(cell))
+            from_table = frozenset(
+                name for name in columns
+                if tabular_column_reading(kinds[name], point_only[name]).get("decimal_mark") == ","
+            ) - comma_decimal
+            comma_decimal = comma_decimal | from_table
             for number, values in raw_rows:
                 budget.check()
                 _require(isinstance(number, int) and not isinstance(number, bool) and number >= 1)
@@ -1387,6 +1463,7 @@ def calculate_relational_sources(
             "row_count": len(rows), "columns": list(columns),
             "selection": {name: selected[name] for name in ("header_row", "cell_range", "table_id") if name in selected},
             **({"comma_decimal_columns": sorted(comma_decimal)} if comma_decimal else {}),
+            **({"comma_decimal_columns_read_from_the_table": sorted(from_table)} if from_table else {}),
             "schema_sha256": hashlib.sha256(json.dumps(list(columns)).encode()).hexdigest(),
         })
     diagnostics = []
@@ -1419,11 +1496,17 @@ def calculate_relational_sources(
         raise findings[0]
     final = tables[spec["result"]]
     records, lineage = [], []
+    output_notes = {}
     with _locating("output_evaluation", "output"):
         projection = _precise_spec(spec["output"], final.columns)
         for index, row in enumerate(final.rows, 1):
             budget.check()
-            record = evaluate_tabular_transformation_row(projection, row.values)
+            try:
+                record = evaluate_tabular_transformation_row(
+                    projection, row.values, output_notes, empty_is_no_value=True,
+                )
+            except TabularTransformationEvaluationError as error:
+                raise _count_refused_rows(error, projection, final.rows, index - 1, budget)
             source_rows = {"result_row": index, "sources": _lineage(row.lineage)}
             budget.account(record)
             budget.account(source_rows)
@@ -1449,5 +1532,9 @@ def calculate_relational_sources(
                          {"dataset": item["dataset"], "document_id": item["document_id"]}
                          for item in sources if not item["read_by_result"]
                      ],
+                     **({"output_empty_values": [
+                         {"field": name, "rows": count, "of": len(final.rows)}
+                         for name, count in output_notes.items()
+                     ]} if output_notes else {}),
                      "input_rows": total_rows, "output_rows": len(records), "complete": True},
     }

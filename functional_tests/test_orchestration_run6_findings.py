@@ -76,7 +76,8 @@ def test_the_plan_card_asks_for_no_approval_while_the_server_starts_the_run():
     # server manages: `planning` for an automatically approved plan, `awaiting_review` otherwise.
     controller = _read(UI_ROOT, "lib", "orchestrationController.ts")
     assert "status: normalized.approval.mode === 'auto' ? 'planning' : 'awaiting_review'," in controller
-    assert "planning_status === 'planning'" in card
+    # 0.261.524: the card also stays hidden once the server has marked the run running.
+    assert "status === 'planning' || status === 'running'" in card
     guard = card.index("if (serverIsStartingRun && !awaitingApproval && !held && !plan.requires_fresh_review")
     buttons = card.index("aria-label={held ? 'Run the saved plan' : 'Approve and run the plan'}")
     running = card.index("if (runInFlight || waiting) {")

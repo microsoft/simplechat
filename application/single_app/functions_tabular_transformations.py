@@ -229,6 +229,61 @@ def tabular_value_kind(value):
     return "date_text" if isinstance(value, (date, datetime)) else "other"
 
 
+def tabular_text_reads_only_with_a_point(value):
+    """Whether a text cell writes a number that a decimal comma cannot read (1.5)."""
+    point, comma = tabular_number_readings(value)
+    return point is not None and comma is None
+
+
+def tabular_column_reading(kinds, point_only=0):
+    """How one column is read, decided once from every cell it holds (from 0.261.524).
+
+    ``kinds`` counts the column's cells by ``TABULAR_VALUE_KINDS``; ``point_only`` counts the
+    text cells only a decimal point can read. The reading is a function of the table
+    alone, so every program over the table gets the same one. Before, each program
+    declared its own decimal mark for each column, and two programs over one table could
+    read one cell as two numbers.
+
+    ``reads_as`` is ``number``, ``date``, ``boolean`` or ``text`` when every filled cell is
+    that, ``empty`` when none is filled, and ``mixed`` otherwise. ``decimal_mark`` is ","
+    when some cell can only be read with a decimal comma and none only with a point. A
+    column that holds both is ``mixed``: no one convention reads it.
+    """
+    count = {kind: int(kinds.get(kind) or 0) for kind in TABULAR_VALUE_KINDS}
+    filled = sum(count.values()) - count["blank"]
+    numeric = count["number"] + count["numeric_text"] + count["comma_decimal_text"]
+    reading = {}
+    if not filled:
+        reading["reads_as"] = "empty"
+    elif numeric == filled:
+        if count["comma_decimal_text"] and point_only:
+            reading["reads_as"] = "mixed"
+        else:
+            reading["reads_as"] = "number"
+            if count["comma_decimal_text"]:
+                reading["decimal_mark"] = ","
+    elif count["date_text"] == filled:
+        reading["reads_as"] = "date"
+    elif count["boolean"] == filled:
+        reading["reads_as"] = "boolean"
+    elif not numeric and count["text"]:
+        reading["reads_as"] = "text"
+    else:
+        reading["reads_as"] = "mixed"
+    if count["blank"]:
+        reading["empty_cells"] = count["blank"]
+    return reading
+
+
+def is_no_value(value):
+    """An empty cell: nothing, or text that is only spaces."""
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+class _NoValue(Exception):
+    """An operand of a date operation is an empty cell."""
+
+
 class TabularTransformationSpecError(ValueError):
     """Raised when a tabular transformation spec is unsupported or unsafe."""
 
@@ -267,6 +322,32 @@ def _attach_evaluation_detail(error, **detail):
     existing = getattr(error, "detail", {}) if isinstance(getattr(error, "detail", None), dict) else {}
     error.detail = {**detail, **existing}
     return error
+
+
+def _attach_evaluation_feedback(error, **feedback):
+    """What the author of the spec is told about a row it could not evaluate (from 0.261.524).
+
+    ``detail`` holds closed tokens and counts for the log. ``feedback`` holds the author's
+    own names: the field it declared and the columns that field reads. It goes back to
+    that author only and is never logged. Before this an evaluation finding said only
+    which step, so its author could not tell which field to change; the same finding
+    came back and the calculation ended there.
+    """
+    existing = getattr(error, "feedback", None)
+    error.feedback = {
+        **{name: value for name, value in feedback.items() if value not in (None, [], "")},
+        **(existing if isinstance(existing, dict) else {}),
+    }
+    return error
+
+
+def _operand_reference(expression):
+    """The column or field an operand names directly, or None when it is a nested expression."""
+    if isinstance(expression, dict) and len(expression) == 1:
+        for kind in ("source", "field"):
+            if isinstance(expression.get(kind), str):
+                return {"column" if kind == "source" else "field": expression[kind]}
+    return None
 
 
 def tabular_transformation_error_code(error):
@@ -836,6 +917,8 @@ def _moment_text(value):
 
 def _date_operand(expression, name, context, reader, value_index):
     value = _evaluate_expression(expression.get(name), context)
+    if context.empty_is_no_value and is_no_value(value):
+        raise _NoValue()
     try:
         return reader(value)
     except TabularTransformationEvaluationError as exc:
@@ -870,6 +953,8 @@ def _evaluate_date_expression(expression, context):
             return whole if not elapsed.microseconds else whole + Decimal(elapsed.microseconds).scaleb(-6)
         moment = _date_operand(expression, "value", context, _parse_moment_value, 0)
         amount_value = _evaluate_expression(expression.get("amount"), context)
+        if context.empty_is_no_value and is_no_value(amount_value):
+            raise _NoValue()
         try:
             amount = _parse_decimal_value(amount_value, precise=True)
         except TabularTransformationEvaluationError as exc:
@@ -888,6 +973,10 @@ def _evaluate_date_expression(expression, context):
             raise TabularTransformationEvaluationError("Date amount is not a whole number")
         shift = timedelta(days=int(amount)) if unit == "days" else timedelta(seconds=int(amount))
         return _moment_text(moment + shift)
+    except _NoValue:
+        # A date operation on an empty cell gives no value, as arithmetic does.
+        context.no_value = True
+        return None
     except TypeError as exc:
         raise TabularTransformationEvaluationError("Date values mix a time zone offset with none") from exc
     except OverflowError as exc:
@@ -1032,6 +1121,11 @@ class _EvaluationContext:
         self.precise = version == TABULAR_TRANSFORMATION_PRECISE_SPEC_VERSION
         self.step_count = 0
         self.field_index = None
+        # Whether an empty cell is no value (the calculation engine's rule) or an error
+        # (a saved transformation, which has no coverage to report it in).
+        self.empty_is_no_value = False
+        # Whether the field being evaluated met an empty cell where it needed a value.
+        self.no_value = False
 
     def prepare_value(self, value):
         if self.precise and isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
@@ -1053,6 +1147,13 @@ def _evaluate_numeric_operands(expression, context):
     result = []
     for value_index, value_expression in enumerate(operands):
         value = _evaluate_expression(value_expression, context)
+        if context.empty_is_no_value and is_no_value(value):
+            # An empty cell is no value, and arithmetic on no value gives no value (from
+            # 0.261.524), in every program alike. It was an error each program had to
+            # guard against in its own way: 83 of the 345 findings of one test run, and
+            # a reason two programs over one table gave two figures.
+            context.no_value = True
+            return None
         try:
             result.append(_parse_decimal_value(value, precise=context.precise))
         except TabularTransformationEvaluationError as exc:
@@ -1066,7 +1167,9 @@ def _evaluate_numeric_operands(expression, context):
                 value_index=value_index,
                 left_category=_native_value_category(value),
                 value_kind=tabular_value_kind(value),
-            ) from exc
+            ) from _attach_evaluation_feedback(
+                exc, operand_position=value_index, operand=_operand_reference(value_expression),
+            )
     return result
 
 
@@ -1091,6 +1194,8 @@ def _evaluate_rounded_division(expression, context, scale, rounding_mode):
     """Round a direct quotient exactly, including non-terminating divisions."""
     context.consume_step()
     numeric_values = _evaluate_numeric_operands(expression, context)
+    if numeric_values is None:
+        return None
     quotient = Fraction(numeric_values[0])
     negative = numeric_values[0].is_signed()
     for value in numeric_values[1:]:
@@ -1119,7 +1224,11 @@ def _evaluate_round_expression(expression, context):
     rounding_mode = expression["mode"]
     if isinstance(value_expression, dict) and value_expression.get("op") == "divide":
         return _evaluate_rounded_division(value_expression, context, scale, rounding_mode)
-    value = _parse_decimal_value(_evaluate_expression(value_expression, context), precise=True)
+    raw_value = _evaluate_expression(value_expression, context)
+    if context.empty_is_no_value and is_no_value(raw_value):
+        context.no_value = True
+        return None
+    value = _parse_decimal_value(raw_value, precise=True)
     with localcontext(_PRECISE_DECIMAL_CONTEXT) as rounding_context:
         rounding_context.traps[Inexact] = False
         result = value.quantize(Decimal((0, (1,), -scale)), rounding=TABULAR_TRANSFORMATION_ROUNDING_MODES[rounding_mode])
@@ -1178,6 +1287,12 @@ def _evaluate_expression(expression, context):
     if op_name in TABULAR_TRANSFORMATION_COMPARISON_OPS:
         left = _evaluate_expression(expression.get("left"), context)
         right = _evaluate_expression(expression.get("right"), context)
+        if context.empty_is_no_value and expression.get("value_type") in (
+            "number", "integer", "date", "datetime",
+        ) and (is_no_value(left) or is_no_value(right)):
+            # No value is not less than, more than or equal to a number or a date.
+            context.no_value = True
+            return False
         return _compare_values(
             left,
             right,
@@ -1192,6 +1307,8 @@ def _evaluate_expression(expression, context):
         )
     if op_name in TABULAR_TRANSFORMATION_ARITHMETIC_OPS:
         numeric_values = _evaluate_numeric_operands(expression, context)
+        if numeric_values is None:
+            return None
         if context.precise:
             return _evaluate_precise_arithmetic(op_name, numeric_values)
         if op_name == "add":
@@ -1217,6 +1334,14 @@ def _evaluate_expression(expression, context):
 
 
 def _validate_evaluated_field_value(field_descriptor, field_value, precise=False):
+    if field_value == "" and str(field_descriptor.get("type") or "").strip().lower() in (
+        "integer", "number", "date",
+    ):
+        # An empty cell is no value (from 0.261.524). In a number or date field it is null,
+        # which a field that may be empty holds and one declared non-nullable refuses below.
+        # It was refused as "a number is empty" whether or not the field could be empty,
+        # the most frequent finding of a calculation's author in every test run.
+        field_value = None
     if field_value is None:
         if field_descriptor.get("nullable") is False:
             raise TabularTransformationEvaluationError("Non-nullable deterministic field evaluated to null")
@@ -1287,7 +1412,9 @@ def _project_precise_public_value(value, context, depth=0):
     raise TabularTransformationEvaluationError("Public transformation value is not JSON compatible")
 
 
-def evaluate_tabular_transformation_row(transformation_spec, source_row):
+def evaluate_tabular_transformation_row(
+    transformation_spec, source_row, notes=None, *, empty_is_no_value=False,
+):
     """Evaluate deterministic fields, projecting v2 decimals only after dependencies.
 
     V2 arithmetic must be exact within 64 coefficient digits and an exponent
@@ -1298,6 +1425,11 @@ def evaluate_tabular_transformation_row(transformation_spec, source_row):
     field preserves decimal text when numeric projection is not representable.
     Supply decimal strings when input precision matters: existing floats are
     interpreted through their decimal text, not recovered to their original value.
+
+    With ``empty_is_no_value`` an empty cell is no value: arithmetic, round and date
+    operations on it give no value and a typed comparison with it is false. ``notes`` (a
+    dict) then counts, by field name, the rows in which that happened, so what was left
+    out is reported and not silent. Without it an empty operand is an error, as before.
     """
     normalized_spec = normalize_tabular_transformation_spec(transformation_spec)
     if not normalized_spec:
@@ -1306,16 +1438,31 @@ def evaluate_tabular_transformation_row(transformation_spec, source_row):
     fields_by_name = {field["name"]: field for field in normalized_fields}
     derived_values = {}
     context = _EvaluationContext(source_row, derived_values, version=normalized_spec["version"])
+    context.empty_is_no_value = bool(empty_is_no_value) and context.precise
     try:
         with localcontext(_PRECISE_DECIMAL_CONTEXT) if context.precise else nullcontext():
             for field_name in normalized_spec.get("deterministic_field_order") or []:
                 field_descriptor = fields_by_name[field_name]
                 context.field_index = normalized_spec["fields"].index(field_descriptor)
-                derived_values[field_name] = _validate_evaluated_field_value(
-                    field_descriptor,
-                    _evaluate_expression(field_descriptor.get("expression"), context),
-                    precise=context.precise,
-                )
+                context.no_value = False
+                try:
+                    derived_values[field_name] = _validate_evaluated_field_value(
+                        field_descriptor,
+                        _evaluate_expression(field_descriptor.get("expression"), context),
+                        precise=context.precise,
+                    )
+                    if notes is not None and context.no_value:
+                        notes[field_name] = notes.get(field_name, 0) + 1
+                except TabularTransformationEvaluationError as exc:
+                    # Which field it was, by the name its author gave it, and what it reads.
+                    references = set()
+                    _collect_expression_references(field_descriptor.get("expression"), references, set())
+                    _attach_evaluation_detail(exc, field_index=context.field_index)
+                    raise _attach_evaluation_feedback(
+                        exc, field=field_name, field_type=field_descriptor.get("type"),
+                        field_declared_nullable=field_descriptor.get("nullable"),
+                        columns_the_field_reads=sorted(references)[:50],
+                    )
             return {
                 field["name"]: (
                     _project_precise_public_value(derived_values[field["name"]], context)
@@ -1341,17 +1488,20 @@ def evaluate_tabular_transformation_rows(transformation_spec, source_rows):
     ]
 
 
-def _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail):
+def _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail, notes=None):
     """The earliest or latest date of a column, as ISO 8601 text.
 
     ``date`` orders calendar days and leaves the time of day out. ``datetime`` orders whole
-    instants. An empty cell is not a date, exactly as an empty cell is not a number in a sum:
-    the author filters or fills it first.
+    instants. An empty cell is no value and is left out, as it is in a sum.
     """
     reader = _parse_date_value if value_type == "date" else _parse_moment_value
     result = None
     remaining = enumerate(values)
     for value_index, raw in remaining:
+        if is_no_value(raw):
+            if notes is not None:
+                notes["empty"] = notes.get("empty", 0) + 1
+            continue
         try:
             value = reader(raw)
             if result is None or (value < result if operation == "min" else value > result):
@@ -1362,6 +1512,8 @@ def _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail):
             unreadable, total = 1, value_index + 1
             for _later_index, later in remaining:
                 total += 1
+                if is_no_value(later):
+                    continue
                 try:
                     reader(later)
                 except TabularTransformationEvaluationError:
@@ -1386,11 +1538,17 @@ def _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail):
     return result.isoformat() if value_type == "date" else _moment_text(result)
 
 
-def aggregate_precise_tabular_values(values, operation, *, value_type="number", diagnostic_detail=None):
+def aggregate_precise_tabular_values(
+    values, operation, *, value_type="number", diagnostic_detail=None, notes=None,
+):
     """Aggregate a column exactly: decimal text for numbers, ISO 8601 text for dates.
 
     ``value_type`` is what the measure's author declared the column to hold. Nothing is
     inferred from the cells: a date column read as numbers is a finding, not a guess.
+
+    An empty cell is no value and is left out (from 0.261.524); ``notes["empty"]`` counts
+    them. A sum, min or max over cells that are all empty is no value, not zero. A sum
+    over no rows at all is zero, as before.
     """
     if operation not in {"sum", "min", "max"}:
         raise TabularTransformationEvaluationError("Numeric aggregation is unsupported")
@@ -1399,14 +1557,19 @@ def aggregate_precise_tabular_values(values, operation, *, value_type="number", 
     if value_type != "number":
         if operation == "sum":
             raise TabularTransformationEvaluationError("Date aggregation supports only min and max")
-        return _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail)
+        return _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail, notes)
     result = Decimal(0) if operation == "sum" else None
+    read = left_out = 0
     try:
         with localcontext(_PRECISE_DECIMAL_CONTEXT):
             remaining = enumerate(values)
             for value_index, raw in remaining:
+                if is_no_value(raw):
+                    left_out += 1
+                    continue
                 try:
                     value = _parse_decimal_value(raw, precise=True)
+                    read += 1
                     if operation == "sum":
                         result = _validate_precise_decimal(result + value)
                     elif result is None or (value < result if operation == "min" else value > result):
@@ -1418,6 +1581,8 @@ def aggregate_precise_tabular_values(values, operation, *, value_type="number", 
                     unreadable, total = 1, value_index + 1
                     for _later_index, later in remaining:
                         total += 1
+                        if is_no_value(later):
+                            continue
                         try:
                             _parse_decimal_value(later, precise=True)
                         except TabularTransformationEvaluationError:
@@ -1434,6 +1599,8 @@ def aggregate_precise_tabular_values(values, operation, *, value_type="number", 
                         value_count=total,
                         **(diagnostic_detail or {}),
                     ) from exc
-            return None if result is None else format(result, "f")
+            if left_out and notes is not None:
+                notes["empty"] = notes.get("empty", 0) + left_out
+            return None if result is None or (left_out and not read) else format(result, "f")
     except DecimalException as exc:
         raise TabularTransformationEvaluationError("Numeric aggregation exceeds bounded decimal limits") from exc

@@ -375,6 +375,18 @@ def _narrow_tabular_requirement(step, steps):
         # A proposal this pass cannot walk is reported by validation, not guessed around.
         return False
     kept = [document_id for document_id in named if document_id in read]
+    reads_an_earlier_result = any(
+        isinstance(named_input, dict) and isinstance(named_input.get('binding'), dict)
+        and isinstance(named_input['binding'].get('existing_result'), str)
+        for named_input in (step.get('inputs') or {}).values()
+    ) if isinstance(step.get('inputs'), dict) else False
+    if not kept and (upstream or reads_an_earlier_result) and all(
+        producer.get('capability_id') == CAPABILITY_COMPOSE for producer, _output in upstream
+    ):
+        # Every input is a composed result: this step reads no table, so it has nothing
+        # to declare about tables.
+        del arguments['tabular_requirement']
+        return True
     if not kept or len(kept) == len(named):
         return False
     requirement['document_ids'] = kept
@@ -1872,9 +1884,23 @@ def plan_document_ids(plan, *, include_disabled=False):
     return list(dict.fromkeys(document_ids))
 
 
-def effective_plan_document_ids(plan, seeds=None):
-    """Include an implicit search filter supplied by the user's selected sources."""
+def effective_plan_document_ids(plan, seeds=None, result_documents=None):
+    """Include an implicit search filter supplied by the user's selected sources.
+
+    ``result_documents`` maps an offered result's alias to the documents it was made from.
+    A step that reads such a result reads those documents (from 0.261.524): before, a plan
+    that reused an earlier calculation was told it left its selected sources unread.
+    """
     document_ids = plan_document_ids(plan)
+    if isinstance(result_documents, dict):
+        for step in (plan or {}).get('steps') or ():
+            if not isinstance(step, dict) or not step.get('enabled', True):
+                continue
+            for named in (step.get('inputs') or {}).values() if isinstance(step.get('inputs'), dict) else ():
+                binding = named.get('binding') if isinstance(named, dict) else None
+                alias = binding.get('existing_result') if isinstance(binding, dict) else None
+                if isinstance(alias, str):
+                    document_ids.extend(_string_list(result_documents.get(alias)))
     if any(
         step.get('enabled', True) and step.get('capability_id') == 'document_search'
         and not (step.get('arguments') or {}).get('document_ids')
@@ -2048,6 +2074,7 @@ def validate_plan_native_source_schemas(plan, selected_sources):
 
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
+    result_documents=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2066,7 +2093,7 @@ def validate_plan_requirements(
     used = {step.get('capability_id') for step in steps}
     missing = set(required_capability_ids(seeds)) - used
     selected_documents = set(_string_list(seeds.get('document_ids')))
-    used_documents = set(effective_plan_document_ids(plan, seeds))
+    used_documents = set(effective_plan_document_ids(plan, seeds, result_documents))
     messages = [
         f"The plan does not use the selected {get_capability(value)['label']} operation."
         if get_capability(value) else 'A selected operation is not available.'
@@ -2125,6 +2152,13 @@ def _tabular_upstream_producers(step, steps_by_id, visited=None):
             continue
         visited.add(producer['step_id'])
         producers.append((producer, output_name))
+        if producer.get('capability_id') == CAPABILITY_COMPOSE:
+            # A composed result is what this step reads, not the tables behind it (from
+            # 0.261.524). The step that composed it declared how it used them, and at run
+            # time this step holds only the composed text. Looking through it made a deck
+            # written from a finished report declare a tabular requirement that its own
+            # inputs could not meet.
+            continue
         producers.extend(_tabular_upstream_producers(producer, steps_by_id, visited))
     return producers
 
@@ -2227,6 +2261,16 @@ def _validate_tabular_composition_requirements(
             raise _step_contract_error(
                 'A tabular requirement may name only sources bound to this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_invalid',
+                # Counts for the log (from 0.261.524): the derivation that narrows this
+                # requirement did not apply in 13 turns of one run, and the record did not
+                # say which of its three cases each was.
+                named_document_count=len(required_ids), upstream_document_count=len(upstream_ids),
+                named_and_read_count=len(required_ids & upstream_ids),
+                upstream_producer_count=len(upstream),
+                upstream_search_without_documents=any(
+                    producer.get('capability_id') == 'document_search'
+                    and not plan_document_ids({'steps': [producer]}) for producer, _output in upstream
+                ),
                 feedback={
                     'tabular_requirement_document_ids_not_read_upstream': sorted(required_ids - upstream_ids),
                     'document_ids_read_upstream_of_this_step': sorted(upstream_ids),

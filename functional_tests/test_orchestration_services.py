@@ -396,7 +396,14 @@ def test_discovery_is_bounded_and_reports_current_access_omissions():
     reopened = fixture.restart()
     reopened.access.read_conversation = denied_conversation
     unavailable = discover_result_aliases([deepcopy(record)], reopened)
-    assert unavailable == {"aliases": {}, "unavailable_count": 1}
+    # 0.261.524: discovery also says what each offered result is and which documents it was made from.
+    assert unavailable == {"aliases": {}, "unavailable_count": 1, "details": {}, "documents": {}}
+    assert set(available["details"]) == set(available["documents"]) == set(available["aliases"])
+    for alias, reference in available["aliases"].items():
+        detail = available["details"][alias]
+        assert (detail["produced_by"], detail["output_name"], detail["item_count"]) == (
+            reference.producer.capability_id, reference.output_name, reference.item_count,
+        )
     with pytest.raises(ResultContractError):
         discover_result_aliases([deepcopy(record)] * 11, fixture.service)
 

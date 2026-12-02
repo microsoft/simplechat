@@ -1159,6 +1159,9 @@ def run_document_analyze(step, context, *, settings, user_id, emit, cancel_reque
                 service=service, producer=producer, reader=reader, guard_token=token,
                 input_fingerprint=input_fingerprint,
                 upstream=selection_upstream, selection_limitations=selection_limitations,
+                declared_outputs=[
+                    output.get('name') for output in step.get('outputs') or () if isinstance(output, dict)
+                ],
             )
             raise_if_mixed_source_cancelled(cancel_requested, 'orchestration_analysis_finalization')
     except MixedSourceCancellationError:

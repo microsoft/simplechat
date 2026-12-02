@@ -231,6 +231,7 @@ def _saved_analysis_citations(reader):
 
 def persist_saved_analysis_result(
     *, service, producer, reader, guard_token, input_fingerprint=None, upstream=(), selection_limitations=(),
+    declared_outputs=(),
 ):
     """Retain native units, optional exact public rows, and actual report text.
 
@@ -274,6 +275,16 @@ def persist_saved_analysis_result(
         outputs.append(NamedOutput(
             "records", "records-v1", projection.iter_records(),
             _completeness(status, count, coverage, checks, limitations), columns,
+        ))
+    elif "records" in (declared_outputs or ()):
+        # The plan declared records and this analysis has no public-values projection: it is
+        # partial, or it holds source observations. Its findings are its records (from
+        # 0.261.524), with the completeness they really have, so a step that reads them
+        # decides with that in hand. Before, the step failed for not producing an output
+        # its plan named, and everything after it was skipped.
+        outputs.append(NamedOutput(
+            "records", "records-v1", _finding_units(reader),
+            _completeness(status, count, coverage, checks, limitations), FINDING_COLUMNS,
         ))
     report_available = (manifest.get("validation") or {}).get("presentation_status") == "ready"
     if report_available:

@@ -168,6 +168,13 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # The check that stopped an action or a model call, a refused selection's code, the cause a
     # calculation ended on, and where a model's input limit came from.
     "failurerule", "executionrule", "errorcode", "calculationcause", "limitsource", "limitstatus",
+    # Server codes added with 0.261.514 whose values were dropped here (found in the next test
+    # run): whether a refused reply was a content filter or the model's own refusal and which
+    # filter categories, whether a calculation's author kept or revised its result, what was
+    # done with an attempt the server could not start, which checkpoint stage refused a run,
+    # and whose message a plan's saved conversation no longer matched.
+    "refusalkind", "filteredcategories", "reviewoutcome", "releaseoutcome", "checkpointstage",
+    "messagerole",
     # How a request that did not fit was sized and refused: whether its response length was
     # requested or automatic, the budget's decision, and the estimator behind the counts.
     "outputreservation", "budgetdecision", "sizeestimator",

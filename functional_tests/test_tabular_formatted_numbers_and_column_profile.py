@@ -109,15 +109,19 @@ def test_one_cell_cannot_say_which_convention_it_follows():
 
 def test_a_calculation_declares_a_comma_decimal_column_and_every_cell_is_read_that_way():
     content = b'vendor,amount,units\nA,"1.250,00","1,250"\nB,"12,75","2,500"\nC,"-300,25 \xe2\x82\xac",10\n'
-    undeclared = _total_spec()
-    with pytest.raises(TabularTransformationEvaluationError):
-        _run(undeclared, content)
+    # 0.261.524: no cell of amount can be read with a point, so the column is read with a
+    # comma whether or not a program declares it. Every program gets the same total.
+    undeclared = _run(_total_spec(), content)
+    assert undeclared["records"] == [{"total": "962.50"}]
+    assert undeclared["coverage"]["sources"][0]["comma_decimal_columns_read_from_the_table"] == ["amount"]
     declared = _total_spec()
     declared["datasets"][0]["comma_decimal_columns"] = ["amount"]
     result = _run(declared, content)
     assert result["records"] == [{"total": "962.50"}]
     assert result["coverage"]["sources"][0]["comma_decimal_columns"] == ["amount"]
-    # The declaration is per column: units is not declared, so "1,250" is still 1250 there.
+    assert "comma_decimal_columns_read_from_the_table" not in result["coverage"]["sources"][0]
+    # units is not declared and its cells can be read either way, so the table does not
+    # decide it: "1,250" is still 1250 there.
     units = _total_spec("ledger.units")
     units["datasets"][0]["comma_decimal_columns"] = ["amount"]
     assert _run(units, content)["records"] == [{"total": "3760"}]
@@ -201,18 +205,20 @@ def test_preparation_says_what_every_column_holds_without_being_asked():
     context = _profile(content)
     assert context["context_columns"] == []
     assert context["column_values"] == [
-        {"column": "vendor", "text": 4},
+        # 0.261.524: reads_as is how every program reads the column, from all of its cells.
+        {"column": "vendor", "text": 4, "reads_as": "text"},
         {
-            "column": "amount", "numeric_text": 3, "text": 1,
+            "column": "amount", "numeric_text": 3, "text": 1, "reads_as": "mixed",
             "text_values": [{"value": "pending", "count": 1}],
         },
-        {"column": "paid_on", "blank": 1, "date_text": 3},
-        {"column": "note", "blank": 3, "text": 1},
+        {"column": "paid_on", "blank": 1, "date_text": 3, "reads_as": "date"},
+        {"column": "note", "blank": 3, "text": 1, "reads_as": "text"},
     ]
     # The profile and the calculation agree cell by cell: what it counts as numeric is summed,
     # and the one cell it counts as text is the one that stops a sum.
     assert all(
-        set(item) - {"column", "text_values"} <= set(TABULAR_VALUE_KINDS) for item in context["column_values"]
+        set(item) - {"column", "text_values", "reads_as", "decimal_mark"} <= set(TABULAR_VALUE_KINDS)
+        for item in context["column_values"]
     )
     with pytest.raises(TabularTransformationEvaluationError):
         _run(_total_spec(), content)
@@ -225,7 +231,7 @@ def test_the_text_among_a_columns_numbers_is_listed_with_how_often_it_occurs():
     rows = ["100"] * 40 + ["N/A"] * 5 + ["pending"] * 2 + ["TBD"] + ["x" * 121] * 3
     context = _profile(("amount\n" + "\n".join(rows) + "\n").encode())
     assert context["column_values"] == [{
-        "column": "amount", "numeric_text": 40, "text": 11, "text_longer_than_listed": 3,
+        "column": "amount", "numeric_text": 40, "text": 11, "text_longer_than_listed": 3, "reads_as": "mixed",
         "text_values": [
             {"value": "N/A", "count": 5}, {"value": "pending", "count": 2}, {"value": "TBD", "count": 1},
         ],
@@ -246,14 +252,16 @@ def test_each_bound_on_the_listed_text_is_reported_not_applied_silently(monkeypa
     many = ["7"] + [f"code-{index}" for index in range(merge.TABULAR_COLUMN_TEXT_VALUES_MAX + 1)]
     context = _profile(("amount\n" + "\n".join(many) + "\n").encode())
     assert context["column_values"] == [{
-        "column": "amount", "numeric_text": 1, "text": merge.TABULAR_COLUMN_TEXT_VALUES_MAX + 1,
+        "column": "amount", "numeric_text": 1, "text": merge.TABULAR_COLUMN_TEXT_VALUES_MAX + 1, "reads_as": "mixed",
         "text_values_not_listed": "more_distinct_values_than_listed",
     }]
     monkeypatch.setattr(merge, "TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES", 40)
     context = _profile(b"first,second\n1,2\nN/A,pending approval\n")
     assert context["column_values"] == [
-        {"column": "first", "numeric_text": 1, "text": 1, "text_values": [{"value": "N/A", "count": 1}]},
-        {"column": "second", "numeric_text": 1, "text": 1, "text_values_not_listed": "table_limit"},
+        {"column": "first", "numeric_text": 1, "text": 1, "reads_as": "mixed",
+         "text_values": [{"value": "N/A", "count": 1}]},
+        {"column": "second", "numeric_text": 1, "text": 1, "reads_as": "mixed",
+         "text_values_not_listed": "table_limit"},
     ]
 
 
@@ -261,9 +269,11 @@ def test_the_profile_counts_cells_that_write_two_different_numbers():
     context = _profile(b'amount,price\n"1,250","1.250,00"\n"2,500","12,75"\n17,"3,5"\n')
     assert context["column_values"] == [
         # Both cells read with a point and with a comma, as different numbers; 17 reads one way.
-        {"column": "amount", "numeric_text": 3, "two_readings": 2},
-        # No cell reads with a point at all: only the comma convention fits this column.
-        {"column": "price", "comma_decimal_text": 3},
+        # Nothing in the column decides between them, so it has no decimal mark of its own.
+        {"column": "amount", "numeric_text": 3, "two_readings": 2, "reads_as": "number"},
+        # No cell reads with a point at all: only the comma convention fits this column,
+        # and from 0.261.524 the column says so and every program reads it that way.
+        {"column": "price", "comma_decimal_text": 3, "reads_as": "number", "decimal_mark": ","},
     ]
 
 
@@ -275,9 +285,9 @@ def test_the_profile_does_not_grow_with_the_number_of_rows():
     small, large = _profile(table(50)), _profile(table(50_000))
     assert large["physical_row_count"] == 50_000
     assert large["column_values"] == [
-        {"column": "vendor", "text": 50_000},
-        {"column": "amount", "numeric_text": 50_000},
-        {"column": "region", "text": 50_000},
+        {"column": "vendor", "text": 50_000, "reads_as": "text"},
+        {"column": "amount", "numeric_text": 50_000, "reads_as": "number"},
+        {"column": "region", "text": 50_000, "reads_as": "text"},
     ]
     size = lambda context: len(json.dumps(context, ensure_ascii=False).encode("utf-8"))
     # A thousand times the rows adds only the digits of the counts.
