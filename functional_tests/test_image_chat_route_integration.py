@@ -284,6 +284,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "read_chat_image_reference_request": chat_refs.read_chat_image_reference_request,
             "prepare_chat_image_references": chat_refs.prepare_chat_image_references,
             "compose_chat_reference_prompt": chat_refs.compose_chat_reference_prompt,
+            "resolve_request_image_options": Mock(return_value={"size": "", "quality": "", "background": ""}),
             "chat_reference_thoughts": chat_refs.chat_reference_thoughts,
             "references_from_metadata": reference_helpers.references_from_metadata,
             "build_json_error_response": lambda message="Chat request failed", status_code=500, **extra: (
@@ -455,7 +456,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         self.namespace["request_edited_image_source"].assert_called_once()
         edit_args, edit_kwargs = self.namespace["request_edited_image_source"].call_args
         self.assertEqual(edit_args[0], self.settings)
-        self.assertIn("Use the attached reference image", edit_args[1])
+        self.assertIn("Edit the attached image as follows", edit_args[1])
         self.assertEqual(edit_args[2], prepared["sources"])
         self.assertIsNone(edit_kwargs["mask"])
         self.assertEqual(edit_kwargs["input_fidelity"], "high")
@@ -477,7 +478,8 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         generation_block = chat_source[chat_source.index("# Image Generation", chat_api_start):]
         self.assertIn("request_edited_image_source(", generation_block)
         self.assertIn("compose_chat_reference_prompt(user_message, len(reference_sources), reference_mask)", generation_block)
-        self.assertIn("request_generated_image_source(settings, user_message)", generation_block)
+        self.assertIn("request_generated_image_source(settings, user_message, **rendering_options)", generation_block)
+        self.assertIn("rendering_options = resolve_request_image_options(", generation_block)
         self.assertIn("user_metadata['image_references'] = prepared_chat_image_references['provenance']", chat_source)
         self.assertIn("image_doc['metadata']['image_references'] = prepared_chat_image_references['provenance']", chat_source)
         self.assertIn("raw_image_references = references_from_metadata", chat_source)

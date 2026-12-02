@@ -6,7 +6,7 @@ Administrators can now choose where the application title appears, how wide the 
 
 Before this, one switch (**Hide Application Title**) hid the title everywhere at once. With a logo that already contains the name, that forced a choice between a title-less sidebar and a home page that showed the name twice: once in the logo and again in the heading under it. The home page text was also limited to a 768 px column in V2, with one alignment for the whole text.
 
-**Version:** 0.261.532
+**Version:** 0.261.533
 
 **Dependencies:** none new. V2 keeps using `react-markdown` with `remark-gfm`. The classic interface uses `markdown2` (now with its `tables` extra for the home page text) and `bleach`.
 
