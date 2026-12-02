@@ -2,7 +2,7 @@
 # test_sql_query_plugin_schema_awareness.py
 """
 Functional test for SQL Query Plugin Schema Awareness improvements.
-Version: 0.239.014
+Version: 0.261.535
 Implemented in: 0.239.014
 
 This test ensures that the SQL Query and SQL Schema plugins have proper
@@ -10,6 +10,10 @@ workflow-guiding descriptions in their @kernel_function decorators, metadata
 properties, and that the new query_database convenience function exists.
 These improvements ensure agents discover database schema before attempting
 to generate and execute SQL queries.
+
+a23023eaa moved every description to the "resilient pattern": use the schema
+already given in the agent's instructions, and call the discovery functions
+only when it is not there.
 """
 
 import sys
@@ -29,25 +33,24 @@ def test_sql_schema_plugin_descriptions():
         
         source = inspect.getsource(SQLSchemaPlugin)
         
-        # Check get_database_schema has workflow guidance
-        assert "ALWAYS call this function FIRST" in source, \
-            "get_database_schema description should contain 'ALWAYS call this function FIRST'"
-        
-        assert "before executing any SQL queries" in source, \
-            "get_database_schema description should guide calling before queries"
-        
-        # Check get_table_list has workflow guidance
-        assert "Use this function first to discover which tables are available" in source, \
-            "get_table_list description should guide discovery workflow"
-        
-        # Check get_table_schema has workflow guidance
-        assert "Call this after discovering tables" in source, \
-            "get_table_schema description should reference discovery step"
-        
-        # Check get_relationships has workflow guidance
-        assert "JOIN conditions" in source, \
-            "get_relationships description should mention JOIN conditions"
-        
+        # get_database_schema: prefer the schema already in the instructions
+        assert "If the database schema is already provided in your instructions, use that directly and do NOT call this function." in source, \
+            "get_database_schema description should prefer a schema already in the instructions"
+        assert "Only call this function if you need to discover the schema and it was not already provided." in source, \
+            "get_database_schema description should say when to discover the schema"
+
+        # get_table_list: discovery only when the tables are not listed
+        assert "Only call this if you need to discover available tables and they are not already listed in your instructions." in source, \
+            "get_table_list description should guide the discovery workflow"
+
+        # get_table_schema: details for a table the instructions do not cover
+        assert "Only call this if you need details for a specific table not already in your instructions." in source, \
+            "get_table_schema description should reference the instructions first"
+
+        # get_relationships: relationships for JOINs
+        assert "Get foreign key relationships between tables." in source, \
+            "get_relationships description should describe foreign key relationships"
+
         print("✅ SQL Schema Plugin descriptions contain workflow guidance!")
         return True
         
@@ -68,21 +71,20 @@ def test_sql_query_plugin_descriptions():
         
         source = inspect.getsource(SQLQueryPlugin)
         
-        # Check execute_query has schema requirement
-        assert "you MUST first call get_database_schema or get_table_list" in source, \
-            "execute_query description should require schema discovery first"
-        
-        assert "fully qualified table names" in source, \
+        # execute_query: schema from the instructions, else discover it first
+        assert "If no schema is available in your instructions, call get_database_schema or get_table_list from the SQL Schema plugin to discover tables first." in source, \
+            "execute_query description should require schema discovery when no schema is given"
+        assert "Always use fully qualified table names" in source, \
             "execute_query description should mention fully qualified table names"
-        
-        # Check execute_scalar has schema requirement
-        assert "MUST first discover the database schema" in source, \
-            "execute_scalar description should require schema discovery"
-        
-        # Check validate_query has useful guidance
+
+        # execute_scalar: same rule
+        assert "Otherwise, call get_database_schema from the SQL Schema plugin first to discover table and column names." in source, \
+            "execute_scalar description should require schema discovery when no schema is given"
+
+        # validate_query: pre-check complex queries
         assert "pre-check complex queries" in source, \
             "validate_query description should guide pre-checking"
-        
+
         print("✅ SQL Query Plugin descriptions contain workflow guidance!")
         return True
         

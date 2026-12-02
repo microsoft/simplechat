@@ -2,11 +2,15 @@
 # test_group_document_metrics_fix.py
 """
 Functional test for Group Management Document Metrics Fix.
-Version: 0.230.056
+Version: 0.261.535
 Implemented in: 0.230.056
 
-This test ensures that group document metrics (last day upload, AI search size, storage account size)
+This test ensures that group document metrics (total documents, AI search size, storage account size)
 are calculated correctly using the same logic as user management.
+
+9eca4741c ("removed sample data and consolidated row generators") retired the
+last day upload metric, so ``last_day_upload``/``last_day_uploads`` are no
+longer part of ``document_metrics``.
 """
 
 import sys
@@ -24,7 +28,6 @@ def test_group_document_metrics():
         # Import required modules
         from route_backend_control_center import enhance_group_with_activity
         from config import cosmos_groups_container, cosmos_group_documents_container
-        from datetime import datetime, timezone
         
         print("✅ Successfully imported required modules")
         
@@ -90,13 +93,11 @@ def test_group_document_metrics():
         document_metrics = enhanced_group.get('activity', {}).get('document_metrics', {})
         
         print(f"  📄 Total documents: {document_metrics.get('total_documents', 'Not found')}")
-        print(f"  📅 Last day upload: {document_metrics.get('last_day_upload', 'Not found')}")
         print(f"  🔍 AI search size: {document_metrics.get('ai_search_size', 'Not found')} bytes")
         print(f"  💾 Storage account size: {document_metrics.get('storage_account_size', 'Not found')} bytes")
-        print(f"  📊 Last day uploads count: {document_metrics.get('last_day_uploads', 'Not found')}")
         
         # Validate that all expected fields are present
-        required_fields = ['total_documents', 'last_day_upload', 'ai_search_size', 'storage_account_size', 'last_day_uploads']
+        required_fields = ['total_documents', 'ai_search_size', 'storage_account_size']
         missing_fields = []
         
         for field in required_fields:
@@ -111,7 +112,6 @@ def test_group_document_metrics():
         total_docs = document_metrics.get('total_documents', 0)
         ai_search_size = document_metrics.get('ai_search_size', 0)
         storage_size = document_metrics.get('storage_account_size', 0)
-        last_day_upload = document_metrics.get('last_day_upload', 'Never')
         
         if not isinstance(total_docs, int) or total_docs < 0:
             print(f"❌ Invalid total_documents value: {total_docs}")
@@ -125,19 +125,6 @@ def test_group_document_metrics():
             print(f"❌ Invalid storage_account_size value: {storage_size}")
             return False
         
-        if not isinstance(last_day_upload, str):
-            print(f"❌ Invalid last_day_upload value type: {type(last_day_upload)}")
-            return False
-        
-        # Check if last_day_upload format is correct (MM/DD/YYYY or 'Never')
-        if last_day_upload != 'Never':
-            try:
-                # Try to parse the date to validate format
-                datetime.strptime(last_day_upload, '%m/%d/%Y')
-                print(f"✅ Last day upload date format is correct: {last_day_upload}")
-            except ValueError:
-                print(f"❌ Invalid last_day_upload date format: {last_day_upload}")
-                return False
         
         # Test group document query to ensure we can access the group_documents container
         try:
@@ -188,7 +175,6 @@ def test_group_document_metrics():
         else:
             print(f"  AI Search Size: {ai_search_size} bytes (no documents)")
             print(f"  Storage Size: {storage_size} bytes (no documents)")
-        print(f"  Last Upload: {last_day_upload}")
         
         return True
         
@@ -214,7 +200,7 @@ def test_group_vs_user_metrics_consistency():
         # Test that both functions handle similar data structures consistently
         print("✅ Both functions are available and should use similar calculation logic")
         print("   - Both should calculate AI search size as pages × 80KB")
-        print("   - Both should format last upload date as MM/DD/YYYY")
+        print("   - Both should report total documents, AI search and storage sizes")
         print("   - Both should handle storage account sizing with fallback estimation")
         print("   - Both should avoid ORDER BY queries to prevent composite index issues")
         
@@ -250,7 +236,6 @@ if __name__ == "__main__":
     if tests_passed == total_tests:
         print("✅ All tests passed! Group document metrics fix is working correctly.")
         print("\n🎯 Key fixes validated:")
-        print("   ✅ Last day upload date calculation uses proper datetime parsing")
         print("   ✅ AI search size calculated as pages × 80KB (same as users)")
         print("   ✅ Storage account size uses group-documents container with fallback estimation")
         print("   ✅ All metrics avoid ORDER BY to prevent composite index issues")

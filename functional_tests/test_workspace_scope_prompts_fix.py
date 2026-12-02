@@ -2,7 +2,7 @@
 # test_workspace_scope_prompts_fix.py
 """
 Functional test for workspace scope affecting prompts functionality.
-Version: 0.239.125
+Version: 0.261.535
 Implemented in: 0.239.124
 
 This test ensures that chat prompt loading remains scope-aware for personal,
@@ -78,21 +78,27 @@ def test_prompt_scope_filtering_and_searchable_picker_implementation():
         assert not missing_global, f'Missing global prompt state: {missing_global}'
         print('✅ publicPrompts variable properly declared in chat-global.js')
 
+        # #812 (85be8a7b1) replaced the paged prompt fetches and the scope
+        # <select> listener with a catalog preloaded by the chat page
+        # (window.chatPromptOptions), split by scope_type and regrouped per
+        # selected group and public workspace whenever the scope changes.
         required_prompt_snippets = [
-            'import { docScopeSelect, getEffectiveScopes } from "./chat-documents.js";',
+            'import { getEffectiveScopes } from "./chat-documents.js";',
             'import { createSearchableSingleSelect } from "./chat-searchable-select.js";',
             'function initializePromptSelector() {',
             'promptSelectorController = createSearchableSingleSelect({',
-            'async function fetchAllPromptPages(endpoint, emptyStatuses = []) {',
-            'const promptPageSize = 100;',
+            'function getPreloadedPromptOptions() {',
+            'userPrompts = getPreloadedPromptOptions().filter(prompt => prompt.scope_type === "personal");',
+            'groupPrompts = getPreloadedPromptOptions().filter(prompt => prompt.scope_type === "group");',
+            'publicPrompts = getPreloadedPromptOptions().filter(prompt => prompt.scope_type === "public");',
             'scopes.personal',
-            'scopes.groupIds.length > 0',
-            'scopes.publicWorkspaceIds.length > 0',
-            'scope: "Personal"',
-            'scope: "Group"',
-            'scope: "Public"',
+            'getSortedSelectedGroups(scopes.groupIds)',
+            'getSortedSelectedPublicWorkspaces(scopes.publicWorkspaceIds)',
+            'label: "Personal",',
+            'label: `[Group] ${group.name || "Unnamed Group"}`,',
+            'label: `[Public] ${workspace.name || "Unnamed Workspace"}`,',
             'loadAllPromptsPromise = Promise.all([loadUserPrompts(), loadGroupPrompts(), loadPublicPrompts()])',
-            'docScopeSelect.addEventListener("change", function() {',
+            'window.addEventListener("chat:scope-changed", () => {',
         ]
         missing_prompt = [snippet for snippet in required_prompt_snippets if snippet not in prompts_content]
         assert not missing_prompt, f'Missing prompt scope/search snippets: {missing_prompt}'

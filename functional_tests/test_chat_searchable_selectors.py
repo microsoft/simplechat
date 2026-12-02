@@ -2,7 +2,7 @@
 # test_chat_searchable_selectors.py
 """
 Functional test for grouped searchable chat selectors.
-Version: 0.242.017
+Version: 0.261.535
 Implemented in: 0.242.017
 
 This test ensures that the chat page exposes grouped searchable selectors for
@@ -14,9 +14,17 @@ with an explicit mobile close control, a visible loading state for tags, and
 responsive scope, tag, and document dropdown menu sizing.
 It also verifies that the document dropdown opens upward on desktop and down in
 the mobile grounded-search drawer.
+
+Current shape: #912 (3fab884e5) moved the model/agent floating dropdown config
+into ``createFloatingSearchableSelectDropdownConfig``, split the search filter
+dropdown placement and sizing into ``getSearchFilterDropdownPlacement`` and
+``sizeSearchFilterDropdown``, and loads tags through
+``ensureDocumentPickerReady``; the v2 merge (864bfe8eb) marks a picked option's
+change event as ``userInitiated``.
 """
 
 import os
+import re
 import sys
 from test_support.versioning import assert_app_version_at_least
 
@@ -115,6 +123,22 @@ CONFIG_FILE = os.path.join(
 def read_file(path):
     with open(path, 'r', encoding='utf-8') as file_handle:
         return file_handle.read()
+
+
+def find_enclosing_endif(content, start):
+    """Return the offset of the ``{% endif %}`` closing the block open at ``start``.
+
+    Nested ``{% if %}`` blocks inside the markup are skipped.
+    """
+    depth = 0
+    for match in re.finditer(r'{%-?\s*(if|endif)\b', content[start:]):
+        if match.group(1) == 'if':
+            depth += 1
+        elif depth == 0:
+            return start + match.start()
+        else:
+            depth -= 1
+    raise ValueError('No enclosing {% endif %} found')
 
 
 def test_chat_template_contains_searchable_selectors():
@@ -292,7 +316,7 @@ def test_grounded_search_mobile_drawer_uses_explicit_close_wiring():
         documents_content = read_file(CHAT_DOCUMENTS_FILE)
 
         search_container_start = template_content.index('id="search-documents-container"')
-        search_container_end = template_content.index('{% endif %}', search_container_start)
+        search_container_end = find_enclosing_endif(template_content, search_container_start)
         search_container_markup = template_content[search_container_start:search_container_end]
 
         required_template_snippets = [
@@ -349,7 +373,8 @@ def test_tags_dropdown_loading_state_is_visible_before_tag_results_arrive():
             'function setTagsDropdownReadyState() {',
             "function setTagsDropdownEmptyState(message = 'No tags available for this scope') {",
             'function refreshDocumentsAndTags({ source = null, showLoading = true } = {}) {',
-            'await refreshDocumentsAndTags({ showLoading: !hasResolvedTagsState });',
+            "const { reload = false, showLoading = !hasResolvedTagsState } = options;",
+            'await refreshDocumentsAndTags({ showLoading });',
             "if (tagsDropdownState !== 'ready' || !tagsDropdownItems || !tagsDropdownItems.children.length) {",
             "hideTagsDropdown('Unable to load tags');",
         ]
@@ -394,7 +419,8 @@ def test_shared_search_helper_supports_grouped_single_selects():
             "if (entry.tagName === 'OPTGROUP') {",
             'updateDropdownStructure(itemsContainerEl);',
             "itemsContainerEl.appendChild(createNoMatchesElement(emptyMessage));",
-            "selectEl.dispatchEvent(new Event('change', { bubbles: true }));",
+            "selectEl.dispatchEvent(new CustomEvent('change', {",
+            'detail: { userInitiated: true }',
             'const observer = new MutationObserver(() => {',
         ]
 
@@ -427,18 +453,19 @@ def test_scope_tag_and_document_search_are_wired_in_chat_documents():
             'const SEARCH_FILTER_DESKTOP_MAX_WIDTH = 640;',
             'function initializeSearchFilterDropdown({',
             'openUpOnDesktop = false,',
-            'function getSearchDocumentsDropdownConfig({ openUpOnDesktop = false } = {}) {',
-            "placement: shouldOpenUp ? 'top-start' : 'bottom-start',",
+            'function getSearchDocumentsDropdownConfig({ buttonEl = null, openUpOnDesktop = false } = {}) {',
+            'function getSearchFilterDropdownPlacement(buttonEl, { openUpOnDesktop = false } = {}) {',
+            'if (openUpOnDesktop && !isSearchDocumentsMobileDrawerViewport()) {',
+            'const placement = getSearchFilterDropdownPlacement(buttonEl, { openUpOnDesktop });',
             "name: 'flip',",
-            'enabled: !shouldOpenUp,',
-            'const isMobileDrawer = isSearchDocumentsMobileDrawerViewport();',
-            "const popperPlacement = menuEl.getAttribute('data-popper-placement') || '';",
-            "const opensUp = popperPlacement.startsWith('top') && !isMobileDrawer;",
-            '? buttonRect.top - SEARCH_DROPDOWN_VIEWPORT_PADDING',
+            "fallbackPlacements: placement.startsWith('top') ? ['bottom-start'] : ['top-start'],",
+            'above: Math.max(0, buttonRect.top - SEARCH_DROPDOWN_VIEWPORT_PADDING),',
+            "const placement = menuEl.getAttribute('data-popper-placement') || getSearchFilterDropdownPlacement(buttonEl);",
             "bootstrap.Dropdown.getInstance(buttonEl)?.update();",
-            "menuEl.style.width = isMobileDrawer ? `${Math.round(minWidth)}px` : 'max-content';",
-            'menuEl.style.minWidth = `${Math.round(minWidth)}px`;',
-            'menuEl.style.maxWidth = `${Math.round(maxWidth)}px`;',
+            "if (isSearchDocumentsMobileDrawerViewport() || menuEl.closest('.document-comparison-picker-controls')) {",
+            'menuEl.style.width = `${menuWidth}px`;',
+            'menuEl.style.minWidth = `${menuWidth}px`;',
+            'menuEl.style.maxWidth = `${menuWidth}px`;',
             "boundary: 'viewport',",
             "strategy: 'fixed',",
             'export async function showSearchDocumentsPanel() {',
@@ -519,8 +546,8 @@ def test_model_and_agent_selectors_use_grouped_scope_sections():
         agent_content = read_file(CHAT_AGENTS_FILE)
 
         model_snippets = [
-            "import { createSearchableSingleSelect } from './chat-searchable-select.js';",
-            'const FLOATING_SELECTOR_DROPDOWN_CONFIG = {',
+            "import { createFloatingSearchableSelectDropdownConfig, createSearchableSingleSelect } from './chat-searchable-select.js';",
+            'const FLOATING_SELECTOR_DROPDOWN_CONFIG = createFloatingSearchableSelectDropdownConfig();',
             'export function initializeModelSelector()',
             'modelSelectorController = createSearchableSingleSelect({',
             'dropdownConfig: FLOATING_SELECTOR_DROPDOWN_CONFIG,',
@@ -532,15 +559,17 @@ def test_model_and_agent_selectors_use_grouped_scope_sections():
             'filter(option => !option.disabled)',
         ]
         agent_snippets = [
-            "import { createSearchableSingleSelect } from './chat-searchable-select.js';",
-            'const FLOATING_SELECTOR_DROPDOWN_CONFIG = {',
+            "import { createFloatingSearchableSelectDropdownConfig, createSearchableSingleSelect } from './chat-searchable-select.js';",
+            'const FLOATING_SELECTOR_DROPDOWN_CONFIG = createFloatingSearchableSelectDropdownConfig();',
             'function initializeAgentSelector() {',
             'agentSelectorController = createSearchableSingleSelect({',
             'dropdownConfig: FLOATING_SELECTOR_DROPDOWN_CONFIG,',
             "[Group] ${group.name || 'Unnamed Group'}",
             "actionButton.textContent = 'Use all available workspaces';",
             "const optGroup = document.createElement('optgroup');",
-            'const hideUnavailableOptions = !filteringContext.isNewConversation;',
+            # #912: only a scope-locked existing conversation hides unavailable agents.
+            'return !filteringContext.isNewConversation && isScopeLocked() !== false;',
+            'const hideUnavailableOptions = shouldUseConversationScopeGuard(filteringContext);',
             'agents: hideUnavailableOptions',
             'filter(agent => !agent.disabled)',
             'agentSelectorController?.refresh();',

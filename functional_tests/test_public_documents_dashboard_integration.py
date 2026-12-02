@@ -2,11 +2,17 @@
 # test_public_documents_dashboard_integration.py
 """
 Functional test for public documents dashboard integration.
-Version: 0.230.083
+Version: 0.261.535
 Implemented in: 0.230.083
 
 This test verifies that public workspace documents are properly integrated 
 into the dashboard activity trends with appropriate color differentiation.
+
+Activity trends now come from ``get_activity_trends_data``, which counts
+``document_creation`` and ``document_deletion`` activity logs by
+``workspace_type``; the documents chart draws creations as lines and
+deletions as bars for Personal, Group and Public. The backend check runs the
+function against an in-memory activity log instead of reading its source.
 """
 
 import sys
@@ -18,145 +24,85 @@ parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, parent_dir)
 sys.path.insert(0, os.path.join(parent_dir, 'application', 'single_app'))
 
+class _ActivityLogs:
+    """In-memory stand-in for the activity_logs container."""
+
+    def __init__(self, records):
+        self.records = records
+
+    def query_items(self, query, parameters=None, **_kwargs):
+        for activity_type in ("document_creation", "document_deletion"):
+            if f"c.activity_type = '{activity_type}'" in query:
+                return [dict(record) for record in self.records if record["activity_type"] == activity_type]
+        return []
+
+
 def test_public_documents_dashboard_integration():
     """Test that public documents are integrated into dashboard charts."""
     print("🔍 Testing Public Documents Dashboard Integration...")
-    
+
     try:
-        # Import required modules  
-        import inspect
-        
-        # Test 1: Check backend activity trends structure
-        print("\n🧪 Test 1: Verify backend activity trends structure")
-        
+        # Test 1: the backend counts public documents in their own series.
+        print("\n🧪 Test 1: Verify backend activity trends counts public documents separately")
+
+        import route_backend_control_center as control_center
+
+        records = [
+            {"activity_type": "document_creation", "workspace_type": "public", "timestamp": "2026-01-02T10:00:00"},
+            {"activity_type": "document_creation", "workspace_type": "public", "timestamp": "2026-01-02T11:00:00"},
+            {"activity_type": "document_creation", "workspace_type": "group", "timestamp": "2026-01-02T12:00:00"},
+            {"activity_type": "document_creation", "workspace_type": "personal", "timestamp": "2026-01-03T09:00:00"},
+            {"activity_type": "document_deletion", "workspace_type": "public", "timestamp": "2026-01-03T09:30:00"},
+        ]
+        original_container = control_center.cosmos_activity_logs_container
+        control_center.cosmos_activity_logs_container = _ActivityLogs(records)
         try:
-            from route_backend_control_center import get_activity_trends
-            
-            # Check the source code for proper structure
-            source = inspect.getsource(get_activity_trends)
-            
-            # Verify public_documents is tracked separately
-            assert "'public_documents': 0" in source, "Backend should track public_documents separately"
-            assert "('public_documents', cosmos_public_documents_container, 'public_documents')" in source, "Backend should map public container to public_documents category"
-            
-            # Ensure it's not treated as personal anymore
-            assert "('public_documents', cosmos_public_documents_container, 'personal_documents')" not in source, "Backend should not treat public as personal documents"
-            
-            print("✅ Backend properly tracks public documents separately")
-            
-        except Exception as backend_e:
-            print(f"❌ Backend structure test failed: {backend_e}")
-            return False
-        
-        # Test 2: Check frontend chart integration 
+            trends = control_center.get_activity_trends_data("2026-01-01T00:00:00", "2026-01-03T23:59:59")
+        finally:
+            control_center.cosmos_activity_logs_container = original_container
+
+        assert trends["public_documents_created"] == {"2026-01-01": 0, "2026-01-02": 2, "2026-01-03": 0}, trends["public_documents_created"]
+        assert trends["public_documents_deleted"] == {"2026-01-01": 0, "2026-01-02": 0, "2026-01-03": 1}, trends["public_documents_deleted"]
+        assert trends["group_documents_created"]["2026-01-02"] == 1, trends["group_documents_created"]
+        assert trends["personal_documents_created"]["2026-01-03"] == 1, trends["personal_documents_created"]
+        assert trends["personal_documents_created"]["2026-01-02"] == 0, "Public uploads must not count as personal"
+        print("✅ Backend counts public documents separately")
+
+        # Test 2: the frontend passes the public series to the chart.
         print("\n🧪 Test 2: Verify frontend chart integration")
-        
-        try:
-            # Read the frontend JavaScript file
-            js_file_path = os.path.join(parent_dir, 'application', 'single_app', 'static', 'js', 'control-center.js')
-            
-            with open(js_file_path, 'r', encoding='utf-8') as f:
-                js_source = f.read()
-            
-            # Check that frontend expects public documents data
-            assert "activityData.public_documents" in js_source, "Frontend should log public_documents data"
-            assert "public: activityData.public_documents" in js_source, "Frontend should pass public documents to chart"
-            
-            # Check date range calculation includes public
-            assert "publicDates = Object.keys(documentsData.public" in js_source, "Frontend should include public dates"
-            assert "...publicDates" in js_source, "Frontend should merge public dates with others"
-            
-            # Check data preparation includes public
-            assert "publicData = allDates.map(date => (documentsData.public" in js_source, "Frontend should prepare public data"
-            
-            print("✅ Frontend properly integrates public documents data")
-            
-        except Exception as frontend_e:
-            print(f"❌ Frontend integration test failed: {frontend_e}")
-            return False
-        
-        # Test 3: Verify color scheme differentiation
-        print("\n🧪 Test 3: Verify green color scheme differentiation")
-        
-        try:
-            # Check that all three green shades are defined
-            color_patterns = [
-                "rgba(144, 238, 144, 0.4)",  # Light green for Personal
-                "rgba(34, 139, 34, 0.4)",    # Medium green for Group  
-                "rgba(0, 100, 0, 0.4)"       # Dark green for Public
-            ]
-            
-            border_patterns = [
-                "#90EE90",  # Light green border for Personal
-                "#228B22",  # Medium green border for Group
-                "#006400"   # Dark green border for Public
-            ]
-            
-            for pattern in color_patterns:
-                assert pattern in js_source, f"Missing color pattern: {pattern}"
-            
-            for pattern in border_patterns:
-                assert pattern in js_source, f"Missing border color: {pattern}"
-            
-            # Check labels
-            assert "label: 'Personal'" in js_source, "Missing Personal label"
-            assert "label: 'Group'" in js_source, "Missing Group label" 
-            assert "label: 'Public'" in js_source, "Missing Public label"
-            
-            print("✅ Color scheme properly differentiated")
-            print("   • Personal: Light Green (#90EE90)")
-            print("   • Group: Medium Green (#228B22)")
-            print("   • Public: Dark Green (#006400)")
-            
-        except Exception as color_e:
-            print(f"❌ Color scheme test failed: {color_e}")
-            return False
-        
-        # Test 4: Verify chart structure consistency
-        print("\n🧪 Test 4: Verify chart structure consistency")
-        
-        try:
-            # Check that all datasets have consistent properties
-            dataset_properties = [
-                "backgroundColor:",
-                "borderColor:",
-                "borderWidth: 2",
-                "fill: false",
-                "tension: 0.1"
-            ]
-            
-            for prop in dataset_properties:
-                count = js_source.count(prop)
-                assert count >= 3, f"Property {prop} should appear at least 3 times (once per dataset), found {count}"
-            
-            print("✅ Chart structure is consistent across all datasets")
-            
-        except Exception as structure_e:
-            print(f"❌ Chart structure test failed: {structure_e}")
-            return False
-        
-        print("\n📊 Test Summary:")
-        print("   ✅ Backend tracks public documents separately")
-        print("   ✅ Frontend integrates public documents data")  
-        print("   ✅ Three differentiated green colors implemented")
-        print("   ✅ Chart structure consistent across datasets")
-        
-        print("\n🎯 Integration Features:")
-        print("   • Public documents counted separately from personal/group")
-        print("   • Three-tier green color scheme for visual differentiation")
-        print("   • Date range calculation includes all document types")
-        print("   • Consistent chart properties and styling")
-        
+        js_file_path = os.path.join(parent_dir, 'application', 'single_app', 'static', 'js', 'control-center.js')
+        with open(js_file_path, 'r', encoding='utf-8') as f:
+            js_source = f.read()
+
+        for snippet in (
+            "public_created: activityData.public_documents_created || {}",
+            "public_deleted: activityData.public_documents_deleted || {}",
+            "renderCombinedDocumentsChart('documentsChart'",
+        ):
+            assert snippet in js_source, f"Frontend should pass public documents to the chart: {snippet}"
+        print("✅ Frontend integrates public documents data")
+
+        # Test 3: three greens for creations, three reds for deletions.
+        print("\n🧪 Test 3: Verify color scheme differentiation")
+        chart_start = js_source.index("renderCombinedDocumentsChart(canvasId, documentsData) {")
+        chart_source = js_source[chart_start:js_source.index("this.documentsChart = new Chart(", chart_start)]
+        expected_datasets = {
+            "Personal (New)": "#90EE90",
+            "Group (New)": "#228B22",
+            "Public (New)": "#006400",
+            "Personal (Deleted)": "#FFB6C1",
+            "Group (Deleted)": "#dc3545",
+            "Public (Deleted)": "#8B0000",
+        }
+        for label, color in expected_datasets.items():
+            label_at = chart_source.find(f"label: '{label}'")
+            assert label_at != -1, f"Missing dataset {label}"
+            assert f"borderColor: '{color}'" in chart_source[label_at:label_at + 200], f"{label} should use {color}"
+        print("✅ Color scheme properly differentiated")
+
         print("\n✅ All public documents dashboard integration tests passed!")
-        
-        print("\n📈 Expected Dashboard Behavior:")
-        print("   • Documents chart shows three lines: Personal, Group, Public")
-        print("   • Public documents appear in dark green (#006400)")
-        print("   • Legend differentiates between all three document types")
-        print("   • Activity trends include public workspace document uploads")
-        
         return True
-        
+
     except Exception as e:
         print(f"❌ Test failed: {e}")
         import traceback

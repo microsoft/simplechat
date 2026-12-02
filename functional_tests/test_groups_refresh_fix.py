@@ -2,11 +2,16 @@
 # test_groups_refresh_fix.py
 """
 Functional test for Groups Tab Refresh Fix.
-Version: 0.230.055
+Version: 0.261.535
 Implemented in: 0.230.055
 
 This test ensures that the groups tab refreshes automatically after "Refresh Data" 
 completes, matching the behavior of the users tab.
+
+The group table's members were renamed when it was rebuilt (503a3e067 "group
+table refresh", 9eca4741c "consolidated row generators"): ``groupPage``,
+``goToGroupsPage``, ``updateGroupBulkActionButton``; rows come from
+``createGroupRow``, which draws the status badge inline.
 """
 
 import sys
@@ -32,7 +37,7 @@ def test_groups_refresh_functionality():
         required_elements = [
             'loadGroups()',
             'renderGroups(',
-            'currentGroupPage',
+            'this.groupPage = 1;',
             'groupsPerPage',
             'groupSearchTerm',
             'groupStatusFilter',
@@ -40,11 +45,10 @@ def test_groups_refresh_functionality():
             'handleGroupSearchChange',
             'handleGroupFilterChange',
             'renderGroupsPagination',
-            'goToGroupPage',
-            'updateBulkGroupActionButton',
+            'goToGroupsPage(page)',
+            'updateGroupBulkActionButton()',
+            'createGroupRow(group)',
             'renderGroupDocumentMetrics',
-            'renderGroupIcon',
-            'renderGroupStatusBadge'
         ]
         
         missing_elements = []

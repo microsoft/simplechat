@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the unified chat navigation shell.
-Version: 0.241.023
+Version: 0.261.535
 Implemented in: 0.241.023
 
 This test ensures that chats in top-nav mode now use a single adaptive rail,
@@ -10,6 +10,12 @@ route the mobile hamburger into that rail, and keep the new inline desktop
 toggle instead of the old floating reopen control while avoiding duplicate
 Bootstrap offcanvas ownership for the chat rail while keeping the mobile
 drawer offset below the fixed header.
+
+Routes are blueprint endpoints since 094424bc0 (``frontend_chats.chats``,
+``frontend_workspace.workspace``, ...). #923 (c047d3497) moved the desktop
+toggle out of the chat header into the rail's own header
+(``id="sidebar-toggle-btn"``), and the font-size work (f5600b8ce, 056706d5b)
+sizes the header in rem and the drawers in ``dvh``.
 """
 
 from pathlib import Path
@@ -55,7 +61,7 @@ def test_top_nav_routes_chat_hamburger_to_chat_rail() -> bool:
     top_nav_template = read_text("application/single_app/templates/_top_nav.html")
 
     required_snippets = [
-        "{% set is_chat_page = request.endpoint == 'chats' %}",
+        "{% set is_chat_page = request.endpoint == 'frontend_chats.chats' %}",
         "top-nav-chat-nav",
         'data-bs-target="#sidebar-nav"',
         'aria-label="Open chat navigation"',
@@ -88,19 +94,17 @@ def test_chat_sidebar_is_adaptive_and_inline_toggle_exists() -> bool:
         "chat-sidebar-user-account",
         "chat-sidebar-mobile-sections",
         'top-nav-mobile-section-label">Workspace</div>',
-        "url_for('workspace')",
-        "url_for('group_workspaces')",
-        "url_for('public_directory')",
-    ]
-    required_chat_snippets = [
-        'id="chat-sidebar-inline-toggle"',
+        "url_for('frontend_workspace.workspace')",
+        "url_for('frontend_group_workspaces.group_workspaces')",
+        "url_for('frontend_public_workspaces.public_directory')",
+        'id="sidebar-toggle-btn"',
         'data-sidebar-toggle="toggle"',
     ]
     required_css_snippets = [
         "body.chat-top-nav-shell #sidebar-nav.chat-sidebar-nav",
         "body.chat-top-nav-shell #sidebar-nav.chat-sidebar-nav.show",
         "body.chat-top-nav-shell #sidebar-nav.chat-sidebar-nav .chat-sidebar-mobile-header",
-        "height: calc(100vh - var(--chat-sidebar-top));",
+        "height: calc(100dvh - var(--chat-sidebar-top)) !important;",
         "top: var(--chat-sidebar-top);",
     ]
     required_navigation_js_snippets = [
@@ -110,9 +114,9 @@ def test_chat_sidebar_is_adaptive_and_inline_toggle_exists() -> bool:
         "isChatRailNavigationDrawer(offcanvasElement)",
     ]
     required_navigation_css_snippets = [
-        "--top-nav-height: 66px;",
+        "--top-nav-height: 4.125rem;",
         ".top-nav-mobile-drawer.offcanvas-start {",
-        "height: calc(100vh - var(--top-nav-height));",
+        "height: calc(100dvh - var(--top-nav-height));",
         "top: var(--top-nav-height);",
         "z-index: 1046;",
     ]
@@ -123,7 +127,6 @@ def test_chat_sidebar_is_adaptive_and_inline_toggle_exists() -> bool:
     ]
 
     missing_snippets = [snippet for snippet in required_sidebar_snippets if snippet not in sidebar_template]
-    missing_snippets.extend(snippet for snippet in required_chat_snippets if snippet not in chats_template)
     missing_snippets.extend(snippet for snippet in required_css_snippets if snippet not in sidebar_css)
     missing_snippets.extend(snippet for snippet in required_navigation_css_snippets if snippet not in navigation_css)
     missing_snippets.extend(snippet for snippet in required_navigation_js_snippets if snippet not in navigation_js)
@@ -131,6 +134,10 @@ def test_chat_sidebar_is_adaptive_and_inline_toggle_exists() -> bool:
 
     if missing_snippets:
         print(f"Missing adaptive chat rail snippets: {missing_snippets}")
+        return False
+
+    if 'id="chat-sidebar-inline-toggle"' in chats_template:
+        print("Chat header still carries the old inline sidebar toggle")
         return False
 
     if 'id="floating-expand-btn"' in sidebar_template:
