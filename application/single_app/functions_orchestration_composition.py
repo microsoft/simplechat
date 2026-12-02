@@ -58,6 +58,7 @@ from functions_orchestration_result_runtime import (
     validate_tabular_requirement_readers,
 )
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, ResultUnavailableError
+from functions_orchestration_usage import ANSWER_COMPOSE_STAGE
 from functions_orchestration_schema import (
     STEP_STATUS_COMPLETED, STEP_STATUS_FAILED, STEP_STATUS_PARTIAL, access_failure, build_failure,
     build_step_result, failure_from_exception, safe_failure, step_input_specs, validate_inline_output_schema,
@@ -996,7 +997,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         recheck()
         response = (
             saved_completeness['original'] if saved_completeness
-            else invoke(messages, stage='orchestration_compose', metadata=metadata)
+            else invoke(messages, stage=ANSWER_COMPOSE_STAGE, metadata=metadata)
         )
         recheck()
         if check_policy['enabled']:
@@ -1314,7 +1315,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     },
                 )
                 recheck()
-                response = invoke(retry_messages, stage='orchestration_compose', metadata=metadata)
+                response = invoke(retry_messages, stage=ANSWER_COMPOSE_STAGE, metadata=metadata)
                 recheck()
                 values = prepared_values(response)
         calculation_answer = (
