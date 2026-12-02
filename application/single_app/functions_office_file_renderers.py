@@ -1389,7 +1389,7 @@ def render_prepared_pdf(
     checks: OfficeRenderChecks | None = None,
     image_resolver: Callable[[str], bytes] | None = None,
 ) -> RenderedOfficeFile:
-    """Render the report on the first layout that holds all of it (from 0.261.538).
+    """Render the report on the first layout that holds all of it (from 0.261.540).
 
     A report whose table or long word did not fit a portrait page failed as
     ``layout_overflow`` although the same content rendered as a Word file (run 10,

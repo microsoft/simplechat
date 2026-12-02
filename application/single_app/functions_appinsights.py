@@ -196,7 +196,7 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # fact was recorded. Closed vocabulary and server codes only.
     "turnoutcome", "lastattemptoutcome", "lastattemptcode",
     "ledgerphase", "ledgerauthor", "ledgerkind",
-    # Server codes whose values were dropped here (found in the sixth test run, 0.261.538):
+    # Server codes whose values were dropped here (found in the sixth test run, 0.261.540):
     # how an answer check ended and which format rule the answer broke, and the array of
     # a calculation program that broke its schema.
     "checkstatus", "reasoncode", "checkkind", "deterministicstatus", "candidatevalidationcode",

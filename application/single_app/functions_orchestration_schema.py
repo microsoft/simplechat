@@ -1933,7 +1933,7 @@ def validate_plan_document_source_kinds(
             binding = named_input.get('binding') or {}
             producer = steps_by_id.get(binding.get('step_id'))
             # A comments reader's result kept from an earlier turn was made from the
-            # documents that turn read (from 0.261.538).
+            # documents that turn read (from 0.261.540).
             read_documents = plan_document_ids({'steps': [producer]}) if producer else _string_list(
                 (result_documents or {}).get(binding.get('existing_result'))
             )
@@ -2171,7 +2171,7 @@ def _tabular_upstream_producers(step, steps_by_id, visited=None):
 def input_producer_facts(declared, steps_by_id, result_producers=None):
     """What produced a declared input: a step of this plan or a result an earlier turn kept.
 
-    One reading for every plan rule that asks it (from 0.261.538). A rule that looked only at
+    One reading for every plan rule that asks it (from 0.261.540). A rule that looked only at
     this plan's steps refused a plan that read the same reader's result from an earlier
     turn (run 10, TRE-16), which the planner had been told it may read. Returns None when
     the input names neither.
@@ -2245,7 +2245,7 @@ def _validate_tabular_composition_requirements(
                 binding, input_producer_facts(binding, steps_by_id, result_producers),
             )
             if problem:
-                # The finding names which condition failed (from 0.261.538): one sentence for
+                # The finding names which condition failed (from 0.261.540): one sentence for
                 # five conditions had the planner return the same plan.
                 raise _step_contract_error(
                     'Word provenance must name the complete prepared output of one native comments reader.',

@@ -2,17 +2,23 @@
 # test_sidebar_navigation_tab_preservation.py
 """
 Functional test for admin settings sidebar navigation tab preservation fix.
-Version: 0.229.046
+Version: 0.261.538
 Implemented in: 0.229.046
 
 This test specifically validates that the sidebar navigation properly preserves
 the active tab when saving settings, including both tab-level and section-level
 active states.
+
+Since c1bfca2a8 the sidebar renders every tab and section from
+``admin_settings_nav.ADMIN_NAV``, and the old "Search & Extract" tab was split
+into Search Index, Document Extraction and Audio & Video. A saved
+``#search-extract`` hash still resolves through ``LEGACY_TAB_REDIRECTS``.
 """
 
 import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.nav import ADMIN_NAV, iter_tabs  # noqa: E402
 
 def test_sidebar_navigation_structure():
     """Test that the sidebar navigation HTML structure is present."""
@@ -31,45 +37,47 @@ def test_sidebar_navigation_structure():
         with open(sidebar_nav_path, 'r', encoding='utf-8') as f:
             html_content = f.read()
             
-        # Check for required sidebar navigation elements
+        # The admin block renders from the navigation map, so its tab, section
+        # and submenu markup is templated rather than spelled out per tab.
         required_elements = [
             'id="admin-settings-toggle"',
-            'admin-nav-tab',  # Changed from class="admin-nav-tab" to just admin-nav-tab
-            'admin-nav-section',  # Changed from class="admin-nav-section" to just admin-nav-section
-            'data-tab="search-extract"',
-            'data-tab="general"',
-            'data-tab="agents"',
-            'data-section="azure-ai-search-section"',
-            'id="search-extract-submenu"'
+            '{% for admin_group in admin_nav %}',
+            'admin-nav-tab',
+            'admin-nav-section',
+            'data-tab="{{ admin_tab.id }}"',
+            'data-section="{{ admin_section.id }}"',
+            'id="{{ admin_tab.id }}-submenu"',
         ]
-        
-        missing_elements = []
-        for element in required_elements:
-            if element not in html_content:
-                missing_elements.append(element)
-                
+
+        missing_elements = [element for element in required_elements if element not in html_content]
         if missing_elements:
             print(f"❌ Missing required sidebar elements: {missing_elements}")
             return False
-            
-        # Verify search-extract tab structure specifically
-        search_extract_elements = [
-            'data-tab="search-extract"',
-            'Search & Extract',
-            'azure-ai-search-section',
-            'document-intelligence-section',
-            'multimedia-support-section'
+
+        # The cards the old Search & Extract tab held now live in three tabs.
+        sections_by_tab = {
+            tab["id"]: [section["id"] for section in tab["sections"]]
+            for _, tab in iter_tabs()
+        }
+        expected_placements = {
+            "search-index": "azure-ai-search-section",
+            "extraction": "document-intelligence-section",
+            "audio-video": "video-intelligence-section",
+            "agents": "agents-config",
+        }
+        misplaced = [
+            f"{section_id} not in {tab_id}"
+            for tab_id, section_id in expected_placements.items()
+            if section_id not in sections_by_tab.get(tab_id, [])
         ]
-        
-        found_search_elements = []
-        for element in search_extract_elements:
-            if element in html_content:
-                found_search_elements.append(element)
-                
-        if len(found_search_elements) < 4:  # Should find at least 4 of the 5 elements
-            print(f"❌ Insufficient search-extract tab structure. Found: {found_search_elements}")
+        if misplaced:
+            print(f"❌ Navigation map does not place the expected sections: {misplaced}")
             return False
-            
+
+        if not ADMIN_NAV:
+            print("❌ Navigation map is empty")
+            return False
+
         print("✅ Sidebar navigation structure is properly defined")
         return True
         
@@ -231,17 +239,23 @@ def test_search_extract_tab_specific():
                 content = f.read()
                 
             if file_name == "_sidebar_nav.html":
-                if 'data-tab="search-extract"' in content and 'Search & Extract' in content:
+                if 'data-tab="{{ admin_tab.id }}"' in content and 'admin_nav' in content:
                     search_extract_support['html_structure'] = True
-                    
+
             elif file_name == "admin_settings.js":
                 if 'search-extract' in content or 'data-tab' in content:
                     search_extract_support['js_tab_detection'] = True
-                    
+
             elif file_name == "admin_sidebar_nav.js":
-                if 'showAdminTab' in content and 'data-tab' in content:
+                # A saved #search-extract hash lands on the first of the tabs
+                # that replaced it.
+                if (
+                    'showAdminTab' in content
+                    and 'data-tab' in content
+                    and "'search-extract': 'web-research'" in content
+                ):
                     search_extract_support['js_navigation'] = True
-        
+
         missing_support = []
         for feature, supported in search_extract_support.items():
             if not supported:
@@ -252,7 +266,7 @@ def test_search_extract_tab_specific():
             return False
             
         print("✅ Search & Extract tab is properly supported")
-        print("   - HTML structure with data-tab='search-extract' ✓")
+        print("   - Sidebar tabs render from the navigation map ✓")
         print("   - JavaScript tab detection support ✓")
         print("   - JavaScript navigation functions ✓")
         return True

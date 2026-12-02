@@ -723,7 +723,7 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
     for key, source in sources.items():
         projected.extend(citations[key].values() if key in citations else [project(source)])
     if len(canonical_bytes(projected)) > MAX_DESCRIPTOR_BYTES:
-        # More citations than one answer's list holds. Before 0.261.538 this refused the
+        # More citations than one answer's list holds. Before 0.261.540 this refused the
         # whole step, and the next attempt met the same list (run 10, FDA-05: four attempts).
         # The list is now filled one citation per source in turn, in the order they were
         # kept, so every source stays cited; how many are left out is logged and counted.

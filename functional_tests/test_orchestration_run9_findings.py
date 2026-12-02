@@ -210,7 +210,7 @@ def test_a_calculations_author_is_given_the_programs_accepted_earlier(monkeypatc
     monkeypatch.setattr(native, "log_event", lambda *args, **kwargs: None)
     context = types.SimpleNamespace(conversation_id="conversation-1", run_id="run-now", turn_id="turn-now")
     arguments = {"document_ids": ["catalog", "sales"]}
-    # 0.261.538: the program is given in this turn's dataset names and order.
+    # 0.261.540: the program is given in this turn's dataset names and order.
     prepared = [
         {"document_id": "catalog", "alias": "catalog", "headers": ["sku", "price"]},
         {"document_id": "sales", "alias": "sales", "headers": ["code", "quantity"]},

@@ -639,7 +639,7 @@ def _key(row, columns, normalization):
 
 
 def _date(value, *, optional=False, detail=None):
-    """The date a cell writes, read as every expression reads one (from 0.261.538).
+    """The date a cell writes, read as every expression reads one (from 0.261.540).
 
     A date, a date and time, or ISO 8601 text that begins YYYY-MM-DD. Before, a join's
     effective date and a running total's order accepted only the ten-character form, so a
@@ -664,7 +664,7 @@ def _column_dates(rows, column, *, check, role, empty_is_no_value):
     """Every row's date in one column, with None where the cell is empty.
 
     A column with cells that are not dates is one finding for the whole column: how many
-    rows, how many of them are empty, and what kinds the others are (from 0.261.538).
+    rows, how many of them are empty, and what kinds the others are (from 0.261.540).
     Before, the finding named the first such row, and an author corrected one row at a time.
     """
     dates, kinds, empty, first = [], defaultdict(int), 0, None
@@ -758,7 +758,7 @@ def _typed_key(value, role, position):
 def _require_column_keys(rows, column, role):
     """Every row has a usable key in ``column``, or one finding for the whole column.
 
-    States how many rows have none and how many of those are empty (from 0.261.538; before,
+    States how many rows have none and how many of those are empty (from 0.261.540; before,
     the first such row was named and its author corrected one row at a time).
     """
     empty, kinds, first = 0, defaultdict(int), None
@@ -1501,7 +1501,7 @@ def calculate_relational_sources(
     read = result_datasets(spec)
     if set(datasets) != {item["alias"] for item in spec["datasets"]}:
         # The preparation fixed each dataset's name. A program that names one differently is
-        # told the names, like any other finding (from 0.261.538; before, the step ended).
+        # told the names, like any other finding (from 0.261.540; before, the step ended).
         raise TabularRelationalError(
             "relational_selection_invalid", detail={
                 "check": "dataset_names_mismatch",

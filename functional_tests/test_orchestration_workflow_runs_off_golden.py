@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 0.261.538
+Version: 0.261.540
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -42,7 +42,7 @@ that applies whatever the gated setting says:
 - workflow planning (proposals on): 17d2a5cc7 (min_interval_seconds 3600 -> 1, honor requested
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
 
-Recaptured in 0.261.538 (findings of the sixth orchestration test run). Every difference is
+Recaptured in 0.261.540 (findings of the sixth orchestration test run). Every difference is
 the calculation grammar's text in the capability contracts (an empty effective date, and one
 reading of a date) or a line number in a planner log site.
 

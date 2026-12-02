@@ -197,7 +197,7 @@ def apply_document_analysis_options(result, analysis_options):
         missing = [field for field in options['required_fields'] if field not in record['values']]
         if missing:
             # A required field a finding does not state is no value for that field, and is
-            # counted (from 0.261.538). Before, the whole finding was excluded, although a
+            # counted (from 0.261.540). Before, the whole finding was excluded, although a
             # finding that wrote the field as null was kept: run 10's FDA-02 lost all ten
             # of its findings this way and the step failed.
             record = {**record, 'values': {**record['values'], **dict.fromkeys(missing)}}

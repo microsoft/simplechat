@@ -195,7 +195,7 @@ def test_prepared_citation_cannot_introduce_another_document_or_scope(runtime, c
 
 
 def test_citation_metadata_limit_lists_what_fits_and_logs_the_rest(runtime, monkeypatch):
-    # 0.261.538: an answer that cites more passages than its list holds keeps its step. Before,
+    # 0.261.540: an answer that cites more passages than its list holds keeps its step. Before,
     # the step was refused and the next attempt met the same list.
     case, reference = _retained_prepared(runtime, [
         {'document_id': 'document-1', 'citation_id': f'chunk-{index}', 'file_name': 'Long title ' * 100}

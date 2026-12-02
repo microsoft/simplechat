@@ -1,7 +1,7 @@
 # Findings of the Sixth Test Run
 
-Version: 0.261.538
-Fixed in: 0.261.538
+Version: 0.261.540
+Fixed in: 0.261.540
 
 ## Issue
 

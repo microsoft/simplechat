@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 0.261.538
+Version: 0.261.540
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -53,7 +53,7 @@ that applies whatever the gated setting says:
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
 - run steps: 385966035 also adds response_policy to the compose steps of the executed plan.
 
-Recaptured in 0.261.538 (findings of the sixth orchestration test run). Every difference is
+Recaptured in 0.261.540 (findings of the sixth orchestration test run). Every difference is
 the calculation grammar's text in the capability contracts (an empty effective date, and one
 reading of a date) or a line number in a planner log site.
 

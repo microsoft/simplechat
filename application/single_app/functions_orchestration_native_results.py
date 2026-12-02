@@ -1131,7 +1131,7 @@ def _established_programs(context, store, step, arguments, user_id, prepared_sou
                     or planned.get("capability_id") != "tabular_analyze"
                     or planned_arguments.get("native_operation") != "relate"
                     # A program over some of these sources counts the rows of those sources
-                    # (from 0.261.538). Run 10's TRE-09 calculated one baseline from two
+                    # (from 0.261.540). Run 10's TRE-09 calculated one baseline from two
                     # files and another from nine, 21 rows and then 23, because the
                     # second author was never shown the first program.
                     or not planned_arguments.get("document_ids")
@@ -1146,7 +1146,7 @@ def _established_programs(context, store, step, arguments, user_id, prepared_sou
                 if isinstance(earlier, dict) and earlier.get("phase") == "retained" and isinstance(
                     earlier.get("program"), dict,
                 ):
-                    # From 0.261.538 the author is given the program in this turn's names,
+                    # From 0.261.540 the author is given the program in this turn's names,
                     # and only one that passes this turn's own checks.
                     program = _program_in_these_names(earlier["program"], prepared_sources)
                     try:
@@ -1538,7 +1538,7 @@ def _safe_program_correction(error):
         type(category) is not str or category in _NOT_RETURNED_CODES or category.endswith("_limit")
         or check in _NOT_RETURNED_CHECKS
         # Which documents the program reads is the plan's, except their order, which it wrote.
-        # and the names it gave the datasets, which the preparation fixed (from 0.261.538).
+        # and the names it gave the datasets, which the preparation fixed (from 0.261.540).
         or category == "relational_selection_invalid" and check not in (
             "document_ids_mismatch", "dataset_names_mismatch",
         )

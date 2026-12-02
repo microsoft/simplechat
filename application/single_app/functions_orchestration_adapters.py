@@ -464,7 +464,7 @@ def _failed_result(summary, error, replan_hint=None):
         failure=failure,
         replan_hint=replan_hint,
     )
-    # Why this adapter gave up, for the log only (from 0.261.538): the executor records it
+    # Why this adapter gave up, for the log only (from 0.261.540): the executor records it
     # with the run and step and removes it. ``summary`` is this module's own fixed text.
     # Before, the reason was dropped here and the run said only that a step failed.
     result['failure_cause'] = {
