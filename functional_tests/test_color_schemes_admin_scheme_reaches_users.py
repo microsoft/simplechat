@@ -2,8 +2,8 @@
 # test_color_schemes_admin_scheme_reaches_users.py
 """
 Functional test for the admin color scheme reaching every user's browser.
-Version: 0.261.541
-Implemented in: 0.261.541
+Version: 0.261.542
+Implemented in: 0.261.542
 
 This test ensures that sanitize_settings_for_user passes the administrator's V2 color scheme
 through unchanged. It used to add the top-level `public_workspace_labels` field to every
@@ -50,7 +50,7 @@ DARK = {
 
 def test_version_is_at_least_implementation_version():
     """The app version includes this fix."""
-    assert_app_version_at_least("0.261.541")
+    assert_app_version_at_least("0.261.542")
 
 
 def test_color_scheme_is_sent_exactly_as_stored():

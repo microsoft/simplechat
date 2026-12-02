@@ -1,6 +1,6 @@
 # Administrator Color Scheme Not Applied Fix
 
-**Version:** 0.261.541
+**Version:** 0.261.542
 
 ## Issue
 
@@ -25,7 +25,7 @@ A user's custom color mode comes from the user settings document, which is not p
 ### Files Modified
 
 - `application/single_app/functions_settings.py`: the recursive filtering moved to a nested helper, `_strip_sensitive_settings()`, which only removes fields. `sanitize_settings_for_user()` calls it once and then adds the derived fields (logo flags, Latest Features visibility, migration notice override, `public_workspace_labels`) to the top level only.
-- `application/single_app/config.py`: version 0.261.541.
+- `application/single_app/config.py`: version 0.261.542.
 - `functional_tests/test_color_schemes_admin_scheme_reaches_users.py`: new test.
 - `functional_tests/test_mcp_user_settings_ingestion.py`: `GET /api/user/settings` now has `public_workspace_labels` on the top level of the response rather than inside its nested `settings` object (where it had been computed from the user document, not the app settings). No client read it there; the test asserts the new place.
 

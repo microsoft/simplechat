@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.541)**
+### **(v0.261.542)**
 
 #### Bug Fixes
 
@@ -11,6 +11,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The settings sent to the browser had the top-level `public_workspace_labels` field copied into every nested object, including each color palette. The V2 client accepts a palette only when it holds exactly its colors, so it dropped the whole scheme. Secrets are still stripped at every level; the derived fields are now added to the top level only.
     *   A user's own custom color mode was not affected, since it comes from user settings.
     *   (Ref: `functions_settings.py`, `sanitize_settings_for_user`, `useColorSchemeRuntime.ts`, `test_color_schemes_admin_scheme_reaches_users.py`, `ADMIN_COLOR_SCHEME_NOT_APPLIED_FIX.md`)
+
+### **(v0.261.541)**
+
+#### User Interface Enhancements
+
+*   **Control Center Link Beside Enable Chat Links**
+    *   While Enable Chat Links is on, Admin Settings → Chat Experience → Chat Links shows a link to Control Center's Chat Links section, where administrators create global links and review or revoke every link. It opens in a new tab, so unsaved settings are kept.
+    *   Both the classic and V2 Admin Settings pages show it, and both open the V2 Control Center, the only place global links are created.
+    *   (Ref: `admin_settings_fields.py`, `chat-experience.html`, `admin_settings.js`, `ChatLinksControlCenterLink.tsx`, `AdminSettingsPage.tsx`, `test_admin_chat_links_control_center_link.py`)
 
 ### **(v0.261.540)**
 
