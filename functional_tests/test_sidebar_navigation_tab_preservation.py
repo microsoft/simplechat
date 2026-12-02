@@ -2,7 +2,7 @@
 # test_sidebar_navigation_tab_preservation.py
 """
 Functional test for admin settings sidebar navigation tab preservation fix.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.229.046
 
 This test specifically validates that the sidebar navigation properly preserves

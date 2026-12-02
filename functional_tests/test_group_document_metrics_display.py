@@ -2,7 +2,7 @@
 # test_group_document_metrics_display.py
 """
 Functional test for group document metrics display in Control Center.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.230.048
 
 This test ensures that group document metrics are displayed in the same format as user 

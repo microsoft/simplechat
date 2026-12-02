@@ -2,7 +2,7 @@
 # test_public_documents_dashboard_integration.py
 """
 Functional test for public documents dashboard integration.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.230.083
 
 This test verifies that public workspace documents are properly integrated 

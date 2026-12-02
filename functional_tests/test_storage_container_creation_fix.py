@@ -2,7 +2,7 @@
 # test_storage_container_creation_fix.py
 """
 Functional test for storage account container creation fix.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.229.016
 
 This test ensures that the storage account containers for personal (user-documents),

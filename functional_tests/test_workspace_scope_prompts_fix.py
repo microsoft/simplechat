@@ -2,7 +2,7 @@
 # test_workspace_scope_prompts_fix.py
 """
 Functional test for workspace scope affecting prompts functionality.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.239.124
 
 This test ensures that chat prompt loading remains scope-aware for personal,

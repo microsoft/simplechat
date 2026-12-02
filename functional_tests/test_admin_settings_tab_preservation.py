@@ -2,7 +2,7 @@
 # test_admin_settings_tab_preservation.py
 """
 Functional test for admin settings tab preservation fix.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.229.032
 
 This test ensures that when saving admin settings from any tab, 

@@ -2,7 +2,7 @@
 # test_microphone_permission_management.py
 """
 Functional test for microphone permission management feature.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.234.108
 
 Since #912 (3fab884e5) the profile page no longer offers a remember / ask

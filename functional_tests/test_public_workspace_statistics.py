@@ -2,7 +2,7 @@
 # test_public_workspace_statistics.py
 """
 Functional test for public workspace statistics and status management.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.239.147
 
 This test ensures that public workspace statistics (last activity, recent activity count, 

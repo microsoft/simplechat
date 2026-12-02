@@ -2,7 +2,7 @@
 # test_multimedia_support_reorganization.py
 """
 Functional test for multimedia support reorganization and shared speech guidance.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.241.010
 
 This test ensures that:

@@ -2,7 +2,7 @@
 # test_groups_refresh_comprehensive.py
 """
 Final validation test for Groups Tab Refresh Fix.
-Version: 0.261.537
+Version: 0.261.538
 
 This test performs comprehensive validation of the groups refresh functionality
 to ensure the fix completely resolves the issue.

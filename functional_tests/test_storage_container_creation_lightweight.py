@@ -2,7 +2,7 @@
 # test_storage_container_creation_lightweight.py
 """
 Functional test for storage account container creation fix - lightweight version.
-Version: 0.261.537
+Version: 0.261.538
 Implemented in: 0.229.016
 
 This test validates that the storage container creation logic is properly implemented
