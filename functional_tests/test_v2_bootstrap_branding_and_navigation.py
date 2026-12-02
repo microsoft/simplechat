@@ -54,6 +54,7 @@ LIFTED_FUNCTIONS = (
 
 branding_urls = import_app_module("functions_branding_urls")
 fields_module = import_app_module("admin_settings_fields")
+landing_layout = import_app_module("functions_landing_layout")
 
 
 def load_builders(custom_pages_nav=None, nav_raises=False, latest_visible=True, development=False):
@@ -90,7 +91,8 @@ def load_builders(custom_pages_nav=None, nav_raises=False, latest_visible=True, 
         "build_custom_logo_urls": branding_urls.build_custom_logo_urls,
         "build_favicon_url": branding_urls.build_favicon_url,
         "is_safe_external_link_url": fields_module.is_safe_external_link_url,
-        "LANDING_PAGE_ALIGNMENTS": fields_module.LANDING_PAGE_ALIGNMENTS,
+        "LANDING_PAGE_ALIGNMENTS": landing_layout.LANDING_PAGE_ALIGNMENTS,
+        "normalize_landing_content_width": landing_layout.normalize_landing_content_width,
         "LOGO_SCALE_DEFAULT_PERCENT": fields_module.LOGO_SCALE_DEFAULT_PERCENT,
         "LOGO_SCALE_MIN_PERCENT": fields_module.LOGO_SCALE_MIN_PERCENT,
         "LOGO_SCALE_MAX_PERCENT": fields_module.LOGO_SCALE_MAX_PERCENT,
@@ -230,6 +232,23 @@ def test_landing_page_fields_are_sent_and_bounded():
     assert configured["landing_page_text"] == "# Welcome"
     assert configured["landing_page_alignment"] == "center"
     assert configured["landing_page_logo_scale_percent"] == 250
+
+    # Content width: standard (the original 768px column) unless a known width is stored.
+    assert blank["landing_page_content_width"] == "standard"
+    assert build({"landing_page_content_width": "wide"}, {})["landing_page_content_width"] == "wide"
+    assert build({"landing_page_content_width": "huge"}, {})["landing_page_content_width"] == "standard"
+
+    # The title has one switch per place. A missing switch shows the title.
+    assert blank["show_title_in_navigation"] is True
+    assert blank["show_title_on_home_page"] is True
+    assert blank["show_title_on_public_pages"] is True
+    wordmark = build(
+        {"show_app_title_in_navigation": True, "show_app_title_on_home_page": False},
+        {},
+    )
+    assert wordmark["show_title_in_navigation"] is True
+    assert wordmark["show_title_on_home_page"] is False
+    assert "hide_app_title" not in wordmark, "The retired switch is no longer sent"
 
     # A value outside the slider's range would render an unusable page rather than
     # being rejected at the door, so it is clamped to what the slider offers.

@@ -336,7 +336,6 @@ NON_PATCHABLE_KEYS = {
 TEXT_INPUT_TYPES = ("text", "email", "url", "time", "timezone")
 
 
-LANDING_PAGE_ALIGNMENTS = ("left", "center", "right")
 USER_AGREEMENT_APPLY_TO_VALUES = ("personal", "group", "public", "chat")
 
 # Mirrors AGENTS_PAGE_PROMOTED_POPULAR_ORDER_OPTIONS in functions_settings.py.
@@ -619,11 +618,31 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
         },
         {
-            "key": "hide_app_title",
+            "key": "show_app_title_in_navigation",
             "type": "switch",
-            "label": "Hide Application Title",
-            "help": "Show only the logo in the header and navigation.",
-            "default": False,
+            "label": "Show Title in Navigation",
+            "help": (
+                "The title beside the logo in the sidebar and the top bar. Turn it off when "
+                "the logo already carries the name."
+            ),
+            "default": True,
+        },
+        {
+            "key": "show_app_title_on_home_page",
+            "type": "switch",
+            "label": "Show Title on Home Page",
+            "help": (
+                "The heading under the logo on the home page. Turn it off when the logo is a "
+                "wordmark, so the name is not shown twice."
+            ),
+            "default": True,
+        },
+        {
+            "key": "show_app_title_on_public_pages",
+            "type": "switch",
+            "label": "Show Title on Sign-in and Access Pages",
+            "help": "The sign-in, terms of use and access restricted pages.",
+            "default": True,
         },
         {
             "key": "landing_page_logo_scale_percent",
@@ -673,10 +692,29 @@ ADMIN_SETTINGS_FIELDS = {
     ],
     "home-page-text-section": [
         {
+            "key": "landing_page_content_width",
+            "type": "select",
+            "label": "Content Width",
+            "help": (
+                "How wide the home page text may grow. The logo and the Start chatting "
+                "button stay centered."
+            ),
+            "default": "standard",
+            "options": [
+                {"value": "narrow", "label": "Narrow (640 px)"},
+                {"value": "standard", "label": "Standard (768 px)"},
+                {"value": "wide", "label": "Wide (1040 px)"},
+                {"value": "full", "label": "Full width"},
+            ],
+        },
+        {
             "key": "landing_page_alignment",
             "type": "select",
-            "label": "Markdown Alignment",
-            "help": "How the landing page markdown is aligned on the home page.",
+            "label": "Default Alignment",
+            "help": (
+                "Used for any text outside an alignment block. Wrap lines in :::center and ::: "
+                "(or :::left, :::right) to align them on their own."
+            ),
             "default": "left",
             "options": [
                 {"value": "left", "label": "Left"},
@@ -698,10 +736,14 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "landing_page_text",
             "type": "textarea",
             "label": "Landing Page Text",
-            "help": "Markdown is supported.",
+            "help": (
+                "Markdown is supported, including tables. Use the toolbar to align a block "
+                "or lay passages out in columns."
+            ),
             "default": "",
-            "rows": 8,
+            "rows": 12,
             "markdown": True,
+            "layout_blocks": True,
             "max_length": 20000,
             "depends_on": {"key": "enable_landing_page_editor", "equals": True},
         },

@@ -203,6 +203,8 @@ export interface AdminField {
     max_length?: number;
     rows?: number;
     markdown?: boolean;
+    /** Offer the alignment, columns and table toolbar (home page text only). */
+    layout_blocks?: boolean;
     word_limit?: number;
     options?: AdminFieldOption[];
     min?: number;

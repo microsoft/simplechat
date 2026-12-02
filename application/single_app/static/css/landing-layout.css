@@ -1,0 +1,144 @@
+/* landing-layout.css
+   Width and layout blocks for the home page text in the classic interfaces: the Bootstrap
+   home page (templates/index.html) and the modern standalone landing page
+   (templates/modern/landing.html). V2 draws the same blocks with Tailwind classes in
+   application/v2_ui/src/components/ui/PlainMarkdown.tsx; keep the widths and the column
+   breakpoint in step with it.
+
+   The wrappers come from functions_landing_layout.py. Colors are drawn from currentColor so
+   one rule set reads in light and dark mode under either stylesheet. */
+
+/* ---------- Content width ---------- */
+.landing-content {
+    width: 100%;
+    margin-inline: auto;
+}
+
+.landing-width-narrow {
+    max-width: 40rem;
+}
+
+.landing-width-standard {
+    max-width: 48rem;
+}
+
+.landing-width-wide {
+    max-width: 65rem;
+}
+
+.landing-width-full {
+    max-width: none;
+}
+
+/* The modern standalone page sizes its panel from --ms-column-width. */
+.ms-page-landing-narrow {
+    --ms-column-width: 40rem;
+}
+
+.ms-page-landing-standard {
+    --ms-column-width: 48rem;
+}
+
+.ms-page-landing-wide {
+    --ms-column-width: 65rem;
+}
+
+.ms-page-landing-full {
+    --ms-column-width: 100%;
+}
+
+/* ---------- Alignment blocks ---------- */
+.landing-align-left {
+    text-align: start;
+}
+
+.landing-align-center {
+    text-align: center;
+}
+
+.landing-align-right {
+    text-align: end;
+}
+
+/* ---------- Columns ---------- */
+.landing-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin: 0 0 1rem;
+}
+
+/* Columns stack on a phone and sit side by side once there is room for them. */
+@media (min-width: 44em) {
+    .landing-columns-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .landing-columns-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .landing-columns-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 62em) {
+    .landing-columns-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.landing-column {
+    min-width: 0;
+}
+
+.landing-columns-cards > .landing-column {
+    padding: 1rem 1.125rem;
+    border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: 0.75rem;
+    background-color: color-mix(in srgb, currentColor 4%, transparent);
+}
+
+.landing-column > :first-child,
+.landing-block > :first-child {
+    margin-top: 0;
+}
+
+.landing-column > :last-child,
+.landing-block > :last-child {
+    margin-bottom: 0;
+}
+
+.landing-block {
+    margin: 0 0 1rem;
+}
+
+/* ---------- Tables (Bootstrap home page) ----------
+   The modern standalone page already styles tables through .ms-prose. */
+.landing-classic table {
+    width: 100%;
+    margin: 0 0 1rem;
+    border-collapse: collapse;
+    text-align: start;
+}
+
+.landing-classic th,
+.landing-classic td {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    vertical-align: top;
+}
+
+.landing-classic th {
+    background-color: color-mix(in srgb, currentColor 6%, transparent);
+    font-weight: 600;
+}
+
+/* A wide table scrolls inside its own box rather than stretching the page. */
+@media (max-width: 43.99em) {
+    .landing-classic table {
+        display: block;
+        overflow-x: auto;
+    }
+}

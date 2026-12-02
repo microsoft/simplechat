@@ -31,7 +31,6 @@ from werkzeug.routing import BuildError
 
 from admin_app_roles import get_app_role_requirements
 from admin_settings_fields import (
-    LANDING_PAGE_ALIGNMENTS,
     LOGO_SCALE_DEFAULT_PERCENT,
     LOGO_SCALE_MAX_PERCENT,
     LOGO_SCALE_MIN_PERCENT,
@@ -92,6 +91,7 @@ from functions_conversation_contents import is_conversation_contents_drawer_enab
 from functions_custom_pages import get_custom_pages_nav
 from functions_governance import GOVERNANCE_AUDITED_SETTING_KEYS
 from functions_idle_timeout import build_idle_timeout_bootstrap
+from functions_landing_layout import LANDING_PAGE_ALIGNMENTS, normalize_landing_content_width
 from functions_ui_mode import get_ui_policy
 from document_source_selection import DocumentSourceSelectionError
 from functions_document_source_discovery import discover_document_sources
@@ -354,7 +354,11 @@ def _build_branding(raw_settings, public_settings):
 
     return {
         "app_title": public_settings.get("app_title") or "SimpleChat",
-        "hide_app_title": bool(raw_settings.get("hide_app_title", False)),
+        # One switch per place the title appears. A missing value is shown, which is
+        # what an install that never hid the title expects.
+        "show_title_in_navigation": bool(raw_settings.get("show_app_title_in_navigation", True)),
+        "show_title_on_home_page": bool(raw_settings.get("show_app_title_on_home_page", True)),
+        "show_title_on_public_pages": bool(raw_settings.get("show_app_title_on_public_pages", True)),
         "show_logo": show_logo,
         "logo_url": logo_url if show_logo else None,
         "logo_dark_url": logo_dark_url if show_logo else None,
@@ -367,6 +371,9 @@ def _build_branding(raw_settings, public_settings):
         # the page.
         "landing_page_text": str(raw_settings.get("landing_page_text") or "").strip(),
         "landing_page_alignment": landing_alignment,
+        "landing_page_content_width": normalize_landing_content_width(
+            raw_settings.get("landing_page_content_width")
+        ),
         "landing_page_logo_scale_percent": _coerce_logo_scale(
             raw_settings.get("landing_page_logo_scale_percent")
         ),
@@ -871,7 +878,8 @@ def register_route_backend_v2(bp):
             "return_path": return_path,
             "branding": {
                 "app_title": branding["app_title"],
-                "hide_app_title": branding["hide_app_title"],
+                # The terms page is a public page, so it follows that switch.
+                "hide_app_title": not branding["show_title_on_public_pages"],
                 "show_logo": branding["show_logo"],
                 "logo_url": branding["logo_url"],
                 "logo_dark_url": branding["logo_dark_url"],

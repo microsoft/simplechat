@@ -128,7 +128,7 @@
                     <img src="{{ url_for('static', filename='images/logo-lightmode.png') }}" alt="Logo" />
                 {% endif %}
             {% endif %}
-            {% if not app_settings.hide_app_title %}
+            {% if app_settings.show_app_title_on_public_pages is not sameas false %}
                 <p class="terms-app-title">{{ app_settings.app_title or 'SimpleChat' }}</p>
             {% endif %}
         </section>
