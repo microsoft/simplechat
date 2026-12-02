@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.531)**
+### **(v0.261.532)**
 
 #### New Features
 
@@ -20,6 +20,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   **Hide Application Title** is replaced by three switches: navigation (sidebar and top bar), home page, and sign-in and access pages. A logo that already carries the name can drop the repeated home page heading while the sidebar keeps the title.
     *   An install that had the title hidden keeps it hidden everywhere: the stored setting migrates to all three switches on load.
     *   (Ref: `functions_settings.py` `normalize_app_title_visibility_settings`, `admin_settings_fields.py`, `route_backend_v2.py`, `Sidebar.tsx`, `_sidebar_nav.html`, `_top_nav.html`, `modern/standalone_base.html`)
+
+### **(v0.261.531)**
+
+#### Bug Fixes
+
+*   **Test Selection Sees a Changed Decorator**
+    *   `scripts/select_tests.py` compared top-level functions and classes from the `def` or `class` line, so their decorators belonged to no definition. A pull request that removed `@login_required` from one route handler and edited another function in the same module ran the tests of the other function only.
+    *   A definition's source now starts at its first decorator. A changed decorator selects the tests of the function or class it decorates, and a change to a decorator such as `swagger_route` reaches the top-level handlers that carry it.
+    *   A change to a decorator alone selects the tests of the decorated definition, where it used to select every test of the module.
+    *   Selections grow only where a decorator's own code changes: a change to `get_auth_security` or `swagger_route` selects 34 more files (413 to 447 and 419 to 453 of 2,045). A version bump (402) and a change to `login_required` (672) select the same files as before.
+    *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, [Functional Test Selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/FUNCTIONAL_TEST_SELECTION.md), `FUNCTIONAL_TEST_SELECTION_DECORATOR_CHANGES_FIX.md`)
 
 ### **(v0.261.530)**
 

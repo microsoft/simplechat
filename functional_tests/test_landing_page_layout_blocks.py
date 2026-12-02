@@ -2,8 +2,8 @@
 # test_landing_page_layout_blocks.py
 """
 Functional test for home page layout blocks, content width and per-location title switches.
-Version: 0.261.531
-Implemented in: 0.261.531
+Version: 0.261.532
+Implemented in: 0.261.532
 
 This test ensures that:
   - the home page text grammar (:::center, :::columns, +++) parses as documented, leaves
@@ -52,7 +52,7 @@ def _render(text):
 
 
 def test_plain_markdown_is_one_passage():
-    assert_app_version_at_least("0.261.531")
+    assert_app_version_at_least("0.261.532")
     text = "# Welcome\n\nSome **bold** text.\n\n- one\n- two"
     assert layout.parse_landing_layout(text) == [{"kind": "markdown", "text": text}]
 

@@ -6,6 +6,10 @@ Updated in **0.261.530**: names are followed inside the changed module, on modul
 objects (`planner.plan_request`) and through the helper code a test imports. See
 [FUNCTIONAL_TEST_SELECTION_INDIRECT_DEPENDENCIES_FIX.md](../fixes/FUNCTIONAL_TEST_SELECTION_INDIRECT_DEPENDENCIES_FIX.md).
 
+Updated in **0.261.531**: the decorators of a top-level function or class are
+part of its definition. See
+[FUNCTIONAL_TEST_SELECTION_DECORATOR_CHANGES_FIX.md](../fixes/FUNCTIONAL_TEST_SELECTION_DECORATOR_CHANGES_FIX.md).
+
 ## Overview and Purpose
 
 Since 0.261.494, every pull request ran all 2,000 Python functional test files,
@@ -50,7 +54,10 @@ Development:
    selected.
 4. **Changed application modules**: the selector compares each changed module
    with its version at the merge base. The changed names are its top-level
-   functions, classes and assignments whose source differs. A changed statement
+   functions, classes and assignments whose source differs. The source of a
+   function or class starts at its first decorator (0.261.531): a decorator that
+   was added, removed or edited changes the definition, and a definition uses
+   the names in its decorators. A changed statement
    that defines no name, or a file that cannot be compared, makes the whole
    module count as changed: every test that refers to it is selected, and every
    name it defines counts as changed for its importers.
@@ -113,9 +120,6 @@ of the functions that write it into what they produce, and the tests of
 * Name matching in a test's own text is textual: a test that uses an unrelated
   name equal to a changed one is selected anyway. That costs time, not
   correctness.
-* A changed decorator on a top-level function is not seen as a change to that
-  function. If nothing else in the module changed, the whole module counts as
-  changed; if other names changed too, only those are followed.
 * Selection takes 20 to 25 seconds; every Python job repeats it, so all jobs run
   the same list.
 
@@ -145,7 +149,7 @@ To require the functional tests in branch protection, require the single
 * `functional_tests/test_functional_suite_ci_runner.py` covers the rules above.
   The paths added in 0.261.530 are tested on a small application and test suite
   written for the purpose, and on the six test files whose omission showed the
-  gap.
+  gap. Decorators (0.261.531) are tested on the same small application.
 * Run over the 25 pull requests merged into Development up to 0.261.525, one
   changed test infrastructure and ran everything. Of the other 24:
 
