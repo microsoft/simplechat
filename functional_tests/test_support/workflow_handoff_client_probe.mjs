@@ -1,5 +1,5 @@
-// test_v2_orchestration_workflow_handoff_client.mjs
-// Version: 0.261.295
+// workflow_handoff_client_probe.mjs
+// Version: 0.261.526
 // Implemented in: 0.261.295
 // Executes V2's client for Phase 7 workflow hand-offs (7b) against a fetch that records every
 // request: the list parser (fail closed, with actions as the server's strings), Accept in both
@@ -10,14 +10,18 @@
 // notice for a hand-off run. Every server fact the client mirrors is read from the server modules
 // themselves, by evaluating their constants with Python's ast module, so a change on either side
 // fails here first.
+//
+// It lives in test_support/ (0.261.526) because its server probe imports the application's
+// modules, which need the app's Python packages; test_v2_orchestration_workflow_handoff_client.py
+// runs it under the Python job, where they are installed.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import './test_support/tsResolve.mjs';
-import { at, deliveredRow, statusResponse, statusRow } from './test_support/workflowRunStatusFixtures.mjs';
+import './tsResolve.mjs';
+import { at, deliveredRow, statusResponse, statusRow } from './workflowRunStatusFixtures.mjs';
 
 const calls = [];
 const allCalls = [];
@@ -67,8 +71,8 @@ const {
     workflowHandoffRetryable,
     workflowHandoffRunStatusLabel,
     workflowHandoffTrackedRun,
-} = await import('../application/v2_ui/src/lib/workflowHandoffs.ts');
-const { ApiError } = await import('../application/v2_ui/src/lib/apiClient.ts');
+} = await import('../../application/v2_ui/src/lib/workflowHandoffs.ts');
+const { ApiError } = await import('../../application/v2_ui/src/lib/apiClient.ts');
 const {
     WORKFLOW_RUN_STATUS_PATH,
     WORKFLOW_RUN_STATUS_UNAVAILABLE,
@@ -76,27 +80,27 @@ const {
     workflowRunRowControls,
     workflowRunStatusLabel,
     workflowWaitingText,
-} = await import('../application/v2_ui/src/lib/workflowRunStatus.ts');
+} = await import('../../application/v2_ui/src/lib/workflowRunStatus.ts');
 const { APPROVAL_FLOOR_CAPABILITIES, normalizePlan, planHasApprovalFloor } = await import(
-    '../application/v2_ui/src/lib/orchestrationPlan.ts'
+    '../../application/v2_ui/src/lib/orchestrationPlan.ts'
 );
 const { parseWorkflowDeliveryMetadata, workflowDeliveryRun } = await import(
-    '../application/v2_ui/src/lib/workflowDelivery.ts'
+    '../../application/v2_ui/src/lib/workflowDelivery.ts'
 );
-const { describeNotification, normalizeNotification } = await import('../application/v2_ui/src/lib/notifications.ts');
+const { describeNotification, normalizeNotification } = await import('../../application/v2_ui/src/lib/notifications.ts');
 const {
     EMPTY_WORKFLOW_RUN_TRACKER_SNAPSHOT,
     workflowRunForAnswerStep,
     workflowRunningLabel,
     workflowRunningTagLabel,
     workflowRunsForAnswer,
-} = await import('../application/v2_ui/src/stores/workflowRunTrackerStore.ts');
-const { orchestrationStartedWorkflow } = await import('../application/v2_ui/src/lib/orchestrationWorkflowRuns.ts');
-const { orchestrationProposedWorkflow } = await import('../application/v2_ui/src/lib/workflowProposals.ts');
-const { normalizeWorkflowDefinition } = await import('../application/v2_ui/src/lib/workflowEditor.ts');
+} = await import('../../application/v2_ui/src/stores/workflowRunTrackerStore.ts');
+const { orchestrationStartedWorkflow } = await import('../../application/v2_ui/src/lib/orchestrationWorkflowRuns.ts');
+const { orchestrationProposedWorkflow } = await import('../../application/v2_ui/src/lib/workflowProposals.ts');
+const { normalizeWorkflowDefinition } = await import('../../application/v2_ui/src/lib/workflowEditor.ts');
 
-const SERVER_DIR = new URL('../application/single_app/', import.meta.url);
-const CLIENT_DIR = new URL('../application/v2_ui/src/', import.meta.url);
+const SERVER_DIR = new URL('../../application/single_app/', import.meta.url);
+const CLIENT_DIR = new URL('../../application/v2_ui/src/', import.meta.url);
 
 // Reads module-level constants from the server's own source without importing it: each requested
 // name is evaluated from its literal, following `from module import name` into sibling modules.
@@ -2124,9 +2128,16 @@ test('a plan that hands work off always waits for its user, and the card says ap
     assert.ok(PLAN_CARD.includes(
         "const isTimed = plan?.approval.mode === 'timed' && !held && !(plan && planHasApprovalFloor(plan));",
     ));
-    assert.ok(CONTROLLER.includes("settledPlan.approval.mode === 'auto' &&\n            !planHasApprovalFloor(settledPlan) &&"));
+    // The auto-run condition also skips a plan awaiting fresh review (28e5d092d); the floor
+    // guard is still one of its conjuncts.
+    const autoRun = CONTROLLER.match(/const autoRun =\n([\s\S]*?);\n/)?.[1] ?? '';
+    assert.ok(autoRun.includes("settledPlan.approval.mode === 'auto' &&"));
+    assert.ok(autoRun.includes('!planHasApprovalFloor(settledPlan) &&'));
+    // An automatic start is refused for a held plan or one with a floor (and, since 28e5d092d,
+    // one awaiting fresh review).
+    assert.ok(CONTROLLER.includes('|| (params.automatic && (plan.requires_fresh_review'));
     assert.ok(CONTROLLER.includes(
-        '|| (params.automatic && (selectHasPlanHold(store, conversationId, turnId) || planHasApprovalFloor(plan)))) {',
+        '|| selectHasPlanHold(store, conversationId, turnId) || planHasApprovalFloor(plan)))) {',
     ));
 
     // The approval card says why it waits, and that approving only prepares the workflow, as plain text.

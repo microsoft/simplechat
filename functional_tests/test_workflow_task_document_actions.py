@@ -2,7 +2,7 @@
 # test_workflow_task_document_actions.py
 """
 Functional test for per-task workflow workspace documents and the document picker fix.
-Version: 0.261.241
+Version: 0.261.526
 Implemented in: 0.250.225
 Stub namespace extended for workflow Merge tasks in: 0.261.241
 
@@ -519,7 +519,8 @@ def test_document_run_items_are_task_scoped() -> None:
     assert "task-1" in first and "task-2" in second
 
     runner_source = read_text(RUNNER_FILE)
-    assert "'id': _document_run_item_id(run_id, document_id, task_id=task_id)," in runner_source
+    # Version 3 runs also key the item by execution and attempt, still per task.
+    assert "'id': _document_run_item_id(\n            run_id, document_id, task_id=task_id," in runner_source
     assert "'task_id': task_id or None," in runner_source
     print("PASS: task-scoped document run item ids")
 
@@ -534,7 +535,10 @@ def test_task_document_action_failures_stay_inside_the_retry_loop() -> None:
         if isinstance(node, ast.FunctionDef) and node.name == "_execute_workflow_task_sequence"
     )
     sequence_body = ast.get_source_segment(runner_source, sequence_node)
-    attempt_loop_index = sequence_body.index("for attempt_index in range(retry_count + 1):")
+    # A durable resume skips a task that already completed; any other task still loops over attempts.
+    attempt_loop_index = sequence_body.index(
+        "for attempt_index in (() if completed_task is not None else range(retry_count + 1)):"
+    )
     build_index = sequence_body.index("attempt_workflow = _build_workflow_task_execution_workflow(")
     try_index = sequence_body.index("try:", attempt_loop_index)
 

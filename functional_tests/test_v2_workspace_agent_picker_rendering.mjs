@@ -1,5 +1,5 @@
 // test_v2_workspace_agent_picker_rendering.mjs
-// Version: 0.261.096
+// Version: 0.261.526
 // Implemented in: 0.261.096
 // Renders native agent controls for attachment permissions and positional-secret feedback.
 
@@ -81,7 +81,12 @@ check('management disabled hides creation without disabling authorized existing 
     assert.doesNotMatch(inputFor(markup, 'Assign Provided chart'), DISABLED_ATTRIBUTE);
     assert.doesNotMatch(inputFor(markup, 'Assign Provided call'), DISABLED_ATTRIBUTE);
     assert.doesNotMatch(buttonFor(markup, 'Refresh actions'), DISABLED_ATTRIBUTE);
-    assert.match(markup, /unlisted-legacy/);
+    // 6ec59e2ed hides internal IDs: an unresolved saved reference is kept and listed for
+    // review as an unavailable action, without printing the raw reference.
+    assert.match(markup, /Saved references to review/);
+    assert.match(markup, /Unavailable action/);
+    assert.ok(buttonFor(markup, 'Remove reference'));
+    assert.doesNotMatch(markup, /unlisted-legacy/);
 });
 check('rendered internal-name pattern is valid under HTML Unicode-set semantics', () => {
     const options = { settings: {}, agent_types: [{ value: 'local', label: 'Local agent', enabled: true }], model_endpoints: [], builtin_actions: [] };

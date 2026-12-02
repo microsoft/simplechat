@@ -2,7 +2,7 @@
 # test_v2_notifications_bell.py
 """
 Functional test for the V2 notification bell, its panel and desktop notifications.
-Version: 0.261.195
+Version: 0.261.526
 Implemented in: 0.261.195
 
 The browser suite (ui_tests/test_v2_notifications_bell.py) drives the bell, the panel and the
@@ -283,7 +283,9 @@ def test_the_list_query_page_size_and_count_cap_are_the_servers():
 def test_the_administrator_switch_and_the_preference_reach_both_sides():
     v2_route = read_app("route_backend_v2.py")
     assert "public_settings = sanitize_settings_for_user(settings)" in v2_route
-    assert '"features": _build_feature_flags(public_settings, per_user_overrides)' in v2_route
+    # 864bfe8eb computes each bootstrap block once (timed) and then publishes it.
+    assert "features = _build_feature_flags(public_settings, per_user_overrides)" in v2_route
+    assert '"features": features,' in v2_route
     build_feature_flags = load_function(v2_route, "_build_feature_flags")
     assert build_feature_flags({"enable_desktop_notifications": True, "app_title": "Contoso Chat"}, {}) == {
         "enable_desktop_notifications": True,

@@ -2,7 +2,7 @@
 # test_v2_workflow_activity.py
 """
 Functional test for the V2 Workflow Activity page (/v2/workflow-activity).
-Version: 0.261.448
+Version: 0.261.526
 Implemented in: 0.261.448
 
 This test ensures the V2 page is what the classic `/workflow-activity` page is, in React: it takes the
@@ -44,7 +44,7 @@ sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
-LOGIC_TEST = REPO_ROOT / "functional_tests" / "test_v2_workflow_activity_logic.mjs"
+LOGIC_TEST = REPO_ROOT / "functional_tests" / "test_support" / "workflow_activity_logic_probe.mjs"
 ROUTING_TEST = REPO_ROOT / "functional_tests" / "test_v2_workflow_run_link_routing.mjs"
 SNAPSHOT_FILE = V2_DIR / "node_modules" / ".cache-workflow-activity-snapshots.json"
 

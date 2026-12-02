@@ -1,10 +1,11 @@
 // test_v2_model_connections_logic.mjs
 //
 // Runtime test for the V2 global model connection form logic.
-// Version: 0.261.461
+// Version: 0.261.526
 // Implemented in: 0.261.059; embeddings added in 0.261.106
 // Automatic Foundry routing and model presets: 0.261.410
 // Model persona controls and Unicode validation: 0.261.461
+// Per-model embedding routing (a8c17078a, 0.261.438): 0.261.526
 //
 // The classic connection editor decided which fields a provider and auth type needed by
 // toggling `d-none` across two dozen elements from three separate listeners, and reported
@@ -37,12 +38,28 @@ const {
     toEditableConnection,
     validateConnection,
     visibleFields,
-    setEmbeddingOperation,
+    effectiveEmbeddingOperation,
     selectModelCatalogProfile,
 } = await import('../application/v2_ui/src/lib/modelConnections.ts');
 const { isNativeFoundryEndpoint, usesMaiChatCompletions } = await import('../application/v2_ui/src/lib/modelInference.ts');
 const { findAutomaticCatalogProfile } = await import('../application/v2_ui/src/lib/modelCatalog.ts');
 const { buildModelIdentity } = await import('../application/v2_ui/src/lib/models.ts');
+
+/**
+ * Override one embedding routing field on a model, as the admin editor does since a8c17078a:
+ * turning on the per-model override copies the effective (connection-level) operation into
+ * `model.embedding_operation`, and each field edit then updates only that override.
+ */
+function setModelEmbeddingRoute(connection, key, value, index = 0) {
+    const models = (connection.models ?? []).map((model, position) => {
+        if (position !== index) return model;
+        const route = { ...(model.embedding_operation ?? effectiveEmbeddingOperation(connection, model)) };
+        if (value === '') delete route[key];
+        else Object.assign(route, { [key]: value });
+        return { ...model, embedding_operation: route };
+    });
+    return { ...connection, models };
+}
 
 const checks = [];
 function check(name, fn) {
@@ -260,14 +277,18 @@ check('Foundry project URLs require an explicit embedding inference base', () =>
         connection: { endpoint: 'https://resource.test/api/projects/project', openai_api_version: 'v1' },
         models: [{ deploymentName: 'text-embedding-3-small', enabled: true }],
     });
-    assert.match(validateConnection(foundry).embedding_endpoint, /project endpoints do not route embeddings/);
-    const configured = setEmbeddingOperation(foundry, 'endpoint', 'https://resource.test/openai/v1/');
+    // a8c17078a moved embedding routing onto each model, so errors name the model's field.
+    assert.match(validateConnection(foundry).model_0_embedding_endpoint, /explicit Foundry embedding inference base URL/);
+    const configured = setModelEmbeddingRoute(foundry, 'endpoint', 'https://resource.test/openai/v1/');
     assert.deepEqual(validateConnection(configured), {});
     assert.equal(buildConnectionPayload(configured).connection.endpoint, foundry.connection.endpoint);
-    assert.equal(defaultEmbeddingApi(foundry), 'openai');
-    assert.equal(defaultEmbeddingApi(validAoai()), 'azure_openai');
-    assert.equal(defaultEmbeddingApi(validAoai({ connection: { endpoint: 'https://resource.test/openai/v1/' } })), 'openai');
-    assert.ok(validateConnection(setEmbeddingOperation(configured, 'api_version', '2024-01-01')).embedding_api_version);
+    assert.equal(buildConnectionPayload(configured).models[0].embedding_operation.endpoint, 'https://resource.test/openai/v1/');
+    assert.equal(defaultEmbeddingApi(foundry, foundry.models[0]), 'openai');
+    const aoai = validAoai();
+    assert.equal(defaultEmbeddingApi(aoai, aoai.models[0] ?? {}), 'azure_openai');
+    const v1 = validAoai({ connection: { endpoint: 'https://resource.test/openai/v1/' } });
+    assert.equal(defaultEmbeddingApi(v1, v1.models[0] ?? {}), 'openai');
+    assert.ok(validateConnection(setModelEmbeddingRoute(configured, 'api_version', '2024-01-01')).model_0_embedding_api_version);
 });
 
 check('validation reports the field, not just the failure', () => {
@@ -544,8 +565,8 @@ check('custom payloads preserve explicit base paths and other operation settings
     assert.deepEqual(payload.connection.operation_settings, operations);
     assert.deepEqual(payload.models[0].embedding_config, custom.models[0].embedding_config);
     assert.deepEqual(payload.models[0].enabled_capabilities, []);
-    assert.ok(validateConnection(setEmbeddingOperation(custom, 'api', 'native')).embedding_api);
-    assert.ok(validateConnection(setEmbeddingOperation(custom, 'auth_header', 'X-Arbitrary-Header')).embedding_auth_header);
+    assert.ok(validateConnection(setModelEmbeddingRoute(custom, 'api', 'native')).model_0_embedding_api);
+    assert.ok(validateConnection(setModelEmbeddingRoute(custom, 'auth_header', 'X-Arbitrary-Header')).model_0_embedding_auth_header);
 });
 
 check('foundry connections send project details and no ARM coordinates', () => {

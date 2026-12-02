@@ -2,7 +2,7 @@
 # test_tabular_inline_chart_handoff.py
 """
 Functional test for tabular inline chart handoff.
-Version: 0.241.166
+Version: 0.261.526
 Implemented in: 0.241.166
 
 This test ensures grouped tabular analysis results can be converted into
@@ -215,7 +215,9 @@ def test_chart_guidance_rejects_mermaid_as_visual_response():
     print('Testing reusable chart guidance wording...')
     chart_operations_source = read_text(CHART_OPERATIONS_FILE)
     assert 'Use SimpleChat inline chart blocks only' in chart_operations_source
-    assert 'Do not output Mermaid' in chart_operations_source
+    # The guidance names Mermaid among the plotting formats that are not a chart response,
+    # and keeps Mermaid for structural diagrams.
+    assert 'Do not output matplotlib/Python, Vega, Mermaid, or other plotting code blocks as the visual chart response' in chart_operations_source
     print('PASS: reusable chart guidance wording')
 
 

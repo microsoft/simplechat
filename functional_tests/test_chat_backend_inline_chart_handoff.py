@@ -2,7 +2,7 @@
 # test_chat_backend_inline_chart_handoff.py
 """
 Functional test for chat backend inline chart handoff.
-Version: 0.241.134
+Version: 0.261.526
 Implemented in: 0.241.124
 
 This test ensures normal chat requests can receive inline chart guidance, explicit
@@ -103,10 +103,16 @@ def test_standard_chat_fallback_receives_chart_guidance():
         '                conversation_history_for_api,\n'
         '                user_message,\n'
         '                selected_agent,\n'
-        '            )\n\n'
-        '            thought_tracker.add_thought(\'generation\''
+        '            )\n'
     )
     assert expected_block in route_content
+    # Image-proposal and request-intent guidance are appended after it (#912 and later), all
+    # before the request is sent.
+    chart_index = route_content.index(expected_block)
+    generation_index = route_content.index("            thought_tracker.add_thought('generation'", chart_index)
+    between = route_content[chart_index + len(expected_block):generation_index]
+    assert 'maybe_append_chart_tool_system_message(' not in between
+    assert 'gpt_client.' not in between and 'client.chat.completions' not in between
     print('PASS: standard chat chart guidance fallback')
 
 

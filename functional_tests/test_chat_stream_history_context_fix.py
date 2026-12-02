@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for shared chat history context fix.
-Version: 0.261.511
+Version: 0.261.526
 Implemented in: 0.240.053
 
 This test ensures streaming and non-streaming chat paths share the same
@@ -247,7 +247,12 @@ def test_streaming_and_non_streaming_paths_share_history_builder():
             for node in ast.walk(routes[0])
         ), f"{route_name} must use the shared history builder."
     assert "enable_summarize_content_history_beyond_conversation_history_limit = settings.get(" in route_source
-    assert "msg.get('content', '').startswith('<Summary of previous conversation context>')" in route_source
+    # Since 864bfe8eb the system prompt is inserted after a leading summary message, which the
+    # route recognizes by its opening tag.
+    assert (
+        "and conversation_history_for_api[0].get('content', '').startswith(\n"
+        "                        '<Summary of previous conversation context>'"
+    ) in route_source
 
     print("✅ Shared history builder wiring passed")
     return True

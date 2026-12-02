@@ -1,5 +1,5 @@
 // test_v2_m365_pending_actions_stream.mjs
-// Version: 0.261.325
+// Version: 0.261.526
 // Implemented in: 0.261.307
 // Executes the live paths that put a Microsoft 365 outgoing-action card in front of someone in V2
 // chat: the notification hand-off that asks the page to bring a card into view, the SSE reader that
@@ -921,6 +921,12 @@ test('a reply that fails reads the saved actions again, because it may have save
     );
 });
 
+/**
+ * The cancel route's answer to an accepted stop. Since 55168baef (.430) the client treats a stop
+ * as confirmed only when the server names its outcome.
+ */
+const CANCEL_ACCEPTED = { success: true, conversation_id: 'conv-1', outcome: 'accepted' };
+
 test('a reply the reader stops reads the saved actions again once the server has the stop request', async () => {
     await withLiveReply(
         'conv-1',
@@ -938,7 +944,7 @@ test('a reply the reader stops reads the saved actions again once the server has
                 'the list is read after the stop was sent, so it cannot miss what the stop was too late to prevent',
             );
         },
-        { answers: { '/api/chat/stream/cancel/conv-1': { success: true }, [LIST_PATH]: listOf(action('act-late')) } },
+        { answers: { '/api/chat/stream/cancel/conv-1': CANCEL_ACCEPTED, [LIST_PATH]: listOf(action('act-late')) } },
     );
 });
 
@@ -1040,7 +1046,7 @@ test('a reply the reader stops leaves its saved action under the turn that asked
             await settled(() => streams.listRequests().length === 1, 'the list to be read after the stop');
             assert.equal(anchorOf('act-1'), userMessageId, 'reading the list again does not move it');
         },
-        { answers: { '/api/chat/stream/cancel/conv-1': { success: true }, [LIST_PATH]: listOf() } },
+        { answers: { '/api/chat/stream/cancel/conv-1': CANCEL_ACCEPTED, [LIST_PATH]: listOf() } },
     );
 });
 
@@ -1063,7 +1069,7 @@ test('a message sent after a stopped reply does not take the stopped reply\'s sa
             assert.equal(store().entries['act-1'].reference.userMessageId, userMessageId, 'the card still belongs to the turn that saved it');
             assert.equal(anchorOf('act-1'), userMessageId, 'and is drawn under it, not under the new reply');
         },
-        { answers: { '/api/chat/stream/cancel/conv-1': { success: true }, [LIST_PATH]: listOf() } },
+        { answers: { '/api/chat/stream/cancel/conv-1': CANCEL_ACCEPTED, [LIST_PATH]: listOf() } },
     );
 });
 

@@ -200,7 +200,7 @@ See [View workflow activity](../../guides/view-workflow-activity.md).
   endpoints and live statuses against the classic page; the new-tab, response-preview, theme and layout
   contracts ported from the classic tests; that no markup sink, `display:none` or off-site asset is
   used; and runs the Node probes below.
-- `functional_tests/test_v2_workflow_activity_logic.mjs` executes the real modules against snapshots
+- `functional_tests/test_support/workflow_activity_logic_probe.mjs` (run by `test_v2_workflow_activity.py`) executes the real modules against snapshots
   built by the server's own `build_workflow_activity_snapshot`: the address contract and its allowlist,
   every entry-point link, the live statuses read from the server and the classic script, the failure
   wording, the page's rules for the caption, figures, selection and following, the stream with a fake
