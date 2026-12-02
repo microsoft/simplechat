@@ -7,7 +7,7 @@ already shipped (see `V2_VOICE_DICTATION_AND_ASK_AI.md`); this adds spoken repli
 control on every Ask AI reply and auto-play of the reply to a request you just sent, following the
 same preferences as chat.
 
-- **Version:** 0.261.532
+- **Version:** 0.261.533
 - **Dependencies:** the admin **Text to speech** setting (`enable_text_to_speech`) and the
   `/api/chat/tts` synthesis route already used by chat; the reader's **Voice**, **Speed** and
   auto-play preferences (`ttsVoice`, `ttsSpeed`, `ttsAutoplay`).
