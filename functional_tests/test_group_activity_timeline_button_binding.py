@@ -2,7 +2,7 @@
 # test_group_activity_timeline_button_binding.py
 """
 Functional test for Group Activity Timeline button binding fix.
-Version: 0.234.027
+Version: 0.261.538
 Implemented in: 0.234.027
 
 This test ensures that the View Group Activity button properly calls
@@ -140,7 +140,8 @@ def test_element_existence_checks():
             return False
         
         # Check for error messages when elements not found
-        if "'Timeline element not found'" not in content:
+        # loadGroupActivity logs a missing timeline and returns.
+        if "console.error('[Activity] Timeline element not found!');" not in content:
             print("❌ Missing timeline error message")
             return False
         
@@ -186,7 +187,10 @@ def test_error_handling_improved():
             return False
         
         # Check for try-catch in viewActivity
-        viewactivity_section = content[content.find("viewActivity: async function"):content.find("viewActivity: async function") + 2000]
+        # The handler grew step-by-step logging, so read the whole method
+        # rather than a fixed-length window.
+        viewactivity_start = content.find("viewActivity: async function")
+        viewactivity_section = content[viewactivity_start:content.find("\n    },", viewactivity_start)]
         if "try {" not in viewactivity_section or "catch" not in viewactivity_section:
             print("❌ viewActivity missing try-catch")
             return False

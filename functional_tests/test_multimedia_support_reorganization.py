@@ -2,11 +2,12 @@
 # test_multimedia_support_reorganization.py
 """
 Functional test for multimedia support reorganization and shared speech guidance.
-Version: 0.241.016
+Version: 0.261.538
 Implemented in: 0.241.010
 
 This test ensures that:
-1. Multimedia Support remains in the Search and Extract tab
+1. Multimedia Support lives in the Audio & Video tab (c1bfca2a8 split the old
+   Search and Extract tab; panes are partials under templates/admin/_panes/)
 2. The Video Indexer modal reflects the managed-identity-only ARM setup
 3. The AI Voice setup guide is integrated with the shared Speech settings
 4. Shared Speech and Video Indexer settings are accessible in the current admin UI
@@ -15,6 +16,7 @@ This test ensures that:
 import os
 import sys
 
+from test_support.nav import iter_tabs
 from test_support.templates import compose_if_admin_settings
 from test_support.versioning import app_version_is_at_least  # noqa: E402
 
@@ -22,7 +24,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 
 def test_multimedia_support_move():
-    """Test that multimedia support remains in the Search and Extract tab."""
+    """Test that multimedia support lives in the Audio & Video tab."""
     print("🔍 Testing Multimedia Support section location...")
 
     try:
@@ -35,22 +37,33 @@ def test_multimedia_support_move():
             content = compose_if_admin_settings(
                 admin_settings_path, file_handle.read()
             )
-        search_extract_section = content.find('id="search-extract" role="tabpanel"')
+        audio_video_pane = content.find('id="audio-video" role="tabpanel"')
         multimedia_support_section = content.find('id="video-intelligence-section"')
 
-        if search_extract_section == -1:
-            print("❌ Search and Extract tab not found")
+        if audio_video_pane == -1:
+            print("❌ Audio & Video tab not found")
             return False
 
         if multimedia_support_section == -1:
             print("❌ Multimedia Support section not found")
             return False
 
-        if multimedia_support_section < search_extract_section:
-            print("❌ Multimedia Support section is not within Search and Extract")
+        next_pane = content.find('role="tabpanel"', audio_video_pane + len('id="audio-video" role="tabpanel"'))
+        if not (audio_video_pane < multimedia_support_section < (next_pane if next_pane != -1 else len(content))):
+            print("❌ Multimedia Support section is not within Audio & Video")
             return False
 
-        print("✅ Multimedia Support section is in Search and Extract")
+        audio_video_sections = [
+            section["id"]
+            for _, tab in iter_tabs()
+            if tab["id"] == "audio-video"
+            for section in tab["sections"]
+        ]
+        if "video-intelligence-section" not in audio_video_sections:
+            print("❌ Navigation map does not list Multimedia Support under Audio & Video")
+            return False
+
+        print("✅ Multimedia Support section is in Audio & Video")
         return True
 
     except Exception as exc:
@@ -97,7 +110,9 @@ def test_video_indexer_modal():
         )
 
         with open(admin_settings_path, 'r', encoding='utf-8') as file_handle:
-            admin_content = file_handle.read()
+            admin_content = compose_if_admin_settings(
+                admin_settings_path, file_handle.read()
+            )
 
         if '_video_indexer_info.html' not in admin_content:
             print("❌ Video Indexer modal not included in admin_settings.html")
@@ -155,7 +170,9 @@ def test_speech_service_modal():
         )
 
         with open(admin_settings_path, 'r', encoding='utf-8') as file_handle:
-            admin_content = file_handle.read()
+            admin_content = compose_if_admin_settings(
+                admin_settings_path, file_handle.read()
+            )
 
         if '_speech_service_info.html' not in admin_content:
             print("❌ Speech Service modal not included in admin_settings.html")
@@ -186,7 +203,9 @@ def test_multimedia_settings_preserved():
         )
 
         with open(admin_settings_path, 'r', encoding='utf-8') as file_handle:
-            content = file_handle.read()
+            content = compose_if_admin_settings(
+                admin_settings_path, file_handle.read()
+            )
 
         video_settings = [
             'id="enable_video_file_support"',

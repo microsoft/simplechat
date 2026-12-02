@@ -2,12 +2,15 @@
 # test_public_workspace_statistics.py
 """
 Functional test for public workspace statistics and status management.
-Version: 0.239.147
+Version: 0.261.538
 Implemented in: 0.239.147
 
 This test ensures that public workspace statistics (last activity, recent activity count, 
 document metrics) and status management (active, locked, upload_disabled, inactive) work 
 correctly and match the group workspace functionality.
+
+``create_public_workspace`` takes its owner from the signed-in session, so the
+workspaces are created inside a Flask request context with a test user.
 """
 
 import sys
@@ -29,6 +32,19 @@ from route_backend_control_center import enhance_public_workspace_with_activity
 from datetime import datetime, timedelta, timezone
 
 
+def _create_signed_in_workspace(name, description):
+    """Create a public workspace as a signed-in test user."""
+    signed_in_app = Flask(__name__)
+    signed_in_app.secret_key = "public-workspace-statistics-test"
+    with signed_in_app.test_request_context():
+        session["user"] = {
+            "oid": "test-workspace-owner",
+            "preferred_username": "owner@example.com",
+            "name": "Test Workspace Owner",
+        }
+        return create_public_workspace(name=name, description=description)
+
+
 def test_status_validation():
     """Test status validation function for public workspaces"""
     print("\n🧪 Test 1: Status Validation Function")
@@ -39,7 +55,7 @@ def test_status_validation():
     
     try:
         # Create workspace
-        ws = create_public_workspace(
+        ws = _create_signed_in_workspace(
             name=test_ws_name,
             description="Test workspace for status validation"
         )
@@ -123,7 +139,7 @@ def test_activity_calculations():
     
     try:
         # Create workspace
-        ws = create_public_workspace(
+        ws = _create_signed_in_workspace(
             name=test_ws_name,
             description="Test workspace for activity calculations"
         )
@@ -274,7 +290,7 @@ def test_status_management():
     
     try:
         # Create workspace
-        ws = create_public_workspace(
+        ws = _create_signed_in_workspace(
             name=test_ws_name,
             description="Test workspace for status management"
         )

@@ -2,7 +2,7 @@
 # test_group_ai_search_fix.py
 """
 Test to verify group AI Search calculation fix.
-Version: 0.230.051
+Version: 0.261.538
 
 Verifies that groups now use the same AI search calculation as users.
 Implemented in: 0.230.053
@@ -57,13 +57,15 @@ def test_ai_search_calculation_consistency():
             
             # Check that both use same calculation formula
             print("   🔍 Checking calculation formula consistency...")
-            calculation_pattern = "total_pages * 80 * 1024  # 80KB per page"
+            # #567 (39134803e) set the estimate to 22KB per page for users,
+            # groups and public workspaces alike.
+            calculation_pattern = "total_pages * 22 * 1024  # 22KB per page"
             
             calculation_count = content.count(calculation_pattern)
-            if calculation_count >= 2:  # Should appear for both users and groups
-                print(f"   ✅ Calculation formula found {calculation_count} times (users + groups)")
+            if calculation_count >= 3:  # Users, groups and public workspaces
+                print(f"   ✅ Calculation formula found {calculation_count} times (users + groups + public)")
             else:
-                print(f"   ❌ Calculation formula found only {calculation_count} times, expected ≥2")
+                print(f"   ❌ Calculation formula found only {calculation_count} times, expected ≥3")
                 return False
             
             # Check that old problematic patterns are removed
@@ -106,8 +108,8 @@ def test_expected_calculation():
     print("     - Result: 124")
     
     print("   📈 Expected calculation:")
-    print("     - AI Search Size = 124 pages × 80KB = 124 × 80 × 1024 = 10,158,080 bytes")
-    print("     - Display: ~9.7 MB (instead of 0 B)")
+    print("     - AI Search Size = 124 pages × 22KB = 124 × 22 × 1024 = 2,793,472 bytes")
+    print("     - Display: ~2.7 MB (instead of 0 B)")
 
 if __name__ == "__main__":
     print("🔧 Group AI Search Calculation Fix Verification")
@@ -120,7 +122,7 @@ if __name__ == "__main__":
     if success:
         print("✅ PASS - Group AI search now matches user calculation")
         print("🔄 Next: Test with 'Refresh Data' to update group metrics")
-        print("📄 Expected: Aaron group should show ~9.7 MB AI Search (not 0 B)")
+        print("📄 Expected: Aaron group should show ~2.7 MB AI Search (not 0 B)")
     else:
         print("❌ FAIL - AI search calculations don't match")
     
