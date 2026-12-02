@@ -472,6 +472,18 @@ def _issue(code, message, **context):
 # gap, in the model's words, and does not make the analysis partial. A finding the validator
 # could not accept (evidence, identity, structure, conflicting values) is never one of these.
 STATED_GAP_CODES = frozenset({'unresolved_finding', 'window_requirement_unresolved'})
+# What the evidence check found about one proposed finding (from 0.261.522): its quoted passage
+# could not be located where it was cited, or the finding was not well formed. Such a finding
+# is left out. That is adjudication of what the model proposed, not unfinished work: every
+# source was read, and what remains is what the check could stand behind. It was counted as
+# a partial analysis, so a complete read that dropped one unsupported finding was labelled
+# partial and lost its records output. A disagreement between source windows, a replayed
+# identity that conflicts and a source that was not read are not adjudication and still
+# make the result partial.
+ADJUDICATED_ISSUE_CODES = frozenset({
+    'unmatched_evidence', 'missing_evidence', 'invalid_evidence_reference', 'invalid_identity',
+    'invalid_values', 'invalid_caveats', 'invalid_issues', 'invalid_status',
+})
 STATED_GAP_LIMITATION = (
     'The sources did not settle every requirement. What the analysis could not conclude is '
     'stated with the result as its stated gaps.'
@@ -1085,7 +1097,14 @@ def finalize_document_analysis_result(sources, work_units, candidates, evidence,
         for gap in {_identity('gap', gap): gap for gap in stated_gaps}.values()
     ]
     status = 'valid'
-    if not coverage_complete or rejected_count or stated_gap_count != len(issues):
+    settled = STATED_GAP_CODES | ADJUDICATED_ISSUE_CODES
+    # Findings the checks left out for a reason that is not adjudication.
+    unsettled_rejections = any(
+        item['resolution'] == 'unresolved' and any(
+            issue['code'] not in settled for issue in item['issues'] + item['resolution_issues']
+        ) for item in unique_candidates.values()
+    )
+    if not coverage_complete or unsettled_rejections or any(issue['code'] not in settled for issue in issues):
         status = 'partial' if completed_units else ('pending' if pending_units and not failed_units else 'invalid')
     coverage = {
         'assigned_sources': len(sources),
@@ -1122,7 +1141,9 @@ def finalize_document_analysis_result(sources, work_units, candidates, evidence,
                 )},
                 {'name': 'candidate_structure_and_evidence_locations',
                  'status': (
-                     'unresolved' if rejected_count else ('passed' if unique_candidates else 'not_applicable')
+                     # The check ran on every finding; one it left out is its result.
+                     'unresolved' if unsettled_rejections
+                     else ('passed' if unique_candidates else 'not_applicable')
                  )},
                 {'name': 'conflicting_values', 'status': (
                     'unresolved' if any(

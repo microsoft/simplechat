@@ -1252,6 +1252,14 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
         "category": "numeric_operand", "role": "arithmetic_operand",
         "expected_type": "number", "field_index": 0, "expression_index": 2,
         "value_index": 0, "left_category": "empty_text", "value_kind": "blank",
+        # 0.261.522: how many rows the step refused, of how many.
+        "unreadable_value_count": 1, "value_count": 1,
+    }
+    # And, for the author only, which field and which column.
+    assert error.value.feedback == {
+        "field": "amount", "field_type": "string", "field_declared_nullable": False,
+        "columns_the_field_reads": ["catalog.price", "sales.quantity"],
+        "operand_position": 0, "operand": {"column": "sales.quantity"},
     }
     assert native_error_diagnostics(error.value) == {
         "native_check": "step_evaluation", "native_step_op": "derive", "native_step_index": 1,
@@ -1259,6 +1267,7 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
         "expected_type": "number", "native_field_index": 0,
         "native_expression_index": 2, "native_value_index": 0,
         "native_left_category": "empty_text", "native_value_kind": "blank",
+        "native_unreadable_value_count": 1, "native_value_count": 1,
     }
     spec = join_spec()
     spec["output"] = transform(field("rate", expression={
@@ -1267,7 +1276,15 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
     with pytest.raises(TabularTransformationEvaluationError) as error:
         run(spec, {"sales": b"code,quantity\n007,0\n", "catalog": b"sku,price\n007,0.10\n"})
     assert error.value.code == "division_by_zero_is_not_allowed"
-    assert error.value.detail == {"check": "output_evaluation", "step_op": "output"}
+    # 0.261.522: an output field that cannot be evaluated is named, with the rows it refused.
+    assert error.value.detail == {
+        "check": "output_evaluation", "step_op": "output", "field_index": 0,
+        "unreadable_value_count": 1, "value_count": 1,
+    }
+    assert error.value.feedback == {
+        "field": "rate", "field_type": "number", "field_declared_nullable": False,
+        "columns_the_field_reads": ["priced.amount"],
+    }
 
 
 AGGREGATE_VALUE_CASES = {

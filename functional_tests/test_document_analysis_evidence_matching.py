@@ -751,7 +751,8 @@ def test_a_stated_gap_never_excuses_unread_sources_or_rejected_findings():
         [source], [unit('completed')],
         [{**candidate([]), 'status': 'candidate', 'stated_issues': ['one value is unclear']}], [],
     )
-    assert refused['analysis_validation']['status'] == 'partial'
+    # 0.261.522: a finding the evidence check left out is adjudicated, not unfinished work.
+    assert refused['analysis_validation']['status'] == 'valid'
     assert refused['authoritative_result']['value'] == []
     assert [item['scope'] for item in refused['analysis_validation']['stated_gaps']] == ['finding']
     assert status([unit('completed')]) == 'valid'
@@ -762,10 +763,11 @@ def test_a_stated_gap_never_excuses_unread_sources_or_rejected_findings():
         [source], [unit('completed', [gap])],
         [candidate([results._issue('unresolved_finding', 'stated')])], [],
     )['analysis_validation']
-    assert rejected['status'] == 'partial'
+    # 0.261.522: it is left out, and that is the check's result, not unfinished work.
+    assert rejected['status'] == 'valid'
     assert 'invalid_evidence_reference' in {issue['code'] for issue in rejected['issues']}
     checks = {check['name']: check['status'] for check in rejected['checks']}
-    assert checks['candidate_structure_and_evidence_locations'] == 'unresolved'
+    assert checks['candidate_structure_and_evidence_locations'] == 'passed'
 
 
 @pytest.mark.parametrize('uncertainty,code,records', [
@@ -788,12 +790,14 @@ def test_real_uncertainty_still_leaves_the_result_partial(uncertainty, code, rec
     with document_analysis_runtime(documents) as runtime:
         result, _client = run_analysis(runtime, documents, FixtureAnalysisClient(response))
     validation = result['analysis_validation']
-    assert validation['status'] == 'partial'
+    # 0.261.522: a finding the evidence check left out is adjudicated, not unfinished work.
+    assert validation['status'] == 'valid'
     assert validation['coverage']['status'] == 'complete'
     assert code in {issue['code'] for issue in validation['issues']}
     assert len(result['authoritative_result']['value']) == records
     assert private not in json.dumps(validation)
-    assert 'Unresolved work' in result['analysis_reply']
+    # Nothing is said to the reader about a finding the check left out.
+    assert 'Unresolved work' not in result['analysis_reply']
 
 
 @pytest.mark.parametrize('notes', ['One note.', [1], [None], {'note': 'One note.'}])
@@ -846,10 +850,11 @@ def test_validation_summary_log_counts_codes_without_model_text(monkeypatch):
     with document_analysis_runtime(documents) as runtime:
         logs = capture_producer_logs(monkeypatch, runtime)
         result, _client = run_analysis(runtime, documents, FixtureAnalysisClient(response))
-    assert result['analysis_validation']['status'] == 'partial'
+    # 0.261.522: a finding the evidence check left out is adjudicated, not unfinished work.
+    assert result['analysis_validation']['status'] == 'valid'
     [summary] = [entry for entry in logs if entry['message'] == SUMMARY_MESSAGE]
     expected = {
-        'validation_code': 'partial',
+        'validation_code': 'valid',
         'finalized_record_count': 2,
         'unresolved_candidate_count': 1,
         'candidate_count': 3,
@@ -871,7 +876,7 @@ def test_validation_summary_log_counts_codes_without_model_text(monkeypatch):
         'issue_window_requirement_unresolved_count': 1,
     }
     assert summary['extra'] == expected
-    assert summary['level'] == logging.WARNING
+    assert summary['level'] == logging.INFO
     assert private not in json.dumps(logs, default=str)
     # Every field must survive the production allowlist as itself, not collapse to a presence flag.
     properties = real_logger_extra(summary['message'], summary['extra'])

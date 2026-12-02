@@ -375,6 +375,13 @@ def _narrow_tabular_requirement(step, steps):
         # A proposal this pass cannot walk is reported by validation, not guessed around.
         return False
     kept = [document_id for document_id in named if document_id in read]
+    if not kept and upstream and all(
+        producer.get('capability_id') == CAPABILITY_COMPOSE for producer, _output in upstream
+    ):
+        # Every input is a composed result: this step reads no table, so it has nothing
+        # to declare about tables.
+        del arguments['tabular_requirement']
+        return True
     if not kept or len(kept) == len(named):
         return False
     requirement['document_ids'] = kept
@@ -2125,6 +2132,13 @@ def _tabular_upstream_producers(step, steps_by_id, visited=None):
             continue
         visited.add(producer['step_id'])
         producers.append((producer, output_name))
+        if producer.get('capability_id') == CAPABILITY_COMPOSE:
+            # A composed result is what this step reads, not the tables behind it (from
+            # 0.261.522). The step that composed it declared how it used them, and at run
+            # time this step holds only the composed text. Looking through it made a deck
+            # written from a finished report declare a tabular requirement that its own
+            # inputs could not meet.
+            continue
         producers.extend(_tabular_upstream_producers(producer, steps_by_id, visited))
     return producers
 
@@ -2227,6 +2241,16 @@ def _validate_tabular_composition_requirements(
             raise _step_contract_error(
                 'A tabular requirement may name only sources bound to this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_invalid',
+                # Counts for the log (from 0.261.522): the derivation that narrows this
+                # requirement did not apply in 13 turns of one run, and the record did not
+                # say which of its three cases each was.
+                named_document_count=len(required_ids), upstream_document_count=len(upstream_ids),
+                named_and_read_count=len(required_ids & upstream_ids),
+                upstream_producer_count=len(upstream),
+                upstream_search_without_documents=any(
+                    producer.get('capability_id') == 'document_search'
+                    and not plan_document_ids({'steps': [producer]}) for producer, _output in upstream
+                ),
                 feedback={
                     'tabular_requirement_document_ids_not_read_upstream': sorted(required_ids - upstream_ids),
                     'document_ids_read_upstream_of_this_step': sorted(upstream_ids),

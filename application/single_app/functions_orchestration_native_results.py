@@ -1029,7 +1029,95 @@ def _earlier_findings(told, correction):
     return [item for item in earlier if item not in also][-EARLIER_FINDINGS_MAX:]
 
 
-def _prepared_program_prompt(question, context_value, schema, *, correction=None, earlier=None):
+ESTABLISHED_PROGRAMS_MAX = 3
+
+
+def _established_programs(context, store, step, arguments, user_id):
+    """Programs accepted for earlier questions of this conversation over these same sources.
+
+    Every calculation was authored from nothing, so two turns of one conversation could
+    count the same population differently and give two figures for one thing (from
+    0.261.522 the author is given what was accepted before it). Read only: the earlier
+    runs are this person's, in this conversation, and each program is read from the record
+    its own step saved. The newest ``ESTABLISHED_PROGRAMS_MAX`` are returned, newest first.
+    Anything that cannot be read is left out; a calculation never fails for it.
+    """
+    conversation_id = getattr(context, "conversation_id", None)
+    run_id = getattr(context, "run_id", None)
+    wanted = sorted(arguments.get("document_ids") or ())
+    if not conversation_id or not user_id or not wanted:
+        return []
+    found = []
+    try:
+        # Imported here so that a caller without the run store gets no earlier programs, not
+        # a failed calculation.
+        from functions_orchestration_checkpoints import CheckpointStore
+        from functions_orchestration_runs import list_conversation_runs
+
+        runs = list_conversation_runs(conversation_id, user_id, limit=40)
+        for run in reversed(runs or []):
+            if len(found) >= ESTABLISHED_PROGRAMS_MAX:
+                break
+            if not isinstance(run, dict) or run.get("id") == run_id or run.get("status") != "completed":
+                continue
+            if run.get("turn_id") == getattr(context, "turn_id", None):
+                continue
+            for planned in (run.get("plan") or {}).get("steps") or ():
+                planned_arguments = planned.get("arguments") if isinstance(planned, dict) else None
+                if (
+                    not isinstance(planned_arguments, dict)
+                    or planned.get("capability_id") != "tabular_analyze"
+                    or planned_arguments.get("native_operation") != "relate"
+                    or sorted(planned_arguments.get("document_ids") or ()) != wanted
+                    or not isinstance(planned.get("step_id"), str)
+                ):
+                    continue
+                earlier = CheckpointStore(
+                    store.container, run_id=run["id"], user_id=user_id, conversation_id=conversation_id,
+                    turn_id=run.get("turn_id"), authorize=store.authorize,
+                ).read_authoring_record(planned["step_id"])
+                if isinstance(earlier, dict) and earlier.get("phase") == "retained" and isinstance(
+                    earlier.get("program"), dict,
+                ):
+                    found.append({
+                        "question": str(planned_arguments.get("question") or "")[:2000],
+                        "program": earlier["program"],
+                    })
+                    if len(found) >= ESTABLISHED_PROGRAMS_MAX:
+                        break
+    except Exception as exc:
+        log_event(
+            "[ORCHESTRATION_NATIVE] Earlier accepted programs could not be read.",
+            level=logging.WARNING,
+            extra={
+                **workflow_log_context(run_id=run_id, conversation_id=conversation_id, step_id=step["step_id"]),
+                "stage": "tabular_program_lowering", "error_type": type(exc).__name__,
+            },
+        )
+        return []
+    if found:
+        log_event(
+            "[ORCHESTRATION_NATIVE] Calculation author given earlier accepted programs.",
+            extra={
+                **workflow_log_context(run_id=run_id, conversation_id=conversation_id, step_id=step["step_id"]),
+                "stage": "tabular_program_lowering", "established_program_count": len(found),
+            },
+        )
+    return found
+
+
+_ESTABLISHED_INSTRUCTIONS = (
+    " established_programs holds programs accepted for earlier questions in this conversation "
+    "over these same sources, each with the question it answered. A figure this question "
+    "shares with an earlier one must come out the same: where this question needs the same "
+    "population, joins or derived values, use the same steps, and change only what this "
+    "question asks for."
+)
+
+
+def _prepared_program_prompt(
+    question, context_value, schema, *, correction=None, earlier=None, established=None,
+):
     instructions = (
         "Author one closed deterministic tabular relational program for the approved question. "
         "Use only the exact preparation below and the supplied schema. Return JSON only, with no "
@@ -1064,6 +1152,9 @@ def _prepared_program_prompt(question, context_value, schema, *, correction=None
         }
         if earlier:
             payload["earlier_rejections"] = deepcopy(earlier)
+        if established:
+            payload["instructions"] += _ESTABLISHED_INSTRUCTIONS
+            payload["established_programs"] = deepcopy(established)
         return json.dumps(payload, sort_keys=True, ensure_ascii=False)
     if correction is not None:
         instructions += (
@@ -1117,6 +1208,9 @@ def _prepared_program_prompt(question, context_value, schema, *, correction=None
         payload["other_rejections"] = others
     if correction is not None and earlier:
         payload["earlier_rejections"] = deepcopy(earlier)
+    if established:
+        payload["instructions"] += _ESTABLISHED_INSTRUCTIONS
+        payload["established_programs"] = deepcopy(established)
     return json.dumps(payload, sort_keys=True, ensure_ascii=False)
 
 
@@ -1154,6 +1248,9 @@ def _evaluation_correction(error):
     location = {key: value for key, value in detail.items() if key not in ("check", "step_index")}
     if location:
         correction["location"] = location
+    # The author's own names, for the author only: the field and the columns it reads.
+    if isinstance(getattr(error, "feedback", None), dict) and error.feedback:
+        correction["feedback"] = deepcopy(error.feedback)
     return correction
 
 
@@ -1699,6 +1796,9 @@ def _execute_prepared_relational(
         # in the preparation, in a rejected program and in the program it returns.
         names = SourceNames.of(sources_by_name_enabled(settings), arguments["document_ids"])
 
+        # What was accepted for earlier questions over these sources, read once for the step.
+        established = _established_programs(context, store, step, arguments, producer.user_id)
+
         def calls_limit():
             """The most calls this step's author may make: its own so far and what the turn has left."""
             return min(
@@ -1780,6 +1880,7 @@ def _execute_prepared_relational(
                         names.outbound(_prepared_program_prompt(
                             arguments["question"], context_value, relational_spec_schema(),
                             correction=correction, earlier=_earlier_findings(told, correction),
+                            established=established,
                         )),
                         stage="tabular_program_lowering",
                         metadata={

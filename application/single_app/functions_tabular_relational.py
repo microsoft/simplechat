@@ -1255,6 +1255,27 @@ def _stops_the_pass(error):
     return code in _PASS_STOPPING_CODES or (isinstance(code, str) and code.endswith("_limit"))
 
 
+def _count_refused_rows(error, spec, rows, position, budget):
+    """Say how many rows the spec refuses, not only that one did (from 0.261.522).
+
+    One refused row in a thousand and every row refused call for different corrections,
+    and the author was told neither. The rows after the first refused one are evaluated
+    only to be counted; the first error is the one raised.
+    """
+    refused = 1
+    for row in rows[position + 1:]:
+        budget.check()
+        try:
+            evaluate_tabular_transformation_row(spec, row.values)
+        except TabularTransformationEvaluationError:
+            refused += 1
+    detail = dict(error.detail) if isinstance(getattr(error, "detail", None), dict) else {}
+    detail.setdefault("unreadable_value_count", refused)
+    detail.setdefault("value_count", len(rows))
+    error.detail = detail
+    return error
+
+
 def _evaluate_step(step, tables, budget, limits):
     """One step's table and its coverage details, from the tables before it."""
     if step["op"] == "join":
@@ -1281,9 +1302,12 @@ def _evaluate_step(step, tables, budget, limits):
                 columns.extend(f'{step["id"]}.{field["name"]}' for field in normalized["fields"])
             _require(len(columns) <= limits.max_columns, "relational_column_limit")
             rows = []
-            for row in table.rows:
+            for position, row in enumerate(table.rows):
                 budget.check()
-                calculated = evaluate_tabular_transformation_row(normalized, row.values)
+                try:
+                    calculated = evaluate_tabular_transformation_row(normalized, row.values)
+                except TabularTransformationEvaluationError as error:
+                    raise _count_refused_rows(error, normalized, table.rows, position, budget)
                 if step["op"] in ("derive", "project"):
                     budget.append(rows, RelationalRow({
                         **({} if step["op"] == "project" else row.values),
@@ -1423,7 +1447,10 @@ def calculate_relational_sources(
         projection = _precise_spec(spec["output"], final.columns)
         for index, row in enumerate(final.rows, 1):
             budget.check()
-            record = evaluate_tabular_transformation_row(projection, row.values)
+            try:
+                record = evaluate_tabular_transformation_row(projection, row.values)
+            except TabularTransformationEvaluationError as error:
+                raise _count_refused_rows(error, projection, final.rows, index - 1, budget)
             source_rows = {"result_row": index, "sources": _lineage(row.lineage)}
             budget.account(record)
             budget.account(source_rows)

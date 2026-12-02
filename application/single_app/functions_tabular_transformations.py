@@ -269,6 +269,32 @@ def _attach_evaluation_detail(error, **detail):
     return error
 
 
+def _attach_evaluation_feedback(error, **feedback):
+    """What the author of the spec is told about a row it could not evaluate (from 0.261.522).
+
+    ``detail`` holds closed tokens and counts for the log. ``feedback`` holds the author's
+    own names: the field it declared and the columns that field reads. It goes back to
+    that author only and is never logged. Before this an evaluation finding said only
+    which step, so its author could not tell which field to change; the same finding
+    came back and the calculation ended there.
+    """
+    existing = getattr(error, "feedback", None)
+    error.feedback = {
+        **{name: value for name, value in feedback.items() if value not in (None, [], "")},
+        **(existing if isinstance(existing, dict) else {}),
+    }
+    return error
+
+
+def _operand_reference(expression):
+    """The column or field an operand names directly, or None when it is a nested expression."""
+    if isinstance(expression, dict) and len(expression) == 1:
+        for kind in ("source", "field"):
+            if isinstance(expression.get(kind), str):
+                return {"column" if kind == "source" else "field": expression[kind]}
+    return None
+
+
 def tabular_transformation_error_code(error):
     """A stable, content-free identifier for a transformation failure, or None for other errors.
 
@@ -1066,7 +1092,9 @@ def _evaluate_numeric_operands(expression, context):
                 value_index=value_index,
                 left_category=_native_value_category(value),
                 value_kind=tabular_value_kind(value),
-            ) from exc
+            ) from _attach_evaluation_feedback(
+                exc, operand_position=value_index, operand=_operand_reference(value_expression),
+            )
     return result
 
 
@@ -1217,6 +1245,14 @@ def _evaluate_expression(expression, context):
 
 
 def _validate_evaluated_field_value(field_descriptor, field_value, precise=False):
+    if field_value == "" and str(field_descriptor.get("type") or "").strip().lower() in (
+        "integer", "number", "date",
+    ):
+        # An empty cell is no value (from 0.261.522). In a number or date field it is null,
+        # which a field that may be empty holds and one declared non-nullable refuses below.
+        # It was refused as "a number is empty" whether or not the field could be empty,
+        # the most frequent finding of a calculation's author in every test run.
+        field_value = None
     if field_value is None:
         if field_descriptor.get("nullable") is False:
             raise TabularTransformationEvaluationError("Non-nullable deterministic field evaluated to null")
@@ -1311,11 +1347,22 @@ def evaluate_tabular_transformation_row(transformation_spec, source_row):
             for field_name in normalized_spec.get("deterministic_field_order") or []:
                 field_descriptor = fields_by_name[field_name]
                 context.field_index = normalized_spec["fields"].index(field_descriptor)
-                derived_values[field_name] = _validate_evaluated_field_value(
-                    field_descriptor,
-                    _evaluate_expression(field_descriptor.get("expression"), context),
-                    precise=context.precise,
-                )
+                try:
+                    derived_values[field_name] = _validate_evaluated_field_value(
+                        field_descriptor,
+                        _evaluate_expression(field_descriptor.get("expression"), context),
+                        precise=context.precise,
+                    )
+                except TabularTransformationEvaluationError as exc:
+                    # Which field it was, by the name its author gave it, and what it reads.
+                    references = set()
+                    _collect_expression_references(field_descriptor.get("expression"), references, set())
+                    _attach_evaluation_detail(exc, field_index=context.field_index)
+                    raise _attach_evaluation_feedback(
+                        exc, field=field_name, field_type=field_descriptor.get("type"),
+                        field_declared_nullable=field_descriptor.get("nullable"),
+                        columns_the_field_reads=sorted(references)[:50],
+                    )
             return {
                 field["name"]: (
                     _project_precise_public_value(derived_values[field["name"]], context)
