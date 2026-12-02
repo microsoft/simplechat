@@ -1,7 +1,7 @@
 # test_workflow_run_history_source_recheck_fix.py
 """
 Functional test for the workflow run history source re-check fix.
-Version: 0.261.497
+Version: 0.261.521
 Implemented in: 0.261.230
 
 This test ensures that workflow run lists and run task items load from the
@@ -28,6 +28,9 @@ sys.path.append(str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(APP_ROOT))
 
 from functions_analysis_access import AnalysisResultUnavailable  # noqa: E402
+from functions_workflow_policy_errors import (  # noqa: E402
+    WORKFLOW_FAILURE_FIELDS, safe_workflow_failure_summary, workflow_result_availability,
+)
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_workflow_task_sequence import load_runner_helpers  # noqa: E402  (real runner harness)
 
@@ -37,6 +40,8 @@ TEMPLATES = APP_ROOT / "templates"
 FIX_VERSION = "0.261.230"
 ROUTE_NAMES = {
     "_normalize_identifier",
+    # The items routes shape each task item with it (failure summary and result availability).
+    "_workflow_run_item_response",
     "get_user_workflow_runs",
     "get_user_workflow_run_items",
     "get_group_workflow_runs_route",
@@ -79,6 +84,9 @@ def run_history_client():
         "_resolve_group_workflow_request_group": lambda user_id: ("group-1", {}),
         "_resolve_active_group_for_workflows": lambda user_id: ("group-1", {}),
         "sanitize_workflow_analysis_history": sanitize,
+        "WORKFLOW_FAILURE_FIELDS": WORKFLOW_FAILURE_FIELDS,
+        "safe_workflow_failure_summary": safe_workflow_failure_summary,
+        "workflow_result_availability": workflow_result_availability,
     }
     nodes = []
     for node in ast.walk(ast.parse(ROUTES.read_text(encoding="utf-8"))):

@@ -1,7 +1,7 @@
 # test_analyze_orchestration_saved_integration.py
 """
 Behavioral tests for saved Analyze references through orchestration.
-Version: 0.261.232
+Version: 0.261.521
 Implemented in: 0.261.109
 Single orchestration contract updated in: 0.261.139
 Container-only retained-result access covered in: 0.261.232
@@ -78,7 +78,7 @@ def orchestration(monkeypatch):
     modules.schema = import_app_module("functions_orchestration_schema")
     checkpoints = import_app_module("functions_orchestration_checkpoints")
     store = Sections()
-    state = {"allowed": True, "cancelled": False, "producer_calls": [], "model_calls": []}
+    state = {"allowed": True, "cancelled": False, "producer_calls": [], "model_calls": [], "check_calls": []}
     source = {
         "document_id": "source-1", "scope": "personal", "scope_id": "owner",
         "source_kind": "narrative", "source_version": "v1", "source_revision": "etag-1",
@@ -167,9 +167,20 @@ def orchestration(monkeypatch):
     monkeypatch.setitem(sys.modules, "functions_document_analysis", SimpleNamespace(run_document_analysis=produce))
     monkeypatch.setitem(sys.modules, "functions_saved_analysis", saved)
 
+    answer = "The complete saved findings were used."
+
     def invoke(messages, **kwargs):
+        # Compose checks its answer by default (the completeness check). The check is
+        # answered here so state["model_calls"][0] stays the compose call.
+        if kwargs.get("stage") == "completeness_check":
+            state["check_calls"].append(deepcopy(messages))
+            return json.dumps({"requirements": [{
+                "id": "explain-findings", "requirement": "Explain the retained Analyze result.",
+                "status": "satisfied", "reason": "The answer uses the complete saved findings.",
+                "evidence_refs": ["findings"], "answer_quote": answer,
+            }]})
         state["model_calls"].append((deepcopy(messages), kwargs))
-        return "The complete saved findings were used."
+        return answer
 
     invoke.model_metadata = {"modelName": "selected-offline-model"}
     invoke.provider = "aoai"
@@ -282,10 +293,13 @@ def test_orchestration_saved_compose_still_requires_its_conversation(orchestrati
     fixture = orchestration
     bind_result(fixture, analyze(fixture))
     fixture.results.conversation["orchestration_deleted"] = True
-    with pytest.raises(Exception) as failure:
-        compose(fixture)
-    assert type(failure.value).__name__ in {"AnalysisResultUnavailable", "ResultUnavailableError"}
+    # Compose reports an unavailable retained result as a failed step with a typed code
+    # (its own exception handler builds it); nothing reaches the model.
+    answer = compose(fixture)
+    assert answer["status"] == "failed", answer
+    assert answer["failure"]["code"] == "result_unavailable", answer
     assert fixture.state["model_calls"] == []
+    assert fixture.state["check_calls"] == []
 
 
 def test_orchestration_save_failure_is_not_completed_evidence(orchestration):

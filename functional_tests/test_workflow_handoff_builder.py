@@ -2,7 +2,7 @@
 # test_workflow_handoff_builder.py
 """
 Functional test for the workflow hand-off builder and hand-off drafts.
-Version: 0.261.250
+Version: 0.261.521
 Implemented in: 0.261.250
 
 This test ensures that a one-time workflow handed off from chat orchestration:
@@ -151,12 +151,16 @@ RECORDS_SCHEMA = {"type": "array", "items": {"type": "object"}}
 # The schema digest was refreshed after #1641 (merged into Phase 7a at b8e47302b) added the merge
 # task schema. It equals the value at V2 a5a5b1c53, before hand-off merged, so this test still
 # proves hand-off left the Phase 4 schema unchanged.
+# Recaptured in batch 15 against the pin at 024004035, field by field, for three deliberate changes
+# and nothing else: 112be3b95 added the alert "rules" mode to the blueprint schema, 7a9e44742
+# shortened the merge_options description, and e7c179a0f added model_scope_type/model_scope_id
+# to the dry-run workflow (dry_review). The payload and validation digests are unchanged.
 PHASE4_DIGESTS = {
-    "schema": "520139cbce120ca017106bf200832712913e395c6cd3e6fa9b530eae01cbd66e",
+    "schema": "39702beafe2b77291db665c7263c7bb54990a526848fa6549fe6d48d565f457c",
     "payload_email": "44aced826054039a54ae63588ef6f1a4b5d22447a80d26c2af0f7cfb891739fc",
     "payload_review": "1f93a59c2c6870eaad04a324b4b86262c0f0da6eea745b5a91835b7d0bb73531",
     "validate": "36537c8af7af0882ab7615b0e1014b5eca1181235af439c919ebf7692993197f",
-    "dry_review": "3ee5a4afa4c24c08c13f1e10e93128c0995a056bf2f2f158ff9b9af990e771f2",
+    "dry_review": "f89a0936f519ec54e1491cd82a4c0761c41a8450f327732871c329f563d7790e",
 }
 CLOCK_FIELDS = frozenset({"created_at", "modified_at", "updated_at"})
 FORBIDDEN_BUILDER_IMPORT = re.compile(
@@ -1192,8 +1196,26 @@ def _handoff_payload(harness):
     return _editor_payload(dry["workflow"])
 
 
+# A save of a new ordinary draft installs the new-draft results delivery; a record with an
+# origin (a hand-off from chat) does not (``new_defaults=origin is None`` in
+# functions_personal_workflows.save_personal_workflow, from the v2 merge). Parity covers
+# everything else, and the tests check that one difference explicitly.
+NEW_DRAFT_DEFAULTS = frozenset({"results_delivery"})
+
+
 def _parity_view(record):
-    return {key: value for key, value in (record or {}).items() if key not in PARITY_IGNORED and key[:1] != "_"}
+    return {
+        key: value for key, value in (record or {}).items()
+        if key not in PARITY_IGNORED and key not in NEW_DRAFT_DEFAULTS and key[:1] != "_"
+    }
+
+
+def _only_the_save_has_new_draft_defaults(handoff, save, label):
+    _same(
+        {key: (key in (handoff or {}), key in (save or {})) for key in sorted(NEW_DRAFT_DEFAULTS)},
+        {key: (False, True) for key in sorted(NEW_DRAFT_DEFAULTS)},
+        label,
+    )
 
 
 def _with_reference(payload, document_id):
@@ -1300,6 +1322,7 @@ def test_an_edited_hand_off_builds_what_a_save_of_the_same_payload_builds():
     _require(made["ok"] is True and made["created"] is True, f"The edited hand-off failed: {made['errors']!r}")
     _same(_parity_view(made["workflow"]), _parity_view(saved), "the edited hand-off and the save")
     _same(_parity_view(stored_hand), _parity_view(stored_save), "the stored hand-off and the stored save")
+    _only_the_save_has_new_draft_defaults(stored_hand, stored_save, "the new-draft defaults")
     _same((stored_hand.get("created_by"), stored_hand.get("modified_by")), (OWNER_ID, OWNER_ID), "the hand-off actors")
     _same(stored_hand.get("conversation_id"), "", "the hand-off's workflow conversation")
     _require(stored_hand.get("is_enabled") is False, "The edited hand-off must be paused.")
@@ -1333,6 +1356,7 @@ def test_an_edited_hand_off_refuses_a_reference_a_save_refuses():
         "the hand-off's reference",
     )
     _same(_parity_view(made["workflow"]), _parity_view(saved), "the hand-off and the save with a reference")
+    _only_the_save_has_new_draft_defaults(made["workflow"], saved, "the new-draft defaults with a reference")
 
 
 if __name__ == "__main__":

@@ -88,6 +88,8 @@ def _build_stub_modules():
     appinsights.is_debug_enabled = lambda *args, **kwargs: False
     # route_backend_orchestration imports it to describe an unexpected failure.
     appinsights.exception_log_fields = lambda exc, **kwargs: {"error_type": type(exc).__name__}
+    # functions_orchestration_execution imports it to record each chat turn's outcome.
+    appinsights.log_chat_execution_outcome = lambda **kwargs: None
 
     settings = types.ModuleType("functions_settings")
     settings.get_settings = lambda: {}

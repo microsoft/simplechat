@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Microsoft 365 items as first-class answer citations.
-Version: 0.261.305
+Version: 0.261.521
 Implemented in: 0.261.303
 Outlook metadata and direct-answer guidance refined in: 0.261.305
 
@@ -703,7 +703,8 @@ def test_orchestration_carries_records_into_notes_message_and_done_event():
     execution = (APP_DIR / "functions_orchestration_execution.py").read_text(encoding="utf-8")
     assert "citations[-1]['m365_items']" in adapters
     assert adapters.count("*_m365_sources_notes(citations)") == 2
-    assert adapters.count("with m365_display_time_zone(_ctx(context, 'time_zone')):") == 2
+    # Both action paths enter the display time zone as one item of their combined with (d473f8da6).
+    assert adapters.count("m365_display_time_zone(_ctx(context, 'time_zone')),") == 2
     assert "m365_citations=m365_citations," in execution
     assert '**({"m365_citations": m365_citations} if m365_citations else {})' in execution
     assert "self._touch_conversation(documents, document)" in execution
@@ -737,7 +738,7 @@ def _workflow_runner_helpers(namespace):
 def test_workflow_answers_record_and_mirror_their_m365_citations():
     logged = []
     source, helpers = _workflow_runner_helpers({
-        "sanitize_plugin_invocation_value": lambda value: value,
+        "sanitize_plugin_invocation_value": lambda value, **_limits: value,
         "build_agent_citation_tool_label": lambda *args: "Email: get_my_messages",
         "make_json_serializable": lambda value: value,
         "_normalize_invocation_timestamp": lambda value: value,
@@ -745,6 +746,8 @@ def test_workflow_answers_record_and_mirror_their_m365_citations():
         "merge_m365_items_into_conversation": citations.merge_m365_items_into_conversation,
         "log_event": lambda *args, **kwargs: logged.append(kwargs),
         "logging": logging,
+        # The citation builder bounds invocation values and serializes them (json).
+        "json": json,
     })
     mail = citations.annotate_m365_mail_result({"operation": "get_my_messages", "value": [
         _message("AAMk1", "Budget", "2026-10-07T16:00:00Z"),
@@ -780,7 +783,16 @@ def test_workflow_answers_record_and_mirror_their_m365_citations():
         source.index("def _mirror_workflow_visualizations_to_created_conversations(")
     ]
     assert "'m365_citations'," in mirror
-    assert "_merge_workflow_m365_items(conversation_doc, mirrored_assistant_doc)" in mirror
+    # The mirror updates its conversation through the shared helper (a93b2bf4e), which merges
+    # the mirrored message's Microsoft 365 items.
+    assert re.search(
+        r"_update_workflow_mirror_conversation\(\s*conversation_doc, mirrored_assistant_doc,", mirror,
+    )
+    update = source[
+        source.index("def _update_workflow_mirror_conversation("):
+        source.index("def _mirror_assistant_message_to_personal_conversation(")
+    ]
+    assert "_merge_workflow_m365_items(conversation_doc, message_doc)" in update
 
 
 def test_m365_answer_guidance_is_direct_without_hiding_provenance_or_limitations():
