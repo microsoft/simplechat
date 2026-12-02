@@ -3,7 +3,7 @@
 """
 Functional test for V2 TeX, Mermaid and SimpleChart rendering.
 
-Version: 0.261.262
+Version: 0.261.539
 Implemented in: 0.261.024
 
 Three kinds of block the application already produces were shown in the V2 chat as raw
@@ -212,6 +212,9 @@ def test_sanitizer_boundary_at_every_html_sink():
     sinks = {
         "MathBlock.tsx": V2_SRC / "components" / "chat" / "MathBlock.tsx",
         "MermaidDiagram.tsx": V2_SRC / "components" / "chat" / "MermaidDiagram.tsx",
+        # M365 email bodies are untrusted HTML; the review card sanitizes them in the same
+        # file with fixed prose/link allowlists before rendering (52093c3d7, 0.261.325).
+        "PendingActionBody.tsx": V2_SRC / "components" / "approvals" / "PendingActionBody.tsx",
     }
 
     # A sink may delegate sanitizing to a shared module rather than calling DOMPurify
@@ -256,7 +259,10 @@ def test_sanitizer_boundary_at_every_html_sink():
 
     for path in (V2_SRC / "lib").rglob("*.ts"):
         source = _read(path)
-        if not any(marker in source for marker in markup_insertion):
+        # Line comments do not insert markup; useColorSchemeRuntime.ts (0f521e7ef) names
+        # innerHTML only to say it writes textContent instead.
+        code = re.sub(r"^\s*//.*$", "", source, flags=re.MULTILINE)
+        if not any(marker in code for marker in markup_insertion):
             continue
         assert path.name in lib_sinks, (
             f"{path.name} inserts parsed markup into the document but is not a reviewed "
@@ -390,9 +396,13 @@ def test_rich_fences_are_wired_into_the_renderer():
     # `rehypeMediaGallery` (0.261.262) only regroups the img and a elements markdown already
     # produced into div/figure/figcaption wrappers: it parses no HTML, and react-markdown's URL
     # transform still runs on every image and link afterwards (test_v2_media_gallery_logic.mjs).
+    # `rehypeWebCitationMedia` (0a2e368c8, Web IQ) only turns an img or a element markdown
+    # already produced into a text link, and only for a web citation whose URL passes
+    # safeWebSourceUrl; it parses no HTML either.
     assert (
-        "rehypePlugins={[rehypeRichBlockIndex, rehypeMediaGallery, rehypeHighlightSubset]}" in source
-    ), "The rehype pipeline must stay limited to the block numberer, the media gallery and the curated highlighter"
+        "rehypePlugins={[ rehypeRichBlockIndex, [rehypeWebCitationMedia, { citations: webCitations }], "
+        "rehypeMediaGallery, rehypeHighlightSubset, ]}" in " ".join(source.split())
+    ),"The rehype pipeline must stay limited to the block numberer, the media gallery and the curated highlighter"
 
     print("Fence wiring test passed!")
     return True

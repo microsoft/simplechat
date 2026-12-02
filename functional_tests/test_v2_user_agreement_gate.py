@@ -2,7 +2,7 @@
 # test_v2_user_agreement_gate.py
 """
 Functional test for the V2 user agreement gate.
-Version: 0.261.530
+Version: 0.261.539
 Implemented in: 0.261.448
 
 An administrator can require a user agreement before files are uploaded
@@ -432,7 +432,12 @@ def test_the_elicitation_card_holds_its_controls_while_a_file_waits_on_the_agree
     # The conditions every forward path reads: the Next, Review answers and Use these answers button, `send('accept')`,
     # `advance()` and the Enter that reaches it through the editor.
     assert "const canFinish = Object.keys(answer.errors).length === 0 && !answer.pendingUploads && !agreementHeld;" in form
-    assert "const canAdvance = isReview ? canFinish : currentErrors.length === 0 && !agreementHeld;" in form
+    # 91777a030 lets a middle page advance while its only errors are uploads still in flight;
+    # the last question page and the review page finish through canFinish, and every page
+    # still stops while the agreement holds.
+    can_advance = _segment(form, "const canAdvance = ", "const currentPageUploads")
+    assert "isReview || isLastQuestionPage\n        ? canFinish" in can_advance
+    assert can_advance.rstrip().endswith(") && !agreementHeld;")
     assert "(action === 'accept' && !canFinish)" in form
     advance = _segment(form, "const advance = () => {", "return (\n        <section")
     assert "if (!canAdvance) {" in advance and "send('accept')" in advance and "changePage(pageIndex + 1)" in advance

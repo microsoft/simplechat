@@ -3,7 +3,7 @@
 """
 Functional test for V2 chat per-message actions.
 
-Version: 0.261.338
+Version: 0.261.539
 Implemented in: 0.261.007
 Scheduling action placement implemented in: 0.261.338
 
@@ -74,7 +74,8 @@ def test_retry_and_edit_are_two_step_flows():
     print("Testing retry/edit two-step flow...")
 
     conversations = _read(APP_DIR / "route_backend_conversations.py")
-    assert "'chat_request': chat_request" in conversations, (
+    # 864bfe8eb builds both responses in one helper, which returns the stream body it prepared.
+    assert "'edited': edited, 'chat_request': body," in conversations, (
         "The retry/edit endpoints no longer return a chat_request; the client depends on "
         "receiving a ready-made body to POST to /api/chat/stream"
     )

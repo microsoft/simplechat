@@ -3,7 +3,7 @@
 """
 Functional test for V2 tabular parity.
 
-Version: 0.261.057
+Version: 0.261.539
 Implemented in: 0.261.057
 
 The behavioural half lives in ``test_v2_tabular_parity_logic.ts``, run from here. This file
@@ -321,12 +321,17 @@ def test_the_confirmation_precedes_the_send():
 
     composer = _read(COMPOSER_TSX)
 
-    submit = re.search(r"const submit = \(\) => \{(?P<body>.*?)\n    \};", composer, re.DOTALL)
+    # 257c7deed gave submit an allowUnfilled parameter for prompt cards.
+    submit = re.search(
+        r"const submit = \(allowUnfilled = false\) => \{(?P<body>.*?)\n    \};", composer, re.DOTALL
+    )
     assert submit, "Could not locate the composer submit handler"
     body = submit.group("body")
 
     estimate_at = body.find("estimateLargeTabularRun")
-    dispatch_at = body.find("dispatch(")
+    # 487589120 posts a shared conversation's people-only message, and orchestration takes its
+    # own road, before the estimate; neither is a manual chat run. The manual send is the last.
+    dispatch_at = body.rfind("dispatch(outgoing);")
     assert estimate_at != -1, "submit must estimate the run"
     assert dispatch_at != -1, "submit must dispatch the message"
     assert estimate_at < dispatch_at, (

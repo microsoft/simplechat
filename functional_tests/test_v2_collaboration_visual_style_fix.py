@@ -3,7 +3,7 @@
 """
 Functional test for saving diagram and chart colours in shared conversations.
 
-Version: 0.261.043
+Version: 0.261.539
 Implemented in: 0.261.043
 
 Recolouring or resizing a mermaid diagram or a SimpleChart chart worked in a personal
@@ -463,7 +463,9 @@ def test_the_personal_route_is_unchanged_in_behaviour():
 
     assert "_authorize_personal_conversation_access" in block
     assert "cosmos_messages_container.read_item" in block
-    assert "cosmos_messages_container.upsert_item" in block
+    # 038758814 (chat content checks) saves replies through persist_chat_reply, an
+    # etag-guarded replace, instead of a bare upsert.
+    assert "persist_chat_reply(cosmos_messages_container, message_doc)" in block
     # The personal route still takes the conversation in the body, so no client that has not
     # been rebuilt starts failing.
     assert "data.get('conversation_id')" in block
