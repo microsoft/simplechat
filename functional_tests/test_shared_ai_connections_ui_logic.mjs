@@ -1,6 +1,6 @@
 // test_shared_ai_connections_ui_logic.mjs
-// Version: 0.261.122
-// Implemented in: 0.261.105; embeddings added in 0.261.106
+// Version: 0.261.526
+// Implemented in: 0.261.105; embeddings added in 0.261.106; per-model embedding routing (a8c17078a) in 0.261.526
 // Shared selection identity, technical metadata, publication policy and safe transport.
 
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ const {
     modelNeedsEmbeddingGateway,
     modelSupportsCapability,
     setModelCapabilityEnabled,
-    setEmbeddingOperation,
+    effectiveEmbeddingOperation,
     toDefaultModelSelection,
 } = await import('../application/v2_ui/src/lib/modelConnections.ts');
 const { isFieldVisible } = await import('../application/v2_ui/src/lib/adminFields.ts');
@@ -182,11 +182,25 @@ const embeddingPayload = buildConnectionPayload(embeddingConnection);
 assert.deepEqual(embeddingPayload.connection.operation_settings, operations);
 assert.deepEqual(embeddingPayload.models[0].embedding_config, embedding.embedding_config);
 assert.equal('api_key' in embeddingPayload.auth, false);
-const changedOperation = setEmbeddingOperation(embeddingConnection, 'endpoint', 'https://gateway.test/other/v1');
-assert.equal(changedOperation.connection.operation_settings.embeddings.endpoint, 'https://gateway.test/other/v1');
+// a8c17078a: embedding routing is overridden per model. The override starts from the
+// effective (connection-level) operation and leaves the connection's operations untouched.
+function setModelEmbeddingRoute(connection, key, value) {
+    const [model, ...rest] = connection.models;
+    const route = { ...(model.embedding_operation ?? effectiveEmbeddingOperation(connection, model)) };
+    if (value === '') delete route[key];
+    else Object.assign(route, { [key]: value });
+    return { ...connection, models: [{ ...model, embedding_operation: route }, ...rest] };
+}
+const changedOperation = setModelEmbeddingRoute(embeddingConnection, 'endpoint', 'https://gateway.test/other/v1');
+assert.equal(effectiveEmbeddingOperation(changedOperation, changedOperation.models[0]).endpoint, 'https://gateway.test/other/v1');
+assert.equal(effectiveEmbeddingOperation(changedOperation, changedOperation.models[0]).auth_header, 'authorization');
+assert.equal(embeddingConnection.models[0].embedding_operation, undefined);
 assert.equal(embeddingConnection.connection.operation_settings.embeddings.endpoint, 'https://gateway.test/api/v1');
-assert.deepEqual(changedOperation.connection.operation_settings.image_generation, transport.image_generation);
-assert.equal(setEmbeddingOperation(embeddingConnection, 'is_apim', false).connection.operation_settings.embeddings.is_apim, false);
+const changedPayload = buildConnectionPayload(changedOperation);
+assert.deepEqual(changedPayload.connection.operation_settings, operations);
+assert.equal(changedPayload.models[0].embedding_operation.endpoint, 'https://gateway.test/other/v1');
+const apimOff = setModelEmbeddingRoute(embeddingConnection, 'is_apim', false);
+assert.equal(effectiveEmbeddingOperation(apimOff, apimOff.models[0]).is_apim, false);
 
 const imageStatus = {
     ...supported('mai'), mode: 'edit', editing: true, masking: false,

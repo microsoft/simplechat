@@ -1,5 +1,5 @@
 // test_ai_connection_text_model_choices.mjs
-// Version: 0.261.105
+// Version: 0.261.526
 // Implemented in: 0.261.105
 // Execute Classic agent and workflow projections without a browser or network.
 
@@ -85,12 +85,16 @@ const getCustomEndpointOptions = vm.runInNewContext(`(${projectionSource})`, {
     workflowWorkspaceConfig: { workspaceEndpointScope: 'group', workspaceEndpointLabel: 'Group' },
     normalizeText: (value) => String(value || '').trim(),
     isChatModelAvailable,
+    // e7c179a0f: each endpoint option carries its scope_id; group endpoints take the active group.
+    getWorkflowActiveGroupId: () => 'group-1',
 });
 const workflowChoices = getCustomEndpointOptions();
 assert.deepEqual(Array.from(workflowChoices, (item) => [item.id, item.models.map((entry) => entry.id)]), [
     ['mixed', ['chat', 'legacy-chat']], ['second', ['chat']], ['group', ['group-chat']],
 ]);
 assert.equal(workflowChoices[2].scope, 'group');
+assert.equal(workflowChoices[2].scope_id, 'group-1');
+assert.equal(workflowChoices[0].scope_id, 'global');
 assert.deepEqual(windowState, originalWindowState);
 assert.notEqual(workflowChoices[0].models, endpoints[0].models);
 console.log('PASS: Classic agent/workflow capability projections, scoped identities, and legacy chat mode.');

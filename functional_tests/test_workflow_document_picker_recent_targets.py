@@ -2,7 +2,7 @@
 # test_workflow_document_picker_recent_targets.py
 """
 Functional test for workflow document picker and recent workflow document targets.
-Version: 0.261.332
+Version: 0.261.526
 Implemented in: 0.241.188
 Enhanced in: 0.250.225
 
@@ -359,7 +359,8 @@ def test_recent_target_runner_hooks() -> None:
     assert "c._ts >= @cutoff_ts" in workflow_runner
     assert "doc_scope = 'group'" in workflow_runner
     assert "'recent_targets_resolved': True" in workflow_runner
-    assert 'if document_action.get(\'type\') == DOCUMENT_ACTION_TYPE_SEARCH:' in workflow_runner
+    # A search task prepares its search context unless the task runs through chat execution.
+    assert "if document_action.get('type') == DOCUMENT_ACTION_TYPE_SEARCH and not use_chat_execution:" in workflow_runner
     assert "document_action.get('type') in {DOCUMENT_ACTION_TYPE_ANALYZE, DOCUMENT_ACTION_TYPE_COMPARISON}" in workflow_runner
     assert "resolved_action['left_document_id'] = document_ids[0]" in workflow_runner
     assert "resolved_action['right_document_ids'] = document_ids[1:]" in workflow_runner

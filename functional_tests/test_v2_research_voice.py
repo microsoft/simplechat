@@ -3,7 +3,7 @@
 """
 Functional test for V2 chat research, reasoning and voice controls.
 
-Version: 0.261.009
+Version: 0.261.526
 Implemented in: 0.261.009
 
 This test ensures the V2 composer sends the request fields the chat endpoint actually
@@ -89,8 +89,9 @@ def test_research_controls_are_gated_on_their_settings():
     # These are computed per user, so the bootstrap must resolve them rather than
     # forwarding the raw admin setting.
     bootstrap = _read(APP_DIR / "route_backend_v2.py")
-    assert "is_source_review_enabled_for_user(" in bootstrap
-    assert "is_url_access_enabled_for_user(" in bootstrap
+    # 864bfe8eb calls each per-user gate through the bootstrap timer: measure(phase, gate, ...).
+    assert '"source_review",\n                    is_source_review_enabled_for_user,' in bootstrap
+    assert '"url_access",\n                    is_url_access_enabled_for_user,' in bootstrap
 
     print("Research gating test passed!")
     return True

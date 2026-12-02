@@ -1,5 +1,5 @@
 // test_v2_action_personal_credentials.mjs
-// Version: 0.261.348
+// Version: 0.261.526
 // Implemented in: 0.261.333
 // Continuation recovery regressions added in: 0.261.343
 // Exercises real authoring, safe DTO projection, credential transport, and stream waiting.
@@ -92,6 +92,8 @@ const windowBefore = globalThis.window;
 const fetchBefore = globalThis.fetch;
 try {
     globalThis.window = new EventTarget();
+    // A browser window has a location; the stream's source policy (785b14b7d) reads its origin.
+    window.location = { origin: 'http://localhost', href: 'http://localhost/v2/chat' };
     let published;
     window.addEventListener(ACTION_CREDENTIAL_EVENT, (event) => { published = event.detail; });
     let done = 0;

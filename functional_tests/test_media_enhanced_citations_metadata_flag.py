@@ -2,7 +2,7 @@
 # test_media_enhanced_citations_metadata_flag.py
 """
 Functional test for media enhanced citation metadata normalization.
-Version: 0.241.007
+Version: 0.261.526
 Implemented in: 0.241.007
 
 This test ensures blob-backed audio and video documents are marked as
@@ -84,7 +84,9 @@ def test_blob_upload_persists_enhanced_flag():
 
     source = read_file(FUNCTIONS_DOCUMENTS_FILE)
     required_snippets = [
-        'current_document["enhanced_citations"] = True',
+        # The upload stamps the flag unless its caller opts out (mark_enhanced_citations).
+        'mark_enhanced_citations=True):',
+        'current_document["enhanced_citations"] = bool(mark_enhanced_citations)',
         '"enhanced_citations": False,',
     ]
 
@@ -104,7 +106,8 @@ def test_document_reads_use_normalized_enhanced_flag():
 
     required_document_snippets = [
         '_normalize_document_enhanced_citations(_choose_current_document(family_documents))',
-        'return jsonify(_normalize_document_enhanced_citations(document_results[0])), 200',
+        # The detail read also passes through the public payload filter (816d1448b).
+        'return jsonify(public_document_payload(_normalize_document_enhanced_citations(document_results[0]))), 200',
         'return _normalize_document_enhanced_citations(document_items[0]) if document_items else None',
     ]
     missing_document_snippets = [

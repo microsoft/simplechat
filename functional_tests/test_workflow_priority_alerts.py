@@ -2,7 +2,7 @@
 # test_workflow_priority_alerts.py
 """
 Functional test for workflow priority alerts.
-Version: 0.241.095
+Version: 0.261.526
 Implemented in: 0.241.095
 
 This test ensures workflows store an alert priority, workflow runs create
@@ -49,7 +49,9 @@ def test_workflow_priority_alert_contracts():
     assert 'def get_unread_workflow_priority_notifications(user_id, limit=5, since_hours=None, raise_on_error=False):' in notifications_content
     assert '/api/notifications/workflow-alerts' in notifications_route_content
     assert 'create_workflow_priority_notification' in workflow_runner_content
-    assert "default_label='Open workflow'" in workflow_runner_content
+    # The workflow's own conversation is still offered as "Open workflow" (or "Run history" when the
+    # run delivered its results elsewhere).
+    assert "default_label='Run history' if configured_destination else 'Open workflow'," in workflow_runner_content
     assert 'def _summarize_workflow_alert_text(text, max_length=140):' in workflow_runner_content
     assert 'def _select_preferred_workflow_alert_targets(targets):' in workflow_runner_content
     assert 'def _build_workflow_alert_content(workflow, run_record, execution_result, priority, decision=None):' in workflow_runner_content
