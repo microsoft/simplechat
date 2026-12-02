@@ -1,6 +1,6 @@
 # Plan Reply Context Ring Fix
 
-**Version:** 0.261.528
+**Version:** 0.261.536
 
 ## Issue
 
@@ -26,7 +26,7 @@ That request carries the conversation and the steps' results, so it is the plan'
 
 ### Limitations
 
-Plan replies saved before 0.261.528 have no `context_fill`, so a conversation made only of those still shows no ring until its next plan reply. A plan that resumes a completeness check from a saved result makes no new compose request and records no fill.
+Plan replies saved before 0.261.536 have no `context_fill`, so a conversation made only of those still shows no ring until its next plan reply. A plan that resumes a completeness check from a saved result makes no new compose request and records no fill.
 
 ## Validation
 

@@ -7861,7 +7861,7 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "number",
             "label": "Scale Up At",
             "help": "Utilization that triggers a scale up. Must be higher than Scale Down At.",
-            "default": 90,
+            "default": 65,
             "min": 1,
             "max": 100,
             "suffix": " %",
@@ -7876,7 +7876,7 @@ ADMIN_SETTINGS_FIELDS = {
                 "Added per scale up, automatic or manual. Saved in 1,000 RU/s increments, "
                 "which is how Cosmos autoscale moves."
             ),
-            "default": 1000,
+            "default": 3000,
             "min": COSMOS_THROUGHPUT_MIN_RU,
             "step": 1000,
             "suffix": " RU/s",
@@ -7936,7 +7936,7 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "number",
             "label": "Scale Down At",
             "help": "Utilization that allows a scale down. Must be lower than Scale Up At.",
-            "default": 70,
+            "default": 30,
             "min": 0,
             "max": 99,
             "suffix": " %",

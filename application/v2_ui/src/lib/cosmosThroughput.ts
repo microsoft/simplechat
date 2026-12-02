@@ -339,11 +339,12 @@ export function normalizeRu(value: unknown, mode: unknown = 'autoscale', directi
  * broken relationship is reported, while an estimate reads with it, as the server would.
  */
 export function readGlobalPolicy(read: (key: string) => unknown, repair = true): CosmosGlobalPolicy {
-    const upThreshold = coerceInt(read('cosmos_throughput_scale_up_threshold_percent'), 90, 1, 100);
-    let downThreshold = coerceInt(read('cosmos_throughput_scale_down_threshold_percent'), 70, 0, 99);
+    const upThreshold = coerceInt(read('cosmos_throughput_scale_up_threshold_percent'), 65, 1, 100);
+    let downThreshold = coerceInt(read('cosmos_throughput_scale_down_threshold_percent'), 30, 0, 99);
     if (repair && downThreshold >= upThreshold) {
         downThreshold = Math.max(0, upThreshold - 1);
     }
+    const rawUpStep = read('cosmos_throughput_scale_up_step_ru');
     const minRu = Math.min(normalizeRu(read('cosmos_throughput_min_ru')), COSMOS_THROUGHPUT_SIMPLECHAT_MAX_RU);
     // `dict.get(key, default)` semantics: only a missing key takes the default.
     const rawMax = read('cosmos_throughput_max_ru');
@@ -359,7 +360,7 @@ export function readGlobalPolicy(read: (key: string) => unknown, repair = true):
         auto_scale_down_enabled: coerceBool(read('cosmos_throughput_auto_scale_down_enabled'), true),
         scale_up_threshold_percent: upThreshold,
         scale_down_threshold_percent: downThreshold,
-        scale_up_step_ru: normalizeRu(read('cosmos_throughput_scale_up_step_ru')),
+        scale_up_step_ru: normalizeRu(rawUpStep === undefined ? 3000 : rawUpStep),
         scale_down_step_ru: normalizeRu(read('cosmos_throughput_scale_down_step_ru')),
         scale_up_cooldown_minutes: coerceInt(read('cosmos_throughput_scale_up_cooldown_minutes'), 5, 1, 1440),
         scale_down_cooldown_minutes: coerceInt(read('cosmos_throughput_scale_down_cooldown_minutes'), 20, 1, 1440),

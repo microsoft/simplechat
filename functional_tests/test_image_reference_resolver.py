@@ -476,7 +476,10 @@ class ImageReferencePromptAndImportTests(unittest.TestCase):
         self.assertEqual(refs.reference_prompt("  make it blue\nnow ", 0), "make it blue now")
         self.assertEqual(
             refs.reference_prompt("make it blue", 1),
-            "Use the attached reference image as the visual basis. make it blue",
+            "Edit the attached image as follows: make it blue\n\n"
+            "Keep every part of the image that this does not change as it appears in the "
+            "attached image, including its composition, framing, subjects, colors, lettering, "
+            "and style.",
         )
         self.assertEqual(
             refs.reference_prompt("make it blue", 3),

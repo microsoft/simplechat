@@ -2,8 +2,8 @@
 # test_orchestration_plan_reply_context_fill.py
 """
 Functional test for the context ring on conversations whose replies came from plans.
-Version: 0.261.528
-Implemented in: 0.261.528
+Version: 0.261.536
+Implemented in: 0.261.536
 
 This test ensures that an orchestration plan's reply records the size of the request that wrote
 its answer (`metadata.context_fill`), so the V2 context ring and Context tab appear for a
