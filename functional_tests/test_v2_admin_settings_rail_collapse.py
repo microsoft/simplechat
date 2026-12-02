@@ -2,7 +2,7 @@
 # test_v2_admin_settings_rail_collapse.py
 """
 Functional test for the collapsible V2 Admin Settings categories rail.
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.267
 
 The workspace section rail collapses to icons and remembers that per user. The Admin

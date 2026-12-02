@@ -2,7 +2,7 @@
 # test_v2_sidebar_primary_nav_stays_in_v2.py
 """
 Functional test for the V2 rail's primary navigation staying inside the V2 interface.
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.290
 
 Every primary link in the V2 rail -- Chats, Agents, My Workspace, Group Workspaces, Public

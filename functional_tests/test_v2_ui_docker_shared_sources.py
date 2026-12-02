@@ -3,7 +3,7 @@
 """
 Functional test for V2 UI shared source availability in the Docker build.
 
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.128
 
 The V2 SPA imports a small amount of source by relative path from outside

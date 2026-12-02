@@ -2,7 +2,7 @@
 # test_v2_admin_operations_parity.py
 """
 Functional test pinning V1/V2 parity for the Admin Settings Operations group.
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.269
 
 The V2 React admin surface renders from ``admin_settings_fields.py`` rather than

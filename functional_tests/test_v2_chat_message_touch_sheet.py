@@ -2,7 +2,7 @@
 # test_v2_chat_message_touch_sheet.py
 """
 Functional test for the V2 chat touch action sheet.
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.476
 
 This test ensures that pressing and holding a chat message on a touch screen opens the

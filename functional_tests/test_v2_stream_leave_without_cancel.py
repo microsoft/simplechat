@@ -3,7 +3,7 @@
 """
 Functional test for leaving a V2 conversation without cancelling its generation.
 
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.050 (cancellation), 0.261.051 (conversation-creation window)
 Updated in: 0.261.226 (orchestration turns release `streaming` on leave; New chat during the
 creation window; Stop routed through the Composer's handleStop)

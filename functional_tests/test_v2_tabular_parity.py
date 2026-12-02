@@ -3,7 +3,7 @@
 """
 Functional test for V2 tabular parity.
 
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.057
 
 The behavioural half lives in ``test_v2_tabular_parity_logic.ts``, run from here. This file

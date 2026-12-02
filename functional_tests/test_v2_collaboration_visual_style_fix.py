@@ -3,7 +3,7 @@
 """
 Functional test for saving diagram and chart colours in shared conversations.
 
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.043
 
 Recolouring or resizing a mermaid diagram or a SimpleChart chart worked in a personal

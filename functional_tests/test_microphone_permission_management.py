@@ -2,8 +2,13 @@
 # test_microphone_permission_management.py
 """
 Functional test for microphone permission management feature.
-Version: 0.234.108
+Version: 0.261.538
 Implemented in: 0.234.108
+
+Since #912 (3fab884e5) the profile page no longer offers a remember / ask
+preference: the browser owns the permission, and the page shows its state in a
+status badge with one button to request or revoke it
+(chat-speech-input.js: "Microphone permission preference removed").
 
 This test validates:
 1. Backend route accepts microphone permission settings
@@ -60,34 +65,26 @@ def test_profile_html_section():
         if 'id="speech-settings"' not in content:
             raise Exception("speech-settings section not found")
         
-        # Check for microphone permission radio buttons
-        if 'name="microphonePermissionPreference"' not in content:
-            raise Exception("microphonePermissionPreference radio buttons not found")
-        
-        # Check for saveMicrophoneSettings function
-        if 'function saveMicrophoneSettings()' not in content:
-            raise Exception("saveMicrophoneSettings function not found")
-        
-        # Check for loadMicrophoneSettings function
-        if 'function loadMicrophoneSettings()' not in content:
-            raise Exception("loadMicrophoneSettings function not found")
-        
-        # Check for updateMicrophoneStatusBadge function
-        if 'function updateMicrophoneStatusBadge' not in content:
-            raise Exception("updateMicrophoneStatusBadge function not found")
-        
-        # Check for status badge
-        if 'microphone-status-badge' not in content:
-            raise Exception("microphone-status-badge not found")
-        
-        # Check for preference options
-        if 'value="remember"' not in content:
-            raise Exception("'remember' preference option not found")
-        if 'value="ask-every-session"' not in content:
-            raise Exception("'ask-every-session' preference option not found")
-        if 'value="ask-every-page-load"' not in content:
-            raise Exception("'ask-every-page-load' preference option not found")
-        
+        # The browser owns the permission; the page shows it and offers one
+        # button to request or revoke it.
+        required_snippets = [
+            'id="microphone-status-badge"',
+            'id="microphone-permission-btn"',
+            'onclick="toggleMicrophonePermission()"',
+            'function loadMicrophoneSettings()',
+            'function updateMicrophoneStatusBadge(status)',
+            'async function toggleMicrophonePermission()',
+            'id="microphonePermissionModal"',
+            'id="microphoneRevokeModal"',
+        ]
+        missing = [snippet for snippet in required_snippets if snippet not in content]
+        if missing:
+            raise Exception(f"microphone settings snippets not found: {missing}")
+
+        # The retired preference must not come back as a control on the page.
+        if 'name="microphonePermissionPreference"' in content:
+            raise Exception("retired microphonePermissionPreference radio buttons are back")
+
         print("✅ profile.html contains complete microphone settings section")
         return True
         

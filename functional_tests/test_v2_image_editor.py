@@ -2,7 +2,7 @@
 # test_v2_image_editor.py
 """
 Functional test for the inline image editor.
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.058
 
 This test ensures a generated image can be changed in place — by asking the model, by rewriting

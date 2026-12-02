@@ -2,115 +2,127 @@
 # test_storage_container_creation_fix.py
 """
 Functional test for storage account container creation fix.
-Version: 0.229.016
+Version: 0.261.538
 Implemented in: 0.229.016
 
-This test ensures that the storage account containers for personal (user-documents), 
-groups (group-documents), and public workspaces (public-documents) are created 
-when the application initializes if they don't exist.
+This test ensures that the storage account containers for personal (user-documents),
+groups (group-documents), and public workspaces (public-documents) exist when
+documents are written to them.
+
+a9b262e0c (#1155, "Fix enhanced citations storage startup") moved container
+creation out of app startup: startup now only builds the Enhanced Citations
+client and records its status, uploads create their target container on
+demand (``functions_documents._ensure_blob_container_ready``), and admins can
+create every missing container from Admin Settings. These tests exercise that
+behavior with in-memory storage clients.
 """
 
 import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-# Add the parent directory to sys.path to access the application modules
-import sys
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app'))
 
+
+class _RecordingContainer:
+    def __init__(self, service, name):
+        self.service = service
+        self.name = name
+
+    def create_container(self, **kwargs):
+        self.service.calls.append(("create_container", self.name))
+        if self.name in self.service.existing:
+            from azure.core.exceptions import ResourceExistsError
+
+            error = ResourceExistsError(message="The specified container already exists.")
+            error.error_code = "ContainerAlreadyExists"
+            raise error
+        self.service.existing.add(self.name)
+
+    def exists(self, **kwargs):
+        self.service.calls.append(("exists", self.name))
+        return self.name in self.service.existing
+
+
+class _RecordingBlobService:
+    """In-memory BlobServiceClient that records every container operation."""
+
+    def __init__(self, existing=()):
+        self.existing = set(existing)
+        self.calls = []
+
+    def get_container_client(self, name):
+        return _RecordingContainer(self, name)
+
+
 def test_storage_container_creation():
-    """Test that storage containers are created properly during initialization."""
-    print("🔍 Testing Storage Account Container Creation...")
-    
+    """Startup configures the storage client without touching containers."""
+    print("🔍 Testing Enhanced Citations storage startup...")
+
     try:
-        # Import necessary modules
-        from config import (
-            storage_account_user_documents_container_name,
-            storage_account_group_documents_container_name, 
-            storage_account_public_documents_container_name,
-            CLIENTS,
-            enable_enhanced_citations
-        )
-        
-        print(f"✅ Container names defined:")
-        print(f"   User documents: {storage_account_user_documents_container_name}")
-        print(f"   Group documents: {storage_account_group_documents_container_name}")
-        print(f"   Public documents: {storage_account_public_documents_container_name}")
-        
-        # Check if enhanced citations is enabled
-        print(f"📊 Enhanced citations enabled: {enable_enhanced_citations}")
-        
-        if enable_enhanced_citations:
-            # Check if blob service client is initialized
-            blob_client = CLIENTS.get("storage_account_office_docs_client")
-            if blob_client:
-                print("✅ Blob service client initialized successfully")
-                
-                # Test if we can access the containers
-                expected_containers = [
-                    storage_account_user_documents_container_name,
-                    storage_account_group_documents_container_name,
-                    storage_account_public_documents_container_name
-                ]
-                
-                for container_name in expected_containers:
-                    try:
-                        container_client = blob_client.get_container_client(container_name)
-                        exists = container_client.exists()
-                        if exists:
-                            print(f"✅ Container '{container_name}' exists and is accessible")
-                        else:
-                            print(f"⚠️  Container '{container_name}' does not exist or is not accessible")
-                    except Exception as container_error:
-                        print(f"❌ Error accessing container '{container_name}': {str(container_error)}")
-                        
+        import config
+
+        names = config.get_enhanced_citations_storage_container_names()
+        for expected in (
+            config.storage_account_user_documents_container_name,
+            config.storage_account_group_documents_container_name,
+            config.storage_account_public_documents_container_name,
+        ):
+            assert expected in names, f"{expected} is not an Enhanced Citations container: {names}"
+
+        service = _RecordingBlobService()
+        original_builder = config.build_enhanced_citations_blob_service_client
+        original_client = config.CLIENTS.get("storage_account_office_docs_client")
+        config.build_enhanced_citations_blob_service_client = lambda settings: service
+        try:
+            config._initialize_enhanced_citations_storage_client({"office_docs_authentication_type": "key"}, True)
+            assert config.CLIENTS.get("storage_account_office_docs_client") is service
+            assert config.ENHANCED_CITATIONS_STORAGE_STATUS["state"] == "configured", config.ENHANCED_CITATIONS_STORAGE_STATUS
+            assert service.calls == [], f"Startup must not reach storage: {service.calls}"
+
+            config._initialize_enhanced_citations_storage_client({}, False)
+            assert "storage_account_office_docs_client" not in config.CLIENTS
+            assert config.ENHANCED_CITATIONS_STORAGE_STATUS["state"] == "disabled"
+        finally:
+            config.build_enhanced_citations_blob_service_client = original_builder
+            if original_client is None:
+                config.CLIENTS.pop("storage_account_office_docs_client", None)
             else:
-                print("⚠️  Blob service client not initialized - this may be expected if storage is not configured")
-        else:
-            print("ℹ️  Enhanced citations disabled - storage containers not needed")
-        
-        print("✅ Storage container creation test passed!")
+                config.CLIENTS["storage_account_office_docs_client"] = original_client
+
+        print("✅ Startup configures storage without container calls")
         return True
-        
-    except ImportError as e:
-        print(f"❌ Import error: {e}")
-        print("This may indicate the application modules are not properly accessible")
-        return False
+
     except Exception as e:
         print(f"❌ Test failed: {e}")
         import traceback
         traceback.print_exc()
         return False
 
+
 def test_container_name_constants():
     """Test that container name constants are properly defined."""
     print("\n🔍 Testing Container Name Constants...")
-    
+
     try:
-        # Import container name constants
-        from config import (
-            storage_account_user_documents_container_name,
-            storage_account_group_documents_container_name,
-            storage_account_public_documents_container_name
-        )
-        
+        import config
+
         # Validate container names follow expected naming convention
         expected_names = {
-            storage_account_user_documents_container_name: "user-documents",
-            storage_account_group_documents_container_name: "group-documents", 
-            storage_account_public_documents_container_name: "public-documents"
+            config.storage_account_user_documents_container_name: "user-documents",
+            config.storage_account_group_documents_container_name: "group-documents",
+            config.storage_account_public_documents_container_name: "public-documents"
         }
-        
+
         for actual, expected in expected_names.items():
             if actual == expected:
                 print(f"✅ Container name '{actual}' matches expected value")
             else:
                 print(f"❌ Container name mismatch: got '{actual}', expected '{expected}'")
                 return False
-        
+
         print("✅ Container name constants test passed!")
         return True
-        
+
     except Exception as e:
         print(f"❌ Test failed: {e}")
         import traceback
@@ -118,42 +130,27 @@ def test_container_name_constants():
         return False
 
 def test_initialization_logic():
-    """Test that the initialization logic is properly structured."""
-    print("\n🔍 Testing Initialization Logic Structure...")
-    
+    """An upload creates its missing container and accepts one that exists."""
+    print("\n🔍 Testing upload-time container readiness...")
+
     try:
-        # Read the config.py file to check the logic structure
-        config_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'config.py')
-        
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config_content = f.read()
-        
-        # Check for proper indentation and structure
-        checks = [
-            ("Container creation inside enhanced citations block", 
-             "if enable_enhanced_citations:" in config_content and 
-             "for container_name in [" in config_content),
-            ("Both authentication types handled",
-             'office_docs_authentication_type") == "key"' in config_content and
-             'office_docs_authentication_type") == "managed_identity"' in config_content),
-            ("Container existence check",
-             "container_client.exists()" in config_content),
-            ("Container creation logic",
-             "container_client.create_container()" in config_content),
-            ("Error handling for container operations",
-             "except Exception as container_error:" in config_content)
-        ]
-        
-        for check_name, condition in checks:
-            if condition:
-                print(f"✅ {check_name}: Found")
-            else:
-                print(f"❌ {check_name}: Missing or incorrect")
-                return False
-        
-        print("✅ Initialization logic structure test passed!")
+        from functions_documents import _ensure_blob_container_ready
+
+        service = _RecordingBlobService(existing={"user-documents"})
+
+        container = _ensure_blob_container_ready(service, "group-documents")
+        assert container.name == "group-documents"
+        assert "group-documents" in service.existing, "A missing container should be created on upload"
+
+        container = _ensure_blob_container_ready(service, "user-documents")
+        assert container.name == "user-documents", "An existing container should be used as-is"
+
+        created = [name for call, name in service.calls if call == "create_container"]
+        assert created == ["group-documents", "user-documents"], service.calls
+
+        print("✅ Uploads create missing containers and reuse existing ones")
         return True
-        
+
     except Exception as e:
         print(f"❌ Test failed: {e}")
         import traceback
@@ -166,19 +163,19 @@ if __name__ == "__main__":
         test_initialization_logic,
         test_storage_container_creation
     ]
-    
+
     results = []
-    
+
     for test in tests:
         print(f"\n🧪 Running {test.__name__}...")
         results.append(test())
-    
+
     success = all(results)
     print(f"\n📊 Results: {sum(results)}/{len(results)} tests passed")
-    
+
     if success:
         print("🎉 All storage container creation tests passed!")
     else:
         print("❌ Some tests failed - check the output above for details")
-    
+
     sys.exit(0 if success else 1)

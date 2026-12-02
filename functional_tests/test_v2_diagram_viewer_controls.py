@@ -3,7 +3,7 @@
 """
 Functional test for the V2 diagram viewer: sizing, resizing, expanding and render recovery.
 
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.037
 
 Four reported problems, each reproduced against the vendored mermaid 11.17.2 bundle in

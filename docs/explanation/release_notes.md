@@ -2,15 +2,30 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.537)**
+### **(v0.261.539)**
 
 #### Bug Fixes
 
 *   **38 More Listed Tests Pass**
     *   V2 source checks follow code that moved or was renamed: the M365 email body (`PendingActionBody.tsx`, 52093c3d7) is now a reviewed HTML sink that sanitizes with DOMPurify in the same file, so the five sink checks accept it; the plan editor carries conversation references (#1835) and leaves workspace rows out of a public-workspace search (178d0ebe7); the Governance lock (`governanceDirty`, e008522e0); message actions show on devices without hover (e7c179a0f); the Operations group's telemetry and support-export sections (5aea1e9eb, dbceb2271); the routing-schema-2 `azure_openai_v1` API type (87c0891fe); scroll state in `useMessageScroll` (5110803d3); the colour-mode cycle in the rail (66ff55264); inline charts drawn through `ChartCanvas` (26e8cae14); the Web IQ citation rehype plugin (0a2e368c8); the "Preparing retry" label (28e5d092d); orchestration surfaces that record their turn (28e5d092d); per-conversation composer drafts (d71501fcf); the shared-conversation and prompt-card submit paths (487589120, 257c7deed); image sources re-resolved before opening (785b14b7d); `is_cancel_requested(check_cache=...)` and action-recovery context on a new conversation (e7c179a0f, 6b8449928); the bootstrap's timed gates and notices (864bfe8eb, ba4675f60); the drawer's document merge in `conversationDocuments.ts` (6a907de55); the signed-in-user check on a shell refresh (99a46487f); retry and edit built by one helper (864bfe8eb); replies saved through `persist_chat_reply` (038758814); settings saved through `_persist_v2_admin_settings` (0a2e368c8); the plan-replay hand-off exclusion (fa7eb73d1); the rail's filtered `navItems` (#2016); the elicitation card that advances past uploads still in flight (91777a030); and a `.dockerignore` line for the V2 build output written without a trailing slash.
     *   Two entries stay listed with a product reason: the V2 Admin Settings icons for Context Usage and Support Log Export were never added to `adminSectionIcons.ts` (87c0891fe, dbceb2271), and the file-sources Documents link passes a path where `safeSameOriginUrl` expects an origin, so the link gets no target (b3f33cb75).
-    *   `functional_tests/known_failures.txt` goes from 471 entries to 433.
+    *   `functional_tests/known_failures.txt` goes from 432 entries to 394.
     *   (Ref: `functional_tests/known_failures.txt`, `test_v2_rich_rendering.py`, `test_v2_plan_editor_references.py`, `test_v2_admin_operations_parity.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.538)**
+
+#### Bug Fixes
+
+*   **39 More Listed Tests Pass (Source Checks)**
+    *   Admin Settings navigation checks read the navigation map (`admin_settings_nav.ADMIN_NAV`) that both the tab strip and the sidebar render from (c1bfca2a8). The old Search & Extract tab is now Search Index, Document Extraction and Audio & Video; Multimedia Support is checked inside the Audio & Video pane; and saved tabs from before the rework (`#general`, `#search-extract`, ...) are checked to still reach a live pane through the legacy redirects.
+    *   The profile page check follows #912: the browser owns the microphone permission, and the page shows its state with one button to request or revoke it, instead of the retired remember/ask radio buttons.
+    *   Control Center checks follow the current dashboard. The last-day upload metric was retired and group rows are built by `createGroupRow` (9eca4741c). AI Search size is estimated at 22 KB per page for users, groups and public workspaces (#567). The group table's members were renamed (503a3e067). Activity trends and the activity export now run against an in-memory activity log, checking that public documents are counted, exported and combined separately. The group document-date test checked only the retired metric, so it was removed.
+    *   Storage checks follow #1155. Startup builds the Enhanced Citations client without touching storage; an upload creates its missing container; and Admin Settings can create every missing container. The new checks run against an in-memory storage client.
+    *   Chat checks follow the searchable selector and dropdown rework, the scope-locked agent filter and the preloaded prompt catalog (#912, #812, 864bfe8eb). They also follow the blueprint endpoint names (094424bc0), the rail toggle moving into the sidebar header (#923), and rem/`dvh` sizing. SQL plugin checks follow the "use the schema in your instructions first" descriptions (a23023eaa) and `register_action_plugin` (4c0afa3d0). The processing-thoughts route registers on its blueprint.
+    *   Two public workspace status checks now create their workspace inside a signed-in request context.
+    *   One entry stays listed with a product reason: since 038758814 a reply blocked by chat content checks is streamed without the safety message's metadata. Nine entries that read Cosmos data back by query, or need a live embedding deployment, are marked `blocked`: the offline Cosmos fake stores items by id, but its queries return no rows.
+    *   `functional_tests/known_failures.txt` goes from 471 entries to 432.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_sidebar_navigation_tab_preservation.py`, `test_multimedia_support_reorganization.py`, `test_group_document_metrics_display.py`, `test_public_documents_export_support.py`, `test_storage_container_creation_fix.py`, `test_chat_searchable_selectors.py`, `docs/contributing/testing.md`)
 
 ### **(v0.261.536)**
 

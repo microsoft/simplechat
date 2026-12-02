@@ -3,7 +3,7 @@
 """
 Functional test for the V2 chat rail scrolling as one panel, and the workflow alert notice
 hanging from the bell.
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.236
 Conversation menu cleanup implemented in: 0.261.406
 

@@ -2,7 +2,7 @@
 # test_v2_user_agreement_gate.py
 """
 Functional test for the V2 user agreement gate.
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.448
 
 An administrator can require a user agreement before files are uploaded

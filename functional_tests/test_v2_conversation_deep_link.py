@@ -3,7 +3,7 @@
 """
 Functional test for conversation deep linking in the V2 interface.
 
-Version: 0.261.537
+Version: 0.261.539
 Implemented in: 0.261.032
 Kind resolution moved to a single endpoint in: 0.261.043
 Workspace agent launch coordination added in: 0.261.096
