@@ -33874,7 +33874,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "058ec0b4369c03a89f78657a8266f04fdbf320cf4423b5dae5373dbe3896fee5"
+        "module_sha256": "15d1a6147f28c184a431fd7b614bfd1358396a9e74dd8ce6bc3ecee5b11aacac"
       },
       "classification": "sdk-compatible",
       "contract": "Plain query rows identify conversations; target SDK point mapping.get checks accepted membership without exact-dict validation.",
@@ -33896,7 +33896,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "058ec0b4369c03a89f78657a8266f04fdbf320cf4423b5dae5373dbe3896fee5"
+        "module_sha256": "15d1a6147f28c184a431fd7b614bfd1358396a9e74dd8ce6bc3ecee5b11aacac"
       },
       "classification": "sdk-compatible",
       "contract": "Query results are plain scalar document IDs, materialized only for an existence check.",
@@ -33918,7 +33918,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "058ec0b4369c03a89f78657a8266f04fdbf320cf4423b5dae5373dbe3896fee5"
+        "module_sha256": "15d1a6147f28c184a431fd7b614bfd1358396a9e74dd8ce6bc3ecee5b11aacac"
       },
       "classification": "sdk-compatible",
       "contract": "Object authorization precedes the SDK point read; mapping consumers project allowed profile fields.",
@@ -33940,7 +33940,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "058ec0b4369c03a89f78657a8266f04fdbf320cf4423b5dae5373dbe3896fee5"
+        "module_sha256": "15d1a6147f28c184a431fd7b614bfd1358396a9e74dd8ce6bc3ecee5b11aacac"
       },
       "classification": "sdk-compatible",
       "contract": "Plain query rows are projected into normalized suggestion fields; SDK-backed user settings remain compatible through their existing owner.",
@@ -33962,7 +33962,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "058ec0b4369c03a89f78657a8266f04fdbf320cf4423b5dae5373dbe3896fee5"
+        "module_sha256": "15d1a6147f28c184a431fd7b614bfd1358396a9e74dd8ce6bc3ecee5b11aacac"
       },
       "classification": "sdk-compatible",
       "contract": "Object authorization precedes the SDK point read; mapping.get feeds a new plain allowlisted response dictionary.",

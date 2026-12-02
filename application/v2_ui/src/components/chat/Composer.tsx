@@ -123,6 +123,7 @@ import {
     conversationModes,
     rememberConversationMode,
 } from '../../lib/conversationMode';
+import { orchestrationLastModeUpdate, startsOrchestrating } from '../../lib/orchestrationStartMode';
 import { chatWidthClass } from '../../lib/chatWidth';
 import {
     getModelSupportedLevels,
@@ -676,6 +677,11 @@ export function Composer({
      *
      * The toggle remains, because going back to the composer everyone already knows has to
      * stay one click away.
+     *
+     * A conversation the user has toggled keeps that choice. One they have not follows their
+     * start mode in Settings: always Orchestrate, always normal chat, or the last choice they
+     * made, which is the default (lib/orchestrationStartMode.ts). With no last choice yet that
+     * is Orchestrate, so the default above still holds for anyone who never turns it off.
      */
     const orchestrationConfig = bootstrap?.orchestration;
     const orchestrationAvailable = Boolean(
@@ -693,8 +699,15 @@ export function Composer({
             toast.error('Your saved mode choice could not be read in this browser. Choose your chat mode again.');
         }
     }, [savedMode]);
+    const orchestrationStartMode = useUserSettingsStore((state) => state.settings.orchestrationStartMode);
+    const orchestrationLastMode = useUserSettingsStore((state) => state.settings.orchestrationLastMode);
+    const startModeSettings = { orchestrationStartMode, orchestrationLastMode };
+    // Sending in the default while the user's start mode is still loading could orchestrate a
+    // message they meant for normal chat. A failed load does not block: the toggle shows the
+    // mode that will be used.
+    const startModePending = orchestrationAvailable && savedMode.choice === undefined && settingsLoading;
     const orchestrating = !options.chatLinkReference
-        && (savedMode.choice ?? true)
+        && (savedMode.choice ?? startsOrchestrating(startModeSettings))
         && orchestrationAvailable
         && !options.agentSelection
         && !answeringFromStoredResult;
@@ -717,6 +730,15 @@ export function Composer({
             }));
         }
         rememberConversationMode(modeAccountId, activeConversationId, next);
+        // Also the account's last choice, which new conversations follow when the start mode
+        // is "Remember my last choice". Written whatever the start mode, so switching to it
+        // later picks up what the user actually did last.
+        const preferences = useUserSettingsStore.getState();
+        const lastMode = orchestrationLastModeUpdate(next);
+        if (preferences.settings.orchestrationLastMode !== lastMode.orchestrationLastMode) {
+            preferences.update(lastMode);
+            void preferences.flush();
+        }
     };
 
     // The disclosure that hides the manual controls while orchestrating. Only reachable when the
@@ -1498,6 +1520,10 @@ export function Composer({
             toast.info('The workflow result is still opening. Send again in a moment.');
             return;
         }
+        if (startModePending) {
+            toast.info('Your chat mode preference is still loading. Send again in a moment.');
+            return;
+        }
         if (orchestrating && orchestrationBlocked) {
             toast.error(
                 !approvalBlocked
@@ -1845,8 +1871,13 @@ export function Composer({
         }
         draftHandoffStage.current = 'applied';
         setDraft((current) => ({ ...current, text: draftHandoff.text }));
+        if (draftHandoff.orchestrate) {
+            // The page asked for Orchestrate, so this new chat starts in it whatever the user's
+            // start mode. Only this draft: a page handoff is not the user's toggle choice, so it
+            // leaves the last choice that later new conversations follow alone.
+            conversationModes.choose(modeAccountId, null, true);
+        }
         if (draftHandoff.orchestrate && orchestrationAvailable) {
-            // The new chat uses the deployment default; a page handoff is not a saved toggle choice.
             setOptions((current) => ({ ...current, agentSelection: undefined }));
         }
         setSearchParams((current) => current, { replace: true, state: null });
@@ -1858,7 +1889,7 @@ export function Composer({
             textarea.focus();
             textarea.setSelectionRange(textarea.value.length, textarea.value.length);
         });
-    }, [draftHandoff, orchestrationAvailable, owner, setDraft, setSearchParams]);
+    }, [draftHandoff, modeAccountId, orchestrationAvailable, owner, setDraft, setSearchParams]);
 
     useEffect(() => {
         if (handoffApplied.current || !linkedHandoff || !canPost) {
@@ -2091,6 +2122,11 @@ export function Composer({
                     </p>
                 )}
 
+                {startModePending && !(orchestrating && (approvalOverridable || manualControlsGovernable)) && (
+                    <p role="status" className="mb-2 text-xs text-text-3">
+                        Loading your chat mode preference...
+                    </p>
+                )}
                 {orchestrating && (approvalOverridable || manualControlsGovernable) && (
                     <div className="space-y-1 text-xs">
                         {approvalOverridable && (settingsLoading ? (
@@ -2212,7 +2248,7 @@ export function Composer({
                         promptContext={promptContext()}
                         actionsRef={editorActionsRef}
                         showPromptWarning={showPromptWarning && promptReview.instance === promptInstance}
-                        submitDisabled={streaming || uploadsBlocked || workflowResultOpening || (orchestrating && orchestrationBlocked)}
+                        submitDisabled={streaming || uploadsBlocked || workflowResultOpening || startModePending || (orchestrating && orchestrationBlocked)}
                         promptReviewRequest={promptReview.instance === promptInstance ? promptReview.request : 0}
                         onSendWithUnfilled={() => submit(true)}
                         knowledgeAgent={buildSelectionFields({
@@ -2667,7 +2703,7 @@ export function Composer({
                                     type="button"
                                     onClick={() => submit()}
                                     data-tour="composer-send"
-                                    disabled={(!text.trim() && !attachedPrompt && !hasMentionChips) || !canPost || uploadsBlocked || workflowResultOpening || (orchestrating && orchestrationBlocked)}
+                                    disabled={(!text.trim() && !attachedPrompt && !hasMentionChips) || !canPost || uploadsBlocked || workflowResultOpening || startModePending || (orchestrating && orchestrationBlocked)}
                                     title={agreementPending ? AGREEMENT_PENDING_MESSAGE : undefined}
                                     aria-label={
                                         shared && !streaming

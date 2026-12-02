@@ -13,6 +13,8 @@
 
 import { create } from 'zustand';
 import { api, ApiError } from '../lib/apiClient';
+import { conversationModes } from '../lib/conversationMode';
+import { startsOrchestrating } from '../lib/orchestrationStartMode';
 import type { UserSettings, UserSettingsResponse } from '../lib/userSettings';
 
 /** How long to wait for further changes before writing. */
@@ -166,6 +168,15 @@ export const useUserSettingsStore = create<UserSettingsState>((set, get) => {
             set((state) => ({ settings: { ...state.settings, profileImage: image } }));
         },
     };
+});
+
+// A new chat the user has not toggled starts in the mode their start-mode preference gives, and
+// keeps it once it becomes a conversation. Registered here rather than in conversationMode.ts so
+// that module stays free of the API client. Unknown while preferences are loading, which leaves
+// the conversation following the preference instead of a guess.
+conversationModes.setDraftDefault(() => {
+    const state = useUserSettingsStore.getState();
+    return state.loading ? undefined : startsOrchestrating(state.settings);
 });
 
 /** Read one preference, falling back when it has never been set. */
