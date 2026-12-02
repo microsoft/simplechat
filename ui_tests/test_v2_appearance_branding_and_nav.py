@@ -101,7 +101,7 @@ def test_rail_shows_the_configured_brand_mark(v2_context):
     brand = rail.locator('a[href="/v2"], a[href="/v2/"]')
     logo = rail.locator("img").first
 
-    if not branding.get("hide_app_title"):
+    if branding.get("show_title_in_navigation", True):
         # The letter square is a stand-in for a mark, so in the expanded rail it must not
         # be drawn beside the title it stands in for -- that showed the same word twice.
         # The logo contributes no text, so this holds whether or not one is configured.

@@ -70,7 +70,9 @@ def _restricted_page_branding(raw_settings, public_settings):
         }
     return {
         "app_title": public_settings.get("app_title") or "SimpleChat",
-        "hide_app_title": bool(raw_settings.get("hide_app_title", False)),
+        # The access restricted page is a public page, so it follows that switch. The
+        # payload keeps its own name for it, which the V2 page already reads.
+        "hide_app_title": not bool(raw_settings.get("show_app_title_on_public_pages", True)),
         "show_logo": show_logo,
         "logo_url": logo_url if show_logo else None,
         "logo_dark_url": logo_dark_url if show_logo else None,
