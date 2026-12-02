@@ -1,7 +1,7 @@
 # test_document_action_token_usage_aggregation.py
 """
 Functional test for document action token usage aggregation.
-Version: 0.261.511
+Version: 0.261.543
 Implemented in: 0.241.116; updated for generated file exports in 0.250.072; updated in 0.250.073; updated for PR 1145 duplicate fixture key remediation in 0.250.115
 
 This test ensures analysis and comparison aggregate tokens across
@@ -25,7 +25,6 @@ import functions_mixed_source_orchestration as orchestration
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKFLOW_RUNNER_PATH = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_workflow_runner.py')
 CHAT_ROUTE_PATH = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_backend_chats.py')
-CONFIG_PATH = os.path.join(REPO_ROOT, 'application', 'single_app', 'config.py')
 
 
 def assert_equal(actual, expected, label):
@@ -397,10 +396,9 @@ def test_chat_document_action_persists_token_usage():
 def test_version_update():
     print('Testing version update...')
 
-    with open(CONFIG_PATH, 'r', encoding='utf-8') as handle:
-        content = handle.read()
-
-    assert_in('VERSION = "0.250.115"', content, 'config version update')
+    # This file's Cosmos doubles are recorded, so it takes no new import statement.
+    versioning = __import__('test_support.versioning', fromlist=['assert_app_version_at_least'])
+    versioning.assert_app_version_at_least('0.250.115')
     print('Version update passed.')
     return True
 

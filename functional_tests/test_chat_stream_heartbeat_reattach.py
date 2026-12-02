@@ -2,7 +2,7 @@
 # test_chat_stream_heartbeat_reattach.py
 """
 Functional test for chat stream heartbeat and reattach support.
-Version: 0.239.185
+Version: 0.261.543
 Implemented in: 0.239.183
 
 This test ensures long-running chat streams emit keep-alive heartbeat frames,
@@ -45,7 +45,8 @@ def test_chat_stream_heartbeat_and_reattach() -> None:
     assert_contains(ROUTE_FILE, "CHAT_STREAM_REGISTRY = ActiveConversationStreamRegistry()")
     assert_contains(ROUTE_FILE, "@bp.route('/api/chat/stream/status/<conversation_id>', methods=['GET'])")
     assert_contains(ROUTE_FILE, "@bp.route('/api/chat/stream/reattach/<conversation_id>', methods=['GET'])")
-    assert_contains(ROUTE_FILE, "stream_with_context(stream_session.iter_events())")
+    assert_contains(ROUTE_FILE, "stream_with_context(consume_reattach_stream())")
+    assert_contains(ROUTE_FILE, "for event in stream_session.iter_events():")
     assert_contains(ROUTE_FILE, "import app_settings_cache")
     assert_contains(ROUTE_FILE, "app_settings_cache.initialize_stream_session_cache(")
     assert_contains(ROUTE_FILE, "app_settings_cache.append_stream_session_event(")
@@ -54,12 +55,12 @@ def test_chat_stream_heartbeat_and_reattach() -> None:
     assert_contains(APP_CACHE_FILE, "APP_STREAM_SESSION_METADATA = {}")
     assert_contains(APP_CACHE_FILE, "APP_STREAM_SESSION_EVENTS = {}")
     assert_contains(APP_CACHE_FILE, "def initialize_stream_session_cache_redis(cache_key, metadata, ttl_seconds=None):")
-    assert_contains(APP_CACHE_FILE, "def append_stream_session_event_redis(cache_key, event_text, ttl_seconds=None):")
+    assert_contains(APP_CACHE_FILE, "def append_stream_session_event_redis(cache_key, event_text, ttl_seconds=None, *, require_shared=False):")
     assert_contains(APP_CACHE_FILE, "def get_stream_session_events_mem(cache_key, start_index=0):")
 
-    assert_contains(STREAMING_FILE, "export async function reattachStreamingConversation(conversationId)")
-    assert_contains(STREAMING_FILE, "fetch(`/api/chat/stream/status/${conversationId}`")
-    assert_contains(STREAMING_FILE, "fetch(`/api/chat/stream/reattach/${conversationId}`")
+    assert_contains(STREAMING_FILE, "export async function reattachStreamingConversation(conversationId, options = {})")
+    assert_contains(STREAMING_FILE, "fetch(`/api/chat/stream/status/${encodeURIComponent(conversationId)}")
+    assert_contains(STREAMING_FILE, "fetch(`/api/chat/stream/reattach/${encodeURIComponent(conversationId)}")
     assert_not_contains(STREAMING_FILE, "5 * 60 * 1000")
 
     assert_contains(CONVERSATIONS_FILE, "await loadMessages(conversationId);")

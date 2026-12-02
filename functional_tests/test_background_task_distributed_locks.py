@@ -2,7 +2,7 @@
 # test_background_task_distributed_locks.py
 """
 Functional test for distributed background task locks.
-Version: 0.239.129
+Version: 0.261.543
 Implemented in: 0.239.129
 
 This test ensures that retention policy and approval expiry background tasks
@@ -30,7 +30,9 @@ def test_background_task_distributed_locks() -> bool:
     print('Testing distributed background task lock wiring...')
 
     assert_contains(BACKGROUND_TASKS_FILE, 'from azure.core import MatchConditions')
-    assert_contains(BACKGROUND_TASKS_FILE, 'from config import cosmos_settings_container, exceptions')
+    # The import line gained cosmos_m365_execution_runs_container; the lock still uses the settings container.
+    assert_contains(BACKGROUND_TASKS_FILE, 'from config import cosmos_m365_execution_runs_container, cosmos_settings_container, exceptions')
+    assert_contains(BACKGROUND_TASKS_FILE, 'cosmos_settings_container.create_item(body=lock_body)')
     assert_contains(BACKGROUND_TASKS_FILE, 'def acquire_distributed_task_lock(task_name, lease_seconds):')
     assert_contains(BACKGROUND_TASKS_FILE, 'def release_distributed_task_lock(lock_document):')
     assert_contains(BACKGROUND_TASKS_FILE, 'background_task_lock_')

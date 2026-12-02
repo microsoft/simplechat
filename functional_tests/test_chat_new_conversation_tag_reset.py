@@ -1,7 +1,7 @@
 # test_chat_new_conversation_tag_reset.py
 """
 Functional test for chat tag reset on new conversation.
-Version: 0.240.026
+Version: 0.261.543
 Implemented in: 0.240.026
 
 This test ensures that rebuilding the chat tag list clears stale tag
@@ -57,8 +57,15 @@ def test_load_tags_for_scope_resets_tag_selection_state_before_rebuild():
     missing = [snippet for snippet in required_snippets if snippet not in content]
     assert not missing, f'Missing tag reset snippets: {missing}'
 
+    # The missing-filter guard now also hides the tags control before returning; the
+    # reset still runs immediately after the options are cleared.
     load_tags_block = """export async function loadTagsForScope() {
-  if (!chatTagsFilter) return;
+  if (!chatTagsFilter) {
+    // Keep the tags control out of its initial loading state when the hidden
+    // filter select is absent, otherwise the button stays stuck on "Loading tags...".
+    hideTagsDropdown();
+    return;
+  }
 
   // Clear existing options in both hidden select and custom dropdown
   chatTagsFilter.innerHTML = '';

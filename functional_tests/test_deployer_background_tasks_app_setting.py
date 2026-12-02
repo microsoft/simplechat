@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for SimpleChat background task deployment settings.
-Version: 0.241.069
+Version: 0.261.543
 Implemented in: 0.241.057
 Updated in: 0.241.069
 
@@ -12,6 +12,8 @@ so queued background schedulers run in deployed containers.
 
 import sys
 from pathlib import Path
+
+from test_support.versioning import compare_simplechat_versions
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -77,8 +79,9 @@ def test_azurecli_deploy_enables_background_tasks():
 def test_deployer_version_bumped():
     """Validate deployer version tracking was updated for this deployer change."""
     deployer_version = read_text(DEPLOYER_VERSION).strip()
-    if deployer_version != "1.0.4":
-        raise AssertionError(f"Expected deployer version 1.0.4, found {deployer_version}")
+    # Later deployer changes keep bumping it; this change needs at least 1.0.4.
+    if compare_simplechat_versions(deployer_version, "1.0.4") < 0:
+        raise AssertionError(f"Expected deployer version >= 1.0.4, found {deployer_version}")
 
 
 def main():

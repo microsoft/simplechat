@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for New Foundry endpoint API version handling.
-Version: 0.250.006
+Version: 0.261.543
 Implemented in: 0.250.003; updated in 0.250.006
 
 This test ensures that New Foundry endpoints default to a dated preview
@@ -36,7 +36,8 @@ def test_new_foundry_endpoint_api_version_handling() -> None:
     assert_contains(endpoint_js, 'const DEFAULT_AOAI_OPENAI_API_VERSION = "2024-05-01-preview";')
     assert_contains(endpoint_js, 'const DEFAULT_FOUNDRY_OPENAI_API_VERSION = "v1";')
     assert_contains(endpoint_js, 'const DEFAULT_FOUNDRY_PROJECT_API_VERSION = "v1";')
-    assert_contains(endpoint_js, 'return isFoundryProvider(provider) ? DEFAULT_FOUNDRY_OPENAI_API_VERSION : DEFAULT_AOAI_OPENAI_API_VERSION;')
+    # OpenAI-compatible endpoints share the Foundry v1 default.
+    assert_contains(endpoint_js, 'return isFoundryProvider(provider) || provider === "openai_compatible" ? DEFAULT_FOUNDRY_OPENAI_API_VERSION : DEFAULT_AOAI_OPENAI_API_VERSION;')
     assert_contains(endpoint_js, 'function getProjectNameFromEndpoint(endpoint) {')
     assert_contains(endpoint_js, 'syncProjectNameFromEndpoint();')
     assert_contains(endpoint_js, 'Claude deployments are detected from the model name')
