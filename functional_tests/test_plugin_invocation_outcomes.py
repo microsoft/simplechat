@@ -1,7 +1,7 @@
 # test_plugin_invocation_outcomes.py
 """
 Functional regressions for explicit connector outcomes and plugin invocation logging.
-Version: 0.261.367
+Version: 0.261.521
 Implemented in: 0.261.365
 
 Real modules run in fresh processes with the existing offline bootstrap and mocked HTTP.
@@ -47,6 +47,11 @@ def test_sync_async_awaitable_outcomes_and_context_isolation(optimized):
     _run_probe("decorator", optimized)
 
 
+# The OpenAPI plugin sends every request through the outbound destination guard
+# (functions_outbound_http.guarded_request, 01d27885c), so that is where a call is counted.
+OPENAPI_SEND = "semantic_kernel_plugins.openapi_plugin.guarded_request"
+
+
 def _openapi_probe(logger):
     import requests
     from route_backend_chats import _build_plugin_invocation_agent_citation
@@ -70,7 +75,7 @@ def _openapi_probe(logger):
             response.url = "https://example.test/records/record-42"
             response._content = b'{"message":"Synthetic upstream unavailable"}'
             baseline = len(logger.invocations)
-            with patch("requests.get", return_value=response) as get:
+            with patch(OPENAPI_SEND, return_value=response) as get:
                 result = caller(record_id="record-42")
             _check(get.call_count == 1, "outcome reporting must not retry an HTTP call")
             _check(type(result) is dict and result["status_code"] == status, "public error payload changed")
@@ -92,30 +97,30 @@ def _openapi_probe(logger):
         response.status_code = 200
         response.url = "https://example.test/records/record-42"
         response._content = json.dumps(business_data).encode()
-        with patch("requests.get", return_value=response):
+        with patch(OPENAPI_SEND, return_value=response):
             result = caller(record_id="record-42")
         _check(result == business_data and logger.invocations[-1].success is True,
                "business JSON must not be reclassified by key names")
 
         response._content = b'not JSON'
-        with patch("requests.get", return_value=response):
+        with patch(OPENAPI_SEND, return_value=response):
             result = caller(record_id="record-42")
         _check(result["error"] == "JSON parse error" and logger.invocations[-1].success is False,
                "JSON parse failure was recorded as successful")
 
-        with patch("requests.get", side_effect=requests.exceptions.Timeout("Synthetic timeout")) as get:
+        with patch(OPENAPI_SEND, side_effect=requests.exceptions.Timeout("Synthetic timeout")) as get:
             result = caller(record_id="record-42")
         _check(get.call_count == 1 and type(result) is dict, "transport failure must not raise or retry")
         _check(logger.invocations[-1].success is False, "transport failure was recorded as successful")
 
-        with patch("requests.get", side_effect=ValueError("Synthetic connector failure")):
+        with patch(OPENAPI_SEND, side_effect=ValueError("Synthetic connector failure")):
             result = caller(record_id="record-42")
         _check(result["exception_type"] == "ValueError" and logger.invocations[-1].success is False,
                "unexpected connector failure was recorded as successful")
 
     # Direct helper callers keep plain dictionaries, without requiring a logging scope.
     operation = spec["paths"]["/records/{record_id}"]["get"]
-    with patch("requests.get", return_value=response):
+    with patch(OPENAPI_SEND, return_value=response):
         result = plugin._call_api_operation("lookupRecord", "/records/{record_id}", "get", operation, record_id="record-42")
     _check(type(result) is dict, "direct OpenAPI helper compatibility changed")
 

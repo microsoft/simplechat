@@ -2,7 +2,7 @@
 # test_workflow_handoff_end_to_end.py
 """
 Functional test for one-time workflow hand-off, end to end.
-Version: 0.261.250
+Version: 0.261.521
 Implemented in: 0.261.250
 
 This test ensures that an accepted hand-off over a workspace query of 3 and of 200 documents:
@@ -311,7 +311,11 @@ def e2e(modules, monkeypatch, request):
         "log_workflow_run": lambda *args, **kwargs: None,
         "get_settings": lambda *args, **kwargs: copy.deepcopy(hw.settings),
         "get_workflow_alert_signals": lambda *args, **kwargs: [],
-        "capture_execution_identity": lambda *args, **kwargs: None,
+        # The runner copies the identity with dataclasses.replace() to carry the run's public
+        # source policy, so the stand-in is a real ExecutionIdentity for the run actor.
+        "capture_execution_identity": lambda user_id, *args, **kwargs: (
+            sys.modules["agent_execution_context"].ExecutionIdentity(user_id=user_id)
+        ),
         "workflow_alert_signal_scope": lambda *args, **kwargs: nullcontext(),
         "_workflow_delegation_scope": lambda *args, **kwargs: nullcontext(),
         "_apply_workflow_run_time_context": lambda workflow, *args, **kwargs: workflow,

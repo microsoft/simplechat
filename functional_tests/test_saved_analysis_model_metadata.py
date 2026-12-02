@@ -1,7 +1,7 @@
 # test_saved_analysis_model_metadata.py
 """
 Functional tests for canonical model metadata used by saved Analyze batching.
-Version: 0.261.109
+Version: 0.261.521
 Implemented in: 0.261.109
 
 The chosen endpoint or legacy model record supplies custom token ceilings;
@@ -20,10 +20,14 @@ models = import_app_module("functions_orchestration_models")
 budgets = import_app_module("functions_workflow_context")
 
 
+# Custom limits are top-level allowlisted fields on the model record, as the model editors save
+# them (f5782c757 replaced the nested tokenLimits container with the verified budget contract,
+# which also needs the output accounting before a bounded budget is trusted).
 MODEL = {
     "id": "custom-model", "deploymentName": "private-deployment", "modelName": "private-model",
     "enabled": True, "responseLength": 512,
-    "tokenLimits": {"contextWindow": 12000, "maxInputTokens": 11000, "maxOutputTokens": 1500},
+    "contextWindow": 12000, "inputTokenLimit": 11000, "outputTokenLimit": 1500,
+    "outputTokenAccounting": "total_generation",
 }
 
 
@@ -55,10 +59,10 @@ def test_endpoint_model_metadata_preserves_custom_limits_without_credentials(mon
     )
     assert binding.model_metadata == MODEL
     assert_custom_budget(binding)
-    endpoint["models"][0]["tokenLimits"]["contextWindow"] = 999999
+    endpoint["models"][0]["contextWindow"] = 999999
     assert binding.model_metadata == MODEL
     assert "test-only" not in str(binding.model_metadata)
-    assert "tokenLimits" not in binding.metadata()
+    assert not {"contextWindow", "inputTokenLimit", "outputTokenLimit"} & set(binding.metadata())
 
 
 def test_legacy_selected_model_uses_the_same_custom_limits(monkeypatch):
