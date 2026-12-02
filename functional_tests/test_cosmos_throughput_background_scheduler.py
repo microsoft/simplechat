@@ -2,7 +2,7 @@
 # test_cosmos_throughput_background_scheduler.py
 """
 Functional test for Cosmos throughput background scheduler cadence.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.157
 
 This test ensures the Cosmos throughput background autoscale loop uses the

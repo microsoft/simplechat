@@ -1,5 +1,5 @@
 // test_v2_workspace_agent_picker_rendering.mjs
-// Version: 0.261.525
+// Version: 0.261.526
 // Implemented in: 0.261.096
 // Renders native agent controls for attachment permissions and positional-secret feedback.
 

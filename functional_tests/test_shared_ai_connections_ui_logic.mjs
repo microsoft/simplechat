@@ -1,6 +1,6 @@
 // test_shared_ai_connections_ui_logic.mjs
-// Version: 0.261.525
-// Implemented in: 0.261.105; embeddings added in 0.261.106; per-model embedding routing (a8c17078a) in 0.261.525
+// Version: 0.261.526
+// Implemented in: 0.261.105; embeddings added in 0.261.106; per-model embedding routing (a8c17078a) in 0.261.526
 // Shared selection identity, technical metadata, publication policy and safe transport.
 
 import assert from 'node:assert/strict';

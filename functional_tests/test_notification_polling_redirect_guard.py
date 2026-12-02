@@ -2,7 +2,7 @@
 # test_notification_polling_redirect_guard.py
 """
 Functional test for notification polling redirect guards.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.250.015
 
 This test ensures notification polling only loads for authenticated sessions and

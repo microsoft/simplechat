@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for shared chat history context fix.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.240.053
 
 This test ensures streaming and non-streaming chat paths share the same

@@ -3,7 +3,7 @@
 """
 Functional test for V2 chat research, reasoning and voice controls.
 
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.261.009
 
 This test ensures the V2 composer sends the request fields the chat endpoint actually

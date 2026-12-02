@@ -2,7 +2,7 @@
 # test_workflow_alert_agent_signal.py
 """
 Functional test for agent raised workflow alert signals.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.250.213
 
 This test ensures an agent can raise an alert signal during a workflow run, that

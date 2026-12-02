@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for citation revision lookup fix.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.240.024
 
 This test ensures citation lookup resolves access by the exact document ID

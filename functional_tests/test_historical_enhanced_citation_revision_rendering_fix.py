@@ -2,7 +2,7 @@
 # test_historical_enhanced_citation_revision_rendering_fix.py
 """
 Functional test for historical enhanced citation revision rendering fix.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.240.025
 
 This test ensures older chat citations can fetch exact document metadata on

@@ -2,7 +2,7 @@
 # test_backend_feedback_swagger_integration.py
 """
 Functional test for backend feedback swagger integration.
-Version: 0.250.075
+Version: 0.261.525
 Implemented in: 0.229.069
 
 This test ensures that all feedback endpoints in route_backend_feedback.py 
@@ -46,105 +46,37 @@ def test_feedback_swagger_imports():
 def test_feedback_swagger_decorators():
     """Test that all feedback endpoints have proper swagger decorators."""
     print("🔍 Testing feedback swagger decorators...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_feedback.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Expected endpoints that should have swagger decorators
-        expected_endpoints = [
-            '/feedback/submit',
-            '/feedback/review',
-            '/feedback/review/stats',
-            '/feedback/review/export',
-            '/feedback/review/<feedbackId>',  # GET and PATCH versions
-            '/feedback/review/<feedbackId>/archive',
-            '/feedback/retest/<feedbackId>',
-            '/feedback/my',
-            '/feedback/my/stats',
-            '/feedback/my/export',
-        ]
-        
-        # Track found decorators
-        decorated_endpoints = 0
-        
-        # Split content into lines for analysis
-        lines = content.split('\n')
-        
-        for i, line in enumerate(lines):
-            if '@bp.route(' in line:
-                # Found a route, check if next line has swagger decorator
-                if i + 1 < len(lines) and '@swagger_route(security=get_auth_security())' in lines[i + 1]:
-                    decorated_endpoints += 1
-                    print(f"✅ Found properly decorated endpoint: {line.strip()}")
-                else:
-                    print(f"❌ Missing swagger decorator for: {line.strip()}")
-                    return False
-        
-        expected_route_count = 12
-        if decorated_endpoints != expected_route_count:
-            print(f"❌ Expected {expected_route_count} decorated endpoints, found {decorated_endpoints}")
-            return False
-            
-        print(f"✅ All {decorated_endpoints} feedback endpoints properly decorated")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    # Routes are registered on a blueprint (`@bp.route`, 094424bc0) and some span several
+    # lines, so the decorators are read from the parsed file, not counted as text.
+    from test_support.route_decorators import endpoints, route_functions, swagger_placement_issues
+
+    routes = route_functions("route_backend_feedback.py")
+    expected_endpoints = [('/feedback/submit', 'POST'), ('/feedback/review', 'GET'), ('/feedback/review/stats', 'GET'), ('/feedback/review/export', 'GET'), ('/feedback/review/<feedbackId>', 'GET'), ('/feedback/review/<feedbackId>', 'PATCH'), ('/feedback/review/<feedbackId>/archive', 'PATCH'), ('/feedback/retest/<feedbackId>', 'POST'), ('/feedback/my', 'GET'), ('/feedback/my/stats', 'GET'), ('/feedback/my/export', 'GET')]
+    missing = sorted(set(expected_endpoints) - endpoints(routes))
+    misplaced = swagger_placement_issues(routes)
+    assert not missing, f"Expected endpoints are not served: {missing}"
+    assert not misplaced, f"Routes without @swagger_route(security=get_auth_security()) right after the route: {misplaced}"
+    print(f"✅ All {len(routes)} feedback routes are decorated")
+    return True
 
 def test_feedback_decorator_order():
-    """Test that decorators are in correct order: @app.route -> @swagger_route -> @login_required."""
+    """Test that decorators are in correct order: route -> @swagger_route -> @login_required."""
     print("🔍 Testing feedback decorator order...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_feedback.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        lines = content.split('\n')
-        route_count = 0
-        
-        for i, line in enumerate(lines):
-            if '@bp.route(' in line:
-                route_count += 1
-                
-                # Check if decorators are in correct order
-                if (i + 1 < len(lines) and '@swagger_route(security=get_auth_security())' in lines[i + 1] and
-                    i + 2 < len(lines) and '@login_required' in lines[i + 2]):
-                    print(f"✅ Correct decorator order for endpoint {route_count}")
-                else:
-                    print(f"❌ Incorrect decorator order for endpoint {route_count}")
-                    print(f"   Route: {line.strip()}")
-                    if i + 1 < len(lines):
-                        print(f"   Next: {lines[i + 1].strip()}")
-                    if i + 2 < len(lines):
-                        print(f"   Then: {lines[i + 2].strip()}")
-                    return False
-        
-        print(f"✅ All {route_count} endpoints have correct decorator order")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    # Routes are registered on a blueprint (`@bp.route`, 094424bc0) and some span several
+    # lines, so the decorators are read from the parsed file, not counted as text.
+    from test_support.route_decorators import route_functions
+
+    routes = route_functions("route_backend_feedback.py")
+    assert routes, "No route functions found"
+    out_of_order = []
+    for route in routes:
+        names = route["decorator_names"]
+        swagger_index = names.index("swagger_route") if "swagger_route" in names else -1
+        if swagger_index < 0 or names[swagger_index + 1:swagger_index + 2] != ["login_required"]:
+            out_of_order.append(route["name"])
+    assert not out_of_order, f"Expected route -> swagger_route -> login_required on: {out_of_order}"
+    print(f"✅ All {len(routes)} feedback routes have the correct decorator order")
+    return True
 
 def test_feedback_endpoint_coverage():
     """Test comprehensive coverage of all feedback endpoints."""
@@ -201,111 +133,46 @@ def test_feedback_endpoint_coverage():
 def test_feedback_auth_security_integration():
     """Test that get_auth_security() is properly integrated in swagger decorators."""
     print("🔍 Testing feedback auth security integration...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_feedback.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Count occurrences of security integration
-        security_decorators = content.count('@swagger_route(security=get_auth_security())')
-        app_routes = content.count('@bp.route(')
-        
-        if security_decorators != app_routes:
-            print(f"❌ Mismatch: {app_routes} routes but {security_decorators} security decorators")
-            return False
-            
-        # Verify get_auth_security is imported
-        if 'get_auth_security' not in content:
-            print("❌ get_auth_security function not imported")
-            return False
-            
-        print(f"✅ All {security_decorators} endpoints have proper auth security integration")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    # Routes are registered on a blueprint (`@bp.route`, 094424bc0) and some span several
+    # lines, so the decorators are read from the parsed file, not counted as text.
+    from test_support.route_decorators import route_functions, swagger_placement_issues
+
+    routes = route_functions("route_backend_feedback.py")
+    assert routes, "No route functions found"
+    misplaced = swagger_placement_issues(routes)
+    assert not misplaced, f"Routes without @swagger_route(security=get_auth_security()): {misplaced}"
+    print(f"✅ All {len(routes)} feedback routes have auth security integration")
+    return True
 
 def test_feedback_role_based_access():
-    """Test that role-based access decorators are preserved (admin vs user)."""
-    print("🔍 Testing feedback role-based access preservation...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_feedback.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Count admin and user required decorators
-        admin_required_count = content.count('@feedback_admin_required')
-        user_required_count = content.count('@user_required')
-        
-        expected_admin = 8
-        expected_user = 4
-        
-        if admin_required_count != expected_admin:
-            print(f"❌ Expected {expected_admin} @admin_required decorators, found {admin_required_count}")
-            return False
-            
-        if user_required_count != expected_user:
-            print(f"❌ Expected {expected_user} @user_required decorators, found {user_required_count}")
-            return False
-            
-        print(f"✅ Role-based access preserved: {admin_required_count} admin, {user_required_count} user endpoints")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    """Test that review routes need @feedback_admin_required and a user's own routes need @user_required."""
+    print("🔍 Testing feedback role-based access...")
+    from test_support.route_decorators import route_functions
+
+    routes = route_functions("route_backend_feedback.py")
+    wrong = []
+    for route in routes:
+        is_review = any(path.startswith(("/feedback/review", "/feedback/retest", "/api/admin/")) for path in route["paths"])
+        required = "feedback_admin_required" if is_review else "user_required"
+        if required not in route["decorator_names"]:
+            wrong.append((route["name"], required))
+    assert routes, "No feedback routes found"
+    assert not wrong, f"Routes missing their role decorator: {wrong}"
+    print(f"✅ All {len(routes)} feedback routes carry their role decorator")
+    return True
 
 def test_feedback_enabled_required_preservation():
-    """Test that @enabled_required decorators are preserved for all endpoints."""
+    """Test that every feedback route keeps @enabled_required("enable_user_feedback")."""
     print("🔍 Testing feedback enabled_required preservation...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_feedback.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # All feedback endpoints should have @enabled_required("enable_user_feedback")
-        enabled_required_count = content.count('@enabled_required("enable_user_feedback")')
-        
-        expected_enabled_required = 12
-        
-        if enabled_required_count != expected_enabled_required:
-            print(f"❌ Expected {expected_enabled_required} @enabled_required decorators, found {enabled_required_count}")
-            return False
-            
-        print(f"✅ All {enabled_required_count} feedback endpoints have @enabled_required preservation")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    from test_support.route_decorators import route_functions
+
+    routes = route_functions("route_backend_feedback.py")
+    gate = 'enabled_required("enable_user_feedback")'
+    ungated = [route["name"] for route in routes if gate not in route["decorators"]]
+    assert routes, "No feedback routes found"
+    assert not ungated, f"Routes without {gate}: {ungated}"
+    print(f"✅ All {len(routes)} feedback routes keep {gate}")
+    return True
 
 if __name__ == "__main__":
     print("🧪 Running Backend Feedback Swagger Integration Tests...")

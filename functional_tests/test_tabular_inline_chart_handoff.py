@@ -2,7 +2,7 @@
 # test_tabular_inline_chart_handoff.py
 """
 Functional test for tabular inline chart handoff.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.166
 
 This test ensures grouped tabular analysis results can be converted into

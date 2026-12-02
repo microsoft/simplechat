@@ -2,7 +2,7 @@
 # test_v2_workflow_activity.py
 """
 Functional test for the V2 Workflow Activity page (/v2/workflow-activity).
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.261.448
 
 This test ensures the V2 page is what the classic `/workflow-activity` page is, in React: it takes the

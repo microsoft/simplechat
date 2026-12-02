@@ -2,7 +2,7 @@
 # test_workflow_task_document_actions.py
 """
 Functional test for per-task workflow workspace documents and the document picker fix.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.250.225
 Stub namespace extended for workflow Merge tasks in: 0.261.241
 

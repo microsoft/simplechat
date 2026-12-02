@@ -1,7 +1,7 @@
 # test_public_workspace_dropdown_public_access.py
 """
 Functional test for public workspace dropdown access and search.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.151
 
 This test ensures authenticated users can discover every public workspace in

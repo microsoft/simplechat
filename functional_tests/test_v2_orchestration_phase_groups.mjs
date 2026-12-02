@@ -1,5 +1,5 @@
 // test_v2_orchestration_phase_groups.mjs
-// Version: 0.261.525
+// Version: 0.261.526
 // Implemented in: 0.261.139
 // Executes the shared plan normalization/grouping used by the real run view.
 // Since 391a86f95 a group is labelled by what its steps are for (Gather evidence, Prepare answer,

@@ -2,7 +2,7 @@
 # test_generated_markdown_artifact_extension.py
 """
 Functional test for generated Markdown artifact extension handling.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.081
 
 This test ensures generated Markdown artifacts keep their .md extension when

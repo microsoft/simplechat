@@ -1,5 +1,5 @@
 // test_v2_action_personal_credentials.mjs
-// Version: 0.261.525
+// Version: 0.261.526
 // Implemented in: 0.261.333
 // Continuation recovery regressions added in: 0.261.343
 // Exercises real authoring, safe DTO projection, credential transport, and stream waiting.

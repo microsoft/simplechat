@@ -1,5 +1,5 @@
 // test_v2_m365_pending_actions_stream.mjs
-// Version: 0.261.525
+// Version: 0.261.526
 // Implemented in: 0.261.307
 // Executes the live paths that put a Microsoft 365 outgoing-action card in front of someone in V2
 // chat: the notification hand-off that asks the page to bring a card into view, the SSE reader that

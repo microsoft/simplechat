@@ -2,7 +2,7 @@
 # test_media_enhanced_citations_metadata_flag.py
 """
 Functional test for media enhanced citation metadata normalization.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.007
 
 This test ensures blob-backed audio and video documents are marked as

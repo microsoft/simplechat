@@ -2,7 +2,7 @@
 # test_file_sync_capability.py
 """
 Functional test for File Sync capability wiring.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.042
 Updated in: 0.241.180
 

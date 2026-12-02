@@ -2,7 +2,7 @@
 # test_workflow_priority_alerts.py
 """
 Functional test for workflow priority alerts.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.095
 
 This test ensures workflows store an alert priority, workflow runs create

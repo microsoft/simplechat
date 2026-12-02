@@ -2,7 +2,7 @@
 # test_chat_backend_inline_chart_handoff.py
 """
 Functional test for chat backend inline chart handoff.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.124
 
 This test ensures normal chat requests can receive inline chart guidance, explicit

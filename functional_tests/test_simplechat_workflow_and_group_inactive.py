@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for SimpleChat workflow creation and group inactive controls.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.030
 
 This test ensures SimpleChat can create personal workflows with the normal

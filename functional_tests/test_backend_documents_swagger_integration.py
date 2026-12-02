@@ -2,7 +2,7 @@
 # test_backend_documents_swagger_integration.py
 """
 Functional test for backend documents swagger integration.
-Version: 0.229.068
+Version: 0.261.525
 Implemented in: 0.229.068
 
 This test ensures that all document endpoints in route_backend_documents.py 
@@ -45,108 +45,38 @@ def test_documents_swagger_imports():
 
 def test_documents_swagger_decorators():
     """Test that all document endpoints have proper swagger decorators."""
-    print("🔍 Testing documents swagger decorators...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_documents.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Expected endpoints that should have swagger decorators
-        expected_endpoints = [
-            '/api/get_file_content',
-            '/api/documents/upload', 
-            '/api/documents',
-            '/api/documents/<document_id>',  # GET, PATCH, DELETE versions
-            '/api/documents/<document_id>/extract_metadata',
-            '/api/get_citation',
-            '/api/documents/upgrade_legacy',
-            '/api/documents/<document_id>/share',
-            '/api/documents/<document_id>/unshare',
-            '/api/documents/<document_id>/shared-users',
-            '/api/documents/<document_id>/remove-self',
-            '/api/documents/<document_id>/approve-share'
-        ]
-        
-        # Track found decorators
-        decorated_endpoints = 0
-        
-        # Split content into lines for analysis
-        lines = content.split('\n')
-        
-        for i, line in enumerate(lines):
-            if '@app.route(' in line:
-                # Found a route, check if next line has swagger decorator
-                if i + 1 < len(lines) and '@swagger_route(security=get_auth_security())' in lines[i + 1]:
-                    decorated_endpoints += 1
-                    print(f"✅ Found properly decorated endpoint: {line.strip()}")
-                else:
-                    print(f"❌ Missing swagger decorator for: {line.strip()}")
-                    return False
-        
-        # Verify we found all expected endpoints (14 total)
-        if decorated_endpoints != 14:
-            print(f"❌ Expected 14 decorated endpoints, found {decorated_endpoints}")
-            return False
-            
-        print(f"✅ All {decorated_endpoints} document endpoints properly decorated")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    print("🔍 Testing document swagger decorators...")
+    # Routes are registered on a blueprint (`@bp.route`, 094424bc0) and some span several
+    # lines, so the decorators are read from the parsed file, not counted as text.
+    from test_support.route_decorators import endpoints, route_functions, swagger_placement_issues
+
+    routes = route_functions("route_backend_documents.py")
+    expected_endpoints = [('/api/get_file_content', 'POST'), ('/api/documents/upload', 'POST'), ('/api/documents', 'GET'), ('/api/documents/<document_id>', 'GET'), ('/api/documents/<document_id>', 'PATCH'), ('/api/documents/<document_id>', 'DELETE'), ('/api/documents/<document_id>/extract_metadata', 'POST'), ('/api/get_citation', 'POST'), ('/api/documents/upgrade_legacy', 'POST'), ('/api/documents/<document_id>/share', 'POST'), ('/api/documents/<document_id>/unshare', 'DELETE'), ('/api/documents/<document_id>/shared-users', 'GET'), ('/api/documents/<document_id>/remove-self', 'DELETE'), ('/api/documents/<document_id>/approve-share', 'POST')]
+    missing = sorted(set(expected_endpoints) - endpoints(routes))
+    misplaced = swagger_placement_issues(routes)
+    assert not missing, f"Expected endpoints are not served: {missing}"
+    assert not misplaced, f"Routes without @swagger_route(security=get_auth_security()) right after the route: {misplaced}"
+    print(f"✅ All {len(routes)} document routes are decorated")
+    return True
 
 def test_documents_decorator_order():
-    """Test that decorators are in correct order: @app.route -> @swagger_route -> @login_required."""
-    print("🔍 Testing documents decorator order...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_documents.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        lines = content.split('\n')
-        route_count = 0
-        
-        for i, line in enumerate(lines):
-            if '@app.route(' in line:
-                route_count += 1
-                
-                # Check if decorators are in correct order
-                if (i + 1 < len(lines) and '@swagger_route(security=get_auth_security())' in lines[i + 1] and
-                    i + 2 < len(lines) and '@login_required' in lines[i + 2]):
-                    print(f"✅ Correct decorator order for endpoint {route_count}")
-                else:
-                    print(f"❌ Incorrect decorator order for endpoint {route_count}")
-                    print(f"   Route: {line.strip()}")
-                    if i + 1 < len(lines):
-                        print(f"   Next: {lines[i + 1].strip()}")
-                    if i + 2 < len(lines):
-                        print(f"   Then: {lines[i + 2].strip()}")
-                    return False
-        
-        print(f"✅ All {route_count} endpoints have correct decorator order")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    """Test that decorators are in correct order: route -> @swagger_route -> @login_required."""
+    print("🔍 Testing document decorator order...")
+    # Routes are registered on a blueprint (`@bp.route`, 094424bc0) and some span several
+    # lines, so the decorators are read from the parsed file, not counted as text.
+    from test_support.route_decorators import route_functions
+
+    routes = route_functions("route_backend_documents.py")
+    assert routes, "No route functions found"
+    out_of_order = []
+    for route in routes:
+        names = route["decorator_names"]
+        swagger_index = names.index("swagger_route") if "swagger_route" in names else -1
+        if swagger_index < 0 or names[swagger_index + 1:swagger_index + 2] != ["login_required"]:
+            out_of_order.append(route["name"])
+    assert not out_of_order, f"Expected route -> swagger_route -> login_required on: {out_of_order}"
+    print(f"✅ All {len(routes)} document routes have the correct decorator order")
+    return True
 
 def test_documents_endpoint_coverage():
     """Test comprehensive coverage of all document endpoints."""
@@ -206,74 +136,32 @@ def test_documents_endpoint_coverage():
 
 def test_documents_auth_security_integration():
     """Test that get_auth_security() is properly integrated in swagger decorators."""
-    print("🔍 Testing documents auth security integration...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_documents.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Count occurrences of security integration
-        security_decorators = content.count('@swagger_route(security=get_auth_security())')
-        app_routes = content.count('@app.route(')
-        
-        if security_decorators != app_routes:
-            print(f"❌ Mismatch: {app_routes} routes but {security_decorators} security decorators")
-            return False
-            
-        # Verify get_auth_security is imported
-        if 'get_auth_security' not in content:
-            print("❌ get_auth_security function not imported")
-            return False
-            
-        print(f"✅ All {security_decorators} endpoints have proper auth security integration")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    print("🔍 Testing document auth security integration...")
+    # Routes are registered on a blueprint (`@bp.route`, 094424bc0) and some span several
+    # lines, so the decorators are read from the parsed file, not counted as text.
+    from test_support.route_decorators import route_functions, swagger_placement_issues
+
+    routes = route_functions("route_backend_documents.py")
+    assert routes, "No route functions found"
+    misplaced = swagger_placement_issues(routes)
+    assert not misplaced, f"Routes without @swagger_route(security=get_auth_security()): {misplaced}"
+    print(f"✅ All {len(routes)} document routes have auth security integration")
+    return True
 
 def test_documents_enabled_required_preservation():
-    """Test that @enabled_required decorators are preserved where needed."""
+    """Test that @enabled_required("enable_user_workspace") stays on every workspace route.
+
+    get_citation is the one exception, as it was when this test was written.
+    """
     print("🔍 Testing documents enabled_required preservation...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 
-            'route_backend_documents.py'
-        )
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Most document endpoints should have @enabled_required("enable_user_workspace")
-        enabled_required_count = content.count('@enabled_required("enable_user_workspace")')
-        
-        # Only get_citation doesn't have enabled_required, so we should have 13 occurrences
-        expected_enabled_required = 13
-        
-        if enabled_required_count != expected_enabled_required:
-            print(f"❌ Expected {expected_enabled_required} @enabled_required decorators, found {enabled_required_count}")
-            return False
-            
-        print(f"✅ All {enabled_required_count} appropriate endpoints have @enabled_required preservation")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    from test_support.route_decorators import route_functions
+
+    routes = route_functions("route_backend_documents.py")
+    gate = 'enabled_required("enable_user_workspace")'
+    ungated = sorted(route["name"] for route in routes if gate not in route["decorators"])
+    assert ungated == ["get_citation"], f"Routes without {gate}: {ungated}"
+    print(f"✅ {len(routes) - 1} workspace routes keep {gate}")
+    return True
 
 if __name__ == "__main__":
     print("🧪 Running Backend Documents Swagger Integration Tests...")

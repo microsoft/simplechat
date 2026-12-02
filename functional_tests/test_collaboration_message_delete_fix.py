@@ -2,7 +2,7 @@
 # test_collaboration_message_delete_fix.py
 """
 Functional test for collaborative message delete fix.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.024
 
 This test ensures shared message deletion uses the collaboration delete API,

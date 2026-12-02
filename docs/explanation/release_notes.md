@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.525)**
+### **(v0.261.526)**
 
 #### Bug Fixes
 
@@ -11,8 +11,21 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Two JavaScript tests that need the server moved to `functional_tests/test_support/`: the Workflow Activity page probe (`workflow_activity_logic_probe.mjs`, still run by `test_v2_workflow_activity.py`, the only test that can build the server snapshots it reads) and the hand-off client test (`workflow_handoff_client_probe.mjs`, now run by the new `test_v2_orchestration_workflow_handoff_client.py`, because its server probe imports application modules that need the app's Python packages).
     *   Source checks follow code that moved or was renamed: the standardized log tags (#1160), the V2 bootstrap's timed `measure(...)` gates and once-computed blocks (864bfe8eb), the authorized document lookup and stored enhanced-citations flag (816d1448b, #855), File Sync's blueprint routes and the Admin Settings navigation map (afc064f29, c1bfca2a8), the collaboration event cursor (2d35effa0), the DAI debug flag read from settings (0ed48201b), family identities in DAI shadow validation (b653c9d72), and the workflow runner's durable task loop and per-execution run items (4e30ae4d0, 266500843).
     *   Five entries stay listed with a product reason: the Admin Settings AI Connections pane repeats three Custom network-policy controls with the same ids and names (2546e4d16); the V2 action registry has no Microsoft Decision type (a3f9df384); #1160's tag rename also changed user-visible collaboration placeholders such as `[Uploaded image]`; and the File Sync group and public-workspace assignment dialogs have no script behind them (#912).
-    *   `functional_tests/known_failures.txt` goes from 552 entries to 508.
+    *   `functional_tests/known_failures.txt` goes from 515 entries to 471.
     *   (Ref: `functional_tests/known_failures.txt`, `test_v2_model_connections_logic.mjs`, `test_shared_ai_connections_ui_logic.mjs`, `test_v2_workflow_activity.py`, `test_file_sync_capability.py`, `test_cosmos_wave4b_document_access_shadow_validation.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.525)**
+
+#### Bug Fixes
+
+*   **37 More Listed Tests Pass (Source Checks)**
+    *   Swagger checks read each route's decorators from the parsed file (new `test_support/route_decorators.py`). Routes moved to blueprint `@bp.route` and some span several lines (094424bc0), so counting `@app.route(` lines found nothing; the checks now cover every route, including the ones added since, instead of fixed counts. The agents check uses the real Semantic Kernel MCP connector instead of a stub that lacked `_mcp_call_tool_result_to_kernel_contents`.
+    *   Group and public workspace creation is decided on the profile page since #912, where My Groups and My Public Workspaces now lead. A new helper (`test_support/profile_permissions.py`) runs the profile route's own permission statements, so the scenarios (creation off, role required, role held) are checked by outcome. The admin toggle is the inverted **Disable Group Creation** and Control Center's save button is bound by a listener (ce140f5c0).
+    *   Control Center checks follow the blueprint registration, the `control_center_required('admin')` gate and the namespaced sidebar link; the menu check finds the configurable public workspace label; the health check card is now one **Health Check** section; video indexer log tags follow #1160's renames; content-safety checks read files from `application/single_app` and test `normalize_image_generation_error` directly.
+    *   Two checks of the original workflow page were removed with that page (b52043247).
+    *   Two entries stay listed with a product reason: since #1467 an OpenAI `moderation_blocked` image refusal is reported as a 502 technical error instead of a content-safety refusal, and since #528 deleting a video document no longer deletes the video from Video Indexer. Eight entries that need a live server, Cosmos account or storage account are marked `blocked`.
+    *   `functional_tests/known_failures.txt` goes from 552 entries to 515.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_support/route_decorators.py`, `test_support/profile_permissions.py`, `test_backend_*_swagger_integration.py`, `test_control_center_functionality.py`, `test_create_group_permission_fix.py`, `test_content_safety_error_handling.py`, `docs/contributing/testing.md`)
 
 ### **(v0.261.524)**
 

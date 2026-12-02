@@ -1,5 +1,5 @@
 // workflow_activity_logic_probe.mjs
-// Version: 0.261.525
+// Version: 0.261.526
 // Implemented in: 0.261.448
 // Executes the V2 Workflow Activity page's rules: the address it reads and builds, what it makes of a
 // snapshot, which activity is selected after a new one lands, when it listens for live updates, how
@@ -7,7 +7,7 @@
 // shortcut that names workflow activity leads. The snapshots in WORKFLOW_ACTIVITY_SNAPSHOTS are built
 // by the server's own `build_workflow_activity_snapshot` (see test_v2_workflow_activity.py), so the
 // page is checked against the shape the server really sends, not one this file describes.
-// It lives in test_support/ (0.261.525) because only that Python test can supply the snapshots;
+// It lives in test_support/ (0.261.526) because only that Python test can supply the snapshots;
 // the JavaScript runner ran it alone, without them.
 
 import assert from 'node:assert/strict';

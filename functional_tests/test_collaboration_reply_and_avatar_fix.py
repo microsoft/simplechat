@@ -1,7 +1,7 @@
 # test_collaboration_reply_and_avatar_fix.py
 """
 Functional test for collaboration reply, avatar, and replay suppression fixes.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.241.014
 
 This test ensures shared conversations expose the reply preview scaffold,

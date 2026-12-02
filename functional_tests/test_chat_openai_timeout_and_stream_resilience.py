@@ -3,7 +3,7 @@
 """
 Functional test for chat OpenAI client timeouts, stream disconnect grace-period
 cancellation, document-action total deadlines, and dedicated chat-stream workers.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.261.387
 
 This test ensures that:

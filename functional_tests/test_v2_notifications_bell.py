@@ -2,7 +2,7 @@
 # test_v2_notifications_bell.py
 """
 Functional test for the V2 notification bell, its panel and desktop notifications.
-Version: 0.261.525
+Version: 0.261.526
 Implemented in: 0.261.195
 
 The browser suite (ui_tests/test_v2_notifications_bell.py) drives the bell, the panel and the

@@ -1,5 +1,5 @@
 // workflow_handoff_client_probe.mjs
-// Version: 0.261.525
+// Version: 0.261.526
 // Implemented in: 0.261.295
 // Executes V2's client for Phase 7 workflow hand-offs (7b) against a fetch that records every
 // request: the list parser (fail closed, with actions as the server's strings), Accept in both
@@ -11,7 +11,7 @@
 // themselves, by evaluating their constants with Python's ast module, so a change on either side
 // fails here first.
 //
-// It lives in test_support/ (0.261.525) because its server probe imports the application's
+// It lives in test_support/ (0.261.526) because its server probe imports the application's
 // modules, which need the app's Python packages; test_v2_orchestration_workflow_handoff_client.py
 // runs it under the Python job, where they are installed.
 
