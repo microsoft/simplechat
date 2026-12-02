@@ -30,10 +30,13 @@ def _build_app():
         """Admin settings management endpoint"""
         if request.method == 'POST':
             form_data = request.form
-            app_title = form_data.get('app_title', 'AI Chat Application')
-            max_file_size_mb = int(form_data.get('max_file_size_mb', 16))
-            enable_video_file_support = form_data.get('enable_video_file_support') == 'on'
-            return f'Settings saved: {app_title} {max_file_size_mb} {enable_video_file_support}'
+            saved = {
+                'app_title': form_data.get('app_title', 'AI Chat Application'),
+                'max_file_size_mb': int(form_data.get('max_file_size_mb', 16)),
+                'enable_video_file_support': form_data.get('enable_video_file_support') == 'on',
+            }
+            # Never echo submitted values back in the response.
+            return f'Saved {len(saved)} settings'
         return 'Settings form'
 
     return app
