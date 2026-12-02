@@ -2,7 +2,7 @@
 # test_custom_model_endpoint_synthetic_streaming.py
 """
 Functional test for synthetic streaming of completed model responses.
-Version: 0.261.018
+Version: 0.261.544
 Implemented in: 0.261.018
 
 SimpleChat only supports streaming responses; the non-streaming path is legacy.
@@ -231,7 +231,8 @@ def test_stream_options_are_kept_where_supported():
             'request_kwargs = dict(kwargs)\n        request_kwargs.pop("stream_options", None)'
             not in source
         ), "stream_options must no longer be dropped unconditionally."
-        assert "if not self._supports_stream_options:" in source
+        # Since 864bfe8eb the drop is keyed on the provider descriptor.
+        assert "if not descriptor or not descriptor.supports_stream_options:" in source
 
         print("stream_options retained where the provider supports it")
         return True

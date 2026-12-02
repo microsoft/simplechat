@@ -2,7 +2,7 @@
 # test_bing_web_search_removal.py
 """
 Functional test for Bing Web Search removal.
-Version: 0.261.518
+Version: 0.261.544
 Implemented in: 0.227.007
 
 This test ensures that Bing Web Search functionality has been completely removed
@@ -100,8 +100,9 @@ def test_settings_bing_removal():
             settings_content = f.read()
         
         # Check for Bing-related settings
+        # enable_web_search returned in #624 (ebe25ce38) for Foundry-grounded web
+        # search; only the Bing-specific settings must stay gone.
         bing_settings = [
-            'enable_web_search',
             'bing_search_key',
             'enable_web_search_apim',
             'azure_apim_web_search_endpoint',
@@ -182,30 +183,9 @@ def test_template_bing_removal():
             print("❌ Test failed: 'Bing Web Search' text still found in admin_settings.html")
             return False
         
-        if 'enable_web_search' in admin_content:
-            print("❌ Test failed: enable_web_search control still found in admin_settings.html")
-            return False
-        
-        # Check chats.html
-        chats_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            'application', 'single_app',
-            'templates',
-            'chats.html'
-        )
-        
-        with open(chats_path, 'r', encoding='utf-8') as f:
-            chats_content = f.read()
-        
-        # Check for web search button
-        if 'search-web-btn' in chats_content:
-            print("❌ Test failed: search-web-btn still found in chats.html")
-            return False
-        
-        if 'Search the web using Bing' in chats_content:
-            print("❌ Test failed: Bing search tooltip still found in chats.html")
-            return False
-        
+        # chats.html is not checked: #624 (ebe25ce38) brought back its Web button
+        # (search-web-btn) for Foundry's Grounding with Bing Search.
+
         print("✅ Bing template removal test passed!")
         return True
         

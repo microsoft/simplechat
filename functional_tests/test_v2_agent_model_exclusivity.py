@@ -2,7 +2,7 @@
 """
 Functional test for V2 agent / model / reasoning exclusivity.
 
-Version: 0.261.104
+Version: 0.261.544
 Implemented in: 0.261.034
 
 In the V2 chat composer the Model, Agent and Reasoning pickers were all independently live.
@@ -227,8 +227,10 @@ def test_the_store_no_longer_sends_both_halves():
         assert "model: options?.modelDeployment" not in retry, (
             "sending the selection key as the model name would not resolve"
         )
-        assert "model: selection.model_deployment" in retry, (
-            "the retry endpoint takes a flat deployment name, resolved from the catalog"
+        # 28e5d092d sends the whole resolved selection; the retry route reads
+        # model_deployment from it (functions_chat_retry.MODEL_FIELDS).
+        assert "retryMessageApi(messageId, selection)" in retry, (
+            "the retry endpoint takes the catalog-resolved selection fields"
         )
 
         print("  ok  both request paths route through the exclusive rule")
@@ -299,7 +301,8 @@ def test_the_composer_wires_the_rule_into_the_toolbar():
             "the model selection is retained under an agent and comes back when it is cleared"
         )
 
-        assert "{gating.showReasoning && reasoningLevels.length > 0 && (" in composer, (
+        # 1880a9d0e also hides it while orchestration routes models automatically.
+        assert "{gating.showReasoning && !(orchestrating && autoModelRouting) && reasoningLevels.length > 0 && (" in composer, (
             "the reasoning picker must be gated on the rule as well as on model support"
         )
 

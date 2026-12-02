@@ -2,7 +2,7 @@
 # test_multi_workspace_document_access_fix.py
 """
 Functional test for multi-workspace document access fix.
-Version: 0.261.518
+Version: 0.261.544
 Implemented in: 0.229.013
 
 This test ensures that PDF viewing and enhanced citations work correctly across
@@ -125,7 +125,8 @@ def test_enhanced_citations_multi_workspace():
             print("    ❌ Enhanced citations missing group workspace search")
             return False
             
-        if 'get_user_visible_public_workspace_ids_from_settings' in get_doc_section[:2000]:
+        # 785b14b7d: public sources come from get_public_source_workspace_ids.
+        if 'get_public_source_workspace_ids(user_id)' in get_doc_section[:2000]:
             print("    ✅ Enhanced citations searches public workspaces")
         else:
             print("    ❌ Enhanced citations missing public workspace search")
@@ -138,7 +139,7 @@ def test_enhanced_citations_multi_workspace():
             print("    ❌ Enhanced citations missing group function imports")
             return False
             
-        if 'from functions_public_workspaces import get_user_visible_public_workspace_ids_from_settings' in content:
+        if 'from public_source_access import get_public_source_workspace_ids' in content:
             print("    ✅ Enhanced citations imports public workspace functions")
         else:
             print("    ❌ Enhanced citations missing public workspace function imports")

@@ -1,7 +1,7 @@
 # test_v2_admin_speech_resource_id_save.py
 """
 Regression coverage for V2 Speech Resource ID settings saves.
-Version: 0.261.397
+Version: 0.261.544
 Implemented in: 0.261.397
 
 Exercise the real normalizer and registered Flask routes in offline processes.
@@ -103,8 +103,9 @@ with offline_app_imports(), ExitStack() as stack:
     stack.enter_context(patch.object(v2, "update_settings", side_effect=save))
     stack.enter_context(patch.object(v2, "_refresh_branding_static_files"))
     stack.enter_context(patch.object(v2, "ensure_m365_workflow_encryption_key", return_value={"status": "not_configured"}))
-    # The settings GET also probes a separate browser runtime; keep that I/O offline.
-    stack.enter_context(patch.object(v2, "get_source_review_runtime_capabilities", return_value={}))
+    # The settings GET also reads the browser runtime's facts; since e7c179a0f it
+    # peeks at them without probing, and the stub keeps that offline too.
+    stack.enter_context(patch.object(v2, "peek_source_review_runtime_capabilities", return_value={}))
     stack.enter_context(patch.object(v2, "log_event"))
     app = Flask("v2-speech-resource-id")
     app.config.update(TESTING=True, SECRET_KEY="offline-test-only")

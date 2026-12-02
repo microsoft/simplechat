@@ -2,7 +2,7 @@
 # test_v2_model_identity_and_scope.py
 """
 Functional test for V2 model identity and document search scope.
-Version: 0.261.317
+Version: 0.261.544
 Implemented in: 0.261.016
 
 Document search failed in the V2 chat page with "Something went wrong while streaming the
@@ -127,9 +127,11 @@ def test_model_picker_keys_on_selection_key():
     print("Testing model picker keying...")
     try:
         catalog = read(APP, "functions_chat_model_catalog.py")
-        # selection_key is scope:scopeId:endpointId:modelId.
+        # selection_key is scope:scopeId:endpointId:modelId. Since e7c179a0f the
+        # scope id is the persisted one, which is empty for global models.
+        assert "persisted_scope_id = '' if scope_type == 'global' else scope_id or ''" in catalog
         assert (
-            "selection_key = f\"{scope_type}:{scope_id or ''}:{endpoint_id}:{model_id or deployment_name or request_model}\""
+            "selection_key = f\"{scope_type}:{persisted_scope_id}:{endpoint_id}:{model_id or deployment_name or request_model}\""
             in catalog
         ), "selection_key is what makes a catalog entry unique"
 

@@ -1,7 +1,7 @@
 # test_msgraph_auth_consent_flow.py
 """
 Functional test for Microsoft Graph incremental auth flow.
-Version: 0.241.179
+Version: 0.261.544
 Implemented in: 0.241.179
 
 This test ensures plugin-requested Microsoft Graph scopes survive the OAuth
@@ -12,7 +12,7 @@ Microsoft Entra explicitly reports missing consent.
 from pathlib import Path
 import sys
 
-from flask import Flask, session
+from flask import Blueprint, Flask, session
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -170,11 +170,18 @@ def test_oauth_callback_redeems_requested_plugin_scopes() -> bool:
     app = Flask(__name__)
     app.secret_key = "test-secret"
 
-    @app.route("/")
+    # Since 094424bc0 each route module registers on its own blueprint, and the
+    # callback builds its URLs from those blueprint endpoints.
+    public_app = Blueprint("public_app", __name__)
+
+    @public_app.route("/")
     def index():
         return "ok"
 
-    route_module.register_route_frontend_authentication(app)
+    authentication_routes = Blueprint("frontend_authentication", __name__)
+    route_module.register_route_frontend_authentication(authentication_routes)
+    app.register_blueprint(public_app)
+    app.register_blueprint(authentication_routes)
 
     fake_msal_app = FakeMsalApp()
     original_builder = route_module._build_msal_app
@@ -183,7 +190,7 @@ def test_oauth_callback_redeems_requested_plugin_scopes() -> bool:
     original_get_settings = functions_settings.get_settings
 
     try:
-        route_module._build_msal_app = lambda cache=None: fake_msal_app
+        route_module._build_msal_app = lambda cache=None, authority_override=None, **_kwargs: fake_msal_app
         route_module._load_cache = lambda: None
         route_module._save_cache = lambda cache: None
         functions_settings.get_settings = lambda: {"enable_front_door": False}
@@ -191,7 +198,7 @@ def test_oauth_callback_redeems_requested_plugin_scopes() -> bool:
         with app.test_request_context("/getAToken?code=fake-code", base_url="https://example.test"):
             session[auth_module.REQUESTED_SCOPES_SESSION_KEY] = ["MailboxSettings.Read"]
 
-            response = app.view_functions["authorized"]()
+            response = app.view_functions["frontend_authentication.authorized"]()
 
             if response.status_code != 302:
                 print(f"Expected callback redirect, got status {response.status_code}")

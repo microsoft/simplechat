@@ -2,7 +2,7 @@
 # test_enhanced_citations_pdf_modal_fix.py
 """
 Functional test for enhanced citations PDF modal fix.
-Version: 0.228.006
+Version: 0.261.544
 Implemented in: 0.228.006
 
 This test ensures that enhanced citations use the new server-side rendering
@@ -57,7 +57,10 @@ def test_pdf_modal_server_side_rendering():
         print("✅ PDF iframe found in modal structure")
         
         # Check for proper error handling with fallback
-        if 'fetchCitedText(citationId)' not in js_content:
+        # #912 (3fab884e5) routes both PDF failure paths through fallBackToTextCitation,
+        # which passes the document and page as context to fetchCitedText.
+        if ('module.fetchCitedText(citationId, citationContext);' not in js_content
+                or js_content.count('fallBackToTextCitation(citationId, {') < 2):
             print("❌ Error fallback to text citation not found")
             return False
         print("✅ Error fallback to text citation found")

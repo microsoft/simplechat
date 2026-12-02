@@ -1,7 +1,7 @@
 # test_enhanced_citations_csp_fix.py
 """
 Functional test for enhanced citations blob CSP and chat toast placement fixes.
-Version: 0.241.010
+Version: 0.261.544
 Implemented in: 0.241.010
 
 This test ensures that the Content Security Policy (CSP) allows blob-backed
@@ -127,7 +127,8 @@ def test_chat_toast_container_anchors_below_tutorial_button():
         )
         toast_helper_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
-            "..", "application", "single_app", "static", "js", "chat", "chat-toast.js"
+            # 02e2d89c1 moved the toast helper (and its anchoring) to the global toast.js.
+            "..", "application", "single_app", "static", "js", "toast.js"
         )
 
         with open(chats_template_path, 'r', encoding='utf-8') as f:
@@ -146,7 +147,11 @@ def test_chat_toast_container_anchors_below_tutorial_button():
             return False
         print("✅ Chat toast anchor metadata found")
 
-        if 'document.querySelector(preferredToastContainerSelector) || document.getElementById("toast-container")' not in toast_helper_content:
+        if 'data-toast-container="preferred"' not in chats_content or (
+            "return document.querySelector(preferredToastContainerSelector)\n"
+            "            || document.getElementById('toast-container');"
+            not in toast_helper_content
+        ):
             print("❌ Toast helper does not prefer the anchored chat container")
             return False
         print("✅ Toast helper prefers the anchored chat container")

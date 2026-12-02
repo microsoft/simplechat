@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the Cosmos query plugin.
-Version: 0.250.047
+Version: 0.261.544
 Implemented in: 0.241.024
 CosmosClient module import cleanup updated in: 0.250.047
 
@@ -240,7 +240,8 @@ def test_cosmos_query_key_auth_uses_account_key_credentials():
         plugin._get_container_client()
 
         assert FakeCosmosSdkClient.last_call["credential"] == "primary-key-value", "Key auth should pass the configured account key to CosmosClient"
-        assert FakeCosmosSdkClient.last_call["endpoint"] == "https://example.documents.azure.com:443/", "CosmosClient should use the configured endpoint"
+        # 194302438 passes the validated, canonical account origin (default port dropped).
+        assert FakeCosmosSdkClient.last_call["endpoint"] == "https://example.documents.azure.com", "CosmosClient should use the configured endpoint"
         assert FakeCosmosSdkClient.last_call["database_name"] == "SimpleChat", "CosmosClient should target the configured database"
         assert FakeCosmosSdkClient.last_call["container_name"] == "documents", "CosmosClient should target the configured container"
 
