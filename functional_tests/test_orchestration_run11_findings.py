@@ -2,8 +2,8 @@
 # test_orchestration_run11_findings.py
 """
 Functional test for the findings of the seventh test run (build 0.261.540).
-Version: 0.261.544
-Implemented in: 0.261.544
+Version: 0.261.545
+Implemented in: 0.261.545
 
 This test ensures that a file left rendering whose inputs can no longer be authorized is
 closed instead of being selected again on every scheduler tick; that a repeated delivery

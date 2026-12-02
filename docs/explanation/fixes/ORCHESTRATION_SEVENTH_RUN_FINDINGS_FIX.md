@@ -1,7 +1,7 @@
 # Findings of the Seventh Test Run
 
-Version: 0.261.544
-Fixed in: 0.261.544
+Version: 0.261.545
+Fixed in: 0.261.545
 
 ## Issue
 

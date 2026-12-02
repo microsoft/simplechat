@@ -2,7 +2,7 @@
 # test_public_workspace_display_name_settings.py
 """
 Functional test for configurable Public Workspace end-user display names.
-Version: 0.250.196
+Version: 0.261.544
 Implemented in: 0.250.110
 Top-navigation crash regression added in: 0.250.196
 
@@ -16,7 +16,7 @@ import os
 import sys
 from types import SimpleNamespace
 
-from jinja2 import Environment
+from jinja2 import Environment, FileSystemLoader
 from test_support.templates import compose_if_admin_settings
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -154,7 +154,9 @@ def test_top_navigation_renders_public_workspace_labels():
             "plural": "Knowledge Spaces",
         },
     }
-    rendered = Environment(autoescape=True).from_string(template_source).render(
+    # 7b4bad89f made the nav include _ui_switch.html, so it needs a loader.
+    environment = Environment(autoescape=True, loader=FileSystemLoader(os.path.dirname(TOP_NAV_TEMPLATE)))
+    rendered = environment.from_string(template_source).render(
         request=SimpleNamespace(endpoint="frontend_workspace.workspace"),
         session={
             "user": {

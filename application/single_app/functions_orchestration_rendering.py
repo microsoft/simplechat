@@ -1301,7 +1301,7 @@ class OrchestrationRenderingService:
             self._authorize(record, "read").recheck()
         except Exception as exc:
             # A file left rendering whose inputs can no longer be authorized here is closed
-            # with that reason (from 0.261.544). Before, the refusal was raised before the
+            # with that reason (from 0.261.545). Before, the refusal was raised before the
             # file could be closed, so it stayed rendering and was selected again on every
             # scheduler tick: one run was retried every 30 seconds for over an hour.
             if record["state"] != "rendering" or output_failure(exc)[1]:

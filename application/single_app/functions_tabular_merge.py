@@ -907,7 +907,7 @@ def _column_values(value_kinds, two_readings, text_values, long_text, point_only
         if "decimal_mark" in reading:
             entry["decimal_mark"] = reading["decimal_mark"]
         if (date_ranges or {}).get(column):
-            # The earliest and latest date the column's date cells write (from 0.261.544). A
+            # The earliest and latest date the column's date cells write (from 0.261.545). A
             # question that says "yesterday" or "tonight" is read against today's date,
             # and nothing showed its author that the table's dates lay elsewhere.
             entry["earliest_date"], entry["latest_date"] = (

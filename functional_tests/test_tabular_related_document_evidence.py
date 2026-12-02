@@ -2,7 +2,7 @@
 # test_tabular_related_document_evidence.py
 """
 Functional test for tabular related-document evidence.
-Version: 0.242.072
+Version: 0.261.544
 Implemented in: 0.241.140; updated in 0.242.067
 
 This test ensures that tabular rows can resolve explicit references to related
@@ -326,7 +326,10 @@ def test_route_wires_related_document_augmentation_into_all_tabular_flows():
     try:
         _, route_content = load_related_document_helpers()
 
-        assert route_content.count('augment_tabular_invocations_with_related_document_evidence(') == 5, route_content
+        # The definition plus the four chat flows, and since 778c10fa0 the mixed-source
+        # tabular evidence path as well.
+        assert route_content.count('augment_tabular_invocations_with_related_document_evidence(') == 6, route_content
+        assert route_content.count('related_document_evidence_summary=related_document_summary') == 1, route_content
         assert route_content.count('related_document_evidence_summary=tabular_related_document_summary') == 2, route_content
         assert route_content.count('related_document_evidence_summary=chat_tabular_related_document_summary') == 2, route_content
         assert route_content.count('Input rows may include a referenced_documents array') == 1, route_content
@@ -351,7 +354,9 @@ def test_tabular_plugin_preserves_attachment_columns_when_return_columns_trim_ro
         assert 'def _build_related_document_reference_values(' in plugin_content, plugin_content
         assert 'def _is_related_document_reference_column_name(' in plugin_content, plugin_content
         assert "row_payload['_related_document_reference_values'] = related_document_reference_values" in plugin_content, plugin_content
-        assert 'excluded_columns=resolved_return_columns' in plugin_content, plugin_content
+        # Since 864bfe8eb the row builder hides whichever columns were selected,
+        # whether requested return columns or the auto-trimmed set.
+        assert 'excluded_columns=selected_column_names' in plugin_content, plugin_content
 
         print('✅ Tabular plugin attachment-column preservation passed')
         return True

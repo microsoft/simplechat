@@ -6,7 +6,7 @@ Test Plugin Validation Compatibility
 This test ensures that the SQL plugin validation fix doesn't break
 validation for OpenAPI plugins or other plugin types. It verifies
 that all plugin types still work correctly after the changes.
-Version: 0.261.474
+Version: 0.261.544
 Implemented in: 0.229.001
 """
 
@@ -95,7 +95,9 @@ def test_generic_plugin_validation():
             "description": "Test generic plugin with valid endpoint",
             "endpoint": "https://custom.example.com/api",
             "auth": {
-                "type": "identity"
+                "type": "identity",
+                # Identity auth names the identity it uses (plugin.schema.json requires it).
+                "identity": "00000000-0000-0000-0000-000000000001"
             },
             "metadata": {},
             "additionalFields": {}
@@ -109,7 +111,8 @@ def test_generic_plugin_validation():
             "description": "Test generic plugin without endpoint",
             "endpoint": "",  # Invalid - most plugins need real endpoints
             "auth": {
-                "type": "identity"
+                "type": "identity",
+                "identity": "00000000-0000-0000-0000-000000000001"
             },
             "metadata": {},
             "additionalFields": {}

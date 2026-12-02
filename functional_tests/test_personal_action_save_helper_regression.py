@@ -2,7 +2,7 @@
 """
 Functional regression test for the M4 §8 B0 fix.
 
-Version: 0.261.137
+Version: 0.261.544
 Implemented in: 0.261.137
 
 While inserting the group-action payload preparer, the shared helper
@@ -36,7 +36,8 @@ def personal_writes():
         stored.setdefault("id", "stored-id")
         return stored
 
-    def prepare(user_id, payload, *, editor=False):
+    # Same keywords as route_backend_plugins._prepare_personal_action_payload.
+    def prepare(user_id, payload, *, editor=False, existing=None, submitted=None):
         prepared = {key: value for key, value in payload.items() if not key.startswith("_")}
         prepared.setdefault("id", payload.get("id") or "stored-id")
         return prepared, None

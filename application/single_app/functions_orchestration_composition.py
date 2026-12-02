@@ -1385,7 +1385,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         )
         if completeness_report:
             result['task_completeness'] = completeness_report
-        # How often a step returns one of its inputs unchanged (from 0.261.544). Two follow-up
+        # How often a step returns one of its inputs unchanged (from 0.261.545). Two follow-up
         # turns of one test run republished the earlier answer character for character.
         if any(
             isinstance(value, str) and value.strip() and isinstance(entry.get('value'), str)

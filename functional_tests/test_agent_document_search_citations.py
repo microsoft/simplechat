@@ -2,7 +2,7 @@
 # test_agent_document_search_citations.py
 """
 Functional test for agent document-search citations.
-Version: 0.250.219
+Version: 0.261.544
 Implemented in: 0.250.219
 
 This test ensures that documents an agent retrieves through DocumentSearchPlugin
@@ -14,6 +14,7 @@ Related issue: microsoft/simplechat#1239
 """
 
 import ast
+import re
 import os
 import sys
 
@@ -577,9 +578,12 @@ def test_chat_and_workflow_paths_apply_the_helper():
 
         # Cancelled and errored streams must supply raw invocations, because streaming
         # invocations only reach the agent citation list after a stream completes.
-        invocation_call_count = chat_source.count(
-            'plugin_invocations=_get_current_message_plugin_invocations('
-        )
+        # b68103f84 lets the cancelled branch take a delegation budget's invocations
+        # first, falling back to the message's raw invocations.
+        invocation_call_count = len(re.findall(
+            r'plugin_invocations=[^\n]*_get_current_message_plugin_invocations\(',
+            chat_source,
+        ))
         if invocation_call_count < 4:
             print(
                 '❌ Expected all four agent chat paths to pass raw plugin invocations, '

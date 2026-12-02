@@ -1,7 +1,7 @@
 # test_foundry_workflow_agent_payload.py
 """
 Functional test for Foundry workflow agent payload support.
-Version: 0.241.196
+Version: 0.261.544
 Implemented in: 0.241.127
 
 This test ensures that generic Foundry workflow agents can be validated,
@@ -27,19 +27,8 @@ sys.modules.setdefault(
 )
 
 
-class _DummyMcpConnector:
-    """Minimal stand-in for optional Semantic Kernel MCP connectors."""
-
-    def __init__(self, *args, **kwargs):
-        pass
-
-
-semantic_kernel_mcp = types.ModuleType("semantic_kernel.connectors.mcp")
-semantic_kernel_mcp.MCPSsePlugin = _DummyMcpConnector
-semantic_kernel_mcp.MCPStdioPlugin = _DummyMcpConnector
-semantic_kernel_mcp.MCPStreamableHttpPlugin = _DummyMcpConnector
-semantic_kernel_mcp.MCPWebsocketPlugin = _DummyMcpConnector
-sys.modules.setdefault("semantic_kernel.connectors.mcp", semantic_kernel_mcp)
+# The real semantic_kernel.connectors.mcp is used: mcp_plugin_factory imports
+# _mcp_call_tool_result_to_kernel_contents from it, which a stub module would lack.
 
 from functions_agent_payload import (  # noqa: E402
     AgentPayloadError,

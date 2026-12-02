@@ -888,7 +888,7 @@ async def invoke_action(
                                         'The action requested an unselected document.', rule=unselected_rule,
                                     )
                                 # The action is told once which documents this step may read
-                                # (from 0.261.544), as it is told of a refused inspection
+                                # (from 0.261.545), as it is told of a refused inspection
                                 # request. Before, the first such call ended the step.
                                 calls += 1
                                 request_corrections += 1
@@ -1029,7 +1029,7 @@ async def invoke_action(
                 ):
                     # The reader refused the request itself (a cursor from another source or
                     # section, an unsupported range) and read nothing. The action keeps that
-                    # refusal as the call's result and may ask again once (from 0.261.544);
+                    # refusal as the call's result and may ask again once (from 0.261.545);
                     # before, the step ended (run 11, FDA-11: native_cursor_source_changed).
                     request_corrections += 1
                     record_in_step(
