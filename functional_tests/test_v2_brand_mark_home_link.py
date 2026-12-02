@@ -143,7 +143,7 @@ def test_the_letter_square_only_stands_in_for_an_absent_title():
 
     body = _brand_mark()
 
-    assert "const showTitle = !collapsed && !branding?.hide_app_title;" in body, (
+    assert "const showTitle = !collapsed && branding?.show_title_in_navigation !== false;" in body, (
         "Whether the title is on screen is the condition everything else keys off"
     )
     assert "const showInitial = !logoUrl && !showTitle;" in body, (

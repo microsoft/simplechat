@@ -2,7 +2,7 @@
 # test_v2_orchestration_workflow_handoff_xss_guardrail.py
 """
 Functional test for the V2 workflow hand-off card passing the XSS sink guardrail.
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.295
 
 This test ensures that the files behind the workflow hand-off card under a chat

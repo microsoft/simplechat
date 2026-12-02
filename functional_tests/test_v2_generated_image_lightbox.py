@@ -3,7 +3,7 @@
 """
 Functional test for the V2 generated-image lightbox.
 
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.025
 
 Clicking a generated image in the V2 chat view used to leave the app. `ImageMessage` wrapped

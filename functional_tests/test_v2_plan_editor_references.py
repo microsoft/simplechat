@@ -2,7 +2,7 @@
 # test_v2_plan_editor_references.py
 """
 Functional test for `#` document and tag references in the V2 plan editor's Ask AI.
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.201
 
 This test ensures the plan editor's Ask AI input offers `#` documents and tags, and only those,

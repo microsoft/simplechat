@@ -1,7 +1,7 @@
 # test_v2_personal_endpoints_api.py
 """
 Functional tests for native V2 personal endpoint editing.
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.315
 
 Exercise real registered personal routes, normalization, and Key Vault helpers

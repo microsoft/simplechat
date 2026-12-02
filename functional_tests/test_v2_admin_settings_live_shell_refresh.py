@@ -3,7 +3,7 @@
 """
 Functional test for the V2 interface refreshing its shell after an admin save.
 
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.046
 
 An administrator enabled the classification banner in the V2 admin settings, saved, and

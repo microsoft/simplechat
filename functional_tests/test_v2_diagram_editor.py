@@ -2,7 +2,7 @@
 # test_v2_diagram_editor.py
 """
 Functional test for the inline diagram editor.
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.043
 
 This test ensures a generated diagram can be edited in place — by source, by layout control, or

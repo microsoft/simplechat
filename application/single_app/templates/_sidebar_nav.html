@@ -1,7 +1,8 @@
 {# Sidebar Navigation Partial #}
+{% set nav_title_visible = app_settings.show_app_title_in_navigation is not sameas false %}
 {% set sidebar_toggle_style = user_settings.get('settings', {}).get('sidebarToggleStyle', 'large') %}
 {% set sidebar_toggle_compact = sidebar_toggle_style == 'compact' %}
-{% set sidebar_brand_visible = app_settings.show_logo or not app_settings.hide_app_title %}
+{% set sidebar_brand_visible = app_settings.show_logo or nav_title_visible %}
 {% set sidebar_menu_state_raw = user_settings.get('settings', {}).get('sidebarMenuState', {}) %}
 {% set sidebar_menu_state = sidebar_menu_state_raw if sidebar_menu_state_raw is mapping else {} %}
 {% set sidebar_settings = settings if settings is defined else app_settings %}
@@ -52,13 +53,13 @@
               <img id="sidebar-logo" src="{{ url_for('static', filename='images/logo-lightmode.png') }}" alt="Logo" height="32" class="me-2 d-light-mode-only" />
               <img id="sidebar-logo-dark" src="{{ url_for('static', filename='images/logo-darkmode.png') }}" alt="Logo" height="32" class="me-2 d-dark-mode-only" />
             {% endif %}
-            {% if not app_settings.hide_app_title %}
+            {% if nav_title_visible %}
               <span class="sidebar-brand-text">
                 <span id="sidebar-app-title" class="fw-bold sidebar-title-truncate" data-title="{{ app_settings.app_title }}" data-show-logo="{{ app_settings.show_logo }}" title="{{ app_settings.app_title }}">{{ app_settings.app_title }}</span>
               </span>
             {% endif %}
           </a>
-        {% elif not app_settings.hide_app_title %}
+        {% elif nav_title_visible %}
           <a class="navbar-brand fw-bold sidebar-brand-link" href="{{ url_for('public_app.index') }}">
             <span class="sidebar-brand-text">
               <span id="sidebar-app-title" class="sidebar-title-truncate" data-title="{{ app_settings.app_title }}" data-show-logo="false" title="{{ app_settings.app_title }}">{{ app_settings.app_title }}</span>
@@ -860,10 +861,10 @@
       <img src="{{ url_for('static', filename='images/logo-darkmode.png') }}" alt="Logo" height="24" class="sidebar-floating-logo d-dark-mode-only" />
     {% endif %}
   {% endif %}
-  {% if not app_settings.hide_app_title %}
+  {% if nav_title_visible %}
     <span class="floating-expand-title">{{ app_settings.app_title }}</span>
   {% endif %}
-  {% if not app_settings.show_logo and app_settings.hide_app_title %}
+  {% if not app_settings.show_logo and not nav_title_visible %}
     <i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i>
   {% endif %}
 </button>

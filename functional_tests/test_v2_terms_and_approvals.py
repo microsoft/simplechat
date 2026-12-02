@@ -2,7 +2,7 @@
 # test_v2_terms_and_approvals.py
 """
 Functional test for the V2 Terms of Use page and the V2 Approval requests page.
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.287
 
 This test ensures the Terms of Use gate sends V2 requests to the V2 page, the V2 terms

@@ -3,7 +3,7 @@
 """
 Functional test for the V2 chat conversation drawer.
 
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.005
 
 This test ensures the V2 right-hand drawer agrees with the conversation metadata contract

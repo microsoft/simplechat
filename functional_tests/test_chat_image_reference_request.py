@@ -198,7 +198,7 @@ class ChatImageReferenceRequestTests(unittest.TestCase):
         self.assertIn("make this a cartoon", masked)
         one = chat_refs.compose_chat_reference_prompt("make this a cartoon", 1, None)
         many = chat_refs.compose_chat_reference_prompt("combine these", 3, None)
-        self.assertTrue(one.startswith("Use the attached reference image"))
+        self.assertTrue(one.startswith("Edit the attached image as follows: make this a cartoon"))
         self.assertIn("image 1 through image 3", many)
 
     def test_compatibility_thought_strings_and_pluralization(self):

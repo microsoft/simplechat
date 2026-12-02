@@ -2,7 +2,7 @@
 # test_v2_admin_governance_parity.py
 """
 Functional test pinning V1/V2 parity for the Admin Settings governance group.
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.273
 
 Before this, the V2 admin page had no governance section at all. One switch, MCP

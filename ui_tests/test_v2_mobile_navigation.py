@@ -111,7 +111,7 @@ def test_configured_navigation_rejects_executable_urls(open_page):
 @pytest.mark.parametrize("branding", [
     {"app_title": "SimpleChat"},
     {"app_title": "A long custom application title"},
-    {"app_title": "SimpleChat", "hide_app_title": True},
+    {"app_title": "SimpleChat", "show_title_in_navigation": False},
 ])
 def test_desktop_bell_stays_next_to_collapse_arrow(open_page, branding):
     page, api = open_page()

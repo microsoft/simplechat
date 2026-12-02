@@ -3,7 +3,7 @@
 """
 Functional test for V2 TeX, Mermaid and SimpleChart rendering.
 
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.024
 
 Three kinds of block the application already produces were shown in the V2 chat as raw

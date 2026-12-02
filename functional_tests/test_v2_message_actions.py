@@ -3,7 +3,7 @@
 """
 Functional test for V2 chat per-message actions.
 
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.007
 Scheduling action placement implemented in: 0.261.338
 

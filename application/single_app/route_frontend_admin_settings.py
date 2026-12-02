@@ -15,6 +15,7 @@ from admin_settings_fields import get_field_definition
 from functions_keyvault import keyvault_model_endpoint_cleanup_helper, keyvault_model_endpoint_delete_helper, keyvault_model_endpoint_save_helper
 from functions_model_persona import validate_model_persona_settings_document
 from functions_keyvault_errors import KeyVaultSecretStorageError
+from functions_landing_layout import normalize_landing_alignment, normalize_landing_content_width
 from functions_model_endpoint_types import resolve_model_endpoint_request_model
 from functions_model_endpoint_validation import (
     ModelEndpointValidationError,
@@ -2578,7 +2579,9 @@ def register_route_frontend_admin_settings(bp):
                 # General
                 'app_title': app_title,
                 'show_logo': form_data.get('show_logo') == 'on',
-                'hide_app_title': form_data.get('hide_app_title') == 'on',
+                'show_app_title_in_navigation': form_data.get('show_app_title_in_navigation') == 'on',
+                'show_app_title_on_home_page': form_data.get('show_app_title_on_home_page') == 'on',
+                'show_app_title_on_public_pages': form_data.get('show_app_title_on_public_pages') == 'on',
                 'custom_logo_base64': settings.get('custom_logo_base64', ''),
                 'logo_version': settings.get('logo_version', 1),
                 'custom_logo_dark_base64': settings.get('custom_logo_dark_base64', ''),
@@ -2586,7 +2589,8 @@ def register_route_frontend_admin_settings(bp):
                 'custom_favicon_base64': settings.get('custom_favicon_base64', ''),
                 'favicon_version': settings.get('favicon_version', 1),
                 'landing_page_text': form_data.get('landing_page_text', ''),
-                'landing_page_alignment': form_data.get('landing_page_alignment', 'left'),
+                'landing_page_alignment': normalize_landing_alignment(form_data.get('landing_page_alignment')),
+                'landing_page_content_width': normalize_landing_content_width(form_data.get('landing_page_content_width')),
                 'landing_page_logo_scale_percent': landing_page_logo_scale_percent,
                 'enable_dark_mode_default': form_data.get('enable_dark_mode_default') == 'on',
                 'enable_left_nav_default': form_data.get('enable_left_nav_default') == 'on',

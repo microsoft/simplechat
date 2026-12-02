@@ -1,7 +1,7 @@
 # test_v2_prompt_composer_card.py
 """
 Functional test for the attached-prompt card in the V2 composer.
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.092
 Controlled shared editor implemented in: 0.261.096
 Frozen prompt snapshots implemented in: 0.261.096

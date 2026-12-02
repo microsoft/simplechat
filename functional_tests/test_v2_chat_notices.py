@@ -3,7 +3,7 @@
 """
 Functional test for the V2 chat notices (web search notice and AI notice).
 
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.028
 
 The server-rendered chat page renders two administrator-configured notices around the

@@ -3,7 +3,7 @@
 """
 Functional test for the V2 settings Stats tab reaching parity with the classic profile page.
 
-Version: 0.261.528
+Version: 0.261.537
 Implemented in: 0.261.041
 
 The V2 Stats tab replaced a placeholder that showed four SVG bar sparklines. Everything it

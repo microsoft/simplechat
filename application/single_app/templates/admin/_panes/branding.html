@@ -21,11 +21,25 @@
                         <label class="form-check-label ms-2" for="show_logo">Show Logo</label>
                         <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Display the application logo in the header and navigation areas of the interface."></i>
                     </div>
+                    <h6 class="mt-3">Show the Application Title</h6>
+                    <p class="text-muted small mb-2">Turn a place off when the logo already carries the name there.</p>
+                    <div class="form-group form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="show_app_title_in_navigation" name="show_app_title_in_navigation"
+                            {% if settings.show_app_title_in_navigation is not sameas false %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="show_app_title_in_navigation">In the navigation</label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="The title beside the logo in the sidebar and the top bar."></i>
+                    </div>
+                    <div class="form-group form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="show_app_title_on_home_page" name="show_app_title_on_home_page"
+                            {% if settings.show_app_title_on_home_page is not sameas false %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="show_app_title_on_home_page">On the home page</label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="The heading under the logo on the home page. Turn it off when the logo is a wordmark, so the name is not shown twice."></i>
+                    </div>
                     <div class="form-group form-check form-switch mb-3">
-                        <input type="checkbox" class="form-check-input" id="hide_app_title" name="hide_app_title"
-                            {% if settings.hide_app_title %}checked{% endif %}>
-                        <label class="form-check-label ms-2" for="hide_app_title">Hide Application Title</label>
-                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Hide the application title from the header and navigation, showing only the logo if enabled."></i>
+                        <input type="checkbox" class="form-check-input" id="show_app_title_on_public_pages" name="show_app_title_on_public_pages"
+                            {% if settings.show_app_title_on_public_pages is not sameas false %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="show_app_title_on_public_pages">On sign-in and access pages</label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="The sign-in, terms of use and access restricted pages."></i>
                     </div>
                     <div class="form-group mb-3">
                         <div class="d-flex justify-content-between align-items-center">
@@ -75,13 +89,25 @@
                     <p class="text-muted small">Configure the text content displayed on your application's home page using Markdown formatting.</p>
 
                     <div class="mb-3">
-                        <label for="landing_page_alignment" class="form-label">Markdown Alignment</label>
+                        <label for="landing_page_content_width" class="form-label">Content Width</label>
+                        <select class="form-select" id="landing_page_content_width" name="landing_page_content_width">
+                            {% set current_landing_width = settings.landing_page_content_width or "standard" %}
+                            <option value="narrow" {% if current_landing_width == "narrow" %}selected{% endif %}>Narrow (640 px)</option>
+                            <option value="standard" {% if current_landing_width == "standard" %}selected{% endif %}>Standard (768 px)</option>
+                            <option value="wide" {% if current_landing_width == "wide" %}selected{% endif %}>Wide (1040 px)</option>
+                            <option value="full" {% if current_landing_width == "full" %}selected{% endif %}>Full width</option>
+                        </select>
+                        <small class="form-text text-muted">How wide the home page text may grow. The logo and the Start Chatting button stay centered.</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="landing_page_alignment" class="form-label">Default Alignment</label>
                         <select class="form-select" id="landing_page_alignment" name="landing_page_alignment">
                             <option value="left" {% if settings.landing_page_alignment == "left" or not settings.landing_page_alignment %}selected{% endif %}>Left</option>
                             <option value="center" {% if settings.landing_page_alignment == "center" %}selected{% endif %}>Center</option>
                             <option value="right" {% if settings.landing_page_alignment == "right" %}selected{% endif %}>Right</option>
                         </select>
-                        <small class="form-text text-muted">Choose how the landing page markdown is aligned on the home page.</small>
+                        <small class="form-text text-muted">Used for any text outside an alignment block. Select lines and use the alignment buttons in the editor to wrap them in <code>:::center</code> &hellip; <code>:::</code> (or <code>:::left</code>, <code>:::right</code>). The column buttons insert <code>:::columns</code> with <code>+++</code> between columns; write <code>:::columns cards</code> to draw each column as a card. Markdown tables are supported.</small>
                     </div>
 
                     <div class="form-check form-switch mb-3">

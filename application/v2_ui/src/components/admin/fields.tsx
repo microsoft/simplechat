@@ -11,7 +11,7 @@
 
 import { clsx } from 'clsx';
 import { AlertCircle, Check, CheckCircle2, Info, KeyRound, LocateFixed, Lock, RotateCcw } from 'lucide-react';
-import { useContext, useMemo, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
     asBoolean,
     asNumber,
@@ -472,9 +472,85 @@ function StringListControl({
     );
 }
 
+/** One toolbar action: the text to put in place of the selection, given the selection. */
+type LayoutInsertion = (selected: string) => string;
+
+const ALIGNED_PLACEHOLDER = 'Text aligned on its own';
+
+function columnsTemplate(count: number): string {
+    const columns = Array.from(
+        { length: count },
+        (_, index) => `### Column ${index + 1}\nText for column ${index + 1}.`,
+    );
+    return `:::columns\n${columns.join('\n+++\n')}\n:::`;
+}
+
+const LAYOUT_ACTIONS: { label: string; title: string; insert: LayoutInsertion }[] = [
+    {
+        label: 'Left',
+        title: 'Align the selected lines left',
+        insert: (selected) => `:::left\n${selected || ALIGNED_PLACEHOLDER}\n:::`,
+    },
+    {
+        label: 'Center',
+        title: 'Center the selected lines',
+        insert: (selected) => `:::center\n${selected || ALIGNED_PLACEHOLDER}\n:::`,
+    },
+    {
+        label: 'Right',
+        title: 'Align the selected lines right',
+        insert: (selected) => `:::right\n${selected || ALIGNED_PLACEHOLDER}\n:::`,
+    },
+    {
+        label: '2 columns',
+        title: 'Insert two columns. Write ":::columns cards" to draw each one as a card.',
+        insert: () => columnsTemplate(2),
+    },
+    {
+        label: '3 columns',
+        title: 'Insert three columns. Write ":::columns cards" to draw each one as a card.',
+        insert: () => columnsTemplate(3),
+    },
+    {
+        label: 'Table',
+        title: 'Insert a table',
+        insert: () =>
+            '| Heading | Heading | Heading |\n| --- | --- | --- |\n| Cell | Cell | Cell |\n| Cell | Cell | Cell |',
+    },
+];
+
+/**
+ * Replace the selection with a layout block. A fence only counts on a line of its own, so
+ * the block gets a line break before it when the cursor is mid-line and one after it.
+ */
+function applyLayoutInsertion(text: string, start: number, end: number, insert: LayoutInsertion) {
+    const selected = text.slice(start, end).replace(/\n+$/, '');
+    const before = start > 0 && text[start - 1] !== '\n' ? '\n' : '';
+    const after = end < text.length && text[end] !== '\n' ? '\n' : '';
+    const block = `${before}${insert(selected)}\n${after}`;
+    return { text: text.slice(0, start) + block + text.slice(end), caret: start + block.length };
+}
+
 function TextAreaControl({ field, value, error, warning, disabled, onChange }: FieldControlProps) {
     const id = `admin-field-${field.key}`;
     const text = asString(value);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+    const runLayoutAction = (insert: LayoutInsertion) => {
+        const element = textareaRef.current;
+        const start = element?.selectionStart ?? text.length;
+        const end = element?.selectionEnd ?? text.length;
+        const next = applyLayoutInsertion(text, start, end, insert);
+        if (field.max_length && next.text.length > field.max_length) {
+            return;
+        }
+        onChange(next.text);
+        // After React writes the new value, put the caret after the inserted block.
+        requestAnimationFrame(() => {
+            textareaRef.current?.focus();
+            textareaRef.current?.setSelectionRange(next.caret, next.caret);
+        });
+    };
     const words = field.word_limit ? countWords(text) : 0;
     const overLimit = Boolean(field.word_limit && words > field.word_limit);
 
@@ -502,7 +578,34 @@ function TextAreaControl({ field, value, error, warning, disabled, onChange }: F
                 ) : null
             }
         >
+            {field.layout_blocks ? (
+                <div
+                    role="toolbar"
+                    aria-label="Layout"
+                    aria-controls={id}
+                    className="mb-1.5 flex flex-wrap gap-1"
+                >
+                    {LAYOUT_ACTIONS.map((action) => (
+                        <button
+                            key={action.label}
+                            type="button"
+                            title={action.title}
+                            disabled={disabled}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => runLayoutAction(action.insert)}
+                            className={clsx(
+                                'rounded-md border border-edge bg-surface-1 px-2 py-1 text-xs text-text-2',
+                                'transition-colors hover:bg-surface-2 hover:text-text-1',
+                                'disabled:cursor-not-allowed disabled:opacity-50',
+                            )}
+                        >
+                            {action.label}
+                        </button>
+                    ))}
+                </div>
+            ) : null}
             <textarea
+                ref={textareaRef}
                 id={id}
                 className={clsx(inputClass, 'resize-y font-mono text-xs leading-relaxed')}
                 rows={field.rows ?? 4}
