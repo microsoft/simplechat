@@ -65,6 +65,11 @@ export interface ContextUsageView {
      * model the measured reply ran on. The size is still the last reply's.
      */
     rebased: boolean;
+    /**
+     * True when the reply came from an orchestration plan. `used` is then the request that wrote
+     * the plan's answer, and there is no breakdown by type.
+     */
+    plan: boolean;
 }
 
 /** The composer's selected model and the limits the server resolved for it. */
@@ -196,15 +201,32 @@ function measuredInput(metadata: Bag): number | null {
     return requests <= 1 ? prompt : null;
 }
 
-function replyUsage(message: ChatMessage): { used: number; measured: boolean; estimate: Bag } | null {
+function replyUsage(
+    message: ChatMessage,
+): { used: number; measured: boolean; estimate: Bag; plan: boolean } | null {
     const metadata = bag(message.metadata);
+    if (isPlanReply(metadata)) {
+        // A plan records the size of the one request that wrote its answer, which carried the
+        // conversation and the steps' results. Its summed counts are spend, not a size.
+        const fill = bag(metadata.context_fill);
+        const answerRequest = positive(fill.peak_request);
+        if (answerRequest === null) {
+            return null;
+        }
+        return {
+            used: answerRequest,
+            measured: true,
+            estimate: { model: fill.model, limits: { input_ceiling: fill.limit } },
+            plan: true,
+        };
+    }
     const estimate = bag(bag(metadata.history_context).context_usage);
     const measured = measuredInput(metadata);
     if (measured !== null) {
-        return { used: measured, measured: true, estimate };
+        return { used: measured, measured: true, estimate, plan: false };
     }
     const estimated = positive(estimate.estimated_total);
-    return estimated === null ? null : { used: estimated, measured: false, estimate };
+    return estimated === null ? null : { used: estimated, measured: false, estimate, plan: false };
 }
 
 function buildCategories(estimate: Bag, used: number, measured: boolean): ContextCategory[] {
@@ -310,6 +332,7 @@ export function readContextUsage(
             messageId: message.id,
             model,
             rebased,
+            plan: usage.plan,
             used: usage.used,
             measured: usage.measured,
             limit,

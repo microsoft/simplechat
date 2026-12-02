@@ -244,6 +244,15 @@ function LevelNotice({ usage }: { usage: ContextUsageView }) {
 }
 
 function ByType({ usage }: { usage: ContextUsageView }) {
+    if (usage.plan) {
+        return (
+            <p className="px-1 text-sm text-text-3" data-context-plan>
+                The last reply came from a plan. This is the size of the request that wrote its
+                answer, which carried the conversation and what the plan's steps found. The By turn
+                view shows what the plan spent.
+            </p>
+        );
+    }
     if (usage.categories.length === 0) {
         return (
             <p className="px-1 text-sm text-text-3">
