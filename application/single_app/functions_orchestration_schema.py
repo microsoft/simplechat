@@ -1912,14 +1912,15 @@ def effective_plan_document_ids(plan, seeds=None, result_documents=None):
 
 def validate_plan_document_source_kinds(
     plan, document_source_kinds, *, document_source_formats=None,
-    selected_document_ids=None, required_capabilities=None,
+    selected_document_ids=None, required_capabilities=None, result_producers=None,
+    result_documents=None,
 ):
     """Check known source kinds without treating model-supplied labels as authority."""
     if not isinstance(document_source_kinds, dict):
         raise PlanValidationError('Document type metadata is unavailable.', code='source_metadata_invalid')
     _validate_tabular_composition_requirements(
         plan, document_source_kinds, selected_document_ids=selected_document_ids,
-        required_capabilities=required_capabilities,
+        required_capabilities=required_capabilities, result_producers=result_producers,
     )
     steps_by_id = {
         step['step_id']: step for step in (plan.get('steps') or ())
@@ -1931,9 +1932,13 @@ def validate_plan_document_source_kinds(
             named_input = (step.get('inputs') or {}).get(provenance_input) or {}
             binding = named_input.get('binding') or {}
             producer = steps_by_id.get(binding.get('step_id'))
+            # A comments reader's result kept from an earlier turn was made from the
+            # documents that turn read (from 0.261.540).
+            read_documents = plan_document_ids({'steps': [producer]}) if producer else _string_list(
+                (result_documents or {}).get(binding.get('existing_result'))
+            )
             formats = [
-                (document_source_formats or {}).get(document_id)
-                for document_id in plan_document_ids({'steps': [producer]}) if producer
+                (document_source_formats or {}).get(document_id) for document_id in read_documents
             ]
             if not formats or any(item not in ('docx', 'docm', 'dotx') for item in formats):
                 raise _step_contract_error(
@@ -2074,7 +2079,7 @@ def validate_plan_native_source_schemas(plan, selected_sources):
 
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
-    result_documents=None,
+    result_documents=None, result_producers=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2129,7 +2134,7 @@ def validate_plan_requirements(
             if warning not in repairs:
                 repairs.append(warning)
     _validate_tabular_composition_requirements(
-        plan, required_capabilities=required_capability_ids(seeds),
+        plan, required_capabilities=required_capability_ids(seeds), result_producers=result_producers,
     )
     return plan
 
@@ -2163,8 +2168,64 @@ def _tabular_upstream_producers(step, steps_by_id, visited=None):
     return producers
 
 
+def input_producer_facts(declared, steps_by_id, result_producers=None):
+    """What produced a declared input: a step of this plan or a result an earlier turn kept.
+
+    One reading for every plan rule that asks it (from 0.261.540). A rule that looked only at
+    this plan's steps refused a plan that read the same reader's result from an earlier
+    turn (run 10, TRE-16), which the planner had been told it may read. Returns None when
+    the input names neither.
+    """
+    binding = declared.get('binding') if isinstance(declared, dict) else None
+    if not isinstance(binding, dict):
+        return None
+    producer = steps_by_id.get(binding.get('step_id'))
+    if producer is not None:
+        arguments = producer.get('arguments') if isinstance(producer.get('arguments'), dict) else {}
+        return {
+            'origin': 'plan_step', 'capability_id': producer.get('capability_id'),
+            'native_section': arguments.get('native_section'),
+            'output_name': binding.get('output_name'), 'complete': True,
+        }
+    earlier = (result_producers or {}).get(binding.get('existing_result'))
+    if isinstance(earlier, dict):
+        return {'origin': 'earlier_result', **earlier}
+    return None
+
+
+# Server vocabulary only: safe to return to the planner and to log.
+ANNOTATION_PROVENANCE_SHAPE = {
+    'required': (
+        'The input named by annotation_provenance_input is the complete prepared output of one '
+        'native comments reader: either a document_search step of this plan with '
+        'native_section="comments", or a retained result that such a step produced.'
+    ),
+    'input': {'output_name': 'prepared', 'allow_partial': False},
+}
+
+
+def _annotation_provenance_problem(declared, facts):
+    """Name the first way a Word provenance input fails its rule, or None."""
+    if not isinstance(declared, dict) or not isinstance(declared.get('binding'), dict):
+        return 'input_not_declared'
+    if facts is None:
+        return 'producer_not_found'
+    if facts.get('capability_id') != CAPABILITY_DOCUMENT_SEARCH:
+        return 'producer_not_document_search'
+    if facts.get('native_section') != 'comments':
+        return 'producer_not_a_comments_reader'
+    if facts.get('output_name') != 'prepared':
+        return 'output_not_prepared'
+    if facts.get('complete') is not True:
+        return 'earlier_result_not_complete'
+    if declared.get('allow_partial') is not False:
+        return 'allow_partial_not_false'
+    return None
+
+
 def _validate_tabular_composition_requirements(
     plan, document_source_kinds=None, *, selected_document_ids=None, required_capabilities=None,
+    result_producers=None,
 ):
     source_kind_validation = document_source_kinds is not None
     document_source_kinds = document_source_kinds or {}
@@ -2180,19 +2241,17 @@ def _validate_tabular_composition_requirements(
         provenance_input = (step.get('arguments') or {}).get('annotation_provenance_input')
         if provenance_input:
             binding = (step.get('inputs') or {}).get(provenance_input)
-            producer = None
-            if isinstance(binding, dict) and isinstance(binding.get('binding'), dict):
-                producer = steps_by_id.get(binding['binding'].get('step_id'))
-            if (
-                producer is None
-                or producer.get('capability_id') != CAPABILITY_DOCUMENT_SEARCH
-                or (producer.get('arguments') or {}).get('native_section') != 'comments'
-                or binding.get('allow_partial') is not False
-                or binding['binding'].get('output_name') != 'prepared'
-            ):
+            problem = _annotation_provenance_problem(
+                binding, input_producer_facts(binding, steps_by_id, result_producers),
+            )
+            if problem:
+                # The finding names which condition failed (from 0.261.540): one sentence for
+                # five conditions had the planner return the same plan.
                 raise _step_contract_error(
                     'Word provenance must name the complete prepared output of one native comments reader.',
                     step, code='plan_arguments_invalid', rule='annotation_provenance_binding_invalid',
+                    feedback={**ANNOTATION_PROVENANCE_SHAPE, 'problem': problem},
+                    binding_problem=problem,
                 )
         upstream = _tabular_upstream_producers(step, steps_by_id)
         native_tabular = [

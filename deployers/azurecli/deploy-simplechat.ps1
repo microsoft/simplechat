@@ -1760,6 +1760,9 @@ if (-not $webApp) {
 
         if ($LASTEXITCODE -ne 0) { Write-Warning "Failed to create App Service '$($appServiceName)'." }
         else {
+            # HTTP/2 lets one browser carry many requests on one connection; over HTTP/1.1 a few
+            # open chat streams left every other request from that browser waiting.
+            az webapp config set --resource-group $resourceGroupName --name $appServiceName --http20-enabled true | Out-Null
             Write-Host "App Service '$($appServiceName)' created successfully. URL: http://$($appServiceName).azurewebsites.us"
         }
 

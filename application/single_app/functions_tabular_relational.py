@@ -9,7 +9,7 @@ from collections import defaultdict
 from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, DecimalException, InvalidOperation, ROUND_HALF_UP, localcontext
 import hashlib
 import json
@@ -32,6 +32,7 @@ from functions_tabular_transformations import (
     tabular_column_reading,
     tabular_text_reads_only_with_a_point,
     tabular_value_kind,
+    is_no_value,
     read_formatted_number,
     tabular_number_readings,
 )
@@ -72,7 +73,10 @@ RELATIONAL_EXPRESSION_GRAMMAR = (
     "no value give no value; a comparison with value_type number, integer, date or datetime against "
     "no value is false; sum, min and max leave it out, and over cells that are all empty give no "
     "value. coalesce supplies a value where the question wants one. The coverage counts, for each "
-    "field and measure, the rows where this happened (empty_values). Arithmetic on a boolean fails. "
+    "field and measure, the rows where this happened (empty_values). A left row whose "
+    "effective.value is empty matches no interval. A date is a date cell or ISO 8601 text that "
+    "begins YYYY-MM-DD, in an expression, a join's effective dates and cumulative_sum order_by "
+    "alike. Arithmetic on a boolean fails. "
     "A numeric operand is a number or text that writes one: a currency symbol, commas between groups "
     "of three digits, a minus sign or parentheses for a negative, and a trailing percent sign (divided "
     "by 100) are read. Comparing text that writes a number with a number needs value_type number. "
@@ -372,7 +376,8 @@ def _schema_failure(value):
     return TabularRelationalError("relational_spec_invalid", detail={
         "check": "schema", "schema_keyword": first["argument_keyword"],
         # Schema-defined names and positions only, so the log says which array or object it was.
-        "schema_path": first.get("argument_path"),
+        # Written as one token so the log keeps it: steps, output_fields, steps_4_on.
+        "schema_path": re.sub(r"[^a-z0-9]+", "_", str(first.get("argument_path") or "").lower()).strip("_")[:80],
         "schema_problem_count": len(errors),
         **({"step_index": first["step_index"]} if "step_index" in first else {}),
         **({"step_op": first["argument_branch"]} if "argument_branch" in first else {}),
@@ -634,14 +639,63 @@ def _key(row, columns, normalization):
 
 
 def _date(value, *, optional=False, detail=None):
-    if optional and value in (None, ""):
+    """The date a cell writes, read as every expression reads one (from 0.261.540).
+
+    A date, a date and time, or ISO 8601 text that begins YYYY-MM-DD. Before, a join's
+    effective date and a running total's order accepted only the ten-character form, so a
+    column the preparation called a date was refused here.
+    """
+    if optional and is_no_value(value):
         return None
-    _require(isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) is not None,
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = value.strip() if isinstance(value, str) else ""
+    _require(re.match(r"\d{4}-\d{2}-\d{2}(?!\d)", text) is not None,
              "relational_date_invalid", **(detail or {}))
     try:
-        return date.fromisoformat(value)
+        return date.fromisoformat(text[:10])
     except ValueError as exc:
         raise TabularRelationalError("relational_date_invalid", detail=detail) from exc
+
+
+def _column_dates(rows, column, *, check, role, empty_is_no_value):
+    """Every row's date in one column, with None where the cell is empty.
+
+    A column with cells that are not dates is one finding for the whole column: how many
+    rows, how many of them are empty, and what kinds the others are (from 0.261.540).
+    Before, the finding named the first such row, and an author corrected one row at a time.
+    """
+    dates, kinds, empty, first = [], defaultdict(int), 0, None
+    for position, row in enumerate(rows):
+        value = row.values[column]
+        if is_no_value(value):
+            empty += 1
+            dates.append(None)
+            if not empty_is_no_value and first is None:
+                first = position
+            continue
+        try:
+            dates.append(_date(value))
+        except TabularRelationalError:
+            dates.append(None)
+            kinds[tabular_value_kind(value)] += 1
+            if first is None:
+                first = position
+    unread = sum(kinds.values()) + (0 if empty_is_no_value else empty)
+    if unread:
+        raise TabularRelationalError("relational_date_invalid", detail={
+            "check": check, "role": role, "value_index": first,
+            "unreadable_value_count": unread, "value_count": len(rows),
+        }, feedback={
+            "column": column, "rows": len(rows), "rows_not_read_as_a_date": unread,
+            "empty_cells": empty,
+            "empty_cells_are": "no value" if empty_is_no_value else "not allowed here",
+            "kinds_of_the_other_cells": dict(sorted(kinds.items())),
+            "a_date_is": "a date cell, or ISO 8601 text that begins YYYY-MM-DD",
+        })
+    return dates, empty
 
 
 def _decimal(value, *, role, position, scale=None):
@@ -701,6 +755,36 @@ def _typed_key(value, role, position):
     return (type(value).__name__, value)
 
 
+def _require_column_keys(rows, column, role):
+    """Every row has a usable key in ``column``, or one finding for the whole column.
+
+    States how many rows have none and how many of those are empty (from 0.261.540; before,
+    the first such row was named and its author corrected one row at a time).
+    """
+    empty, kinds, first = 0, defaultdict(int), None
+    for position, row in enumerate(rows):
+        value = row.values[column]
+        try:
+            _typed_key(value, role, position)
+        except TabularRelationalError:
+            if is_no_value(value):
+                empty += 1
+            else:
+                kinds[tabular_value_kind(value)] += 1
+            if first is None:
+                first = position
+    if first is not None:
+        raise TabularRelationalError("relational_key_invalid", detail={
+            "check": role, "value_index": first,
+            "unreadable_value_count": empty + sum(kinds.values()), "value_count": len(rows),
+        }, feedback={
+            "column": column, "rows": len(rows),
+            "rows_without_a_usable_key": empty + sum(kinds.values()), "empty_cells": empty,
+            "kinds_of_the_other_cells": dict(sorted(kinds.items())),
+            "a_key_is": "text or a finite number; every row of this input needs one",
+        })
+
+
 def _join(step, left, right, budget):
     left_keys = [item["left"] for item in step["on"]]
     right_keys = [item["right"] for item in step["on"]]
@@ -717,16 +801,29 @@ def _join(step, left, right, budget):
         _require_columns(right.columns, [effective["start"]], "effective_start", budget, step)
         _require_columns(right.columns, [effective["end"]], "effective_end", budget, step)
     intervals = {}
+    starts = points = None
+    points_empty = 0
+    if effective:
+        starts, _ = _column_dates(
+            right.rows, effective["start"], check="effective_start", role="effective_interval",
+            empty_is_no_value=False,
+        )
+        # An empty effective date is no value: that row matches no interval, and is counted.
+        points, points_empty = _column_dates(
+            left.rows, effective["value"], check="effective_value", role="effective_point",
+            empty_is_no_value=True,
+        )
+        if points_empty:
+            budget.empty_values.append(
+                {"field": effective["value"], "rows": points_empty, "of": len(left.rows)},
+            )
     for position, row in enumerate(right.rows):
         budget.check()
         key = _key(row, right_keys, normalization)
         if key is not None:
             index[key].append((position, row))
         if effective:
-            start = _date(
-                row.values[effective["start"]],
-                detail={"check": "effective_start", "role": "effective_interval", "value_index": position},
-            )
+            start = starts[position]
             end = _date(
                 row.values[effective["end"]], optional=True,
                 detail={"check": "effective_end", "role": "effective_interval", "value_index": position},
@@ -769,6 +866,7 @@ def _join(step, left, right, budget):
             "left_rows": len(left.rows), "right_rows": len(right.rows),
             "rows_without_a_match": {"side": "left" if check == "left_unmatched" else "right", "count": missing},
             "left_key_columns": list(left_keys), "right_key_columns": list(right_keys),
+            **({"left_rows_with_an_empty_effective_date": points_empty} if points_empty else {}),
         })
 
     for left_position, row in enumerate(left.rows):
@@ -776,12 +874,9 @@ def _join(step, left, right, budget):
         key = _key(row, left_keys, normalization)
         matches = list(index.get(key, ())) if key is not None else []
         if effective:
-            point = _date(
-                row.values[effective["value"]],
-                detail={"check": "effective_value", "role": "effective_point", "value_index": left_position},
-            )
+            point = points[left_position]
             filtered = []
-            for position, candidate in matches:
+            for position, candidate in matches if point is not None else ():
                 budget.check()
                 start, end = intervals[position]
                 if point >= start and (end is None or (point <= end if effective["end_inclusive"] else point < end)):
@@ -827,6 +922,7 @@ def _join(step, left, right, budget):
     columns = left.columns if step["how"] == "anti" else left.columns + right.columns
     return budget.table(columns, rows), {
         "matched_left_rows": matched, "unmatched_left_rows": unmatched, "unmatched_right_rows": unmatched_right,
+        **({"left_rows_with_an_empty_effective_date": points_empty} if points_empty else {}),
     }
 
 
@@ -911,6 +1007,8 @@ def _allocate(step, left, right, budget):
         len(left.columns) + len(right.columns) + 2 <= budget.limits.max_columns,
         "relational_column_limit",
     )
+    _require_column_keys(left.rows, step["event_key"], "event_key")
+    _require_column_keys(right.rows, step["detail_key"], "detail_key")
     identities = set()
     for position, row in enumerate(left.rows):
         budget.check()
@@ -1018,6 +1116,7 @@ def _cumulative_sum(step, table, budget):
     )
     result_by_position = {}
     groups = defaultdict(list)
+    not_dates, not_date_kinds, first_not_date = 0, defaultdict(int), None
     for position, row in enumerate(table.rows):
         budget.check()
         keep = evaluate_tabular_transformation_row(predicate, row.values)["keep"]
@@ -1066,11 +1165,26 @@ def _cumulative_sum(step, table, budget):
             budget.account(calculated.lineage)
             result_by_position[position] = calculated
             continue
-        date_value = _date(
-            row.values[step["order_by"]],
-            detail={"check": "cumulative_order", "value_index": position},
-        )
+        try:
+            date_value = _date(row.values[step["order_by"]])
+        except TabularRelationalError:
+            # Counted to the end, so one finding states the whole column.
+            not_dates += 1
+            not_date_kinds[tabular_value_kind(row.values[step["order_by"]])] += 1
+            first_not_date = position if first_not_date is None else first_not_date
+            continue
         groups[tuple(partition)].append((date_value, position, row))
+    if not_dates:
+        raise TabularRelationalError("relational_date_invalid", detail={
+            "check": "cumulative_order", "value_index": first_not_date,
+            "unreadable_value_count": not_dates, "value_count": len(table.rows),
+        }, feedback={
+            "column": step["order_by"], "rows": len(table.rows),
+            "rows_not_read_as_a_date": not_dates,
+            "empty_cells_are": "no value: the row gets cumulative_status unknown_order",
+            "kinds_of_the_other_cells": dict(sorted(not_date_kinds.items())),
+            "a_date_is": "a date cell, or ISO 8601 text that begins YYYY-MM-DD",
+        })
     for group in groups.values():
         group.sort(key=lambda item: (item[0], item[1]))
         running = Decimal(0)
@@ -1385,7 +1499,21 @@ def calculate_relational_sources(
     """
     spec = normalize_relational_spec(spec, allow_unread=allow_unread)
     read = result_datasets(spec)
-    _require(set(datasets) == {item["alias"] for item in spec["datasets"]}, "relational_selection_invalid")
+    if set(datasets) != {item["alias"] for item in spec["datasets"]}:
+        # The preparation fixed each dataset's name. A program that names one differently is
+        # told the names, like any other finding (from 0.261.540; before, the step ended).
+        raise TabularRelationalError(
+            "relational_selection_invalid", detail={
+                "check": "dataset_names_mismatch",
+                "missing_count": len(set(datasets) - {item["alias"] for item in spec["datasets"]}),
+                "value_count": len(datasets),
+            }, feedback={
+                "dataset_names_prepared": sorted(datasets)[:MODEL_FEEDBACK_MAX_NAMES],
+                "dataset_names_in_the_program": [
+                    item["alias"] for item in spec["datasets"]
+                ][:MODEL_FEEDBACK_MAX_NAMES],
+            },
+        )
     _require(len(datasets) <= limits.max_sources, "relational_source_limit")
     budget = _Budget(limits, cancel_requested)
     budget.prefixes = (

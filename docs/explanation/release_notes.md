@@ -2,6 +2,21 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.540)**
+
+#### Bug Fixes
+
+*   **Findings Of The Sixth Orchestration Test Run**
+    *   A calculation program accepted earlier in a conversation is given to a later author in that turn's dataset names, also when it read only some of the turn's files. Before, the earlier names were copied and the step ended on its first program.
+    *   A program whose dataset names differ from the prepared ones is told the names instead of ending its step.
+    *   A plan may bind Word comment provenance to a comments reader's result from an earlier turn, and a refused binding says which condition failed.
+    *   A join's effective date and a running total's order read a date as every expression does. An empty effective date matches nothing and is counted. A column with cells that are not dates, or missing allocation keys, is one finding for the whole column.
+    *   A document analysis finding that does not state a required field is kept with no value there, instead of being excluded.
+    *   An answer that cites more passages than its citation list holds keeps its step; the list is filled one citation per source in turn.
+    *   A report that does not fit a portrait PDF page is laid out on a landscape page, then in smaller type, before the file is refused.
+    *   A step that returns failed, and a file attempt that ends without its file, now log why. The log keeps the answer check's status codes.
+    *   Every deployer turns on HTTP/2 for the web app, so open chat streams no longer hold up a browser's other requests.
+    *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `functions_orchestration_schema.py`, `functions_document_analysis_results.py`, `functions_office_file_renderers.py`, `functions_orchestration_result_runtime.py`, `deployers/`, `test_orchestration_run10_findings.py`, `ORCHESTRATION_SIXTH_RUN_FINDINGS_FIX.md`)
 ### **(v0.261.539)**
 
 #### Bug Fixes

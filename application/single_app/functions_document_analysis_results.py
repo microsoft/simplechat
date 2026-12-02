@@ -164,6 +164,10 @@ def analysis_result_semantics(validation):
     return {'version': options['version'], 'mode': options['mode']}
 
 
+# A required field a finding does not state. The finding is kept with no value there.
+REQUIRED_FIELD_NOT_STATED = 'analysis_required_field_not_stated'
+
+
 def apply_document_analysis_options(result, analysis_options):
     """Apply declared rules before any presentation; rejected values stay non-authoritative."""
     options = normalize_analysis_options(analysis_options)
@@ -188,21 +192,22 @@ def apply_document_analysis_options(result, analysis_options):
             **{key: issue[key] for key in ('code', 'record_id', 'document_id', 'field') if key in issue},
             'message': messages[issue['code']],
         })
+    fields_not_stated = 0
     for record in calculation['accepted_records']:
         missing = [field for field in options['required_fields'] if field not in record['values']]
         if missing:
-            rejected.append({
-                'record_id': record['record_id'], 'document_id': record['document_id'],
-                'source': deepcopy(record['source']), 'evidence_refs': list(record['evidence_refs']),
-                'issue_codes': ['analysis_required_field_missing'], 'fields': missing,
-            })
+            # A required field a finding does not state is no value for that field, and is
+            # counted (from 0.261.540). Before, the whole finding was excluded, although a
+            # finding that wrote the field as null was kept: run 10's FDA-02 lost all ten
+            # of its findings this way and the step failed.
+            record = {**record, 'values': {**record['values'], **dict.fromkeys(missing)}}
+            fields_not_stated += len(missing)
             safe_issues.extend({
-                'code': 'analysis_required_field_missing', 'record_id': record['record_id'],
+                'code': REQUIRED_FIELD_NOT_STATED, 'record_id': record['record_id'],
                 'document_id': record['document_id'], 'field': field,
-                'message': 'A finding is missing an explicitly required field and was excluded.',
+                'message': 'A finding does not state an explicitly required field; it is recorded with no value.',
             } for field in missing)
-        else:
-            accepted.append(record)
+        accepted.append(record)
     result['authoritative_result']['value'] = accepted
     diagnostics['calculations'] = {
         'issues': calculation['issues'], 'rejected_records': rejected,
@@ -222,7 +227,7 @@ def apply_document_analysis_options(result, analysis_options):
             )
         elif check['name'] == 'requested_field_completeness' and options['required_fields']:
             check['status'] = (
-                'failed' if any('analysis_required_field_missing' in item['issue_codes'] for item in rejected)
+                'failed' if fields_not_stated
                 else 'passed' if accepted else 'not_applicable'
             )
     if deterministic:
@@ -235,7 +240,7 @@ def apply_document_analysis_options(result, analysis_options):
         )
     if options['required_fields']:
         validation['limitations'].append(
-            'Required-field checks establish field presence only, not correct types, non-null values, factual accuracy, or a complete set of findings.'
+            'A required field a finding does not state is recorded with no value. Required-field checks do not establish correct types, factual accuracy, or a complete set of findings.'
         )
     return result
 

@@ -2022,6 +2022,17 @@ def plan_request(
         alias: [item for item in value if isinstance(item, str)]
         for alias, value in result_documents.items() if isinstance(value, list)
     } if isinstance(result_documents, dict) else {}
+    # What produced each offered result, for the plan rules that ask what an input is.
+    result_producers = {
+        alias: {
+            'capability_id': (result_details.get(alias) or {}).get('produced_by'),
+            'native_section': (result_details.get(alias) or {}).get('native_section'),
+            'output_name': (result_details.get(alias) or {}).get('output_name'),
+            'complete': reference.completeness.status == 'complete',
+        }
+        for alias, reference in (existing_results or {}).items()
+        if isinstance(result_details.get(alias), dict)
+    }
     context['composition_profiles'] = composition_profiles or {}
     # What this caller's plan can deliver, from the same resolution the planner is shown.
     deliverable_truth = build_deliverable_availability(
@@ -2435,6 +2446,7 @@ def plan_request(
             normalized, document_source_kinds, document_source_formats=document_source_formats,
             selected_document_ids=(seeds or {}).get('document_ids'),
             required_capabilities=required_capability_ids(seeds),
+            result_producers=result_producers, result_documents=result_documents,
         )
         validate_plan_native_source_schemas(normalized, source_candidates)
         normalized['validation']['repairs'].extend(local_repairs)
@@ -2936,7 +2948,7 @@ def plan_request(
                     plan, seeds, allow_changes=edit_context is not None,
                     unused_sources_stand=coverage_told,
                     coverage_names=source_file_names if by_name else None,
-                    result_documents=result_documents,
+                    result_documents=result_documents, result_producers=result_producers,
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:

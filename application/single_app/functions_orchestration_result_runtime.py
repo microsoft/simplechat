@@ -723,7 +723,36 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
     for key, source in sources.items():
         projected.extend(citations[key].values() if key in citations else [project(source)])
     if len(canonical_bytes(projected)) > MAX_DESCRIPTOR_BYTES:
-        raise ResultContractError('result_citations_too_large')
+        # More citations than one answer's list holds. Before 0.261.540 this refused the
+        # whole step, and the next attempt met the same list (run 10, FDA-05: four attempts).
+        # The list is now filled one citation per source in turn, in the order they were
+        # kept, so every source stays cited; how many are left out is logged and counted.
+        total = len(projected)
+        queues = [
+            list(citations[key].values()) if key in citations else [project(source)]
+            for key, source in sources.items()
+        ]
+        projected, used, depth = [], 2, 0
+        while any(depth < len(queue) for queue in queues):
+            for queue in queues:
+                if depth < len(queue):
+                    size = len(canonical_bytes(queue[depth])) + 1
+                    if used + size <= MAX_DESCRIPTOR_BYTES:
+                        projected.append(queue[depth])
+                        used += size
+            depth += 1
+        if len(projected) < len(queues):
+            raise ResultContractError('result_citations_too_large')
+        log_event(
+            '[ORCHESTRATION_RESULTS] An answer cites more passages than its citation list holds.',
+            level=logging.WARNING,
+            extra={
+                'stage': 'result_citations', 'citation_count': total,
+                'listed_citation_count': len(projected),
+                'citations_not_listed_count': total - len(projected),
+                'source_count': len(queues), 'limit_bytes': MAX_DESCRIPTOR_BYTES,
+            },
+        )
     root.recheck()
     if evidence_status_out is not None:
         rows = []

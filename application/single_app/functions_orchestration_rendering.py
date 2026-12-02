@@ -1112,6 +1112,31 @@ class OrchestrationRenderingService:
             )
         except OutputConflictError:
             return self._observe_output(output_id)
+        if isinstance(failed, dict):
+            # Why a file attempt ended without its file and what happens next (from
+            # 0.261.540). A run waited 24 minutes on a file marked for automatic retry
+            # (run 10, OIG-09) and no record said which attempt failed, why, or when the
+            # next was due.
+            # Imported here: this module loads without the application's owners.
+            import logging
+            from functions_appinsights import log_event, workflow_log_context
+
+            producer = failed.get("producer") if isinstance(failed.get("producer"), dict) else {}
+            log_event(
+                "[ORCHESTRATION_OUTPUT] A file attempt ended without its file.",
+                level=logging.WARNING,
+                extra={
+                    **workflow_log_context(
+                        run_id=producer.get("run_id"), conversation_id=producer.get("conversation_id"),
+                        step_id=producer.get("step_id"),
+                    ),
+                    "stage": "file_attempt", "output_code": code, "retryable": retryable,
+                    "output_state": failed.get("state"), "retry_delay_seconds": delay,
+                    "attempt_count": failed.get("attempt_count"),
+                    "automatic_attempts": failed.get("automatic_attempts"),
+                    "error_type": type(exc).__name__,
+                },
+            )
         return public_output(
             failed, unavailable_code=code if code in OUTPUT_UNAVAILABLE_MESSAGES else None,
             withhold_details=external_authority_failure(exc) is not None or (

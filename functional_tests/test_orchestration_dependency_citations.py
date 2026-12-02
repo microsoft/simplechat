@@ -194,14 +194,26 @@ def test_prepared_citation_cannot_introduce_another_document_or_scope(runtime, c
     assert case.model.calls == []
 
 
-def test_citation_metadata_limit_fails_instead_of_silently_truncating(runtime):
+def test_citation_metadata_limit_lists_what_fits_and_logs_the_rest(runtime, monkeypatch):
+    # 0.261.540: an answer that cites more passages than its list holds keeps its step. Before,
+    # the step was refused and the next attempt met the same list.
     case, reference = _retained_prepared(runtime, [
         {'document_id': 'document-1', 'citation_id': f'chunk-{index}', 'file_name': 'Long title ' * 100}
         for index in range(200)
     ])
-    with pytest.raises(runtime.contracts.ResultContractError) as failed:
-        runtime.result_runtime.read_result_document_citations(case.context, reference)
-    assert failed.value.code == 'result_citations_too_large'
+    logged = []
+    monkeypatch.setattr(
+        runtime.result_runtime, 'log_event',
+        lambda message, **kwargs: logged.append((message, kwargs.get('extra'))),
+    )
+    citations = runtime.result_runtime.read_result_document_citations(case.context, reference)
+    limit = runtime.contracts.MAX_DESCRIPTOR_BYTES
+    assert 0 < len(citations) < 200
+    assert len(runtime.contracts.canonical_bytes(citations)) <= limit
+    assert [item['citation_id'] for item in citations] == [f'chunk-{index}' for index in range(len(citations))]
+    (record,) = [extra for message, extra in logged if 'more passages than its citation list holds' in message]
+    assert record['citation_count'] == 200 and record['listed_citation_count'] == len(citations)
+    assert record['citations_not_listed_count'] == 200 - len(citations)
     assert case.model.calls == []
 
 

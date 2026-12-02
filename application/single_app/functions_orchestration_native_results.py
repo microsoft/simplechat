@@ -1032,7 +1032,68 @@ def _earlier_findings(told, correction):
 ESTABLISHED_PROGRAMS_MAX = 3
 
 
-def _established_programs(context, store, step, arguments, user_id):
+_PROGRAM_TABLE_KEYS = ("input", "left", "right", "result")
+
+
+def _program_in_these_names(program, prepared_sources):
+    """An earlier program restated with this turn's dataset names, or None when it cannot be.
+
+    The planner names each source afresh every turn, so a program accepted earlier may call
+    the same document by another name (run 10: ``contracts`` then ``contract_lines``). Its
+    author copied the old name and the program was refused. The renaming is exact: a
+    dataset is matched by its document, a table reference is one of the program's own
+    table keys, and a column reference is renamed only when it is that dataset's name
+    followed by one of that document's own headers. The datasets are put in this turn's
+    order. A program that then fails this turn's checks is left out by the caller.
+    """
+    if not isinstance(program, dict) or not isinstance(program.get("datasets"), list):
+        return None
+    current = {
+        item.get("document_id"): item for item in prepared_sources or ()
+        if isinstance(item, dict) and isinstance(item.get("alias"), str)
+    }
+    renamed, columns, datasets = {}, {}, {}
+    for dataset in program["datasets"]:
+        if not isinstance(dataset, dict) or dataset.get("document_id") not in current:
+            return None
+        now = current[dataset["document_id"]]
+        old, new = dataset.get("alias"), now["alias"]
+        if not isinstance(old, str):
+            return None
+        renamed[old] = new
+        for header in now.get("headers") or ():
+            columns[f"{old}.{header}"] = f"{new}.{header}"
+        datasets[dataset["document_id"]] = {**deepcopy(dataset), "alias": new}
+    if len(set(renamed.values())) != len(renamed):
+        return None
+    step_ids = {
+        item.get("id") for item in program.get("steps") or () if isinstance(item, dict)
+    }
+    if step_ids & set(renamed.values()) - set(renamed):
+        return None
+
+    def restate(value, key=None):
+        if isinstance(value, dict):
+            return {name: restate(item, name) for name, item in value.items()}
+        if isinstance(value, list):
+            return [restate(item, key) for item in value]
+        if isinstance(value, str):
+            if key in _PROGRAM_TABLE_KEYS and value in renamed:
+                return renamed[value]
+            return columns.get(value, value)
+        return value
+
+    restated = {
+        name: restate(value, name) for name, value in program.items() if name != "datasets"
+    }
+    restated["datasets"] = [
+        datasets[item["document_id"]] for item in prepared_sources
+        if isinstance(item, dict) and item.get("document_id") in datasets
+    ]
+    return restated
+
+
+def _established_programs(context, store, step, arguments, user_id, prepared_sources=None):
     """Programs accepted for earlier questions of this conversation over these same sources.
 
     Every calculation was authored from nothing, so two turns of one conversation could
@@ -1048,6 +1109,7 @@ def _established_programs(context, store, step, arguments, user_id):
     if not conversation_id or not user_id or not wanted:
         return []
     found = []
+    left_out = 0
     try:
         # Imported here so that a caller without the run store gets no earlier programs, not
         # a failed calculation.
@@ -1068,7 +1130,12 @@ def _established_programs(context, store, step, arguments, user_id):
                     not isinstance(planned_arguments, dict)
                     or planned.get("capability_id") != "tabular_analyze"
                     or planned_arguments.get("native_operation") != "relate"
-                    or sorted(planned_arguments.get("document_ids") or ()) != wanted
+                    # A program over some of these sources counts the rows of those sources
+                    # (from 0.261.540). Run 10's TRE-09 calculated one baseline from two
+                    # files and another from nine, 21 rows and then 23, because the
+                    # second author was never shown the first program.
+                    or not planned_arguments.get("document_ids")
+                    or not set(planned_arguments.get("document_ids") or ()) <= set(wanted)
                     or not isinstance(planned.get("step_id"), str)
                 ):
                     continue
@@ -1079,9 +1146,27 @@ def _established_programs(context, store, step, arguments, user_id):
                 if isinstance(earlier, dict) and earlier.get("phase") == "retained" and isinstance(
                     earlier.get("program"), dict,
                 ):
+                    # From 0.261.540 the author is given the program in this turn's names,
+                    # and only one that passes this turn's own checks.
+                    program = _program_in_these_names(earlier["program"], prepared_sources)
+                    try:
+                        from functions_tabular_relational import (
+                            check_relational_columns, normalize_relational_spec,
+                        )
+                        program = normalize_relational_spec(program, [
+                            item for item in arguments["document_ids"]
+                            if item in planned_arguments["document_ids"]
+                        ])
+                        check_relational_columns(program, {
+                            item["alias"]: item["headers"] for item in prepared_sources
+                            if isinstance(item, dict)
+                        })
+                    except Exception:
+                        left_out += 1
+                        continue
                     found.append({
                         "question": str(planned_arguments.get("question") or "")[:2000],
-                        "program": earlier["program"],
+                        "program": program,
                     })
                     if len(found) >= ESTABLISHED_PROGRAMS_MAX:
                         break
@@ -1095,12 +1180,14 @@ def _established_programs(context, store, step, arguments, user_id):
             },
         )
         return []
-    if found:
+    if found or left_out:
         log_event(
             "[ORCHESTRATION_NATIVE] Calculation author given earlier accepted programs.",
             extra={
                 **workflow_log_context(run_id=run_id, conversation_id=conversation_id, step_id=step["step_id"]),
                 "stage": "tabular_program_lowering", "established_program_count": len(found),
+                # Earlier programs that do not fit this turn's sources as it reads them.
+                "established_program_left_out_count": left_out,
             },
         )
     return found
@@ -1108,7 +1195,8 @@ def _established_programs(context, store, step, arguments, user_id):
 
 _ESTABLISHED_INSTRUCTIONS = (
     " established_programs holds programs accepted for earlier questions in this conversation "
-    "over these same sources, each with the question it answered. A figure this question "
+    "over these sources or some of them, written with this preparation's dataset names, each "
+    "with the question it answered. A figure this question "
     "shares with an earlier one must come out the same: where this question needs the same "
     "population, joins or derived values, use the same steps, and change only what this "
     "question asks for."
@@ -1450,7 +1538,10 @@ def _safe_program_correction(error):
         type(category) is not str or category in _NOT_RETURNED_CODES or category.endswith("_limit")
         or check in _NOT_RETURNED_CHECKS
         # Which documents the program reads is the plan's, except their order, which it wrote.
-        or category == "relational_selection_invalid" and check != "document_ids_mismatch"
+        # and the names it gave the datasets, which the preparation fixed (from 0.261.540).
+        or category == "relational_selection_invalid" and check not in (
+            "document_ids_mismatch", "dataset_names_mismatch",
+        )
         # A fault with no check is not located in the program: a source that changed under
         # the run, or a table the reader could not use. Four codes went back without one.
         or not check and category not in _RETURNED_WITHOUT_A_CHECK
@@ -1797,7 +1888,9 @@ def _execute_prepared_relational(
         names = SourceNames.of(sources_by_name_enabled(settings), arguments["document_ids"])
 
         # What was accepted for earlier questions over these sources, read once for the step.
-        established = _established_programs(context, store, step, arguments, producer.user_id)
+        established = _established_programs(
+            context, store, step, arguments, producer.user_id, prepared_sources,
+        )
 
         def calls_limit():
             """The most calls this step's author may make: its own so far and what the turn has left."""
