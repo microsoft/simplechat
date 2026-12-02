@@ -3,7 +3,7 @@
 """
 Functional test for the V2 interface refreshing its shell after an admin save.
 
-Version: 0.261.305
+Version: 0.261.539
 Implemented in: 0.261.046
 
 An administrator enabled the classification banner in the V2 admin settings, saved, and
@@ -138,7 +138,8 @@ def test_a_slow_refresh_cannot_overwrite_a_newer_one():
     assert "const sequence = ++refreshSequence;" in body, (
         "Each refresh must claim a sequence number before it starts"
     )
-    assert "if (sequence === refreshSequence) {" in body, (
+    # 99a46487f also requires the signed-in user to be unchanged before applying it.
+    assert "if (sequence === refreshSequence &&" in body, (
         "A refresh must apply its payload only while it is still the newest, or two "
         "quick saves can leave the interface showing the state from before the second"
     )

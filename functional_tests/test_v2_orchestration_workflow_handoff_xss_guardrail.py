@@ -2,7 +2,7 @@
 # test_v2_orchestration_workflow_handoff_xss_guardrail.py
 """
 Functional test for the V2 workflow hand-off card passing the XSS sink guardrail.
-Version: 0.261.253
+Version: 0.261.539
 Implemented in: 0.261.295
 
 This test ensures that the files behind the workflow hand-off card under a chat
@@ -133,8 +133,9 @@ def test_message_list_handoff_lines_pass_xss_guardrail() -> None:
         number for number, line in enumerate(lines, start=1)
         if any(name in line for name in HANDOFF_NAMES)
     }
-    # Two imports, the proposal and run mounts' exclusions, and the hand-off mount's condition and card.
-    assert len(handoff_lines) == 6, sorted(handoff_lines)
+    # Two imports, the plan-replay exclusion (fa7eb73d1), the proposal and run mounts'
+    # exclusions, and the hand-off mount's condition and card.
+    assert len(handoff_lines) == 7, sorted(handoff_lines)
     mount = max(handoff_lines)
     assert lines[mount - 1].strip().startswith('<WorkflowHandoffCards '), lines[mount - 1]
     # The card's props continue on the next line.

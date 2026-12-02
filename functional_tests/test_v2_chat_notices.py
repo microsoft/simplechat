@@ -3,7 +3,7 @@
 """
 Functional test for the V2 chat notices (web search notice and AI notice).
 
-Version: 0.261.028
+Version: 0.261.539
 Implemented in: 0.261.028
 
 The server-rendered chat page renders two administrator-configured notices around the
@@ -60,7 +60,9 @@ def test_bootstrap_resolves_both_notices_with_the_shared_helpers():
         "route_backend_v2.py must build the notices block; the SPA cannot read the Jinja "
         "context the classic chat page uses"
     )
-    assert '"notices": _build_notices(' in route, (
+    # ba4675f60 builds the block before the payload so the bootstrap timer can mark it.
+    assert "notices = _build_notices(public_settings, user_settings_dict)" in route
+    assert '"notices": notices,' in route, (
         "The bootstrap payload must include a notices field, or the V2 composer has "
         "nothing to render"
     )

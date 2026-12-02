@@ -2,7 +2,7 @@
 # test_v2_sidebar_primary_nav_stays_in_v2.py
 """
 Functional test for the V2 rail's primary navigation staying inside the V2 interface.
-Version: 0.261.290
+Version: 0.261.539
 Implemented in: 0.261.290
 
 Every primary link in the V2 rail -- Chats, Agents, My Workspace, Group Workspaces, Public
@@ -147,10 +147,17 @@ def test_primary_nav_links_are_never_absolute_urls():
         "The rail's NavLink must not build its target from the page origin: an absolute URL "
         "outside /v2 renders as an external anchor and reloads the classic interface (#1698)"
     )
-    assert "lib/adminOperations" not in sidebar, (
-        "Sidebar.tsx must not import from lib/adminOperations. Its safeSameOriginUrl returns "
-        "a full URL, which is what sent every rail link to the classic interface"
+    # 7b4bad89f imports safeSameOriginUrl for the switch back to the classic interface, which
+    # is a full page load and needs a full URL. That must stay its only use: its full URL is
+    # what sent every rail link to the classic interface.
+    assert sidebar.count("safeSameOriginUrl(") == 1, (
+        "Sidebar.tsx may use lib/adminOperations' safeSameOriginUrl only for the classic switch"
     )
+    switch = sidebar[sidebar.index("safeSameOriginUrl("):]
+    assert re.match(
+        r"safeSameOriginUrl\(\s*classicBackHref\([^;]*;\s*if \(!target\) \{[^}]*\}\s*window\.location\.assign\(target\);",
+        switch,
+    ), "safeSameOriginUrl's result may only feed window.location.assign for the classic switch"
 
     print("Primary navigation link targets test passed!")
     return True

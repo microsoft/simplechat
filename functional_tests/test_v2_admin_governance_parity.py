@@ -2,7 +2,7 @@
 # test_v2_admin_governance_parity.py
 """
 Functional test pinning V1/V2 parity for the Admin Settings governance group.
-Version: 0.261.273
+Version: 0.261.539
 Implemented in: 0.261.273
 
 Before this, the V2 admin page had no governance section at all. One switch, MCP
@@ -330,7 +330,9 @@ def test_v2_saves_are_audited_like_classic_saves():
         re.DOTALL,
     )
     assert body, "Could not find the V2 settings PATCH handler."
-    persisted = body.group(1).find("if not update_settings(normalized):")
+    # 0a2e368c8 saves through _persist_v2_admin_settings, which stages Web IQ credentials
+    # around update_settings and reports whether the save succeeded.
+    persisted = body.group(1).find("if not _persist_v2_admin_settings(")
     audited_at = body.group(1).find("_log_governance_setting_changes(current_settings, normalized)")
     assert 0 <= persisted < audited_at, (
         "The PATCH handler must write the audit entry after the settings are saved, so "
