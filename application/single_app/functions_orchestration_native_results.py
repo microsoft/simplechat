@@ -985,7 +985,8 @@ def _result_profile(calculated):
 
     Counts and the author's own names only: rows read from each dataset, rows after each
     step, records returned, and for each output field how many records hold no value and
-    how many different values there are. No cell value.
+    how many different values there are. No cell value, except that a filter which kept no
+    rows states the range of each column it compared (``kept_no_rows``, from 0.261.544).
     """
     coverage = calculated.get("coverage") or {}
     records = calculated.get("records") or []

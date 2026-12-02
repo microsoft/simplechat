@@ -1511,8 +1511,60 @@ def _evaluate_step_table(step, tables, budget, limits):
             budget.empty_values = [
                 {"field": name, "rows": count, "of": len(table.rows)} for name, count in notes.items()
             ]
+            if step["op"] == "filter" and table.rows and not rows:
+                details = {"kept_no_rows": _kept_no_rows(step["predicate"], table)}
             result = budget.table(columns, rows)
     return result, details
+
+
+_TYPED_COMPARISONS = frozenset({"eq", "ne", "lt", "lte", "gt", "gte"})
+
+
+def _kept_no_rows(predicate, table):
+    """What a filter that kept none of its rows compared, and what those columns hold.
+
+    For each input column the predicate compares as a date or a number: the earliest and
+    latest date, or the lowest and highest number, among the rows it was given (from
+    0.261.544). A filter on a date outside the table's dates returned nothing, and the
+    result its author reviewed gave a row count of zero and no reason.
+    """
+    compared = {}
+
+    def visit(node):
+        if isinstance(node, list):
+            for item in node:
+                visit(item)
+        elif isinstance(node, dict):
+            kind = node.get("value_type")
+            if node.get("op") in _TYPED_COMPARISONS and kind in ("date", "datetime", "number", "integer"):
+                for side in (node.get("left"), node.get("right")):
+                    if isinstance(side, dict) and set(side) == {"source"} and side["source"] in table.columns:
+                        compared.setdefault(side["source"], "date" if kind in ("date", "datetime") else "number")
+            for item in node.values():
+                visit(item)
+
+    visit(predicate)
+    described = []
+    for column, kind in list(compared.items())[:MAX_RELATIONAL_STEPS]:
+        read, empty = [], 0
+        for position, row in enumerate(table.rows):
+            value = row.values[column]
+            if is_no_value(value):
+                empty += 1
+                continue
+            try:
+                found = _date(value) if kind == "date" else _decimal(value, role="filter_range", position=position)
+            except TabularRelationalError:
+                continue
+            if found is not None:
+                read.append(found)
+        entry = {"column": column, "compared_as": kind, "rows_read": len(read), "empty_cells": empty}
+        if read and kind == "date":
+            entry["earliest_date"], entry["latest_date"] = min(read).isoformat(), max(read).isoformat()
+        elif read:
+            entry["lowest"], entry["highest"] = format(min(read), "f"), format(max(read), "f")
+        described.append(entry)
+    return {"of": len(table.rows), "columns_compared": described}
 
 
 def relational_program_findings(value, document_ids=None, headers=None, *, allow_unread=False):

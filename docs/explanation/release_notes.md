@@ -12,6 +12,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A calculation program may run for 180 seconds on the complete tables. A program that reaches a row, memory, work or time limit is told the rows each of its steps produced, instead of ending its step. One had run for 26 minutes.
     *   An action that asks for a document outside its step's selection is told once which documents it may read, and may ask again once after a read request the reader refused.
     *   An earlier result that was shown to the user as an answer says so in its description to the planner.
+    *   A table's preparation says the earliest and latest date of each column with dates, and a filter that keeps no rows says what it compared and the range those columns hold.
     *   New log records: which claim a file attempt lost and how, where a slow run-status read spent its time, where a returned failure was raised, and an answer identical to one of its inputs.
     *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_output_store.py`, `functions_orchestration_execution.py`, `functions_tabular_relational.py`, `functions_orchestration_actions.py`, `route_backend_orchestration.py`, `test_orchestration_run11_findings.py`, `ORCHESTRATION_SEVENTH_RUN_FINDINGS_FIX.md`)
 

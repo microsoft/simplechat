@@ -12,8 +12,9 @@ that a slow run read logs where its time went; that a join whose matches contrad
 declared cardinality is told how many rows and the most matches; that a program which
 reaches a size or time limit is told the rows each step produced; that an action is told
 once which documents it may read and may ask again after a refused read request; that a
-returned failure records where it was raised; and that the planner is told which earlier
-results were shown to the user as answers.
+returned failure records where it was raised; that the planner is told which earlier
+results were shown to the user as answers; and that a date column says its earliest and
+latest date and a filter that keeps no rows says what it compared.
 """
 
 import importlib
@@ -227,6 +228,52 @@ def test_the_planner_is_told_which_earlier_results_were_shown_as_answers():
     assert 'ResultRef.from_dict(run["final_response"]) == reference' in services
     composition = _read("application", "single_app", "functions_orchestration_composition.py")
     assert "A prepared answer is identical to one of its inputs." in composition
+
+
+def test_a_date_columns_range_is_shown_and_a_filter_that_keeps_nothing_says_what_it_compared():
+    from functions_tabular_merge import TabularMergeSource, prepare_tabular_source_context
+
+    content = (
+        b"id,day,delay,note\n"
+        b"A,2026-11-10,20,2026-01-01\nB,2026-11-12T08:00:00,5,soon\nC,,30,\nD,2026-11-15,x,later\n"
+    )
+    context = prepare_tabular_source_context(
+        TabularMergeSource("flights", "flights.csv", lambda: content),
+        {"alias": "flights", "document_id": "flights", "context_columns": [], "key_profiles": []},
+        limits=TabularMergeLimits(),
+    )
+    described = {item["column"]: item for item in context["column_values"]}
+    # Every date cell counts, also one written with a time and one among text.
+    assert (described["day"]["earliest_date"], described["day"]["latest_date"]) == ("2026-11-10", "2026-11-15")
+    assert (described["note"]["earliest_date"], described["note"]["latest_date"]) == ("2026-01-01", "2026-01-01")
+    assert "earliest_date" not in described["id"] and "earliest_date" not in described["delay"]
+
+    spec = {
+        "version": "tabular-relate-v1",
+        "datasets": [{"alias": "flights", "document_id": "flights"}],
+        "steps": [{"id": "yesterday", "op": "filter", "input": "flights", "predicate": {"op": "all", "values": [
+            {"op": "eq", "left": {"source": "flights.day"}, "right": {"value": "2026-12-01"}, "value_type": "date"},
+            {"op": "gt", "left": {"source": "flights.delay"}, "right": 15, "value_type": "number"},
+            {"op": "eq", "left": {"source": "flights.id"}, "right": {"value": "A"}},
+        ]}}],
+        "result": "yesterday",
+        "output": transform(field("id", "flights.id")),
+    }
+    result = run(spec, {"flights": content})
+    assert result["records"] == []
+    # What the filter compared as a date or a number, and what those columns hold. A
+    # comparison of text is not listed.
+    assert result["coverage"]["steps"][0]["kept_no_rows"] == {"of": 4, "columns_compared": [
+        {"column": "flights.day", "compared_as": "date", "rows_read": 3, "empty_cells": 1,
+         "earliest_date": "2026-11-10", "latest_date": "2026-11-15"},
+        {"column": "flights.delay", "compared_as": "number", "rows_read": 3, "empty_cells": 0,
+         "lowest": "5", "highest": "30"},
+    ]}
+    # The author reads it in the result it reviews, and a filter that keeps a row says nothing.
+    native = importlib.import_module("functions_orchestration_native_results")
+    assert native._result_profile(result)["rows_after_each_step"][0]["kept_no_rows"]["of"] == 4
+    spec["steps"][0]["predicate"]["values"][0]["right"] = {"value": "2026-11-10"}
+    assert "kept_no_rows" not in run(spec, {"flights": content})["coverage"]["steps"][0]
 
 
 def test_the_log_keeps_the_new_codes(monkeypatch, caplog):

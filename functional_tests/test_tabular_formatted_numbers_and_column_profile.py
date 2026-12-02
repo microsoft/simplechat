@@ -211,20 +211,24 @@ def test_preparation_says_what_every_column_holds_without_being_asked():
             "column": "amount", "numeric_text": 3, "text": 1, "reads_as": "mixed",
             "text_values": [{"value": "pending", "count": 1}],
         },
-        {"column": "paid_on", "blank": 1, "date_text": 3, "reads_as": "date"},
+        # 0.261.544: a column with date cells says the earliest and latest date they write.
+        {"column": "paid_on", "blank": 1, "date_text": 3, "reads_as": "date",
+         "earliest_date": "2026-09-01", "latest_date": "2026-09-04"},
         {"column": "note", "blank": 3, "text": 1, "reads_as": "text"},
     ]
     # The profile and the calculation agree cell by cell: what it counts as numeric is summed,
     # and the one cell it counts as text is the one that stops a sum.
     assert all(
-        set(item) - {"column", "text_values", "reads_as", "decimal_mark"} <= set(TABULAR_VALUE_KINDS)
+        set(item) - {"column", "text_values", "reads_as", "decimal_mark", "earliest_date", "latest_date"}
+        <= set(TABULAR_VALUE_KINDS)
         for item in context["column_values"]
     )
     with pytest.raises(TabularTransformationEvaluationError):
         _run(_total_spec(), content)
     assert _run(_total_spec(), content.replace(b"D,pending", b"D,0"))["records"] == [{"total": "1350.25"}]
     # Text is listed only where it sits among numbers: a column of text alone is counted, not listed.
-    assert "late" not in json.dumps(context["column_values"]) and '"A"' not in json.dumps(context["column_values"])
+    # The cell value "late" is looked for as a whole value: latest_date (0.261.544) contains the word.
+    assert '"late"' not in json.dumps(context["column_values"]) and '"A"' not in json.dumps(context["column_values"])
 
 
 def test_the_text_among_a_columns_numbers_is_listed_with_how_often_it_occurs():

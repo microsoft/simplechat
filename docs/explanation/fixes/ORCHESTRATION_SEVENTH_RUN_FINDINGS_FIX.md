@@ -21,6 +21,7 @@ Application Insights and from the saved runs.
 | An action that read an unselected document | `step_failed`, rule `read_document_unselected` | The first such call ended the step. The action was not told which documents it could read |
 | A refused read request | `document_action_read_failed` after `native_cursor_source_changed` | The reader refused the request and read nothing; the refusal ended the step instead of going back to the action |
 | Deep research | `result_external_configuration_unavailable` on both attempts | Not established: that code is raised from many checks and the log did not say which |
+| A relative date read as today | "Yesterday" and "tonight" were read as the day of the run, and the test data is older: one export had 0 rows, and one answer called every report stale | That reading is right for live data. Nothing showed a calculation's author that the table's dates lay elsewhere, and a filter that kept no rows gave a row count of zero and no reason |
 | The same answer twice | Two follow-up turns returned the earlier answer character for character | The plan was one compose step that republished an earlier answer. The planner is told what each earlier result is, but not that the user was already shown it |
 
 ## What changed
@@ -55,6 +56,15 @@ Application Insights and from the saved runs.
   the inputs of the step that was running. A limit on the sources themselves is still the
   plan's and is not sent to the author.
 
+### Dates in a table
+
+- The preparation says, for every column with date cells, the earliest and latest date
+  they write (`earliest_date`, `latest_date`).
+- A filter that keeps none of its rows says so (`kept_no_rows`) with, for each column its
+  predicate compares as a date or a number, the range that column holds among the rows it
+  was given. The author reads it in the result it reviews, and it is part of the
+  calculation's coverage.
+
 ### Actions
 
 - An action that asks for a document outside its step's selection is told once which
@@ -86,7 +96,7 @@ Application Insights and from the saved runs.
 
 ## Testing
 
-- New `functional_tests/test_orchestration_run11_findings.py` (10 tests).
+- New `functional_tests/test_orchestration_run11_findings.py` (11 tests).
 
 ## Not changed, and not established
 
@@ -95,6 +105,8 @@ Application Insights and from the saved runs.
 - Which check refuses deep research's configuration. The place is logged now.
 - A plan may still republish an earlier answer unchanged. Whether the planner does so
   less often once it is told the user has seen that answer is for the next run to show.
-- A map label planned with no input, a relative date ("tonight", "yesterday") read as
-  today's date, image rate limits, classic chat web search and the agent cases.
+- A relative date is still read as today's date. The two test cases that say "yesterday"
+  and "tonight" pass only on the day their data was written for.
+- A map label planned with no input, image rate limits, classic chat web search and the
+  agent cases.
 - None of this is measured until the next run.
