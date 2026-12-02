@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for local agent cognitive services scope resolution.
-Version: 0.241.007
+Version: 0.261.543
 Implemented in: 0.241.007
 
 This test ensures local agents inherit cognitive_services_scope from config.py
@@ -55,7 +55,7 @@ def test_local_agent_cognitive_services_scope() -> None:
     assert "scope = resolve_aoai_scope()" in loader_content, (
         "Azure OpenAI token providers should use the shared config-backed scope helper."
     )
-    assert 'load_single_agent_for_kernel(kernel, agent_cfg, settings, g, redis_client=redis_client, mode_label="per-user", group_scope_id=effective_group_id)' in loader_content, (
+    assert 'load_single_agent_for_kernel(kernel, agent_cfg, settings, g, redis_client=redis_client, mode_label="per-user", group_scope_id=effective_group_id, construction_profile="per-user")' in loader_content, (
         "Per-user agent loading should keep routing personal and group local agents through the shared loader path."
     )
     assert "load_single_agent_for_kernel(kernel, global_selected_agent_cfg, settings, builtins" in loader_content, (

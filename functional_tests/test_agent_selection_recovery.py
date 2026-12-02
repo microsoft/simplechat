@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for per-user agent loading and selection safeguards.
-Version: 0.239.173
+Version: 0.261.543
 Implemented in: 0.239.173
 
 This test ensures per-user agent loading preserves personal agents during
@@ -45,8 +45,10 @@ def test_agent_selection_recovery_wiring():
     assert "def _find_matching_user_selected_agent" in agents_route_text, (
         "Expected user selected-agent matching helper in route_backend_agents.py."
     )
-    assert "if isinstance(selected_agent_info, dict):" in chats_route_text, (
-        "Expected chat route to normalize dict-based selected_agent settings."
+    # #912 stopped the chat route from falling back to the saved selected_agent setting:
+    # only the agent named in the request is used, so there is no saved value to normalize.
+    assert "force_enable_agents = _has_chat_agent_selection(request_agent_info)" in chats_route_text, (
+        "Expected chat route to take the agent from the request."
     )
 
     print("✅ Agent loading and selection wiring verified.")
