@@ -52,7 +52,7 @@ from xml.etree import ElementTree
 
 from functions_ooxml_package_guard import UnreadablePackageError, first_unsafe_xml_part
 from functions_tabular_transformations import (
-    TABULAR_VALUE_KINDS, tabular_number_readings, tabular_value_kind,
+    TABULAR_VALUE_KINDS, tabular_column_reading, tabular_number_readings, tabular_value_kind,
 )
 from functions_temp_files import scratch_file_dir
 
@@ -886,7 +886,7 @@ TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH = 120
 TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES = 24 * 1024
 
 
-def _column_values(value_kinds, two_readings, text_values, long_text):
+def _column_values(value_kinds, two_readings, text_values, long_text, point_only=None):
     """What each column's cells hold, and the text that sits among a column's numbers.
 
     Counts for every column. For a column that holds numbers and also text, the distinct text
@@ -899,6 +899,12 @@ def _column_values(value_kinds, two_readings, text_values, long_text):
     described, remaining = [], TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES
     for column, kinds in value_kinds.items():
         entry = {"column": column, **{kind: count for kind, count in kinds.items() if count}}
+        # How every program reads this column, decided from all of its cells: the same
+        # function the calculation applies when it loads the table.
+        reading = tabular_column_reading(kinds, (point_only or {}).get(column, 0))
+        entry["reads_as"] = reading["reads_as"]
+        if "decimal_mark" in reading:
+            entry["decimal_mark"] = reading["decimal_mark"]
         if two_readings[column]:
             # Cells that write one number with a decimal point and another with a decimal comma.
             entry["two_readings"] = two_readings[column]
@@ -968,6 +974,7 @@ def prepare_tabular_source_context(
         # Counts only, for every column: their size does not grow with the number of rows.
         value_kinds = {column: dict.fromkeys(TABULAR_VALUE_KINDS, 0) for column in columns}
         two_readings = dict.fromkeys(columns, 0)
+        point_only = dict.fromkeys(columns, 0)
         # The distinct text a column holds, kept only while it is a short list: None once a
         # column has more distinct text values than can be listed.
         text_values = {column: {} for column in columns}
@@ -997,6 +1004,7 @@ def prepare_tabular_source_context(
                 if kind in ("numeric_text", "comma_decimal_text"):
                     point, comma = tabular_number_readings(cell)
                     two_readings[column] += int(point is not None and comma is not None and point != comma)
+                    point_only[column] += int(point is not None and comma is None)
                 elif kind == "text":
                     text = cell.strip()
                     listed = text_values[column]
@@ -1089,7 +1097,7 @@ def prepare_tabular_source_context(
             "key_profiles": profiles,
             # What each column's cells hold, as the calculation reads them. numeric_text is
             # text that writes a number; text is a cell no numeric operation can read.
-            "column_values": _column_values(value_kinds, two_readings, text_values, long_text),
+            "column_values": _column_values(value_kinds, two_readings, text_values, long_text, point_only),
         }
         if len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 96 * 1024:
             raise TabularMergeError(

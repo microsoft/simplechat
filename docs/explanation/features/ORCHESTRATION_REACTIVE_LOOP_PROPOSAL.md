@@ -246,8 +246,8 @@ other work before it merged, so it was renumbered.
 | 63 | The request resolver asks the person which source to use when an action could answer. | 0.261.510 run (1 case, in 4 seconds) | Changed in 0.261.514: the resolver's question goes to the planner as an open question, and the planner asks it or plans the work. Open until a rerun. |
 | 64 | A document analysis that is partial has no `records` output, and a plan that declared one fails the step. | 0.261.510 run (1 turn, both attempts) | Changed in 0.261.523: an analysis is not partial for findings the evidence check left out, and one with no projection gives its findings as `records` where the plan declared them. Open until a rerun. |
 | 65 | The calculation author's reply is not constrained to the program schema. | 0.261.510 run (23 schema findings) | Not changed. The schema as written is not accepted by strict structured output; to be tried in a run. |
-| 66 | A calculation's author is told a number could not be read, and not which field, which column or how many rows. Every failed authoring step ends on a finding already given. | 0.261.514 run (88 steps, 59 accepted; 29 ended `repeated`; this finding 83 of 345) | Changed in 0.261.523: the field, its type, its columns, the operand and the row counts are returned; an empty cell in a field that may be empty is no value. Open until a rerun. |
-| 67 | Two turns of one conversation give two figures for the same thing. Each calculation is authored from nothing. | 0.261.514 run, reported by the test session | Changed in 0.261.523: the author is given up to three programs accepted earlier in the conversation over the same sources. Two conversations asked the same question are not covered. Open until a rerun. |
+| 66 | A calculation's author is told a number could not be read, and not which field, which column or how many rows. Every failed authoring step ends on a finding already given. | 0.261.514 run (88 steps, 59 accepted; 29 ended `repeated`; this finding 83 of 345) | Changed in 0.261.523: the field, its type, its columns, the operand and the row counts are returned; an empty cell is no value in every program (arithmetic gives no value, aggregates leave it out, the coverage counts it), and a column's decimal mark is read from the whole column. Open until a rerun. |
+| 67 | Two turns of one conversation give two figures for the same thing. Each calculation is authored from nothing. | 0.261.514 run, reported by the test session | Changed in 0.261.523: the author is given up to three programs accepted earlier in the conversation over the same sources. The planner is told what each earlier result is, so a later turn can read it instead of calculating again. Two conversations asked the same question share the table reading and nothing else. Open until a rerun. |
 | 68 | An analysis that read every source is partial because the evidence check left findings out. | 0.261.514 run (117 proposed, 99 kept, in one analysis) | Changed in 0.261.523: left-out findings are adjudication; the analysis is valid and they are not listed. |
 | 69 | A step that reads only a composed result is required to declare the tables behind it, and its composer then fails on them. | 0.261.514 run (1 turn, both attempts, `result_tabular_sources_incomplete`) | Changed in 0.261.523: the rule stops at a compose step; the requirement is removed; the failure is not started again. |
 | 70 | A file commit loses its lease, is refused as a conflict with the file written, and the run waits to its deadline. | 0.261.514 run (1 turn: 95 s commit, 49 minutes waiting) | Changed in 0.261.523: the commit renews its lease first. A bound on the wait itself is not built, and the log does not say what a waiting run waits on. |
@@ -284,9 +284,9 @@ built in 0.261.523. Still to build, in order:
 8. The page's sign-in screen stays after one refused request although the next ones succeed.
 9. **A run that cannot get an output stops waiting for it** (item 70), and the log says what
    a waiting run waits on.
-10. **Column types and an empty-value rule declared once for a table** (item 66), so each
-    program does not state them again, and **a later turn reads an accepted result** instead
-    of calculating it again (item 67). Neither is designed.
+10. A column's reading is shown to the author and not enforced (item 66): a measure still
+    declares what it reads its column as. A column whose cells can all be read with either
+    decimal mark is still the program's to declare.
 
 Not in the harness: the web search model's quota, file render time under load (item 54), the
 sign-in session that expires without a message, and the agent cases.

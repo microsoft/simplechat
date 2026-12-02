@@ -39,8 +39,54 @@ the same sources, each with the question it answered, and is told that a figure 
 shares with an earlier one must come out the same. The programs are read from the records
 their own steps saved. If they cannot be read the calculation goes on without them.
 
-This narrows the difference between turns of one conversation. It does nothing for two
-separate conversations asked the same question.
+This narrows the difference between turns of one conversation.
+
+### One reading of a table for every program
+
+Each program stated for itself how to read a column: which columns write numbers with a
+decimal comma, and what to do with an empty cell. Each restatement could differ. Both are
+now decided once, by the calculation engine, from the table alone.
+
+| | Before | Now |
+| --- | --- | --- |
+| Decimal mark | A point unless the program declared the column in `comma_decimal_columns` | Read from the whole column: where some cell can only be read with a decimal comma and none only with a point, the column is read with a comma, declared or not. A column that holds both is `mixed` and is read under neither. A column whose cells can all be read both ways is still read with a point unless declared |
+| Empty cell in arithmetic, `round`, `date_diff`, `date_add` | An error the program had to guard against | No value in, no value out |
+| Empty cell in a comparison with a declared number or date type | An error | False |
+| Empty cell in `sum`, `min`, `max` | An error | Left out. Over cells that are all empty the result is no value, not zero |
+
+What was left out is counted: each step's coverage lists the fields and measures that met
+an empty cell and in how many rows (`empty_values`), the output does the same
+(`output_empty_values`), and the author reads those counts when it reviews its result. A
+field declared non-nullable still refuses no value, and the finding names the field.
+`coalesce` supplies a value where the question wants one.
+
+The author is shown each column's reading in the preparation (`column_values[].reads_as`
+and `decimal_mark`), computed by the same function the engine applies when it loads the
+table. The empty-value rule belongs to the calculation engine; a saved tabular
+transformation, which has no coverage to report it in, keeps its error.
+
+### A later turn reads an accepted result
+
+The planner was offered earlier results as an alias, a kind and a completeness. Nothing
+said what a result held, so a turn that needed a figure an earlier turn had calculated
+could only calculate it again. Each offered result now says which capability produced it,
+the question its step answered, the documents it was made from, its columns and its item
+count. A step that binds to it reads exactly the data the earlier answer was written from.
+
+Two plan rules stood in the way and are changed:
+
+- The documents an earlier result was made from count as read by a step that reads it, so
+  the plan is not told it left its selected sources unread.
+- A compose step whose only inputs are earlier results reads no table itself, so a tabular
+  requirement on it is removed instead of refused.
+
+Whether to read the earlier result or calculate again is the planner's decision. Nothing
+forces it.
+
+What the planner is shown about earlier results is held to 24 KB in all. The newest results
+are described in full first; one that does not fit keeps what produced it and says its
+details are not listed. The documents behind each result are kept whole on the server for
+the first rule above, whatever is shown.
 
 ### Findings the evidence check left out
 
@@ -78,12 +124,17 @@ running.
 - An evaluation finding carries `unreadable_value_count` and `value_count`.
 - "Calculation author given earlier accepted programs." with `established_program_count`, and
   "Earlier accepted programs could not be read."
+- A calculation's coverage carries `empty_values` for a step, `output_empty_values`, and
+  `comma_decimal_columns_read_from_the_table` for a source.
 - The log keeps the values of `refusal_kind`, `filtered_categories`, `review_outcome`,
   `release_outcome`, `checkpoint_stage` and `message_role`.
 
 ### Files modified
 
 `functions_tabular_transformations.py`, `functions_tabular_relational.py`,
+`functions_tabular_merge.py`, `functions_orchestration_services.py`,
+`functions_orchestration_planner.py`, `route_backend_orchestration.py`,
+`functional_tests/cosmos_response_boundaries.json`,
 `functions_orchestration_native_results.py`, `functions_document_analysis_results.py`,
 `functions_orchestration_analysis_results.py`, `functions_orchestration_adapters.py`,
 `functions_orchestration_schema.py`, `functions_orchestration_composition.py`,
@@ -92,7 +143,7 @@ running.
 
 ### Tests
 
-New: `functional_tests/test_orchestration_run9_findings.py` (8 tests). Expectations moved in
+New: `functional_tests/test_orchestration_run9_findings.py` (11 tests). Expectations moved in
 `test_document_analysis_final_results.py`, `test_document_analysis_evidence_matching.py`,
 `test_document_analysis_observation_identity.py`, `test_orchestration_run6_findings.py` and
 `test_tabular_relational_calculations.py`.
@@ -112,5 +163,11 @@ Not changed, and why:
   results). Why it did not apply in the other turns is not known; the counts above are there to
   show it in the next run.
 - **The web search model's rate limit** (1 turn). The deployment's quota.
-- **The same question in two conversations giving two figures.** The author is a model and is
-  not given another conversation's program.
+- **The same question in two conversations giving two figures.** The table reading and the
+  empty-value rule are now the same everywhere. Which rows a program counts is still the
+  author's choice, and it is not given another conversation's program.
+- **Column types.** A column's reading (`number`, `date`, `text`, `boolean`, `mixed`) is
+  shown to the author and is not enforced: a measure still declares what it reads a column
+  as, and a field its type.
+- **Sources behind an earlier result** count as read at planning. The note under an answer
+  that lists selected sources it did not use is not changed.

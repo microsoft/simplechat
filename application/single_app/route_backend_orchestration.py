@@ -4340,6 +4340,9 @@ def register_route_backend_orchestration(bp):
                         'Some saved results are no longer accessible and are not offered as inputs.',
                     )
                 existing_results = retained['aliases']
+                # What each offered result is, for the planner only: never saved with the turn.
+                context['retained_result_details'] = retained.get('details') or {}
+                context['retained_result_documents'] = retained.get('documents') or {}
                 turn_context['result_aliases'] = {
                     alias: reference.to_dict() for alias, reference in existing_results.items()
                 }
@@ -4462,6 +4465,8 @@ def register_route_backend_orchestration(bp):
                     context['document_transform_references'] = deepcopy(
                         seeds.get('document_transform_references') or []
                     )
+                    context['retained_result_details'] = retained.get('details') or {}
+                    context['retained_result_documents'] = retained.get('documents') or {}
                     if answered_record:
                         context['answered_now'] = answered_record
                     turn_context['request_resolution'] = deepcopy(resolution)

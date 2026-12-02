@@ -11,11 +11,16 @@ that findings the evidence check left out do not make a document analysis partia
 which reads only a composed result declares no tabular requirement; that a file commit starts
 with a whole lease; that the log keeps the server codes added with 0.261.514; that a
 calculation's author is given the programs accepted earlier in the conversation; and that the
-plan card hides its approval controls once the server has started the run.
+plan card hides its approval controls once the server has started the run. It also ensures
+that an empty cell is no value in every program and is counted in the coverage; that a
+column's decimal mark is read from the whole column, the same for every program; and that
+the planner is told what each earlier result is, so a later turn can read it instead of
+calculating it again.
 """
 
 import importlib
 import json
+from copy import deepcopy
 import logging
 import os
 import sys
@@ -43,11 +48,11 @@ def _read(*parts):
 def test_an_evaluation_finding_names_the_field_its_columns_and_the_rows():
     native = importlib.import_module("functions_orchestration_native_results")
     sources = {
-        "sales": b"code,quantity\n007,3\n008,\n009,\n", "catalog": b"sku,price\n007,0.10\n008,0.20\n009,0.30\n",
+        "sales": b"code,quantity\n007,3\n008,n/a\n009,n/a\n", "catalog": b"sku,price\n007,0.10\n008,0.20\n009,0.30\n",
     }
     with pytest.raises(TabularTransformationEvaluationError) as error:
         run(join_spec(), sources)
-    # Two of the three rows have no quantity: the author is told both numbers.
+    # Two of the three rows hold text where a number is read: the author is told both numbers.
     assert error.value.detail["unreadable_value_count"] == 2 and error.value.detail["value_count"] == 3
     assert error.value.feedback["field"] == "amount"
     assert error.value.feedback["operand"] == {"column": "sales.quantity"}
@@ -226,6 +231,184 @@ def test_the_plan_card_hides_its_approval_controls_once_the_server_started_the_r
     assert "return status === 'planning' || status === 'running';" in card
     guard = card.index("if (serverIsStartingRun && !awaitingApproval && !held && !plan.requires_fresh_review")
     assert card.index("const serverIsStartingRun") < guard < card.index("held ? 'Run' : 'Approve'")
+
+
+def _totals(output_nullable=True):
+    return {
+        "version": "tabular-relate-v1",
+        "datasets": [{"alias": "sales", "document_id": "sales"}],
+        "steps": [{
+            "id": "totals", "op": "aggregate", "input": "sales",
+            "by": [{"name": "region", "column": "sales.region"}],
+            "measures": [{"name": "total", "operation": "sum", "column": "sales.amount"}],
+        }],
+        "result": "totals",
+        "output": transform(
+            field("region", "totals.region"),
+            field("total", "totals.total", value_type="number", nullable=output_nullable),
+        ),
+    }
+
+
+def test_an_empty_cell_is_no_value_in_every_program_and_is_counted():
+    priced = join_spec()
+    priced["steps"][1]["transform"]["fields"][0].update(type="number", nullable=True)
+    priced["output"] = transform(
+        field("code", "sales.code"), field("amount", "priced.amount", value_type="number", nullable=True),
+    )
+    result = run(priced, {
+        "sales": b"code,quantity\n007,3\n008,\n", "catalog": b"sku,price\n007,0.10\n008,0.20\n",
+    })
+    # Arithmetic on no value gives no value, and the step says in how many rows.
+    assert result["records"] == [{"code": "007", "amount": 0.3}, {"code": "008", "amount": None}]
+    assert result["coverage"]["steps"][1]["empty_values"] == [{"field": "amount", "rows": 1, "of": 2}]
+
+    totals = run(_totals(), {"sales": b"region,amount\nwest,4\nwest,\nwest,6\neast,\neast,\n"})
+    # A sum leaves an empty cell out; over cells that are all empty it is no value, not zero.
+    assert totals["records"] == [{"region": "west", "total": 10}, {"region": "east", "total": None}]
+    assert totals["coverage"]["steps"][0]["empty_values"] == [{"measure": "total", "rows": 3, "of": 5}]
+    # A field declared non-nullable still refuses no value, and the finding names it.
+    with pytest.raises(TabularTransformationEvaluationError) as refused:
+        run(_totals(output_nullable=False), {"sales": b"region,amount\neast,\n"})
+    assert refused.value.feedback["field"] == "total"
+
+    # A comparison with a declared type against no value is false. A saved transformation,
+    # which has no coverage to report it in, keeps its error.
+    larger = transform(field("large", expression={
+        "op": "gt", "left": {"source": "amount"}, "right": 10, "value_type": "number",
+    }, value_type="boolean"))
+    notes = {}
+    assert evaluate_tabular_transformation_row(larger, {"amount": " "}, notes, empty_is_no_value=True) == {"large": False}
+    assert notes == {"large": 1}
+    with pytest.raises(TabularTransformationEvaluationError):
+        evaluate_tabular_transformation_row(larger, {"amount": " "})
+    profile = importlib.import_module("functions_orchestration_native_results")._result_profile(result)
+    assert profile["rows_after_each_step"][1]["empty_values"] == [{"field": "amount", "rows": 1, "of": 2}]
+    from functions_tabular_relational import RELATIONAL_EXPRESSION_GRAMMAR
+    assert "An empty cell is no value, in every program alike." in RELATIONAL_EXPRESSION_GRAMMAR
+    assert "Arithmetic on an empty or boolean operand fails" not in RELATIONAL_EXPRESSION_GRAMMAR
+
+
+def test_a_columns_decimal_mark_is_read_from_the_whole_column_for_every_program():
+    transformations = importlib.import_module("functions_tabular_transformations")
+    kinds = dict.fromkeys(transformations.TABULAR_VALUE_KINDS, 0)
+    reading = transformations.tabular_column_reading
+    assert reading({**kinds, "numeric_text": 3, "comma_decimal_text": 2, "blank": 1}) == {
+        "reads_as": "number", "decimal_mark": ",", "empty_cells": 1,
+    }
+    assert reading({**kinds, "number": 4, "numeric_text": 1}, point_only=1) == {"reads_as": "number"}
+    # Cells only a comma can read beside cells only a point can read: no one convention reads it.
+    assert reading({**kinds, "numeric_text": 1, "comma_decimal_text": 1}, point_only=1) == {"reads_as": "mixed"}
+    assert reading({**kinds, "date_text": 2})["reads_as"] == "date"
+    assert reading({**kinds, "text": 2, "date_text": 1})["reads_as"] == "text"
+    assert reading({**kinds, "number": 2, "text": 1})["reads_as"] == "mixed"
+    assert reading({**kinds, "blank": 3}) == {"reads_as": "empty", "empty_cells": 3}
+
+    # No program declares the column: both get the comma reading, and the coverage says so.
+    comma = b'region,amount\nwest,"1,5"\nwest,"2,25"\nwest,3\n'
+    calculated = run(_totals(), {"sales": comma})
+    assert calculated["records"] == [{"region": "west", "total": 6.75}]
+    assert calculated["coverage"]["sources"][0]["comma_decimal_columns_read_from_the_table"] == ["amount"]
+    # A column that no one convention reads is not read under either, and the finding says so.
+    with pytest.raises(TabularTransformationEvaluationError) as mixed:
+        run(_totals(), {"sales": b'region,amount\nwest,"1,5"\nwest,1.5\n'})
+    assert mixed.value.detail["value_kind"] == "comma_decimal_text"
+
+    # The author is shown the same reading, from the same function, in the preparation.
+    merge = importlib.import_module("functions_tabular_merge")
+    prepared = merge.prepare_tabular_source_context(
+        merge.TabularMergeSource("sales", "source.csv", lambda: comma),
+        {"alias": "sales", "document_id": "sales", "context_columns": [], "key_profiles": []},
+    )
+    by_column = {entry["column"]: entry for entry in prepared["column_values"]}
+    assert (by_column["amount"]["reads_as"], by_column["amount"]["decimal_mark"]) == ("number", ",")
+    assert by_column["region"]["reads_as"] == "text" and "decimal_mark" not in by_column["region"]
+
+
+def test_the_planner_is_told_what_an_earlier_result_is_and_reading_it_reads_its_documents():
+    services = importlib.import_module("functions_orchestration_services")
+    schema = importlib.import_module("functions_orchestration_schema")
+    contracts = importlib.import_module("functions_orchestration_result_contracts")
+    first = {"plan": {"steps": [
+        {"step_id": "calculate", "capability_id": "tabular_analyze", "title": "Sales by region",
+         "arguments": {"question": "Total sales by region.", "document_ids": ["sales", "catalog"]}},
+        {"step_id": "answer", "capability_id": "compose", "arguments": {},
+         "inputs": {"rows": {"binding": {"step_id": "calculate", "output_name": "records"}}}},
+    ]}}
+    documents = services._result_source_documents(first, "answer", {})
+    assert documents == ["sales", "catalog"]
+    reference = types.SimpleNamespace(
+        producer=types.SimpleNamespace(step_id="calculate", capability_id="tabular_analyze"),
+        output_name="records", item_count=4, columns=(
+            types.SimpleNamespace(name="region", value_type="string"),
+            types.SimpleNamespace(name="total", value_type="number"),
+        ),
+    )
+    assert services._result_detail(first, reference, ["sales", "catalog"]) == {
+        "produced_by": "tabular_analyze", "output_name": "records", "item_count": 4,
+        "document_ids": ["sales", "catalog"], "step_title": "Sales by region",
+        "question": "Total sales by region.",
+        "columns": [{"name": "region", "type": "string"}, {"name": "total", "type": "number"}],
+    }
+    # A later run that read that answer was made from the same documents.
+    saved = {"producer": "earlier", "output_name": "answer"}
+    later = {"result_aliases": {"saved_a": saved}, "plan": {"steps": [
+        {"step_id": "deck", "capability_id": "compose", "arguments": {},
+         "inputs": {"answer": {"binding": {"existing_result": "saved_a"}}}},
+    ]}}
+    earlier = {contracts.canonical_digest(saved): ["sales", "catalog"]}
+    assert services._result_source_documents(later, "deck", earlier) == ["sales", "catalog"]
+
+    plan = {"steps": [{
+        "step_id": "answer", "capability_id": "compose", "enabled": True,
+        "arguments": {"tabular_requirement": {"mode": "overview", "document_ids": ["sales"]}},
+        "inputs": {"rows": {"binding": {"existing_result": "saved_a", "step_id": None, "output_name": None}}},
+        "outputs": [{"name": "answer", "kind": "markdown-v1"}],
+    }]}
+    seeds = {"document_ids": ["sales", "catalog"]}
+    assert schema.effective_plan_document_ids(plan, seeds) == []
+    assert schema.effective_plan_document_ids(plan, seeds, {"saved_a": ["sales", "catalog"]}) == ["sales", "catalog"]
+    # A plan that reads the earlier calculation is not told it left its sources unread.
+    schema.validate_plan_requirements(deepcopy(plan), seeds, result_documents={"saved_a": ["sales", "catalog"]})
+    with pytest.raises(schema.PlanValidationError) as unread:
+        schema.validate_plan_requirements(deepcopy(plan), seeds)
+    assert unread.value.rule == "selected_documents_missing"
+    # It reads no table itself, so it declares nothing about tables.
+    derived_plan, derived = schema.derive_plan_defaults(deepcopy(plan))
+    assert "tabular_requirement_sources" in derived
+    assert "tabular_requirement" not in derived_plan["steps"][0]["arguments"]
+
+    planner = _read("functions_orchestration_planner.py")
+    assert "result_details = context.pop('retained_result_details', None)" in planner
+    assert "retained_results lists those aliases" in planner
+    assert "result_documents=result_documents," in planner
+    route = _read("route_backend_orchestration.py")
+    # Passed on both planning paths: the first, and the one that restores earlier sources.
+    assert route.count("context['retained_result_details'] = retained.get('details') or {}") == 2
+    assert route.count("context['retained_result_documents'] = retained.get('documents') or {}") == 2
+    assert "result_documents = context.pop('retained_result_documents', None)" in planner
+    # What the planner is shown is bounded, the newest results first, and says what is left out.
+    many = {
+        f"saved_{index:02d}": {
+            "produced_by": "tabular_analyze", "output_name": "records", "item_count": index,
+            "document_ids": [], "question": "q" * 600,
+        } for index in range(60)
+    }
+    bounded = services._bounded_result_details(many)
+    assert list(bounded) == list(many)
+    assert bounded["saved_59"] == many["saved_59"]
+    assert bounded["saved_00"] == {
+        "produced_by": "tabular_analyze", "output_name": "records", "item_count": 0,
+        "details_not_listed": True,
+    }
+    assert len(contracts.canonical_bytes({
+        alias: detail for alias, detail in bounded.items() if "details_not_listed" not in detail
+    })) <= services.RESULT_DETAILS_MAX_BYTES + 60 * 16
+    # A search that names no document read the sources selected for its turn.
+    searched = {"seeds": {"document_ids": ["memo"]}, "plan": {"steps": [
+        {"step_id": "search", "capability_id": "document_search", "arguments": {}},
+    ]}}
+    assert services._result_source_documents(searched, "search", {}) == ["memo"]
 
 
 if __name__ == "__main__":

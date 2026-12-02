@@ -375,7 +375,12 @@ def _narrow_tabular_requirement(step, steps):
         # A proposal this pass cannot walk is reported by validation, not guessed around.
         return False
     kept = [document_id for document_id in named if document_id in read]
-    if not kept and upstream and all(
+    reads_an_earlier_result = any(
+        isinstance(named_input, dict) and isinstance(named_input.get('binding'), dict)
+        and isinstance(named_input['binding'].get('existing_result'), str)
+        for named_input in (step.get('inputs') or {}).values()
+    ) if isinstance(step.get('inputs'), dict) else False
+    if not kept and (upstream or reads_an_earlier_result) and all(
         producer.get('capability_id') == CAPABILITY_COMPOSE for producer, _output in upstream
     ):
         # Every input is a composed result: this step reads no table, so it has nothing
@@ -1879,9 +1884,23 @@ def plan_document_ids(plan, *, include_disabled=False):
     return list(dict.fromkeys(document_ids))
 
 
-def effective_plan_document_ids(plan, seeds=None):
-    """Include an implicit search filter supplied by the user's selected sources."""
+def effective_plan_document_ids(plan, seeds=None, result_documents=None):
+    """Include an implicit search filter supplied by the user's selected sources.
+
+    ``result_documents`` maps an offered result's alias to the documents it was made from.
+    A step that reads such a result reads those documents (from 0.261.523): before, a plan
+    that reused an earlier calculation was told it left its selected sources unread.
+    """
     document_ids = plan_document_ids(plan)
+    if isinstance(result_documents, dict):
+        for step in (plan or {}).get('steps') or ():
+            if not isinstance(step, dict) or not step.get('enabled', True):
+                continue
+            for named in (step.get('inputs') or {}).values() if isinstance(step.get('inputs'), dict) else ():
+                binding = named.get('binding') if isinstance(named, dict) else None
+                alias = binding.get('existing_result') if isinstance(binding, dict) else None
+                if isinstance(alias, str):
+                    document_ids.extend(_string_list(result_documents.get(alias)))
     if any(
         step.get('enabled', True) and step.get('capability_id') == 'document_search'
         and not (step.get('arguments') or {}).get('document_ids')
@@ -2055,6 +2074,7 @@ def validate_plan_native_source_schemas(plan, selected_sources):
 
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
+    result_documents=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2073,7 +2093,7 @@ def validate_plan_requirements(
     used = {step.get('capability_id') for step in steps}
     missing = set(required_capability_ids(seeds)) - used
     selected_documents = set(_string_list(seeds.get('document_ids')))
-    used_documents = set(effective_plan_document_ids(plan, seeds))
+    used_documents = set(effective_plan_document_ids(plan, seeds, result_documents))
     messages = [
         f"The plan does not use the selected {get_capability(value)['label']} operation."
         if get_capability(value) else 'A selected operation is not available.'

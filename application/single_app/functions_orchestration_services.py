@@ -30,7 +30,8 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_rendering import OrchestrationRenderingService
 from functions_orchestration_result_contracts import (
-    InputBinding, ResultContractError, ResultRef, TaskResult, canonical_digest, narrative_result_ready,
+    InputBinding, ResultContractError, ResultRef, TaskResult, canonical_bytes, canonical_digest,
+    narrative_result_ready,
 )
 from functions_orchestration_results import OrchestrationResultAccess, OrchestrationResults, ResultUnavailableError
 from functions_tabular_merge import (
@@ -140,11 +141,114 @@ def admitted_result_aliases(record, results):
     return aliases
 
 
+RESULT_DETAIL_QUESTION_MAX = 600
+RESULT_DETAIL_COLUMNS_MAX = 40
+RESULT_DETAIL_DOCUMENTS_MAX = 50
+# What the planner is shown about earlier results, in all. The newest results are described
+# in full first; one that does not fit keeps what produced it and says the rest is not listed.
+RESULT_DETAILS_MAX_BYTES = 24 * 1024
+
+
+def _result_source_documents(run, step_id, earlier):
+    """The documents one step's result was made from: its own, and those of every step and
+    earlier result it reads. ``earlier`` maps a result's digest to the documents of a
+    result an earlier run of the conversation produced."""
+    steps = {
+        step.get("step_id"): step for step in (run.get("plan") or {}).get("steps") or ()
+        if type(step) is dict
+    }
+    saved = run.get("result_aliases") if type(run.get("result_aliases")) is dict else {}
+    selected = (run.get("seeds") or {}).get("document_ids") if type(run.get("seeds")) is dict else None
+    found, seen, waiting = [], set(), [step_id]
+    while waiting:
+        current = waiting.pop()
+        step = steps.get(current)
+        if current in seen or step is None:
+            continue
+        seen.add(current)
+        arguments = step.get("arguments") if type(step.get("arguments")) is dict else {}
+        for name in ("document_ids", "right_document_ids", "left_document_id", "reference_document_ids"):
+            value = arguments.get(name)
+            found.extend(item for item in ([value] if type(value) is str else value or ()) if type(item) is str)
+        if step.get("capability_id") == "document_search" and not arguments.get("document_ids"):
+            # A search that names no document reads the sources selected for its turn.
+            found.extend(item for item in (selected if type(selected) is list else ()) if type(item) is str)
+        for named in (step.get("inputs") or {}).values() if type(step.get("inputs")) is dict else ():
+            binding = named.get("binding") if type(named) is dict else None
+            if type(binding) is not dict:
+                continue
+            if type(binding.get("step_id")) is str:
+                waiting.append(binding["step_id"])
+            reference = saved.get(binding.get("existing_result"))
+            if type(reference) is dict:
+                found.extend(earlier.get(canonical_digest(reference), ()))
+    return list(dict.fromkeys(found))
+
+
+def _result_detail(run, reference, documents):
+    """What an offered result is, for the planner that may read it (from 0.261.523).
+
+    An alias, a kind and a completeness did not say what a result held, so a later turn
+    that needed a figure an earlier turn had calculated could only calculate it again,
+    and could get another number. Read from the run's own saved plan and reference.
+    """
+    step = next((
+        item for item in (run.get("plan") or {}).get("steps") or ()
+        if type(item) is dict and item.get("step_id") == reference.producer.step_id
+    ), {})
+    arguments = step.get("arguments") if type(step.get("arguments")) is dict else {}
+    detail = {
+        "produced_by": reference.producer.capability_id, "output_name": reference.output_name,
+        "item_count": reference.item_count,
+        "document_ids": list(documents[:RESULT_DETAIL_DOCUMENTS_MAX]),
+    }
+    if len(documents) > RESULT_DETAIL_DOCUMENTS_MAX:
+        detail["document_ids_not_listed"] = len(documents) - RESULT_DETAIL_DOCUMENTS_MAX
+    if type(step.get("title")) is str and step["title"]:
+        detail["step_title"] = step["title"][:200]
+    if type(arguments.get("question")) is str and arguments["question"]:
+        detail["question"] = arguments["question"][:RESULT_DETAIL_QUESTION_MAX]
+    if reference.columns:
+        detail["columns"] = [
+            {"name": column.name, "type": column.value_type}
+            for column in reference.columns[:RESULT_DETAIL_COLUMNS_MAX]
+        ]
+        if len(reference.columns) > RESULT_DETAIL_COLUMNS_MAX:
+            detail["columns_not_listed"] = len(reference.columns) - RESULT_DETAIL_COLUMNS_MAX
+    return detail
+
+
+def _bounded_result_details(details):
+    """Details within ``RESULT_DETAILS_MAX_BYTES``, the newest results described first."""
+    remaining, bounded = RESULT_DETAILS_MAX_BYTES, {}
+    for alias in reversed(list(details)):
+        detail = details[alias]
+        size = len(canonical_bytes(detail))
+        if size > remaining:
+            detail = {
+                "produced_by": detail["produced_by"], "output_name": detail["output_name"],
+                "item_count": detail["item_count"], "details_not_listed": True,
+            }
+        else:
+            remaining -= size
+        bounded[alias] = detail
+    return {alias: bounded[alias] for alias in details}
+
+
 def discover_result_aliases(runs, results):
-    """Return admitted refs and an explicit count of currently inaccessible results."""
+    """Return admitted refs, what each one is, the documents each was made from, and a
+    count of inaccessible results."""
     if type(runs) is not list or len(runs) > 10:
         raise ResultContractError("result_reference_untrusted")
     aliases, unavailable_count = {}, 0
+    details, documents, documents_by_result = {}, {}, {}
+
+    def found():
+        return {
+            "aliases": aliases, "unavailable_count": unavailable_count,
+            "details": _bounded_result_details(details), "documents": documents,
+        }
+
     for run in runs:
         if (
             type(run) is not dict or run.get("user_id") != results.access.user_id
@@ -184,6 +288,8 @@ def discover_result_aliases(runs, results):
                 # workflow is followed through its run link; a later plan never reads any of them.
                 continue
             for reference in task.outputs:
+                made_from = _result_source_documents(run, task.producer.step_id, documents_by_result)
+                documents_by_result[canonical_digest(reference.to_dict())] = made_from
                 if reference.completeness.status != "complete" and not narrative_result_ready(reference):
                     continue
                 try:
@@ -195,9 +301,11 @@ def discover_result_aliases(runs, results):
                     continue
                 alias = f"saved_{canonical_digest(reference.to_dict())[:48]}"
                 aliases[alias] = reference
+                details[alias] = _result_detail(run, reference, made_from)
+                documents[alias] = made_from
                 if len(aliases) == MAX_RESULT_ALIASES:
-                    return {"aliases": aliases, "unavailable_count": unavailable_count}
-    return {"aliases": aliases, "unavailable_count": unavailable_count}
+                    return found()
+    return found()
 
 
 def selected_conversation_results(runs, aliases, results, messages):
