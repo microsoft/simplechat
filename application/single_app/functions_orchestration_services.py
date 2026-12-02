@@ -204,6 +204,15 @@ def _result_detail(run, reference, documents):
     }
     if len(documents) > RESULT_DETAIL_DOCUMENTS_MAX:
         detail["document_ids_not_listed"] = len(documents) - RESULT_DETAIL_DOCUMENTS_MAX
+    # Whether this result is the answer its turn showed the user (from 0.261.546): a plan
+    # that returns it unchanged shows the same text again.
+    try:
+        shown = bool(run.get("final_response")) and ResultRef.from_dict(run["final_response"]) == reference
+    except Exception:
+        # A saved final response that cannot be read as a reference names no shown answer.
+        shown = False
+    if shown:
+        detail["shown_to_the_user_as_an_answer"] = True
     # Which native part of a document a reader read: a plan rule asks it of an input.
     if type(arguments.get("native_section")) is str and arguments["native_section"]:
         detail["native_section"] = arguments["native_section"][:40]
@@ -231,6 +240,7 @@ def _bounded_result_details(details):
             detail = {
                 "produced_by": detail["produced_by"], "output_name": detail["output_name"],
                 "item_count": detail["item_count"], "details_not_listed": True,
+                **({"shown_to_the_user_as_an_answer": True} if detail.get("shown_to_the_user_as_an_answer") else {}),
                 **({"native_section": detail["native_section"]} if "native_section" in detail else {}),
             }
         else:

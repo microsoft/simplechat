@@ -229,6 +229,20 @@ def tabular_value_kind(value):
     return "date_text" if isinstance(value, (date, datetime)) else "other"
 
 
+def tabular_cell_date(value):
+    """The date a cell writes, or None: the reading ``tabular_value_kind`` calls date_text."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value.strip()[:10])
+    except ValueError:
+        return None
+
+
 def tabular_text_reads_only_with_a_point(value):
     """Whether a text cell writes a number that a decimal comma cannot read (1.5)."""
     point, comma = tabular_number_readings(value)

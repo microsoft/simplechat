@@ -455,6 +455,12 @@ def _cancelled_result(summary):
     return build_step_result(status=STEP_STATUS_CANCELLED, summary=summary)
 
 
+def _failure_site(error):
+    from functions_appinsights import exception_log_fields
+
+    return exception_log_fields(error).get('error_site')
+
+
 def _failed_result(summary, error, replan_hint=None):
     failure = failure_from_exception(error) if isinstance(error, Exception) else build_failure()
     result = build_step_result(
@@ -472,6 +478,9 @@ def _failed_result(summary, error, replan_hint=None):
         **({
             'error_type': type(error).__name__,
             'execution_code': getattr(error, 'code', None),
+            # The statement that raised it, as file, function and line (from 0.261.546): one
+            # code is raised from many checks, and the code alone did not say which.
+            'error_site': _failure_site(error),
         } if isinstance(error, Exception) else {}),
     }
     return result

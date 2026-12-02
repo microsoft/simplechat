@@ -52,7 +52,8 @@ from xml.etree import ElementTree
 
 from functions_ooxml_package_guard import UnreadablePackageError, first_unsafe_xml_part
 from functions_tabular_transformations import (
-    TABULAR_VALUE_KINDS, tabular_column_reading, tabular_number_readings, tabular_value_kind,
+    TABULAR_VALUE_KINDS, tabular_cell_date, tabular_column_reading, tabular_number_readings,
+    tabular_value_kind,
 )
 from functions_temp_files import scratch_file_dir
 
@@ -886,7 +887,7 @@ TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH = 120
 TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES = 24 * 1024
 
 
-def _column_values(value_kinds, two_readings, text_values, long_text, point_only=None):
+def _column_values(value_kinds, two_readings, text_values, long_text, point_only=None, date_ranges=None):
     """What each column's cells hold, and the text that sits among a column's numbers.
 
     Counts for every column. For a column that holds numbers and also text, the distinct text
@@ -905,6 +906,13 @@ def _column_values(value_kinds, two_readings, text_values, long_text, point_only
         entry["reads_as"] = reading["reads_as"]
         if "decimal_mark" in reading:
             entry["decimal_mark"] = reading["decimal_mark"]
+        if (date_ranges or {}).get(column):
+            # The earliest and latest date the column's date cells write (from 0.261.546). A
+            # question that says "yesterday" or "tonight" is read against today's date,
+            # and nothing showed its author that the table's dates lay elsewhere.
+            entry["earliest_date"], entry["latest_date"] = (
+                found.isoformat() for found in date_ranges[column]
+            )
         if two_readings[column]:
             # Cells that write one number with a decimal point and another with a decimal comma.
             entry["two_readings"] = two_readings[column]
@@ -975,6 +983,7 @@ def prepare_tabular_source_context(
         value_kinds = {column: dict.fromkeys(TABULAR_VALUE_KINDS, 0) for column in columns}
         two_readings = dict.fromkeys(columns, 0)
         point_only = dict.fromkeys(columns, 0)
+        date_ranges = dict.fromkeys(columns)
         # The distinct text a column holds, kept only while it is a short list: None once a
         # column has more distinct text values than can be listed.
         text_values = {column: {} for column in columns}
@@ -1014,6 +1023,11 @@ def prepare_tabular_source_context(
                         listed[text] = listed.get(text, 0) + 1
                         if len(listed) > TABULAR_COLUMN_TEXT_VALUES_MAX:
                             text_values[column] = None
+                elif kind == "date_text":
+                    found = tabular_cell_date(cell)
+                    if found is not None:
+                        low, high = date_ranges[column] or (found, found)
+                        date_ranges[column] = (min(low, found), max(high, found))
             for column in context_columns:
                 cell = row[column]
                 key = json.dumps(cell, ensure_ascii=False, sort_keys=True, allow_nan=False)
@@ -1097,7 +1111,9 @@ def prepare_tabular_source_context(
             "key_profiles": profiles,
             # What each column's cells hold, as the calculation reads them. numeric_text is
             # text that writes a number; text is a cell no numeric operation can read.
-            "column_values": _column_values(value_kinds, two_readings, text_values, long_text, point_only),
+            "column_values": _column_values(
+                value_kinds, two_readings, text_values, long_text, point_only, date_ranges,
+            ),
         }
         if len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 96 * 1024:
             raise TabularMergeError(

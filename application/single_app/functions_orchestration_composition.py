@@ -1385,6 +1385,21 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         )
         if completeness_report:
             result['task_completeness'] = completeness_report
+        # How often a step returns one of its inputs unchanged (from 0.261.546). Two follow-up
+        # turns of one test run republished the earlier answer character for character.
+        if any(
+            isinstance(value, str) and value.strip() and isinstance(entry.get('value'), str)
+            and value.strip() == entry['value'].strip()
+            for value in values.values() for entry in inputs.values()
+        ):
+            log_event('[ORCHESTRATION_EXECUTOR] A prepared answer is identical to one of its inputs.', extra={
+                **workflow_log_context(
+                    conversation_id=producer.conversation_id, turn_id=getattr(context, 'turn_id', None),
+                    run_id=producer.run_id, step_id=producer.step_id,
+                ),
+                'stage': 'compose_retained', 'input_count': len(readers),
+                'final_step': getattr(context, 'completeness_final_step', None) == step['step_id'],
+            })
         if is_debug_enabled():
             log_event('[ORCHESTRATION_EXECUTOR] Prepared content retained.', extra={
                 **workflow_log_context(

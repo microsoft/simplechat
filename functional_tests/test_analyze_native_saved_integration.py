@@ -135,8 +135,15 @@ def test_native_declared_rules_replace_reported_values_and_discard_stale_exports
 
 def test_native_required_fields_cannot_silently_be_ignored(native_run):
     result = adapt(native_run, analysis_options={"required_fields": ["not_in_the_native_output"]})
-    assert result["analysis_validation"]["status"] == "invalid"
-    assert result["authoritative_result"]["value"] == []
+    # 0.261.540: a required field a record does not state is recorded with no value, with one
+    # issue per record, and the completeness check fails. Before, every record was excluded
+    # and the result was invalid. No export is made from it either way.
+    validation = result["analysis_validation"]
+    records = result["authoritative_result"]["value"]
+    assert validation["status"] == "valid"
+    assert records and all(record["values"]["not_in_the_native_output"] is None for record in records)
+    assert [issue["code"] for issue in validation["issues"]] == ["analysis_required_field_not_stated"] * len(records)
+    assert {"name": "requested_field_completeness", "status": "failed"} in validation["checks"]
     assert result["generated_tabular_outputs"] == []
 
 
@@ -160,8 +167,12 @@ def test_native_preflight_forwards_required_options_without_restoring_old_artifa
         {}, lambda *args, **kwargs: pytest.fail("Completed native output must not be resubmitted."),
         conversation_id="conversation-1",
     )
-    assert result["analysis_validation"]["status"] == "invalid"
-    assert result["authoritative_result"]["value"] == []
+    # 0.261.540: the required field reaches the completed native output, whose records do not
+    # state it: each is kept with no value there and the check fails. Old artifacts stay out.
+    records = result["authoritative_result"]["value"]
+    assert result["analysis_validation"]["status"] == "valid"
+    assert records and all(record["values"]["approval"] is None for record in records)
+    assert {"name": "requested_field_completeness", "status": "failed"} in result["analysis_validation"]["checks"]
     assert result["generated_tabular_outputs"] == []
 
 

@@ -1121,6 +1121,7 @@ def _run_dependency_step(
                         'reason': cause.get('reason'),
                         'error_type': cause.get('error_type'),
                         'execution_code': cause.get('execution_code'),
+                        'error_site': cause.get('error_site'),
                     },
                 )
             elif isinstance(result, dict):

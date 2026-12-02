@@ -998,9 +998,21 @@ def test_native_fact_transport_preserves_values_without_relaxing_redaction_or_gl
 def test_second_native_read_failure_has_safe_correlated_cursor_diagnostics(delivery, monkeypatch, caplog, name):
     delivery.harness.settings["enable_debug_logging"] = True
     original_reply = AzureChatCompletion._inner_get_chat_message_contents
-    supplied = []
+    supplied, asked = [], []
 
     async def changed_cursor(self, history, settings):
+        returned = [
+            item.result for message in history.messages for item in message.items if hasattr(item, "result")
+        ]
+        last = returned[-1] if returned else None
+        last = json.loads(last) if isinstance(last, str) else last
+        if asked and isinstance(last, dict) and last.get("error_code") == "native_cursor_source_changed":
+            # 0.261.546: the reader's refusal is that call's result and the action may ask again
+            # once. Here it asks again with the same cursor, so the second refusal ends the step.
+            return [ChatMessageContent(role=AuthorRole.ASSISTANT, items=[FunctionCallContent(
+                id="native-page-again", name="document_search-get_document_accessibility_report",
+                arguments=json.dumps(asked[0]),
+            )])]
         replies = await original_reply(self, history, settings)
         if len(delivery.state.native_calls) == 2:
             for reply in replies:
@@ -1011,6 +1023,7 @@ def test_second_native_read_failure_has_safe_correlated_cursor_diagnostics(deliv
                             arguments["native_cursor"], source_sha256="0" * 64,
                         )
                         supplied.append(arguments["native_cursor"])
+                        asked.append(arguments)
                         item.arguments = json.dumps(arguments)
         return replies
 
@@ -1023,7 +1036,11 @@ def test_second_native_read_failure_has_safe_correlated_cursor_diagnostics(deliv
         record for record in caplog.records
         if getattr(record, "sc_message", None) == "[ORCHESTRATION_ADAPTERS] Document action read checkpoint."
     ]
-    assert [record.sc_outcome for record in reads] == ["started", "completed", "started", "failed"]
+    # The refused request is asked once more and refused again: two failed reads, then the step ends.
+    assert [record.sc_outcome for record in reads] == [
+        "started", "completed", "started", "failed", "started", "failed",
+    ]
+    assert reads[3].sc_validation_code == "native_cursor_source_changed"
     assert reads[-1].sc_validation_code == "native_cursor_source_changed"
     assert reads[-1].sc_validation_rule == "native_cursor_source_sha256_changed"
     assert reads[1].sc_next_native_cursor_hash != reads[2].sc_native_cursor_hash

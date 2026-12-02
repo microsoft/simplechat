@@ -877,15 +877,36 @@ async def invoke_action(
                             invocation.arguments['document_ids'] = ','.join(requested or bound_ids)
                         elif function in DOCUMENT_SOURCE_READ_FUNCTIONS:
                             if invocation.arguments.get('document_id') not in bound_ids:
-                                raise ActionExecutionError(
-                                    'The action requested an unselected document.',
-                                    rule=(
-                                        'read_document_unselected'
-                                        if isinstance(invocation.arguments.get('document_id'), str)
-                                        and invocation.arguments['document_id']
-                                        else 'read_document_missing'
-                                    ),
+                                unselected_rule = (
+                                    'read_document_unselected'
+                                    if isinstance(invocation.arguments.get('document_id'), str)
+                                    and invocation.arguments['document_id']
+                                    else 'read_document_missing'
                                 )
+                                if request_corrections:
+                                    raise ActionExecutionError(
+                                        'The action requested an unselected document.', rule=unselected_rule,
+                                    )
+                                # The action is told once which documents this step may read
+                                # (from 0.261.546), as it is told of a refused inspection
+                                # request. Before, the first such call ended the step.
+                                calls += 1
+                                request_corrections += 1
+                                correction = {
+                                    'error': 'This step may read only its selected documents.',
+                                    'error_code': unselected_rule,
+                                    'selected_document_ids': list(bound_ids),
+                                    'source_read_performed': False,
+                                }
+                                record_in_step(
+                                    context, 'action_model', 'finding', correction, code=unselected_rule,
+                                    rule=unselected_rule, new=True, outcome=FINDING_ASKED_AGAIN,
+                                )
+                                trace_document_read(invocation, 'rejected', call_index, payload=correction)
+                                invocation.result = FunctionResult(
+                                    function=invocation.function.metadata, value=json.dumps(correction),
+                                )
+                                return
                             profile = document_profiles[invocation.arguments['document_id']]
                             if function not in profile['read_functions']:
                                 raise ActionExecutionError(
@@ -1001,6 +1022,22 @@ async def invoke_action(
                         invocation, 'failed' if document_error else 'completed', call_index,
                         payload=invocation.result.value if invocation.result is not None else None,
                     )
+                if (
+                    document_error and not request_corrections
+                    and invocation.result.value.get('error_code') in NATIVE_INSPECTION_ERROR_MESSAGES
+                    and invocation.result.value.get('source_read_performed') is not True
+                ):
+                    # The reader refused the request itself (a cursor from another source or
+                    # section, an unsupported range) and read nothing. The action keeps that
+                    # refusal as the call's result and may ask again once (from 0.261.546);
+                    # before, the step ended (run 11, FDA-11: native_cursor_source_changed).
+                    request_corrections += 1
+                    record_in_step(
+                        context, 'action_model', 'finding', code=invocation.result.value['error_code'],
+                        rule=invocation.result.value.get('validation_rule'), new=True,
+                        outcome=FINDING_ASKED_AGAIN,
+                    )
+                    return
                 if document_error:
                     failure = ActionExecutionError(
                         'The selected document could not be read by this action.',
