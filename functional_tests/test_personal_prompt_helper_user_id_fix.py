@@ -2,7 +2,7 @@
 # test_personal_prompt_helper_user_id_fix.py
 """
 Functional test for personal prompt helper user ID handling.
-Version: 0.239.206
+Version: 0.261.520
 Implemented in: 0.239.206
 
 This test ensures that personal prompt get, update, and delete flows keep
@@ -92,17 +92,30 @@ def load_functions_prompts_module():
     fake_config.cosmos_group_prompts_container = FakeContainer()
     fake_config.cosmos_public_prompts_container = FakeContainer()
 
-    previous_config = sys.modules.get("config")
-    sys.modules["config"] = fake_config
+    # A prompt change bumps the chat bootstrap cache (functions_chat_bootstrap_cache), which
+    # reads the settings container; the bumps are recorded here instead.
+    fake_bootstrap_cache = types.ModuleType("functions_chat_bootstrap_cache")
+    fake_bootstrap_cache.bumps = []
+    fake_bootstrap_cache.bump_chat_bootstrap_global_cache_version = (
+        lambda reason=None: fake_bootstrap_cache.bumps.append(("global", None, reason))
+    )
+    fake_bootstrap_cache.bump_chat_bootstrap_user_cache_version = (
+        lambda user_id, reason=None: fake_bootstrap_cache.bumps.append(("user", user_id, reason))
+    )
+
+    replacements = {"config": fake_config, "functions_chat_bootstrap_cache": fake_bootstrap_cache}
+    previous = {name: sys.modules.get(name) for name in replacements}
+    sys.modules.update(replacements)
 
     module_globals = {"__name__": "functions_prompts_test_module"}
     try:
         exec(PROMPTS_FILE.read_text(encoding="utf-8"), module_globals)
     finally:
-        if previous_config is None:
-            sys.modules.pop("config", None)
-        else:
-            sys.modules["config"] = previous_config
+        for name, original in previous.items():
+            if original is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = original
 
     return module_globals
 

@@ -1,7 +1,7 @@
 # test_document_transform_harness.py
 """Real chat publication and next-round native document transformation.
 
-Version: 0.261.321
+Version: 0.261.520
 Implemented in: 0.261.321
 
 Exercises bootstrap, retained results, native rendering, committed artifacts and
@@ -16,6 +16,7 @@ from copy import deepcopy
 import pytest
 from docx import Document
 
+from cosmos_document_utils import normalize_cosmos_document
 from functions_document_transform import inspect_document
 from functions_orchestration_registry import resolve_available_capability_ids
 from functions_orchestration_result_contracts import ResultContractError
@@ -144,8 +145,11 @@ def test_chat_delivery_persists_actual_omissions_and_model_free_recovery(harness
             assert result["status"] == "completed", result
             services = harness.services()
             with harness.publication_only(services):
+                # The scheduler reads the run through read_revision_run, which returns a plain
+                # dict (normalize_cosmos_document keeps the ETag); the claim refuses a CosmosDict.
                 frames = harness.execution.refresh_harness_delivery(
-                    harness.read(), services=services, settings=harness.settings, lease=execution.lease,
+                    normalize_cosmos_document(harness.read()), services=services,
+                    settings=harness.settings, lease=execution.lease,
                 )
         finally:
             execution.close()

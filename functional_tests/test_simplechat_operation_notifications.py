@@ -2,7 +2,7 @@
 # test_simplechat_operation_notifications.py
 """
 Functional test for SimpleChat operation notifications.
-Version: 0.261.146
+Version: 0.261.520
 Implemented in: 0.241.030
 Group notification links point at /groups/<group_id>: 0.261.146
 
@@ -103,7 +103,8 @@ def test_simplechat_notifications_for_group_and_conversation_actions(monkeypatch
         ],
     })
     monkeypatch.setattr(module, 'check_group_status_allows_operation', lambda group_doc, operation: (True, ''))
-    monkeypatch.setattr(module, 'create_group_collaboration_conversation_record', lambda title, creator_user, group_doc: {
+    # The record helper returns the conversation and its participants' user states (#912).
+    monkeypatch.setattr(module, 'create_group_collaboration_conversation_record', lambda title, creator_user, group_doc, *args, **kwargs: ({
         'id': 'conversation-001',
         'title': title or 'Standup Summary',
         'chat_type': 'group_multi_user',
@@ -112,7 +113,7 @@ def test_simplechat_notifications_for_group_and_conversation_actions(monkeypatch
             'group_id': group_doc['id'],
             'group_name': group_doc['name'],
         },
-    })
+    }, []))
 
     group_doc = module.create_group_for_current_user('Ops Group', 'Workflow-created group')
     assert group_doc['id'] == 'group-001'
@@ -170,6 +171,16 @@ def test_simplechat_member_addition_and_personal_conversation_notifications(monk
         ],
     })
     monkeypatch.setattr(module, 'get_user_role_in_group', lambda group_doc, user_id: 'Owner' if user_id == 'owner-001' else None)
+
+    def guarded_group_update(group_id, apply_changes, *, cache_reason, **kwargs):
+        # A member add writes through the ETag-guarded group update, which reads the stored
+        # group itself; here it applies the change to a fresh copy of the same group.
+        assert group_id == 'group-001' and cache_reason == 'group_member_added'
+        updated = apply_changes(module._resolve_group_doc_for_current_user())
+        group_store.upsert_item(updated)
+        return updated
+
+    monkeypatch.setattr(module.functions_group, 'update_group_document_with_etag_guard', guarded_group_update)
     monkeypatch.setattr(module, 'resolve_directory_user', lambda **kwargs: {
         'id': 'member-002',
         'email': 'new.member@example.com',

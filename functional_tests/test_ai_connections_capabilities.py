@@ -1,7 +1,7 @@
 # test_ai_connections_capabilities.py
 """
 Pure functional tests for shared AI Connections capability and binding contracts.
-Version: 0.261.108
+Version: 0.261.520
 Implemented in: 0.261.105
 
 Exercise the real leaf modules and shipped catalog without Flask, settings-store,
@@ -23,6 +23,17 @@ from urllib.parse import urlparse
 
 APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
 CATALOG_PATH = APP_ROOT / "static" / "json" / "model_capabilities.json"
+
+
+def _catalog_document(flags_by_model):
+    """The catalog cache holds the parsed catalog document, not an identifier index.
+
+    load_model_capability_catalog() builds the index from the document's model records,
+    so a patched cache is a document whose records carry the flags as capabilities.
+    """
+    return {"models": [
+        {"id": model_id, "capabilities": dict(flags)} for model_id, flags in flags_by_model.items()
+    ]}
 
 
 def _load_module(name, filename):
@@ -265,9 +276,16 @@ class CapabilityResolutionTests(IsolatedConnectionsTestCase):
     def test_reasoning_only_catalog_records_do_not_disable_legacy_chat(self):
         for name in ("gpt-4", "gpt-4.5", "gpt-35-turbo", "o1-mini", "o1-preview", "o3-pro"):
             with self.subTest(model=name):
-                catalog = self.capabilities.get_model_catalog_capabilities(name)
+                # The record is reasoning-only: the catalog index holds its reasoning policy and
+                # no capability flags. get_model_catalog_capabilities() answers None for such a
+                # record (it returns only records with boolean flags, since #1903 merged the
+                # classic resolver), so the model stays an unknown legacy chat model.
+                catalog = self.capabilities.load_model_capability_catalog()[
+                    self.capabilities._normalize_model_identifier(name)
+                ]
                 self.assertIn("reasoningPolicy", catalog)
                 self.assertNotIn("generatesText", catalog)
+                self.assertIsNone(self.capabilities.get_model_catalog_capabilities(name))
                 self.assertTrue(self.connections.supports_model_capability(name, self.chat))
                 self.assertFalse(self.connections.supports_model_capability(
                     name, self.images, "custom", endpoint=self.endpoint()
@@ -359,7 +377,7 @@ class CapabilityResolutionTests(IsolatedConnectionsTestCase):
 
     def test_native_non_openai_images_need_a_provider_compatible_adapter(self):
         flags = {"generatesText": False, "processesImages": True, "generatesImages": True}
-        with mock.patch.object(self.capabilities, "_CATALOG_CACHE", {"vendor-image": flags}):
+        with mock.patch.object(self.capabilities, "_CATALOG_CACHE", _catalog_document({"vendor-image": flags})):
             model = self.model(model_name="vendor-image")
             azure = self.endpoint(provider="aoai")
             support = self.connections.resolve_model_capability(
@@ -424,7 +442,7 @@ class CapabilityResolutionTests(IsolatedConnectionsTestCase):
         for flag in (True, False, "true", 1, None):
             with self.subTest(flag=flag):
                 flags = {"generatesText": True, "imageGenerationTool": flag}
-                with mock.patch.object(self.capabilities, "_CATALOG_CACHE", {"test-model": flags}):
+                with mock.patch.object(self.capabilities, "_CATALOG_CACHE", _catalog_document({"test-model": flags})):
                     self.assertFalse(
                         self.connections.supports_model_capability(
                             "test-model", self.images, "custom", endpoint=self.endpoint()
@@ -839,6 +857,8 @@ class ProjectionAndSelectionTests(IsolatedConnectionsTestCase):
                 "availability_reason", "lifecycle", "editing", "masking", "mode",
                 "sizes", "qualities", "backgrounds", "input_formats", "output_formats",
                 "model_path", "transport", "max_mask_bytes", "min_dimension", "max_pixels",
+                # a1e2a41b2: how many reference images a generation takes, and input fidelity.
+                "max_reference_images", "input_fidelity",
             },
         )
         payload = json.dumps({"models": choices, "description": description})
@@ -1118,7 +1138,7 @@ class CapabilityExtensionTests(IsolatedConnectionsTestCase):
         )
         self.connections.register_capability(definition)
         flags = {"generatesText": True, "testOutput": True}
-        with mock.patch.object(self.capabilities, "_CATALOG_CACHE", {"test-model": flags}):
+        with mock.patch.object(self.capabilities, "_CATALOG_CACHE", _catalog_document({"test-model": flags})):
             self.assertTrue(self.connections.supports_model_capability(
                 "test-model", definition.key
             ))

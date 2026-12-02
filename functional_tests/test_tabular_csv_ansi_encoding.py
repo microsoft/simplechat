@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for ANSI-encoded CSV tabular analysis.
-Version: 0.261.030
+Version: 0.261.520
 Implemented in: 0.261.030
 
 This test ensures Windows-1252 CSV content is decoded correctly for metadata
@@ -47,10 +47,13 @@ def test_tabular_analysis_routes_repeated_failures_without_cutting_analysis_dept
     with open(ROUTE_BACKEND_CHATS_FILE, "r", encoding="utf-8") as file_handle:
         route_source = file_handle.read()
 
-    execution_settings_start = route_source.index("execution_settings = AzureChatPromptExecutionSettings(")
+    # The analysis keeps up to 20 tool calls per attempt, capped by what is left of the
+    # request's invocation budget (0.261.430); Required and Auto both use that limit.
+    execution_settings_start = route_source.index('service_id="tabular-analysis",')
     execution_settings_end = route_source.index("result = None", execution_settings_start)
     tabular_analysis_source = route_source[execution_settings_start:execution_settings_end]
-    assert tabular_analysis_source.count("maximum_auto_invoke_attempts=20") == 2
+    assert tabular_analysis_source.count("maximum_auto_invoke_attempts=attempt_invocation_limit") == 2
+    assert "attempt_invocation_limit = min(20, remaining_invocation_budget)" in route_source
     assert "get_repeated_tabular_invocation_failures" in route_source
     assert "Do not repeat that exact call." in route_source
     assert "Tabular analysis needs a different query path" in route_source

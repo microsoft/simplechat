@@ -1,7 +1,7 @@
 # test_group_agent_runtime_compat.py
 """
 Runtime compatibility of the stored group-agent shape (M4C §8 B6).
-Version: 0.261.138
+Version: 0.261.520
 Implemented in: 0.261.138
 
 One record is built by the REAL ``apply_group_agent_write`` (through the immutable
@@ -80,6 +80,15 @@ def _load_module_from_file(name, source_file):
     return module
 
 
+def _app_constant(file_name, name):
+    """Read a literal module constant from an application file without importing it."""
+    tree = ast.parse((APP_ROOT / file_name).read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(target, "id", None) == name for target in node.targets):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{name} is not a literal constant in {file_name}.")
+
+
 def _load_named_function(source_file, function_name, namespace):
     """Compile one top-level function from ``source_file`` with its free names supplied."""
     source = Path(source_file).read_text(encoding="utf-8")
@@ -123,7 +132,11 @@ def test_clean_agent_preserves_the_stored_group_shape(environment):
         GROUP_AGENTS_FILE, "_clean_agent",
         {
             "Dict": dict, "Any": object,
-            "keyvault_agent_get_helper": lambda record, agent_id, scope="group": record,
+            # The read normalizer keeps credential bindings and passes the secret return mode
+            # and owner to the Key Vault helper.
+            "SecretReturnType": SimpleNamespace(TRIGGER="trigger", NAME="name", VALUE="value"),
+            "AGENT_CREDENTIAL_BINDINGS": _app_constant("agent_credential_contracts.py", "AGENT_CREDENTIAL_BINDINGS"),
+            "keyvault_agent_get_helper": lambda record, agent_id, scope="group", **kwargs: record,
         },
     )
 
@@ -246,6 +259,7 @@ def _real_catalog(stored):
             "get_group_agents": lambda group_id: [deepcopy(stored)] if group_id == GROUP_ID else [],
         },
         "functions_governance": {
+            "ensure_governance_access": lambda *a, **k: None,
             "filter_actions_by_action_type_access": lambda _u, actions, _f, _s: actions or [],
             "filter_governed_global_actions_for_user": lambda _u, actions: actions or [],
             "is_governance_access_allowed": lambda feature, user_id, **k: True,
@@ -287,7 +301,11 @@ def _real_catalog(stored):
         catalog_module = importlib.import_module("functions_agent_catalog")
         is_chat_allowed = _load_named_function(
             CHATS_FRONTEND_FILE, "_is_chat_agent_allowed_by_governance",
-            {"ensure_governance_access": lambda *a, **k: None},
+            {
+                "ensure_governance_access": lambda *a, **k: None,
+                # The route delegates to the catalogue's shared governance check.
+                "is_chat_agent_allowed_by_governance": catalog_module.is_chat_agent_allowed_by_governance,
+            },
         )
         yield SimpleNamespace(
             build_accessible_agent_catalog=catalog_module.build_accessible_agent_catalog,

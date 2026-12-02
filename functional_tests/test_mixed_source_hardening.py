@@ -2,7 +2,7 @@
 # test_mixed_source_hardening.py
 """
 Functional tests for mixed-source hardening, extraction, and rollout.
-Version: 0.261.516
+Version: 0.261.520
 Implemented in: 0.250.070; direct-run telemetry isolation updated in 0.250.160; aggregate tabular parity harness coverage updated in 0.250.166; telemetry allowlist coverage updated in 0.261.305
 
 This test ensures Phase 6 of #1061 preserves the bounded Phase 1-5 evidence
@@ -122,8 +122,20 @@ def _load_document_action_contract():
             "max_retries_per_window": kwargs.get("max_retries_per_window", 1),
         },
     }
+    # The module's own action constants (types such as choose and merge, limits) replace the
+    # copies above, so a new action type cannot leave the copied functions on stale values.
+    constant_nodes = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and all(isinstance(target, ast.Name) for target in node.targets)
+        and all(
+            target.id.startswith(("DOCUMENT_ACTION_", "VALID_DOCUMENT_ACTION_", "DEFAULT_RECENT_DOCUMENT_"))
+            for target in node.targets
+        )
+    ]
     exec(
-        compile(ast.Module(body=function_nodes, type_ignores=[]), str(action_path), "exec"),
+        compile(ast.Module(body=constant_nodes + function_nodes, type_ignores=[]), str(action_path), "exec"),
         namespace,
     )
     return namespace
@@ -133,6 +145,8 @@ def _load_document_analysis_module():
     analysis_path = APP_ROOT / "functions_document_analysis.py"
     appinsights_stub = types.ModuleType("functions_appinsights")
     appinsights_stub.log_event = lambda *args, **kwargs: None
+    # functions_document_analysis imports it alongside log_event.
+    appinsights_stub.workflow_log_context = lambda **kwargs: {}
     debug_stub = types.ModuleType("functions_debug")
     debug_stub.debug_print = lambda *args, **kwargs: None
     search_stub = types.ModuleType("functions_search")
@@ -168,6 +182,22 @@ def _load_document_analysis_module():
                 sys.modules.pop(name, None)
             else:
                 sys.modules[name] = original
+
+
+def _evidence_screening_off():
+    """Switch off the hand-off's content-screening re-check; return the function that restores it.
+
+    The hand-off re-checks each authorized source through content screening (816d1448b), which
+    reads the signed-in user and the stored document. Screening has its own tests.
+    """
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+
+    def restore():
+        handoff_globals["assert_evidence_available"] = original
+
+    return restore
 
 
 def test_handoff_exposes_the_same_bounded_envelopes_used_for_synthesis():
@@ -438,6 +468,7 @@ def test_manifest_and_tabular_cancellation_stop_work_without_failure_downgrade()
     execute_calls = []
     cancel_checks = iter([False, True])
 
+    restore_screening = _evidence_screening_off()
     try:
         orchestration.execute_tabular_evidence_sources(
             [source],
@@ -450,6 +481,8 @@ def test_manifest_and_tabular_cancellation_stop_work_without_failure_downgrade()
         assert exc.phase == "tabular"
     else:
         raise AssertionError("Tabular cancellation must abort without a failed envelope")
+    finally:
+        restore_screening()
     assert execute_calls == [source]
 
 
@@ -947,6 +980,8 @@ def test_mixed_analyze_forwards_observed_native_token_usage():
         "MixedSourceCancellationError": orchestration.MixedSourceCancellationError,
         "_get_document_action_source_ids": lambda config: (list(config.get("document_ids") or []), {}),
         "resolve_authorized_source_manifest": lambda *args, **kwargs: list(manifest),
+        # The workflow Analyze path resolves its sources through the analysis resolver.
+        "resolve_analysis_source_manifest": lambda *args, **kwargs: list(manifest),
         "partition_source_manifest": orchestration.partition_source_manifest,
         "run_document_analysis": lambda **kwargs: {},
         "_maybe_execute_pure_tabular_analyze_preflight": lambda *args, **kwargs: None,
@@ -961,19 +996,26 @@ def test_mixed_analyze_forwards_observed_native_token_usage():
         "emit_mixed_source_telemetry": lambda *args, **kwargs: False,
         "_build_mixed_source_analyze_reduction_prompt": lambda prompt, handoff: handoff["content"],
         "_build_mixed_source_analysis_coverage": lambda handoff: handoff["mixed_source_coverage"],
+        "debug_print": lambda *args, **kwargs: None,
+        # The function reads json from its module; this file adds no imports (recorded Cosmos doubles).
+        "json": __import__("json"),
         "time": time,
     }
     exec(
         compile(ast.Module(body=[function_node], type_ignores=[]), str(workflow_path), "exec"),
         namespace,
     )
-    namespace["_execute_mixed_source_analyze_workflow"](
-        {"user_id": "user-1", "task_prompt": "Analyze."},
-        {"document_ids": ["table-1"]},
-        {},
-        lambda *args, **kwargs: "Combined.",
-        token_usage_callback=captured_usage.append,
-    )
+    restore_screening = _evidence_screening_off()
+    try:
+        namespace["_execute_mixed_source_analyze_workflow"](
+            {"user_id": "user-1", "task_prompt": "Analyze."},
+            {"document_ids": ["table-1"]},
+            {},
+            lambda *args, **kwargs: "Combined.",
+            token_usage_callback=captured_usage.append,
+        )
+    finally:
+        restore_screening()
     assert captured_usage == [{
         "prompt_tokens": 11,
         "completion_tokens": 4,
@@ -1249,7 +1291,8 @@ def test_analyze_all_action_is_analyze_only_and_manifest_is_fresh():
             "active_public_workspace_id": [],
             "target_mode": "all",
         },
-        "resolve_authorized_source_manifest": resolve_manifest,
+        # The workflow Analyze path's sole manifest resolver.
+        "resolve_analysis_source_manifest": resolve_manifest,
         "partition_source_manifest": orchestration.partition_source_manifest,
         "run_document_analysis": lambda **kwargs: {},
         "_maybe_execute_pure_tabular_analyze_preflight": lambda *args, **kwargs: None,
@@ -1265,18 +1308,25 @@ def test_analyze_all_action_is_analyze_only_and_manifest_is_fresh():
         "time": time,
         "_build_mixed_source_analyze_reduction_prompt": lambda prompt, handoff: handoff["content"],
         "_build_mixed_source_analysis_coverage": lambda handoff: handoff["mixed_source_coverage"],
+        "debug_print": lambda *args, **kwargs: None,
+        # The function reads json from its module; this file adds no imports (recorded Cosmos doubles).
+        "json": __import__("json"),
     }
     exec(
         compile(ast.Module(body=[function_node], type_ignores=[]), str(workflow_path), "exec"),
         namespace,
     )
-    result = namespace["_execute_mixed_source_analyze_workflow"](
-        {"user_id": "user-1", "task_prompt": "Analyze all."},
-        {"target_mode": "all", "document_ids": []},
-        {"enable_mixed_source_analyze_all": True},
-        lambda prompt, **kwargs: reduction_calls.append(kwargs) or "Combined.",
-        max_documents=5,
-    )
+    restore_screening = _evidence_screening_off()
+    try:
+        result = namespace["_execute_mixed_source_analyze_workflow"](
+            {"user_id": "user-1", "task_prompt": "Analyze all."},
+            {"target_mode": "all", "document_ids": []},
+            {"enable_mixed_source_analyze_all": True},
+            lambda prompt, **kwargs: reduction_calls.append(kwargs) or "Combined.",
+            max_documents=5,
+        )
+    finally:
+        restore_screening()
     assert manifest_calls[0]["document_ids"] == ["personal-table", "group-table"]
     assert manifest_calls[0]["selection_mode"] == "all"
     assert result["reply"] == "Combined."
