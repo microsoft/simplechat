@@ -31,7 +31,6 @@ from werkzeug.routing import BuildError
 
 from admin_app_roles import get_app_role_requirements
 from admin_settings_fields import (
-    LANDING_PAGE_ALIGNMENTS,
     LOGO_SCALE_DEFAULT_PERCENT,
     LOGO_SCALE_MAX_PERCENT,
     LOGO_SCALE_MIN_PERCENT,
@@ -92,7 +91,7 @@ from functions_conversation_contents import is_conversation_contents_drawer_enab
 from functions_custom_pages import get_custom_pages_nav
 from functions_governance import GOVERNANCE_AUDITED_SETTING_KEYS
 from functions_idle_timeout import build_idle_timeout_bootstrap
-from functions_landing_layout import normalize_landing_content_width
+from functions_landing_layout import LANDING_PAGE_ALIGNMENTS, normalize_landing_content_width
 from functions_ui_mode import get_ui_policy
 from document_source_selection import DocumentSourceSelectionError
 from functions_document_source_discovery import discover_document_sources

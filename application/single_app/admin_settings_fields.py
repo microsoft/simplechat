@@ -170,7 +170,6 @@ from functions_control_center_schedule import (
     normalize_control_center_auto_refresh_time,
     resolve_control_center_auto_refresh_settings,
 )
-from functions_landing_layout import LANDING_PAGE_ALIGNMENTS, LANDING_PAGE_CONTENT_WIDTHS
 from functions_model_capabilities import is_vision_capable_model
 from functions_model_endpoint_identity_header import (
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_NAME,
