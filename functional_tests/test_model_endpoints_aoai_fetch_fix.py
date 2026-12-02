@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Azure OpenAI model discovery in multi-endpoint modal.
-Version: 0.236.015
+Version: 0.261.543
 Implemented in: 0.236.015
 
 This test ensures AOAI model discovery wiring includes resource group input in the modal,
@@ -20,7 +20,8 @@ def read_file_text(file_path):
 def test_model_endpoints_aoai_fetch_fix():
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
-    template_path = os.path.join(repo_root, 'application', 'single_app', 'templates', 'admin_settings.html')
+    # The endpoint modal is the shared _multiendpoint_modal.html partial.
+    template_path = os.path.join(repo_root, 'application', 'single_app', 'templates', '_multiendpoint_modal.html')
     admin_js_path = os.path.join(repo_root, 'application', 'single_app', 'static', 'js', 'admin', 'admin_model_endpoints.js')
     models_route_path = os.path.join(repo_root, 'application', 'single_app', 'route_backend_models.py')
 

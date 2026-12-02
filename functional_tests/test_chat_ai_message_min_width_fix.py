@@ -1,7 +1,7 @@
 # test_chat_ai_message_min_width_fix.py
 """
 Functional test for AI message minimum width.
-Version: 0.240.084
+Version: 0.261.543
 Implemented in: 0.240.084
 
 This test ensures short AI messages keep a larger minimum bubble width so
@@ -48,7 +48,8 @@ def test_ai_message_min_width_rule_present():
     assert ai_bubble_index != -1, 'Expected to find the AI message bubble CSS block.'
 
     ai_bubble_block = chat_css[ai_bubble_index:ai_bubble_index + 220]
-    assert 'min-width: min(320px, 90%);' in ai_bubble_block
+    # #912 widened the reserved width to min(370px, calc(100% - 40px)); short replies still get it.
+    assert 'min-width: min(370px, calc(100% - 40px));' in ai_bubble_block
 
     print('✅ AI message minimum width rule passed')
     return True

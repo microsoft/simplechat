@@ -2,7 +2,7 @@
 # test_user_tutorial_visibility_preference.py
 """
 Functional test for user tutorial visibility preference.
-Version: 0.241.003
+Version: 0.261.543
 Implemented in: 0.240.068; 0.241.002; 0.241.003
 
 This test ensures that guided tutorial launchers remain visible by default,
@@ -14,9 +14,10 @@ restore tutorial buttons.
 from pathlib import Path
 import sys
 
+from test_support.versioning import assert_app_version_at_least
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CONFIG_FILE = REPO_ROOT / "application" / "single_app" / "config.py"
 SETTINGS_FILE = REPO_ROOT / "application" / "single_app" / "functions_settings.py"
 USERS_ROUTE_FILE = REPO_ROOT / "application" / "single_app" / "route_backend_users.py"
 SUPPORT_CONFIG_FILE = REPO_ROOT / "application" / "single_app" / "support_menu_config.py"
@@ -35,7 +36,6 @@ def test_user_tutorial_visibility_preference() -> bool:
     """Validate persistence, profile UI, and launcher gating for tutorial visibility."""
     print("Testing user tutorial visibility preference...")
 
-    config_content = read_text(CONFIG_FILE)
     settings_content = read_text(SETTINGS_FILE)
     users_route_content = read_text(USERS_ROUTE_FILE)
     support_config_content = read_text(SUPPORT_CONFIG_FILE)
@@ -44,11 +44,7 @@ def test_user_tutorial_visibility_preference() -> bool:
     workspace_content = read_text(WORKSPACE_TEMPLATE_FILE)
     latest_features_content = read_text(LATEST_FEATURES_TEMPLATE_FILE)
 
-    required_config_markers = [
-        'VERSION = "0.241.003"',
-    ]
-    missing_config = [marker for marker in required_config_markers if marker not in config_content]
-    assert not missing_config, f"Missing config markers: {missing_config}"
+    assert_app_version_at_least("0.241.003")
 
     required_settings_markers = [
         "doc['settings']['showTutorialButtons'] = True",

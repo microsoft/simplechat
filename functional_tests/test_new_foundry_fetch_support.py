@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for new Foundry fetch support.
-Version: 0.239.180
+Version: 0.261.543
 Implemented in: 0.239.180
 
 This test ensures that the backend exposes a new_foundry fetch path and that
@@ -38,7 +38,8 @@ def test_new_foundry_fetch_support_present():
         'if provider == "new_foundry":',
         'agents = list_new_foundry_agents_from_endpoint(foundry_settings, get_settings())',
         'id="agent-type-new-foundry" value="new_foundry"',
-        "foundryFetchBtnLabel.textContent = isNewFoundry ? 'Fetch Applications' : 'Fetch Agents';",
+        # Foundry workflows were added ahead of the New Foundry branch.
+        "foundryFetchBtnLabel.textContent = isFoundryWorkflow ? 'Fetch Workflows' : isNewFoundry ? 'Fetch Applications' : 'Fetch Agents';",
         "const versionSuffix = agent.application_version ? ` (v${agent.application_version})` : '';",
         '"responses_api_version": responses_api_version,',
         "const fetchedResponsesApiVersion = payload.responses_api_version || '';",

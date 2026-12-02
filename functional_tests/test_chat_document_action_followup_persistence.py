@@ -1,7 +1,7 @@
 # test_chat_document_action_followup_persistence.py
 """
 Functional test for chat document action follow-up persistence.
-Version: 0.241.023
+Version: 0.261.543
 Implemented in: 0.241.095
 
 This test ensures new chat conversations started with analysis or
@@ -47,6 +47,7 @@ def test_chat_document_action_followups_are_persisted() -> None:
     assert "'thoughts_enabled': thought_tracker.enabled," in route_content, (
         'Expected document-action chat responses to report the actual thought-tracker enabled state.'
     )
-    assert "if conversation_item.get('title', 'New Conversation') == 'New Conversation' and user_message:" in route_content, (
+    # #912 moved the default-title rule into _set_initial_conversation_title.
+    assert "title_updated = _set_initial_conversation_title(conversation_item, user_message)" in route_content, (
         'Expected document-action chat requests to update default conversation titles from the first user message.'
     )

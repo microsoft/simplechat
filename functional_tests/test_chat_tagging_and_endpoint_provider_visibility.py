@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for chat tagging and endpoint provider visibility.
-Version: 0.239.177
+Version: 0.261.543
 Implemented in: 0.239.177
 
 This test ensures supported New Foundry endpoints are exposed to user-facing
@@ -34,7 +34,8 @@ def test_endpoint_provider_visibility_guard() -> None:
 
         required_snippets = [
             "def is_frontend_visible_model_endpoint_provider(provider):",
-            'return normalized_provider in {"aoai", "aifoundry", "new_foundry"}',
+            # The set has since grown (openai_compatible, Custom); these three stay in it.
+            'return normalized_provider in {\n        "aoai",\n        "aifoundry",\n        "new_foundry",\n',
             'if not is_frontend_visible_model_endpoint_provider(endpoint.get("provider")):',
             'if is_frontend_visible_model_endpoint_provider(endpoint.get("provider")):',
         ]
@@ -66,7 +67,8 @@ def test_group_agent_tagging_and_personal_badge_removal() -> None:
             'selected_agent_details=selected_agent_metadata if use_agent_streaming else None',
             'return normalizedName.slice(0, 8);',
             "groupBadge.textContent = (groupName || 'group').trim() || 'group';",
-            "badge.textContent = getShortGroupLabel(groupName);",
+            # #812 reads the sidebar badge's group name from the conversation's primary context.
+            "badge.textContent = getShortGroupLabel(primaryGroupContext?.name);",
             'return `<span class="badge bg-info" title="${escapeHtml(groupName)}">${escapeHtml(groupName)}</span>`;',
             "return '<span class=\"text-muted\">personal</span>';",
         ]

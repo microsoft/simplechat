@@ -2,7 +2,7 @@
 # test_deployer_capacity_defaults.py
 """
 Functional test for deployer capacity defaults.
-Version: 0.241.206
+Version: 0.261.543
 Implemented in: 0.241.206
 
 This test ensures deployer defaults use Azure AI Search Standard S1 with
@@ -14,7 +14,7 @@ from pathlib import Path
 import json
 import re
 import sys
-from test_support.versioning import assert_app_version_at_least
+from test_support.versioning import assert_app_version_at_least, assert_version_at_least
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +54,7 @@ def test_deployer_capacity_defaults() -> bool:
     )
 
     assert_app_version_at_least("0.241.206")
-    assert deployer_version == "1.0.14", "Expected deployers/version.txt to be bumped to 1.0.14."
+    assert_version_at_least(deployer_version, "1.0.14", label="deployers/version.txt")
     assert re.fullmatch(r"\d+\.\d+\.\d+", deployer_version), (
         "Expected deployers/version.txt to use a plain semantic version string."
     )

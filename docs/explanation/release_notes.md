@@ -13,8 +13,19 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Web search returned as a Foundry feature in #624, so the Bing removal test checks only the Bing-specific settings.
     *   Harness fixes: MSAL and preparer stubs take the new keyword arguments, the auth callback runs on its blueprints, the top navigation renders with a template loader for `_ui_switch.html`, the V2 settings test stubs `peek_source_review_runtime_capabilities`, and identity-auth fixtures name their identity.
     *   Two entries stay listed with a product reason: the safety-log filters moved into a helper in #912, so the generated spec no longer lists `status`/`action`; and the V2 merge (864bfe8eb) replaced the short-host-name rejection that said what to enable. `test_azure_di_diagnostics.py` is `blocked` on a configured Document Intelligence client.
-    *   `functional_tests/known_failures.txt` goes from 394 entries to 356.
+    *   `functional_tests/known_failures.txt` goes from 353 entries to 315.
     *   (Ref: `functional_tests/known_failures.txt`, `test_admin_endpoint.py`, `test_foundry_workflow_agent_payload.py`, `test_inline_schema_generation.py`, `test_v2_message_inspector.py`, `test_msgraph_auth_consent_flow.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.543)**
+
+#### Bug Fixes
+
+*   **41 More Listed Tests Pass**
+    *   Source checks follow code that moved or was renamed, each traced to its commit: the `[STREAMING]`, `[DOCUMENT_ANALYSIS]`, `[SK_CHAT]` and related log tags (#1160); stream responses that pass `content_check_settings`, the retry-without-tools path that skips delegated attempts, and the reattach stream; the chat agent picker, which since #812 lists preloaded agents and reads the conversation's scope from `chat-conversation-scope.js`; the agent unlock imports; New Foundry, Foundry workflow and OpenAI-compatible providers (the visible-provider set, the fetch button label, the `v1` API default); the endpoint modal in `_multiendpoint_modal.html`, the endpoint migration in `functions_settings.py`, and Foundry discovery's shared scope resolver; endpoint saves that persist at once through the V2 API (864bfe8eb), so the old "Please save your settings" toast is gone; retries that no longer use the compatibility bridge (0932e5789); the saved `selected_agent` fallback removed in #912; the default-title helper; `build_agent_function_choice_behavior` (a3f9df384); the non-blocking audio runtime peek (e7c179a0f); the background upload dispatcher's `_impl`; the wider AI message bubble; the tags guard; the voice turn's `onDone` wrapper (87b74bd4d); and the stamped personal agent copy.
+    *   Version checks accept later versions: exact `VERSION = "..."` and `deployers/version.txt` pins became minimums, and the `tj-actions/changed-files` check accepts the full-SHA pin Dependabot moved it to.
+    *   Six entries stay listed with a product reason naming the commit: five V2 Admin Settings schema disagreements (`enable_multi_model_endpoints` default, 87c0891fe; `m365_trusted_download_hosts` list default on a text field, ad85fc3c9; three orchestration limits that skip their gate's own gate, 97cd34571, 256245dbd, 7efabcf0a; the `workflow_completeness_max_corrections` step, 7efabcf0a; the unclaimed `chat_content_settings_present` marker, 038758814), and the collaboration invite toast, which loses its action button because the global toast turns a DOM message into text (6f4e38948). The five Swagger caching checks need a live server and are now marked blocked.
+    *   `functional_tests/known_failures.txt` goes from 394 entries to 353.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_chat_stream_*.py`, `test_*agent_dropdown*.py`, `test_new_foundry_*.py`, `docs/contributing/testing.md`)
 
 ### **(v0.261.542)**
 
