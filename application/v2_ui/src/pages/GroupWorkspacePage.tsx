@@ -13,7 +13,7 @@ import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
 import {
     GROUP_SECTION_BLURBS, GROUP_STATUS_LABELS, groupRoleLabel, groupWorkspaceNavigationAvailability,
-    groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, readGroupDocumentTarget,
+    groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceSharingSection, readGroupDocumentTarget,
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
 import { resolveWorkspaceSections } from '../lib/workspaceSections';
@@ -33,6 +33,8 @@ import { GroupSettingsSection } from './workspace/GroupSettingsSection';
 import { GroupActivitySection } from './workspace/GroupActivitySection';
 import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
 import { GROUP_MANAGE_SECTIONS } from './workspace/groupManageSections';
+import { GROUP_SHARING_SECTIONS } from './workspace/sharingSections';
+import { LinksSection } from './workspace/LinksSection';
 import { ActionsSection } from './workspace/ActionsSection';
 import { ActionEditorPage } from './workspace/ActionEditorPage';
 import { AgentsSection } from './workspace/AgentsSection';
@@ -180,9 +182,12 @@ export function GroupWorkspacePage() {
     // The Manage group's sections (M7B Members) resolve against the same server context, so one
     // navigation tree serves the whole group workspace.
     const resolved = useMemo(() => resolveWorkspaceSections(
-        [...sections, ...GROUP_MANAGE_SECTIONS], context ? groupWorkspaceNavigationAvailability(context) : null,
+        [...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context ? groupWorkspaceNavigationAvailability(context) : null,
     ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
+    // Where an agent's or the document list's Create link goes: this group's Links section, offered
+    // only to the people who can create links here.
+    const groupLinksPath = context?.sections.links?.enabled ? groupWorkspacePath(context.scope.id, 'links') : undefined;
     const nativeDocuments = Boolean(ready && section === 'documents' && !resourceId
         && selected?.enabled && context.document_permissions.can_view);
     const nativePrompts = Boolean(ready && section === 'prompts' && !resourceId && selected?.enabled);
@@ -287,7 +292,7 @@ export function GroupWorkspacePage() {
     // section (or its lock) shows instead.
     useEffect(() => {
         if (!context || !groupId || !section || !resourceId
-            || !(isGroupWorkspaceSection(section) || isGroupManageSection(section))) return;
+            || !(isGroupWorkspaceSection(section) || isGroupManageSection(section) || isWorkspaceSharingSection(section))) return;
         if (section === 'actions' && context.sections.actions.enabled) return;
         if (section === 'agents' && context.sections.agents.enabled) return;
         if (section === 'workflows' && context.sections.workflows.enabled) return;
@@ -454,7 +459,7 @@ export function GroupWorkspacePage() {
                                     interactionDisabled={accessUnconfirmed}
                                     onDirtyChange={reportDocumentDirty} onBusyChange={reportDocumentBusy}
                                     linkedDocumentId={linkedDocument.id} linkedDocumentError={linkedDocument.error}
-                                    onClearLinkedDocument={clearDocumentLink} />
+                                    onClearLinkedDocument={clearDocumentLink} linksPath={groupLinksPath} />
                                     : <EmptyState icon={<Lock size={28} />} title="Documents are not available" description="You do not have access to this group's documents." />
                             )
                             : section === 'tags' && !resourceId ? (
@@ -507,7 +512,8 @@ export function GroupWorkspacePage() {
                                 ) : section === 'agents' && resourceId && groupAgentAdapter ? (
                                     <AgentEditorPage adapter={groupAgentAdapter} />
                                 ) : section === 'agents' && !resourceId && groupAgentAdapter ? (
-                                    <div className="min-h-0 flex-1"><AgentsSection actionsEnabled={groupAgentAdapter.canCreateActions} adapter={groupAgentAdapter} /></div>
+                                    <div className="min-h-0 flex-1"><AgentsSection actionsEnabled={groupAgentAdapter.canCreateActions} adapter={groupAgentAdapter}
+                                        linksPath={groupLinksPath} /></div>
                                 ) : section === 'prompts' && !resourceId ? (
                                     <GroupPromptsSection context={context} />
                                 ) : section === 'identities' && !resourceId && groupIdentityAdapter ? (
@@ -528,6 +534,8 @@ export function GroupWorkspacePage() {
                                     <GroupActivitySection adapter={groupSettingsAdapter} />
                                 ) : section === 'statistics' && !resourceId && groupSettingsAdapter ? (
                                     <GroupStatisticsSection adapter={groupSettingsAdapter} />
+                                ) : section === 'links' && !resourceId ? (
+                                    <LinksSection owner={{ kind: 'group', id: context.scope.id }} />
                                 ) : (
                                     <div className="flex items-center justify-center gap-2 py-12 text-sm text-text-3" role="status" aria-live="polite">
                                         <Loader2 size={16} className="animate-spin" aria-hidden="true" />

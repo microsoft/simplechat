@@ -5,8 +5,8 @@ import {
   showLoadingIndicatorInChatbox,
   hideLoadingIndicatorInChatbox,
 } from "./chat-loading-indicator.js";
-import { getDocumentMetadata, fetchDocumentVersions, personalDocs, groupDocs, publicDocs, getSelectedTags, getEffectiveScopes, buildChatLinkDocumentSourceSelection, ensureDocumentPickerReady, isAssignedKnowledgeActive, isUserWorkspaceContextEnabled, activateUserWorkspaceContextForChatUpload, selectWorkspaceDocumentForChatUpload, registerConversationTaskDocument, updateConversationTaskDocumentsFromMessages, getConversationTaskDocumentIds, getConversationTaskDocumentSummary } from "./chat-documents.js";
-import { commitChatLinkReference, getChatLinkReferenceForRequest } from "./chat-links.js";
+import { getDocumentMetadata, fetchDocumentVersions, personalDocs, groupDocs, publicDocs, getSelectedTags, getEffectiveScopes, ensureDocumentPickerReady, isAssignedKnowledgeActive, isUserWorkspaceContextEnabled, activateUserWorkspaceContextForChatUpload, selectWorkspaceDocumentForChatUpload, registerConversationTaskDocument, updateConversationTaskDocumentsFromMessages, getConversationTaskDocumentIds, getConversationTaskDocumentSummary } from "./chat-documents.js";
+import { chatLinkRequestSelection, commitChatLinkReference, getChatLinkReferenceForRequest, hasActiveChatLinkBinding } from "./chat-links.js";
 import { promptSelect } from "./chat-prompts.js";
 import {
   createNewConversation,
@@ -7717,23 +7717,29 @@ export function buildChatRequestPayload(finalMessageToSend, conversationId = cur
     time_zone: getBrowserTimeZone(),
   };
 
-  const chatLinkDocumentSelection = buildChatLinkDocumentSourceSelection();
-  if (chatLinkDocumentSelection) {
+  if (hasActiveChatLinkBinding()) {
+    // A link with documents carries its selection; a link without documents carries none and
+    // holds only while document search stays off.
+    const chatLinkDocumentSelection = chatLinkRequestSelection({
+      documentSearchEnabled: hybridSearchEnabled,
+    });
     const chatLinkReference = getChatLinkReferenceForRequest({
       ...requestPayload,
       document_source_selection: chatLinkDocumentSelection,
     });
     if (chatLinkReference && documentActionType === DOCUMENT_ACTION_NONE) {
-      requestPayload.document_source_selection = chatLinkDocumentSelection;
       requestPayload.chat_link_reference = chatLinkReference;
-      delete requestPayload.selected_document_id;
-      delete requestPayload.selected_document_ids;
-      delete requestPayload.tags;
-      delete requestPayload.doc_scope;
-      delete requestPayload.active_group_id;
-      delete requestPayload.active_group_ids;
-      delete requestPayload.active_public_workspace_id;
-      delete requestPayload.active_public_workspace_ids;
+      if (chatLinkDocumentSelection) {
+        requestPayload.document_source_selection = chatLinkDocumentSelection;
+        delete requestPayload.selected_document_id;
+        delete requestPayload.selected_document_ids;
+        delete requestPayload.tags;
+        delete requestPayload.doc_scope;
+        delete requestPayload.active_group_id;
+        delete requestPayload.active_group_ids;
+        delete requestPayload.active_public_workspace_id;
+        delete requestPayload.active_public_workspace_ids;
+      }
     } else if (chatLinkReference) {
       commitChatLinkReference(chatLinkReference);
     }

@@ -75,10 +75,7 @@ import {
 } from '../../lib/composerDraft';
 import { composerAttachmentDrafts, composerAttachmentOwner, useComposerAttachmentDraft } from '../../lib/composerAttachmentDrafts';
 import { clearChatUploadLocalPreviews } from '../../lib/chatUploads';
-import type {
-    ChatLinkCreatePayload,
-    ResolvedChatLink,
-} from '../../lib/chatLinks';
+import type { ResolvedChatLink } from '../../lib/chatLinks';
 import { AGREEMENT_PENDING_MESSAGE } from '../../lib/userAgreement';
 import { ComposerEditor, type ComposerEditorActions } from './ComposerEditor';
 import {
@@ -159,7 +156,6 @@ import { VoiceInput, type RecordingState } from './VoiceInput';
 import { WebSearchNotice } from './WebSearchNotice';
 import { ImageReferenceThumbnail } from './ImageReferenceThumbnail';
 import { useImageEditCapability } from '../../lib/imageRevisions';
-import { ChatLinkDialog } from './ChatLinkDialog';
 import {
     effectiveReferenceImageLimit,
     imageReferenceKey,
@@ -390,70 +386,6 @@ export function Composer({
         chatLinkReference: initialChatLinkLaunch?.reference,
     });
     const options = { ...manualOptions, documentSearch: attachments.documentSearch };
-    const [chatLinkDialogOpen, setChatLinkDialogOpen] = useState(false);
-    const chatLinkConfiguration = useMemo<Omit<ChatLinkCreatePayload, 'lifetime_days'> | null>(() => {
-        if (shared || publicWorkspaceSelection || !contextItems.length) return null;
-        const selection = documentSourceSelection(false, contextItems);
-        if (!selection || selection.mode !== 'selected' || !selection.sources.length) {
-            return null;
-        }
-        const sourceKinds = new Set(selection.sources.map((source) => source.kind));
-        const wholeWorkspace = sourceKinds.size === 1
-            && sourceKinds.has('workspace')
-            && selection.sources.length === 1;
-        const explicitDocuments = sourceKinds.size === 1 && sourceKinds.has('document');
-        if (!wholeWorkspace && !explicitDocuments) {
-            return null;
-        }
-        const firstScope = selection.sources[0].scope;
-        if (selection.sources.some((source) =>
-            JSON.stringify(source.scope) !== JSON.stringify(firstScope))) {
-            return null;
-        }
-        if (options.agentSelection) {
-            const resolvableAgent = hasResolvableAgent(
-                bootstrap?.catalogs?.agents as Record<string, unknown>[] | undefined,
-                options.agentSelection,
-            );
-            if (!resolvableAgent) return null;
-        } else if (!findModel(
-            bootstrap?.catalogs?.models as ModelCatalogEntry[] | undefined,
-            options.modelDeployment,
-        )) {
-            return null;
-        }
-        const workspace: ChatLinkCreatePayload['workspace'] = firstScope.kind === 'personal'
-            ? { kind: 'personal', display_name: 'My workspace' }
-            : {
-                kind: firstScope.kind,
-                id: firstScope.id,
-                display_name: (
-                    firstScope.kind === 'group'
-                        ? bootstrap?.scope?.groups
-                        : bootstrap?.scope?.public_workspaces
-                )?.find((item) => item.id === firstScope.id)?.name ?? firstScope.id,
-            };
-        return {
-            routing: options.agentSelection
-                ? { kind: 'agent', selection_key: options.agentSelection }
-                : { kind: 'model', selection_key: options.modelDeployment ?? '' },
-            workspace,
-            document_source_selection: selection,
-            reasoning_effort: options.agentSelection
-                ? null
-                : options.reasoningEffort ?? null,
-        };
-    }, [
-        shared,
-        publicWorkspaceSelection,
-        contextItems,
-        options.agentSelection,
-        options.modelDeployment,
-        options.reasoningEffort,
-        bootstrap?.catalogs?.agents,
-        bootstrap?.catalogs?.models,
-        bootstrap?.scope,
-    ]);
     useEffect(() => {
         if (
             !initialChatLinkLaunch
@@ -462,7 +394,7 @@ export function Composer({
         ) {
             return;
         }
-        const currentSelection = documentSourceSelection(false, contextItems);
+        const currentSelection = documentSourceSelection(options.documentSearch, contextItems) ?? null;
         const currentRouting = options.agentSelection
             ? { kind: 'agent', selection_key: options.agentSelection }
             : { kind: 'model', selection_key: options.modelDeployment ?? '' };
@@ -487,6 +419,7 @@ export function Composer({
         options.agentSelection,
         options.modelDeployment,
         options.reasoningEffort,
+        options.documentSearch,
         attachments.initialized,
         contextItems,
     ]);
@@ -514,6 +447,8 @@ export function Composer({
                     ),
                     initialChatLinkLaunch.document_source_selection.mode === 'all',
                 );
+            } else if (initialChatLinkLaunch.document_source_selection === null) {
+                composerAttachmentDrafts.initialize(owner, [], false);
             }
             return;
         }
@@ -2460,22 +2395,6 @@ export function Composer({
                                     />
                                 )}
 
-                                {!shared && (
-                                    <ToolToggle
-                                        active={false}
-                                        onClick={() => {
-                                            if (!chatLinkConfiguration) {
-                                                toast.error(
-                                                    'Select an available agent or model, then one workspace or explicit documents from one workspace before creating a link.',
-                                                );
-                                                return;
-                                            }
-                                            setChatLinkDialogOpen(true);
-                                        }}
-                                        icon={<Link2 size={15} />}
-                                        label="Create chat link"
-                                    />
-                                )}
 
                                 {promptOptions.length > 0 && (
                                     <Dropdown
@@ -2701,12 +2620,6 @@ export function Composer({
                         setSavingDraft(null);
                         setSaveError(null);
                     }}
-                />
-            ) : null}
-            {chatLinkDialogOpen ? (
-                <ChatLinkDialog
-                    configuration={chatLinkConfiguration}
-                    onClose={() => setChatLinkDialogOpen(false)}
                 />
             ) : null}
         </div>

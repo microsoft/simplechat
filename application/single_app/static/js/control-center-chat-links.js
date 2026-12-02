@@ -26,6 +26,9 @@ function formatDate(value) {
 }
 
 function documentSelectionLabel(link) {
+    if (!link.workspace) {
+        return 'No documents';
+    }
     if (link.all_documents) {
         return 'All documents';
     }
@@ -94,7 +97,9 @@ function renderRows() {
         const row = document.createElement('tr');
         const creator = document.createElement('td');
         creator.className = 'font-monospace small text-break';
-        creator.textContent = link.created_by_user_id || 'Unknown';
+        const owner = link.owner || { kind: 'personal' };
+        creator.textContent = `${link.created_by_display_name ? `${link.created_by_display_name} · ` : ''}${link.created_by_user_id || 'Unknown'}`
+            + (owner.kind === 'personal' ? '' : ` (${owner.kind}${owner.id ? ` · ${owner.id}` : ''} link)`);
 
         const runner = document.createElement('td');
         const runnerKind = document.createElement('div');
@@ -106,9 +111,11 @@ function renderRows() {
         runner.append(runnerKind, runnerKey);
 
         const workspace = document.createElement('td');
-        workspace.textContent = link.workspace.id
-            ? `${link.workspace.kind} · ${link.workspace.id}`
-            : link.workspace.kind;
+        workspace.textContent = !link.workspace
+            ? 'None'
+            : link.workspace.id
+                ? `${link.workspace.kind} · ${link.workspace.id}`
+                : link.workspace.kind;
         const documents = document.createElement('td');
         documents.textContent = documentSelectionLabel(link);
         const reasoning = document.createElement('td');

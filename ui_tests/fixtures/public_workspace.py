@@ -94,6 +94,8 @@ PUBLIC_CONTEXT_DENIED_ERROR = "You do not have access to the selected public wor
 # (M10C), verbatim from functions_public_settings_policy.PUBLIC_SETTINGS_REFUSAL_MESSAGES.
 PUBLIC_SETTINGS_MANAGER_REASON = "Only the workspace owner or an admin can do this."
 PUBLIC_SETTINGS_MEMBER_REASON = "Only the workspace owner, an admin or a document manager can do this."
+# chat_link_contract.CHAT_LINKS_MANAGER_REASON, which test_public_context_fixture_parity checks.
+PUBLIC_CHAT_LINKS_MANAGER_REASON = "Only this workspace's owner and admins manage its links."
 
 
 def public_document_management(role, status, *, download_enabled=True):
@@ -292,6 +294,14 @@ def public_context(identifier, name, *, status="active", role="User", viewer=OWN
             "can_manage": bool(opens and status == "active" and can_manage),
             "reason": None if opens else status_reason or reason,
         }
+    # Links (the chat links the workspace owns) sits in the "sharing" group and opens to the owner and
+    # admins in a status that can be viewed, as build_public_workspace_context builds it.
+    links_open = readable and role in ("Owner", "Admin")
+    sections["links"] = {
+        "group": "sharing", "enabled": links_open,
+        "can_manage": bool(links_open and status == "active"),
+        "reason": None if links_open else status_reason or PUBLIC_CHAT_LINKS_MANAGER_REASON,
+    }
     return {
         "schema_version": 1, "enabled": True, "viewer_id": viewer,
         "scope": {"kind": "public", "id": identifier},

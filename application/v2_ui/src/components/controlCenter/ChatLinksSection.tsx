@@ -1,11 +1,13 @@
 // ChatLinksSection.tsx
-// Control Center inventory and revocation for active workspace chat links.
+// Control Center: the global links administrators manage, and the inventory of every active link
+// in the deployment, whoever owns it, with revocation.
 
 import { useCallback, useEffect, useState } from 'react';
 import { Copy, ExternalLink, Link2, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import {
     safeChatLinkUrl,
     chatLinkDocumentLabel,
+    chatLinkOwnerLabel,
     chatLinkExpiryLabel,
     chatLinkLifetimeLabel,
     chatLinkReasoningLabel,
@@ -13,6 +15,7 @@ import {
     revokeControlCenterChatLink,
     type ChatLinkSummary,
 } from '../../lib/chatLinks';
+import { ChatLinksManager } from '../chatLinks/ChatLinksManager';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { GlassButton } from '../ui/primitives';
 import { useReloadOnDataRefresh } from './refreshContext';
@@ -77,14 +80,18 @@ export function ChatLinksSection() {
 
     return (
         <>
+            <section className="p-4 md:p-6" aria-label="Global links">
+                <ChatLinksManager owner={{ kind: 'global' }} title="Global links"
+                    description="Links that only administrators manage. They can use global agents and models, a public workspace's documents, or a whole group. A link never gives anyone access they don't already have." />
+            </section>
             <section className="space-y-4 p-4 md:p-6" aria-labelledby="control-center-chat-links-heading">
                 <header className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 id="control-center-chat-links-heading" className="flex items-center gap-2 text-xl font-semibold text-text-1">
-                            <Link2 size={19} aria-hidden="true" /> Chat Links
+                            <Link2 size={19} aria-hidden="true" /> All links
                         </h2>
                         <p className="mt-1 text-sm text-text-2">
-                            Active launch links across SimpleChat. Revocation affects future opens and first sends.
+                            Every active link in SimpleChat: personal, group, public and global. Revoking one stops it opening and stops its first send.
                         </p>
                     </div>
                     <GlassButton variant="ghost" size="sm" onClick={() => void load()} disabled={loading}>
@@ -100,9 +107,10 @@ export function ChatLinksSection() {
                 ) : null}
 
                 <div className="overflow-x-auto rounded-2xl border border-edge bg-surface-1">
-                    <table className="w-full min-w-[900px] text-left text-sm">
+                    <table className="w-full min-w-[1000px] text-left text-sm">
                         <thead className="border-b border-edge bg-surface-2 text-xs uppercase tracking-wide text-text-3">
                             <tr>
+                                <th className="px-4 py-3">Owner</th>
                                 <th className="px-4 py-3">Created by</th>
                                 <th className="px-4 py-3">Runner</th>
                                 <th className="px-4 py-3">Workspace</th>
@@ -116,8 +124,12 @@ export function ChatLinksSection() {
                         <tbody className="divide-y divide-edge">
                             {links.map((link) => (
                                 <tr key={link.reference}>
-                                    <td className="px-4 py-3 font-mono text-xs text-text-2">
-                                        {link.created_by_user_id ?? 'Unknown'}
+                                    <td className="px-4 py-3 text-text-2">
+                                        {chatLinkOwnerLabel(link.owner)}
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-text-2">
+                                        {link.created_by_display_name ? <span className="block text-sm">{link.created_by_display_name}</span> : null}
+                                        <span className="block font-mono">{link.created_by_user_id ?? 'Unknown'}</span>
                                     </td>
                                     <td className="max-w-64 px-4 py-3">
                                         <span className="block capitalize text-text-1">{link.routing.kind}</span>
@@ -126,8 +138,8 @@ export function ChatLinksSection() {
                                         </span>
                                     </td>
                                     <td className="px-4 py-3 text-text-2">
-                                        {link.workspace.kind}
-                                        {link.workspace.id ? ` · ${link.workspace.id}` : ''}
+                                        {link.workspace ? link.workspace.kind : 'None'}
+                                        {link.workspace?.id ? ` · ${link.workspace.id}` : ''}
                                     </td>
                                     <td className="px-4 py-3 text-text-2">
                                         {chatLinkDocumentLabel(link)}
@@ -179,7 +191,7 @@ export function ChatLinksSection() {
                             ))}
                             {!loading && links.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="px-4 py-10 text-center text-sm text-text-3">
+                                    <td colSpan={9} className="px-4 py-10 text-center text-sm text-text-3">
                                         There are no active chat links.
                                     </td>
                                 </tr>

@@ -37,6 +37,11 @@ export const WORKSPACE_GROUPS: WorkspaceGroupMeta[] = [
         blurb: 'Shared setup the other sections reuse.',
     },
     {
+        id: 'sharing',
+        label: 'Sharing',
+        blurb: 'Links that open a chat already set up.',
+    },
+    {
         // Group workspaces only. A personal workspace has no section here, and an empty group
         // is dropped from the rail and the overview, so it never renders there.
         id: 'manage',
