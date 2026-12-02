@@ -472,18 +472,18 @@ def _issue(code, message, **context):
 # gap, in the model's words, and does not make the analysis partial. A finding the validator
 # could not accept (evidence, identity, structure, conflicting values) is never one of these.
 STATED_GAP_CODES = frozenset({'unresolved_finding', 'window_requirement_unresolved'})
-# What the evidence check found about one proposed finding (from 0.261.524): its quoted passage
-# could not be located where it was cited, or the finding was not well formed. Such a finding
-# is left out. That is adjudication of what the model proposed, not unfinished work: every
-# source was read, and what remains is what the check could stand behind. It was counted as
-# a partial analysis, so a complete read that dropped one unsupported finding was labelled
-# partial and lost its records output. A disagreement between source windows, a replayed
-# identity that conflicts and a source that was not read are not adjudication and still
-# make the result partial.
-ADJUDICATED_ISSUE_CODES = frozenset({
-    'unmatched_evidence', 'missing_evidence', 'invalid_evidence_reference', 'invalid_identity',
-    'invalid_values', 'invalid_caveats', 'invalid_issues', 'invalid_status',
-})
+# What the evidence check found about one proposed finding (from 0.261.524): it cited no
+# passage, its quoted passage could not be located where it was cited, or the passage it
+# cited is not available. Such a finding is left out. That is adjudication of what the model
+# proposed, not unfinished work: every source was read, and what remains is what the check
+# could stand behind. It was counted as a partial analysis, so a complete read that dropped
+# one unsupported finding was labelled partial and lost its records output.
+#
+# A finding that is not well formed (its identity, values, status, issues or caveats) is not
+# one of these: the reply was malformed, and a partial result is what sends that window back
+# to be repaired. Nor is a disagreement between source windows, a replayed identity that
+# conflicts, or a source that was not read.
+ADJUDICATED_ISSUE_CODES = frozenset({'unmatched_evidence', 'missing_evidence', 'invalid_evidence_reference'})
 STATED_GAP_LIMITATION = (
     'The sources did not settle every requirement. What the analysis could not conclude is '
     'stated with the result as its stated gaps.'

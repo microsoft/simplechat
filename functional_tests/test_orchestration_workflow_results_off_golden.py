@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 0.261.520
+Version: 0.261.524
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -41,6 +41,15 @@ that applies whatever the gated setting says:
   5aea1e9eb (request_resolution.open_question).
 - workflow planning (proposals on): 17d2a5cc7 (min_interval_seconds 3600 -> 1, honor requested
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
+
+Recaptured in 0.261.524 (findings of the fifth orchestration test run). The capture at that
+commit was diffed line by line against the fixture, and every difference is one of three
+deliberate changes that apply whatever the gated setting says:
+- planner prompt: retained_results is described where existing-result bindings are;
+- capability contracts: the calculation grammar says an empty cell is no value and that a
+  column's decimal mark is read from the whole column;
+- error_site in planner logs: line numbers in functions_orchestration_schema.py, moved by the
+  lines added to it.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):

@@ -790,14 +790,14 @@ def test_real_uncertainty_still_leaves_the_result_partial(uncertainty, code, rec
     with document_analysis_runtime(documents) as runtime:
         result, _client = run_analysis(runtime, documents, FixtureAnalysisClient(response))
     validation = result['analysis_validation']
-    # 0.261.524: a finding the evidence check left out is adjudicated, not unfinished work.
-    assert validation['status'] == 'valid'
+    # A malformed finding is not adjudication (0.261.524 changed only the evidence check's
+    # outcomes): the result is partial, which is what sends its window back to be repaired.
+    assert validation['status'] == 'partial'
     assert validation['coverage']['status'] == 'complete'
     assert code in {issue['code'] for issue in validation['issues']}
     assert len(result['authoritative_result']['value']) == records
     assert private not in json.dumps(validation)
-    # Nothing is said to the reader about a finding the check left out.
-    assert 'Unresolved work' not in result['analysis_reply']
+    assert 'Unresolved work' in result['analysis_reply']
 
 
 @pytest.mark.parametrize('notes', ['One note.', [1], [None], {'note': 'One note.'}])

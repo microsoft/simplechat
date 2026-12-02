@@ -87,11 +87,15 @@ def test_an_empty_cell_in_a_field_that_may_be_empty_is_no_value():
 
 def test_findings_the_evidence_check_left_out_do_not_make_an_analysis_partial():
     results = importlib.import_module("functions_document_analysis_results")
-    assert results.ADJUDICATED_ISSUE_CODES >= {
-        "unmatched_evidence", "missing_evidence", "invalid_evidence_reference", "invalid_identity",
+    assert results.ADJUDICATED_ISSUE_CODES == {
+        "unmatched_evidence", "missing_evidence", "invalid_evidence_reference",
     }
-    # A disagreement between source windows and a source that was not read are not adjudication.
-    for still_partial in ("conflicting_values", "incomplete_source", "no_source_windows", "candidate_replay_conflict"):
+    # A malformed finding still makes the analysis partial, which is what sends its window
+    # back to be repaired. So do a disagreement between windows and a source that was not read.
+    for still_partial in (
+        "invalid_identity", "invalid_values", "invalid_caveats", "invalid_issues", "invalid_status",
+        "conflicting_values", "incomplete_source", "no_source_windows", "candidate_replay_conflict",
+    ):
         assert still_partial not in results.ADJUDICATED_ISSUE_CODES
     assert not results.ADJUDICATED_ISSUE_CODES & results.STATED_GAP_CODES
     source = _read("functions_document_analysis_results.py")

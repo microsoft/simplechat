@@ -794,6 +794,20 @@ def test_an_earlier_answer_alias_cannot_fulfill_unrelated_current_work_with_the_
     assert earlier.producer.run_id == "earlier-run" and case.model.calls == []
 
 
+def reconciled_analysis_step():
+    """An analysis whose findings are reconciled by identity, so two that disagree conflict."""
+    step = analysis_step()
+    step["arguments"]["analysis_options"] = {"version": "analysis-options-v2", "mode": "reconciled_records"}
+    return step
+
+
+def disagreeing_finding(finding):
+    """The same finding again, with one of its values changed."""
+    other = deepcopy(finding)
+    other["values"][next(iter(other["values"]))] = "NEVER_CANONICAL_UNSUPPORTED"
+    return other
+
+
 @pytest.mark.parametrize("output_format", ["md", "docx", "pdf"])
 def test_actual_partial_analysis_creates_a_qualified_narrative_file(harness, narrative_io, output_format):
     prepare = compose_step(inputs={
@@ -804,18 +818,16 @@ def test_actual_partial_analysis_creates_a_qualified_narrative_file(harness, nar
     render = render_step(
         "report", output_format, profile="prepared_text_v1" if output_format == "md" else "prepared_report_v1",
     )
-    steps = harness.schema.available_information_plan({"steps": [analysis_step(), prepare, render]})["steps"]
+    steps = harness.schema.available_information_plan({"steps": [reconciled_analysis_step(), prepare, render]})["steps"]
 
     def reply():
         prompt = harness.model_calls[-1]["messages"][-1]["content"]
         if "<DocumentSlice>\n" in prompt:
             response = json.loads(narrative_io["reply"]())
-            # A finding the validator refuses (its passage is not in the source). From 0.261.477 a
-            # gap the model states no longer makes an analysis partial, so that is not used here.
-            response["findings"][0].update(
-                evidence=[{"chunk_sequence": 1, "quote": "This passage is absent from the source."}],
-                values={"finding": "NEVER_CANONICAL_UNSUPPORTED"},
-            )
+            # Two findings with one identity that disagree, which the validator refuses. A gap
+            # the model states (0.261.477) and a finding the evidence check leaves out
+            # (0.261.524) no longer make an analysis partial, so neither is used here.
+            response["findings"].append(disagreeing_finding(response["findings"][0]))
             return json.dumps(response)
         return ANSWER
 
@@ -859,7 +871,7 @@ def test_saved_complete_only_failure_can_continue_without_reanalyzing(harness, n
         "findings": {"binding": input_binding("analyze", "findings"), "allow_partial": False},
     })
     harness.create(
-        [analysis_step(), prepare, render_step("report", "md")],
+        [reconciled_analysis_step(), prepare, render_step("report", "md")],
         replies=[narrative_io["reply"]] * 10,
         final_response=input_binding("prepare"),
         seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
@@ -868,8 +880,10 @@ def test_saved_complete_only_failure_can_continue_without_reanalyzing(harness, n
 
     def partial_reply():
         response = json.loads(narrative_io["reply"]())
-        # Refused by the validator; a stated gap no longer makes an analysis partial (0.261.477).
-        response["findings"][0]["evidence"] = [{"chunk_sequence": 1, "quote": "This passage is absent from the source."}]
+        # Two findings with one identity that disagree: refused by the validator, and not a
+        # malformed reply that a retry would repair. A stated gap (0.261.477) and a finding the
+        # evidence check leaves out (0.261.524) no longer make an analysis partial.
+        response["findings"].append(disagreeing_finding(response["findings"][0]))
         return json.dumps(response)
 
     harness.replies = [partial_reply] * 10
@@ -983,8 +997,9 @@ def test_native_report_with_unknowns_is_checked_without_rewriting_or_faking_reco
             response = json.loads(narrative_io["reply"]())
             unknown = response["findings"] if all_unknown else response["findings"][:1]
             for finding in unknown:
-                # Refused by the validator; a stated gap no longer makes an analysis partial.
-                finding.update(evidence=[{"chunk_sequence": 1, "quote": "This passage is absent from the source."}])
+                # Refused by the validator as malformed; a stated gap and a finding the
+                # evidence check leaves out no longer make an analysis partial.
+                finding.update(caveats="This caveat is written as text, not as a list.")
             return json.dumps(response)
         candidate = json.loads(prompt)["candidate"]
         return assessment(candidate)

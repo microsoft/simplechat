@@ -90,11 +90,15 @@ the first rule above, whatever is shown.
 
 ### Findings the evidence check left out
 
-A proposed finding whose quoted passage is not where it was cited, or that is not well formed,
-is left out. That is the check's result. The analysis is `valid` when every source was read
-and nothing else is open, and the left-out findings are not listed in the report. Their count
-stays in the validation record and the log. A disagreement between source windows, a replayed
-identity that conflicts and a source that was not read still make an analysis partial.
+A proposed finding that cites no passage, whose quoted passage is not where it was cited, or
+whose cited passage is not available, is left out. That is the evidence check's result. The
+analysis is `valid` when every source was read and nothing else is open, and the left-out
+findings are not listed in the report. Their count stays in the validation record and the log.
+
+Still partial, as before: a finding that is not well formed (its identity, values, status,
+issues or caveats), because a partial result is what sends that window back to be repaired;
+a disagreement between source windows; a replayed identity that conflicts; and a source that
+was not read.
 
 An analysis with no public-values projection now gives its findings as `records` where the plan
 declared that output. Before, the step failed and everything after it was skipped.
@@ -145,8 +149,22 @@ running.
 
 New: `functional_tests/test_orchestration_run9_findings.py` (11 tests). Expectations moved in
 `test_document_analysis_final_results.py`, `test_document_analysis_evidence_matching.py`,
-`test_document_analysis_observation_identity.py`, `test_orchestration_run6_findings.py` and
+`test_document_analysis_observation_identity.py`, `test_orchestration_run6_findings.py`,
+`test_orchestration_available_information.py`, `test_orchestration_services.py`,
+`test_orchestration_retained_analysis_publication.py`,
+`test_orchestration_workflow_results_aliases.py`,
+`test_tabular_formatted_numbers_and_column_profile.py` and
 `test_tabular_relational_calculations.py`.
+
+Tests that need a partial analysis now get one from a malformed finding, or from two findings
+with one identity that disagree, because a finding the evidence check leaves out no longer
+makes one.
+
+The five planner golden fixtures (`orchestration_workflow_*_off_golden.json`) were recaptured.
+Every changed line is one of three deliberate changes: the sentence that describes
+`retained_results` in the planner prompt, the calculation grammar in the capability contract,
+and line numbers of `functions_orchestration_schema.py` in planner log sites. Each test
+records this in its header.
 
 ## Validation
 
