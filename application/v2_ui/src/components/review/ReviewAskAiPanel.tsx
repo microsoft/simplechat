@@ -10,6 +10,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { GlassButton } from '../ui/primitives';
+import { ReadAloudButton } from '../chat/ReadAloudButton';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
+import { speak, speechAutoplayAllowed, stopSpeechWhere } from '../../lib/speechPlayback';
 import { WorkflowAssistElapsed } from '../workflows/WorkflowAskAiTab';
 import type { ReviewSectionId } from '../../lib/reviewAccess';
 import { postReviewAssist } from '../../lib/reviewAssistApi';
@@ -37,6 +40,20 @@ type Analysis =
     | { state: 'failed'; failure: ReviewAssistFailure };
 
 const CONFIDENCE_LABELS = { low: 'Low confidence', medium: 'Medium confidence', high: 'High confidence' } as const;
+const NO_SUGGESTION_MESSAGE = 'No suggestion was made. Review this record yourself.';
+
+/** What Read aloud says for a suggestion: what it would change and why, as plain text. */
+function suggestionSpeechText(heading: string, suggestion: AnySuggestion, changes: readonly SuggestionChange[]): string {
+    const parts = [`${heading}.`];
+    if (suggestion.confidence) parts.push(`${CONFIDENCE_LABELS[suggestion.confidence]}.`);
+    if (changes.length) {
+        parts.push(...changes.map((change) => `${change.label}${change.detail ? `: ${change.detail}` : ''}.`));
+    } else {
+        parts.push('It would leave the review as it is.');
+    }
+    if (suggestion.rationale) parts.push(`Why: ${suggestion.rationale}`);
+    return parts.join(' ');
+}
 
 function SuggestionCard({
     heading,
@@ -57,6 +74,7 @@ function SuggestionCard({
     onApply: () => void;
     testId: string;
 }) {
+    const ttsEnabled = useBootstrapStore((state) => state.data?.features?.enable_text_to_speech === true);
     return (
         <section aria-label={heading} data-testid={testId} className="space-y-2 rounded-xl border border-change-ai/40 bg-surface-1 p-3 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -86,10 +104,16 @@ function SuggestionCard({
                 </p>
             ) : null}
             {notes.map((note) => <p key={note} className="text-text-3">{note}</p>)}
-            <GlassButton type="button" size="sm" variant="subtle" disabled={disabled || !changes.length} onClick={onApply}
-                data-testid={`${testId}-apply`}>
-                <Sparkles size={14} aria-hidden="true" /> {applyLabel}
-            </GlassButton>
+            <div className="flex flex-wrap items-center gap-2">
+                <GlassButton type="button" size="sm" variant="subtle" disabled={disabled || !changes.length} onClick={onApply}
+                    data-testid={`${testId}-apply`}>
+                    <Sparkles size={14} aria-hidden="true" /> {applyLabel}
+                </GlassButton>
+                {ttsEnabled ? (
+                    <ReadAloudButton speechKey={`review-ask-ai:${testId}`} text={suggestionSpeechText(heading, suggestion, changes)}
+                        testId={`${testId}-read-aloud`} />
+                ) : null}
+            </div>
         </section>
     );
 }
@@ -146,12 +170,24 @@ export function ReviewAskAiPanel({
         if (running) running.controller.abort();
     }, [running]);
 
+    // ...and stops reading a suggestion aloud.
+    useEffect(() => () => stopSpeechWhere((key) => key.startsWith('review-ask-ai:')), []);
+
     const analyze = async () => {
         const controller = new AbortController();
         setAnalysis({ state: 'running', startedAt: Date.now(), controller });
         const answer = await postReviewAssist(section, 'analyze', [recordId], controller.signal);
-        if (answer.ok) setAnalysis({ state: 'done', result: answer.results[0] });
-        else if ('failure' in answer) setAnalysis({ state: 'failed', failure: answer.failure });
+        if (answer.ok) {
+            const done = answer.results[0];
+            setAnalysis({ state: 'done', result: done });
+            // Auto-play reads the answer to the request just made, as the chat page does.
+            const spoken = done?.outcome === 'suggested' && done.suggestion
+                ? suggestionSpeechText('Suggested review', done.suggestion, describe(done.suggestion))
+                : done ? done.message || NO_SUGGESTION_MESSAGE : '';
+            if (spoken && speechAutoplayAllowed()) {
+                void speak('review-ask-ai:v2-review-ask-ai-suggestion', spoken).catch(() => undefined);
+            }
+        } else if ('failure' in answer) setAnalysis({ state: 'failed', failure: answer.failure });
         else setAnalysis({ state: 'idle' });
         requestAnimationFrame(() => statusRef.current?.focus());
     };
@@ -253,7 +289,7 @@ export function ReviewAskAiPanel({
                     ) : null}
                     {result && !analyzed ? (
                         <p className="rounded-lg bg-warn-soft p-2 text-xs text-text-1" data-testid="v2-review-ask-ai-outcome">
-                            {result.message || 'No suggestion was made. Review this record yourself.'}
+                            {result.message || NO_SUGGESTION_MESSAGE}
                         </p>
                     ) : null}
                 </div>
