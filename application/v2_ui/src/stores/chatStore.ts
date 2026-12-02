@@ -580,7 +580,16 @@ interface ChatState {
      * resolves 'done', including one that showed nothing because the chat changed or it failed.
      */
     reloadMessages: (options?: { onlyIfUnchanged?: boolean }) => Promise<'done' | 'superseded'>;
-    removeMessage: (messageId: string, deleteThread?: boolean) => Promise<void>;
+    /**
+     * Show the files a new chat's first message was sent with, above that message.
+     *
+     * A file attached before a chat exists creates the conversation and saves its own message
+     * on upload, but the screen adopts that conversation only when the message is sent, with
+     * nothing loaded. Only the named upload messages are added: the question and its reply
+     * are already on screen as they stream, and a full re-read would replace them mid-stream.
+     */
+    showSentUploads: (conversationId: string, uploadMessageIds: readonly string[]) => Promise<void>;
+    removeMessage:(messageId: string, deleteThread?: boolean) => Promise<void>;
     retryMessage: (messageId: string, options?: ComposerOptions) => Promise<void>;
     editMessage: (messageId: string, content: string) => Promise<void>;
     changeAttempt: (messageId: string, direction: 'prev' | 'next') => Promise<void>;
@@ -4489,6 +4498,30 @@ export const useChatStore = create<ChatState>((set, get) => ({
             });
         }
         return 'done';
+    },
+
+    showSentUploads: async (conversationId, uploadMessageIds) => {
+        const wanted = new Set(uploadMessageIds.map((id) => String(id ?? '').trim()).filter(Boolean));
+        if (!conversationId || wanted.size === 0) {
+            return;
+        }
+        const epoch = conversationEpoch;
+        let loaded: ChatMessage[];
+        try {
+            ({ messages: loaded } = await fetchMessages(conversationId));
+        } catch {
+            // The files are saved; the next open of the conversation shows them.
+            return;
+        }
+        if (get().activeConversationId !== conversationId || conversationEpoch !== epoch) {
+            return;
+        }
+        set((state) => {
+            const shown = new Set(state.messages.map((message) => message.id));
+            const uploads = withoutDeletedMessages(loaded).filter((message) =>
+                wanted.has(message.id) && !shown.has(message.id));
+            return uploads.length ? { messages: [...uploads, ...state.messages] } : state;
+        });
     },
 
     removeMessage: async (messageId, deleteThread = false) => {

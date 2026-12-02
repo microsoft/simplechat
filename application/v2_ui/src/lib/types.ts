@@ -1220,7 +1220,12 @@ export interface BootstrapPayload {
     };
     branding: {
         app_title: string;
-        hide_app_title: boolean;
+        /** Beside the logo in the sidebar. */
+        show_title_in_navigation: boolean;
+        /** The heading under the logo on the home page. */
+        show_title_on_home_page: boolean;
+        /** Sign-in, terms and access pages; those pages also carry it in their own payloads. */
+        show_title_on_public_pages: boolean;
         show_logo: boolean;
         logo_url: string | null;
         logo_dark_url: string | null;
@@ -1235,6 +1240,8 @@ export interface BootstrapPayload {
         /** Home page copy. Falls back server-side to the same default the classic UI uses. */
         landing_page_text: string;
         landing_page_alignment: 'left' | 'center' | 'right';
+        /** How wide the home page text may grow; see HomePage. */
+        landing_page_content_width: 'narrow' | 'standard' | 'wide' | 'full';
         landing_page_logo_scale_percent: number;
     };
     /**

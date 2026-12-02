@@ -28,6 +28,17 @@ const alignmentClass: Record<'left' | 'center' | 'right', string> = {
     right: 'text-right',
 };
 
+/**
+ * "Content width" from Appearance. Standard is the 768px column this page always had; the
+ * classic home pages use the same four widths (static/css/landing-layout.css).
+ */
+const contentWidthClass: Record<'narrow' | 'standard' | 'wide' | 'full', string> = {
+    narrow: 'max-w-[40rem]',
+    standard: 'max-w-3xl',
+    wide: 'max-w-[65rem]',
+    full: 'max-w-none',
+};
+
 export function HomePage() {
     const branding = useBootstrapStore((state) => state.data?.branding);
     const theme = useUiStore((state) => state.theme);
@@ -36,6 +47,10 @@ export function HomePage() {
     const showLogo = Boolean(branding?.show_logo && logoUrl);
     const title = branding?.app_title || 'SimpleChat';
     const alignment = branding?.landing_page_alignment ?? 'left';
+    const contentWidth = contentWidthClass[branding?.landing_page_content_width ?? 'standard']
+        ?? contentWidthClass.standard;
+    // Only an explicit false hides it: a wordmark logo already carries the name.
+    const showTitle = branding?.show_title_on_home_page !== false;
     // Checked for content rather than presence: AdminMarkdown is a settings preview and
     // says "Nothing to preview yet" when handed nothing, which is the wrong thing for a
     // landing page whose copy an administrator deliberately cleared.
@@ -48,7 +63,7 @@ export function HomePage() {
 
     return (
         <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-6 py-16">
+            <div className={`mx-auto flex w-full ${contentWidth} flex-col items-center px-6 py-16`}>
                 {showLogo ? (
                     <img
                         src={logoUrl ?? undefined}
@@ -58,7 +73,7 @@ export function HomePage() {
                     />
                 ) : null}
 
-                {!branding?.hide_app_title && (
+                {showTitle && (
                     <h1 className="mb-6 text-center text-3xl font-semibold text-text-1">
                         {title}
                     </h1>
@@ -69,6 +84,7 @@ export function HomePage() {
                         content={landingText}
                         size="md"
                         align={alignment}
+                        layoutBlocks
                         className={`mb-10 w-full ${alignmentClass[alignment]}`}
                     />
                 ) : null}

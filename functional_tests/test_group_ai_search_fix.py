@@ -2,7 +2,7 @@
 # test_group_ai_search_fix.py
 """
 Test to verify group AI Search calculation fix.
-Version: 0.261.535
+Version: 0.261.536
 
 Verifies that groups now use the same AI search calculation as users.
 Implemented in: 0.230.053

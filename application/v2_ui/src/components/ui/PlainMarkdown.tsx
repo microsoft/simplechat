@@ -13,10 +13,12 @@
 // This was `components/admin/AdminMarkdown.tsx` until the prompts workbench needed the same
 // renderer; that path is now a re-export so admin call sites did not have to change.
 
+import type { ComponentProps, ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import { clsx } from 'clsx';
+import { MAX_LANDING_COLUMNS, parseLandingLayout, type LandingNode } from '../../lib/landingLayout';
 
 /**
  * Type scale. `sm` suits a preview card inside a settings form; `md` is for the same content
@@ -35,6 +37,68 @@ const sizeClass: Record<MarkdownSize, string> = {
     ),
 };
 
+const spaceClass: Record<MarkdownSize, string> = {
+    sm: 'space-y-2',
+    md: 'space-y-3',
+};
+
+const blockAlignClass = {
+    left: 'text-left',
+    center: 'text-center',
+    right: 'text-right',
+} as const;
+
+/**
+ * Grid columns for a `:::columns` block, by column count. Container queries rather than
+ * viewport breakpoints, because the same text renders in a narrow settings preview and on
+ * the page itself; columns stack whenever their container is too narrow for them. Past the
+ * maximum the extra columns wrap onto another row.
+ */
+const columnsClass: Record<number, string> = {
+    1: '',
+    2: '@lg:grid-cols-2',
+    3: '@lg:grid-cols-2 @2xl:grid-cols-3',
+    4: '@lg:grid-cols-2 @3xl:grid-cols-4',
+};
+
+function renderLayoutNodes(
+    nodes: LandingNode[],
+    size: MarkdownSize,
+    renderPassage: (text: string, key: string) => ReactNode,
+    keyPrefix = 'n',
+): ReactNode[] {
+    return nodes.map((node, index) => {
+        const key = `${keyPrefix}-${index}`;
+        if (node.kind === 'markdown') {
+            return renderPassage(node.text, key);
+        }
+        if (node.kind === 'align') {
+            return (
+                <div key={key} className={clsx(spaceClass[size], blockAlignClass[node.align])}>
+                    {renderLayoutNodes(node.children, size, renderPassage, key)}
+                </div>
+            );
+        }
+        const count = Math.max(1, Math.min(node.columns.length, MAX_LANDING_COLUMNS));
+        return (
+            <div key={key} className={clsx('grid grid-cols-1 gap-4', columnsClass[count])}>
+                {node.columns.map((column, columnIndex) => (
+                    <div
+                        key={`${key}-c${columnIndex}`}
+                        className={clsx(
+                            'min-w-0',
+                            spaceClass[size],
+                            node.style === 'cards' && 'rounded-xl border border-edge bg-surface-1 p-4',
+                        )}
+                    >
+                        {renderLayoutNodes(column, size, renderPassage, `${key}-c${columnIndex}`)}
+                    </div>
+                ))}
+            </div>
+        );
+    });
+}
+
 export function PlainMarkdown({
     content,
     className,
@@ -42,6 +106,7 @@ export function PlainMarkdown({
     size = 'sm',
     emptyLabel = 'Nothing to preview yet.',
     allowMedia = true,
+    layoutBlocks = false,
 }: {
     content: string;
     className?: string;
@@ -52,8 +117,32 @@ export function PlainMarkdown({
     emptyLabel?: string;
     /** Disable person-authored images/media for prompt-like preview surfaces. */
     allowMedia?: boolean;
+    /**
+     * Read `:::center` / `:::columns` layout blocks (see lib/landingLayout.ts). Only the home
+     * page text and its admin preview opt in; elsewhere a `:::` line stays ordinary text.
+     */
+    layoutBlocks?: boolean;
 }) {
     const trimmed = content.trim();
+    // On the home page a wide table scrolls inside its own box instead of pushing the page
+    // wider than a phone screen.
+    const components = {
+        ...(allowMedia ? {} : { img: () => null }),
+        ...(layoutBlocks
+            ? {
+                  table: ({ node: _node, ...props }: ComponentProps<'table'> & { node?: unknown }) => (
+                      <div className="max-w-full overflow-x-auto">
+                          <table {...props} />
+                      </div>
+                  ),
+              }
+            : {}),
+    };
+    const renderPassage = (text: string, key: string) => (
+        <Markdown key={key} remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
+            {text}
+        </Markdown>
+    );
 
     if (!trimmed) {
         return <p className="text-sm text-text-3 italic">{emptyLabel}</p>;
@@ -63,6 +152,7 @@ export function PlainMarkdown({
         <div
             className={clsx(
                 'leading-relaxed text-text-2',
+                layoutBlocks && '@container min-w-0',
                 sizeClass[size],
                 '[&_a]:text-accent [&_a]:underline',
                 '[&_code]:rounded [&_code]:bg-surface-sunken [&_code]:px-1 [&_code]:py-0.5',
@@ -81,12 +171,9 @@ export function PlainMarkdown({
                 className,
             )}
         >
-            <Markdown
-                remarkPlugins={[remarkGfm, remarkBreaks]}
-                components={allowMedia ? undefined : { img: () => null }}
-            >
-                {trimmed}
-            </Markdown>
+            {layoutBlocks
+                ? renderLayoutNodes(parseLandingLayout(trimmed), size, renderPassage)
+                : renderPassage(trimmed, 'all')}
         </div>
     );
 }

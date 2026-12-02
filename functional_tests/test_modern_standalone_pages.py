@@ -46,6 +46,7 @@ APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
 sys.path.insert(0, str(APP_ROOT))
 sys.path.append(str(Path(__file__).resolve().parent))
 
+import functions_landing_layout  # noqa: E402
 import functions_rate_limit  # noqa: E402
 import functions_ui_mode  # noqa: E402
 import functions_ui_pages  # noqa: E402
@@ -72,7 +73,9 @@ ADMIN_USER = {"oid": "user-3", "name": "Ada Lin", "roles": ["Admin"]}
 DEFAULT_SETTINGS = {
     "app_title": "Contoso Chat",
     "show_logo": True,
-    "hide_app_title": False,
+    "show_app_title_in_navigation": True,
+    "show_app_title_on_home_page": True,
+    "show_app_title_on_public_pages": True,
     "custom_logo_base64": "",
     "custom_logo_dark_base64": "",
     "custom_favicon_base64": "",
@@ -142,6 +145,7 @@ class Pages:
             "build_rate_limit_error_payload": functions_rate_limit.build_rate_limit_error_payload,
             "get_rate_limit_message": functions_rate_limit.build_rate_limit_message,
             "log_event": lambda message, **kwargs: self.logged.append(message),
+            "render_landing_layout": functions_landing_layout.render_landing_layout,
             "render_page": functions_ui_pages.render_page,
             "has_app_user_role": functions_ui_pages.has_app_user_role,
             "V2_HOME_PATH": functions_ui_pages.V2_HOME_PATH,
@@ -432,6 +436,25 @@ def test_modern_landing_aligns_the_markdown_as_the_administrator_chose(pages):
         pages.settings["landing_page_alignment"] = chosen
         copy = pages.soup("/").find(class_="ms-landing-copy")
         assert expected in copy["class"], chosen
+
+
+def test_modern_landing_follows_content_width_and_layout_blocks(pages):
+    pages.set_mode("modern")
+    for chosen, expected in (("wide", "ms-page-landing-wide"), ("full", "ms-page-landing-full"), ("bogus", "ms-page-landing-standard")):
+        pages.settings["landing_page_content_width"] = chosen
+        soup = pages.soup("/")
+        assert expected in soup.find(class_="ms-page")["class"], chosen
+        assert soup.find("link", href=lambda href: href and "landing-layout.css" in href), chosen
+
+    pages.settings["landing_page_text"] = (
+        ":::center\n## Welcome\n:::\n\n:::columns cards\n### Ask\nOne.\n+++\n### Draft\nTwo.\n:::\n\n"
+        "| Workspace | Who sees it |\n| --- | --- |\n| Personal | Only you |"
+    )
+    copy = pages.soup("/").find(class_="ms-landing-copy")
+    assert copy.find("div", class_="landing-align-center").find("h2").get_text() == "Welcome"
+    columns = copy.find("div", class_="landing-columns")
+    assert "landing-columns-cards" in columns["class"] and len(columns.find_all("div", class_="landing-column")) == 2
+    assert copy.find("table").find("td").get_text() == "Personal"
 
 
 def test_signed_in_application_user_is_sent_to_v2_only_when_the_bundle_exists(pages):
@@ -736,19 +759,40 @@ def test_modern_pages_pick_the_same_logos_as_the_classic_landing_page(pages, set
 def test_hidden_title_and_hidden_logo_follow_the_branding_settings(pages):
     pages.set_mode("modern")
 
-    pages.settings.update(hide_app_title=True, show_logo=True)
+    pages.settings.update(
+        show_app_title_on_home_page=False, show_app_title_on_public_pages=False, show_logo=True
+    )
     landing = pages.soup("/")
     assert "ms-visually-hidden" in landing.find("h1")["class"], "The page keeps a heading for screen readers"
     assert landing.find("img")["alt"] == "Contoso Chat", "A logo with no visible title names the application"
     assert pages.soup("/acceptable_use_policy.html").find("p", class_="ms-brand-title") is None
 
-    pages.settings.update(hide_app_title=False, show_logo=False)
+    pages.settings.update(
+        show_app_title_on_home_page=True, show_app_title_on_public_pages=True, show_logo=False
+    )
     landing = pages.soup("/")
     assert landing.find("img") is None and "ms-visually-hidden" not in landing.find("h1")["class"]
     assert pages.soup("/acceptable_use_policy.html").find("p", class_="ms-brand-title").get_text() == "Contoso Chat"
 
-    pages.settings.update(hide_app_title=True, show_logo=False)
+    pages.settings.update(show_app_title_on_public_pages=False, show_logo=False)
     assert pages.soup("/acceptable_use_policy.html").find("header") is None
+
+
+def test_home_and_public_page_titles_are_controlled_separately(pages):
+    """A wordmark logo can drop the home page heading and keep the title elsewhere."""
+    pages.set_mode("modern")
+
+    pages.settings.update(
+        show_app_title_on_home_page=False, show_app_title_on_public_pages=True, show_logo=True
+    )
+    landing = pages.soup("/")
+    assert "ms-visually-hidden" in landing.find("h1")["class"]
+    assert pages.soup("/acceptable_use_policy.html").find("p", class_="ms-brand-title").get_text() == "Contoso Chat"
+
+    pages.settings.update(show_app_title_on_home_page=True, show_app_title_on_public_pages=False)
+    landing = pages.soup("/")
+    assert "ms-visually-hidden" not in landing.find("h1")["class"]
+    assert pages.soup("/acceptable_use_policy.html").find("p", class_="ms-brand-title") is None
 
 
 def test_classification_banner_and_favicon_follow_the_classic_rules(pages):

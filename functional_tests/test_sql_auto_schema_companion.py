@@ -2,7 +2,7 @@
 # test_sql_auto_schema_companion.py
 """
 Functional test for SQL Auto Schema Companion Plugin creation.
-Version: 0.261.535
+Version: 0.261.536
 Implemented in: 0.239.015
 
 This test ensures that when a SQL Query plugin is loaded via LoggedPluginLoader,

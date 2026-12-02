@@ -119,6 +119,18 @@ export function composerDraftHasPendingUploads(draft: ComposerDraft): boolean {
     );
 }
 
+/** The conversation messages the draft's finished uploads saved, in the order they were attached. */
+export function composerDraftUploadMessageIds(draft: ComposerDraft): string[] {
+    return draft.uploads.flatMap((upload) => {
+        if (upload.state === 'failed' || upload.state === 'uploading') {
+            return [];
+        }
+        const id = upload.fileMessageId
+            ?? (upload.reference?.kind === 'chat_attachment' ? upload.reference.id : undefined);
+        return id ? [id] : [];
+    });
+}
+
 export function interruptComposerDraftUploads(
     draft: ComposerDraft,
     ownedUploadIds: ReadonlySet<string>,

@@ -2,7 +2,7 @@
 # test_chat_searchable_selectors.py
 """
 Functional test for grouped searchable chat selectors.
-Version: 0.261.535
+Version: 0.261.536
 Implemented in: 0.242.017
 
 This test ensures that the chat page exposes grouped searchable selectors for

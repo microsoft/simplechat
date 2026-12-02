@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.535)**
+### **(v0.261.536)**
 
 #### Bug Fixes
 
@@ -16,6 +16,75 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   One entry stays listed with a product reason: since 038758814 a reply blocked by chat content checks is streamed without the safety message's metadata. Nine entries that read Cosmos data back by query, or need a live embedding deployment, are marked `blocked`: the offline Cosmos fake stores items by id, but its queries return no rows.
     *   `functional_tests/known_failures.txt` goes from 471 entries to 432.
     *   (Ref: `functional_tests/known_failures.txt`, `test_sidebar_navigation_tab_preservation.py`, `test_multimedia_support_reorganization.py`, `test_group_document_metrics_display.py`, `test_public_documents_export_support.py`, `test_storage_container_creation_fix.py`, `test_chat_searchable_selectors.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.535)**
+
+#### New Features
+
+*   **Home Page Layout Blocks and Content Width**
+    *   The home page text can align passages on their own with `:::left`, `:::center` or `:::right` … `:::`, and set passages side by side with `:::columns` (or `:::columns cards`) and `+++` between columns. Columns stack on a phone. The existing alignment setting is now the default for text outside a block.
+    *   A new **Content Width** setting (Narrow 640 px, Standard 768 px, Wide 1040 px, Full) replaces V2's fixed 768 px column and applies to the classic and modern-style home pages as well.
+    *   Markdown tables now render on the classic home page; they already did in V2. On a narrow screen a wide table scrolls in its own box.
+    *   Both Admin Settings editors gain Left, Center, Right, 2 columns, 3 columns and Table buttons, and both previews show the blocks as the home page will.
+    *   The server, V2 and the classic admin preview parse the same grammar, and a test checks the three stay in step. Every passage still goes through the existing sanitizer.
+    *   (Ref: `functions_landing_layout.py`, `static/css/landing-layout.css`, `static/js/admin/admin_landing_layout.js`, `v2_ui/src/lib/landingLayout.ts`, `PlainMarkdown.tsx`, `HomePage.tsx`, `docs/explanation/features/HOME_PAGE_LAYOUT_AND_TITLE_PLACEMENT.md`)
+
+#### User Interface Enhancements
+
+*   **Application Title Shown per Location**
+    *   **Hide Application Title** is replaced by three switches: navigation (sidebar and top bar), home page, and sign-in and access pages. A logo that already carries the name can drop the repeated home page heading while the sidebar keeps the title.
+    *   An install that had the title hidden keeps it hidden everywhere: the stored setting migrates to all three switches on load.
+    *   (Ref: `functions_settings.py` `normalize_app_title_visibility_settings`, `admin_settings_fields.py`, `route_backend_v2.py`, `Sidebar.tsx`, `_sidebar_nav.html`, `_top_nav.html`, `modern/standalone_base.html`)
+
+### **(v0.261.533)**
+
+#### New Features
+
+*   **Spoken Replies in Ask AI**
+    *   Every V2 Ask AI reply has **Read aloud** and **Stop reading**, as chat replies do: the agent, action, workflow, orchestration plan, chart, diagram, image and pending action editors, and the Review center's Ask AI panel, which reads its suggestion (what it would change, the confidence and why).
+    *   With **Read replies aloud automatically** on in Preferences, the answer to a request you just sent from an Ask AI panel is read as soon as it arrives. Replies already in the panel when it opens are never read, and nothing is read after a request fails or is cancelled.
+    *   Ask AI uses the same reader, voice and speed as chat, so only one reply is read at a time anywhere in the app. Closing an editor stops reading its replies.
+    *   Shown only when the admin **Text to speech** setting is on. Dictation in the Ask AI input (since 0.261.386) still follows **Speech to text input**.
+    *   (Ref: `lib/assistSpeech.ts`, `components/chat/ReadAloudButton.tsx`, `components/chat/AssistThread.tsx`, `components/review/ReviewAskAiPanel.tsx`, `lib/speechPlayback.ts`, `V2_ASK_AI_SPOKEN_REPLIES.md`, `test_v2_ask_ai_spoken_replies.py`)
+
+### **(v0.261.532)**
+
+#### Bug Fixes
+
+*   **Asking for a Transparent Background Makes One**
+    *   Asking the image editor's **Ask AI** to make the background transparent returned a painted grey-and-white checkerboard instead of real transparency; only the **Transparent** button under **Controls** worked. Transparency is an image API setting, not something the model can draw from words, and Ask AI sent only the instruction text.
+    *   Ask AI now reads the instruction for the settings the Controls offer (background, size, quality). A short call to the configured chat model picks only from the values the selected image model supports. Settings chosen in Controls still win. If that call fails, the edit still runs without the setting.
+    *   Image mode in chat reads the same settings from the request, so "a logo with a transparent background" gets a real transparent background too.
+    *   (Ref: `functions_image_instruction_options.py`, `functions_image_edit.py`, `route_backend_chats.py`, `test_image_instruction_rendering_options.py`)
+
+*   **Edits of an Uploaded Image Keep the Original**
+    *   Editing an uploaded image (for example "remove the text") produced a loose re-creation. With one reference image, the request was worded "Use the attached reference image as the visual basis", which asks for a new picture based on it. It is now worded as an edit: change what was asked and keep the composition, framing, subjects, colors, lettering and style. Requests with several reference images keep their numbered wording.
+    *   Ask AI edits of a generated image now send `input_fidelity: high` when the image model supports it, as uploaded-image edits already did.
+    *   GPT image models still regenerate the whole picture, so an edit is close but not pixel-for-pixel. Painting a region in the editor limits a small change, such as removing a caption, to that area.
+    *   (Ref: `functions_image_references.py`, `functions_image_edit.py`, `docs/explanation/fixes/IMAGE_EDIT_TRANSPARENCY_AND_FIDELITY_FIX.md`)
+
+### **(v0.261.531)**
+
+#### Bug Fixes
+
+*   **Test Selection Sees a Changed Decorator**
+    *   `scripts/select_tests.py` compared top-level functions and classes from the `def` or `class` line, so their decorators belonged to no definition. A pull request that removed `@login_required` from one route handler and edited another function in the same module ran the tests of the other function only.
+    *   A definition's source now starts at its first decorator. A changed decorator selects the tests of the function or class it decorates, and a change to a decorator such as `swagger_route` reaches the top-level handlers that carry it.
+    *   A change to a decorator alone selects the tests of the decorated definition, where it used to select every test of the module.
+    *   Selections grow only where a decorator's own code changes: a change to `get_auth_security` or `swagger_route` selects 34 more files (413 to 447 and 419 to 453 of 2,045). A version bump (402) and a change to `login_required` (672) select the same files as before.
+    *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, [Functional Test Selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/FUNCTIONAL_TEST_SELECTION.md), `FUNCTIONAL_TEST_SELECTION_DECORATOR_CHANGES_FIX.md`)
+
+### **(v0.261.530)**
+
+#### Bug Fixes
+
+*   **Development Pull Requests Run the Tests That Reach Changed Code Indirectly**
+    *   A pull request that changed the orchestration planner's prompt and `discover_result_aliases` passed its checks without running six test files it broke: five golden tests of the planner's prompt and one test of the aliases. `scripts/select_tests.py` had not selected them.
+    *   The selector now follows three paths it skipped. A name called on a module object counts (`planner.plan_request`, where only `plan_request` counted). A test depends on the application modules that the helper code it imports loads and calls: fixtures and harness classes from other test files and from `test_support`, followed definition by definition. A changed name is followed into the functions of its own module that use it, so a prompt edit selects the tests of `plan_request`.
+    *   1,258 of the 2,043 test files depend on application code in one of the first two ways.
+    *   Selections are larger. Over the last 24 pull requests into Development the median goes from 300 to 454 files and the mean from 416 to 766. A planner prompt edit with its version bump selects 474 files (247 before). A change to something `log_event` or `get_settings` reads selects 1,200 to 1,700. Every file selected before is still selected.
+    *   A version bump does not select the files that only check a version floor with `assert_app_version_at_least`.
+    *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, [Functional Test Selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/FUNCTIONAL_TEST_SELECTION.md), `FUNCTIONAL_TEST_SELECTION_INDIRECT_DEPENDENCIES_FIX.md`, `docs/contributing/testing.md`)
 
 ### **(v0.261.527)**
 

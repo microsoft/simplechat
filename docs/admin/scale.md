@@ -397,13 +397,13 @@ above 10,000 RU/s. A value saved differently from how it was typed is reported b
 | Database | The database whose throughput is managed. | `SimpleChat` | `cosmos_throughput_database_name` |
 | Metrics Window | How much recent utilization each check reads, and how often automation runs. 1 to 60 minutes. | 5 minutes | `cosmos_throughput_metrics_window_minutes` |
 | Auto scale up | Raises throughput when utilization crosses Scale Up At. | On | `cosmos_throughput_auto_scale_up_enabled` |
-| Scale Up At | Utilization that triggers a scale up. Must be higher than Scale Down At. | 90% | `cosmos_throughput_scale_up_threshold_percent` |
-| Scale Up Step | RU/s added per scale up, automatic or manual. | 1,000 RU/s | `cosmos_throughput_scale_up_step_ru` |
+| Scale Up At | Utilization that triggers a scale up. Must be higher than Scale Down At. | 65% | `cosmos_throughput_scale_up_threshold_percent` |
+| Scale Up Step | RU/s added per scale up, automatic or manual. | 3,000 RU/s | `cosmos_throughput_scale_up_step_ru` |
 | Scale Up Interval | The shortest gap between scale ups. At least the metrics window. | 5 minutes | `cosmos_throughput_scale_up_cooldown_minutes` |
 | Maximum RU/s | Scaling up stops here. At most 10,000 RU/s. | 10,000 RU/s | `cosmos_throughput_max_ru` |
 | Ignore maximum guardrail | Scales past Maximum RU/s. The 10,000 RU/s ceiling still applies. | Off | `cosmos_throughput_ignore_max_limit` |
 | Auto scale down | Lowers throughput when utilization stays under Scale Down At. | On | `cosmos_throughput_auto_scale_down_enabled` |
-| Scale Down At | Utilization that allows a scale down. Must be lower than Scale Up At. | 70% | `cosmos_throughput_scale_down_threshold_percent` |
+| Scale Down At | Utilization that allows a scale down. Must be lower than Scale Up At. | 30% | `cosmos_throughput_scale_down_threshold_percent` |
 | Scale Down Step | RU/s removed per scale down, automatic or manual. | 1,000 RU/s | `cosmos_throughput_scale_down_step_ru` |
 | Scale Down Interval | The shortest gap between scale downs. At least the metrics window. | 20 minutes | `cosmos_throughput_scale_down_cooldown_minutes` |
 | Minimum RU/s | Scaling down stops here. | 1,000 RU/s | `cosmos_throughput_min_ru` |

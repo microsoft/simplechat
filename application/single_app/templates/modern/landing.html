@@ -14,11 +14,16 @@
 {% block title %}Home - {{ ms_app_title }}{% endblock %}
 {# The logo and the application title are part of the panel on the landing page. #}
 {% block brand %}{% endblock %}
+{# The panel grows to the administrator's content width; see landing-layout.css. #}
+{% block page_class %}ms-page-landing-{{ ms_settings.landing_page_content_width if ms_settings.landing_page_content_width in ("narrow", "standard", "wide", "full") else "standard" }}{% endblock %}
+{% block head %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing-layout.css') }}{% if config['VERSION'] %}?v={{ config['VERSION'] }}{% endif %}" />
+{% endblock %}
 {% block content %}
 {% set landing_user = session.get("user") %}
 {% set landing_roles = landing_user.get("roles") if landing_user else None %}
 {% set landing_logo_height = ms_settings.landing_page_logo_scale_percent | default(100) | int %}
-{% set landing_title_hidden = ms_settings.hide_app_title %}
+{% set landing_title_hidden = ms_settings.show_app_title_on_home_page is sameas false %}
 {% set landing_account = signed_in_account or {} %}
 {% if ms_settings.landing_page_alignment == "center" %}
     {% set landing_alignment = "ms-align-center" %}
@@ -43,7 +48,7 @@
 
     {% if landing_roles and ("Admin" in landing_roles or "User" in landing_roles) %}
         <!-- Signed in with an application role -->
-        <div class="ms-prose ms-landing-copy {{ landing_alignment }}">{{ landing_html }}</div>
+        <div class="ms-prose ms-landing-copy landing-content {{ landing_alignment }}">{{ landing_html }}</div>
         <div class="ms-actions ms-actions-center">
             <a class="ms-button ms-button-primary" href="{{ url_for('frontend_chats.chats') }}">Start Chatting</a>
         </div>
@@ -69,7 +74,7 @@
 
     {% else %}
         <!-- Signed out -->
-        <div class="ms-prose ms-landing-copy {{ landing_alignment }}">{{ landing_html }}</div>
+        <div class="ms-prose ms-landing-copy landing-content {{ landing_alignment }}">{{ landing_html }}</div>
         <p class="ms-lead ms-align-center">Please sign in to continue.</p>
         <div class="ms-actions ms-actions-center">
             <a class="ms-button ms-button-primary" href="{{ url_for('frontend_authentication.login') }}">Sign in</a>

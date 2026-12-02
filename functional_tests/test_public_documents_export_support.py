@@ -2,7 +2,7 @@
 # test_public_documents_export_support.py
 """
 Functional test for public documents export functionality.
-Version: 0.261.535
+Version: 0.261.536
 Implemented in: 0.230.085
 
 This test verifies that public documents are properly included in CSV exports

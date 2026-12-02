@@ -109,25 +109,35 @@ a test file when:
   files);
 * it uses a changed module in `functional_tests/test_support/`, directly or
   through another support module;
-* it refers to an affected application module, by importing it, quoting its name
-  (`import_module("x")`, `sys.modules["x"]`) or using its path (`x.py`), **and**
-  it uses one of that module's changed names, or the URL of a changed route.
-  An application module is affected when it changed, or when it imports an
-  affected module and uses one of its changed names. In that case its own
-  changed names are the functions and classes that use them, and so on through
-  the imports. A version bump in `config.py` therefore selects the tests that
-  read `VERSION` (and the tests of `app.py`, which uses it at import), not every
-  test that stubs `config`;
+* it refers to an affected application module **and** uses one of that module's
+  affected names, or the URL of an affected route.
+  * An application module is affected when it changed, or when it imports an
+    affected module and uses one of its affected names. The affected names of a
+    changed module are the functions, classes and assignments that changed and
+    the ones in the same module that use them. In an importer they are the
+    definitions that use them, and so on through the imports.
+  * A test refers to a module by importing it, quoting its name
+    (`import_module("x")`, `sys.modules["x"]`) or using its path (`x.py`), in
+    its own text or in the helper code it imports from other test files and
+    from `test_support` (a fixture, a harness class and what those use).
+  * A test uses a name alone or after a dot (`planner.plan_request`), in its own
+    text or in that helper code.
+
+  A version bump in `config.py` therefore selects the tests that read
+  `VERSION`, the tests of the functions that write it into what they produce,
+  and the tests of `app.py`, which uses it at import. It does not select every
+  test that stubs `config`, or the tests that only check a version floor with
+  `assert_app_version_at_least`;
 * it names a changed template, script, stylesheet or V2 UI file by file name;
 * or it is `test_functional_suite_ci_runner.py`, which checks the CI itself.
 
 A change to the test infrastructure runs every file. That covers
 `functional_tests/conftest.py`, the known-failures plugin, `run_tests.py`,
 `select_tests.py`, the requirements files and the workflow. Typical pull requests
-select 250–350 of the 2,000 files, which should take about 10 minutes compared
-with about 27 for every file. A
-change to something much of the application uses, such as `get_settings`,
-selects 750 or more.
+select 400–450 of the 2,040 files, in five jobs of about 10 minutes, compared
+with about 27 minutes for every file. A
+change to something much of the application uses, such as `get_settings` or
+anything `log_event` reads, selects 1,200 or more.
 
 The same script answers *which tests cover this file?*:
 
@@ -192,7 +202,7 @@ who did it, in the change that finishes it.
 - [ ] **Empty `functional_tests/known_failures.txt`.** 2,451 entries in
   0.261.494; 531 removed in 0.261.496, 414 in 0.261.497, 250 in 0.261.498, 161 in
   0.261.499, 150 in 0.261.505, 41 in 0.261.507, 35 in 0.261.508, 46 in 0.261.511,
-  35 in 0.261.512, 44 in 0.261.515, 35 in 0.261.516, 41 in 0.261.517, 42 in 0.261.518, 35 in 0.261.520, 37 in 0.261.521, 37 in 0.261.525, 44 in 0.261.526 and 39 in 0.261.535, leaving 432. Most of the rest are assertions that fell behind the application
+  35 in 0.261.512, 44 in 0.261.515, 35 in 0.261.516, 41 in 0.261.517, 42 in 0.261.518, 35 in 0.261.520, 37 in 0.261.521, 37 in 0.261.525, 44 in 0.261.526 and 39 in 0.261.536, leaving 432. Most of the rest are assertions that fell behind the application
   and tests whose harness lacks a fake Cosmos method; see the reason on each line.
 
 ## Running single test files

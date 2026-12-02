@@ -2,7 +2,7 @@
 # test_group_activity_timeline_button_binding.py
 """
 Functional test for Group Activity Timeline button binding fix.
-Version: 0.261.535
+Version: 0.261.536
 Implemented in: 0.234.027
 
 This test ensures that the View Group Activity button properly calls

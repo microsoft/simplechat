@@ -2,7 +2,7 @@
 # test_sql_query_plugin_schema_awareness.py
 """
 Functional test for SQL Query Plugin Schema Awareness improvements.
-Version: 0.261.535
+Version: 0.261.536
 Implemented in: 0.239.014
 
 This test ensures that the SQL Query and SQL Schema plugins have proper

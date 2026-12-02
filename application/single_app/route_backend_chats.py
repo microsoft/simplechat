@@ -528,6 +528,7 @@ from functions_chat_image_references import (
     prepare_chat_image_references,
     read_chat_image_reference_request,
 )
+from functions_image_instruction_options import resolve_request_image_options
 from functions_chat_vision import (
     attach_images_to_last_user_message,
     build_vision_image_parts,
@@ -21632,6 +21633,11 @@ def register_route_backend_chats(bp):
 
                     reference_sources = prepared_chat_image_references.get('sources') or []
                     reference_mask = prepared_chat_image_references.get('mask')
+                    # A request such as "with a transparent background" needs the image API's
+                    # rendering option, not prompt text, which only paints a checkerboard.
+                    rendering_options = resolve_request_image_options(
+                        settings, user_message, editing=bool(reference_sources),
+                    )
                     if reference_sources:
                         generated_image_url = request_edited_image_source(
                             settings,
@@ -21639,12 +21645,13 @@ def register_route_backend_chats(bp):
                             reference_sources,
                             mask=reference_mask,
                             input_fidelity=prepared_chat_image_references.get('input_fidelity') or '',
+                            **rendering_options,
                         )
                     else:
                         # Route selection, the request itself and the response shape all
                         # differ between the images endpoint and the Responses image tool,
                         # so they live in one helper rather than being repeated here.
-                        generated_image_url = request_generated_image_source(settings, user_message)
+                        generated_image_url = request_generated_image_source(settings, user_message, **rendering_options)
 
                     # Validate we have a valid image source
                     if not generated_image_url or generated_image_url == 'null':

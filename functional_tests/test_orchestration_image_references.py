@@ -581,7 +581,7 @@ def test_adapter_passes_sources_metadata_and_maps_reference_failures(monkeypatch
     assert captured["reference_sources"][0]["file_name"] == "reference.png"
     assert captured["extra_metadata"]["image_references"][0]["file_name"] == "house.jpg"
     assert captured["input_fidelity"] == "high"
-    assert captured["prompt"].startswith("Use the attached reference image as the visual basis.")
+    assert captured["prompt"].startswith("Edit the attached image as follows: ")
     # Lineage is the executor's authorized snapshot of the document, without storage locators.
     assert captured["persisted"]["sources"] == [{
         "document_id": "doc-image", "scope": "personal", "scope_id": "user-1",

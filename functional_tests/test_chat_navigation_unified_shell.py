@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the unified chat navigation shell.
-Version: 0.261.535
+Version: 0.261.536
 Implemented in: 0.241.023
 
 This test ensures that chats in top-nav mode now use a single adaptive rail,

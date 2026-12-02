@@ -14,6 +14,8 @@
 {%- from "modern/_branding.html" import brand_logo with context -%}
 {%- set ms_settings = app_settings if app_settings is defined and app_settings else {} -%}
 {%- set ms_app_title = ms_settings.app_title or "SimpleChat" -%}
+{#- The pages that keep this brand block are the public ones: sign-in, terms, access. -#}
+{%- set ms_title_visible = ms_settings.show_app_title_on_public_pages is not sameas false -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -62,11 +64,11 @@
     <div class="ms-page {% block page_class %}{% endblock %}">
         <!-- Brand -->
         {% block brand %}
-            {% if ms_settings.show_logo or not ms_settings.hide_app_title %}
+            {% if ms_settings.show_logo or ms_title_visible %}
                 <header class="ms-header">
                     <div class="ms-brand">
-                        {{ brand_logo(alt=ms_app_title if ms_settings.hide_app_title else "") }}
-                        {% if not ms_settings.hide_app_title %}
+                        {{ brand_logo(alt="" if ms_title_visible else ms_app_title) }}
+                        {% if ms_title_visible %}
                             <p class="ms-brand-title">{{ ms_app_title }}</p>
                         {% endif %}
                     </div>
