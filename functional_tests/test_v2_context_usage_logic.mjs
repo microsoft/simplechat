@@ -1,5 +1,5 @@
 // test_v2_context_usage_logic.mjs
-// Version: 0.261.489
+// Version: 0.261.536
 // Implemented in: 0.261.489
 // Executes the real V2 helpers behind the composer's context ring and the drawer's Context tab.
 // The provider's count is the total when one request produced it; the server's estimate supplies
@@ -175,6 +175,36 @@ assert.deepEqual(readContextTurns(afterPlan), [
     { messageId: 'a1', index: 1, question: 'Ordinary question', used: 6000, measured: true, plan: false, models: [], share: 1 },
     { messageId: 'p1', index: 2, question: 'Build me a report', used: 249000, measured: true, plan: true, models: [], share: 0 },
 ]);
+
+// A plan that recorded the request which wrote its answer gives the ring that size, against
+// that model's limit. A plan-only conversation (often a pinned one) then shows the ring too.
+const sizedPlan = (id, fill) => {
+    const message = planReply(id, { prompt_tokens: 1258592, completion_tokens: 51225, total_tokens: 1309817 });
+    message.metadata.context_fill = fill;
+    return message;
+};
+const planOnly = readContextUsage([
+    question('u1', 'Build me a report'),
+    sizedPlan('p1', { model: 'gpt-5', peak_request: 46000, limit: 200000, percent: 23 }),
+]);
+assert.equal(planOnly.messageId, 'p1');
+assert.equal(planOnly.plan, true);
+assert.equal(planOnly.used, 46000);
+assert.equal(planOnly.measured, true);
+assert.equal(planOnly.limit, 200000);
+assert.equal(planOnly.percent, 23);
+assert.equal(planOnly.model, 'gpt-5');
+assert.deepEqual(planOnly.categories, []);
+assert.equal(ringAfterPlan.plan, false);
+// The latest sized reply wins, plan or not.
+assert.equal(readContextUsage([...afterPlan.slice(0, 3), sizedPlan('p2', { model: 'gpt-5', peak_request: 9000, limit: 200000 })]).messageId, 'p2');
+// Without a known limit the plan's request still shows as a size.
+const planNoLimit = readContextUsage([sizedPlan('p3', { model: 'gpt-5', peak_request: 9000, limit: null })]);
+assert.equal(planNoLimit.percent, null);
+assert.equal(planNoLimit.used, 9000);
+// The plan's summed counts are never read as a size, and By turn still lists its spend.
+assert.equal(readContextUsage([sizedPlan('p4', { peak_request: 0 })]), null);
+assert.deepEqual(readContextTurns([question('u1', 'Q'), sizedPlan('p5', { peak_request: 9000, limit: 200000 })]).map((turn) => [turn.plan, turn.used]), [[true, 1309817]]);
 
 // Steps can run on different models. The plan's row lists what each model spent.
 const routed = planReply('p2', { prompt_tokens: 240000, completion_tokens: 9000, total_tokens: 249000 });
