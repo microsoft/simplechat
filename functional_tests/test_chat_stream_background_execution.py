@@ -2,7 +2,7 @@
 # test_chat_stream_background_execution.py
 """
 Functional test for chat stream background execution.
-Version: 0.239.185
+Version: 0.261.543
 Implemented in: 0.239.129
 
 This test ensures that the streaming chat route runs its SSE generator through
@@ -36,13 +36,13 @@ def test_chat_stream_background_execution() -> None:
     assert_contains(ROUTE_FILE, "executor = current_app.extensions.get('executor')")
     assert_contains(ROUTE_FILE, "executor.submit(stream_worker)")
     assert_contains(ROUTE_FILE, "worker_thread = threading.Thread(target=stream_worker, daemon=True)")
-    assert_contains(ROUTE_FILE, "def publish_background_event(event_text):")
+    assert_contains(ROUTE_FILE, "def publish_background_event(event_text, *, direct_content=False, atomic_content=False):")
     assert_contains(ROUTE_FILE, "event_iterator = event_generator_factory(")
     assert_contains(ROUTE_FILE, "for event in event_iterator:")
-    assert_contains(ROUTE_FILE, "stream_bridge.detach_consumer()")
+    assert_contains(ROUTE_FILE, "stream_bridge.detach_consumer(reason='client_disconnect', update_session=True)")
     assert_contains(ROUTE_FILE, "CHAT_STREAM_REGISTRY = ActiveConversationStreamRegistry()")
-    assert_contains(ROUTE_FILE, "return build_background_stream_response(generate_compatibility_response, stream_session=stream_session)")
-    assert_contains(ROUTE_FILE, "return build_background_stream_response(generate, stream_session=stream_session)")
+    assert_contains(ROUTE_FILE, "generate_compatibility_response, stream_session=stream_session, content_check_settings=settings,")
+    assert_contains(ROUTE_FILE, "generate, stream_session=stream_session, content_check_settings=settings,")
 
     assert_app_version_at_least("0.239.185")
     assert_contains(FIX_DOC_FILE, "Fixed/Implemented in version: **0.239.129**")

@@ -2,7 +2,7 @@
 # test_agent_dropdown_scope_by_conversation_metadata.py
 """
 Functional test for agent dropdown scope by conversation metadata.
-Version: 0.236.063
+Version: 0.261.543
 Implemented in: 0.236.063
 
 This test ensures the chat agent dropdown derives scope from the active
@@ -58,7 +58,19 @@ def test_agent_dropdown_scope_guard():
     chat_agents_js = _read_file(chat_agents_path)
     chat_retry_js = _read_file(chat_retry_path)
 
-    _assert_metadata_scope_guard(chat_agents_js, "chat-agents.js")
+    # Since #812 the main picker builds its options from the preloaded agent list and
+    # reads the conversation's scope through chat-conversation-scope.js.
+    scope_js = _read_file(os.path.join(
+        repo_root, "application", "single_app", "static", "js", "chat", "chat-conversation-scope.js",
+    ))
+    for snippet in ("data-chat-type", "conversationScope", "isNewConversation"):
+        assert snippet in scope_js, f"chat-conversation-scope.js lost {snippet}"
+    for snippet in (
+        "getConversationFilteringContext()",
+        "!filteringContext.isNewConversation",
+        "buildAgentSections(getPreloadedAgentOptions(), scopes, filteringContext)",
+    ):
+        assert snippet in chat_agents_js, f"chat-agents.js lost {snippet}"
     _assert_metadata_scope_guard(chat_retry_js, "chat-retry.js")
 
     print("✅ Agent dropdown scope uses conversation metadata")

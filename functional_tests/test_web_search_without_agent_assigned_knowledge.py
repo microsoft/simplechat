@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Web Search chat-agent isolation.
-Version: 0.241.079
+Version: 0.261.543
 Implemented in: 0.241.073
 
 This test ensures that Web Search can use its configured Azure AI Foundry agent
@@ -47,8 +47,8 @@ def test_web_search_agent_is_not_chat_agent_fallback():
     required_snippets = [
         "def _has_chat_agent_selection(agent_selection):",
         "force_enable_agents = _has_chat_agent_selection(request_agent_info)",
-        "[SKChat] No chat agent selected for this request; proceeding in model-only mode",
-        "[Streaming] No chat agent selected for this request; using model-only response path",
+        "[SK_CHAT] No chat agent selected for this request; proceeding in model-only mode",
+        "[STREAMING] No chat agent selected for this request; using model-only response path",
         "perform_research_web_searches(",
         "execute_foundry_agent(",
     ]

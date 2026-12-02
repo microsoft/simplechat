@@ -2,8 +2,8 @@
 # test_markdown_task_list_checkboxes.py
 """
 Functional test for clickable, saved markdown checklist checkboxes.
-Version: 0.261.543
-Implemented in: 0.261.543
+Version: 0.261.544
+Implemented in: 0.261.544
 
 A reply that contains a markdown task list (``- [ ]`` / ``- [x]``) showed read-only
 checkboxes in chat. This test ensures that:
@@ -50,7 +50,7 @@ from functions_markdown_task_lists import (  # noqa: E402
 )
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
-IMPLEMENTED_IN = "0.261.543"
+IMPLEMENTED_IN = "0.261.544"
 PROBE_FLAG = "--probe"
 PROBE_OK = "TASK_LIST_PROBE_OK"
 

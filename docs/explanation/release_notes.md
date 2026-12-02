@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.543)**
+### **(v0.261.544)**
 
 #### New Features
 
@@ -11,6 +11,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The state is written into the message's own markdown, so the copy button and every export read the same checklist. Word exports each item as a Word checkbox that can still be ticked in Word; PowerPoint, PDF and email show it as a ☐ or ☑ box.
     *   Checklists in shared conversations, and in a user's own messages, stay read-only. Checklists in fenced code are never treated as checkboxes.
     *   (Ref: `functions_markdown_task_lists.py`, `route_backend_chats.py` `/api/message/<message_id>/task-item`, `route_backend_conversation_export.py`, `chat-task-lists.js`, `chat-messages.js`, `chats.css`, `taskLists.ts`, `AssistantMarkdown.tsx`, `MessageList.tsx`, `chatStore.ts`, `test_markdown_task_list_checkboxes.py`, `test_v2_markdown_task_list_logic.mjs`, `MARKDOWN_CHECKLIST_CHECKBOXES.md`)
+
+### **(v0.261.543)**
+
+#### Bug Fixes
+
+*   **41 More Listed Tests Pass**
+    *   Source checks follow code that moved or was renamed, each traced to its commit: the `[STREAMING]`, `[DOCUMENT_ANALYSIS]`, `[SK_CHAT]` and related log tags (#1160); stream responses that pass `content_check_settings`, the retry-without-tools path that skips delegated attempts, and the reattach stream; the chat agent picker, which since #812 lists preloaded agents and reads the conversation's scope from `chat-conversation-scope.js`; the agent unlock imports; New Foundry, Foundry workflow and OpenAI-compatible providers (the visible-provider set, the fetch button label, the `v1` API default); the endpoint modal in `_multiendpoint_modal.html`, the endpoint migration in `functions_settings.py`, and Foundry discovery's shared scope resolver; endpoint saves that persist at once through the V2 API (864bfe8eb), so the old "Please save your settings" toast is gone; retries that no longer use the compatibility bridge (0932e5789); the saved `selected_agent` fallback removed in #912; the default-title helper; `build_agent_function_choice_behavior` (a3f9df384); the non-blocking audio runtime peek (e7c179a0f); the background upload dispatcher's `_impl`; the wider AI message bubble; the tags guard; the voice turn's `onDone` wrapper (87b74bd4d); and the stamped personal agent copy.
+    *   Version checks accept later versions: exact `VERSION = "..."` and `deployers/version.txt` pins became minimums, and the `tj-actions/changed-files` check accepts the full-SHA pin Dependabot moved it to.
+    *   Six entries stay listed with a product reason naming the commit: five V2 Admin Settings schema disagreements (`enable_multi_model_endpoints` default, 87c0891fe; `m365_trusted_download_hosts` list default on a text field, ad85fc3c9; three orchestration limits that skip their gate's own gate, 97cd34571, 256245dbd, 7efabcf0a; the `workflow_completeness_max_corrections` step, 7efabcf0a; the unclaimed `chat_content_settings_present` marker, 038758814), and the collaboration invite toast, which loses its action button because the global toast turns a DOM message into text (6f4e38948). The five Swagger caching checks need a live server and are now marked blocked.
+    *   `functional_tests/known_failures.txt` goes from 394 entries to 353.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_chat_stream_*.py`, `test_*agent_dropdown*.py`, `test_new_foundry_*.py`, `docs/contributing/testing.md`)
 
 ### **(v0.261.542)**
 

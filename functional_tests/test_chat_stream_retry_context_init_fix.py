@@ -1,7 +1,7 @@
 # test_chat_stream_retry_context_init_fix.py
 """
 Functional test for streaming retry context initialization.
-Version: 0.240.081
+Version: 0.261.543
 Implemented in: 0.240.080
 
 This test ensures the streaming chat route initializes retry/edit context before
@@ -51,8 +51,16 @@ def test_stream_route_initializes_retry_context_before_use():
 
     retry_assignment_index = stream_source.find("retry_user_message_id = data.get('retry_user_message_id') or data.get('edited_user_message_id')")
     retry_flag_index = stream_source.find('is_retry = bool(retry_user_message_id)')
-    compatibility_mode_index = stream_source.find("compatibility_mode = bool(data.get('image_generation')) or is_retry")
-    assistant_attempt_index = stream_source.find('assistant_thread_attempt = retry_thread_attempt if is_retry else 1')
+    # 0932e5789 ("Fix retry edit streaming parity") stopped routing retries through the
+    # compatibility bridge, and the attempt number moved into a shared helper that the
+    # route calls with is_retry=is_retry. The guarded order is unchanged: is_retry is set
+    # before anything reads it.
+    compatibility_mode_index = stream_source.find("compatibility_mode = bool(data.get('image_generation'))")
+    assistant_attempt_index = stream_source.find('is_retry=is_retry', retry_flag_index)
+    assert (
+        'assistant_thread_attempt = retry_thread_attempt if is_retry and retry_thread_attempt is not None else 1'
+        in route_source
+    ), 'Expected the assistant thread helper to take its attempt number from the retry state.'
 
     assert retry_assignment_index != -1, 'Expected stream route to initialize retry_user_message_id.'
     assert retry_flag_index != -1, 'Expected stream route to initialize is_retry.'

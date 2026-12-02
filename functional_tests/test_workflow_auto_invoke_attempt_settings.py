@@ -2,7 +2,7 @@
 # test_workflow_auto_invoke_attempt_settings.py
 """
 Functional test for workflow auto-invoke attempt settings.
-Version: 0.241.194
+Version: 0.261.543
 Implemented in: 0.241.193
 Updated in: 0.241.194
 
@@ -64,7 +64,10 @@ def test_workflow_auto_invoke_attempt_settings_wiring() -> None:
     assert "maximum_auto_invoke_attempts=get_max_auto_invoke_attempts(settings)" in loader_content, (
         "Expected agent construction to use the configured auto-invoke attempt limit."
     )
-    assert "maximum_auto_invoke_attempts=get_max_auto_invoke_attempts(agent_config)" in loader_content, (
+    # a3f9df384 routes agent prompt settings through build_agent_function_choice_behavior,
+    # which keeps the configured limit and turns tools off for routes without tool calling.
+    assert "prompt_exec_settings.function_choice_behavior = build_agent_function_choice_behavior(" in loader_content
+    assert "def build_agent_function_choice_behavior(agent_config, settings=None):" in loader_content, (
         "Expected prompt execution settings to use the configured auto-invoke attempt limit."
     )
     assert "def get_workflow_kernel_settings(settings):" in workflow_runner_content, (

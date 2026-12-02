@@ -2,7 +2,7 @@
 # test_markdown_processing_batches_search_writes.py
 """
 Functional test for Markdown document processing batch Search writes.
-Version: 0.261.006
+Version: 0.261.543
 Implemented in: 0.261.004
 Updated in: 0.261.006 for transient OrderedDict retry coverage.
 
@@ -51,7 +51,10 @@ def test_process_md_uses_batch_chunk_writer():
 def test_markdown_dispatch_uses_ordered_dict_retry_helper():
     """The background dispatcher should retry the known transient Markdown parser error."""
     module_tree = ast.parse(FUNCTIONS_DOCUMENTS_PATH.read_text(encoding="utf-8"))
-    dispatcher = _find_function(module_tree, "process_document_upload_background")
+    # The public dispatcher now runs its work in _process_document_upload_background_impl.
+    public_dispatcher = _find_function(module_tree, "process_document_upload_background")
+    assert "_process_document_upload_background_impl" in _called_function_names(public_dispatcher)
+    dispatcher = _find_function(module_tree, "_process_document_upload_background_impl")
     retry_helper = _find_function(module_tree, "_process_markdown_with_ordered_dict_retry")
     source = FUNCTIONS_DOCUMENTS_PATH.read_text(encoding="utf-8")
     dispatcher_calls = _called_function_names(dispatcher)

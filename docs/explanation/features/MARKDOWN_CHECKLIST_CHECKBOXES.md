@@ -11,7 +11,7 @@ Replies often contain markdown checklists:
 
 The chat already drew these as checkboxes, but they were read-only. They can now be ticked and cleared, each click is saved to the message, and the checklist carries through to Word, PowerPoint, PDF and email exports.
 
-**Version implemented:** 0.261.543
+**Version implemented:** 0.261.544
 
 **Dependencies:** marked (GFM task lists, classic chat), react-markdown with remark-gfm (V2 chat), markdown2 and python-docx (Word export), python-pptx (PowerPoint export), PyMuPDF Story (PDF export).
 

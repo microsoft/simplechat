@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for personal agent user_id persistence.
-Version: 0.236.050
+Version: 0.261.543
 Implemented in: 0.236.050
 
 This test ensures personal agent saves assign user_id to the persisted payload.
@@ -21,8 +21,9 @@ def test_personal_agent_user_id_saved():
     file_path = os.path.join(repo_root, "application", "single_app", "functions_personal_agents.py")
     content = read_file_text(file_path)
 
-    assert "agent_data['user_id'] = user_id" in content, "Expected user_id to be set on persisted agent payload."
-    assert "agent_data['last_updated']" in content, "Expected last_updated to be set on persisted agent payload."
+    # The save now stamps the sanitized copy (cleaned_agent) that it persists.
+    assert "cleaned_agent['user_id'] = user_id" in content, "Expected user_id to be set on persisted agent payload."
+    assert "cleaned_agent['last_updated']" in content, "Expected last_updated to be set on persisted agent payload."
 
     print("✅ Personal agent save user_id persistence verified.")
 
