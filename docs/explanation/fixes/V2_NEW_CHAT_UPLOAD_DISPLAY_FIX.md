@@ -1,6 +1,6 @@
 # V2 new chat: an attached file is not shown until reload
 
-Fixed in version: **0.261.531**
+Fixed in version: **0.261.533**
 
 Application version tracking: `application/single_app/config.py`.
 

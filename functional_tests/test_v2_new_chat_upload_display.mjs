@@ -1,6 +1,6 @@
 // test_v2_new_chat_upload_display.mjs
-// Version: 0.261.531
-// Implemented in: 0.261.531
+// Version: 0.261.533
+// Implemented in: 0.261.533
 // A file attached before a V2 chat exists creates the conversation and saves its own message on
 // upload, but the screen adopts that conversation only when the first message is sent. This runs
 // the real chat store and composer draft helper against synthetic HTTP: after the send, the upload's

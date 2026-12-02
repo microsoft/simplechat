@@ -479,7 +479,16 @@ def reference_prompt(instruction, count):
     if reference_count <= 0:
         return clean_instruction
     if reference_count == 1:
-        prefix = "Use the attached reference image as the visual basis."
+        # Worded as an edit of the attached image, not as a new image "based on" it. With a
+        # single source the request is almost always a change to that picture ("remove the
+        # caption", "make it night"), and a "visual basis" invites a loose re-creation that
+        # redraws everything the reader wanted kept.
+        return (
+            f"Edit the attached image as follows: {clean_instruction}\n\n"
+            "Keep every part of the image that this does not change as it appears in the "
+            "attached image, including its composition, framing, subjects, colors, lettering, "
+            "and style."
+        )
     else:
         prefix = (
             f"Use the {reference_count} attached reference images, numbered image 1 through "
