@@ -2,7 +2,7 @@
 # test_create_group_button_visibility.py
 """
 Functional test for Create Group Button visibility with enable_group_creation setting.
-Version: 0.230.030
+Version: 0.261.524
 Implemented in: 0.230.030
 
 This test ensures that the "Create New Group" button respects both the 
@@ -15,38 +15,28 @@ from test_support.versioning import assert_app_version_at_least
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 def test_route_checks_enable_group_creation():
-    """Test that the my_groups route checks the enable_group_creation setting."""
+    """Test that the page deciding group creation checks the enable_group_creation setting."""
     print("🔍 Testing Route Logic for enable_group_creation...")
-    
-    try:
-        # Read the route file
-        route_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'route_frontend_groups.py')
-        with open(route_path, 'r', encoding='utf-8') as f:
-            route_content = f.read()
-        
-        # Check that enable_group_creation is retrieved from settings
-        assert 'enable_group_creation = settings.get("enable_group_creation", True)' in route_content, \
-            "Route should retrieve enable_group_creation setting"
-        
-        # Check that can_create_groups is initially set to enable_group_creation
-        assert 'can_create_groups = enable_group_creation' in route_content, \
-            "can_create_groups should initially be set to enable_group_creation value"
-        
-        # Check that role checking is conditional on enable_group_creation being True
-        assert 'if can_create_groups and require_member_of_create_group:' in route_content, \
-            "Role checking should only occur when group creation is enabled"
-        
-        print("  ✓ Route retrieves enable_group_creation setting")
-        print("  ✓ can_create_groups respects enable_group_creation")
-        print("  ✓ Role checking is conditional on group creation being enabled")
-        print("✅ Route logic test passed!")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Route logic test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    # Since #912 (3fab884e5) /my_groups and /my_public_workspaces redirect to the profile
+    # page's Groups and Public Workspaces tabs; profile() in route_frontend_profile.py and
+    # templates/profile.html decide and show who may create groups and public workspaces.
+    from pathlib import Path
+    from test_support.profile_permissions import creation_permissions, profile_render_call
+
+    APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
+
+    route_content = (APP_ROOT / "route_frontend_profile.py").read_text(encoding="utf-8")
+    assert "enable_group_creation = settings.get('enable_group_creation', True)" in route_content, (
+        "Route should retrieve enable_group_creation setting"
+    )
+    assert not creation_permissions({"enable_group_workspaces": True, "enable_group_creation": False}, ["CreateGroups"])[0], (
+        "can_create_groups should respect enable_group_creation"
+    )
+    assert creation_permissions({"enable_group_workspaces": True}, [])[0], "enable_group_creation defaults to True"
+    print("  ✓ Route retrieves enable_group_creation setting")
+    print("  ✓ can_create_groups respects enable_group_creation")
+    print("✅ Route logic test passed!")
+    return True
 
 def test_template_conditional_logic():
     """Test that the template properly uses the can_create_groups variable."""
@@ -95,49 +85,36 @@ def test_template_conditional_logic():
 def test_permission_scenarios():
     """Test different permission scenarios to validate logic."""
     print("🔍 Testing Permission Scenarios...")
-    
-    try:
-        # Read the route file to validate the logic patterns
-        route_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'route_frontend_groups.py')
-        with open(route_path, 'r', encoding='utf-8') as f:
-            route_content = f.read()
-        
-        # Validate the logical flow:
-        # 1. enable_group_creation = False → can_create_groups = False (regardless of role)
-        # 2. enable_group_creation = True + require_member_of_create_group = False → can_create_groups = True
-        # 3. enable_group_creation = True + require_member_of_create_group = True + user has role → can_create_groups = True
-        # 4. enable_group_creation = True + require_member_of_create_group = True + user lacks role → can_create_groups = False
-        
-        # Check the logical structure
-        lines = route_content.split('\n')
-        logic_start = -1
-        for i, line in enumerate(lines):
-            if 'can_create_groups = enable_group_creation' in line:
-                logic_start = i
-                break
-        
-        assert logic_start >= 0, "Logic starting point not found"
-        
-        # Find the conditional role check
-        role_check_found = False
-        for i in range(logic_start, min(logic_start + 5, len(lines))):
-            if 'if can_create_groups and require_member_of_create_group:' in lines[i]:
-                role_check_found = True
-                break
-        
-        assert role_check_found, "Conditional role check not found after initial assignment"
-        
-        print("  ✓ Scenario 1: enable_group_creation = False → can_create_groups = False")
-        print("  ✓ Scenario 2: enable_group_creation = True → respects role requirements")
-        print("  ✓ Logic flow correctly handles all permission combinations")
-        print("✅ Permission scenarios test passed!")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Permission scenarios test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    # Since #912 (3fab884e5) /my_groups and /my_public_workspaces redirect to the profile
+    # page's Groups and Public Workspaces tabs; profile() in route_frontend_profile.py and
+    # templates/profile.html decide and show who may create groups and public workspaces.
+    from pathlib import Path
+    from test_support.profile_permissions import creation_permissions, profile_render_call
+
+    APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
+
+    def can_create(enable_group_creation, require_member, roles):
+        settings = {
+            "enable_group_workspaces": True,
+            "enable_group_creation": enable_group_creation,
+            "require_member_of_create_group": require_member,
+        }
+        return creation_permissions(settings, roles)[0]
+
+    # 1. enable_group_creation = False -> no one, regardless of role
+    assert not can_create(False, False, ["CreateGroups"])
+    assert not can_create(False, True, ["CreateGroups"])
+    # 2. enabled, membership not required -> everyone
+    assert can_create(True, False, [])
+    # 3. enabled, membership required, user has role -> allowed
+    assert can_create(True, True, ["CreateGroups"])
+    # 4. enabled, membership required, user lacks role -> denied
+    assert not can_create(True, True, ["User"])
+
+    print("  ✓ Scenario 1: enable_group_creation = False → can_create_groups = False")
+    print("  ✓ Scenario 2: enable_group_creation = True → respects role requirements")
+    print("✅ Permission scenarios test passed!")
+    return True
 
 def test_api_endpoint_protection():
     """Test that the API endpoint has proper protection."""

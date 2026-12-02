@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.524)**
+
+#### Bug Fixes
+
+*   **37 More Listed Tests Pass (Source Checks)**
+    *   Swagger checks read each route's decorators from the parsed file (new `test_support/route_decorators.py`). Routes moved to blueprint `@bp.route` and some span several lines (094424bc0), so counting `@app.route(` lines found nothing; the checks now cover every route, including the ones added since, instead of fixed counts. The agents check uses the real Semantic Kernel MCP connector instead of a stub that lacked `_mcp_call_tool_result_to_kernel_contents`.
+    *   Group and public workspace creation is decided on the profile page since #912, where My Groups and My Public Workspaces now lead. A new helper (`test_support/profile_permissions.py`) runs the profile route's own permission statements, so the scenarios (creation off, role required, role held) are checked by outcome. The admin toggle is the inverted **Disable Group Creation** and Control Center's save button is bound by a listener (ce140f5c0).
+    *   Control Center checks follow the blueprint registration, the `control_center_required('admin')` gate and the namespaced sidebar link; the menu check finds the configurable public workspace label; the health check card is now one **Health Check** section; video indexer log tags follow #1160's renames; content-safety checks read files from `application/single_app` and test `normalize_image_generation_error` directly.
+    *   Two checks of the original workflow page were removed with that page (b52043247).
+    *   Two entries stay listed with a product reason: since #1467 an OpenAI `moderation_blocked` image refusal is reported as a 502 technical error instead of a content-safety refusal, and since #528 deleting a video document no longer deletes the video from Video Indexer. Eight entries that need a live server, Cosmos account or storage account are marked `blocked`.
+    *   `functional_tests/known_failures.txt` goes from 552 entries to 515.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_support/route_decorators.py`, `test_support/profile_permissions.py`, `test_backend_*_swagger_integration.py`, `test_control_center_functionality.py`, `test_create_group_permission_fix.py`, `test_content_safety_error_handling.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.522)**
 
 #### New Features

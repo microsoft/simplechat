@@ -2,7 +2,7 @@
 # test_create_public_workspace_permission_fix.py
 """
 Functional test for Create Public Workspace Permission Display Fix.
-Version: 0.227.013
+Version: 0.261.524
 Implemented in: 0.227.013
 
 This test ensures that the "Create New Public Workspace" button is only shown to users
@@ -17,86 +17,43 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 def test_create_public_workspace_button_visibility():
     """Test that the Create Public Workspace button is conditionally displayed based on user permissions."""
     print("🔍 Testing Create Public Workspace Button Permission Display...")
-    
-    try:
-        # Read the my_public_workspaces template
-        template_path = os.path.join(os.path.dirname(__file__), "../application/single_app/templates/my_public_workspaces.html")
-        
-        if not os.path.exists(template_path):
-            raise FileNotFoundError(f"Template file not found: {template_path}")
-        
-        with open(template_path, 'r', encoding='utf-8') as f:
-            template_content = f.read()
-        
-        # Check that the Create Public Workspace button is conditionally displayed
-        if '{% if can_create_public_workspaces %}' not in template_content:
-            raise AssertionError("Create Public Workspace button should be conditionally displayed based on can_create_public_workspaces")
-        
-        # Check that the button is properly wrapped in the conditional
-        create_button_section = template_content[template_content.find('Create New Public Workspace'):template_content.find('</button>', template_content.find('Create New Public Workspace')) + 9]
-        
-        if '{% if can_create_public_workspaces %}' not in template_content[:template_content.find(create_button_section)]:
-            raise AssertionError("Create Public Workspace button section should be within can_create_public_workspaces conditional")
-        
-        # Check that the modal is also conditionally displayed
-        if '{% if can_create_public_workspaces %}' not in template_content[template_content.find('<!-- Create Public Workspace Modal -->'):]:
-            raise AssertionError("Create Public Workspace modal should also be conditionally displayed")
-        
-        # Check that JavaScript variable is passed from backend
-        if 'window.canCreatePublicWorkspaces = {{ can_create_public_workspaces|tojson }}' not in template_content:
-            raise AssertionError("JavaScript should receive canCreatePublicWorkspaces permission from backend")
-        
-        print("✅ Template correctly implements conditional Create Public Workspace button display")
-        
-        # Check the route file for permission logic
-        route_path = os.path.join(os.path.dirname(__file__), "../application/single_app/route_frontend_public_workspaces.py")
-        
-        if not os.path.exists(route_path):
-            raise FileNotFoundError(f"Route file not found: {route_path}")
-        
-        with open(route_path, 'r', encoding='utf-8') as f:
-            route_content = f.read()
-        
-        # Check that route passes can_create_public_workspaces to template
-        if 'can_create_public_workspaces = True' not in route_content:
-            raise AssertionError("Route should set can_create_public_workspaces variable")
-        
-        if 'require_member_of_create_public_workspace = settings.get("require_member_of_create_public_workspace", False)' not in route_content:
-            raise AssertionError("Route should check require_member_of_create_public_workspace setting")
-        
-        if "'CreatePublicWorkspaces' in user['roles']" not in route_content:
-            raise AssertionError("Route should check for CreatePublicWorkspaces role")
-        
-        if 'can_create_public_workspaces=can_create_public_workspaces' not in route_content:
-            raise AssertionError("Route should pass can_create_public_workspaces to template")
-        
-        # Check that the problematic decorator was removed from my_public_workspaces route
-        my_workspaces_start = route_content.find('def my_public_workspaces')
-        next_function_start = route_content.find('@app.route', my_workspaces_start + 10)  # Find next route after my_public_workspaces
-        
-        if my_workspaces_start == -1:
-            raise AssertionError("my_public_workspaces function not found")
-        
-        if next_function_start == -1:
-            # If no next function, check from my_public_workspaces to end
-            my_workspaces_section = route_content[my_workspaces_start:]
-        else:
-            # Check only the my_public_workspaces section up to the next route
-            my_workspaces_section = route_content[my_workspaces_start:next_function_start]
-        
-        if '@create_public_workspace_role_required' in my_workspaces_section:
-            raise AssertionError("@create_public_workspace_role_required decorator should be removed from my_public_workspaces route")
-        
-        print("✅ Route correctly implements permission checking logic")
-        
-        print("✅ Create Public Workspace Permission Display Fix test passed!")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    # Since #912 (3fab884e5) /my_groups and /my_public_workspaces redirect to the profile
+    # page's Groups and Public Workspaces tabs; profile() in route_frontend_profile.py and
+    # templates/profile.html decide and show who may create groups and public workspaces.
+    from pathlib import Path
+    from test_support.profile_permissions import creation_permissions, profile_render_call
+
+    APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
+
+    public_route = (APP_ROOT / "route_frontend_public_workspaces.py").read_text(encoding="utf-8")
+    assert "redirect(url_for('frontend_profile.profile', tab='public-workspaces'))" in public_route
+    profile_template = (APP_ROOT / "templates" / "profile.html").read_text(encoding="utf-8")
+    assert "{% set profile_can_create_public_workspaces_from_settings = profile_public_workspaces_enabled and (not profile_requires_create_public_workspace or 'CreatePublicWorkspaces' in profile_user_roles) %}" in profile_template
+    button = profile_template.index('data-bs-target="#profileCreatePublicWorkspaceModal"')
+    assert profile_template.rfind("{% if profile_can_create_public_workspaces %}", 0, button) > profile_template.rfind("{% endif %}", 0, button), (
+        "Create Public Workspace button section should be within the profile_can_create_public_workspaces conditional"
+    )
+    modal = profile_template.index('<div class="modal fade" id="profileCreatePublicWorkspaceModal"')
+    assert profile_template.rfind("{% if profile_can_create_public_workspaces %}", 0, modal) > profile_template.rfind("{% endif %}", 0, modal), (
+        "Create Public Workspace modal should also be conditionally displayed"
+    )
+    assert "canCreatePublicWorkspaces: {{ profile_can_create_public_workspaces | tojson }}" in profile_template, (
+        "JavaScript should receive canCreatePublicWorkspaces permission from the page"
+    )
+    print("✅ Template correctly implements conditional Create Public Workspace button display")
+
+    assert "can_create_public_workspaces=can_create_public_workspaces" in profile_render_call(), (
+        "Route should pass can_create_public_workspaces to template"
+    )
+    # The page itself is open to every signed-in user; only creating is restricted.
+    from test_support.route_decorators import route_functions
+    my_workspaces = [route for route in route_functions("route_frontend_public_workspaces.py") if route["name"] == "my_public_workspaces"]
+    assert my_workspaces and "create_public_workspace_role_required" not in my_workspaces[0]["decorator_names"], (
+        "@create_public_workspace_role_required decorator should be removed from my_public_workspaces route"
+    )
+    print("✅ Route correctly implements permission checking logic")
+    print("✅ Create Public Workspace Permission Display Fix test passed!")
+    return True
 
 def test_javascript_permission_handling():
     """Test that the JavaScript correctly handles permissions."""
@@ -141,47 +98,28 @@ def test_javascript_permission_handling():
 def test_permission_logic_correctness():
     """Test that the permission logic works correctly in different scenarios."""
     print("🔍 Testing Permission Logic Scenarios...")
-    
-    try:
-        # Read the route file to examine the logic
-        route_path = os.path.join(os.path.dirname(__file__), "../application/single_app/route_frontend_public_workspaces.py")
-        
-        with open(route_path, 'r', encoding='utf-8') as f:
-            route_content = f.read()
-        
-        # Verify the logic structure
-        expected_logic = [
-            "can_create_public_workspaces = True",
-            "if require_member_of_create_public_workspace:",
-            "'roles' in user and 'CreatePublicWorkspaces' in user['roles']"
-        ]
-        
-        for expected in expected_logic:
-            if expected not in route_content:
-                raise AssertionError(f"Expected logic not found: {expected}")
-        
-        print("✅ Permission logic structure is correct")
-        
-        # Check that the authentication functions exist
-        auth_path = os.path.join(os.path.dirname(__file__), "../application/single_app/functions_authentication.py")
-        
-        if os.path.exists(auth_path):
-            with open(auth_path, 'r', encoding='utf-8') as f:
-                auth_content = f.read()
-            
-            if 'create_public_workspace_role_required' in auth_content:
-                print("✅ Authentication decorator exists for API endpoints")
-            else:
-                print("⚠️  Authentication decorator not found - API endpoints may need protection")
-        
-        print("✅ Permission Logic Scenarios test passed!")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    # Since #912 (3fab884e5) /my_groups and /my_public_workspaces redirect to the profile
+    # page's Groups and Public Workspaces tabs; profile() in route_frontend_profile.py and
+    # templates/profile.html decide and show who may create groups and public workspaces.
+    from pathlib import Path
+    from test_support.profile_permissions import creation_permissions, profile_render_call
+
+    APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
+
+    on = {"enable_public_workspaces": True}
+    required = {"enable_public_workspaces": True, "require_member_of_create_public_workspace": True}
+    assert creation_permissions(on, [])[1], "Anyone may create public workspaces when membership is not required"
+    assert creation_permissions(required, ["CreatePublicWorkspaces"])[1], "CreatePublicWorkspaces members may create"
+    assert not creation_permissions(required, ["User"])[1], "Users without CreatePublicWorkspaces may not create"
+    assert not creation_permissions({"enable_public_workspaces": False}, ["CreatePublicWorkspaces"])[1], (
+        "Nobody may create public workspaces while they are off"
+    )
+    print("✅ Permission logic structure is correct")
+
+    auth_content = (APP_ROOT / "functions_authentication.py").read_text(encoding="utf-8")
+    assert "create_public_workspace_role_required" in auth_content, "Authentication decorator exists for API endpoints"
+    print("✅ Permission Logic Scenarios test passed!")
+    return True
 
 if __name__ == "__main__":
     tests = [test_create_public_workspace_button_visibility, test_javascript_permission_handling, test_permission_logic_correctness]

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Disable Group Creation setting fix.
-Version: 0.235.005
+Version: 0.261.524
 Implemented in: 0.235.004, 0.235.005
 
 This test ensures that the "Disable Group Creation" toggle in admin_settings.html
@@ -109,11 +109,13 @@ def test_control_center_toggle_exists():
         
         print("  ✓ Save function correctly inverts disable to enable")
         
-        # Verify the save button has onclick handler (fix for 0.235.005)
-        assert 'onclick="GroupManager.saveGlobalSettings()"' in template_content, \
-            "Save button missing onclick handler for GroupManager.saveGlobalSettings()"
+        # Verify the save button is bound to GroupManager.saveGlobalSettings (fix for
+        # 0.235.005). The inline onclick became an event listener (ce140f5c0).
+        assert 'id="saveGlobalGroupSettings"' in template_content, "Save button missing"
+        assert "document.getElementById('saveGlobalGroupSettings')?.addEventListener('click', this.saveGlobalSettings);" in template_content, \
+            "Save button not bound to GroupManager.saveGlobalSettings()"
         
-        print("  ✓ Save button has onclick handler bound to GroupManager.saveGlobalSettings()")
+        print("  ✓ Save button is bound to GroupManager.saveGlobalSettings()")
         
         print("✅ Control Center toggle test passed!")
         return True

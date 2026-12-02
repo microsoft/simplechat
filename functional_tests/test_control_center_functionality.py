@@ -9,7 +9,7 @@ This test validates:
 3. Access control and file upload restrictions work
 4. Authentication middleware properly enforces restrictions
 5. Frontend components render correctly
-Version: 0.261.474
+Version: 0.261.524
 Implemented in: 0.230.002
 """
 
@@ -45,10 +45,11 @@ def test_control_center_route_registration():
             print(f"❌ Missing import: {import_stmt}")
             return False
     
-    # Check for route registration calls
+    # Check for route registration calls. Routes are registered as blueprints since
+    # 094424bc0 ("Harden route blueprint security policies").
     required_registrations = [
-        'register_route_frontend_control_center(app)',
-        'register_route_backend_control_center(app)'
+        "register_route_blueprint('frontend_control_center', register_route_frontend_control_center",
+        "register_route_blueprint('backend_control_center', register_route_backend_control_center"
     ]
     
     for registration in required_registrations:
@@ -116,8 +117,10 @@ def test_control_center_javascript_exists():
         'showUserModal',
         'saveUserChanges',
         'executeBulkAction',
-        'handleAccessControl',
-        'handleFileUploadControl'
+        # The user modal saves access and file-upload restrictions through these routes.
+        # (handleAccessControl/handleFileUploadControl never existed in control-center.js.)
+        '/api/admin/control-center/users/${this.currentUser.id}/access`',
+        '/api/admin/control-center/users/${this.currentUser.id}/file-uploads`'
     ]
     
     for element in required_js_elements:
@@ -248,19 +251,31 @@ def test_control_center_api_endpoints():
             print(f"❌ Missing API endpoint: {endpoint}")
             return False
     
-    # Check for required decorators on endpoints
+    # Check the decorators on each of the four endpoints. Control Center routes are gated
+    # by @control_center_required('admin'), which replaced @admin_required.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from test_support.route_decorators import route_functions
+
+    routes_by_path = {}
+    for route in route_functions('route_backend_control_center.py'):
+        for path in route['paths']:
+            routes_by_path.setdefault(path, []).append(route)
     required_decorators = [
-        '@admin_required',
-        '@login_required',
-        '@swagger_route'
+        "control_center_required('admin')",
+        'login_required',
+        'swagger_route(security=get_auth_security())'
     ]
-    
-    for decorator in required_decorators:
-        if backend_content.count(decorator) >= 4:  # Should appear on all 4 endpoints
-            print(f"✅ Decorator properly applied: {decorator}")
-        else:
-            print(f"❌ Decorator not properly applied: {decorator}")
+    for endpoint in required_endpoints:
+        for route in routes_by_path.get(endpoint, []):
+            decorators = [text.replace(' ', '') for text in route['decorators']]
+            missing = [decorator for decorator in required_decorators if decorator.replace(' ', '') not in decorators]
+            if missing:
+                print(f"❌ Decorator not properly applied on {route['name']}: {missing}")
+                return False
+        if not routes_by_path.get(endpoint):
+            print(f"❌ No route function serves {endpoint}")
             return False
+    print("✅ Decorators properly applied on all four endpoints")
     
     print("✅ Control Center API endpoints properly defined")
     return True
@@ -275,7 +290,8 @@ def test_sidebar_navigation_integration():
         sidebar_content = f.read()
     
     # Check for Control Center link in admin section
-    if 'Control Center' in sidebar_content and "url_for('control_center')" in sidebar_content:
+    # The endpoint is namespaced by its blueprint since 094424bc0.
+    if 'Control Center' in sidebar_content and "url_for('frontend_control_center.control_center')" in sidebar_content:
         print("✅ Control Center link found in sidebar navigation")
     else:
         print("❌ Control Center link missing from sidebar navigation")
@@ -283,7 +299,7 @@ def test_sidebar_navigation_integration():
     
     # Check that it's in the admin section
     admin_section_start = sidebar_content.find('Admin')
-    control_center_link = sidebar_content.find("url_for('control_center')")
+    control_center_link = sidebar_content.find("url_for('frontend_control_center.control_center')")
     
     if admin_section_start != -1 and control_center_link != -1 and control_center_link > admin_section_start:
         print("✅ Control Center link properly placed in admin section")

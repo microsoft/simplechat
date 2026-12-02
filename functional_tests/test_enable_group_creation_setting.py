@@ -2,7 +2,7 @@
 # test_enable_group_creation_setting.py
 """
 Functional test for enable_group_creation setting implementation.
-Version: 0.261.518
+Version: 0.261.524
 Implemented in: 0.230.029
 
 This test ensures that the enable_group_creation setting works correctly across:
@@ -56,13 +56,20 @@ def test_admin_settings_template_includes_toggle():
         with open(template_path, 'r', encoding='utf-8') as f:
             template_content = compose_if_admin_settings(template_path, f.read())
         
-        # Check for enable_group_creation toggle
-        assert 'id="enable_group_creation"' in template_content, "enable_group_creation toggle missing from admin settings"
-        assert 'name="enable_group_creation"' in template_content, "enable_group_creation form name missing"
-        assert 'Enable Group Creation' in template_content, "Enable Group Creation label missing"
+        # The toggle is shown inverted as "Disable Group Creation" (ce140f5c0), the same
+        # way Control Center shows it; it is checked when enable_group_creation is False.
+        assert 'id="disable_group_creation"' in template_content, "disable_group_creation toggle missing from admin settings"
+        assert 'name="disable_group_creation"' in template_content, "disable_group_creation form name missing"
+        assert 'Disable Group Creation' in template_content, "Disable Group Creation label missing"
+        toggle = template_content.index('id="disable_group_creation"')
+        assert '{% if not settings.enable_group_creation %}checked{% endif %}' in template_content[toggle:toggle + 300], \
+            "Toggle not bound (inverted) to enable_group_creation"
         
         # Check that it's properly conditional on group workspaces
-        assert 'enable_group_creation_setting' in template_content, "enable_group_creation_setting wrapper missing"
+        wrapper = template_content.rfind('<div id="create_group_permission_setting"', 0, toggle)
+        assert wrapper >= 0, "create_group_permission_setting wrapper missing"
+        assert '{% if not settings.enable_group_workspaces %}style="display: none;"{% endif %}' in template_content[wrapper:toggle], \
+            "Toggle wrapper is not hidden while group workspaces are off"
         
         print("  ✓ enable_group_creation toggle exists in admin settings")
         print("  ✓ Toggle is properly labeled")
@@ -87,7 +94,8 @@ def test_admin_settings_backend_processes_toggle():
             backend_content = f.read()
         
         # Check that enable_group_creation is processed
-        assert "'enable_group_creation': form_data.get('enable_group_creation') == 'on'" in backend_content, "enable_group_creation not processed in backend"
+        # The form posts the inverted disable_group_creation toggle (ce140f5c0).
+        assert "'enable_group_creation': form_data.get('disable_group_creation') != 'on'" in backend_content, "enable_group_creation not processed in backend"
         
         print("  ✓ enable_group_creation is processed in admin settings backend")
         print("✅ Admin settings backend test passed!")
