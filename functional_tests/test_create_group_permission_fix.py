@@ -58,7 +58,7 @@ def test_permission_logic_correctness():
     # page's Groups and Public Workspaces tabs; profile() in route_frontend_profile.py and
     # templates/profile.html decide and show who may create groups and public workspaces.
     from pathlib import Path
-    from test_support.profile_permissions import creation_permissions, profile_render_call
+    from test_support.profile_permissions import creation_permissions
 
     APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
 

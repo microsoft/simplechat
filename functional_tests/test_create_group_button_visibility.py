@@ -21,7 +21,7 @@ def test_route_checks_enable_group_creation():
     # page's Groups and Public Workspaces tabs; profile() in route_frontend_profile.py and
     # templates/profile.html decide and show who may create groups and public workspaces.
     from pathlib import Path
-    from test_support.profile_permissions import creation_permissions, profile_render_call
+    from test_support.profile_permissions import creation_permissions
 
     APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
 
@@ -88,10 +88,7 @@ def test_permission_scenarios():
     # Since #912 (3fab884e5) /my_groups and /my_public_workspaces redirect to the profile
     # page's Groups and Public Workspaces tabs; profile() in route_frontend_profile.py and
     # templates/profile.html decide and show who may create groups and public workspaces.
-    from pathlib import Path
-    from test_support.profile_permissions import creation_permissions, profile_render_call
-
-    APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
+    from test_support.profile_permissions import creation_permissions
 
     def can_create(enable_group_creation, require_member, roles):
         settings = {
