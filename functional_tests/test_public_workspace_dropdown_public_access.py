@@ -1,7 +1,7 @@
 # test_public_workspace_dropdown_public_access.py
 """
 Functional test for public workspace dropdown access and search.
-Version: 0.241.152
+Version: 0.261.525
 Implemented in: 0.241.151
 
 This test ensures authenticated users can discover every public workspace in
@@ -237,7 +237,8 @@ def test_public_workspace_routes_and_dropdown_search_are_wired():
     assert "publicSearchInput.addEventListener('input', filterPublicDropdownItems);" in public_script
     assert "item.classList.toggle('d-none', !isVisible);" in public_script
     assert "No matching workspaces" in public_script
-    assert "No public workspaces are available. Select My Workspaces to create one." in public_script
+    # eea8b7156 words the empty state with the configured Public Workspace display name.
+    assert "emptyItem.textContent = `No ${publicWorkspaceLowerPlural} available. Select My Workspaces to create one.`;" in public_script
     assert "You are not a member of any public workspace" not in public_script
 
     print("[pass] Public workspace route and dropdown search wiring passed")

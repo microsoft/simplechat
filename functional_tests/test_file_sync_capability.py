@@ -2,7 +2,7 @@
 # test_file_sync_capability.py
 """
 Functional test for File Sync capability wiring.
-Version: 0.241.180
+Version: 0.261.525
 Implemented in: 0.241.042
 Updated in: 0.241.180
 
@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 from test_support.versioning import assert_app_version_at_least
 from test_support.templates import compose_if_admin_settings
+from test_support.nav import get_tab_ids
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -86,16 +87,21 @@ def test_file_sync_settings_and_routes():
     ]:
         assert removed_key not in settings_text
 
-    route_count = len(re.findall(r"@app\.route\(", route_text))
+    # afc064f29 registers File Sync routes on a blueprint (`@bp.route`); count either form.
+    route_count = len(re.findall(r"@(?:app|bp)\.route\(", route_text))
     swagger_count = route_text.count("@swagger_route(security=get_auth_security())")
     assert route_count > 0
     assert route_count == swagger_count
-    identity_route_count = len(re.findall(r"@app\.route\(", identity_route_text))
+    identity_route_count = len(re.findall(r"@(?:app|bp)\.route\(", identity_route_text))
     identity_swagger_count = identity_route_text.count("@swagger_route(security=get_auth_security())")
     assert identity_route_count > 0
     assert identity_route_count == identity_swagger_count
-    assert "register_route_backend_file_sync(app)" in app_text
-    assert "register_route_backend_workspace_identities(app)" in app_text
+    # afc064f29 registers both as login-required blueprints.
+    assert "register_route_blueprint('backend_file_sync', register_route_backend_file_sync, login_required_blueprint)" in app_text
+    assert (
+        "register_route_blueprint('backend_workspace_identities', register_route_backend_workspace_identities, "
+        "login_required_blueprint)"
+    ) in app_text
 
 
 def test_file_sync_service_security_shapes():
@@ -301,15 +307,18 @@ def test_file_sync_admin_and_sidebar_discovery():
     assert "search_all_groups" in backend_route
     assert "search_all_public_workspaces" in backend_route
 
-    assert 'id="file-sync-tab"' in admin_template
+    # c1bfca2a8 renders the tab strip from admin_settings_nav.py; the panes keep their ids.
+    assert "file-sync" in get_tab_ids()
+    assert "workspace-identities" in get_tab_ids()
     assert 'id="file-sync"' in admin_template
-    assert 'id="workspace-identities-tab"' in admin_template
+    assert 'aria-labelledby="file-sync-tab"' in admin_template
     assert 'id="workspace-identities"' in admin_template
     assert 'id="global-workspace-identities-root"' in admin_template
     assert 'data-identity-api-base="/api/admin/workspace-identities/global"' in admin_template
     assert 'id="file-sync-section"' in admin_template
     assert 'id="file_sync_settings"' in admin_template
-    assert "Redis Cache must be enabled" in admin_template
+    # 8c85fd9cb announces the Redis prerequisite through the shared requires-option markup.
+    assert 'data-requires-label="Redis Cache"' in admin_template
     assert "get_file_sync_config" in admin_route
     assert "parse_file_sync_list" not in admin_route
     assert "file_sync_allowed_users" not in admin_route

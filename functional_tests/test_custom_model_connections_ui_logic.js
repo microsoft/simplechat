@@ -1,7 +1,7 @@
 // test_custom_model_connections_ui_logic.js
 /*
 Functional tests for Custom connection form logic.
-Version: 0.261.122
+Version: 0.261.525
 Implemented in: 0.261.107
 Uses the existing TypeScript dependency and Node runner without a browser or service.
 */
@@ -99,8 +99,8 @@ for (const apiType of ['openai', 'azure_openai']) {
             image_generation: { api: 'responses', api_version: '2025-04-01-preview' },
         };
         const draft = connections.toEditableConnection(candidate);
-        assert.equal(connections.embeddingConnectionUnavailableReason(draft), null);
-        assert.equal(connections.defaultEmbeddingApi(draft), apiType);
+        assert.equal(connections.embeddingConnectionUnavailableReason(draft, draft.models[0]), null);
+        assert.equal(connections.defaultEmbeddingApi(draft, draft.models[0]), apiType);
         assert.equal(Object.keys(connections.validateConnection(draft)).length, 0);
         const payload = connections.buildConnectionPayload(draft);
         assert.equal(payload.provider, 'custom');
@@ -119,7 +119,8 @@ for (const apiType of ['openai', 'azure_openai']) {
         assert.ok(connections.validateConnection(incomplete).model_0_dimensions);
         const mismatched = structuredClone(candidate);
         mismatched.connection.operation_settings.embeddings.api = apiType === 'openai' ? 'azure_openai' : 'openai';
-        assert.match(connections.validateConnection(mismatched).embedding_api, /must match/);
+        // a8c17078a: embedding routing is checked per model, so the error names the model's field.
+        assert.match(connections.validateConnection(mismatched).model_0_embedding_api, /must match/);
     }
 }
 
@@ -138,7 +139,7 @@ for (const [apiType, authType] of [
     assert.equal(Object.keys(connections.validateConnection(candidate)).length, 0, 'Existing Custom chat remains valid.');
     assert.equal(connections.buildDefaultModelChoices([candidate]).length, 1);
     candidate.models = [structuredClone(embeddingModel)];
-    assert.match(connections.embeddingConnectionUnavailableReason(candidate), /API key or bearer/);
+    assert.match(connections.embeddingConnectionUnavailableReason(candidate, candidate.models[0]), /API key or bearer/);
     assert.match(connections.validateConnection(candidate).model_0_supportsEmbeddings, /API key or bearer/);
 }
 

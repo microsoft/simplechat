@@ -2,7 +2,7 @@
 # test_v2_control_center_foundation.py
 """
 Functional test for the V2 Control Center foundation.
-Version: 0.261.292
+Version: 0.261.525
 Implemented in: 0.261.278
 
 This test covers the shared access capability contract, bootstrap wiring, stable
@@ -92,7 +92,9 @@ def test_bootstrap_publishes_control_center_capabilities():
     """The SPA receives the same server-computed authorization contract."""
     source = _source(BOOTSTRAP)
     assert "get_control_center_capabilities" in source
-    assert '"control_center": get_control_center_capabilities(session_user, settings)' in source
+    # 864bfe8eb computes each bootstrap block once (timed) and then publishes it.
+    assert "control_center = get_control_center_capabilities(session_user, settings)" in source
+    assert '"control_center": control_center,' in source
 
 
 def test_activity_log_backfill_is_removed_from_both_control_centers():

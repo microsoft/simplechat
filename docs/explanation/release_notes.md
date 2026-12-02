@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.525)**
+
+#### Bug Fixes
+
+*   **44 More Listed Tests Pass**
+    *   Twelve JavaScript tests follow the current client: embedding routing is set per model since a8c17078a (errors name `model_N_embedding_*`, the helpers take the model), workflow endpoint options carry their `scope_id` (e7c179a0f), the stop request's answer names its `outcome` (55168baef), phase groups and progress lines read "Gather evidence", "Prepare answer", "Deliver file" (391a86f95), `conversation_send` holds the approval floor too (#1835), the auto-run guard also skips a plan awaiting fresh review (28e5d092d), and unresolved saved actions are listed without their internal id (6ec59e2ed).
+    *   The Workflow Activity page probe moved to `functional_tests/test_support/workflow_activity_logic_probe.mjs`: only `test_v2_workflow_activity.py` can build the server snapshots it reads, and that test still runs it.
+    *   Source checks follow code that moved or was renamed: the standardized log tags (#1160), the V2 bootstrap's timed `measure(...)` gates and once-computed blocks (864bfe8eb), the authorized document lookup and stored enhanced-citations flag (816d1448b, #855), File Sync's blueprint routes and the Admin Settings navigation map (afc064f29, c1bfca2a8), the collaboration event cursor (2d35effa0), the DAI debug flag read from settings (0ed48201b), family identities in DAI shadow validation (b653c9d72), and the workflow runner's durable task loop and per-execution run items (4e30ae4d0, 266500843).
+    *   Five entries stay listed with a product reason: the Admin Settings AI Connections pane repeats three Custom network-policy controls with the same ids and names (2546e4d16); the V2 action registry has no Microsoft Decision type (a3f9df384); #1160's tag rename also changed user-visible collaboration placeholders such as `[Uploaded image]`; and the File Sync group and public-workspace assignment dialogs have no script behind them (#912).
+    *   `functional_tests/known_failures.txt` goes from 552 entries to 508.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_v2_model_connections_logic.mjs`, `test_shared_ai_connections_ui_logic.mjs`, `test_v2_workflow_activity.py`, `test_file_sync_capability.py`, `test_cosmos_wave4b_document_access_shadow_validation.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.524)**
 
 #### Bug Fixes

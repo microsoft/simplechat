@@ -1,5 +1,5 @@
 // test_v2_orchestration_workflow_handoff_client.mjs
-// Version: 0.261.295
+// Version: 0.261.525
 // Implemented in: 0.261.295
 // Executes V2's client for Phase 7 workflow hand-offs (7b) against a fetch that records every
 // request: the list parser (fail closed, with actions as the server's strings), Accept in both
@@ -2124,9 +2124,16 @@ test('a plan that hands work off always waits for its user, and the card says ap
     assert.ok(PLAN_CARD.includes(
         "const isTimed = plan?.approval.mode === 'timed' && !held && !(plan && planHasApprovalFloor(plan));",
     ));
-    assert.ok(CONTROLLER.includes("settledPlan.approval.mode === 'auto' &&\n            !planHasApprovalFloor(settledPlan) &&"));
+    // The auto-run condition also skips a plan awaiting fresh review (28e5d092d); the floor
+    // guard is still one of its conjuncts.
+    const autoRun = CONTROLLER.match(/const autoRun =\n([\s\S]*?);\n/)?.[1] ?? '';
+    assert.ok(autoRun.includes("settledPlan.approval.mode === 'auto' &&"));
+    assert.ok(autoRun.includes('!planHasApprovalFloor(settledPlan) &&'));
+    // An automatic start is refused for a held plan or one with a floor (and, since 28e5d092d,
+    // one awaiting fresh review).
+    assert.ok(CONTROLLER.includes('|| (params.automatic && (plan.requires_fresh_review'));
     assert.ok(CONTROLLER.includes(
-        '|| (params.automatic && (selectHasPlanHold(store, conversationId, turnId) || planHasApprovalFloor(plan)))) {',
+        '|| selectHasPlanHold(store, conversationId, turnId) || planHasApprovalFloor(plan)))) {',
     ));
 
     // The approval card says why it waits, and that approving only prepares the workflow, as plain text.

@@ -2,7 +2,7 @@
 # test_file_sync_azure_blob_storage.py
 """
 Functional test for Azure Blob Storage File Sync.
-Version: 0.261.172
+Version: 0.261.525
 Implemented in: 0.250.067
 Security hardening in: 0.250.068
 Container SAS support in: 0.250.069
@@ -839,8 +839,12 @@ def test_file_sync_routes_do_not_disclose_exception_details():
     assert "from functions_appinsights import log_event" in route_text
     assert "FileSyncPublicValidationError" in route_text
     assert "error.public_message" in route_text
-    assert '"[FileSync] Request failed."' in route_text
-    assert '"error": str(error)' in route_text
+    # #1160 (2abda5219) standardized the log tag to [FILE_SYNC].
+    assert '"[FILE_SYNC] Request failed."' in route_text
+    # The log names the exception type (and the traceback for unexpected errors), never its text.
+    assert '"exception_type": type(error).__name__' in route_text
+    assert "exceptionTraceback=not expected_error" in route_text
+    assert '"error": str(error)' not in route_text
     assert "return _error(str(error)" not in route_text
     for public_message in [
         "You do not have permission to perform this File Sync operation.",

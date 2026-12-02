@@ -3,7 +3,7 @@
 """
 Functional test for chat OpenAI client timeouts, stream disconnect grace-period
 cancellation, document-action total deadlines, and dedicated chat-stream workers.
-Version: 0.261.387
+Version: 0.261.525
 Implemented in: 0.261.387
 
 This test ensures that:
@@ -294,7 +294,12 @@ def test_stream_close_and_worker_isolation_wiring():
     config_source = (APP_ROOT / "config.py").read_text(encoding="utf-8")
     gunicorn_source = (APP_ROOT / "gunicorn.conf.py").read_text(encoding="utf-8")
 
-    assert "**build_openai_client_timeout_options(settings)" in route_chats_source
+    # f08723dc9 moved chat client construction into functions_model_endpoint_runtime.py; the
+    # route builds no OpenAI client of its own.
+    runtime_source = (APP_ROOT / "functions_model_endpoint_runtime.py").read_text(encoding="utf-8")
+    assert "**build_openai_client_timeout_options(settings)," in runtime_source
+    assert "from functions_model_endpoint_runtime import (" in route_chats_source
+    assert "AzureOpenAI(" not in route_chats_source and "OpenAI(" not in route_chats_source
     assert "stream_close = getattr(stream, 'close', None)" in route_chats_source
     assert "current_app.extensions.get('chat_stream_executor')" in route_chats_source
     assert "CHAT_STREAM_EXECUTOR_MAX_WORKERS" in config_source

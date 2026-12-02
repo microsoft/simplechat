@@ -2,7 +2,7 @@
 # test_chat_workflow_results_admin.py
 """
 Functional test for the admin switch that lets chat answer from stored workflow results.
-Version: 0.261.214
+Version: 0.261.525
 Implemented in: 0.261.214
 
 This test ensures that ``enable_chat_workflow_results`` (Use Workflow Results In Chat) is off
@@ -309,7 +309,11 @@ def test_the_v2_bootstrap_reports_the_gate_not_the_raw_setting():
         key.value: ast.unparse(value) for key, value in zip(overrides.keys, overrides.values)
         if isinstance(key, ast.Constant)
     }
-    assert values[KEY] == "is_chat_workflow_results_enabled_for_user(settings, user_roles=current_user_roles)"
+    # 864bfe8eb times each per-user gate through the bootstrap timer's measure(phase, gate, ...).
+    assert values[KEY] == (
+        "measure('chat_workflow_results', is_chat_workflow_results_enabled_for_user, settings, "
+        "user_roles=current_user_roles)"
+    )
 
     build_feature_flags = run_source(
         top_level_functions(BACKEND_V2, ("_build_feature_flags",)), BACKEND_V2, {},

@@ -2,7 +2,7 @@
 # test_historical_enhanced_citation_revision_rendering_fix.py
 """
 Functional test for historical enhanced citation revision rendering fix.
-Version: 0.240.025
+Version: 0.261.525
 Implemented in: 0.240.025
 
 This test ensures older chat citations can fetch exact document metadata on
@@ -61,7 +61,9 @@ def test_enhanced_citations_route_exposes_exact_document_metadata_lookup():
     assert 'doc_response, status_code = get_document(user_id, doc_id)' in route_source
     assert 'get_document_blob_storage_info(raw_doc)' in route_source
     assert '"file_name": raw_doc.get("file_name")' in route_source
-    assert '"enhanced_citations": bool(blob_path)' in route_source
+    # #855 (5969ac143) reports the document's stored enhanced-citations flag, so media files
+    # without a page blob path are not misreported.
+    assert '"enhanced_citations": bool(raw_doc.get("enhanced_citations", False)),' in route_source
 
     print('✅ Enhanced citation metadata route passed')
     return True

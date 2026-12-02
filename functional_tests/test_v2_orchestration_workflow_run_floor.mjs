@@ -1,5 +1,5 @@
 // test_v2_orchestration_workflow_run_floor.mjs
-// Version: 0.261.295
+// Version: 0.261.525
 // Implemented in: 0.261.212
 // Executes the shared V2 plan normalization for plans that start a saved workflow: the approval
 // floor survives only as `{mode: 'manual'}`, the workflows the approval card names are parsed as
@@ -68,8 +68,9 @@ function rawPlan({ approval = { mode: 'manual', state: 'pending' }, steps = [ans
     return plan;
 }
 
-test('the browser floor list mirrors the registry and names workflow_run and workflow_handoff', () => {
-    assert.deepEqual([...APPROVAL_FLOOR_CAPABILITIES], ['workflow_run', 'workflow_handoff']);
+test('the browser floor list mirrors the registry and names workflow_run, workflow_handoff and conversation_send', () => {
+    // #1835 (4ab75b0bb) gave conversation_send a manual approval floor in the registry too.
+    assert.deepEqual([...APPROVAL_FLOOR_CAPABILITIES], ['workflow_run', 'workflow_handoff', 'conversation_send']);
 });
 
 test('a manual approval floor survives normalization with its reason', () => {

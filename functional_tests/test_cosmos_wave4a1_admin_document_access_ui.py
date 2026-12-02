@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Cosmos Wave 4A1 document access admin UI.
-Version: 0.250.047
+Version: 0.261.525
 Implemented in: 0.250.011
 Default read enablement updated in: 0.250.027
 Redis DAI cache dashboard updated in: 0.250.029
@@ -112,7 +112,8 @@ def test_admin_template_exposes_safe_document_access_controls():
     assert "15m Writes / Invalidations" in template
     assert "Phase 4" not in template[template.index('id="conversation-cache-section"'):template.index('id="document-access-index-section"')]
     assert 'name="enable_document_access_index_shadow_validation"' in template
-    assert "{% if enable_dai_debug %}" in template
+    # 0ed48201b: panes read the flag from settings, not a page-level variable.
+    assert "{% if settings.enable_dai_debug %}" in template
     assert "data-testid=\"document-access-index-debug-controls\"" in template
     assert "data-testid=\"document-access-index-debug-read-controls\"" in template
     assert 'name="enable_dai_debug"' not in template

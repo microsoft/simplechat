@@ -2,7 +2,7 @@
 # test_notification_polling_redirect_guard.py
 """
 Functional test for notification polling redirect guards.
-Version: 0.250.015
+Version: 0.261.525
 Implemented in: 0.250.015
 
 This test ensures notification polling only loads for authenticated sessions and
@@ -27,8 +27,14 @@ def test_notification_polling_redirect_guard_contract() -> None:
     notifications_js_content = read_text('application/single_app/static/js/notifications.js')
 
     assert_app_version_at_least("0.250.015")
-    assert "{% if session.get('user') %}\n  <!-- Notifications JavaScript (for badge polling on authenticated pages) -->" in base_template_content
-    assert "<script src=\"{{ url_for('static', filename='js/notifications.js') }}\"></script>" in base_template_content
+    # The script still loads only inside the signed-in block (now shared with the audio-cue
+    # scripts) and carries the version as a cache key.
+    signed_in_block = base_template_content[
+        base_template_content.index("  {% if session.get('user') %}\n  <script src=\"{{ url_for('static', filename='js/completion-audio-cues.js') }}"):
+    ]
+    signed_in_block = signed_in_block[:signed_in_block.index("{% endif %}")]
+    assert "<!-- Notifications JavaScript (for badge polling on authenticated pages) -->" in signed_in_block
+    assert "<script src=\"{{ url_for('static', filename='js/notifications.js') }}?v={{ config['VERSION'] }}\"></script>" in signed_in_block
     assert 'const MAX_NOTIFICATION_POLL_FAILURES = 3;' in notifications_js_content
     assert 'let notificationPollingDisabled = false;' in notifications_js_content
     assert 'function disableNotificationPolling(reason) {' in notifications_js_content

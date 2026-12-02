@@ -1,5 +1,5 @@
 // test_v2_orchestration_run_progress_status.mjs
-// Version: 0.261.309
+// Version: 0.261.525
 // Implemented in: 0.261.256
 // Executes the real describeRunProgress (lib/orchestrationPlan.ts), which writes the running plan
 // card's status line. While a plan runs, the card is the only progress indicator: the streaming
@@ -15,8 +15,11 @@ import './test_support/tsResolve.mjs';
 // The repository resolver must be registered before extensionless TypeScript imports load.
 const { describeRunProgress } = await import('../application/v2_ui/src/lib/orchestrationPlan.ts');
 
-/** A plan step with only the fields the status line reads. */
-function step(stepId, { title = `Step ${stepId}`, role = 'reason', enabled = true, capabilityId = null } = {}) {
+/**
+ * A plan step with only the fields the status line reads. normalizePlan always gives a step a
+ * string capability_id (empty when the plan names none), so the fixture does too.
+ */
+function step(stepId, { title = `Step ${stepId}`, role = 'reason', enabled = true, capabilityId = '' } = {}) {
     return { step_id: stepId, title, role, enabled, capability_id: capabilityId };
 }
 
@@ -43,10 +46,11 @@ test('a run with no step reported yet is starting', () => {
 });
 
 test('a running step is named by its kind of work and its title', () => {
+    // 391a86f95 words the kind of work by the step's purpose.
     const cases = [
-        ['gather', 'Search the quarterly reports', 'Gathering: Search the quarterly reports'],
+        ['gather', 'Search the quarterly reports', 'Reading evidence: Search the quarterly reports'],
         ['reason', 'Draft candidate names', 'Reasoning: Draft candidate names'],
-        ['render', 'Build the comparison chart', 'Rendering: Build the comparison chart'],
+        ['render', 'Build the comparison chart', 'Preparing file: Build the comparison chart'],
     ];
     for (const [role, title, expected] of cases) {
         const steps = [step('a', { role, title })];
@@ -76,7 +80,7 @@ test('the first running step in plan order is named when several run at once', (
     ];
     assert.equal(
         describeRunProgress(steps, runtime({ a: 'running', b: 'running' })),
-        'Gathering: Search the reports',
+        'Reading evidence: Search the reports',
     );
 });
 
@@ -179,6 +183,6 @@ test('a running step is still named before a saved workflow the plan is waiting 
     ];
     assert.equal(
         describeRunProgress(steps, runtime({ a: { status: 'waiting', summary: WAITING_LINE }, b: 'running' })),
-        'Gathering: Search the Q3 report',
+        'Reading evidence: Search the Q3 report',
     );
 });

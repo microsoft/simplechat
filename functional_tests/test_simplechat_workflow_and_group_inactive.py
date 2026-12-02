@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for SimpleChat workflow creation and group inactive controls.
-Version: 0.261.160
+Version: 0.261.525
 Implemented in: 0.241.030
 
 This test ensures SimpleChat can create personal workflows with the normal
@@ -256,7 +256,8 @@ def test_make_group_inactive_for_current_user_updates_status_and_history():
             'reason': 'No recent activity',
         }
     ]
-    assert logged_events[0]['message'] == '[SimpleChat] Group marked inactive'
+    # #1160 (2abda5219) standardized the log tag to [SIMPLE_CHAT].
+    assert logged_events[0]['message'] == '[SIMPLE_CHAT] Group marked inactive'
     assert logged_events[0]['extra']['group_id'] == 'group-123'
 
     print('✅ SimpleChat group inactive success path verified.')

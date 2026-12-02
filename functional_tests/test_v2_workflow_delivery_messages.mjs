@@ -1,5 +1,5 @@
 // test_v2_workflow_delivery_messages.mjs
-// Version: 0.261.251
+// Version: 0.261.525
 // Implemented in: 0.261.251
 // Executes the pure helpers behind the messages a chat-started workflow run posts back to the chat
 // that started it (phase 6b): how a posted message is recognised (the server's own test, the id
@@ -480,7 +480,10 @@ test('the open chat is re-read only once it is quiet', () => {
     // The re-read is guarded where it is applied, and only this path asks for the guard.
     assert.match(TRACKER_HOOK, /await useChatStore\.getState\(\)\.reloadMessages\(\{ onlyIfUnchanged: true \}\);/);
     assert.match(CHAT_STORE, /if \(options\?\.onlyIfUnchanged && \(get\(\)\.streaming \|\| get\(\)\.messages !== shownBefore\)\) \{\s*return 'superseded';/);
-    assert.equal(CHAT_STORE.match(/onlyIfUnchanged: true/g)?.length ?? 0, 0, 'No store re-read asks for the guard.');
+    // Since 55168baef (.430) the store's one guarded re-read is the quiet read after a stopped
+    // reply's cancellation is confirmed; it too must not overwrite a list that changed meanwhile.
+    assert.equal(CHAT_STORE.match(/onlyIfUnchanged: true/g)?.length ?? 0, 1, 'The store asks for the guard in one place.');
+    assert.match(CHAT_STORE, /if \(get\(\)\.activeConversationId === stoppedConversationId\) \{\s*void get\(\)\.reloadMessages\(\{ onlyIfUnchanged: true \}\);/);
     assert.match(TRACKER_HOOK, /if \(superseded\) \{\s*if \(epoch === deliveryEpoch\) \{\s*waitingDeliveries\.unshift\(\.\.\.rows\);/);
 });
 

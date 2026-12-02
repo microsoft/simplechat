@@ -2,7 +2,7 @@
 # test_cosmos_throughput_background_scheduler.py
 """
 Functional test for Cosmos throughput background scheduler cadence.
-Version: 0.241.157
+Version: 0.261.525
 Implemented in: 0.241.157
 
 This test ensures the Cosmos throughput background autoscale loop uses the
@@ -51,9 +51,10 @@ def test_background_loop_uses_dynamic_sleep_and_logging():
     assert "time.sleep(sleep_seconds)" in source
     assert "time.sleep(300)" not in source[source.index("def run_cosmos_throughput_autoscale_loop") : source.index("def check_due_workflows_once")]
     assert "refresh_id = f\"background-{uuid.uuid4()}\"" in source
-    assert "[CosmosThroughput] Background autoscale check starting." in source
-    assert "[CosmosThroughput] Background autoscale check completed." in source
-    assert "[CosmosThroughput] Background autoscale check sleeping." in source
+    # #1160 (2abda5219) standardized the log tag to [COSMOS_THROUGHPUT].
+    assert "[COSMOS_THROUGHPUT] Background autoscale check starting." in source
+    assert "[COSMOS_THROUGHPUT] Background autoscale check completed." in source
+    assert "[COSMOS_THROUGHPUT] Background autoscale check sleeping." in source
 
 
 if __name__ == "__main__":

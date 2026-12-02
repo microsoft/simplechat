@@ -1,5 +1,5 @@
-// test_v2_workflow_activity_logic.mjs
-// Version: 0.261.448
+// workflow_activity_logic_probe.mjs
+// Version: 0.261.525
 // Implemented in: 0.261.448
 // Executes the V2 Workflow Activity page's rules: the address it reads and builds, what it makes of a
 // snapshot, which activity is selected after a new one lands, when it listens for live updates, how
@@ -7,23 +7,25 @@
 // shortcut that names workflow activity leads. The snapshots in WORKFLOW_ACTIVITY_SNAPSHOTS are built
 // by the server's own `build_workflow_activity_snapshot` (see test_v2_workflow_activity.py), so the
 // page is checked against the shape the server really sends, not one this file describes.
+// It lives in test_support/ (0.261.525) because only that Python test can supply the snapshots;
+// the JavaScript runner ran it alone, without them.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import './test_support/tsResolve.mjs';
+import './tsResolve.mjs';
 
 globalThis.fetch = () => {
     throw new Error('The workflow activity rules never reach the network.');
 };
 
 // The repository resolver must be registered before extensionless TypeScript imports load.
-const activity = await import('../application/v2_ui/src/lib/workflowActivity.ts');
-const snapshots = await import('../application/v2_ui/src/lib/workflowActivitySnapshot.ts');
-const streams = await import('../application/v2_ui/src/lib/workflowActivityStream.ts');
-const { normalizeNotification } = await import('../application/v2_ui/src/lib/notifications.ts');
-const { resolveNotificationLink } = await import('../application/v2_ui/src/lib/notificationLinks.ts');
-const shortcuts = await import('../application/v2_ui/src/lib/latestFeatureShortcuts.ts');
+const activity = await import('../../application/v2_ui/src/lib/workflowActivity.ts');
+const snapshots = await import('../../application/v2_ui/src/lib/workflowActivitySnapshot.ts');
+const streams = await import('../../application/v2_ui/src/lib/workflowActivityStream.ts');
+const { normalizeNotification } = await import('../../application/v2_ui/src/lib/notifications.ts');
+const { resolveNotificationLink } = await import('../../application/v2_ui/src/lib/notificationLinks.ts');
+const shortcuts = await import('../../application/v2_ui/src/lib/latestFeatureShortcuts.ts');
 
 const ORIGIN = 'https://simplechat.test';
 
@@ -239,12 +241,12 @@ test('the endpoints are the ones the server serves, with the query it reads', ()
 });
 
 test('the live states are the ones the server and the classic page follow', () => {
-    const server = readFileSync(new URL('../application/single_app/functions_m365_workflow_binding.py', import.meta.url), 'utf8');
+    const server = readFileSync(new URL('../../application/single_app/functions_m365_workflow_binding.py', import.meta.url), 'utf8');
     const waiting = [...server.match(/M365_WAITING_STATES = frozenset\(\{([^}]*)\}\)/)[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
     const expected = new Set(['running', 'cancelling', ...waiting, 'ready_to_resume', 'resuming']);
     assert.deepEqual(new Set(activity.WORKFLOW_ACTIVITY_ACTIVE_STATUSES), expected);
 
-    const classic = readFileSync(new URL('../application/single_app/static/js/workflow/workflow-activity.js', import.meta.url), 'utf8');
+    const classic = readFileSync(new URL('../../application/single_app/static/js/workflow/workflow-activity.js', import.meta.url), 'utf8');
     const classicSet = new Set([...classic.match(/WORKFLOW_ACTIVE_STATUSES = new Set\(\[([^\]]*)\]\)/)[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
     assert.deepEqual(classicSet, expected);
 
@@ -466,7 +468,7 @@ test('the response panel shows the run error, else the preview, and the checks t
     assert.equal(snapshots.activityChecks(null).length, 0);
 
     // Every status the check list draws is one the details component has words for.
-    const component = readFileSync(new URL('../application/v2_ui/src/components/ui/TaskCompletenessDetails.tsx', import.meta.url), 'utf8');
+    const component = readFileSync(new URL('../../application/v2_ui/src/components/ui/TaskCompletenessDetails.tsx', import.meta.url), 'utf8');
     const labelled = [...component.match(/const labels: Record<string, string> = \{([^}]*)\}/)[1].matchAll(/^\s+([a-z_]+):/gm)].map((match) => match[1]);
     for (const status of labelled) {
         assert.equal(snapshots.activityChecks(run({ task_results: [{ task_name: 'T', workflow_result: { task_completeness: { version: 2, status } } }] })).length, 1, status);
