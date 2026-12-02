@@ -186,7 +186,7 @@ def _result_source_documents(run, step_id, earlier):
 
 
 def _result_detail(run, reference, documents):
-    """What an offered result is, for the planner that may read it (from 0.261.523).
+    """What an offered result is, for the planner that may read it (from 0.261.524).
 
     An alias, a kind and a completeness did not say what a result held, so a later turn
     that needed a figure an earlier turn had calculated could only calculate it again,

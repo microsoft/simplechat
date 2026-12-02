@@ -184,7 +184,7 @@ def test_invalid_evidence_remains_unresolved_in_observation_mode():
             runtime, documents, FixtureAnalysisClient(unmatched),
             analysis_options=OBSERVATIONS, window_size=8,
         )
-        # 0.261.523: a finding the evidence check left out is adjudicated, not unfinished work.
+        # 0.261.524: a finding the evidence check left out is adjudicated, not unfinished work.
         assert result["analysis_validation"]["status"] == "valid"
         assert len(result["authoritative_result"]["value"]) == 5
         assert any(

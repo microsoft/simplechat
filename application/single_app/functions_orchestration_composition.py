@@ -1414,7 +1414,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         elif isinstance(exc, (ResultContractError, ValueError)):
             # A tabular requirement its inputs do not meet is met no better by the same
             # inputs again: the next attempt reuses every result before this step. The
-            # server does not start that attempt by itself (from 0.261.523).
+            # server does not start that attempt by itself (from 0.261.524).
             failure = build_failure('result_invalid', repeats_on_retry=True if code in (
                 'result_tabular_sources_incomplete', 'result_tabular_records_incomplete',
                 'result_tabular_calculation_incomplete',

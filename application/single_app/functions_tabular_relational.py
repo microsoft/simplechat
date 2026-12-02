@@ -1276,7 +1276,7 @@ def _stops_the_pass(error):
 
 
 def _count_refused_rows(error, spec, rows, position, budget):
-    """Say how many rows the spec refuses, not only that one did (from 0.261.523).
+    """Say how many rows the spec refuses, not only that one did (from 0.261.524).
 
     One refused row in a thousand and every row refused call for different corrections,
     and the author was told neither. The rows after the first refused one are evaluated
@@ -1301,7 +1301,7 @@ def _evaluate_step(step, tables, budget, limits):
     budget.empty_values = []
     result, details = _evaluate_step_table(step, tables, budget, limits)
     if budget.empty_values:
-        # Where an empty cell stood in for a value, stated with the step (from 0.261.523).
+        # Where an empty cell stood in for a value, stated with the step (from 0.261.524).
         details = {**details, "empty_values": budget.empty_values}
     return result, details
 
@@ -1412,7 +1412,7 @@ def calculate_relational_sources(
                 raise undeclared
             rows = []
             raw_rows = list(raw_rows)
-            # The decimal mark the whole column determines (from 0.261.523), the same for
+            # The decimal mark the whole column determines (from 0.261.524), the same for
             # every program over this table. Only text cells can decide it.
             kinds = {name: dict.fromkeys(TABULAR_VALUE_KINDS, 0) for name in columns}
             point_only = dict.fromkeys(columns, 0)

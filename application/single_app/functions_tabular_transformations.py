@@ -236,7 +236,7 @@ def tabular_text_reads_only_with_a_point(value):
 
 
 def tabular_column_reading(kinds, point_only=0):
-    """How one column is read, decided once from every cell it holds (from 0.261.523).
+    """How one column is read, decided once from every cell it holds (from 0.261.524).
 
     ``kinds`` counts the column's cells by ``TABULAR_VALUE_KINDS``; ``point_only`` counts the
     text cells only a decimal point can read. The reading is a function of the table
@@ -325,7 +325,7 @@ def _attach_evaluation_detail(error, **detail):
 
 
 def _attach_evaluation_feedback(error, **feedback):
-    """What the author of the spec is told about a row it could not evaluate (from 0.261.523).
+    """What the author of the spec is told about a row it could not evaluate (from 0.261.524).
 
     ``detail`` holds closed tokens and counts for the log. ``feedback`` holds the author's
     own names: the field it declared and the columns that field reads. It goes back to
@@ -1149,7 +1149,7 @@ def _evaluate_numeric_operands(expression, context):
         value = _evaluate_expression(value_expression, context)
         if context.empty_is_no_value and is_no_value(value):
             # An empty cell is no value, and arithmetic on no value gives no value (from
-            # 0.261.523), in every program alike. It was an error each program had to
+            # 0.261.524), in every program alike. It was an error each program had to
             # guard against in its own way: 83 of the 345 findings of one test run, and
             # a reason two programs over one table gave two figures.
             context.no_value = True
@@ -1337,7 +1337,7 @@ def _validate_evaluated_field_value(field_descriptor, field_value, precise=False
     if field_value == "" and str(field_descriptor.get("type") or "").strip().lower() in (
         "integer", "number", "date",
     ):
-        # An empty cell is no value (from 0.261.523). In a number or date field it is null,
+        # An empty cell is no value (from 0.261.524). In a number or date field it is null,
         # which a field that may be empty holds and one declared non-nullable refuses below.
         # It was refused as "a number is empty" whether or not the field could be empty,
         # the most frequent finding of a calculation's author in every test run.
@@ -1546,7 +1546,7 @@ def aggregate_precise_tabular_values(
     ``value_type`` is what the measure's author declared the column to hold. Nothing is
     inferred from the cells: a date column read as numbers is a finding, not a guess.
 
-    An empty cell is no value and is left out (from 0.261.523); ``notes["empty"]`` counts
+    An empty cell is no value and is left out (from 0.261.524); ``notes["empty"]`` counts
     them. A sum, min or max over cells that are all empty is no value, not zero. A sum
     over no rows at all is zero, as before.
     """

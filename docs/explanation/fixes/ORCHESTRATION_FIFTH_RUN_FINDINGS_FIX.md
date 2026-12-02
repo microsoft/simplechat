@@ -1,7 +1,7 @@
 # Findings of the Fifth Test Run
 
-Version: 0.261.523
-Fixed in: 0.261.523
+Version: 0.261.524
+Fixed in: 0.261.524
 
 ## Issue
 

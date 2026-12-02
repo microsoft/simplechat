@@ -396,7 +396,7 @@ def test_discovery_is_bounded_and_reports_current_access_omissions():
     reopened = fixture.restart()
     reopened.access.read_conversation = denied_conversation
     unavailable = discover_result_aliases([deepcopy(record)], reopened)
-    # 0.261.523: discovery also says what each offered result is and which documents it was made from.
+    # 0.261.524: discovery also says what each offered result is and which documents it was made from.
     assert unavailable == {"aliases": {}, "unavailable_count": 1, "details": {}, "documents": {}}
     assert set(available["details"]) == set(available["documents"]) == set(available["aliases"])
     for alias, reference in available["aliases"].items():

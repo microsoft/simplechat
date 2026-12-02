@@ -723,7 +723,7 @@ def test_documented_division_and_empty_value_rules_match_the_runtime():
     assert error.value.code.startswith("numeric_operation_is_not_exact")
     assert calculate({"op": "round", "value": quotient, "scale": 2, "mode": "half_up"}) == [{"amount": 0.33}]
     empty = {"op": "add", "values": [{"source": "sales.note"}, 1]}
-    # 0.261.523: an empty cell is no value, and arithmetic on it gives no value. The field
+    # 0.261.524: an empty cell is no value, and arithmetic on it gives no value. The field
     # here is declared non-nullable, so it refuses that and says so.
     with pytest.raises(TabularTransformationEvaluationError) as error:
         calculate(empty)
@@ -814,7 +814,7 @@ def test_only_an_ordering_measure_may_declare_dates(operation):
 
 
 def test_a_date_measure_names_a_cell_that_is_not_a_date_and_never_guesses_a_zone():
-    # 0.261.523: an empty cell is left out of a date measure, as it is out of a sum.
+    # 0.261.524: an empty cell is left out of a date measure, as it is out of a sum.
     assert aggregate_precise_tabular_values(["", None, "2026-05-03"], "min", value_type="date") == "2026-05-03"
     assert aggregate_precise_tabular_values(["", None], "max", value_type="datetime") is None
     for value_type, column, code, kind in (
@@ -909,7 +909,7 @@ def test_arithmetic_still_does_not_read_a_date_and_a_date_operation_says_what_it
     code, detail = refused({
         "op": "date_diff", "start": {"source": "t.start"}, "end": {"source": "t.note"}, "unit": "seconds",
     }, "integer")
-    # 0.261.523: a date operation on an empty cell gives no value; this field refuses none.
+    # 0.261.524: a date operation on an empty cell gives no value; this field refuses none.
     assert code == "non_nullable_deterministic_field_evaluated_to_null"
     code, detail = refused({
         "op": "date_add", "value": {"source": "t.due"}, "amount": {"source": "t.task"}, "unit": "days",
@@ -1258,7 +1258,7 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
         "category": "numeric_operand", "role": "arithmetic_operand",
         "expected_type": "number", "field_index": 0, "expression_index": 2,
         "value_index": 0, "left_category": "string", "value_kind": "text",
-        # 0.261.523: how many rows the step refused, of how many.
+        # 0.261.524: how many rows the step refused, of how many.
         "unreadable_value_count": 1, "value_count": 1,
     }
     # And, for the author only, which field and which column.
@@ -1282,7 +1282,7 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
     with pytest.raises(TabularTransformationEvaluationError) as error:
         run(spec, {"sales": b"code,quantity\n007,0\n", "catalog": b"sku,price\n007,0.10\n"})
     assert error.value.code == "division_by_zero_is_not_allowed"
-    # 0.261.523: an output field that cannot be evaluated is named, with the rows it refused.
+    # 0.261.524: an output field that cannot be evaluated is named, with the rows it refused.
     assert error.value.detail == {
         "check": "output_evaluation", "step_op": "output", "field_index": 0,
         "unreadable_value_count": 1, "value_count": 1,

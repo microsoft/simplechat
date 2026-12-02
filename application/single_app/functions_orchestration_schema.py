@@ -1888,7 +1888,7 @@ def effective_plan_document_ids(plan, seeds=None, result_documents=None):
     """Include an implicit search filter supplied by the user's selected sources.
 
     ``result_documents`` maps an offered result's alias to the documents it was made from.
-    A step that reads such a result reads those documents (from 0.261.523): before, a plan
+    A step that reads such a result reads those documents (from 0.261.524): before, a plan
     that reused an earlier calculation was told it left its selected sources unread.
     """
     document_ids = plan_document_ids(plan)
@@ -2154,7 +2154,7 @@ def _tabular_upstream_producers(step, steps_by_id, visited=None):
         producers.append((producer, output_name))
         if producer.get('capability_id') == CAPABILITY_COMPOSE:
             # A composed result is what this step reads, not the tables behind it (from
-            # 0.261.523). The step that composed it declared how it used them, and at run
+            # 0.261.524). The step that composed it declared how it used them, and at run
             # time this step holds only the composed text. Looking through it made a deck
             # written from a finished report declare a tabular requirement that its own
             # inputs could not meet.
@@ -2261,7 +2261,7 @@ def _validate_tabular_composition_requirements(
             raise _step_contract_error(
                 'A tabular requirement may name only sources bound to this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_invalid',
-                # Counts for the log (from 0.261.523): the derivation that narrows this
+                # Counts for the log (from 0.261.524): the derivation that narrows this
                 # requirement did not apply in 13 turns of one run, and the record did not
                 # say which of its three cases each was.
                 named_document_count=len(required_ids), upstream_document_count=len(upstream_ids),
