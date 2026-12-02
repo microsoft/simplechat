@@ -34,10 +34,43 @@ interface MarkdownTaskItem {
     label: string;
 }
 
+/**
+ * Replace each `[text](target)` with its text in one left-to-right pass.
+ *
+ * A scan rather than a regular expression, because a link pattern backtracks over a long run
+ * of brackets; each search starts where the previous one ended.
+ */
+function stripMarkdownLinks(text: string): string {
+    const pieces: string[] = [];
+    let cursor = 0;
+    while (true) {
+        const openBracket = text.indexOf('[', cursor);
+        if (openBracket < 0) {
+            break;
+        }
+        const closeBracket = text.indexOf(']', openBracket + 1);
+        if (closeBracket < 0) {
+            break;
+        }
+        if (text[closeBracket + 1] === '(') {
+            const closeParen = text.indexOf(')', closeBracket + 2);
+            if (closeParen < 0) {
+                break;
+            }
+            pieces.push(text.slice(cursor, openBracket), text.slice(openBracket + 1, closeBracket));
+            cursor = closeParen + 1;
+        } else {
+            pieces.push(text.slice(cursor, closeBracket + 1));
+            cursor = closeBracket + 1;
+        }
+    }
+    pieces.push(text.slice(cursor));
+    return pieces.join('');
+}
+
 /** Letters and digits only, so markdown emphasis and rendered text compare equal. */
 export function normalizeTaskLabel(label: string): string {
-    return String(label ?? '')
-        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    return stripMarkdownLinks(String(label ?? ''))
         .replace(/[^\p{L}\p{N}]+/gu, '')
         .toLowerCase();
 }

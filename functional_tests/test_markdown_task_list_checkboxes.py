@@ -40,9 +40,11 @@ sys.path.insert(0, str(APP_ROOT))
 
 from functions_markdown_task_lists import (  # noqa: E402
     TASK_CHECKED_GLYPH,
+    TASK_LIST_ERROR_MESSAGES,
     TASK_UNCHECKED_GLYPH,
     TaskListItemError,
     find_task_list_items,
+    normalize_task_label,
     render_task_list_markers_as_glyphs,
     set_task_list_item_state,
 )
@@ -142,6 +144,19 @@ def test_deeply_quoted_lines_parse_in_linear_time():
     check(find_task_list_items(hostile) == [], "A quoted line without a marker is not an item")
     check(find_task_list_items("> >\t> - [x] Deep item\n")[0]["label"] == "Deep item", "Nested quotes still match")
     check(time.perf_counter() - started < 1.0, "Quote prefixes must parse in linear time")
+
+
+def test_label_normalization_strips_links_in_linear_time():
+    # A link pattern once backtracked over long runs of brackets (CodeQL: polynomial regex).
+    import time
+
+    check(normalize_task_label("See [the plan](https://x.test/a) **now**!") == "seetheplannow",
+          "Link text must be kept and the target dropped")
+    check(normalize_task_label("[a] [b](c") == "abc", "Unclosed links leave their text")
+    started = time.perf_counter()
+    for hostile in ("[" + "[\\" * 50000, "[](" * 50000, "[" * 100000):
+        normalize_task_label(hostile)
+    check(time.perf_counter() - started < 1.0, "Label normalization must run in linear time")
 
 
 def test_glyph_rendering_for_exports():
@@ -254,6 +269,13 @@ def run_probe():
 
         response = post(MESSAGE, index=9, checked=True, label="Nothing", total=12)
         check(response.status_code == 409, f"An unknown item must be refused, got {response.status_code}")
+        check(
+            response.get_json() == {
+                "error": TASK_LIST_ERROR_MESSAGES["task_item_not_found"],
+                "code": "task_item_not_found",
+            },
+            "A refusal must send the fixed message for its code",
+        )
 
         response = post("user-msg", index=0, checked=True, label="mine", total=1)
         check(response.status_code == 400, "A user's own message must not be rewritten")

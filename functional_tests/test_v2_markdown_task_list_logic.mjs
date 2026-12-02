@@ -109,6 +109,16 @@ check('deeply quoted lines parse in linear time', () => {
     assert.ok(performance.now() - started < 1000);
 });
 
+check('label normalization keeps link text and runs in linear time', () => {
+    assert.equal(normalizeTaskLabel('See [the plan](https://x.test/a) **now**!'), 'seetheplannow');
+    assert.equal(normalizeTaskLabel('[a] [b](c'), 'abc');
+    const started = performance.now();
+    for (const hostile of ['[' + '[\\'.repeat(50000), '[]('.repeat(50000), '['.repeat(100000)]) {
+        normalizeTaskLabel(hostile);
+    }
+    assert.ok(performance.now() - started < 1000);
+});
+
 check('setting by position keeps the length and changes only that item', () => {
     const updated = setTaskListItemInMarkdown(SAMPLE, { index: 0, label: 'Draft outline', total: 5 }, true);
     assert.equal(updated.length, SAMPLE.length);

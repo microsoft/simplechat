@@ -576,7 +576,11 @@ from functions_message_visual_styles import (
     VisualStyleError,
     apply_visual_style,
 )
-from functions_markdown_task_lists import TaskListItemError, set_task_list_item_state
+from functions_markdown_task_lists import (
+    TASK_LIST_ERROR_MESSAGES,
+    TaskListItemError,
+    set_task_list_item_state,
+)
 from functions_message_block_revisions import (
     MAX_CHAT_CONTENT_LENGTH as BLOCK_MAX_CHAT_CONTENT_LENGTH,
     ORIGIN_AI,
@@ -29375,8 +29379,9 @@ def register_route_backend_chats(bp):
                     total=data.get('total'),
                 )
             except TaskListItemError as ex:
-                status_code = 409 if ex.code in ('task_item_not_found', 'no_task_items') else 400
-                return jsonify({'error': str(ex), 'code': ex.code}), status_code
+                error_code = ex.code if ex.code in TASK_LIST_ERROR_MESSAGES else 'task_item_not_found'
+                status_code = 409 if error_code in ('task_item_not_found', 'no_task_items') else 400
+                return jsonify({'error': TASK_LIST_ERROR_MESSAGES[error_code], 'code': error_code}), status_code
 
             if updated_content != message_doc.get('content'):
                 message_doc['content'] = updated_content

@@ -29,21 +29,61 @@ _TASK_ITEM_PATTERN = re.compile(
     r'(?P<rest>[ \t]+\S.*)$'
 )
 _FENCE_PATTERN = re.compile(r'^[ \t]*(?:>[ \t]*)*(?P<fence>`{3,}|~{3,})')
-_MARKDOWN_LINK_PATTERN = re.compile(r'!?\[([^\]]*)\]\([^)]*\)')
 _LABEL_NOISE_PATTERN = re.compile(r'[\W_]+', re.UNICODE)
+
+# The fixed text for each refusal. Responses send these, never an exception's own text.
+TASK_LIST_ERROR_MESSAGES = {
+    'invalid_index': 'index must be a non-negative integer',
+    'invalid_checked': 'checked must be true or false',
+    'invalid_total': 'total must be a non-negative integer',
+    'no_task_items': 'This message has no checklist items.',
+    'task_item_not_found': (
+        'The checklist item could not be matched to the saved message. '
+        'Reload the conversation and try again.'
+    ),
+}
 
 
 class TaskListItemError(ValueError):
     """The request does not identify one task list item in the message content."""
 
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
+    def __init__(self, code: str):
+        super().__init__(TASK_LIST_ERROR_MESSAGES[code])
         self.code = code
+
+
+def _strip_markdown_links(text: str) -> str:
+    """Replace each ``[text](target)`` with ``text``, in one left-to-right pass.
+
+    A scan rather than a regular expression, because a link pattern backtracks over a long run
+    of brackets; here each search starts where the previous one ended.
+    """
+    pieces: List[str] = []
+    cursor = 0
+    while True:
+        open_bracket = text.find('[', cursor)
+        if open_bracket < 0:
+            break
+        close_bracket = text.find(']', open_bracket + 1)
+        if close_bracket < 0:
+            break
+        if text.startswith('(', close_bracket + 1):
+            close_paren = text.find(')', close_bracket + 2)
+            if close_paren < 0:
+                break
+            pieces.append(text[cursor:open_bracket])
+            pieces.append(text[open_bracket + 1:close_bracket])
+            cursor = close_paren + 1
+        else:
+            pieces.append(text[cursor:close_bracket + 1])
+            cursor = close_bracket + 1
+    pieces.append(text[cursor:])
+    return ''.join(pieces)
 
 
 def normalize_task_label(label: Any) -> str:
     """Reduce a label to lowercase letters and digits so markdown and rendered text compare."""
-    text = _MARKDOWN_LINK_PATTERN.sub(r'\1', str(label or ''))
+    text = _strip_markdown_links(str(label or ''))
     return _LABEL_NOISE_PATTERN.sub('', text).lower()
 
 
@@ -111,10 +151,7 @@ def _resolve_task_item(
     if total is not None and total == len(items) and 0 <= index < len(items):
         return items[index]
 
-    raise TaskListItemError(
-        'task_item_not_found',
-        'The checklist item could not be matched to the saved message. Reload the conversation and try again.',
-    )
+    raise TaskListItemError('task_item_not_found')
 
 
 def set_task_list_item_state(
@@ -129,17 +166,17 @@ def set_task_list_item_state(
     Raises ``TaskListItemError`` when the arguments are malformed or name no item.
     """
     if isinstance(index, bool) or not isinstance(index, int) or index < 0:
-        raise TaskListItemError('invalid_index', 'index must be a non-negative integer')
+        raise TaskListItemError('invalid_index')
     if not isinstance(checked, bool):
-        raise TaskListItemError('invalid_checked', 'checked must be true or false')
+        raise TaskListItemError('invalid_checked')
     if total is not None and (isinstance(total, bool) or not isinstance(total, int) or total < 0):
-        raise TaskListItemError('invalid_total', 'total must be a non-negative integer')
+        raise TaskListItemError('invalid_total')
     if not isinstance(content, str):
-        raise TaskListItemError('no_task_items', 'This message has no checklist items.')
+        raise TaskListItemError('no_task_items')
 
     items = find_task_list_items(content)
     if not items:
-        raise TaskListItemError('no_task_items', 'This message has no checklist items.')
+        raise TaskListItemError('no_task_items')
 
     item = _resolve_task_item(items, index, str(label or ''), total)
     state_offset = item['state_offset']
