@@ -2500,6 +2500,25 @@ a.citation-link:hover {
   margin-bottom: 0.25em; /* Adjust as needed */
 }
 
+/* Checklist items (markdown task lists) show their checkbox in place of the bullet. */
+.message-text li.chat-task-item {
+  list-style: none;
+}
+
+.message-text .chat-task-checkbox {
+  float: none;
+  margin: 0 0.4em 0 -1.4em;
+  vertical-align: -0.125em;
+}
+
+.message-text .chat-task-checkbox:not(:disabled) {
+  cursor: pointer;
+}
+
+.message-text .chat-task-checkbox[aria-busy="true"] {
+  opacity: 0.6;
+}
+
 .message-content {
   display: flex;
   align-items: flex-end;

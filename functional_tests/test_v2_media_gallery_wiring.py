@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for V2 media galleries, the media viewer and the drawer's Media section.
-Version: 0.261.405
+Version: 0.261.545
 Implemented in: 0.261.262
 
 This test ensures that:
@@ -54,7 +54,7 @@ def test_renderer_wires_galleries_without_raw_html():
     print("Testing the renderer wiring...")
     markdown = _read(CHAT_DIR / "AssistantMarkdown.tsx")
     assert re.search(
-        r"rehypePlugins=\{\[\s*rehypeRichBlockIndex,\s*"
+        r"rehypePlugins=\{\[\s*rehypeRichBlockIndex,\s*rehypeTaskListItems,\s*"
         r"\[rehypeWebCitationMedia, \{ citations: webCitations \}\],\s*"
         r"rehypeMediaGallery, rehypeHighlightSubset,?\s*\]\}",
         markdown,

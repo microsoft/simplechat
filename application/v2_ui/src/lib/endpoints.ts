@@ -487,6 +487,35 @@ export const setMessageVisualStyle = (
         body,
     );
 
+/** Response of POST /api/message/<id>/task-item. */
+export interface TaskItemResponse {
+    success: boolean;
+    message_id: string;
+    checked: boolean;
+}
+
+/**
+ * Tick or clear one checklist item (`- [ ]` / `- [x]`) in an assistant reply.
+ *
+ * The server writes the state into the message's markdown. `index`, `label` and `total` name
+ * the box as the reader saw it (see `lib/taskLists.ts`); a request that names no item is
+ * refused with 409.
+ */
+export const setMessageTaskItem = (
+    messageId: string,
+    body: {
+        conversation_id: string;
+        index: number;
+        checked: boolean;
+        label: string;
+        total: number;
+    },
+) =>
+    api.post<TaskItemResponse>(
+        `/api/message/${encodeURIComponent(messageId)}/task-item`,
+        body,
+    );
+
 /* -------------------------------------------------------------------------- */
 /* Message block revisions                                                     */
 /* -------------------------------------------------------------------------- */
