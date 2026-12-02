@@ -62,7 +62,7 @@
     {% if session.get('user') and session['user'].get('roles')
           and ('Admin' in session['user']['roles'] or 'User' in session['user']['roles']) %}
         <div class="{{ landing_copy_class }}">
-            {{ landing_html | safe }}
+            {{ landing_html }}
         </div>
         <a href="{{ url_for('frontend_chats.chats') }}" class="btn btn-primary btn-lg">
             Start Chatting
@@ -95,7 +95,7 @@
             </div>
         {% else %}
             <div class="{{ landing_copy_class }}">
-                {{ landing_html | safe }}
+                {{ landing_html }}
             </div>
             <p class="lead">
                 Please <a href="{{ url_for('frontend_authentication.login') }}">sign in</a> to continue.

@@ -2192,11 +2192,12 @@
         if (simplemde) {
             // DOMPurify is loaded globally from base.html, so sanitize inline
             // rather than assigning rendered HTML straight to the sink.
-            // renderLandingPreview sanitizes every passage and adds only fixed wrappers.
-            landingPageMarkdownPreview.innerHTML = window.adminLandingLayout.renderLandingPreview(
+            // renderLandingPreview sanitizes every passage and adds only fixed wrappers;
+            // the whole result is sanitized once more at the sink.
+            landingPageMarkdownPreview.innerHTML = DOMPurify.sanitize(window.adminLandingLayout.renderLandingPreview(
                 simplemde.value(),
                 (passage) => simplemde.markdown(passage),
-            );
+            ));
         } else {
             // If for some reason simplemde is null (e.g., user never toggled on?),
             // just show raw text. textContent keeps it as text rather than
