@@ -68,6 +68,7 @@ import {
     buildComposerDraftSubmission,
     composerDraftContextItems,
     composerDraftHasPendingUploads,
+    composerDraftUploadMessageIds,
     composerDraftImageReferences,
     composerDraftUnfilledVariables,
     composerDraftUserPromptValues,
@@ -1551,7 +1552,8 @@ export function Composer({
         if (attachedPrompt && outgoing.promptInfo) {
             rememberPromptValues(attachedPrompt.id, composerDraftUserPromptValues(draft));
         }
-        if (!activeConversationId && uploadConversationId) {
+        const adoptingUploadConversation = !activeConversationId && uploadConversationId;
+        if (adoptingUploadConversation) {
             adoptConversationModeDraft(conversationModes.captureDraft(modeAccountId), uploadConversationId);
             useChatStore.setState({
                 activeConversationId: uploadConversationId,
@@ -1572,6 +1574,9 @@ export function Composer({
             imageReferences: options.imageGeneration && !orchestrating ? draftImageReferences : [],
             promptInfo: outgoing.promptInfo,
         });
+        if (adoptingUploadConversation) {
+            void useChatStore.getState().showSentUploads(uploadConversationId, composerDraftUploadMessageIds(draft));
+        }
         const clearedRevision = clearDraft();
         void sending.then((result) => {
             if (result === false) recoverDraft(sentDraft, clearedRevision);
@@ -1732,6 +1737,9 @@ export function Composer({
             // the server can post the question to the shared thread as it was asked.
             seeds: { ...buildOrchestrationSeeds(message, promptInfo), ...(sharedDetails ?? {}) },
         });
+        if (!activeConversationId && conversationId) {
+            void useChatStore.getState().showSentUploads(conversationId, composerDraftUploadMessageIds(draft));
+        }
         clearDraft();
         stopTyping();
     };
