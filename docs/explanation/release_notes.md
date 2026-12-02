@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.520)**
+### **(v0.261.522)**
 
 #### New Features
 
@@ -13,6 +13,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The toggle still changes the mode for one conversation, and each new conversation keeps the mode it started in, so a later change to the starting mode does not switch a chat already under way. A chat with no mode of its own waits for preferences to load before it sends.
     *   Control Center's **Chat with this dashboard** still opens its chat in Orchestrate, and does not count as the user's last choice.
     *   (Ref: `orchestrationStartMode.ts`, `conversationMode.ts`, `Composer.tsx`, `PreferencesTab.tsx`, `userSettingsStore.ts`, `route_backend_users.py`, `test_v2_orchestration_start_mode_preference.py`, `test_v2_orchestration_start_mode_logic.mjs`, `test_v2_conversation_mode_persistence.py`, [Chat Orchestration](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/CHAT_ORCHESTRATION.md#starting-mode))
+
+### **(v0.261.520)**
+
+#### Bug Fixes
+
+*   **35 Setting-Off Golden Tests Pass Again**
+    *   The seven `_off_golden` tests pin what chat orchestration and workflows do while a feature's setting is off. Their fixtures were captured in September and October, before many deliberate planner and workflow changes, so every comparison failed.
+    *   Each old fixture was confirmed to pass where it was captured, then diffed field by field against a capture on the current code. Every difference traces to a named, deliberate change (new capabilities such as reference-based documents and conversation search, capability contracts, planner prompt guidance, the 1-second minimum workflow interval, native workflow alerts, Plan limits on every request, `public_source_policy`, `model_scope_type`/`model_scope_id`, `usage_by_model`). The fixtures were recaptured and each test docstring names those commits. No difference showed a feature leaking into its off state.
+    *   The hand-off fixture check follows the one correction an over-budget plan now gets, and the typed document-limit error.
+    *   The plan-replay test runs its task sequences with the workflow completeness check off, since that check needs a model the harness does not have, and passes the runner's durable-unit and cancellation helpers straight through, as its saved-plan test already did.
+    *   `functional_tests/known_failures.txt` goes from 624 entries to 589.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_orchestration_workflow_setting_off_golden.py`, `test_orchestration_workflow_runs_off_golden.py`, `test_orchestration_workflow_results_off_golden.py`, `test_orchestration_workflow_run_wait_off_golden.py`, `test_orchestration_workflow_handoff_off_golden.py`, `test_workflow_chat_delivery_off_golden.py`, `test_workflow_plan_replay_off_golden.py`, `functional_tests/test_support/*_off_golden.json`, `docs/contributing/testing.md`)
 
 ### **(v0.261.518)**
 

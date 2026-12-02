@@ -1,8 +1,8 @@
 # test_v2_orchestration_start_mode_preference.py
 """
 Functional regressions for the account-level Orchestrate starting mode.
-Version: 0.261.520
-Implemented in: 0.261.520
+Version: 0.261.522
+Implemented in: 0.261.522
 
 Turning Orchestrate off was remembered only for that one conversation, so every new chat
 started with it on again. Users now choose in Settings whether new conversations start in
@@ -89,7 +89,7 @@ def read_v2(relative):
 
 
 def test_implementation_version():
-    assert_app_version_at_least("0.261.520")
+    assert_app_version_at_least("0.261.522")
 
 
 def test_keys_are_typed_declared_writable_and_whitelisted():

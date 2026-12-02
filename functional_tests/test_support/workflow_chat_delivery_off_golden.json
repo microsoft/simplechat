@@ -19,6 +19,7 @@
     "durable_execution": true,
     "group_id": null,
     "id": "88417c5f-aa7b-5964-a897-cba2212302ec",
+    "public_source_policy": "legacy_visible",
     "started_at": "2026-09-29T12:19:00+00:00",
     "status": "queued",
     "success": false,
@@ -86,7 +87,20 @@
      "completion_tokens": 3,
      "prompt_tokens": 7,
      "total_tokens": 10
-    }
+    },
+    "usage_by_model": [
+     {
+      "completion_tokens": 3,
+      "label": "gpt-4o",
+      "model": "gpt-4o",
+      "prompt_tokens": 7,
+      "roles": [
+       "steps"
+      ],
+      "step_count": 1,
+      "total_tokens": 10
+     }
+    ]
    },
    "model_deployment_name": "gpt-4o",
    "model_provider": "aoai",
@@ -154,6 +168,7 @@
    "durable_execution": true,
    "group_id": null,
    "id": "88417c5f-aa7b-5964-a897-cba2212302ec",
+   "public_source_policy": "legacy_visible",
    "started_at": "2026-09-29T12:19:00+00:00",
    "status": "queued",
    "success": false,
@@ -185,6 +200,7 @@
     "durable_execution": true,
     "group_id": null,
     "id": "88417c5f-aa7b-5964-a897-cba2212302ec",
+    "public_source_policy": "legacy_visible",
     "started_at": "2026-09-29T12:19:00+00:00",
     "status": "queued",
     "success": false,
@@ -318,6 +334,7 @@
    "durable_execution": true,
    "group_id": null,
    "id": "88417c5f-aa7b-5964-a897-cba2212302ec",
+   "public_source_policy": "legacy_visible",
    "started_at": "2026-09-29T12:19:00+00:00",
    "status": "queued",
    "success": false,

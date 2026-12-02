@@ -1,6 +1,6 @@
 // test_v2_orchestration_start_mode_logic.mjs
-// Version: 0.261.520
-// Implemented in: 0.261.520
+// Version: 0.261.522
+// Implemented in: 0.261.522
 // Exercise the real start-mode resolver and the conversation memory that keeps a new
 // conversation in the mode it started in.
 

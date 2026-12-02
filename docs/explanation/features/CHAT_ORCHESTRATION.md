@@ -1,6 +1,6 @@
 # Chat Orchestration
 
-**Version: 0.261.520** (tracked in `application/single_app/config.py`)
+**Version: 0.261.522** (tracked in `application/single_app/config.py`)
 
 **Implemented in version: 0.261.086**
 **Knowledge phase added in version: 0.261.089**
@@ -34,7 +34,7 @@
 **Confirmed progress, exact native workbook citations, and saved-analysis cleanup fixed in version: 0.261.417**
 **Conservative source wiring, two shared planning corrections, native Word comments, and evidence-label checking fixed in version: 0.261.422**
 **Effective plan limits, model protocol repair, and complete-generation boundaries fixed in version: 0.261.445**
-**Starting mode preference (Orchestrate, normal chat, or the last choice) for new conversations added in version: 0.261.520**
+**Starting mode preference (Orchestrate, normal chat, or the last choice) for new conversations added in version: 0.261.522**
 
 ## Overview
 

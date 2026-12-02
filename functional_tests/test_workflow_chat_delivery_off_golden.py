@@ -2,7 +2,7 @@
 # test_workflow_chat_delivery_off_golden.py
 """
 Functional test for the workflow results to chat setting-off golden.
-Version: 0.261.227
+Version: 0.261.520
 Implemented in: 0.261.227
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and chat
@@ -15,6 +15,12 @@ fixture captured on the unmodified base (0.261.216, b6172962777f, before any del
 - the body of the run document's first write and the stored run document;
 - the reply's note, from the real sidecar, for one run, two runs and a stopped plan;
 - the answer message's content and metadata.
+
+Recaptured in 0.261.520 on Development e597f4a06 (batch 14 of the known-failures cleanup) after a
+field-by-field diff against the old fixture, which still passed where it was captured. Every
+difference traces to a deliberate change: 785b14b7d added ``public_source_policy`` ("legacy_visible"
+for a run started from chat) to the run document, and 4fff8eeef (0.261.483) added
+``usage_by_model`` to the answer message's metadata.
 
 Never regenerate the fixture to make this test pass. After merging an upstream change to how a
 plan starts workflows, regenerate it from the upstream commit itself (without this feature):

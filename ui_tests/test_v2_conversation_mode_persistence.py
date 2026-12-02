@@ -1,9 +1,9 @@
 # test_v2_conversation_mode_persistence.py
 """
 Real-Composer browser regressions for explicit per-conversation mode choices.
-Version: 0.261.520
+Version: 0.261.522
 Implemented in: 0.261.341
-Starting mode preference added in: 0.261.520
+Starting mode preference added in: 0.261.522
 
 Most tests here pin the starting mode to Orchestrate, so they test per-conversation
 memory alone. The starting-mode tests at the end cover the account preference.
