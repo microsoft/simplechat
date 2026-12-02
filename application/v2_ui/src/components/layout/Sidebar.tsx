@@ -112,7 +112,9 @@ function BrandMark({ collapsed }: { collapsed: boolean }) {
 
     // A logo counts only when one is stored *and* switched on.
     const logoUrl = branding?.show_logo ? themedLogoUrl : null;
-    const showTitle = !collapsed && !branding?.hide_app_title;
+    // Only an explicit false hides it, so a payload from before the per-location switches
+    // still shows the title.
+    const showTitle = !collapsed && branding?.show_title_in_navigation !== false;
     // The letter square stands in for a mark there is either no configuration or no room
     // for, so it is drawn only where the title itself is not: in the collapsed rail, or
     // when the title is hidden. Beside the title it was the same word twice.

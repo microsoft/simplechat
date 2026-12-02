@@ -305,6 +305,37 @@ def normalize_public_workspace_display_settings(settings):
     return changed
 
 
+APP_TITLE_VISIBILITY_KEYS = (
+    "show_app_title_in_navigation",
+    "show_app_title_on_home_page",
+    "show_app_title_on_public_pages",
+)
+
+
+def normalize_app_title_visibility_settings(settings):
+    """Replace the retired ``hide_app_title`` switch with one switch per location.
+
+    ``hide_app_title`` hid the title everywhere at once. A document that has not been
+    migrated yet carries it and none of the per-location switches, so each location takes
+    the old value: an install with the title hidden keeps it hidden in every place until an
+    administrator turns a place back on. The retired key is then removed so the admin pages
+    stop sending it. Runs before the defaults merge, which would otherwise fill the new
+    switches with ``True``. Returns whether anything changed.
+    """
+    if not isinstance(settings, dict):
+        return False
+
+    changed = False
+    if "hide_app_title" in settings:
+        shown = not bool(settings.get("hide_app_title"))
+        for key in APP_TITLE_VISIBILITY_KEYS:
+            if key not in settings:
+                settings[key] = shown
+        settings.pop("hide_app_title", None)
+        changed = True
+    return changed
+
+
 # Switches that no longer exist. A stored value is removed on load so it is not echoed to
 # the browser, and so the V2 admin page stops drawing a switch that changes nothing.
 RETIRED_SETTING_KEYS = (
@@ -1905,9 +1936,14 @@ def get_settings(use_cosmos=False, include_source=False):
         'landing_page_text': 'You can add text here and it supports Markdown. '
                              'You agree to our [acceptable user policy](acceptable_use_policy.html) by using this service.',
         'landing_page_alignment': 'left',
+        'landing_page_content_width': 'standard',
         'landing_page_logo_scale_percent': 100,
         'show_logo': False,
-        'hide_app_title': False,
+        # Where the application title is shown. These replaced the single
+        # ``hide_app_title`` switch; see normalize_app_title_visibility_settings.
+        'show_app_title_in_navigation': True,
+        'show_app_title_on_home_page': True,
+        'show_app_title_on_public_pages': True,
         'custom_logo_base64': '',
         'logo_version': 1,
         'custom_logo_dark_base64': '',
@@ -2479,6 +2515,9 @@ def get_settings(use_cosmos=False, include_source=False):
             if not isinstance(legacy_minute, int):
                 legacy_minute = 0
             legacy_control_center_time = f"{legacy_hour:02d}:{legacy_minute:02d}"
+
+        # Before the defaults merge, which would otherwise fill the new switches with True.
+        normalize_app_title_visibility_settings(settings_item)
 
         # Merge default_settings in, to fill in any missing or nested keys
         deep_merge_dicts(default_settings, settings_item)

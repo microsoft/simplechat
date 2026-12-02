@@ -2175,7 +2175,11 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                             Preview
                         </div>
                         <div className="admin-field-control min-w-0 rounded-lg border border-edge bg-surface-1 p-3">
-                            <AdminMarkdown content={asString(value)} align={align} />
+                            <AdminMarkdown
+                                content={asString(value)}
+                                align={align}
+                                layoutBlocks={Boolean(field.layout_blocks)}
+                            />
                         </div>
                     </div>
                 </div>

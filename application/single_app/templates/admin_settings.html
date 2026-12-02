@@ -3,6 +3,7 @@
 
 {% block head %}
      <link rel="stylesheet" href="/static/css/simplemde.min.css">
+     <link rel="stylesheet" href="{{ url_for('static', filename='css/landing-layout.css') }}">
 
     <style>
         /* Style for the color swatch in the table */
@@ -2142,6 +2143,7 @@
 </script>
 
  <script src="/static/js/simplemde/simplemde.min.js"></script>
+ <script src="{{ url_for('static', filename='js/admin/admin_landing_layout.js') }}"></script>
 
 <script>
     // Existing SimpleMDE script...
@@ -2167,8 +2169,15 @@
                 element: document.getElementById("landing_page_text_editor"),
                 spellChecker: false,
                 autoDownloadFontAwesome: false,
-                // Optionally add any SimpleMDE config here:
-                // placeholder: "Enter your landing page markdown..."
+                // Alignment, column and table buttons, and a preview that draws the
+                // :::center and :::columns blocks the way the home page does.
+                toolbar: window.adminLandingLayout.buildToolbar(),
+                previewRender: function (plainText) {
+                    return window.adminLandingLayout.renderLandingPreview(
+                        plainText,
+                        (passage) => this.parent.markdown(passage),
+                    );
+                },
             });
         }
     }
@@ -2183,7 +2192,11 @@
         if (simplemde) {
             // DOMPurify is loaded globally from base.html, so sanitize inline
             // rather than assigning rendered HTML straight to the sink.
-            landingPageMarkdownPreview.innerHTML = DOMPurify.sanitize(simplemde.markdown(simplemde.value()));
+            // renderLandingPreview sanitizes every passage and adds only fixed wrappers.
+            landingPageMarkdownPreview.innerHTML = window.adminLandingLayout.renderLandingPreview(
+                simplemde.value(),
+                (passage) => simplemde.markdown(passage),
+            );
         } else {
             // If for some reason simplemde is null (e.g., user never toggled on?),
             // just show raw text. textContent keeps it as text rather than

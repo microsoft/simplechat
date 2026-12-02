@@ -33,6 +33,7 @@ from functions_authentication import *
 from functions_content import *
 from functions_documents import *
 from functions_latest_features_nav import should_hide_latest_features_nav
+from functions_landing_layout import render_landing_layout
 from admin_settings_nav import ADMIN_NAV, get_landing_tab_id
 from content_screening.contracts import CONTENT_SCREENING_AVAILABLE
 from functions_search import *
@@ -1337,8 +1338,12 @@ def index():
     # Ensure landing_page_text is always a valid string
     landing_text = settings.get("landing_page_text", "Click the button below to start chatting with the AI assistant. You agree to our [acceptable user policy by using this service](acceptable_use_policy.html).")
 
-    # Convert Markdown to HTML safely
-    landing_html = markdown_filter(landing_text)
+    # Convert Markdown to HTML safely. Layout blocks (:::center, :::columns) become fixed
+    # wrappers; each passage inside them goes through markdown_filter, with tables enabled.
+    landing_html = render_landing_layout(
+        landing_text,
+        lambda passage: markdown_filter(passage, extras=["tables"]),
+    )
     signed_in_account = get_signed_in_account_display(session.get("user"))
     page_context = dict(
         app_settings=public_settings,

@@ -4,8 +4,16 @@
 {% block title %}
     Home - {{ app_settings.app_title }}
 {% endblock %}
+{% block head %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing-layout.css') }}{% if config['VERSION'] %}?v={{ config['VERSION'] }}{% endif %}" />
+{% endblock %}
 {% block content %}
 {% set landing_page_logo_height = app_settings.landing_page_logo_scale_percent | default(100) | int %}
+{% set landing_width = app_settings.landing_page_content_width if app_settings.landing_page_content_width in ("narrow", "standard", "wide", "full") else "standard" %}
+{% set landing_alignment_class = "text-center" if app_settings.landing_page_alignment == "center" else ("text-end" if app_settings.landing_page_alignment == "right" else "text-start") %}
+{# The text keeps the administrator's width and default alignment; :::center and :::columns
+   blocks inside it are drawn by landing-layout.css. #}
+{% set landing_copy_class = "landing-content landing-classic landing-width-" ~ landing_width ~ " mx-auto mb-3 " ~ landing_alignment_class %}
 
 <div class="text-center mt-5">
     {% if app_settings.show_logo %}
@@ -52,8 +60,8 @@
     {% endif %}
 
     {% if session.get('user') and session['user'].get('roles')
-          and ('Admin' in session['user']['roles'] or 'User' in session['user']['roles']) %}        <div
-            class="{% if app_settings.landing_page_alignment == 'center' %}text-center{% elif app_settings.landing_page_alignment == 'right' %}text-end{% else %}text-start{% endif %}">
+          and ('Admin' in session['user']['roles'] or 'User' in session['user']['roles']) %}
+        <div class="{{ landing_copy_class }}">
             {{ landing_html | safe }}
         </div>
         <a href="{{ url_for('frontend_chats.chats') }}" class="btn btn-primary btn-lg">
@@ -86,7 +94,7 @@
                 </a>
             </div>
         {% else %}
-            <div>
+            <div class="{{ landing_copy_class }}">
                 {{ landing_html | safe }}
             </div>
             <p class="lead">

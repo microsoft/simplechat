@@ -8,8 +8,11 @@ import type { BootstrapPayload } from './types';
 
 export type TermsOfUseBranding = Pick<
     BootstrapPayload['branding'],
-    'app_title' | 'hide_app_title' | 'show_logo' | 'logo_url' | 'logo_dark_url' | 'classification_banner'
->;
+    'app_title' | 'show_logo' | 'logo_url' | 'logo_dark_url' | 'classification_banner'
+> & {
+    /** True when "Show Title on Sign-in and Access Pages" is off. */
+    hide_app_title: boolean;
+};
 
 export interface TermsOfUsePayload {
     /** False when no terms are configured; the page then just continues. */
