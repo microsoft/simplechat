@@ -121,6 +121,10 @@
                     <p class="text-muted small mb-0">
                         A link never grants access. Turning this off hides the Links sections and stops every link from opening; links are kept and work again if it is turned back on.
                     </p>
+                    <p class="small mb-0 mt-2{% if not settings.enable_chat_links %} d-none{% endif %}" id="chat_links_control_center_link">
+                        Create global links, and review or revoke every link people have made, in
+                        <a href="/v2/control-center/chat-links" target="_blank" rel="noopener noreferrer">Control Center → Chat Links<i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>.
+                    </p>
                 </div>
                 <div class="card mb-3 p-3" id="workspace-scope-lock-section">
                     <h5>

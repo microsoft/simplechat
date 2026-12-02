@@ -4010,6 +4010,18 @@ ADMIN_SETTINGS_FIELDS = {
             ),
             "default": True,
         },
+        {
+            # Global links are created, reviewed and revoked in Control Center; this only
+            # points there, so an administrator who turns links on knows where they live.
+            "type": "component",
+            "component": "chat-links-control-center-link",
+            "label": "Control Center Chat Links",
+            "help": (
+                "Create global links, and review or revoke every link people have made, "
+                "in Control Center."
+            ),
+            "depends_on": {"key": "enable_chat_links", "equals": True},
+        },
     ],
     "workspace-scope-lock-section": [
         {

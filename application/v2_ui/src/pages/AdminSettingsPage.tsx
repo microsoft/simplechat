@@ -86,6 +86,7 @@ import { DataManagementReadiness } from '../components/admin/dataManagement/Data
 import { DataManagementSchedule } from '../components/admin/dataManagement/DataManagementSchedule';
 import { DataManagementStorage } from '../components/admin/dataManagement/DataManagementStorage';
 import { AgentTemplateApprovalsLink } from '../components/admin/AgentTemplateApprovalsLink';
+import { ChatLinksControlCenterLink } from '../components/admin/ChatLinksControlCenterLink';
 import { GlobalActionsManager } from '../components/admin/GlobalActionsManager';
 import { GlobalAgentsManager } from '../components/admin/GlobalAgentsManager';
 import { RedisMonitoringPanel } from '../components/admin/RedisMonitoringPanel';
@@ -1811,6 +1812,8 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                     return <GlobalActionsManager key={key} help={field.help} />;
                 case 'agent-template-approvals-link':
                     return <AgentTemplateApprovalsLink key={key} help={field.help} />;
+                case 'chat-links-control-center-link':
+                    return <ChatLinksControlCenterLink key={key} help={field.help} />;
                 case 'promoted-popular-agents':
                     return (
                         <PromotedAgentsEditor

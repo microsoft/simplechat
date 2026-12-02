@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.541)**
+
+#### User Interface Enhancements
+
+*   **Control Center Link Beside Enable Chat Links**
+    *   While Enable Chat Links is on, Admin Settings → Chat Experience → Chat Links shows a link to Control Center's Chat Links section, where administrators create global links and review or revoke every link. It opens in a new tab, so unsaved settings are kept.
+    *   Both the classic and V2 Admin Settings pages show it, and both open the V2 Control Center, the only place global links are created.
+    *   (Ref: `admin_settings_fields.py`, `chat-experience.html`, `admin_settings.js`, `ChatLinksControlCenterLink.tsx`, `AdminSettingsPage.tsx`, `test_admin_chat_links_control_center_link.py`)
+
 ### **(v0.261.540)**
 
 #### Bug Fixes

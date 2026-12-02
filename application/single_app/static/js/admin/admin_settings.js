@@ -7927,6 +7927,15 @@ function setupToggles() {
         });
     }
 
+    // Enable Chat Links toggle: the Control Center link shows only while links are on
+    const enableChatLinksToggle = document.getElementById('enable_chat_links');
+    const chatLinksControlCenterLink = document.getElementById('chat_links_control_center_link');
+    if (enableChatLinksToggle && chatLinksControlCenterLink) {
+        enableChatLinksToggle.addEventListener('change', function() {
+            chatLinksControlCenterLink.classList.toggle('d-none', !enableChatLinksToggle.checked);
+        });
+    }
+
     const enableFileSyncToggle = document.getElementById('enable_file_sync');
     const fileSyncSettings = document.getElementById('file_sync_settings');
     if (enableFileSyncToggle && fileSyncSettings) {
