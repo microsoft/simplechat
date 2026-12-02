@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Disable Group Creation setting fix.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.235.004, 0.235.005
 
 This test ensures that the "Disable Group Creation" toggle in admin_settings.html

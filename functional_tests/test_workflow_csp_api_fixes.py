@@ -2,7 +2,7 @@
 # test_workflow_csp_api_fixes.py
 """
 Functional test for workflow CSP and OpenAI API parameter fixes.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.229.065
 
 This test ensures that the enhanced citations endpoint allows iframe embedding when

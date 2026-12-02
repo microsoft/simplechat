@@ -63,11 +63,10 @@ def test_partial_analysis_remains_partial_and_inspection_does_not_complete_the_r
 
     def unsupported(prompt):
         payload = json.loads(original(prompt))
-        # A finding the validator refuses (its passage is not in the source). From 0.261.477 a
-        # finding the model itself does not conclude is a stated gap, not a partial analysis.
-        payload["findings"][-1]["evidence"] = [
-            {"chunk_sequence": 1, "quote": "This passage is absent from the source."},
-        ]
+        # A finding the validator refuses as malformed. A finding the model itself does not
+        # conclude (0.261.477) and one the evidence check leaves out (0.261.524) no longer
+        # make an analysis partial.
+        payload["findings"][-1]["caveats"] = "This caveat is written as text, not as a list."
         return json.dumps(payload)
 
     internal.model.response_builder = unsupported

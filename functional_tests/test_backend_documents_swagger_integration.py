@@ -2,7 +2,7 @@
 # test_backend_documents_swagger_integration.py
 """
 Functional test for backend documents swagger integration.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.229.068
 
 This test ensures that all document endpoints in route_backend_documents.py 

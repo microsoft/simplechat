@@ -2,7 +2,7 @@
 # test_create_public_workspace_permission_fix.py
 """
 Functional test for Create Public Workspace Permission Display Fix.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.227.013
 
 This test ensures that the "Create New Public Workspace" button is only shown to users

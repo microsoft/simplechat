@@ -7,7 +7,7 @@ Since 7a5f8b53b (#1467) the classification lives in functions_image_generation.
 
 Author: GitHub Copilot Assistant  
 Date: 2025-09-08
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.229.001
 """
 

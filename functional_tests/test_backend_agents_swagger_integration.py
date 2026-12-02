@@ -2,7 +2,7 @@
 # test_backend_agents_swagger_integration.py
 """
 Functional test for route_backend_agents.py swagger integration.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.239.146
 
 This test ensures that all endpoints in route_backend_agents.py are properly decorated 

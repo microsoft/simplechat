@@ -2,7 +2,7 @@
 # test_backend_group_prompts_swagger_integration.py
 """
 Functional test for Group Prompts Backend Swagger Integration.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.229.071
 
 This test ensures that all group prompts backend endpoints have proper swagger 

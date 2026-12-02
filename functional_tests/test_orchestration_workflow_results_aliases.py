@@ -141,7 +141,11 @@ def _route_equivalent_alias_dict(env):
 
 
 def _assert_empty_discovery(result):
-    _check_equal(result, {"aliases": {}, "unavailable_count": 0}, "workflow_results run should offer no aliases")
+    # 0.261.524: discovery also returns what each offered result is and its documents; none here.
+    _check_equal(
+        result, {"aliases": {}, "unavailable_count": 0, "details": {}, "documents": {}},
+        "workflow_results run should offer no aliases",
+    )
 
 
 def _check(condition, message):

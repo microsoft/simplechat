@@ -980,6 +980,12 @@ class OrchestrationRenderingService:
 
     def _commit(self, claim):
         record = self._check_claim(claim, "commit")
+        # The commit is one call that cannot renew its lease while it runs, so it starts with
+        # a whole one (from 0.261.524). ``_check_claim`` renews only below half a lease: a
+        # commit that began with 61 of 120 seconds left and took 95 lost its lease, was
+        # refused as a conflict with the file already written, and its run then waited on
+        # that output until the run's own deadline, 49 minutes later.
+        record = self.store.renew(claim)
         committed = self.store.commit(
             claim, intent_id=record["intent"]["intent_id"],
             check=lambda current: self._authorize(current, "commit").recheck(),

@@ -2,7 +2,7 @@
 # test_external_health_check_duplication_fix.py
 """
 Functional test for External Health Check duplicate sections bug fix.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.229.015
 
 This test ensures that there is only one External Health Check section in the admin settings template

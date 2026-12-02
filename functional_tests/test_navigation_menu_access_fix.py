@@ -2,7 +2,7 @@
 # test_navigation_menu_access_fix.py
 """
 Functional test for Navigation Menu Access Fix.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.227.015
 
 This test ensures that the "My Groups" and "My Public Workspaces" navigation menu items

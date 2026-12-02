@@ -2,7 +2,7 @@
 # test_enable_group_creation_setting.py
 """
 Functional test for enable_group_creation setting implementation.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.230.029
 
 This test ensures that the enable_group_creation setting works correctly across:

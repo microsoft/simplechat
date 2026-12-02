@@ -2,7 +2,7 @@
 # test_missing_swagger_routes_fix.py
 """
 Functional test for missing swagger route decorator fix.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.240.004
 
 This test ensures that the previously missing swagger decorators were added to

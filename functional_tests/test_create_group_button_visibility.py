@@ -2,7 +2,7 @@
 # test_create_group_button_visibility.py
 """
 Functional test for Create Group Button visibility with enable_group_creation setting.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.230.030
 
 This test ensures that the "Create New Group" button respects both the 

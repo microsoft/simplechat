@@ -2,7 +2,7 @@
 # test_create_group_permission_fix.py
 """
 Functional test for Create Group Permission Display Fix.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.227.012
 
 This test ensures that the "Create New Group" button is only shown to users

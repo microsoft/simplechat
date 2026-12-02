@@ -122,14 +122,19 @@ export function OrchestrationPlanCard({
             && metadata.run_id === plan?.run_id;
     }));
 
-    // The server runs an automatically approved plan itself and marks the saved question
-    // `planning` until this tab adopts the run it started. Nothing is waiting for the reader then.
+    // The server runs an automatically approved plan itself. It marks the saved question
+    // `planning` while it starts the run and `running` once the run is admitted, and this tab
+    // adopts the run some time after that. Nothing is waiting for the reader in either state.
+    // Only `planning` was read here, so between the server marking the run `running` and this
+    // tab adopting it (five seconds in one observed turn, longer in a background tab) the card
+    // offered Approve, Review and Cancel for a plan that was already running.
     const serverIsStartingRun = useChatStore((state) => state.messages.some((message) => {
         if (message.role !== 'user' || message.conversation_id !== conversationId
             || messageOrchestrationTurn(message) !== turnId) return false;
         const saved = message.metadata?.orchestration;
-        return Boolean(saved && typeof saved === 'object' && !Array.isArray(saved)
-            && (saved as Record<string, unknown>).planning_status === 'planning');
+        if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return false;
+        const status = (saved as Record<string, unknown>).planning_status;
+        return status === 'planning' || status === 'running';
     }));
 
     const editedPlan = useMemo(

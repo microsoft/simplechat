@@ -2,7 +2,7 @@
 # test_video_indexer_debug_logging_enhancement.py
 """
 Functional test for Video Indexer debug logging enhancement.
-Version: 0.261.524
+Version: 0.261.525
 Implemented in: 0.229.041
 
 This test ensures that comprehensive debug logging has been added to video indexer
