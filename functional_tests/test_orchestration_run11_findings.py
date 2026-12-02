@@ -209,10 +209,9 @@ def test_an_action_is_told_once_which_documents_it_may_read():
 def test_a_returned_failure_records_where_it_was_raised():
     adapters = importlib.import_module("functions_orchestration_adapters")
     capture = importlib.import_module("functions_orchestration_invocation_capture")
-    try:
+    with pytest.raises(capture.OrchestrationInvocationCaptureError) as raised:
         capture.require_invocation_capture(object())
-    except capture.OrchestrationInvocationCaptureError as error:
-        result = adapters._failed_result("Deep research configuration could not be attested.", error)
+    result = adapters._failed_result("Deep research configuration could not be attested.", raised.value)
     cause = result["failure_cause"]
     assert cause["reason"] == "Deep research configuration could not be attested."
     assert cause["error_type"] == "OrchestrationInvocationCaptureError"
@@ -226,6 +225,8 @@ def test_the_planner_is_told_which_earlier_results_were_shown_as_answers():
     services = _read("application", "single_app", "functions_orchestration_services.py")
     assert 'detail["shown_to_the_user_as_an_answer"] = True' in services
     assert 'ResultRef.from_dict(run["final_response"]) == reference' in services
+    # A saved final response that cannot be read names no shown answer, and is not an error.
+    assert "shown = False" in services
     composition = _read("application", "single_app", "functions_orchestration_composition.py")
     assert "A prepared answer is identical to one of its inputs." in composition
 
