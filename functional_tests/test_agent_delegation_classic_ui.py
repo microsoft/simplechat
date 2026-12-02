@@ -2,7 +2,7 @@
 # test_agent_delegation_classic_ui.py
 """
 Functional test for the classic "Call agent" action modal and Actions step wiring.
-Version: 0.261.093
+Version: 0.261.544
 Implemented in: 0.261.093
 
 This test statically verifies the classic UI contract for agent delegation actions
@@ -162,7 +162,8 @@ def test_stepper_treats_agent_as_a_structured_internal_type():
         )
 
         # getFormData must persist only target_agent and must throw without a selection.
-        form_data_match = re.search(r"getFormData\(\) \{(.*?)\n    return formData;", stepper_source, re.DOTALL)
+        # The method ends by returning formData (88a167097 lets shared credentials wrap it).
+        form_data_match = re.search(r"getFormData\(\) \{(.*?)\n    return [^\n]*formData;", stepper_source, re.DOTALL)
         assert form_data_match, "getFormData was not found."
         form_data_body = form_data_match.group(1)
         assert "additionalFields.target_agent = this.getSelectedAgentTargetPayload();" in form_data_body, (
