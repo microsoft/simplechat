@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Foundry chat scope resolution.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.236.030
 
 This test ensures multi-endpoint chat inference uses cloud-aware Foundry scopes.

@@ -2,7 +2,7 @@
 # test_workflow_draft_instructions_assistant_gate.py
 """
 Functional test for the workflow draft-instructions AI assistant gate.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.261.215
 
 This test ensures that ``POST /api/workflows/draft-instructions`` follows the admin's Enable AI

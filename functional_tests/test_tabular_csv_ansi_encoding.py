@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for ANSI-encoded CSV tabular analysis.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.261.030
 
 This test ensures Windows-1252 CSV content is decoded correctly for metadata

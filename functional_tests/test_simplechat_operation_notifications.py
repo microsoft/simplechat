@@ -2,7 +2,7 @@
 # test_simplechat_operation_notifications.py
 """
 Functional test for SimpleChat operation notifications.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.241.030
 Group notification links point at /groups/<group_id>: 0.261.146
 

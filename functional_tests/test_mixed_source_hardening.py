@@ -2,7 +2,7 @@
 # test_mixed_source_hardening.py
 """
 Functional tests for mixed-source hardening, extraction, and rollout.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.250.070; direct-run telemetry isolation updated in 0.250.160; aggregate tabular parity harness coverage updated in 0.250.166; telemetry allowlist coverage updated in 0.261.305
 
 This test ensures Phase 6 of #1061 preserves the bounded Phase 1-5 evidence

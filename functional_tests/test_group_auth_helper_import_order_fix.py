@@ -1,7 +1,7 @@
 # test_group_auth_helper_import_order_fix.py
 """
 Functional test for group auth helper binding during full app startup.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.241.100
 
 This test ensures group workspace helper functions continue resolving the

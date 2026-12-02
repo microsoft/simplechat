@@ -1,7 +1,7 @@
 # test_ai_connections_capabilities.py
 """
 Pure functional tests for shared AI Connections capability and binding contracts.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.261.105
 
 Exercise the real leaf modules and shipped catalog without Flask, settings-store,

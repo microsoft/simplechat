@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Microsoft 365 items as first-class answer citations.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.261.303
 Outlook metadata and direct-answer guidance refined in: 0.261.305
 

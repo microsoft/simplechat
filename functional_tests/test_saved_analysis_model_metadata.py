@@ -1,7 +1,7 @@
 # test_saved_analysis_model_metadata.py
 """
 Functional tests for canonical model metadata used by saved Analyze batching.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.261.109
 
 The chosen endpoint or legacy model record supplies custom token ceilings;

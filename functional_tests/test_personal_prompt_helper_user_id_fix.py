@@ -2,7 +2,7 @@
 # test_personal_prompt_helper_user_id_fix.py
 """
 Functional test for personal prompt helper user ID handling.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.239.206
 
 This test ensures that personal prompt get, update, and delete flows keep

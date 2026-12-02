@@ -82,6 +82,8 @@
           "model_endpoint_id": "",
           "model_id": "",
           "model_provider": "aoai",
+          "model_scope_id": "",
+          "model_scope_type": "",
           "modified_at": "<now>",
           "modified_by": "owner-user",
           "name": "Team digest",
@@ -237,7 +239,7 @@
           "conversation_id": "",
           "created_at": "<now>",
           "created_by": "owner-user",
-          "definition_revision": "ed9321c1161e56a4473229b77183be3c53d17f9f18c093a7c6a70c565cb574f0",
+          "definition_revision": "9349ee8a001ccfe9a14de52626e97bb90b185307d9af6aa101c44d4334ff1154",
           "definition_version": 1,
           "description": "Plain workflow",
           "document_action": {
@@ -289,6 +291,8 @@
           "model_endpoint_id": "",
           "model_id": "",
           "model_provider": "aoai",
+          "model_scope_id": "",
+          "model_scope_type": "",
           "modified_at": "<now>",
           "modified_by": "owner-user",
           "name": "Weekly <script>summary</script>",
@@ -338,7 +342,7 @@
           "conversation_id": "",
           "created_at": "<now>",
           "created_by": "owner-user",
-          "definition_revision": "4a139e01e24093a6af6c1b80e82d9c9ca42446af89393a9d84b7ea0a6623a167",
+          "definition_revision": "c21498f5fa481e321256847c3e4bc8b1bd48fec5ac29c79ad11575f8cc78dde8",
           "definition_version": 1,
           "description": "Plain workflow",
           "document_action": {
@@ -390,6 +394,8 @@
           "model_endpoint_id": "",
           "model_id": "",
           "model_provider": "aoai",
+          "model_scope_id": "",
+          "model_scope_type": "",
           "modified_at": "<now>",
           "modified_by": "owner-user",
           "name": "Renamed",
@@ -439,7 +445,7 @@
           "conversation_id": "",
           "created_at": "<now>",
           "created_by": "owner-user",
-          "definition_revision": "adfecfe1b377bb5b7f6d6b1992f6f6f8f20bc78a9f58b2e04a2552947bdb3993",
+          "definition_revision": "f8d0b2c58944949e5faf3fc2ae6a81878ff383551b5fb4d928e17afd53d1e3a3",
           "definition_version": 1,
           "description": "Plain workflow",
           "document_action": {
@@ -491,6 +497,8 @@
           "model_endpoint_id": "",
           "model_id": "",
           "model_provider": "aoai",
+          "model_scope_id": "",
+          "model_scope_type": "",
           "modified_at": "<now>",
           "modified_by": "owner-user",
           "name": "Renamed",
@@ -594,6 +602,8 @@
         "model_endpoint_id": "",
         "model_id": "",
         "model_provider": "aoai",
+        "model_scope_id": "",
+        "model_scope_type": "",
         "modified_at": "<now>",
         "modified_by": "owner-user",
         "name": "Renamed",
@@ -881,6 +891,7 @@
                     "size_bytes": 1209,
                     "task_id": "summarize"
                   },
+                  "task_completeness": {},
                   "validation_status": "not_validated",
                   "workflow_validation": {
                     "counts": {},
@@ -948,6 +959,7 @@
                 "size_bytes": 1209,
                 "task_id": "summarize"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -1222,6 +1234,7 @@
                 "size_bytes": 1209,
                 "task_id": "summarize"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -1418,6 +1431,7 @@
                     "size_bytes": 1194,
                     "task_id": "gather"
                   },
+                  "task_completeness": {},
                   "validation_status": "not_validated",
                   "workflow_validation": {
                     "counts": {},
@@ -1485,6 +1499,7 @@
                 "size_bytes": 1194,
                 "task_id": "gather"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -1667,6 +1682,7 @@
                 "size_bytes": 1194,
                 "task_id": "gather"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -1906,6 +1922,7 @@
                     "size_bytes": 1199,
                     "task_id": "collect"
                   },
+                  "task_completeness": {},
                   "validation_status": "not_validated",
                   "workflow_validation": {
                     "counts": {},
@@ -2021,6 +2038,7 @@
                     "size_bytes": 1604,
                     "task_id": "summarize"
                   },
+                  "task_completeness": {},
                   "validation_status": "not_validated",
                   "workflow_validation": {
                     "counts": {},
@@ -2108,6 +2126,7 @@
                 "size_bytes": 1604,
                 "task_id": "summarize"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -2259,6 +2278,7 @@
                 "size_bytes": 1199,
                 "task_id": "collect"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -2468,6 +2488,7 @@
                 "size_bytes": 1604,
                 "task_id": "summarize"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -2694,6 +2715,7 @@
                     "size_bytes": 1192,
                     "task_id": "gather"
                   },
+                  "task_completeness": {},
                   "validation_status": "not_validated",
                   "workflow_validation": {
                     "counts": {},
@@ -2809,6 +2831,7 @@
                     "size_bytes": 1595,
                     "task_id": "summarize"
                   },
+                  "task_completeness": {},
                   "validation_status": "not_validated",
                   "workflow_validation": {
                     "counts": {},
@@ -2896,6 +2919,7 @@
                 "size_bytes": 1595,
                 "task_id": "summarize"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -3047,6 +3071,7 @@
                 "size_bytes": 1192,
                 "task_id": "gather"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -3256,6 +3281,7 @@
                 "size_bytes": 1595,
                 "task_id": "summarize"
               },
+              "task_completeness": {},
               "validation_status": "not_validated",
               "workflow_validation": {
                 "counts": {},
@@ -3347,5 +3373,5 @@
       }
     }
   },
-  "captured_from": "fa3422deee5e6d8d65be370b387b28639425bf7f"
+  "captured_from": "e597f4a060126fbe14eedc86ff4c7e98c9ab54d6"
 }

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Foundry scope selection by cloud.
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.236.028
 
 This test ensures Foundry model inference uses cloud-specific scopes and supports custom scope overrides.

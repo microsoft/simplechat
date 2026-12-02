@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.520)**
+### **(v0.261.521)**
 
 #### Bug Fixes
 
@@ -14,8 +14,20 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The hand-off builder's Phase 4 digests were recaptured field by field against their pin for three deliberate changes (alert rules 112be3b95, the merge options description 7a9e44742, `model_scope_*` e7c179a0f); a save of a new draft keeps its new-draft `results_delivery`, which a hand-off deliberately does not get.
     *   Six entries stay listed with a product reason: the hand-off builder loads Azure and Flask through `functions_workflow_definitions` (#1903); accepting an untouched workflow proposal from the editor is recorded as edited, because only the editor's dry run gets the new-draft defaults (#1903); and `gpt-6-luna` lacks its model-specific source (a8c17078a).
     *   The two hand-off end-to-end entries stay listed with what lies behind them: once their model answers the completeness check, the workflow completeness logs carry the raw run id (7efabcf0a), and the 200-document run spends over 45 minutes in Collect recomputing workflow identity digests, past the runner's file timeout. Their harness now passes a real `ExecutionIdentity`.
-    *   `functional_tests/known_failures.txt` goes from 624 entries to 587.
+    *   `functional_tests/known_failures.txt` goes from 589 entries to 552.
     *   (Ref: `functional_tests/known_failures.txt`, `test_analyze_orchestration_saved_integration.py`, `test_workflow_handoff_builder.py`, `test_ai_connections_capabilities.py`, `test_mixed_source_hardening.py`, `test_workflow_handoff_end_to_end.py`, `test_support/app_stubs.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.520)**
+
+#### Bug Fixes
+
+*   **35 Setting-Off Golden Tests Pass Again**
+    *   The seven `_off_golden` tests pin what chat orchestration and workflows do while a feature's setting is off. Their fixtures were captured in September and October, before many deliberate planner and workflow changes, so every comparison failed.
+    *   Each old fixture was confirmed to pass where it was captured, then diffed field by field against a capture on the current code. Every difference traces to a named, deliberate change (new capabilities such as reference-based documents and conversation search, capability contracts, planner prompt guidance, the 1-second minimum workflow interval, native workflow alerts, Plan limits on every request, `public_source_policy`, `model_scope_type`/`model_scope_id`, `usage_by_model`). The fixtures were recaptured and each test docstring names those commits. No difference showed a feature leaking into its off state.
+    *   The hand-off fixture check follows the one correction an over-budget plan now gets, and the typed document-limit error.
+    *   The plan-replay test runs its task sequences with the workflow completeness check off, since that check needs a model the harness does not have, and passes the runner's durable-unit and cancellation helpers straight through, as its saved-plan test already did.
+    *   `functional_tests/known_failures.txt` goes from 624 entries to 589.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_orchestration_workflow_setting_off_golden.py`, `test_orchestration_workflow_runs_off_golden.py`, `test_orchestration_workflow_results_off_golden.py`, `test_orchestration_workflow_run_wait_off_golden.py`, `test_orchestration_workflow_handoff_off_golden.py`, `test_workflow_chat_delivery_off_golden.py`, `test_workflow_plan_replay_off_golden.py`, `functional_tests/test_support/*_off_golden.json`, `docs/contributing/testing.md`)
 
 ### **(v0.261.518)**
 

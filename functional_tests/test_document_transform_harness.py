@@ -1,7 +1,7 @@
 # test_document_transform_harness.py
 """Real chat publication and next-round native document transformation.
 
-Version: 0.261.520
+Version: 0.261.521
 Implemented in: 0.261.321
 
 Exercises bootstrap, retained results, native rendering, committed artifacts and
