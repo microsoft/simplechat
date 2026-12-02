@@ -13,6 +13,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Shown only when the admin **Text to speech** setting is on. Dictation in the Ask AI input (since 0.261.386) still follows **Speech to text input**.
     *   (Ref: `lib/assistSpeech.ts`, `components/chat/ReadAloudButton.tsx`, `components/chat/AssistThread.tsx`, `components/review/ReviewAskAiPanel.tsx`, `lib/speechPlayback.ts`, `V2_ASK_AI_SPOKEN_REPLIES.md`, `test_v2_ask_ai_spoken_replies.py`)
 
+### **(v0.261.527)**
+
+#### Bug Fixes
+
+*   **Content Review Hidden From Navigation While Screening Is Off**
+    *   The Content review link showed in the V2 rail and in the classic sidebar, short sidebar and top navigation even when content screening was disabled.
+    *   The link now shows only when `enable_content_screening` is on. V2 rail entries can name the feature flag they depend on, and the rail leaves out an entry whose flag is off.
+    *   The Content review page itself is unchanged, so documents held before screening was turned off can still be reviewed from their document details and approval notices.
+    *   (Ref: `Sidebar.tsx`, `_sidebar_nav.html`, `_sidebar_short_nav.html`, `_top_nav.html`, `test_content_review_nav_hidden_when_screening_off.py`)
+
 ### **(v0.261.526)**
 
 #### Bug Fixes
