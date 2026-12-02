@@ -2,7 +2,7 @@
 # test_v2_user_agreement_gate.py
 """
 Functional test for the V2 user agreement gate.
-Version: 0.261.500
+Version: 0.261.528
 Implemented in: 0.261.448
 
 An administrator can require a user agreement before files are uploaded
@@ -379,7 +379,7 @@ def test_the_composer_holds_send_while_a_file_waits_on_the_agreement():
         "if (uploadsBlocked) {",
         "if (streaming || !canPost || uploadsBlocked) {",
         "submitDisabled={streaming || uploadsBlocked || workflowResultOpening",
-        "|| !canPost || uploadsBlocked || workflowResultOpening || (orchestrating && orchestrationBlocked)}",
+        "|| !canPost || uploadsBlocked || workflowResultOpening || startModePending",
     ):
         assert reader in composer, f"{reader!r} no longer reads uploadsBlocked"
     assert "title={agreementPending ? AGREEMENT_PENDING_MESSAGE : undefined}" in composer
