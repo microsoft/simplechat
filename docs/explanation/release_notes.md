@@ -18,6 +18,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   GPT image models still regenerate the whole picture, so an edit is close but not pixel-for-pixel. Painting a region in the editor limits a small change, such as removing a caption, to that area.
     *   (Ref: `functions_image_references.py`, `functions_image_edit.py`, `docs/explanation/fixes/IMAGE_EDIT_TRANSPARENCY_AND_FIDELITY_FIX.md`)
 
+### **(v0.261.527)**
+
+#### Bug Fixes
+
+*   **Content Review Hidden From Navigation While Screening Is Off**
+    *   The Content review link showed in the V2 rail and in the classic sidebar, short sidebar and top navigation even when content screening was disabled.
+    *   The link now shows only when `enable_content_screening` is on. V2 rail entries can name the feature flag they depend on, and the rail leaves out an entry whose flag is off.
+    *   The Content review page itself is unchanged, so documents held before screening was turned off can still be reviewed from their document details and approval notices.
+    *   (Ref: `Sidebar.tsx`, `_sidebar_nav.html`, `_sidebar_short_nav.html`, `_top_nav.html`, `test_content_review_nav_hidden_when_screening_off.py`)
+
 ### **(v0.261.526)**
 
 #### Bug Fixes

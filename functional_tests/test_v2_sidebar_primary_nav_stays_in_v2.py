@@ -88,8 +88,12 @@ def _to_expressions(source):
 
 def _primary_nav_to_expression(sidebar_source):
     """Return the `to=` expression on the NavLink rendered for each NAV_ITEMS entry."""
-    start = sidebar_source.find("{NAV_ITEMS.map((item) => (")
-    assert start != -1, "The rail no longer renders NAV_ITEMS with NAV_ITEMS.map"
+    # The rail renders NAV_ITEMS after dropping rows whose feature flag is off.
+    assert "const navItems = NAV_ITEMS.filter(" in sidebar_source, (
+        "The rail's rows are no longer derived from NAV_ITEMS"
+    )
+    start = sidebar_source.find("{navItems.map((item) => (")
+    assert start != -1, "The rail no longer renders its rows with navItems.map"
     region = sidebar_source[start:]
     link = region.find("<NavLink")
     assert link != -1, "The primary navigation entries are no longer NavLinks"
