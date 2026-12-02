@@ -2,7 +2,7 @@
 # test_enhanced_document_metrics.py
 """
 Functional test for enhanced Control Center document metrics.
-Version: 0.261.536
+Version: 0.261.537
 Implemented in: 0.230.024
 
 This test ensures that the enhanced document metrics work correctly and

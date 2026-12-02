@@ -181,7 +181,8 @@ from functions_orchestration_result_runtime import (
 )
 from functions_orchestration_results import ResultUnavailableError
 from functions_orchestration_usage import (
-    log_plan_token_usage, observe_model_request, public_usage_by_model, summarize_plan_usage_by_model,
+    ANSWER_COMPOSE_STAGE, answer_context_fill, log_plan_token_usage, observe_model_request,
+    public_usage_by_model, summarize_plan_usage_by_model,
 )
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
@@ -487,6 +488,12 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
             observe_model_request(
                 observations, model.deployment, usage, limit=_request_limit(invoke_prompt),
             )
+            if stage == ANSWER_COMPOSE_STAGE:
+                # The last compose request wrote the answer that is saved; the reply's
+                # context ring reads its size.
+                invoke_prompt.answer_context_fill = answer_context_fill(
+                    model.deployment, usage, _request_limit(invoke_prompt),
+                )
             revalidate()
             assert_current_request_sources_available()
             if not response or not response.choices:
@@ -2026,6 +2033,11 @@ class HarnessExecution:
         )
         if usage_rows:
             metadata["usage_by_model"] = public_usage_by_model(usage_rows)
+        # A plan's token counts are summed over many requests, so the context ring reads the
+        # size of the one request that wrote the answer instead.
+        context_fill = getattr(getattr(self.context, "invoke_prompt", None), "answer_context_fill", None)
+        if context_fill:
+            metadata["context_fill"] = dict(context_fill)
         documents, web, tools = _partition_citations([*citations, *external_citations])
         document = {
             "id": message_id, "conversation_id": self.record["conversation_id"],

@@ -2,7 +2,7 @@
 # test_groups_refresh_fix.py
 """
 Functional test for Groups Tab Refresh Fix.
-Version: 0.261.536
+Version: 0.261.537
 Implemented in: 0.230.055
 
 This test ensures that the groups tab refreshes automatically after "Refresh Data" 

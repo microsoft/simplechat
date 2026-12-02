@@ -41,6 +41,12 @@
    "hybrid_citations": [],
    "id": "assistant_orchestration_e4eec6448d10579e9dc3ef181f1393b1db184560",
    "metadata": {
+    "context_fill": {
+     "limit": 126976,
+     "model": "gpt-4o",
+     "peak_request": 7,
+     "percent": 0
+    },
     "orchestration": {
      "attempt_index": 1,
      "failure": null,

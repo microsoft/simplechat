@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.536)**
+### **(v0.261.537)**
 
 #### Bug Fixes
 
@@ -16,6 +16,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   One entry stays listed with a product reason: since 038758814 a reply blocked by chat content checks is streamed without the safety message's metadata. Nine entries that read Cosmos data back by query, or need a live embedding deployment, are marked `blocked`: the offline Cosmos fake stores items by id, but its queries return no rows.
     *   `functional_tests/known_failures.txt` goes from 471 entries to 432.
     *   (Ref: `functional_tests/known_failures.txt`, `test_sidebar_navigation_tab_preservation.py`, `test_multimedia_support_reorganization.py`, `test_group_document_metrics_display.py`, `test_public_documents_export_support.py`, `test_storage_container_creation_fix.py`, `test_chat_searchable_selectors.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.536)**
+
+#### Bug Fixes
+
+*   **Context Ring Shown For Conversations Made Of Plan Replies**
+    *   A conversation whose replies all came from orchestration plans showed no context ring and no Context tab, because a plan's token counts are summed over many requests and were rightly never read as a request size. It showed up on pinned conversations, which were often plan conversations.
+    *   A plan's reply now records the size of the request that wrote its answer (`metadata.context_fill`: model, input tokens, the model's limit and the share used). That request carries the conversation and what the steps found, so it is the plan's counterpart of an ordinary reply's request size.
+    *   The V2 ring and Context tab read it for plan replies. The By type view explains that a plan has no breakdown, and By turn still lists what each plan spent.
+    *   Plan replies saved before this version have no recorded size, so a conversation made only of those still shows no ring until its next plan reply.
+    *   (Ref: `functions_orchestration_usage.py`, `functions_orchestration_execution.py`, `functions_orchestration_composition.py`, `contextUsage.ts`, `ContextUsage.tsx`, `test_orchestration_plan_reply_context_fill.py`, `test_v2_context_usage_logic.mjs`)
 
 ### **(v0.261.535)**
 

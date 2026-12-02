@@ -2,7 +2,7 @@
 # test_group_document_metrics_fix.py
 """
 Functional test for Group Management Document Metrics Fix.
-Version: 0.261.536
+Version: 0.261.537
 Implemented in: 0.230.056
 
 This test ensures that group document metrics (total documents, AI search size, storage account size)

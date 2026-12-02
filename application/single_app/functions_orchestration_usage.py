@@ -18,6 +18,8 @@ from functions_appinsights import log_event
 USAGE_FIELDS = ('prompt_tokens', 'completion_tokens', 'total_tokens')
 ROLE_STEPS = 'steps'
 ROLE_PLANNING_AND_ANSWER = 'planning_and_answer'
+# The stage of the request that writes a plan's answer.
+ANSWER_COMPOSE_STAGE = 'orchestration_compose'
 # A run that stopped to wait for approval or input finalizes again when it finishes.
 NON_TERMINAL_STATUSES = frozenset({'waiting'})
 
@@ -127,6 +129,28 @@ def step_context_fill(model_usage):
         if best is None or rank > best[0]:
             best = (rank, candidate)
     return best[1] if best else None
+
+
+def answer_context_fill(model, usage, limit):
+    """The request that wrote a plan's answer: its model, size and share of that model's limit.
+
+    That request carries the conversation and the steps' results, so it is the plan's
+    counterpart of an ordinary reply's request size. Returns None when the provider reported
+    no input count.
+    """
+    counts = _usage_fields(usage if isinstance(usage, dict) else {
+        field: getattr(usage, field, None) for field in USAGE_FIELDS
+    })
+    peak = counts['prompt_tokens']
+    if not peak:
+        return None
+    limit = limit if type(limit) is int and limit > 0 else None
+    return {
+        'model': str(model or ''),
+        'peak_request': peak,
+        'limit': limit,
+        'percent': min(100, round(peak / limit * 100)) if limit else None,
+    }
 
 
 def _usage_fields(usage):
