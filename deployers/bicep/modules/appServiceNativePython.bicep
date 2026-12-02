@@ -84,6 +84,9 @@ resource webApp 'Microsoft.Web/sites@2022-03-01' = {
       linuxFxVersion: 'PYTHON|3.12'
       appCommandLine: startupCommand
       alwaysOn: true
+      // HTTP/2 lets one browser carry many requests on one connection. Over HTTP/1.1 a browser
+      // opens six per site, and a few open chat streams left every other request waiting.
+      http20Enabled: true
       ftpsState: 'Disabled'
       healthCheckPath: '/external/healthcheck'
       vnetRouteAllEnabled: enablePrivateNetworking ? true : false

@@ -210,15 +210,26 @@ def test_a_calculations_author_is_given_the_programs_accepted_earlier(monkeypatc
     monkeypatch.setattr(native, "log_event", lambda *args, **kwargs: None)
     context = types.SimpleNamespace(conversation_id="conversation-1", run_id="run-now", turn_id="turn-now")
     arguments = {"document_ids": ["catalog", "sales"]}
-    found = native._established_programs(context, Store(), {"step_id": "calculate"}, arguments, "owner")
-    assert found == [{"question": "Earlier question.", "program": accepted}]
+    # 0.261.538: the program is given in this turn's dataset names and order.
+    prepared = [
+        {"document_id": "catalog", "alias": "catalog", "headers": ["sku", "price"]},
+        {"document_id": "sales", "alias": "sales", "headers": ["code", "quantity"]},
+    ]
+    found = native._established_programs(context, Store(), {"step_id": "calculate"}, arguments, "owner", prepared)
+    assert [item["question"] for item in found] == ["Earlier question."]
+    assert [item["alias"] for item in found[0]["program"]["datasets"]] == ["catalog", "sales"]
+    assert found[0]["program"]["steps"][0]["on"] == accepted["steps"][0]["on"]
     assert read == [("run-1", "calculate")]
     # Nothing to read from, or a store that cannot be read, gives none and never fails the step.
-    assert native._established_programs(context, Store(), {"step_id": "calculate"}, {"document_ids": []}, "owner") == []
+    assert native._established_programs(
+        context, Store(), {"step_id": "calculate"}, {"document_ids": []}, "owner", prepared,
+    ) == []
     monkeypatch.setitem(sys.modules, "functions_orchestration_runs", types.SimpleNamespace(
         list_conversation_runs=lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("storage")),
     ))
-    assert native._established_programs(context, Store(), {"step_id": "calculate"}, arguments, "owner") == []
+    assert native._established_programs(
+        context, Store(), {"step_id": "calculate"}, arguments, "owner", prepared,
+    ) == []
 
     prompt = json.loads(native._prepared_program_prompt(
         "Now by month.", {"version": "tabular-calculation-context-v1"}, {"type": "object"}, established=found,

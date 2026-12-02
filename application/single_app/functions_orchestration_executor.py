@@ -1105,6 +1105,26 @@ def _run_dependency_step(
                     runtime_step, scoped, settings=settings, user_id=user_id,
                     emit=emit, cancel_requested=cancel_probe,
                 )
+            if isinstance(result, dict) and result.get('status') == STEP_STATUS_FAILED:
+                # A step that returns failed, as against one that raises, left no record of
+                # why (run 10: deep research and a document analysis ended as step_failed
+                # with nothing else logged). The cause is the adapter's own code and text.
+                cause = result.pop('failure_cause', None)
+                cause = cause if isinstance(cause, dict) else {}
+                log_event(
+                    f'{_LOG_PREFIX} A step returned failed.',
+                    level=logging.WARNING,
+                    extra={
+                        **_step_log_context(context, step),
+                        'failure_code': (result.get('failure') or {}).get('code'),
+                        'failure_code_stated': isinstance(result.get('failure'), dict),
+                        'reason': cause.get('reason'),
+                        'error_type': cause.get('error_type'),
+                        'execution_code': cause.get('execution_code'),
+                    },
+                )
+            elif isinstance(result, dict):
+                result.pop('failure_cause', None)
             if isinstance(result, dict) and step.get('model_binding') and step['role'] != 'render':
                 # The executed binding, including the reasoning the provider actually accepted.
                 result['model_binding'] = deepcopy(step['model_binding'])

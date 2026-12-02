@@ -204,6 +204,9 @@ def _result_detail(run, reference, documents):
     }
     if len(documents) > RESULT_DETAIL_DOCUMENTS_MAX:
         detail["document_ids_not_listed"] = len(documents) - RESULT_DETAIL_DOCUMENTS_MAX
+    # Which native part of a document a reader read: a plan rule asks it of an input.
+    if type(arguments.get("native_section")) is str and arguments["native_section"]:
+        detail["native_section"] = arguments["native_section"][:40]
     if type(step.get("title")) is str and step["title"]:
         detail["step_title"] = step["title"][:200]
     if type(arguments.get("question")) is str and arguments["question"]:
@@ -228,6 +231,7 @@ def _bounded_result_details(details):
             detail = {
                 "produced_by": detail["produced_by"], "output_name": detail["output_name"],
                 "item_count": detail["item_count"], "details_not_listed": True,
+                **({"native_section": detail["native_section"]} if "native_section" in detail else {}),
             }
         else:
             remaining -= size

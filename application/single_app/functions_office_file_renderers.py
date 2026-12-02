@@ -1372,10 +1372,47 @@ del, s, strike { text-decoration: line-through; }
 """
 
 
+# The same report laid out with more room, tried in this order when the one before clips.
+# Text is never shortened: only the page orientation and the type size change.
+_REPORT_PDF_COMPACT_CSS = _REPORT_PDF_CSS + """
+body { font-size: 9pt; } h1 { font-size: 16pt; } h2 { font-size: 13pt; } h3 { font-size: 11pt; }
+h4, h5, h6 { font-size: 10pt; }
+table { font-size: 7pt; } th, td { padding: 2pt; } pre, code { font-size: 7pt; }
+"""
+REPORT_PDF_LAYOUTS = (
+    ("letter", _REPORT_PDF_CSS), ("letter-l", _REPORT_PDF_CSS), ("letter-l", _REPORT_PDF_COMPACT_CSS),
+)
+
+
 def render_prepared_pdf(
     report: PreparedReport, *, limits: OfficeRenderLimits | None = None,
     checks: OfficeRenderChecks | None = None,
     image_resolver: Callable[[str], bytes] | None = None,
+) -> RenderedOfficeFile:
+    """Render the report on the first layout that holds all of it (from 0.261.538).
+
+    A report whose table or long word did not fit a portrait page failed as
+    ``layout_overflow`` although the same content rendered as a Word file (run 10,
+    FEMA-08). The page is now turned, then set in smaller type, before the file is refused.
+    Every layout runs the same checks, so nothing is returned clipped.
+    """
+    for index, (paper, css) in enumerate(REPORT_PDF_LAYOUTS):
+        try:
+            return _render_prepared_pdf_layout(
+                report, limits=limits, checks=checks, image_resolver=image_resolver,
+                paper=paper, css=css,
+            )
+        except OfficeRenderError as exc:
+            if exc.code != "layout_overflow" or index == len(REPORT_PDF_LAYOUTS) - 1:
+                raise
+    raise OfficeRenderError("layout_overflow")
+
+
+def _render_prepared_pdf_layout(
+    report: PreparedReport, *, limits: OfficeRenderLimits | None = None,
+    checks: OfficeRenderChecks | None = None,
+    image_resolver: Callable[[str], bytes] | None = None,
+    paper: str = "letter", css: str = _REPORT_PDF_CSS,
 ) -> RenderedOfficeFile:
     """Paginate the shared report with PyMuPDF Story and bundled local fallback fonts.
 
@@ -1413,11 +1450,11 @@ def render_prepared_pdf(
         html = data.root.decode_contents()
         if report.title:
             html = f"<h1>{escape(report.title)}</h1>{html}"
-        identity = hashlib.sha256((_REPORT_PDF_CSS + html).encode("utf-8"))
+        identity = hashlib.sha256((css + html).encode("utf-8"))
         for image in data.images.values():
             identity.update(image.content)
-        story = fitz.Story(html=html, user_css=_REPORT_PDF_CSS, archive=archive)
-        page_rect = fitz.paper_rect("letter")
+        story = fitz.Story(html=html, user_css=css, archive=archive)
+        page_rect = fitz.paper_rect(paper)
         bounds = page_rect + (36, 36, -36, -36)
         initial = context.buffer()
         writer = fitz.DocumentWriter(initial)

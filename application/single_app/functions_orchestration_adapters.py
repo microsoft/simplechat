@@ -457,13 +457,24 @@ def _cancelled_result(summary):
 
 def _failed_result(summary, error, replan_hint=None):
     failure = failure_from_exception(error) if isinstance(error, Exception) else build_failure()
-    return build_step_result(
+    result = build_step_result(
         status=STEP_STATUS_FAILED,
         summary=failure['message'],
         error=failure['message'],
         failure=failure,
         replan_hint=replan_hint,
     )
+    # Why this adapter gave up, for the log only (from 0.261.538): the executor records it
+    # with the run and step and removes it. ``summary`` is this module's own fixed text.
+    # Before, the reason was dropped here and the run said only that a step failed.
+    result['failure_cause'] = {
+        'reason': str(summary or '')[:200],
+        **({
+            'error_type': type(error).__name__,
+            'execution_code': getattr(error, 'code', None),
+        } if isinstance(error, Exception) else {}),
+    }
+    return result
 
 
 def _m365_step_identity(step, context):
