@@ -3,7 +3,7 @@
 """
 Functional test for the V2 diagram viewer: sizing, resizing, expanding and render recovery.
 
-Version: 0.261.037
+Version: 0.261.528
 Implemented in: 0.261.037
 
 Four reported problems, each reproduced against the vendored mermaid 11.17.2 bundle in
@@ -340,7 +340,10 @@ def test_a_height_only_entry_does_not_shadow_the_reader_default():
 
 def test_the_thread_does_not_re_render_on_every_scroll():
     """The scroll position must not re-run every message's markdown."""
-    source = _read(MESSAGE_LIST_TSX)
+    # 5110803d3 moved the scroll bookkeeping into useMessageScroll.ts, which MessageList uses.
+    message_list = _read(MESSAGE_LIST_TSX)
+    assert "useMessageScroll" in message_list, "the thread must keep its scroll through the hook"
+    source = message_list + _read(MESSAGE_LIST_TSX.with_name("useMessageScroll.ts"))
 
     assert "const MessageBubble = memo(MessageBubbleInner)" in source, (
         "without memoisation every streaming token re-runs the whole markdown pipeline for "
@@ -373,7 +376,10 @@ def test_the_sanitizer_boundary_is_still_a_single_reviewed_file():
         if "dangerouslySetInnerHTML" in _read(path)
     ]
     names = sorted(path.name for path in sinks)
-    assert names == ["MathBlock.tsx", "MermaidDiagram.tsx"], (
+    # PendingActionBody.tsx (52093c3d7, 0.261.325) renders M365 email bodies after its own
+    # DOMPurify pass with fixed allowlists; test_v2_rich_rendering.py reviews it. It draws
+    # no diagram or image markup.
+    assert names == ["MathBlock.tsx", "MermaidDiagram.tsx", "PendingActionBody.tsx"], (
         f"unexpected HTML sink(s): {names}. The full-screen viewer deliberately lives inside "
         "MermaidDiagram.tsx so every component that renders diagram markup stays in one file "
         "that test_v2_rich_rendering.py reviews."

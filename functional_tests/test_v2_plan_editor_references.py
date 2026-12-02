@@ -2,7 +2,7 @@
 # test_v2_plan_editor_references.py
 """
 Functional test for `#` document and tag references in the V2 plan editor's Ask AI.
-Version: 0.261.201
+Version: 0.261.528
 Implemented in: 0.261.201
 
 This test ensures the plan editor's Ask AI input offers `#` documents and tags, and only those,
@@ -92,15 +92,19 @@ def test_only_the_plan_editor_offers_references():
 def test_the_restricted_picker_offers_documents_and_tags_only():
     """A plan request can use a document or a tag, so whole workspaces are not offered there."""
     composer = _read(COMPOSER_TSX)
-    assert "workspacesEnabled: !restricted," in composer
-    assert re.search(r"features\.enable_public_workspaces, restricted\]", composer), (
+    # 178d0ebe7 moved the public search scope into Documents, so a public-workspace selection
+    # leaves workspace rows out too.
+    assert "workspacesEnabled: !restricted && !publicWorkspaceSelection," in composer
+    assert re.search(r"features\.enable_public_workspaces, restricted[,\]]", composer), (
         "the search scope must be rebuilt when the composer's mode changes"
     )
 
     menu = _read(CONTEXT_MENU_TSX)
     assert "workspacesEnabled?: boolean;" in menu
     assert "includeWorkspaces: scopeRef.current.workspacesEnabled !== false," in menu
-    assert "scope.workspacesEnabled]);" in menu, "the # menu must search again when the scope changes"
+    assert re.search(r"\bscope\.workspacesEnabled,[^\]]*\]\);", menu), (
+        "the # menu must search again when the scope changes"
+    )
 
     picker = _read(PICKER_TSX)
     assert "const includeWorkspaces = scope.workspacesEnabled !== false;" in picker
@@ -109,7 +113,7 @@ def test_the_restricted_picker_offers_documents_and_tags_only():
 
     mentions = _read(CONTEXT_MENTIONS_TS)
     assert "includeWorkspaces?: boolean;" in mentions
-    guard = mentions.index("if (options.includeWorkspaces === false) {")
+    guard = mentions.index("if (options.includeWorkspaces === false || options.publicWorkspaceSelection) {")
     assert guard < mentions.index("const allScopes: ContextScopeRef[] = ["), (
         "workspace rows must be left out before they are built"
     )
@@ -121,13 +125,18 @@ def test_the_request_carries_canonical_references():
     """The editor sends every chip, and the controller fingerprints the canonical form."""
     plan = _read(PLAN_EDITOR_TSX)
     assert "const references = planDraftReferences(draft);" in plan
-    assert "{ action: 'ask', instruction: text, ...(references.length ? { references } : {}) }" in plan
+    # #1835 (4ab75b0bb) added conversation references beside the document and tag chips.
+    assert re.search(
+        r"action: 'ask',\s*instruction: text,\s*\.\.\.\(references\.length \? \{ references \} : \{\}\),",
+        plan,
+    )
 
     controller = _read(CONTROLLER_TS)
     canonical = controller.index("references = canonicalPlanReferences(action.references);")
-    rebuilt = controller.index(
-        "action = { action: 'ask', instruction, ...(references.length ? { references } : {}) };"
-    )
+    rebuilt = re.search(
+        r"action = \{\s*action: 'ask',\s*instruction,\s*\.\.\.\(references\.length \? \{ references \} : \{\}\),",
+        controller,
+    ).start()
     fingerprint = controller.index(
         "const fingerprint = JSON.stringify({ runId: requestPlan.run_id, version, edits, action });"
     )
@@ -213,7 +222,8 @@ def test_escape_closes_the_picker_before_the_editor():
 
     plan = _read(PLAN_EDITOR_TSX)
     escape = plan.index("if (event.key === 'Escape') {")
-    guard = plan.index("dialogRef.current?.querySelector('[data-context-picker]')")
+    # #1835 added the conversation picker, which takes Escape first the same way.
+    guard = plan.index("dialogRef.current?.querySelector('[data-context-picker], [data-conversation-picker]')")
     close = plan.index("useOrchestrationStore.getState().setEditorTarget(null);", escape)
     assert escape < guard < close, "the editor must let an open picker take Escape first"
 

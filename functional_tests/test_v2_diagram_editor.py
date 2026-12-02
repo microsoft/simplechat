@@ -2,7 +2,7 @@
 # test_v2_diagram_editor.py
 """
 Functional test for the inline diagram editor.
-Version: 0.261.043
+Version: 0.261.528
 Implemented in: 0.261.043
 
 This test ensures a generated diagram can be edited in place — by source, by layout control, or
@@ -76,7 +76,10 @@ def test_the_editor_is_not_a_second_markup_sink():
         for path in (V2_SRC / "components").rglob("*.tsx")
         if "dangerously" + "SetInnerHTML" in _read(path)
     )
-    assert sinks == ["MathBlock.tsx", "MermaidDiagram.tsx"], (
+    # PendingActionBody.tsx (52093c3d7, 0.261.325) renders M365 email bodies after its own
+    # DOMPurify pass with fixed allowlists; test_v2_rich_rendering.py reviews it. It draws
+    # no diagram or image markup.
+    assert sinks == ["MathBlock.tsx", "MermaidDiagram.tsx", "PendingActionBody.tsx"], (
         f"unexpected HTML sink(s): {sinks}. The editor's preview is passed in as a render prop "
         "precisely so every component that draws diagram markup stays in one reviewed file."
     )

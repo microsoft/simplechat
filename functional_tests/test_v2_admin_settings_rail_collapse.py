@@ -2,7 +2,7 @@
 # test_v2_admin_settings_rail_collapse.py
 """
 Functional test for the collapsible V2 Admin Settings categories rail.
-Version: 0.261.267
+Version: 0.261.528
 Implemented in: 0.261.267
 
 The workspace section rail collapses to icons and remembers that per user. The Admin
@@ -99,12 +99,13 @@ def test_the_rail_collapses_to_labelled_icons():
     assert "motion-reduce:transition-none" in rail, "The width change must respect reduced motion"
     assert "lg:block" in rail, "Below lg the category select should still replace the rail"
 
-    # Unsaved Call agent changes lock the categories, collapsed or not, but the collapse
+    # Unsaved Governance changes (the Call agent controls moved there in e008522e0, which
+    # renamed delegationDirty to governanceDirty) lock the categories, collapsed or not, but the collapse
     # control changes no category and must stay usable.
     toggle = rail.split("<button", 2)[1].split("</button>", 1)[0]
     assert "aria-expanded" in toggle, "The collapse control should be the rail's first button"
     assert "disabled" not in toggle, "The collapse control must not be locked by unsaved changes"
-    assert "disabled={delegationDirty}" in rail
+    assert "disabled={governanceDirty}" in rail
     print("  ok  the rail collapses to icons that keep their names")
     return True
 

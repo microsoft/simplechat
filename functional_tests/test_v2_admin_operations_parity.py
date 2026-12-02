@@ -2,7 +2,7 @@
 # test_v2_admin_operations_parity.py
 """
 Functional test pinning V1/V2 parity for the Admin Settings Operations group.
-Version: 0.261.269
+Version: 0.261.528
 Implemented in: 0.261.269
 
 The V2 React admin surface renders from ``admin_settings_fields.py`` rather than
@@ -53,9 +53,13 @@ OPERATIONS_PANES = {
         "control-center-auto-refresh-section",
         "control-center-overview-section",
     ),
+    # 5aea1e9eb (0.261.513) added the two telemetry switches; dbceb2271 the support ZIP export.
     "logging": (
         "application-insights-section",
         "debug-logging-section",
+        "orchestration-harness-telemetry-section",
+        "cosmos-throughput-telemetry-section",
+        "support-log-export-section",
         "file-processing-logs-section",
         "health-check-section",
         "swagger-section",
@@ -270,7 +274,8 @@ def test_select_options_match_v1():
                 )
 
     assert not mismatches, "Select values differ:\n  " + "\n  ".join(mismatches)
-    assert checked == 2, f"Expected the two timer unit selects, compared {checked}."
+    # Debug logging, file-processing logs, and the harness and Cosmos telemetry timers (5aea1e9eb).
+    assert checked == 4, f"Expected the four timer unit selects, compared {checked}."
 
     print(f"  {checked} select(s) offer identical values in both interfaces.")
 
@@ -297,7 +302,7 @@ def test_number_bounds_match_v1():
                     )
 
     assert not mismatches, "Number bounds differ:\n  " + "\n  ".join(mismatches)
-    assert checked == 2, f"Expected the two timer durations, compared {checked}."
+    assert checked == 4, f"Expected the four timer durations, compared {checked}."
 
     print(f"  {checked} number control(s) share identical bounds.")
 

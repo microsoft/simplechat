@@ -3,7 +3,7 @@
 """
 Functional test for the V2 chat rail scrolling as one panel, and the workflow alert notice
 hanging from the bell.
-Version: 0.261.406
+Version: 0.261.528
 Implemented in: 0.261.236
 Conversation menu cleanup implemented in: 0.261.406
 
@@ -81,7 +81,8 @@ def test_the_chat_rail_scrolls_as_one_panel():
     )
 
     start, footer, region = _scroll_region(body)
-    nav_list = region.find("{NAV_ITEMS.map((item) => (")
+    # #2016 drops rows whose feature flag is off, so the rail renders the filtered navItems.
+    nav_list = region.find("{navItems.map((item) => (")
     extras = region.find("<NavExtras collapsed={collapsed} />")
     rail = region.find("{showConversations && <ConversationRail scrollRootRef={railScrollRef} />}")
     assert -1 not in (nav_list, extras, rail), (
@@ -93,7 +94,10 @@ def test_the_chat_rail_scrolls_as_one_panel():
     assert new_chat != -1 and new_chat < start, (
         "New chat stays above the region, so the held search settles right under it"
     )
-    assert body.find("onClick={toggleTheme}") > footer, "The theme toggle stays in the fixed footer"
+    # 66ff55264 turned the light/dark toggle into a colour-mode cycle.
+    assert body.find("onClick={() => setColorMode(nextColorMode)}") > footer, (
+        "The theme toggle stays in the fixed footer"
+    )
     assert body.find("<UserMenu collapsed={collapsed} />") > footer, "The account menu stays in the fixed footer"
 
     # The pieces the region replaced must not linger and split the height again.

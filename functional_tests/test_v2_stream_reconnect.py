@@ -3,7 +3,7 @@
 """
 Functional test for V2 chat stream reconnection.
 
-Version: 0.261.256
+Version: 0.261.528
 Implemented in: 0.261.017
 
 A chat answer is generated on the server and written into a stream session that outlives
@@ -232,10 +232,11 @@ def test_reconnecting_and_reconnected_are_distinct_states():
     assert "connecting ? 'Reconnecting' : activityLabel" in message_list, (
         "The activity label must go back to its usual wording once frames are arriving again"
     )
+    # 28e5d092d put a "Preparing retry" case in front for a retry the server has not admitted yet.
     assert (
-        "const activityLabel = orchestrationSurface === 'planning' ? 'Planning' : 'Thinking';"
+        ": orchestrationSurface === 'planning' ? 'Planning' : 'Thinking';"
         in message_list
-    ), "A chat stream's usual activity label must still be Thinking"
+    ),"A chat stream's usual activity label must still be Thinking"
 
     print("Reconnect phase separation test passed!")
     return True
@@ -283,7 +284,8 @@ def test_reconnecting_state_is_visible_to_the_user():
     # otherwise a response that stopped mid-sentence just looks frozen.
     bubble = re.search(r"function StreamingBubble\((.|\n)*?\n\}", message_list).group(0)
     connecting_note = bubble.index("Connection lost")
-    content_branch = bubble.index("streamingContent ?")
+    # The bubble's class list also reads streamingContent now, so find the JSX branch itself.
+    content_branch = bubble.index("{streamingContent ? (")
     assert connecting_note < content_branch, (
         "The connecting note must render above the content branch so it appears whether or "
         "not part of the answer has already streamed"

@@ -3,7 +3,7 @@
 """
 Functional test for the V2 settings Stats tab reaching parity with the classic profile page.
 
-Version: 0.261.041
+Version: 0.261.528
 Implemented in: 0.261.041
 
 The V2 Stats tab replaced a placeholder that showed four SVG bar sparklines. Everything it
@@ -276,7 +276,10 @@ def test_charts_use_the_shared_vendored_runtime():
     runtime = _read(V2_SRC / "lib" / "chartRuntime.ts")
     vendor_assets = _read(V2_SRC / "lib" / "vendorAssets.ts")
     chart_component = _read(V2_SRC / "components" / "settings" / "StatsChart.tsx")
+    # 26e8cae14 moved InlineChart's drawing into ChartCanvas, which the chart editor shares.
     inline_chart = _read(V2_SRC / "components" / "chat" / "InlineChart.tsx")
+    assert "import { ChartCanvas" in inline_chart, "InlineChart must draw through ChartCanvas"
+    inline_chart = _read(V2_SRC / "components" / "chat" / "ChartCanvas.tsx")
 
     assert "chartJs: 'vendor/chartjs-" in vendor_assets, (
         "Chart.js must resolve to the vendored directory"

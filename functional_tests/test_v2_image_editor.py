@@ -2,7 +2,7 @@
 # test_v2_image_editor.py
 """
 Functional test for the inline image editor.
-Version: 0.261.107
+Version: 0.261.528
 Implemented in: 0.261.058
 
 This test ensures a generated image can be changed in place — by asking the model, by rewriting
@@ -83,7 +83,10 @@ def test_the_editor_adds_no_markup_sink():
         for path in (V2_SRC / "components").rglob("*.tsx")
         if "dangerously" + "SetInnerHTML" in _read(path)
     )
-    assert sinks == ["MathBlock.tsx", "MermaidDiagram.tsx"], (
+    # PendingActionBody.tsx (52093c3d7, 0.261.325) renders M365 email bodies after its own
+    # DOMPurify pass with fixed allowlists; test_v2_rich_rendering.py reviews it. It draws
+    # no diagram or image markup.
+    assert sinks == ["MathBlock.tsx", "MermaidDiagram.tsx", "PendingActionBody.tsx"], (
         f"unexpected HTML sink(s): {sinks}"
     )
 

@@ -3,7 +3,7 @@
 """
 Functional test for the V2 generated-image lightbox.
 
-Version: 0.261.025
+Version: 0.261.528
 Implemented in: 0.261.025
 
 Clicking a generated image in the V2 chat view used to leave the app. `ImageMessage` wrapped
@@ -194,9 +194,11 @@ def test_every_image_source_kind_is_handled():
         assert f"'{kind}'" in images, f"The {kind} source kind is unhandled"
 
     # A data URI cannot be navigated to at the top level, so it is republished as an object
-    # URL. Getting this wrong is the silent failure that prompted the change.
+    # URL. Getting this wrong is the silent failure that prompted the change. Since 785b14b7d
+    # the function re-resolves the source it is given before choosing.
     assert re.search(
-        r"openImageInNewTab(.|\n)*?source\.kind === 'data-uri'\s*\?\s*objectUrlForDataUri",
+        r"openImageInNewTab(.|\n)*?const resolved = resolveImageSource\(source\.src\);"
+        r"(.|\n)*?resolved\.kind === 'data-uri'\s*\?\s*objectUrlForDataUri",
         images,
     ), (
         "A data URI must be opened through an object URL; browsers block top-level "

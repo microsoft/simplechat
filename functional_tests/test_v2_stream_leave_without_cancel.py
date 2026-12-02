@@ -3,7 +3,7 @@
 """
 Functional test for leaving a V2 conversation without cancelling its generation.
 
-Version: 0.261.471
+Version: 0.261.528
 Implemented in: 0.261.050 (cancellation), 0.261.051 (conversation-creation window)
 Updated in: 0.261.226 (orchestration turns release `streaming` on leave; New chat during the
 creation window; Stop routed through the Composer's handleStop)
@@ -85,7 +85,8 @@ def test_cancelling_really_ends_the_generation():
         r"def request_cancel\(self, reason='user_requested'\):(.|\n)*?metadata\['cancel_requested'\] = True",
         chats,
     ), "request_cancel no longer sets cancel_requested, which the generation loop honours"
-    assert "def is_cancel_requested(self):" in chats, (
+    # e7c179a0f added a keyword-only check_cache switch.
+    assert "def is_cancel_requested(self, *, check_cache=True):" in chats, (
         "The generation loop's cancellation check is gone; cancel may no longer stop work"
     )
 
@@ -367,7 +368,9 @@ def test_creating_a_conversation_does_not_take_the_screen_back():
         "sendMessage must note the conversation epoch before creating the conversation"
     )
     assert re.search(
-        r"if \(get\(\)\.activeConversationId === null && conversationEpoch === epoch\) \{\s*\n\s*set\(\{ activeConversationId: conversationId",
+        # The claim may first restore the action-recovery context for the new conversation.
+        r"if \(get\(\)\.activeConversationId === null && conversationEpoch === epoch\) \{\s*\n"
+        r"(?:\s*synchronizeActionRecoveryContext\([^\n]*\);\s*\n)?\s*set\(\{ activeConversationId: conversationId",
         send,
     ), (
         "sendMessage claims activeConversationId without checking whether the reader opened "

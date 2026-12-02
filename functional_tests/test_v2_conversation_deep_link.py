@@ -3,7 +3,7 @@
 """
 Functional test for conversation deep linking in the V2 interface.
 
-Version: 0.261.096
+Version: 0.261.528
 Implemented in: 0.261.032
 Kind resolution moved to a single endpoint in: 0.261.043
 Workspace agent launch coordination added in: 0.261.096
@@ -125,7 +125,9 @@ def test_incoming_link_is_captured_before_any_effect_runs():
     # Consumed once. Without the guard, returning to the chat page would re-open the
     # conversation and discard a running stream.
     assert "linkHandled" in hook_body, "The link must be consumed exactly once"
-    assert "if (!linkHandled || !agentLaunchHandled) {" in hook_body, (
+    # The result, public-workspace and chat-link launches joined the wait later; the
+    # conversation and agent reads must still come first.
+    assert re.search(r"if \(\s*!linkHandled\s*\|\|\s*!agentLaunchHandled\b", hook_body), (
         "The write must wait for both conversation and agent launch reads"
     )
     assert "useChatStore.getState().activeConversationId" in hook_body, (
@@ -277,7 +279,9 @@ def test_a_linked_conversation_outside_the_loaded_feed_still_gets_a_row():
     # The backfill must sit behind the existing in-flight guard, otherwise a response
     # arriving after the user moved on would re-add a row for a conversation they left --
     # including one they just deleted.
-    guard = body.index("if (get().activeConversationId !== conversationId)")
+    # d71501fcf folded the guard into ownsLoad(), which also checks the conversation epoch.
+    assert "const ownsLoad = () => get().activeConversationId === conversationId" in body
+    guard = body.index("if (!ownsLoad()) return;", body.index("await "))
     backfill = body.index("conversationFromMetadata(conversationId, metadata)")
     assert guard < backfill, (
         "The backfill must run after the stale-response guard, not before it"

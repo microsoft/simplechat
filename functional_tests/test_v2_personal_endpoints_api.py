@@ -1,7 +1,7 @@
 # test_v2_personal_endpoints_api.py
 """
 Functional tests for native V2 personal endpoint editing.
-Version: 0.261.428
+Version: 0.261.528
 Implemented in: 0.261.315
 
 Exercise real registered personal routes, normalization, and Key Vault helpers
@@ -64,8 +64,10 @@ def test_personal_list_exposes_registry_not_settings_or_credentials(personal):
     assert response.status_code == 200
     payload = response.get_json()
     assert set(payload) == {"endpoints", "custom_api_types", "revision"}
+    # The list asks for the routing-schema-2 registry (87c0891fe), which adds the Azure
+    # OpenAI v1 API type.
     assert {entry["value"] for entry in payload["custom_api_types"]} == {
-        "openai", "azure_openai", "anthropic", "gemini",
+        "openai", "azure_openai", "azure_openai_v1", "anthropic", "gemini",
     }
     assert [entry["id"] for entry in payload["endpoints"]] == ["personal-one"]
     assert payload["endpoints"][0]["has_api_key"] is True

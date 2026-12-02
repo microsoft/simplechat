@@ -1,7 +1,7 @@
 # test_v2_prompt_composer_card.py
 """
 Functional test for the attached-prompt card in the V2 composer.
-Version: 0.261.255
+Version: 0.261.528
 Implemented in: 0.261.092
 Controlled shared editor implemented in: 0.261.096
 Frozen prompt snapshots implemented in: 0.261.096
@@ -84,8 +84,14 @@ def test_the_prompt_is_attached_rather_than_pasted():
     composer = _strip_comments(_read(COMPOSER_TSX))
     editor = _strip_comments(_read(EDITOR_TSX))
     draft = _strip_comments(_read(COMPOSER_DRAFT_TS))
-    assert "const [draft, setDraft] = useState(createComposerDraft)" in composer, (
+    # d71501fcf keeps one draft per conversation in useComposerAttachmentDraft, so a draft
+    # cannot follow the reader into another conversation; it is still one complete draft.
+    assert "draft, setDraft, setDocumentSearch, recoverDraft } = useComposerAttachmentDraft(" in composer, (
         "the main composer must own its complete controlled draft"
+    )
+    owned = _read(V2_SRC / "lib" / "composerAttachmentDrafts.ts")
+    assert "const [localDraft, setLocalDraft] = useState(createComposerDraft);" in owned, (
+        "the composer's draft must start as a complete composer draft"
     )
     assert "attachedPrompt: AttachedPrompt | null" in draft and "draft.attachedPrompt" in editor, (
         "the shared editor must hold the prompt as part of its draft, never pasted text"

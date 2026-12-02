@@ -2,7 +2,7 @@
 # test_v2_chat_message_touch_sheet.py
 """
 Functional test for the V2 chat touch action sheet.
-Version: 0.261.476
+Version: 0.261.528
 Implemented in: 0.261.476
 
 This test ensures that pressing and holding a chat message on a touch screen opens the
@@ -59,7 +59,11 @@ def test_sheet_reuses_message_actions():
 
 def test_hover_row_is_unchanged():
     list_source = read("components/chat/MessageList.tsx")
-    assert "'transition-opacity group-hover/message:opacity-100 focus-within:opacity-100'" in list_source
+    # e7c179a0f also shows the row on devices without hover, where long-press opens the sheet.
+    assert (
+        "'transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 "
+        "[@media(hover:none)]:opacity-100'"
+    ) in list_source
     assert "inspector || replayExpanded ? 'opacity-100' : 'opacity-0'" in list_source
     actions = read("components/chat/MessageActions.tsx")
     # The row keeps its clusters and its overflow menu behind the ellipsis.

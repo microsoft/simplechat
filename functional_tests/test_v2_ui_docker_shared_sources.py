@@ -3,7 +3,7 @@
 """
 Functional test for V2 UI shared source availability in the Docker build.
 
-Version: 0.261.128
+Version: 0.261.528
 Implemented in: 0.261.128
 
 The V2 SPA imports a small amount of source by relative path from outside
@@ -216,6 +216,9 @@ def test_shared_sources_stay_in_the_build_context():
         line.strip()
         for line in dockerignore_text.splitlines()
         if line.strip().startswith("application/single_app/static/")
+        # static/v2 is the V2 build's own output, excluded so a stale host build cannot
+        # survive beside the image's fresh one; it is written with or without a slash.
+        and line.strip().rstrip("/") != "application/single_app/static/v2"
         and not line.strip().startswith("application/single_app/static/v2/")
     ]
     assert excluded_shared_paths == [], (

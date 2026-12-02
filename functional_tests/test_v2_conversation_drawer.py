@@ -3,7 +3,7 @@
 """
 Functional test for the V2 chat conversation drawer.
 
-Version: 0.261.005
+Version: 0.261.528
 Implemented in: 0.261.005
 
 This test ensures the V2 right-hand drawer agrees with the conversation metadata contract
@@ -114,7 +114,11 @@ def test_contents_mode_is_gated_like_the_server():
     )
 
     bootstrap_source = _read(APP_DIR / "route_backend_v2.py")
-    assert "is_conversation_contents_drawer_enabled(" in bootstrap_source, (
+    # 864bfe8eb times each per-user gate through measure(name, function, *args).
+    assert (
+        '"enable_conversation_contents_drawer": measure( "conversation_contents_drawer", '
+        'is_conversation_contents_drawer_enabled,'
+    ) in " ".join(bootstrap_source.split()), (
         "The bootstrap must compute the drawer gate per user rather than forwarding the "
         "raw admin setting, since the user preference also applies"
     )
@@ -132,7 +136,9 @@ def test_drawer_merges_all_three_document_sources():
     """Documents mode reads all three document lists and de-duplicates them."""
     print("Testing document source merge...")
 
-    drawer = _read(V2_SRC / "components" / "chat" / "ConversationDrawer.tsx")
+    # 6a907de55 moved the merge into lib/conversationDocuments.ts, which Documents mode calls.
+    assert "conversationDocuments(metadata)" in _read(V2_SRC / "components" / "chat" / "ConversationDrawer.tsx")
+    drawer = _read(V2_SRC / "lib" / "conversationDocuments.ts")
 
     for source in ("used_documents", "legacy_used_documents", "linked_workspace_documents"):
         assert source in drawer, (

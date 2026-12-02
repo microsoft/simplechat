@@ -2,7 +2,7 @@
 # test_v2_inline_maps.py
 """
 Functional test for V2 interactive maps from Azure Maps action results.
-Version: 0.261.224
+Version: 0.261.528
 Implemented in: 0.261.223
 Tile token kept through tool-result redaction in: 0.261.224
 
@@ -178,10 +178,9 @@ def test_message_list_draws_maps_from_tool_results():
     # Legacy {{map:...}} blocks are hidden from the reply text, but never while masks apply,
     # because mask offsets refer to the stored text.
     assert (
-        "content={masks.ranges.length === 0\n"
-        "                                            ? stripLegacyMapBlocks(message.content)\n"
-        "                                            : message.content}"
-    ) in message_list
+        "content={masks.ranges.length === 0 ? stripLegacyMapBlocks(message.content) "
+        ": message.content}"
+    ) in " ".join(message_list.split())
 
     endpoints = _read(V2_SRC / "lib" / "endpoints.ts")
     assert "export const fetchAgentCitation = " in endpoints

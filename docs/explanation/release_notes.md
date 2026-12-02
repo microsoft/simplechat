@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.528)**
+
+#### Bug Fixes
+
+*   **38 More Listed Tests Pass**
+    *   V2 source checks follow code that moved or was renamed: the M365 email body (`PendingActionBody.tsx`, 52093c3d7) is now a reviewed HTML sink that sanitizes with DOMPurify in the same file, so the five sink checks accept it; the plan editor carries conversation references (#1835) and leaves workspace rows out of a public-workspace search (178d0ebe7); the Governance lock (`governanceDirty`, e008522e0); message actions show on devices without hover (e7c179a0f); the Operations group's telemetry and support-export sections (5aea1e9eb, dbceb2271); the routing-schema-2 `azure_openai_v1` API type (87c0891fe); scroll state in `useMessageScroll` (5110803d3); the colour-mode cycle in the rail (66ff55264); inline charts drawn through `ChartCanvas` (26e8cae14); the Web IQ citation rehype plugin (0a2e368c8); the "Preparing retry" label (28e5d092d); orchestration surfaces that record their turn (28e5d092d); per-conversation composer drafts (d71501fcf); the shared-conversation and prompt-card submit paths (487589120, 257c7deed); image sources re-resolved before opening (785b14b7d); `is_cancel_requested(check_cache=...)` and action-recovery context on a new conversation (e7c179a0f, 6b8449928); the bootstrap's timed gates and notices (864bfe8eb, ba4675f60); the drawer's document merge in `conversationDocuments.ts` (6a907de55); the signed-in-user check on a shell refresh (99a46487f); retry and edit built by one helper (864bfe8eb); replies saved through `persist_chat_reply` (038758814); settings saved through `_persist_v2_admin_settings` (0a2e368c8); the plan-replay hand-off exclusion (fa7eb73d1); the rail's filtered `navItems` (#2016); and a `.dockerignore` line for the V2 build output written without a trailing slash.
+    *   `test_v2_user_agreement_gate.py` also follows a91921410's `startModePending` send guard; that unlisted check had been failing on Development because the test selection never ran it.
+    *   Two entries stay listed with a product reason: the V2 Admin Settings icons for Context Usage and Support Log Export were never added to `adminSectionIcons.ts` (87c0891fe, dbceb2271), and the file-sources Documents link passes a path where `safeSameOriginUrl` expects an origin, so the link gets no target (b3f33cb75).
+    *   `functional_tests/known_failures.txt` goes from 471 entries to 433.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_v2_rich_rendering.py`, `test_v2_plan_editor_references.py`, `test_v2_admin_operations_parity.py`, `test_v2_user_agreement_gate.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.527)**
 
 #### Bug Fixes

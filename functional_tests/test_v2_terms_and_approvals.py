@@ -2,7 +2,7 @@
 # test_v2_terms_and_approvals.py
 """
 Functional test for the V2 Terms of Use page and the V2 Approval requests page.
-Version: 0.261.287
+Version: 0.261.528
 Implemented in: 0.261.287
 
 This test ensures the Terms of Use gate sends V2 requests to the V2 page, the V2 terms
@@ -148,8 +148,14 @@ def test_v2_approvals_page_covers_every_request_kind():
         assert deep_link in page, deep_link
 
     components = V2_SRC / "components" / "approvals"
+    # The one reviewed sink is the M365 email body, which sanitizes in the same file before
+    # rendering (52093c3d7, 0.261.325); test_v2_rich_rendering.py reviews it.
     for component in components.glob("*.tsx"):
-        assert "dangerouslySetInnerHTML" not in _read(component), component.name
+        source = _read(component)
+        if component.name == "PendingActionBody.tsx":
+            assert "purify.sanitize(" in source, component.name
+            continue
+        assert "dangerouslySetInnerHTML" not in source, component.name
 
     api = _read(V2_SRC / "lib" / "approvalsApi.ts")
     for endpoint in (
