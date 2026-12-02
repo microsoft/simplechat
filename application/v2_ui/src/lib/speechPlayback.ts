@@ -66,6 +66,23 @@ export function stopSpeech(): void {
     }
 }
 
+/** Stop the reader only when what it is reading matches, such as a closing panel's replies. */
+export function stopSpeechWhere(matches: (key: string) => boolean): void {
+    if (currentKey !== null && matches(currentKey)) {
+        stopSpeech();
+    }
+}
+
+/**
+ * Whether a reply should be read aloud as soon as it arrives: the admin turned spoken replies
+ * on and the reader turned on auto-play in their preferences.
+ */
+export function speechAutoplayAllowed(): boolean {
+    const adminEnabled = useBootstrapStore.getState().data?.features?.enable_text_to_speech === true;
+    const { settings, loading, error } = useUserSettingsStore.getState();
+    return adminEnabled && !loading && !error && settings.ttsAutoplay === true;
+}
+
 export interface SpeakOptions {
     voice?: string;
     speed?: number;

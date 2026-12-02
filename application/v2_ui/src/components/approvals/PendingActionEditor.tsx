@@ -93,6 +93,7 @@ export function PendingActionEditor({ action, onClose, onSaved, editable = canEd
         if (record.instruction) result.push({ key: `${record.id}-user`, role: 'user', content: record.instruction });
         result.push({
             key: record.id, role: 'assistant',
+            speechText: record.reply || undefined,
             content: (
                 <div className="space-y-2">
                     <p>{record.reply || (record.attribution === 'ai' ? 'Saved AI-assisted edits.'
