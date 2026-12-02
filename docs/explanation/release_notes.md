@@ -2,6 +2,22 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.532)**
+
+#### Bug Fixes
+
+*   **Asking for a Transparent Background Makes One**
+    *   Asking the image editor's **Ask AI** to make the background transparent returned a painted grey-and-white checkerboard instead of real transparency; only the **Transparent** button under **Controls** worked. Transparency is an image API setting, not something the model can draw from words, and Ask AI sent only the instruction text.
+    *   Ask AI now reads the instruction for the settings the Controls offer (background, size, quality). A short call to the configured chat model picks only from the values the selected image model supports. Settings chosen in Controls still win. If that call fails, the edit still runs without the setting.
+    *   Image mode in chat reads the same settings from the request, so "a logo with a transparent background" gets a real transparent background too.
+    *   (Ref: `functions_image_instruction_options.py`, `functions_image_edit.py`, `route_backend_chats.py`, `test_image_instruction_rendering_options.py`)
+
+*   **Edits of an Uploaded Image Keep the Original**
+    *   Editing an uploaded image (for example "remove the text") produced a loose re-creation. With one reference image, the request was worded "Use the attached reference image as the visual basis", which asks for a new picture based on it. It is now worded as an edit: change what was asked and keep the composition, framing, subjects, colors, lettering and style. Requests with several reference images keep their numbered wording.
+    *   Ask AI edits of a generated image now send `input_fidelity: high` when the image model supports it, as uploaded-image edits already did.
+    *   GPT image models still regenerate the whole picture, so an edit is close but not pixel-for-pixel. Painting a region in the editor limits a small change, such as removing a caption, to that area.
+    *   (Ref: `functions_image_references.py`, `functions_image_edit.py`, `docs/explanation/fixes/IMAGE_EDIT_TRANSPARENCY_AND_FIDELITY_FIX.md`)
+
 ### **(v0.261.531)**
 
 #### Bug Fixes
