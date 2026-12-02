@@ -2,8 +2,8 @@
 # test_image_instruction_rendering_options.py
 """
 Functional test for image instructions reaching the rendering options.
-Version: 0.261.528
-Implemented in: 0.261.528
+Version: 0.261.532
+Implemented in: 0.261.532
 
 This test ensures that an image instruction such as "make the background transparent" sets the
 image API's background option (the same option the editor's Controls set), that only values the

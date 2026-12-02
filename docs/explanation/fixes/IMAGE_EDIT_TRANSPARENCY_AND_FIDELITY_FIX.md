@@ -1,6 +1,6 @@
 # Image Edit Transparency and Fidelity Fix
 
-**Version:** 0.261.528
+**Version:** 0.261.532
 
 ## Issue
 
