@@ -2,8 +2,8 @@
 # test_v2_ask_ai_spoken_replies.py
 """
 Functional test for spoken replies in V2 Ask AI.
-Version: 0.261.531
-Implemented in: 0.261.531
+Version: 0.261.532
+Implemented in: 0.261.532
 
 This test ensures that every V2 Ask AI surface offers the chat page's voice controls both ways:
 dictation in the input (AssistThread's VoiceInput) and spoken replies (Read aloud on each reply,
@@ -30,9 +30,9 @@ def _read(*parts: str) -> str:
 
 
 def test_version_at_least_implemented():
-    """Verify VERSION in config.py is at least 0.261.531."""
-    print("Testing version is at least 0.261.531...")
-    assert_app_version_at_least("0.261.531")
+    """Verify VERSION in config.py is at least 0.261.532."""
+    print("Testing version is at least 0.261.532...")
+    assert_app_version_at_least("0.261.532")
     print("Version test passed!")
     return True
 

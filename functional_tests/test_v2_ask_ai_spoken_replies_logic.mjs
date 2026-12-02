@@ -1,6 +1,6 @@
 // test_v2_ask_ai_spoken_replies_logic.mjs
-// Version: 0.261.531
-// Implemented in: 0.261.531
+// Version: 0.261.532
+// Implemented in: 0.261.532
 // Executes the real Ask AI reply-speech module (assistSpeech.ts) in Node: which replies offer
 // Read aloud, and which reply auto-play reads for stored threads (chart, diagram, plan, pending
 // action) and local threads (agent, action, workflow).
