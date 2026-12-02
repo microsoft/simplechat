@@ -2,7 +2,7 @@
 # test_audio_ffmpeg_fallback.py
 """
 Functional test for audio upload fallback when ffmpeg is unavailable.
-Version: 0.250.011
+Version: 0.261.543
 Implemented in: 0.250.009
 Updated in: 0.250.011
 
@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import sys
 from test_support.templates import compose_if_admin_settings
-from test_support.versioning import app_version_is_at_least  # noqa: E402
+from test_support.versioning import app_version_is_at_least, assert_version_at_least  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -182,7 +182,7 @@ def test_container_and_deployer_install_ffmpeg_by_default():
     ]
     missing_deployer_snippets = [snippet for snippet in deployer_snippets if snippet not in deployer_source]
     assert not missing_deployer_snippets, f'Missing deployer snippets: {missing_deployer_snippets}'
-    assert deployer_version == '1.0.21', 'Expected deployers/version.txt 1.0.21'
+    assert_version_at_least(deployer_version, '1.0.21', label='deployers/version.txt')
 
     print('FFmpeg container packaging wiring passed')
     return True
@@ -196,7 +196,8 @@ def test_admin_audio_runtime_status_is_rendered():
     template_source = read_file(ADMIN_SETTINGS_TEMPLATE)
 
     required_route_snippets = [
-        'audio_runtime_capabilities = get_audio_runtime_capabilities()',
+        # e7c179a0f: the admin page peeks at the cached facts instead of probing FFmpeg per request.
+        'audio_runtime_capabilities = peek_audio_runtime_capabilities()',
         'audio_runtime_capabilities=audio_runtime_capabilities',
     ]
     missing_route_snippets = [snippet for snippet in required_route_snippets if snippet not in route_source]

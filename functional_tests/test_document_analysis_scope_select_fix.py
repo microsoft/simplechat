@@ -1,7 +1,7 @@
 # test_document_analysis_scope_select_fix.py
 """
 Functional test for document analysis scope select fix.
-Version: 0.241.023
+Version: 0.261.543
 Implemented in: 0.241.070
 
 This test ensures ordered chunk retrieval only requests the scope field
@@ -37,7 +37,13 @@ def test_document_analysis_scope_select_fix_wiring():
     assert "'user_id': result.get('user_id') if scope_field == 'user_id' else document_item.get('user_id')" in documents_content, (
         "Expected missing scope ids to fall back to the resolved document record."
     )
-    assert 'def execute_document_action_chat_request(data=None, publish_background_event=None, forced_action_type=None):' in chat_route_content, (
+    # The helper has since gained cancellation, correlation and analysis-message arguments.
+    assert (
+        'def execute_document_action_chat_request(\n'
+        '        data=None,\n'
+        '        publish_background_event=None,\n'
+        '        forced_action_type=None,'
+    ) in chat_route_content, (
         "Expected chat document actions to execute through the shared backend helper."
     )
     assert 'def _execute_document_action_workflow(' in workflow_runner_content, (

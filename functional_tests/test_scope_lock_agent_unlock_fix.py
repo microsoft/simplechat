@@ -2,7 +2,7 @@
 # test_scope_lock_agent_unlock_fix.py
 """
 Functional test for the scope lock agent unlock fix.
-Version: 0.241.052
+Version: 0.261.543
 Implemented in: 0.241.052
 
 This test ensures an explicitly unlocked scope refreshes the agent pickers and
@@ -78,7 +78,7 @@ def test_agent_dropdown_honors_explicit_scope_unlock():
     chat_agents_source = _read(CHAT_AGENTS_FILE)
 
     required_fragments = [
-        "import { getEffectiveScopes, isScopeLocked, setEffectiveScopes } from './chat-documents.js';",
+        "    getEffectiveScopes,\n    isScopeLocked,\n    setEffectiveScopes\n} from './chat-documents.js';",
         'function shouldUseConversationScopeGuard(filteringContext) {',
         'isScopeLocked() !== false',
         'if (shouldUseConversationScopeGuard(filteringContext) && filteringContext.conversationScope === \'group\') {',

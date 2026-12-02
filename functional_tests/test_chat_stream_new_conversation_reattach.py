@@ -2,7 +2,7 @@
 # test_chat_stream_new_conversation_reattach.py
 """
 Functional test for new-conversation chat stream reattach support.
-Version: 0.239.191
+Version: 0.261.543
 Implemented in: 0.239.191
 
 This test ensures the streaming chat route finalizes a conversation id before
@@ -31,9 +31,11 @@ def assert_contains(file_path: Path, expected: str) -> None:
 def test_chat_stream_new_conversation_reattach() -> None:
     print("Testing new-conversation chat stream reattach support...")
 
-    assert_contains(ROUTE_FILE, "finalized_conversation_id = requested_conversation_id or str(uuid.uuid4())")
+    # Saved-result follow-ups reuse their Analyze conversation; everything else still gets a fresh id.
+    assert_contains(ROUTE_FILE, "finalized_conversation_id = requested_conversation_id or (")
+    assert_contains(ROUTE_FILE, "else str(uuid.uuid4())")
     assert_contains(ROUTE_FILE, "data['conversation_id'] = finalized_conversation_id")
-    assert_contains(ROUTE_FILE, "stream_session = CHAT_STREAM_REGISTRY.start_session(user_id, finalized_conversation_id)")
+    assert_contains(ROUTE_FILE, "stream_session = CHAT_STREAM_REGISTRY.start_session(\n                user_id, finalized_conversation_id,")
     assert_contains(ROUTE_FILE, "g.conversation_id = finalized_conversation_id")
     assert_contains(ROUTE_FILE, "conversation_id = finalized_conversation_id")
     assert_contains(ROUTE_FILE, "if is_new_stream_conversation:")
