@@ -2,67 +2,22 @@
 # test_workflow_csp_api_fixes.py
 """
 Functional test for workflow CSP and OpenAI API parameter fixes.
-Version: 0.229.065
+Version: 0.261.525
 Implemented in: 0.229.065
 
-This test ensures that:
-1. Workflow uses correct OpenAI API parameters for o1 models
-2. Enhanced citations endpoint allows iframe embedding when show_all=true
-3. PDF viewing in workflow should work without CSP violations
+This test ensures that the enhanced citations endpoint allows iframe embedding when
+show_all=true.
+
+The checks of the original workflow page (route_frontend_workflow.py and
+templates/workflow_summary_view.html: OpenAI parameters for o1 models and PDF viewing
+without CSP violations) were removed with that page in b52043247 ("removed workflow").
+The current Workflow feature is a different implementation with its own tests.
 """
 
 import sys
 import os
 from test_support.versioning import app_version_is_at_least  # noqa: E402
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-def test_workflow_openai_api_parameters():
-    """Test that workflow uses correct API parameters for different models."""
-    print("🔍 Testing workflow OpenAI API parameter handling...")
-    
-    try:
-        workflow_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)),
-            '..', 'application', 'single_app', 'route_frontend_workflow.py'
-        )
-        
-        with open(workflow_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Check for correct parameter handling
-        required_patterns = [
-            'api_params = {',  # Dynamic parameter building
-            'api_params["max_completion_tokens"] = 2000',  # o1 model parameter
-            'api_params["max_tokens"] = 2000',  # Other models parameter
-            "if gpt_model and ('o1' in gpt_model.lower()):",  # Model detection
-            'gpt_client.chat.completions.create(**api_params)'  # Dynamic parameter usage
-        ]
-        
-        missing_patterns = []
-        for pattern in required_patterns:
-            if pattern not in content:
-                missing_patterns.append(pattern)
-        
-        if missing_patterns:
-            raise Exception(f"Missing OpenAI API parameter patterns: {missing_patterns}")
-        
-        # Check that old static parameters are removed
-        if 'max_tokens=2000   # Allow for comprehensive summary' in content:
-            raise Exception("Old static max_tokens parameter still present")
-        
-        print("   - Dynamic API parameter building: ✅")
-        print("   - o1 model detection: ✅")
-        print("   - max_completion_tokens for o1 models: ✅")
-        print("   - max_tokens for other models: ✅")
-        print("   - Old static parameters removed: ✅")
-        print("✅ OpenAI API parameter handling is correct!")
-        return True
-        
-    except Exception as e:
-        print(f"❌ OpenAI API parameter test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
 
 def test_enhanced_citations_iframe_support():
     """Test that enhanced citations supports iframe embedding for workflow."""
@@ -105,44 +60,6 @@ def test_enhanced_citations_iframe_support():
         print(f"❌ Enhanced citations iframe test failed: {e}")
         return False
 
-def test_workflow_pdf_endpoint_usage():
-    """Test that workflow uses correct enhanced citations endpoint."""
-    print("🔍 Testing workflow PDF endpoint usage...")
-    
-    try:
-        template_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)),
-            '..', 'application', 'single_app', 'templates', 'workflow_summary_view.html'
-        )
-        
-        with open(template_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Check that workflow uses enhanced citations endpoint with show_all parameter
-        required_patterns = [
-            '/api/enhanced_citations/pdf',  # Correct endpoint
-            'show_all=true',  # show_all parameter for full document
-            'encodeURIComponent(fileId)',  # Proper doc_id encoding
-        ]
-        
-        missing_patterns = []
-        for pattern in required_patterns:
-            if pattern not in content:
-                missing_patterns.append(pattern)
-        
-        if missing_patterns:
-            raise Exception(f"Missing PDF endpoint patterns: {missing_patterns}")
-        
-        print("   - Enhanced citations PDF endpoint: ✅")
-        print("   - show_all=true parameter: ✅")
-        print("   - Proper URL encoding: ✅")
-        print("✅ Workflow PDF endpoint usage is correct!")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Workflow PDF endpoint test failed: {e}")
-        return False
-
 def test_version_update():
     """Test that version was updated."""
     print("🔍 Testing version update...")
@@ -169,9 +86,7 @@ def test_version_update():
 
 if __name__ == "__main__":
     tests = [
-        test_workflow_openai_api_parameters,
         test_enhanced_citations_iframe_support,
-        test_workflow_pdf_endpoint_usage,
         test_version_update
     ]
     

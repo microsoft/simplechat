@@ -3,10 +3,11 @@
 """
 Functional Test: Content Safety Error Handling for Image Generation
 Tests improved error handling for content moderation blocks.
+Since 7a5f8b53b (#1467) the classification lives in functions_image_generation.
 
 Author: GitHub Copilot Assistant  
 Date: 2025-09-08
-Version: 0.261.474
+Version: 0.261.525
 Implemented in: 0.229.001
 """
 
@@ -16,165 +17,89 @@ import os
 # Add the parent directory to sys.path to import application modules
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Application files are read from application/single_app, resolved from this file; the
+# old paths pointed at the repository root.
+APP_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'application', 'single_app')
+
+def _provider_error(message, status_code, code):
+    """An OpenAI-style error: status code plus a structured error body."""
+    error = Exception(message)
+    error.status_code = status_code
+    error.body = {"error": {"code": code, "message": message}}
+    return error
+
+
+def _normalize(error):
+    # Since 7a5f8b53b (#1467) every image path (chat, approvals, editing, admin test)
+    # classifies provider failures with functions_image_generation; the chat route no
+    # longer has its own content-safety check.
+    sys.path.insert(0, APP_DIR)
+    from functions_image_generation import image_generation_error_response
+    return image_generation_error_response(error)
+
+
 def test_backend_content_safety_error_handling():
     """Test that backend properly handles and categorizes content safety errors"""
     print("🔍 Testing backend content safety error handling...")
-    
-    try:
-        # Read the backend file and check for content safety error handling
-        backend_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'route_backend_chats.py')
-        
-        with open(backend_file, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Check for content safety error detection
-        has_safety_check = "safety system" in content
-        has_moderation_check = "moderation_blocked" in content
-        has_user_friendly_message = "content safety policies" in content
-        has_status_code_handling = "status_code = 400" in content
-        
-        if has_safety_check and has_moderation_check and has_user_friendly_message and has_status_code_handling:
-            print("✅ Backend properly handles content safety errors")
-            print("   • Detects safety system blocks")
-            print("   • Detects moderation_blocked errors")
-            print("   • Provides user-friendly messages")
-            print("   • Returns appropriate 400 status code")
-            return True
-        else:
-            missing = []
-            if not has_safety_check:
-                missing.append("safety system detection")
-            if not has_moderation_check:
-                missing.append("moderation_blocked detection")
-            if not has_user_friendly_message:
-                missing.append("user-friendly messages")
-            if not has_status_code_handling:
-                missing.append("proper status code handling")
-            print(f"❌ Backend missing content safety handling: {', '.join(missing)}")
-            return False
-            
-    except Exception as e:
-        print(f"❌ Error checking backend content safety handling: {e}")
-        return False
+    refusal = "Image generation was blocked by content safety policies. Please edit the prompt and try again."
+    blocked = [
+        # Azure OpenAI content filter
+        _provider_error("The response was filtered due to the prompt triggering content management policy.", 400, "content_filter"),
+        # OpenAI image models refuse with code moderation_blocked: "Your request was
+        # rejected by the safety system."
+        _provider_error("Your request was rejected as a result of our safety system.", 400, "moderation_blocked"),
+    ]
+    for error in blocked:
+        payload, status_code = _normalize(error)
+        assert status_code == 400, f"{error.body['error']['code']} should be a 400 refusal, got {status_code}: {payload}"
+        assert payload["error"] == refusal, payload
+        assert payload.get("error_code") == "image_content_refused", payload
+    print("✅ Backend properly handles content safety errors")
+    return True
 
 def test_frontend_content_safety_error_display():
     """Test that frontend properly displays content safety errors"""
     print("🔍 Testing frontend content safety error display...")
-    
-    try:
-        # Check the JavaScript file for content safety error handling
-        js_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'js', 'chat', 'chat-messages.js')
-        
-        with open(js_file, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Check for content safety error display
-        has_safety_detection = "safety system" in content
-        has_moderation_detection = "moderation_blocked" in content
-        has_image_generation_message = "Image Generation Blocked" in content
-        has_safety_sender = "'safety'" in content
-        
-        if has_safety_detection and has_moderation_detection and has_image_generation_message and has_safety_sender:
-            print("✅ Frontend properly displays content safety errors")
-            print("   • Detects safety system errors")
-            print("   • Detects moderation blocked errors")
-            print("   • Shows specific image generation blocked message")
-            print("   • Uses safety sender type for proper styling")
-            return True
-        else:
-            missing = []
-            if not has_safety_detection:
-                missing.append("safety system detection")
-            if not has_moderation_detection:
-                missing.append("moderation detection")
-            if not has_image_generation_message:
-                missing.append("image generation blocked message")
-            if not has_safety_sender:
-                missing.append("safety sender type")
-            print(f"❌ Frontend missing content safety display: {', '.join(missing)}")
-            return False
-            
-    except Exception as e:
-        print(f"❌ Error checking frontend content safety display: {e}")
-        return False
+    # The chat shows the server's own message for a failed request (streaming became the
+    # primary path, 54e37c870, and the client-side safety wording was removed in #835),
+    # so the refusal text comes from the backend and safety messages keep their styling.
+    with open(os.path.join(APP_DIR, 'static', 'js', 'chat', 'chat-streaming.js'), 'r', encoding='utf-8') as f:
+        streaming = f.read()
+    with open(os.path.join(APP_DIR, 'static', 'js', 'chat', 'chat-messages.js'), 'r', encoding='utf-8') as f:
+        messages = f.read()
+    assert "String(streamErrorData.error || `HTTP error! status: ${status}`)" in streaming, (
+        "The chat should show the server's error message"
+    )
+    assert 'appendMessage("safety", msg.content' in messages, "Saved safety messages should use the safety sender"
+    assert 'messageClass = "safety-message";' in messages and 'senderLabel = "Content Safety";' in messages
+    print("✅ Frontend properly displays content safety errors")
+    return True
 
 def test_error_differentiation():
     """Test that different error types are handled appropriately"""
     print("🔍 Testing error type differentiation...")
-    
-    try:
-        # Check that different errors get different handling
-        backend_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'route_backend_chats.py')
-        
-        with open(backend_file, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Check for different error handling
-        has_bad_request_handling = "BadRequestError" in content
-        has_technical_error_handling = "technical error" in content
-        has_different_status_codes = "status_code = 400" in content and "status_code = 500" in content
-        
-        if has_bad_request_handling and has_technical_error_handling and has_different_status_codes:
-            print("✅ Backend properly differentiates error types")
-            print("   • Handles BadRequestError specifically")
-            print("   • Distinguishes technical vs content errors")
-            print("   • Uses appropriate status codes")
-            return True
-        else:
-            missing = []
-            if not has_bad_request_handling:
-                missing.append("BadRequestError handling")
-            if not has_technical_error_handling:
-                missing.append("technical error handling")
-            if not has_different_status_codes:
-                missing.append("status code differentiation")
-            print(f"❌ Backend missing error differentiation: {', '.join(missing)}")
-            return False
-            
-    except Exception as e:
-        print(f"❌ Error checking error differentiation: {e}")
-        return False
+    refused, refused_status = _normalize(_provider_error("Filtered by content management policy.", 400, "content_filter"))
+    busy, busy_status = _normalize(_provider_error("Too many requests.", 429, "rate_limit_exceeded"))
+    failed, failed_status = _normalize(_provider_error("Internal server error.", 500, "server_error"))
+    assert (refused_status, refused["error_code"]) == (400, "image_content_refused"), refused
+    assert (busy_status, busy["error_code"]) == (429, "image_rate_limited"), busy
+    assert failed_status >= 500 and failed["error_code"] == "image_generation_failed", failed
+    assert "technical error" in failed["error"], failed
+    # Provider text is never echoed back to the user.
+    assert "Internal server error" not in failed["error"]
+    print("✅ Backend properly differentiates error types")
+    return True
 
 def test_user_experience_improvements():
     """Test that user experience is improved with better error messages"""
     print("🔍 Testing user experience improvements...")
-    
-    try:
-        # Check both backend and frontend for UX improvements
-        backend_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'route_backend_chats.py')
-        js_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'js', 'chat', 'chat-messages.js')
-        
-        with open(backend_file, 'r', encoding='utf-8') as f:
-            backend_content = f.read()
-        
-        with open(js_file, 'r', encoding='utf-8') as f:
-            frontend_content = f.read()
-        
-        # Check for UX improvements
-        has_helpful_backend_messages = "Please try a different prompt" in backend_content
-        has_helpful_frontend_messages = "try a different prompt" in frontend_content
-        has_specific_guidance = "harmful, violent, or illicit content" in frontend_content
-        
-        if has_helpful_backend_messages and has_helpful_frontend_messages and has_specific_guidance:
-            print("✅ User experience properly improved")
-            print("   • Backend provides helpful guidance")
-            print("   • Frontend shows actionable advice")
-            print("   • Specific content guidance provided")
-            return True
-        else:
-            missing = []
-            if not has_helpful_backend_messages:
-                missing.append("helpful backend messages")
-            if not has_helpful_frontend_messages:
-                missing.append("helpful frontend messages")
-            if not has_specific_guidance:
-                missing.append("specific content guidance")
-            print(f"❌ User experience improvements missing: {', '.join(missing)}")
-            return False
-            
-    except Exception as e:
-        print(f"❌ Error checking user experience improvements: {e}")
-        return False
+    refused, _ = _normalize(_provider_error("Filtered by content management policy.", 400, "content_filter"))
+    assert "Please edit the prompt and try again" in refused["error"], "Refusals should tell the user what to do"
+    with open(os.path.join(APP_DIR, 'static', 'js', 'chat', 'chat-streaming.js'), 'r', encoding='utf-8') as f:
+        streaming = f.read()
+    assert "streamErrorData.error" in streaming, "The chat should show that guidance as sent"
+    print("✅ User experience properly improved")
+    return True
 
 def main():
     """Run all tests"""
