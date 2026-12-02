@@ -1847,18 +1847,29 @@ export function Composer({
      * words in someone's composer. Captured during the first render like the selection hand-off,
      * applied once, and the state is then cleared so a reload or Back does not apply it again.
      * The person still reads, edits and sends the text.
+     *
+     * A hand-off that asks for a new conversation applies in two steps. Starting the new chat
+     * moves the conversation epoch on, and `setDraft` from the render before it belongs to the
+     * chat just left, so it drops the text as a stale write. The reset replaces the message
+     * list, which renders the composer again for the new chat; the text goes in on that render,
+     * through the new chat's own `setDraft`.
      */
     const [draftHandoff] = useState(() => readComposerDraftHandoff(location.state));
-    const draftHandoffApplied = useRef(false);
+    const draftHandoffStage = useRef<'pending' | 'new-chat-started' | 'applied'>('pending');
 
     useEffect(() => {
-        if (draftHandoffApplied.current || !draftHandoff) {
+        if (draftHandoffStage.current === 'applied' || !draftHandoff) {
             return;
         }
-        draftHandoffApplied.current = true;
-        if (draftHandoff.newConversation) {
+        if (draftHandoffStage.current === 'pending' && draftHandoff.newConversation) {
+            draftHandoffStage.current = 'new-chat-started';
             useChatStore.getState().startNewConversation();
+            return;
         }
+        if (owner.epoch !== currentConversationEpoch()) {
+            return;
+        }
+        draftHandoffStage.current = 'applied';
         setDraft((current) => ({ ...current, text: draftHandoff.text }));
         if (draftHandoff.orchestrate) {
             // The page asked for Orchestrate, so this new chat starts in it whatever the user's
@@ -1878,7 +1889,7 @@ export function Composer({
             textarea.focus();
             textarea.setSelectionRange(textarea.value.length, textarea.value.length);
         });
-    }, [draftHandoff, modeAccountId, orchestrationAvailable, setSearchParams]);
+    }, [draftHandoff, modeAccountId, orchestrationAvailable, owner, setDraft, setSearchParams]);
 
     useEffect(() => {
         if (handoffApplied.current || !linkedHandoff || !canPost) {
