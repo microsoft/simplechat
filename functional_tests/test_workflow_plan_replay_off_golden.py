@@ -1,7 +1,7 @@
 # test_workflow_plan_replay_off_golden.py
 """
 Functional test for the plan replay setting-off golden.
-Version: 0.261.519
+Version: 0.261.520
 Implemented in: 0.261.308
 Configuration compatibility assertions added in: 0.261.343
 
@@ -26,7 +26,7 @@ task document-selection snapshot metadata, never a recaptured golden.
 On this branch only, a saved chat plan must refuse with its fixed reason while
 the setting is off: one failed task item, never a crash, a retry or a silent skip.
 
-Recaptured in 0.261.519 on Development e597f4a06 (batch 14 of the known-failures cleanup) after a
+Recaptured in 0.261.520 on Development e597f4a06 (batch 14 of the known-failures cleanup) after a
 field-by-field diff against the fa3422dee fixture, which still passed where it was captured. Every
 difference traces to a deliberate change: e7c179a0f added ``model_scope_type``/``model_scope_id``
 to saved definitions (and so changed their ``definition_revision`` hashes), and 7efabcf0a added an

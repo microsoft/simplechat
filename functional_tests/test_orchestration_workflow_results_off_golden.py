@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 0.261.519
+Version: 0.261.520
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -21,7 +21,7 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
 
-Recaptured in 0.261.519 on Development e597f4a06 (batch 14 of the known-failures cleanup). The old
+Recaptured in 0.261.520 on Development e597f4a06 (batch 14 of the known-failures cleanup). The old
 fixture still passed where it was captured; the encoded documents were then diffed field by field
 against a capture at e597f4a06, and every difference traces to a deliberate change to the planner
 that applies whatever the gated setting says:
