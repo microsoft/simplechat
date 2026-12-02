@@ -4823,42 +4823,61 @@ def enabled_required(setting_key):
     return decorator
 
 def sanitize_settings_for_user(full_settings: dict) -> dict:
+    """Return the settings safe to send to a non-admin browser.
+
+    Secrets are stripped at every level by ``_strip_sensitive_settings``. The derived fields
+    below describe the whole settings document, so they are added to the top level only.
+    """
     if not isinstance(full_settings, dict):
         return full_settings
 
-    sensitive_terms = ("key", "secret", "password", "connection", "base64", "storage_account_url")
-    sanitized = {}
+    def _strip_sensitive_settings(full_settings: dict) -> dict:
+        """Drop secret and internal-only fields from a settings dict and the dicts inside it.
 
-    for k, v in full_settings.items():
-        if k.startswith('content_screening'):
-            continue
-        if k in {
-            'support_feedback_recipient_email', 'm365_trusted_download_hosts',
-            'custom_model_endpoint_ca_bundle_path', 'client_cert_path',
-            'client_key_path', 'bearer_token', 'token_url', 'embedding_vector_profile',
-            # Organization review guidance for the Review center assistant; only the model reads it.
-            'admin_review_ai_guidance',
-            'web_iq',
-        }:
-            continue
-        if k == 'agents_page_promoted_popular_agents':
-            continue
-        if k in TABULAR_GENERATION_BACKEND_SETTING_KEYS:
-            continue
-        if any(term in k.lower() for term in sensitive_terms):
-            continue
-        if k in ('model_endpoints', 'personal_model_endpoints') and isinstance(v, list):
-            sanitized[k] = sanitize_model_endpoints_for_frontend(v, include_connection_details=False)
-            continue
-        if isinstance(v, dict):
-            sanitized[k] = sanitize_settings_for_user(v)
-        elif isinstance(v, list):
-            sanitized[k] = [
-                sanitize_settings_for_user(item) if isinstance(item, dict) else item
-                for item in v
-            ]
-        else:
-            sanitized[k] = v
+        This only removes fields; it never adds any. Nested values such as the V2 color scheme
+        reach the browser exactly as stored minus anything sensitive, because the client checks
+        their shape (a palette with any key besides its colors is rejected outright).
+        """
+        if not isinstance(full_settings, dict):
+            return full_settings
+
+        sensitive_terms = ("key", "secret", "password", "connection", "base64", "storage_account_url")
+        sanitized = {}
+
+        for k, v in full_settings.items():
+            if k.startswith('content_screening'):
+                continue
+            if k in {
+                'support_feedback_recipient_email', 'm365_trusted_download_hosts',
+                'custom_model_endpoint_ca_bundle_path', 'client_cert_path',
+                'client_key_path', 'bearer_token', 'token_url', 'embedding_vector_profile',
+                # Organization review guidance for the Review center assistant; only the model reads it.
+                'admin_review_ai_guidance',
+                'web_iq',
+            }:
+                continue
+            if k == 'agents_page_promoted_popular_agents':
+                continue
+            if k in TABULAR_GENERATION_BACKEND_SETTING_KEYS:
+                continue
+            if any(term in k.lower() for term in sensitive_terms):
+                continue
+            if k in ('model_endpoints', 'personal_model_endpoints') and isinstance(v, list):
+                sanitized[k] = sanitize_model_endpoints_for_frontend(v, include_connection_details=False)
+                continue
+            if isinstance(v, dict):
+                sanitized[k] = _strip_sensitive_settings(v)
+            elif isinstance(v, list):
+                sanitized[k] = [
+                    _strip_sensitive_settings(item) if isinstance(item, dict) else item
+                    for item in v
+                ]
+            else:
+                sanitized[k] = v
+
+        return sanitized
+
+    sanitized = _strip_sensitive_settings(full_settings)
 
     # Add boolean flags for logo/favicon existence so templates can check without exposing base64 data
     # These fields are stripped by the base64 filter above, but templates need to know if logos exist

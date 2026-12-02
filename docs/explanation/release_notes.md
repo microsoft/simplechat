@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.542)**
+
+#### Bug Fixes
+
+*   **Administrator Color Scheme Applies For Everyone**
+    *   The light and dark colors an administrator sets under Appearance now color the V2 interface for every user. Before, only the admin preview showed them; everyone else saw the SimpleChat defaults.
+    *   The settings sent to the browser had the top-level `public_workspace_labels` field copied into every nested object, including each color palette. The V2 client accepts a palette only when it holds exactly its colors, so it dropped the whole scheme. Secrets are still stripped at every level; the derived fields are now added to the top level only.
+    *   A user's own custom color mode was not affected, since it comes from user settings.
+    *   (Ref: `functions_settings.py`, `sanitize_settings_for_user`, `useColorSchemeRuntime.ts`, `test_color_schemes_admin_scheme_reaches_users.py`, `ADMIN_COLOR_SCHEME_NOT_APPLIED_FIX.md`)
+
 ### **(v0.261.541)**
 
 #### User Interface Enhancements
