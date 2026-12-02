@@ -2,8 +2,8 @@
 # test_content_review_nav_hidden_when_screening_off.py
 """
 Functional test for hiding the Content review navigation entry while screening is off.
-Version: 0.261.525
-Implemented in: 0.261.525
+Version: 0.261.526
+Implemented in: 0.261.526
 
 This test ensures that the V2 rail and every classic navigation template show the
 Content review link only when enable_content_screening is on.

@@ -2,7 +2,7 @@
 # test_missing_swagger_routes_fix.py
 """
 Functional test for missing swagger route decorator fix.
-Version: 0.240.004
+Version: 0.261.525
 Implemented in: 0.240.004
 
 This test ensures that the previously missing swagger decorators were added to
@@ -64,16 +64,19 @@ def test_backend_speech_swagger():
             print('❌ Speech route file is missing swagger imports')
             return False
 
-        required_block = (
-            "@bp.route('/api/speech/transcribe-chat', methods=['POST'])\n"
-            "    @swagger_route(security=get_auth_security())\n"
-            "    @login_required\n"
-            "    def transcribe_chat_audio():"
-        )
+        # The route also carries @user_required now, so the decorators are read from the
+        # parsed file rather than matched as one block of text.
+        from test_support.route_decorators import route_functions
 
-        if required_block not in content:
-            print('❌ Speech transcription route is missing swagger integration')
-            return False
+        routes = {route['name']: route for route in route_functions('route_backend_speech.py')}
+        route = routes.get('transcribe_chat_audio')
+        assert route, 'transcribe_chat_audio is not a route'
+        assert '/api/speech/transcribe-chat' in route['paths'] and 'POST' in route['methods']
+        names = route['decorator_names']
+        assert names[1:3] == ['swagger_route', 'login_required'], (
+            f'Speech transcription route is missing swagger integration: {names}'
+        )
+        assert route['decorators'][1].replace(' ', '') == 'swagger_route(security=get_auth_security())'
 
         print('✅ Speech transcription route has swagger integration')
         return True

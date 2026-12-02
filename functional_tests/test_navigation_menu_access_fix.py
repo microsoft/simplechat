@@ -2,7 +2,7 @@
 # test_navigation_menu_access_fix.py
 """
 Functional test for Navigation Menu Access Fix.
-Version: 0.227.015
+Version: 0.261.525
 Implemented in: 0.227.015
 
 This test ensures that the "My Groups" and "My Public Workspaces" navigation menu items
@@ -13,6 +13,10 @@ CreateGroups or CreatePublicWorkspaces role membership.
 import os
 import sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+# The public workspace menu item takes its name from the configurable workspace labels
+# ("My {{ public_workspace_labels.plural }}"), so it is found by that text.
+MY_PUBLIC_WORKSPACES_ITEM = 'My {{ public_workspace_labels.plural }}'
 
 def test_sidebar_navigation_menu_access():
     """Test that navigation menu items are not restricted by create permissions."""
@@ -48,13 +52,13 @@ def test_sidebar_navigation_menu_access():
             raise AssertionError("My Groups menu item should check if group workspaces are enabled")
         
         # Check that My Public Workspaces menu item only depends on feature being enabled
-        my_public_workspaces_section = template_content[template_content.find('My Public Workspaces'):]
+        my_public_workspaces_section = template_content[template_content.find(MY_PUBLIC_WORKSPACES_ITEM):]
         my_public_workspaces_section = my_public_workspaces_section[:my_public_workspaces_section.find('</li>') + 5]
         
         # Look backwards to find the conditional
-        before_my_public_workspaces = template_content[:template_content.find('My Public Workspaces')]
+        before_my_public_workspaces = template_content[:template_content.find(MY_PUBLIC_WORKSPACES_ITEM)]
         my_public_workspaces_conditional_start = before_my_public_workspaces.rfind('{% if')
-        my_public_workspaces_conditional = template_content[my_public_workspaces_conditional_start:template_content.find('My Public Workspaces') + len('My Public Workspaces')]
+        my_public_workspaces_conditional = template_content[my_public_workspaces_conditional_start:template_content.find(MY_PUBLIC_WORKSPACES_ITEM) + len(MY_PUBLIC_WORKSPACES_ITEM)]
         
         # Should only check for enable_public_workspaces, not create permissions
         if 'require_member_of_create_public_workspace' in my_public_workspaces_conditional:
@@ -109,13 +113,13 @@ def test_top_navigation_menu_access():
             raise AssertionError("Top nav My Groups menu item should check if group workspaces are enabled")
         
         # Check that My Public Workspaces menu item only depends on feature being enabled
-        my_public_workspaces_section = template_content[template_content.find('My Public Workspaces'):]
+        my_public_workspaces_section = template_content[template_content.find(MY_PUBLIC_WORKSPACES_ITEM):]
         my_public_workspaces_section = my_public_workspaces_section[:my_public_workspaces_section.find('</li>') + 5]
         
         # Look backwards to find the conditional
-        before_my_public_workspaces = template_content[:template_content.find('My Public Workspaces')]
+        before_my_public_workspaces = template_content[:template_content.find(MY_PUBLIC_WORKSPACES_ITEM)]
         my_public_workspaces_conditional_start = before_my_public_workspaces.rfind('{% if')
-        my_public_workspaces_conditional = template_content[my_public_workspaces_conditional_start:template_content.find('My Public Workspaces') + len('My Public Workspaces')]
+        my_public_workspaces_conditional = template_content[my_public_workspaces_conditional_start:template_content.find(MY_PUBLIC_WORKSPACES_ITEM) + len(MY_PUBLIC_WORKSPACES_ITEM)]
         
         # Should only check for enable_public_workspaces, not create permissions
         if 'require_member_of_create_public_workspace' in my_public_workspaces_conditional:

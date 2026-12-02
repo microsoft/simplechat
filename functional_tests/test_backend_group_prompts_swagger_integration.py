@@ -2,7 +2,7 @@
 # test_backend_group_prompts_swagger_integration.py
 """
 Functional test for Group Prompts Backend Swagger Integration.
-Version: 0.229.071
+Version: 0.261.525
 Implemented in: 0.229.071
 
 This test ensures that all group prompts backend endpoints have proper swagger 
@@ -45,87 +45,39 @@ def test_swagger_route_imports():
 
 def test_swagger_decorators_on_endpoints():
     """Test that all group prompts endpoints have swagger decorators in correct order."""
-    print("🔍 Testing swagger decorators on group prompts endpoints...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'route_backend_group_prompts.py')
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Expected endpoints that should have swagger decorators
-        expected_endpoints = [
-            # Prompt CRUD operations
-            '/api/group_prompts',  # GET and POST
-            '/api/group_prompts/<prompt_id>',  # GET, PATCH, DELETE
-        ]
-        
-        # Check for proper decorator pattern: @app.route -> @swagger_route -> auth decorators
-        pattern_violations = []
-        lines = content.split('\n')
-        
-        for i, line in enumerate(lines):
-            if '@app.route(' in line and '/api/group_prompts' in line:
-                # Check if the next non-empty line is @swagger_route
-                next_line_idx = i + 1
-                while next_line_idx < len(lines) and lines[next_line_idx].strip() == '':
-                    next_line_idx += 1
-                
-                if next_line_idx < len(lines):
-                    next_line = lines[next_line_idx].strip()
-                    if not next_line.startswith('@swagger_route(security=get_auth_security())'):
-                        pattern_violations.append(f"Line {i+1}: Missing or incorrect swagger decorator after {line.strip()}")
-        
-        if pattern_violations:
-            print("❌ Swagger decorator pattern violations found:")
-            for violation in pattern_violations:
-                print(f"   {violation}")
-            return False
-        
-        print("✅ All group prompts endpoints have correct swagger decorator patterns")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Error checking swagger decorators: {e}")
-        return False
+    print("🔍 Testing group prompts endpoint coverage...")
+    # Routes are registered on a blueprint (`@bp.route`, 094424bc0) and some span several
+    # lines, so the decorators are read from the parsed file, not counted as text.
+    from test_support.route_decorators import route_functions, swagger_placement_issues
+
+    routes = route_functions("route_backend_group_prompts.py")
+    served = {path for route in routes for path in route["paths"]}
+    expected_paths = ['/api/group_prompts', '/api/group_prompts/<prompt_id>']
+    missing = sorted(set(expected_paths) - served)
+    misplaced = swagger_placement_issues(routes)
+    print(f"📊 Found {len(routes)} group prompts route functions")
+    assert not missing, f"Expected endpoints are not served: {missing}"
+    assert not misplaced, f"Routes without @swagger_route(security=get_auth_security()): {misplaced}"
+    print(f"✅ All {len(routes)} group prompts routes have swagger decorators")
+    return True
 
 def test_group_prompts_endpoint_coverage():
-    """Test that all group prompts endpoints are covered with swagger decorators."""
-    print("🔍 Testing endpoint coverage for group prompts...")
-    
-    try:
-        # Read the route file
-        route_file_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'route_backend_group_prompts.py')
-        
-        with open(route_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        # Count @app.route decorators
-        app_route_count = content.count('@app.route(\'/api/group_prompts')
-        
-        # Count @swagger_route decorators
-        swagger_route_count = content.count('@swagger_route(security=get_auth_security())')
-        
-        print(f"📊 Found {app_route_count} group prompts endpoints")
-        print(f"📊 Found {swagger_route_count} swagger decorators")
-        
-        if app_route_count != swagger_route_count:
-            print(f"❌ Mismatch: {app_route_count} endpoints but {swagger_route_count} swagger decorators")
-            return False
-        
-        # Expected endpoint count (5 total endpoints)
-        expected_count = 5
-        if app_route_count != expected_count:
-            print(f"⚠️ Expected {expected_count} endpoints but found {app_route_count}")
-            print("   This might indicate endpoints were added/removed")
-        
-        print("✅ All group prompts endpoints have swagger decorators")
-        return True
-        
-    except Exception as e:
-        print(f"❌ Error checking endpoint coverage: {e}")
-        return False
+    """Test that every group prompts route has a swagger decorator."""
+    print("🔍 Testing group prompts endpoint coverage...")
+    # Routes are registered on a blueprint (`@bp.route`, 094424bc0) and some span several
+    # lines, so the decorators are read from the parsed file, not counted as text.
+    from test_support.route_decorators import route_functions, swagger_placement_issues
+
+    routes = route_functions("route_backend_group_prompts.py")
+    served = {path for route in routes for path in route["paths"]}
+    expected_paths = ['/api/group_prompts', '/api/group_prompts/<prompt_id>']
+    missing = sorted(set(expected_paths) - served)
+    misplaced = swagger_placement_issues(routes)
+    print(f"📊 Found {len(routes)} group prompts route functions")
+    assert not missing, f"Expected endpoints are not served: {missing}"
+    assert not misplaced, f"Routes without @swagger_route(security=get_auth_security()): {misplaced}"
+    print(f"✅ All {len(routes)} group prompts routes have swagger decorators")
+    return True
 
 def test_authentication_security_configuration():
     """Test that authentication security is properly configured."""
@@ -199,8 +151,7 @@ def test_group_prompts_endpoints_functionality():
             
             # Group context and access control
             ('get_current_user_id', 'User ID retrieval'),
-            ('get_user_settings', 'User settings access'),
-            ('activeGroupOid', 'Active group validation'),
+            ('require_active_group', 'Active group and membership validation'),
             ('prompt_type="group_prompt"', 'Group prompt type specification'),
             ('group_id=active_group', 'Group-based access control'),
             
