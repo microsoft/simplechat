@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 0.261.309
+Version: 0.261.519
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -30,6 +30,28 @@ regenerate it to make this test pass. After merging an upstream change to these 
 it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
+
+Recaptured in 0.261.519 on Development e597f4a06 (batch 14 of the known-failures cleanup). The old
+fixture still passed where it was captured; the encoded documents were then diffed field by field
+against a capture at e597f4a06, and every difference traces to a deliberate change to the planner
+that applies whatever the gated setting says:
+- new capabilities: ddd9f81f5 (document_inspect, document_create_from_reference, document_refresh,
+  document_transform_v1), 4ab75b0bb #1835 (conversation_search/read/send, conversation_references);
+- capability contracts: fa44f17d5 (action execution_intent), 41839359c and 493e105c0 (Analyze
+  options, default_arguments, document_binding_supported), 0a2e368c8 (Web IQ result_types),
+  572a3c71b and 0fb76cda5 (native comments), 5c808833c, 391a86f95, 97cd34571 and 135f98d45
+  (multi-file and prepared tabular calculations, tabular_requirement), 8b41be548 and dbe6951b5
+  (compose content_intent, semantic_review, conversation_attachments), 385966035 (compose
+  response_policy, added as available_information to normalized compose steps);
+- prepared-content profiles: efccad962 (slide geometry), 8002279ce (Mermaid diagrams);
+- planner prompt: e93122687 (source_policy), e5ca5cf54, 99c295d7b, 65b028b71, 0d0b74b58, 989d9845a,
+  197d9e498 (file deliverables only when asked), 0e4ed5462 (image guidance only when generate_image
+  is offered, chart versus diagram, saved memory instructions, error_site in planner logs),
+  f2d47fee1 (0.261.445: Plan limits on every request, one correction for an over-budget plan),
+  5aea1e9eb (request_resolution.open_question).
+- workflow planning (proposals on): 17d2a5cc7 (min_interval_seconds 3600 -> 1, honor requested
+  cadence), 112be3b95 (native workflow alerts in workflow_propose).
+- run steps: 385966035 also adds response_policy to the compose steps of the executed plan.
 
 Checks raise ``AssertionError`` explicitly, so they also run under ``python -O``.
 """
@@ -415,7 +437,7 @@ if os.environ.get(WRITE_ENV) == "1":
         """Capture one profile, with the wait key absent, into the golden fixture."""
         captured = _capture(monkeypatch, world, wf, profile, None)
         version = importlib.import_module("config").VERSION
-        golden = _load_golden() if GOLDEN.exists() else {"captured_from": f"{version} (before waiting)", "profiles": {}}
+        golden = _load_golden() if GOLDEN.exists() else {"captured_from": f"e1657efd9 (before waiting); recaptured on {version} after a field-by-field trace", "profiles": {}}
         golden["profiles"][profile] = _golden_from(captured)
         GOLDEN.write_text(_pretty(golden) + "\n", encoding="utf-8")
 

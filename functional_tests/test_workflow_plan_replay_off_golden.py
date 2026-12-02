@@ -1,7 +1,7 @@
 # test_workflow_plan_replay_off_golden.py
 """
 Functional test for the plan replay setting-off golden.
-Version: 0.261.343
+Version: 0.261.519
 Implemented in: 0.261.308
 Configuration compatibility assertions added in: 0.261.343
 
@@ -25,6 +25,16 @@ task document-selection snapshot metadata, never a recaptured golden.
 
 On this branch only, a saved chat plan must refuse with its fixed reason while
 the setting is off: one failed task item, never a crash, a retry or a silent skip.
+
+Recaptured in 0.261.519 on Development e597f4a06 (batch 14 of the known-failures cleanup) after a
+field-by-field diff against the fa3422dee fixture, which still passed where it was captured. Every
+difference traces to a deliberate change: e7c179a0f added ``model_scope_type``/``model_scope_id``
+to saved definitions (and so changed their ``definition_revision`` hashes), and 7efabcf0a added an
+empty ``task_completeness`` report to each task result while the completeness check is off. The
+task sequence runs with ``enable_workflow_completeness_check`` False (that check asks a model to
+review each task and has its own tests) and passes the runner's durable-unit and cancellation
+helpers straight through, as the saved-plan refusal test does. The golden is stored as the
+comparison sees it, after the projection below.
 
 Regenerate the golden only from a clean checkout of the base commit (after
 merging the base branch, from the new merge base):
@@ -57,6 +67,11 @@ SECTIONS = ("task_sequence", "personal_save", "group_build", "history_redaction"
 OWNER = "owner-user"
 GROUP = "group-1"
 OFF = {"enable_workflow_plan_replay": False}
+# The workflow completeness check (7efabcf0a, 0.261.380) is on unless set to False and asks a
+# model to review every task. It is a separate feature with its own tests; with it on, this
+# harness has no model to answer and every task would end incomplete. The base had no such
+# check, so the sequence runs with it off and the golden keeps comparing plan replay alone.
+SEQUENCE_SETTINGS = {**OFF, "enable_workflow_completeness_check": False}
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 NOW = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)?")
 HARNESS_TIME = "2026-07-27T00:00:"
@@ -199,11 +214,18 @@ def _capture_sequence(app, name):
         return {"reply": f"Reply {len(calls)}", "token_usage": {"total_tokens": 7}}
 
     helpers, saved_items = app.load_runner_helpers(dispatch)
+    # The runner gained a durable unit boundary and a cancellation check after the base
+    # commit; neither changes a sequence that is never cancelled, so pass straight through,
+    # as the saved-plan refusal test below does.
+    helpers.update({
+        "workflow_unit": lambda _key, action, **_kwargs: action(),
+        "_raise_if_workflow_run_cancelled": lambda *_args, **_kwargs: None,
+    })
     workflow = deepcopy(workflow)
     if file_sync_result:
         workflow = helpers["_apply_file_sync_context_to_workflow"](workflow, deepcopy(file_sync_result))
     result = _outcome(lambda: helpers["_execute_workflow_task_sequence"](
-        workflow, dict(OFF), "conversation-1", "run-1", None, {}, actor_user_id=OWNER,
+        workflow, dict(SEQUENCE_SETTINGS), "conversation-1", "run-1", None, {}, actor_user_id=OWNER,
     ))
     return {"result": result, "dispatch_calls": _mask(calls), "saved_items": _mask(saved_items)}
 
@@ -461,6 +483,9 @@ def _write_golden():
     ).stdout.strip()
     with _app() as imported:
         captured = _capture(imported)
+    # Store what the comparison sees: the projection checks and removes the asserted group
+    # default and the empty snapshot metadata, which the base never had.
+    captured = {section: _historical_projection(section, value) for section, value in captured.items()}
     GOLDEN.write_text(_pretty({"captured_from": commit, "captured": captured}), encoding="utf-8")
     print(f"Wrote {GOLDEN} from {commit}.")
 
