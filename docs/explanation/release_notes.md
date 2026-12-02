@@ -13,6 +13,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Shown only when the admin **Text to speech** setting is on. Dictation in the Ask AI input (since 0.261.386) still follows **Speech to text input**.
     *   (Ref: `lib/assistSpeech.ts`, `components/chat/ReadAloudButton.tsx`, `components/chat/AssistThread.tsx`, `components/review/ReviewAskAiPanel.tsx`, `lib/speechPlayback.ts`, `V2_ASK_AI_SPOKEN_REPLIES.md`, `test_v2_ask_ai_spoken_replies.py`)
 
+### **(v0.261.530)**
+
+#### Bug Fixes
+
+*   **Development Pull Requests Run the Tests That Reach Changed Code Indirectly**
+    *   A pull request that changed the orchestration planner's prompt and `discover_result_aliases` passed its checks without running six test files it broke: five golden tests of the planner's prompt and one test of the aliases. `scripts/select_tests.py` had not selected them.
+    *   The selector now follows three paths it skipped. A name called on a module object counts (`planner.plan_request`, where only `plan_request` counted). A test depends on the application modules that the helper code it imports loads and calls: fixtures and harness classes from other test files and from `test_support`, followed definition by definition. A changed name is followed into the functions of its own module that use it, so a prompt edit selects the tests of `plan_request`.
+    *   1,258 of the 2,043 test files depend on application code in one of the first two ways.
+    *   Selections are larger. Over the last 24 pull requests into Development the median goes from 300 to 454 files and the mean from 416 to 766. A planner prompt edit with its version bump selects 474 files (247 before). A change to something `log_event` or `get_settings` reads selects 1,200 to 1,700. Every file selected before is still selected.
+    *   A version bump does not select the files that only check a version floor with `assert_app_version_at_least`.
+    *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, [Functional Test Selection](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/FUNCTIONAL_TEST_SELECTION.md), `FUNCTIONAL_TEST_SELECTION_INDIRECT_DEPENDENCIES_FIX.md`, `docs/contributing/testing.md`)
+
 ### **(v0.261.527)**
 
 #### Bug Fixes
