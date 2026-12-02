@@ -112,7 +112,7 @@ class OutputConflictError(RuntimeError):
 
     def __init__(self, reason=None):
         super().__init__("Another worker owns the generated file attempt.")
-        # Which ownership check failed, for the log (from 0.261.545): a closed code only.
+        # Which ownership check failed, for the log (from 0.261.546): a closed code only.
         self.reason = reason if type(reason) is str else None
 
 

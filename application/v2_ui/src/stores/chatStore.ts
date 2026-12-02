@@ -24,6 +24,7 @@ import {
     retryMessage as retryMessageApi,
     setMessageBlockRevision as setMessageBlockRevisionApi,
     setMessageImageRevision as setMessageImageRevisionApi,
+    setMessageTaskItem as setMessageTaskItemApi,
     setMessageVisualStyle as setMessageVisualStyleApi,
     submitFeedback as submitFeedbackApi,
     switchAttempt as switchAttemptApi,
@@ -146,6 +147,7 @@ import {
 import { withoutDeletedMessages } from '../lib/deletedMessages';
 import { proposalSourceMessageId, type ImageProposalSpec } from '../lib/imageProposalSpec';
 import { toast } from './toastStore';
+import { setTaskListItemInMarkdown, type TaskItemRef } from '../lib/taskLists';
 import { ApiError } from '../lib/apiClient';
 import { normalizeOrchestrationAttempt } from '../lib/orchestration';
 import {
@@ -628,6 +630,17 @@ interface ChatState {
          */
         height?: number | null,
     ) => Promise<boolean>;
+    /**
+     * Tick or clear one checklist item in an assistant reply of a personal conversation.
+     *
+     * The box changes at once and is put back, with a toast, if the save is refused.
+     */
+    setTaskListItem: (
+        messageId: string,
+        conversationId: string,
+        item: TaskItemRef,
+        checked: boolean,
+    ) => Promise<void>;
     sendFeedback: (
         messageId: string,
         feedbackType: 'positive' | 'negative',
@@ -2398,6 +2411,9 @@ function attachCollaborationEvents(conversationId: string): void {
  * the rail row's `conversation_kind` — so no request is needed to decide which endpoint an
  * action belongs to.
  */
+/** The checklist save in flight for each message, so saves to one message run in order. */
+const taskItemSaves = new Map<string, Promise<unknown>>();
+
 function isCollaborativeConversation(state: ChatState, conversationId: string): boolean {
     if (state.activeConversationId === conversationId) {
         return state.activeConversationKind === 'collaborative';
@@ -4915,6 +4931,45 @@ export const useChatStore = create<ChatState>((set, get) => ({
                       : 'Those colours could not be saved.',
             );
             return false;
+        }
+    },
+
+    setTaskListItem: async (messageId, conversationId, item, checked) => {
+        const updateContent = (state: boolean) => {
+            set((current) => ({
+                messages: current.messages.map((message) => {
+                    if (message.id !== messageId || typeof message.content !== 'string') {
+                        return message;
+                    }
+                    const content = setTaskListItemInMarkdown(message.content, item, state);
+                    return content === null ? message : { ...message, content };
+                }),
+            }));
+        };
+
+        updateContent(checked);
+        // One save at a time per message: each replaces the whole stored message, so two at
+        // once would conflict on its ETag.
+        const previous = taskItemSaves.get(messageId) ?? Promise.resolve();
+        const save = previous
+            .catch(() => undefined)
+            .then(() => setMessageTaskItemApi(messageId, {
+                conversation_id: conversationId,
+                index: item.index,
+                checked,
+                label: item.label,
+                total: item.total,
+            }));
+        taskItemSaves.set(messageId, save);
+        try {
+            await save;
+        } catch (error) {
+            updateContent(!checked);
+            toast.error(error instanceof Error ? error.message : 'The checklist item could not be saved.');
+        } finally {
+            if (taskItemSaves.get(messageId) === save) {
+                taskItemSaves.delete(messageId);
+            }
         }
     },
 

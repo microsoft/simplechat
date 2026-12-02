@@ -1007,7 +1007,7 @@ def test_second_native_read_failure_has_safe_correlated_cursor_diagnostics(deliv
         last = returned[-1] if returned else None
         last = json.loads(last) if isinstance(last, str) else last
         if asked and isinstance(last, dict) and last.get("error_code") == "native_cursor_source_changed":
-            # 0.261.545: the reader's refusal is that call's result and the action may ask again
+            # 0.261.546: the reader's refusal is that call's result and the action may ask again
             # once. Here it asks again with the same cursor, so the second refusal ends the step.
             return [ChatMessageContent(role=AuthorRole.ASSISTANT, items=[FunctionCallContent(
                 id="native-page-again", name="document_search-get_document_accessibility_report",

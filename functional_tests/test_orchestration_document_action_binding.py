@@ -338,7 +338,7 @@ def test_search_without_a_model_filter_is_restricted_before_source_io(native_act
 ])
 def test_unselected_documents_are_rejected_before_source_io(native_action, function, arguments):
     state = native_action
-    # 0.261.545: an action that asks to read a document outside its selection is told once
+    # 0.261.546: an action that asks to read a document outside its selection is told once
     # which documents it may read. The second such request ends the step, as the first did.
     state.replies = [tool_call(function, arguments), tool_call(function, arguments)]
     with pytest.raises(state.runtime.ActionExecutionError) as stopped:

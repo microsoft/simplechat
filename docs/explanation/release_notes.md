@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.545)**
+### **(v0.261.546)**
 
 #### Bug Fixes
 
@@ -15,6 +15,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A table's preparation says the earliest and latest date of each column with dates, and a filter that keeps no rows says what it compared and the range those columns hold.
     *   New log records: which claim a file attempt lost and how, where a slow run-status read spent its time, where a returned failure was raised, and an answer identical to one of its inputs.
     *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_output_store.py`, `functions_orchestration_execution.py`, `functions_tabular_relational.py`, `functions_orchestration_actions.py`, `route_backend_orchestration.py`, `test_orchestration_run11_findings.py`, `ORCHESTRATION_SEVENTH_RUN_FINDINGS_FIX.md`)
+
+### **(v0.261.545)**
+
+#### New Features
+
+*   **Clickable, Saved Checklists In Chat Replies**
+    *   When a reply contains a markdown checklist (`- [ ]` / `- [x]`), its checkboxes can now be ticked and cleared in both the classic and the V2 chat. Each click is saved to the message, so the state survives a reload.
+    *   The state is written into the message's own markdown, so the copy button and every export read the same checklist. Word exports each item as a Word checkbox that can still be ticked in Word; PowerPoint, PDF and email show it as a ☐ or ☑ box.
+    *   Checklists in shared conversations, and in a user's own messages, stay read-only. Checklists in fenced code are never treated as checkboxes.
+    *   (Ref: `functions_markdown_task_lists.py`, `route_backend_chats.py` `/api/message/<message_id>/task-item`, `route_backend_conversation_export.py`, `chat-task-lists.js`, `chat-messages.js`, `chats.css`, `taskLists.ts`, `AssistantMarkdown.tsx`, `MessageList.tsx`, `chatStore.ts`, `test_markdown_task_list_checkboxes.py`, `test_v2_markdown_task_list_logic.mjs`, `MARKDOWN_CHECKLIST_CHECKBOXES.md`)
 
 ### **(v0.261.544)**
 

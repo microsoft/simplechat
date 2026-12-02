@@ -855,7 +855,7 @@ def _join(step, left, right, budget):
         """A join whose matches contradict its declared cardinality, stated for the whole join.
 
         How many rows break it and the most matches one row has, in the author's own key
-        names (from 0.261.545). Before, the finding gave a step number and nothing else,
+        names (from 0.261.546). Before, the finding gave a step number and nothing else,
         and an author told it twice had nothing to correct it with.
         """
         side = "right" if check == "left_reuse" else "left"
@@ -1525,7 +1525,7 @@ def _kept_no_rows(predicate, table):
 
     For each input column the predicate compares as a date or a number: the earliest and
     latest date, or the lowest and highest number, among the rows it was given (from
-    0.261.545). A filter on a date outside the table's dates returned nothing, and the
+    0.261.546). A filter on a date outside the table's dates returned nothing, and the
     result its author reviewed gave a row count of zero and no reason.
     """
     compared = {}
@@ -1586,7 +1586,7 @@ def relational_program_findings(value, document_ids=None, headers=None, *, allow
 def _size_limit_feedback(error, spec, tables, sources, diagnostics, budget, limits, max_seconds):
     """What a program that reached a size or time limit is told: the rows its steps produced.
 
-    Counts and the program's own step names only (from 0.261.545). Before, a limit ended the
+    Counts and the program's own step names only (from 0.261.546). Before, a limit ended the
     step without a word to the author, who could not see which step multiplied the rows.
     """
     position = budget.position

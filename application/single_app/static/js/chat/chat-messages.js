@@ -55,6 +55,7 @@ import { attachGeneratedImageProposalResults, extractInlineImageProposalBlocks, 
 import { renderInlineVideoGalleries } from './chat-inline-videos.js';
 import { renderInlineImageGalleries } from './chat-inline-images.js';
 import { renderInlineAzureMaps } from './chat-inline-maps.js';
+import { enableTaskListCheckboxes } from './chat-task-lists.js';
 import { getCitedHybridCitations, getCitedWebCitations } from './chat-citation-tracking.js';
 import { parseMath, restoreMathSource } from './chat-math-segments.js';
 import { getMathAwareSelection, hydrateMath, injectMathPlaceholders } from './chat-math.js';
@@ -6459,6 +6460,7 @@ export function appendMessage(
       hydrateInlineImageProposals(messageDiv);
       void hydrateMath(messageDiv);
     }
+    enableTaskListCheckboxes(messageDiv);
 
     // --- Attach Event Listeners specifically for AI message ---
     attachCodeBlockCopyButtons(messageDiv.querySelector(".message-text"));
@@ -9824,6 +9826,10 @@ function applyMaskedState(messageDiv, metadata = {}) {
   hydrateInlineDiagrams(messageDiv);
   hydrateInlineImageProposals(messageDiv);
   void hydrateMath(messageDiv);
+  // Restoring the content brings back the rendered checkboxes, read-only; make them clickable.
+  if (messageDiv.dataset.conversationContentsRole === 'other') {
+    enableTaskListCheckboxes(messageDiv);
+  }
   updateMaskControls(messageDiv, nextMetadata);
 }
 

@@ -204,7 +204,7 @@ def _result_detail(run, reference, documents):
     }
     if len(documents) > RESULT_DETAIL_DOCUMENTS_MAX:
         detail["document_ids_not_listed"] = len(documents) - RESULT_DETAIL_DOCUMENTS_MAX
-    # Whether this result is the answer its turn showed the user (from 0.261.545): a plan
+    # Whether this result is the answer its turn showed the user (from 0.261.546): a plan
     # that returns it unchanged shows the same text again.
     try:
         shown = bool(run.get("final_response")) and ResultRef.from_dict(run["final_response"]) == reference

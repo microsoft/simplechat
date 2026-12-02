@@ -31,7 +31,7 @@ import { resolveImageSource, imageEndpointBase } from '../../lib/images';
 import { useImageEditCapability, useImageRevisions } from '../../lib/imageRevisions';
 import { stripLegacyMapBlocks } from '../../lib/inlineMaps';
 import { EmptyState, GlassButton, GlassPanel, Skeleton } from '../ui/primitives';
-import { AssistantMarkdown } from './AssistantMarkdown';
+import { AssistantMarkdown, type TaskItemToggle } from './AssistantMarkdown';
 import { M365CitationProvider } from './M365CitationContext';
 import { WebCitationCards, WebCitationLinks, WebCitationProvider } from './WebCitationCards';
 import {
@@ -861,6 +861,18 @@ function MessageBubbleInner({
     const messages = useChatStore((state) => state.messages);
     const activeConversationId = useChatStore((state) => state.activeConversationId);
     const personalConversation = useChatStore((state) => state.activeConversationKind === 'personal');
+    const setTaskListItem = useChatStore((state) => state.setTaskListItem);
+    // Checklist boxes save into the reply's markdown through the personal message route. A
+    // shared conversation keeps its messages in other containers, so its boxes stay read-only.
+    const toggleTaskItem = useCallback<TaskItemToggle>(
+        (item, checked) => {
+            void setTaskListItem(message.id, message.conversation_id, item, checked);
+        },
+        [setTaskListItem, message.id, message.conversation_id],
+    );
+    const taskItemsEditable = personalConversation
+        && message.role === 'assistant'
+        && message.conversation_id === activeConversationId;
     const planReplayAvailable = useBootstrapStore((state) => Boolean(
         state.data?.features?.enable_workflow_plan_replay
         && state.data?.features?.enable_chat_orchestration
@@ -1232,6 +1244,7 @@ function MessageBubbleInner({
                                                 masks={masks.ranges}
                                                 messageId={message.id}
                                                 documentCitations={message.hybrid_citations}
+                                                onToggleTaskItem={taskItemsEditable ? toggleTaskItem : undefined}
                                             />
                                         </WebCitationProvider>
                                     </M365CitationProvider>

@@ -478,7 +478,7 @@ def _failed_result(summary, error, replan_hint=None):
         **({
             'error_type': type(error).__name__,
             'execution_code': getattr(error, 'code', None),
-            # The statement that raised it, as file, function and line (from 0.261.545): one
+            # The statement that raised it, as file, function and line (from 0.261.546): one
             # code is raised from many checks, and the code alone did not say which.
             'error_site': _failure_site(error),
         } if isinstance(error, Exception) else {}),
