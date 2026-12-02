@@ -65,7 +65,16 @@ from functions_settings import *
 from functions_terms_of_use_config import format_terms_of_use_version
 from functions_logging import *
 from functions_activity_logging import *
-from functions_chat_links import ChatLinkError, ChatLinkServiceError, list_chat_links, revoke_chat_link
+from functions_chat_links import (
+    ChatLinkError,
+    ChatLinkServiceError,
+    ChatLinkValidationError,
+    chat_link_builder_options,
+    create_chat_link,
+    list_chat_links,
+    revoke_chat_link,
+    search_chat_link_groups,
+)
 from functions_approvals import *
 from functions_approvals import (
     APPROVAL_STATS_SCAN_LIMIT,
@@ -3195,7 +3204,11 @@ def register_route_backend_control_center(bp):
                     'Choose a valid page size.',
                     400,
                 ) from error
+            owner_kind = request.args.get('owner_kind') or ''
+            if owner_kind not in ('', 'global'):
+                raise ChatLinkValidationError('Choose a valid owner.')
             result = list_chat_links(
+                owner={'kind': 'global'} if owner_kind == 'global' else None,
                 page_size=page_size,
                 continuation_token=request.args.get('continuation_token') or None,
             )
@@ -3218,6 +3231,86 @@ def register_route_backend_control_center(bp):
                 'error': failure.code,
                 'message': failure.public_message,
             }), failure.status_code
+
+    def _chat_link_failure(error, message):
+        if isinstance(error, ChatLinkError):
+            return jsonify({
+                'error': error.code,
+                'message': error.public_message,
+            }), error.status_code
+        log_event(
+            message,
+            extra={'error_type': type(error).__name__},
+            level=logging.ERROR,
+        )
+        failure = ChatLinkServiceError()
+        return jsonify({
+            'error': failure.code,
+            'message': failure.public_message,
+        }), failure.status_code
+
+    @bp.route('/api/v2/control-center/chat-links', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @control_center_required('admin')
+    def api_v2_control_center_create_chat_link():
+        """Create a global link, which only Control Center administrators manage."""
+        try:
+            if request.content_length is None or request.content_length > 512 * 1024:
+                raise ChatLinkValidationError('Choose a valid chat-link configuration.')
+            body = request.get_json(silent=True)
+            if not isinstance(body, dict):
+                raise ChatLinkValidationError('Choose a valid chat-link configuration.')
+            body = dict(body)
+            owner = body.pop('owner', {'kind': 'global'})
+            if owner != {'kind': 'global'}:
+                raise ChatLinkValidationError('Control Center creates global links only.')
+            body.setdefault('lifetime_days', 90)
+            user_info = get_current_user_info() or {}
+            created = create_chat_link(
+                get_current_user_id(),
+                body,
+                owner={'kind': 'global'},
+                control_center=True,
+                creator_display_name=user_info.get('displayName'),
+            )
+            response = make_response(jsonify(created['projection']), 201)
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except Exception as error:
+            return _chat_link_failure(error, '[CHAT_LINKS] Control Center could not create a chat link.')
+
+    @bp.route('/api/v2/control-center/chat-links/options', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @control_center_required('admin')
+    def api_v2_control_center_chat_link_options():
+        """The global agents, models and public workspaces a global link may use."""
+        try:
+            options = chat_link_builder_options(
+                get_current_user_id(),
+                {'kind': 'global'},
+                control_center=True,
+            )
+            response = make_response(jsonify(options))
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except Exception as error:
+            return _chat_link_failure(error, '[CHAT_LINKS] Control Center could not load chat-link options.')
+
+    @bp.route('/api/v2/control-center/chat-links/groups', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @control_center_required('admin')
+    def api_v2_control_center_chat_link_groups():
+        """Groups, found by name, that a global link can name as a whole."""
+        try:
+            groups = search_chat_link_groups(request.args.get('query', ''))
+            response = make_response(jsonify({'groups': groups}))
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except Exception as error:
+            return _chat_link_failure(error, '[CHAT_LINKS] Control Center could not search groups for a chat link.')
 
     @bp.route('/api/v2/control-center/chat-links/<reference>', methods=['DELETE'])
     @swagger_route(security=get_auth_security())

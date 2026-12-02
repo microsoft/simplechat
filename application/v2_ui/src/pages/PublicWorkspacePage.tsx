@@ -30,6 +30,9 @@ import { useBootstrapStore } from '../stores/bootstrapStore';
 import { usePublicWorkspaceStore, PublicWorkspaceRequestSuperseded } from '../stores/publicWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
 import { PUBLIC_MANAGE_SECTIONS } from './workspace/publicManageSections';
+import { PUBLIC_SHARING_SECTIONS } from './workspace/sharingSections';
+import { LinksSection } from './workspace/LinksSection';
+import { isWorkspaceSharingSection } from '../lib/groupWorkspaceNavigation';
 import { PublicDocumentsSection } from './workspace/DocumentsSection';
 import { PublicTagsSection } from './workspace/TagsSection';
 import { PublicPromptsSection } from './workspace/PromptsSection';
@@ -86,7 +89,7 @@ export function PublicWorkspacePage() {
     // rather than leaving the reader on a URL that renders nothing it understands.
     useEffect(() => {
         if (!workspaceId || !section || !resourceId
-            || !(isPublicWorkspaceSection(section) || isPublicManageSection(section))) return;
+            || !(isPublicWorkspaceSection(section) || isPublicManageSection(section) || isWorkspaceSharingSection(section))) return;
         navigate(publicWorkspacePath(workspaceId, section), { replace: true });
     }, [workspaceId, section, resourceId, navigate]);
 
@@ -157,8 +160,12 @@ export function PublicWorkspacePage() {
         // (identities and file sources) -- so none hands off to the classic surface.
         return { id, label, icon, group, blurb: PUBLIC_SECTION_BLURBS[id] };
     }), []);
-    const resolved = useMemo(() => resolveWorkspaceSections([...sections, ...PUBLIC_MANAGE_SECTIONS], context), [sections, context]);
+    const resolved = useMemo(() => resolveWorkspaceSections(
+        [...sections, ...PUBLIC_SHARING_SECTIONS, ...PUBLIC_MANAGE_SECTIONS], context,
+    ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
+    // Where the document list's Create link goes, offered only to the workspace's owner and admins.
+    const publicLinksPath = context?.sections.links?.enabled ? publicWorkspacePath(context.scope.id, 'links') : undefined;
     const nativeDocuments = Boolean(ready && section === 'documents' && !resourceId
         && selected?.enabled && context.document_permissions.can_view);
     const nativePrompts = Boolean(ready && section === 'prompts' && !resourceId && selected?.enabled);
@@ -319,12 +326,15 @@ export function PublicWorkspacePage() {
                             : section === 'statistics' && !resourceId && publicSettingsAdapter ? (
                                 <PublicStatisticsSection adapter={publicSettingsAdapter} />
                             )
+                            : section === 'links' && !resourceId ? (
+                                <LinksSection owner={{ kind: 'public', id: context.scope.id }} />
+                            )
                             : section === 'documents' && !resourceId ? (
                                 context.document_permissions.can_view ? <PublicDocumentsSection context={context}
                                     interactionDisabled={false}
                                     onDirtyChange={reportDocumentDirty} onBusyChange={reportDocumentBusy}
                                     linkedDocumentId={linkedDocument.id} linkedDocumentError={linkedDocument.error}
-                                    onClearLinkedDocument={clearDocumentLink} />
+                                    onClearLinkedDocument={clearDocumentLink} linksPath={publicLinksPath} />
                                     : <EmptyState icon={<Lock size={28} />} title="Documents are not available" description={`You do not have access to this ${labels.lower_singular}'s documents.`} />
                             ) : section === 'tags' && !resourceId ? (
                                 context.document_permissions.can_view ? <PublicTagsSection context={context}

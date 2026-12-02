@@ -2075,6 +2075,7 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_chat_file_uploads': True,
         'enable_conversation_contents_drawer': True,
         'enable_context_usage_display': True,
+        'enable_chat_links': True,
         'require_member_of_chat_file_upload_user': False,
         'enforce_workspace_scope_lock': True,
 

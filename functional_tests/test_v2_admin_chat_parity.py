@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test pinning V1/V2 parity for the Admin Settings Chat group.
-Version: 0.261.122
+Version: 0.261.523
 Implemented in: 0.261.059
 
 The V2 React admin surface renders from ``admin_settings_fields.py`` rather than
@@ -52,6 +52,7 @@ CHAT_PANES = {
         "chat-file-uploads-section",
         "conversation-contents-drawer-section",
         "context-usage-section",
+        "chat-links-section",
         "workspace-scope-lock-section",
         "conversation-history-section",
         "default-system-prompt-section",

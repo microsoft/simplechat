@@ -58,6 +58,7 @@ import { ComposerEditor } from '../../../application/v2_ui/src/components/chat/C
 import { DocumentExplorer } from '../../../application/v2_ui/src/components/documents/DocumentExplorer';
 import { ParticipantsPanel } from '../../../application/v2_ui/src/components/chat/ParticipantsPanel';
 import { Toaster } from '../../../application/v2_ui/src/components/ui/Toaster';
+import { ChatLinksManager } from '../../../application/v2_ui/src/components/chatLinks/ChatLinksManager';
 import { Dropdown } from '../../../application/v2_ui/src/components/ui/Dropdown';
 import { AppShell } from '../../../application/v2_ui/src/components/layout/AppShell';
 import { Sidebar } from '../../../application/v2_ui/src/components/layout/Sidebar';
@@ -270,6 +271,7 @@ type ComponentName =
     | 'WorkflowRunHistory'
     | 'M365Cards'
     | 'EnhancedCitationViewer'
+    | 'ChatLinksManager'
     | 'Toaster';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -306,6 +308,7 @@ const components: Record<ComponentName, (props: any) => ReactElement | null> = {
     WorkflowEditorDialog,
     WorkflowRunHistory,
     M365Cards,
+    ChatLinksManager,
     Toaster,
 };
 

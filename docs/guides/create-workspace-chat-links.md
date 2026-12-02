@@ -1,43 +1,63 @@
 ---
 layout: page
 title: "Create workspace chat links"
-description: "Share an exact model or agent, one workspace, and selected documents with people who already have access."
+description: "Make a short link that opens a new chat with an agent or model, and optionally a workspace's documents, already chosen."
 section: "Guides"
 audience: user
-version: "0.261.484"
+version: "0.261.523"
 ---
 
 ## What this does
 
-Workspace chat links give another person a short URL that opens SimpleChat with
-the same available model or agent, workspace, and selected documents. The link
-does not share a conversation and does not grant access.
+A chat link is a short URL that opens a new private chat with an agent or model
+already chosen, and optionally a workspace's documents. It does not share a
+conversation and never grants access: everyone who opens it must already be
+allowed to use everything it names.
 
 Implemented in **0.261.473**. Whole-workspace selection and reasoning
-persistence were added in **0.261.474**.
+persistence were added in **0.261.474**. In **0.261.523** links moved out of the
+chat into a **Links** section in each workspace, gained owners (personal,
+group, public and global), and can name no documents at all.
 
-## Before you start
+## Where links live
 
-- Select an available agent or model and, for a model, its reasoning effort.
-- Select one personal, group, or public workspace.
-- Select the workspace itself to include all of its documents, or select one or more explicit documents from that workspace.
-- Do not mix workspaces, use tags, or use the global **Search all documents** mode for the link.
+| Where | Who can create and revoke | What the link can use | Who can open it |
+| --- | --- | --- | --- |
+| **My workspace → Links** | You | Any agent or model you can use; no documents, or your own workspace | Depends on what it uses (see below) |
+| **Group workspace → Links** | The group's owner and admins | That group's and global agents and models; no documents, or that group's documents | Group members |
+| **Public workspace → Links** | The workspace's owner and admins | Global agents and models; no documents, or that workspace's documents | Everyone who can see the workspace |
+| **Control Center → Chat Links → Global links** | Administrators | Global agents and models; no documents, a public workspace's documents, or a whole group | Everyone who has access to what it names |
+
+A group's or public workspace's links belong to that workspace, so its other
+owners and admins can see and revoke them, and they keep working if the person
+who made them leaves.
+
+A personal link that uses your personal agent or model, or specific documents
+from your workspace, works only for you (and for people you have shared those
+documents with). A personal link that uses **all documents** in your workspace
+opens each person's own workspace, not yours. The builder tells you which of
+these applies before you create the link.
 
 ## Create a link
 
-1. Open a new or existing personal chat.
-2. Configure the runner, reasoning effort, and either a whole workspace or selected documents.
-3. Select **Create chat link** in the composer tools.
-4. Review the runner, workspace, source summary, and reasoning effort.
-5. Choose an expiry:
-   - 7 days
-   - 30 days
-   - 90 days (default)
-   - 1 year
-   - Never expires
-6. Select **Create link**, then copy the plain-text URL.
+1. Open the workspace's **Links** section and select **New link**.
+2. Choose **An agent** or **A model**. For a model, choose its reasoning effort
+   or leave the model default.
+3. Choose the documents: **No documents**, **All documents in a workspace**, or
+   **Choose documents** and tick them in the list.
+4. Choose when it expires: 7 days, 30 days, 90 days (default), 1 year, or
+   Never expires.
+5. Select **Create link**, then **Copy**.
 
-The copied URL is short enough to paste directly into plain-text email.
+You can also start from where you already are:
+
+- **An agent's Create link** in the workspace's **Agents** list, or in an
+  agent's details in the **Agents** catalog, opens the builder with that agent
+  chosen.
+- **Create link** in a workspace's document list opens the builder with the
+  selected documents chosen.
+
+These appear only where you are allowed to create links.
 
 ## Open a link
 
@@ -46,26 +66,38 @@ Use step. SimpleChat checks every dependency again. If any dependency is
 missing, held, revoked, disabled, or unavailable, the whole launch is refused
 rather than silently substituting a runner or dropping documents.
 
-SimpleChat prepares a new private chat and does not send a prompt automatically.
+SimpleChat prepares a new private chat and does not send a prompt
+automatically. Changing the agent, model, reasoning effort or documents before
+the first message turns it into an ordinary chat.
 
-## Manage your links
+## Manage links
 
-The link dialog lists your active links. Select **Revoke** when a link should
-stop working. Existing conversations created from the link continue normally.
+Each **Links** section lists the active links it owns with **Copy**, **Open**
+and **Revoke**. Revoking stops the link at once for everyone; chats already
+started from it are not changed.
 
-Full Control Center administrators can review and revoke all active links from
-**Control Center → Chat Links**. This surface does not grant the administrator
-access to launch a link whose resources they cannot otherwise use.
+Administrators see every active link in **Control Center → Chat Links → All
+links** and can revoke any of them. This does not let an administrator open a
+link whose resources they cannot otherwise use.
+
+## Turn chat links on or off
+
+Administrators control the feature with **Admin Settings → Chat → Chat
+Experience → Chat Links → Enable Chat Links** (on by default). Turning it off
+hides every Links section and stops every link from opening. Links are kept and
+work again when it is turned back on.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| The create control says to select a workspace or documents | The composer has no source, has a tag-only selection, or spans multiple workspaces | Select one whole workspace or exact documents from one workspace. |
-| The recipient sees a permission message | The recipient is not authorized for a runner, workspace, or selected document | Grant access through the normal workspace, sharing, or governance process. The link itself cannot grant it. |
-| The recipient sees that the link is unavailable | It expired, was revoked, or one of its referenced resources no longer exists | Create a new link from a currently valid configuration. |
-| A link opens but later returns a configuration-changed message | The current model/agent or document selection changed before the first send | Resolve the link again and send without changing its setup. |
-| Clipboard copy is unavailable | The browser denied clipboard permission | Focus the displayed URL, then copy it manually. |
+| There is no Links section in a group or public workspace | Only its owner and admins manage its links | Ask an owner or admin, or make a personal link. |
+| An agent can only be linked without documents | The agent has its own assigned knowledge and does not accept workspace documents | Link it with **No documents**. |
+| The recipient sees a permission message | The recipient is not authorized for the runner, workspace, or a selected document | Grant access through the normal workspace, sharing, or governance process. The link itself cannot grant it. |
+| The recipient sees that the link is unavailable | It expired, was revoked, or one of its referenced resources no longer exists | Create a new link. |
+| The recipient sees that chat links are turned off | An administrator switched the feature off | Ask an administrator to turn **Enable Chat Links** back on. |
+| A link opens but later returns a configuration-changed message | The agent, model or documents changed before the first send | Open the link again and send without changing its setup. |
+| Clipboard copy is unavailable | The browser denied clipboard permission | Focus the displayed URL, then copy it yourself. |
 
 ## Related
 
