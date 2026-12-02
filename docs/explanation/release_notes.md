@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.528)**
+
+#### New Features
+
+*   **Spoken Replies in Ask AI**
+    *   Every V2 Ask AI reply has **Read aloud** and **Stop reading**, as chat replies do: the agent, action, workflow, orchestration plan, chart, diagram, image and pending action editors, and the Review center's Ask AI panel, which reads its suggestion (what it would change, the confidence and why).
+    *   With **Read replies aloud automatically** on in Preferences, the answer to a request you just sent from an Ask AI panel is read as soon as it arrives. Replies already in the panel when it opens are never read, and nothing is read after a request fails or is cancelled.
+    *   Ask AI uses the same reader, voice and speed as chat, so only one reply is read at a time anywhere in the app. Closing an editor stops reading its replies.
+    *   Shown only when the admin **Text to speech** setting is on. Dictation in the Ask AI input (since 0.261.386) still follows **Speech to text input**.
+    *   (Ref: `lib/assistSpeech.ts`, `components/chat/ReadAloudButton.tsx`, `components/chat/AssistThread.tsx`, `components/review/ReviewAskAiPanel.tsx`, `lib/speechPlayback.ts`, `V2_ASK_AI_SPOKEN_REPLIES.md`, `test_v2_ask_ai_spoken_replies.py`)
+
 ### **(v0.261.526)**
 
 #### Bug Fixes

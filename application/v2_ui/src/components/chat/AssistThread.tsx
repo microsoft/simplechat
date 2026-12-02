@@ -2,6 +2,9 @@
 // The conversation in an editor's Ask tab: stored turns, the exchanges this page sent, and the
 // input. Shared by the diagram, chart, image and plan editors.
 //
+// Voice works both ways when the admin turns it on: the input takes dictation like the chat
+// composer, and each reply has Read aloud, with auto-play following the reader's preference.
+//
 // Everything here renders as text. Turns can hold whatever a model or another participant wrote,
 // so none of it reaches an HTML sink.
 
@@ -10,7 +13,17 @@ import { clsx } from 'clsx';
 import { FileText, FolderOpen, Loader2, PenLine, RotateCcw, Send, Tag as TagIcon, X } from 'lucide-react';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { appendDictatedText, revertDictatedSegments } from '../../lib/voice';
+import {
+    assistSpokenReplies,
+    createAssistAutoplayTracker,
+    exchangeSpeechKey,
+    exchangeSpeechText,
+    nextAssistAutoplay,
+    turnSpeechText,
+} from '../../lib/assistSpeech';
+import { speak, speechAutoplayAllowed, stopSpeechWhere } from '../../lib/speechPlayback';
 import { ComposerEditor } from './ComposerEditor';
+import { ReadAloudButton } from './ReadAloudButton';
 import { VoiceInput, type RecordingState } from './VoiceInput';
 import { CANCELLED_MESSAGE, type AssistExchange, type AssistThreadController } from '../../lib/assistThread';
 
@@ -32,6 +45,11 @@ export interface AssistThreadTurn {
     references?: AssistReferenceChip[];
     /** A note under the turn, such as what a revision changed about the plan's searches. */
     notice?: string;
+    /**
+     * Plain text Read aloud speaks for an assistant turn whose content is not a plain string.
+     * Without it, such a turn offers no Read aloud.
+     */
+    speechText?: string;
 }
 
 export interface AssistThreadProps {
@@ -166,9 +184,33 @@ export function AssistThread({
     const speechEnabled = Boolean(
         useBootstrapStore((state) => state.data?.features?.enable_speech_to_text_input),
     );
+    const ttsEnabled = Boolean(
+        useBootstrapStore((state) => state.data?.features?.enable_text_to_speech),
+    );
     const [voiceStatus, setVoiceStatus] = useState<RecordingState>('idle');
     const voiceBaselineRef = useRef('');
     const { exchanges, pending } = thread;
+    // Replies are read through the app's one reader under keys only this thread uses.
+    const speechPrefix = `assist:${inputId}:`;
+    const autoplayRef = useRef(createAssistAutoplayTracker());
+
+    // Auto-play: read a reply aloud when it answers a request sent from this thread.
+    useEffect(() => {
+        const next = nextAssistAutoplay(autoplayRef.current, assistSpokenReplies(turns, exchanges), exchanges);
+        if (next && ttsEnabled && speechAutoplayAllowed()) {
+            void speak(`${speechPrefix}${next.key}`, next.text).catch(() => undefined);
+        }
+    }, [turns, exchanges, ttsEnabled, speechPrefix]);
+
+    // Closing the editor stops reading its replies.
+    useEffect(() => () => stopSpeechWhere((key) => key.startsWith(speechPrefix)), [speechPrefix]);
+
+    const readAloud = (key: string, text: string | null) => (ttsEnabled && text ? (
+        <div className="mt-1.5 flex">
+            <ReadAloudButton speechKey={`${speechPrefix}${key}`} text={text} className="-ml-2"
+                testId="assist-read-aloud" />
+        </div>
+    ) : null);
     const inputDisabled = disabled || !thread.key;
     const canSubmit = !inputDisabled && !busy && !pending && !thread.overLimit
         && voiceStatus === 'idle' && Boolean(thread.draft.text.trim());
@@ -232,11 +274,14 @@ export function AssistThread({
                         </button>
                     </p>
                 ) : exchange.status === 'done' ? (
-                    renderReply ? (
-                        <div className="break-words">{renderReply(exchange)}</div>
-                    ) : (
-                        <p className="whitespace-pre-wrap break-words">{exchange.reply}</p>
-                    )
+                    <>
+                        {renderReply ? (
+                            <div className="break-words">{renderReply(exchange)}</div>
+                        ) : (
+                            <p className="whitespace-pre-wrap break-words">{exchange.reply}</p>
+                        )}
+                        {readAloud(exchangeSpeechKey(exchange.id), exchangeSpeechText(exchange))}
+                    </>
                 ) : (
                     <>
                         {exchange.status === 'failed' ? (
@@ -298,6 +343,7 @@ export function AssistThread({
                                         {turn.notice}
                                     </p>
                                 ) : null}
+                                {readAloud(turn.key, turnSpeechText(turn))}
                             </li>
                         ))}
                         {exchanges.map(renderExchange)}
