@@ -1,5 +1,8 @@
 // conversationMode.ts
-// Only explicit choices are saved; a missing entry continues to use the deployment default.
+// Only explicit choices are saved; a missing entry continues to use the user's start mode
+// (lib/orchestrationStartMode.ts). The one exception is a new chat: when it becomes a
+// conversation, the mode it started in is saved, so a later change to the start mode does
+// not switch a conversation that is already under way.
 
 import { toast } from '../stores/toastStore';
 
@@ -25,9 +28,19 @@ export class ConversationModeMemory {
     private revision = 0;
     private listeners = new Set<() => void>();
     private storage: () => Storage;
+    private draftDefault: () => boolean | undefined = () => undefined;
 
     constructor(storage: () => Storage) {
         this.storage = storage;
+    }
+
+    /**
+     * The mode a new chat starts in when the user has not toggled it, or undefined while
+     * that is not yet known. Read when the chat becomes a conversation, so the conversation
+     * keeps that mode.
+     */
+    setDraftDefault(resolve: () => boolean | undefined): void {
+        this.draftDefault = resolve;
     }
 
     subscribe = (listener: () => void): (() => void) => {
@@ -87,7 +100,8 @@ export class ConversationModeMemory {
     }
 
     captureDraft(accountId: string): DraftModeChoice {
-        return { accountId, draftId: this.draftId, session: this.session, choice: this.draftChoices.get(accountId) };
+        const choice = this.draftChoices.get(accountId) ?? this.draftDefault();
+        return { accountId, draftId: this.draftId, session: this.session, choice };
     }
 
     adoptDraft(draft: DraftModeChoice, conversationId: string): boolean {

@@ -2,6 +2,33 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.522)**
+
+#### New Features
+
+*   **Choose Whether New Conversations Start in Orchestrate**
+    *   Turning Orchestrate off applied only to that conversation, so every new chat started with it on again.
+    *   **Settings > Preferences > Chat > Starting mode** now offers **Remember my last choice** (the default), **Orchestrate** and **Normal chat**. With no last choice yet, a new chat starts in Orchestrate, so nothing changes for anyone who never turns it off. The card appears only where the deployment offers orchestration.
+    *   The choice and the last setting of the toggle are saved to the account (`orchestrationStartMode`, `orchestrationLastMode`), checked by `/api/user/settings`, and follow the user to other browsers.
+    *   The toggle still changes the mode for one conversation, and each new conversation keeps the mode it started in, so a later change to the starting mode does not switch a chat already under way. A chat with no mode of its own waits for preferences to load before it sends.
+    *   Control Center's **Chat with this dashboard** still opens its chat in Orchestrate, and does not count as the user's last choice.
+    *   (Ref: `orchestrationStartMode.ts`, `conversationMode.ts`, `Composer.tsx`, `PreferencesTab.tsx`, `userSettingsStore.ts`, `route_backend_users.py`, `test_v2_orchestration_start_mode_preference.py`, `test_v2_orchestration_start_mode_logic.mjs`, `test_v2_conversation_mode_persistence.py`, [Chat Orchestration](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/CHAT_ORCHESTRATION.md#starting-mode))
+
+### **(v0.261.521)**
+
+#### Bug Fixes
+
+*   **37 More Listed Tests Pass**
+    *   Orchestration compose now checks its answer by default (the task completeness check). The saved-Analyze test model answers that check, and the conversation-deleted case expects compose's typed `result_unavailable` failure instead of an exception.
+    *   Test doubles follow the current seams: the stubbed `functions_appinsights` supplies `log_chat_execution_outcome`, the workflow run gets a real `ExecutionIdentity`, the transform delivery refresh gets the plain run record the scheduler reads (`normalize_cosmos_document`), the OpenAPI plugin is counted at `guarded_request` (01d27885c), a group member add goes through the ETag-guarded group update, and the prompts module's chat bootstrap cache bump is stubbed.
+    *   Copied-function harnesses supply the names their functions now read: `resolve_analysis_source_manifest`, the document action constants from the app source, `_workflow_run_item_response` and its failure helpers, `SecretReturnType` and the credential-binding key, the catalogue's governance check, and the persona-text option of the endpoint sanitizer (#1981).
+    *   Fixtures follow the current record shapes: custom model limits are top-level `contextWindow`/`inputTokenLimit`/`outputTokenLimit` with `outputTokenAccounting` (f5782c757), the catalog cache holds the catalog document, an active group must be one the user belongs to (#883), and the group conversation record returns its user states (#912).
+    *   The hand-off builder's Phase 4 digests were recaptured field by field against their pin for three deliberate changes (alert rules 112be3b95, the merge options description 7a9e44742, `model_scope_*` e7c179a0f); a save of a new draft keeps its new-draft `results_delivery`, which a hand-off deliberately does not get.
+    *   Six entries stay listed with a product reason: the hand-off builder loads Azure and Flask through `functions_workflow_definitions` (#1903); accepting an untouched workflow proposal from the editor is recorded as edited, because only the editor's dry run gets the new-draft defaults (#1903); and `gpt-6-luna` lacks its model-specific source (a8c17078a).
+    *   The two hand-off end-to-end entries stay listed with what lies behind them: once their model answers the completeness check, the workflow completeness logs carry the raw run id (7efabcf0a), and the 200-document run spends over 45 minutes in Collect recomputing workflow identity digests, past the runner's file timeout. Their harness now passes a real `ExecutionIdentity`.
+    *   `functional_tests/known_failures.txt` goes from 589 entries to 552.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_analyze_orchestration_saved_integration.py`, `test_workflow_handoff_builder.py`, `test_ai_connections_capabilities.py`, `test_mixed_source_hardening.py`, `test_workflow_handoff_end_to_end.py`, `test_support/app_stubs.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.520)**
 
 #### Bug Fixes

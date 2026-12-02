@@ -18,6 +18,7 @@ import {
     Bell,
     ListTree,
     Siren,
+    Sparkles,
     Tags,
     Type,
     Workflow,
@@ -37,6 +38,12 @@ import {
     FONT_SIZE_PREFERENCES,
     type FontSizePreference,
 } from '../../lib/userSettings';
+import {
+    ORCHESTRATION_START_MODES,
+    ORCHESTRATION_START_MODE_LABELS,
+    readOrchestrationStartMode,
+    type OrchestrationStartMode,
+} from '../../lib/orchestrationStartMode';
 import { Toggle, Skeleton } from '../ui/primitives';
 import { SettingsCard, SettingsGroup } from './SettingsCard';
 import { ColorModeCard } from './ColorModeCard';
@@ -88,6 +95,42 @@ function FontSizeChoice({
                     )}
                 >
                     {FONT_SIZE_LABELS[size]}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** Which mode a new conversation starts in. */
+function StartModeChoice({
+    value,
+    onChange,
+}: {
+    value: OrchestrationStartMode;
+    onChange: (next: OrchestrationStartMode) => void;
+}) {
+    return (
+        <div role="radiogroup" aria-label="New conversations start in" className="grid gap-1.5">
+            {ORCHESTRATION_START_MODES.map((mode) => (
+                <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === value}
+                    onClick={() => onChange(mode)}
+                    className={clsx(
+                        'rounded-lg border px-3 py-2 text-left transition-colors',
+                        mode === value
+                            ? 'border-accent bg-accent-soft'
+                            : 'border-edge hover:bg-surface-2',
+                    )}
+                >
+                    <span className={clsx('block text-sm', mode === value ? 'font-medium text-accent' : 'text-text-1')}>
+                        {ORCHESTRATION_START_MODE_LABELS[mode].label}
+                    </span>
+                    <span className="block text-xs text-text-3">
+                        {ORCHESTRATION_START_MODE_LABELS[mode].description}
+                    </span>
                 </button>
             ))}
         </div>
@@ -236,6 +279,9 @@ export function PreferencesTab() {
     const { settings, loading, error, update, saveError } = useUserSettingsStore();
     const features = useBootstrapStore((state) => state.data?.features ?? {});
     const enabled = (key: string) => features[key] === true;
+    // The same test the composer uses before it shows the Orchestrate toggle.
+    const orchestrationConfigured = useBootstrapStore((state) => Boolean(state.data?.orchestration?.enabled));
+    const orchestrationAvailable = enabled('enable_chat_orchestration') && orchestrationConfigured;
     const notificationPermission = useSyncExternalStore(
         subscribeDesktopNotificationPermission,
         desktopNotificationPermission,
@@ -318,12 +364,25 @@ export function PreferencesTab() {
                 </SettingsCard>
             </SettingsGroup>
 
-            {enabled('enable_conversation_contents_drawer') && (
+            {(orchestrationAvailable || enabled('enable_conversation_contents_drawer')) && (
                 <SettingsGroup
                     id="chat"
                     label="Chat"
                     description="How conversations behave while you work in them."
                 >
+                    {orchestrationAvailable && (
+                        <SettingsCard
+                            title="Starting mode"
+                            Icon={Sparkles}
+                            description="Whether a new conversation starts with Orchestrate on. The Orchestrate toggle in the composer still changes it for any one conversation, and each conversation keeps the mode it started in."
+                        >
+                            <StartModeChoice
+                                value={readOrchestrationStartMode(settings.orchestrationStartMode)}
+                                onChange={(next) => update({ orchestrationStartMode: next })}
+                            />
+                        </SettingsCard>
+                    )}
+
                     {enabled('enable_conversation_contents_drawer') && (
                         <SettingsCard
                             title="Conversation navigation"

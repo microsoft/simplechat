@@ -2,7 +2,7 @@
 # test_workflow_draft_instructions_assistant_gate.py
 """
 Functional test for the workflow draft-instructions AI assistant gate.
-Version: 0.261.215
+Version: 0.261.521
 Implemented in: 0.261.215
 
 This test ensures that ``POST /api/workflows/draft-instructions`` follows the admin's Enable AI
@@ -330,7 +330,8 @@ class WorkspaceHarness:
             "cosmos_user_documents_container": SimpleNamespace(query_items=lambda **_query: iter([0])),
             "get_allowed_extension_categories": lambda **_options: {},
             "CLIENTS": {},
-            "sanitize_model_endpoints_for_frontend": lambda endpoints: list(endpoints or []),
+            # The workspace shows persona text to the endpoints' editors (model personas, #1981).
+            "sanitize_model_endpoints_for_frontend": lambda endpoints, **_options: list(endpoints or []),
             "filter_governed_model_endpoints": lambda user_id, endpoints, governance_key: list(endpoints or []),
             "get_user_groups": lambda user_id: [],
             "get_user_visible_public_workspace_docs": lambda user_id: [],
