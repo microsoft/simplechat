@@ -2,7 +2,7 @@
 # test_agent_js_loading_fix.py
 """
 Functional test for agent-related JavaScript loading fixes.
-Version: 0.227.007
+Version: 0.261.518
 Implemented in: 0.227.007
 
 This test validates that agent/plugin JavaScript files are only loaded when agents are enabled,
@@ -15,6 +15,7 @@ import re
 
 # Add the parent directory to the system path to import application modules
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.templates import compose_if_admin_settings  # noqa: E402
 
 def test_conditional_js_loading():
     """Test that agent JS files are conditionally loaded based on settings."""
@@ -30,7 +31,7 @@ def test_conditional_js_loading():
         )
         
         with open(admin_settings_path, 'r', encoding='utf-8') as f:
-            content = f.read()
+            content = compose_if_admin_settings(admin_settings_path, f.read())
         
         # Check that admin_plugins.js is conditionally loaded
         plugin_js_pattern = r'{% if settings\.enable_semantic_kernel %}.*admin_plugins\.js.*{% endif %}'
@@ -126,7 +127,7 @@ def test_no_unconditional_agent_calls():
         )
         
         with open(admin_settings_path, 'r', encoding='utf-8') as f:
-            content = f.read()
+            content = compose_if_admin_settings(admin_settings_path, f.read())
         
         # Check that there are no direct calls to agent functions outside conditionals
         problematic_calls = [

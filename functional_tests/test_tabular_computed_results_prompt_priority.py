@@ -2,7 +2,7 @@
 # test_tabular_computed_results_prompt_priority.py
 """
 Functional test for tabular computed-results prompt priority.
-Version: 0.239.118
+Version: 0.261.518
 Implemented in: 0.239.118
 
 This test ensures retrieval augmentation prompts do not override successful
@@ -13,6 +13,8 @@ authoritative when they are handed to the outer GPT response.
 import ast
 import os
 import sys
+
+from test_support.module_imports import load_module_imports  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +41,8 @@ def load_prompt_helpers():
 
     module = ast.Module(body=selected_nodes, type_ignores=[])
     namespace = {}
+    # Module-level names the copied helpers read (imports and constants).
+    load_module_imports('route_backend_chats.py', selected_nodes, namespace, assignments=True)
     exec(compile(module, ROUTE_FILE, 'exec'), namespace)
     return namespace, route_content
 

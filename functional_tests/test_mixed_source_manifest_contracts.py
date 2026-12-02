@@ -2,7 +2,7 @@
 # test_mixed_source_manifest_contracts.py
 """
 Functional test for authorized mixed-source manifest and evidence contracts.
-Version: 0.261.516
+Version: 0.261.517
 Implemented in: 0.250.062; Phase 2 request/evidence coverage added in 0.250.064;
 XSD source partition coverage added in 0.261.023
 OneNote narrative coverage ported in 0.261.142
@@ -31,14 +31,25 @@ sys.path.insert(0, str(APP_ROOT))
 import functions_mixed_source_orchestration as orchestration
 
 ORIGINAL_ORCHESTRATION_LOG_EVENT = orchestration.log_event
+ORIGINAL_ASSERT_DOCUMENT_AVAILABLE = orchestration.assert_document_available
+
+
+def _document_available(document_item, **kwargs):
+    # The content-screening gate (816d1448b) re-reads each workspace document from Cosmos
+    # before it enters a manifest. These tests pin manifest resolution, not screening, so
+    # the gate returns the authorized record as a plain dict, as it does for an available,
+    # unscreened document; the gate itself is covered by the content-screening tests.
+    return dict(document_item)
 
 
 def setup_module(module=None):
     orchestration.log_event = lambda *args, **kwargs: None
+    orchestration.assert_document_available = _document_available
 
 
 def teardown_module(module=None):
     orchestration.log_event = ORIGINAL_ORCHESTRATION_LOG_EVENT
+    orchestration.assert_document_available = ORIGINAL_ASSERT_DOCUMENT_AVAILABLE
 
 
 class FakeItemContainer:
@@ -261,6 +272,8 @@ def build_authorized_resolver_fixture():
         return None
 
     search_service.get_document_record = get_document_record
+    # The search service applies the same content-screening gate to each resolved document.
+    search_service.assert_document_available = _document_available
     def get_user_groups(user_id):
         state["group_authorization_count"] += 1
         return (
@@ -278,8 +291,10 @@ def build_authorized_resolver_fixture():
         )
 
     search_service.get_user_groups = get_user_groups
-    search_service.get_user_visible_public_workspace_ids_from_settings = (
-        get_visible_public_workspace_ids
+    # Since 785b14b7d the service reads visible public workspaces through
+    # public_source_access.get_public_source_workspace_ids.
+    search_service.get_public_source_workspace_ids = (
+        lambda user_id, **kwargs: get_visible_public_workspace_ids(user_id)
     )
     search_service.get_user_settings = lambda user_id: {"settings": {}}
     search_service.cosmos_conversations_container = FakeItemContainer({

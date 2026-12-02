@@ -2,7 +2,7 @@
 # test_chat_completion_notifications.py
 """
 Functional test for chat completion notifications.
-Version: 0.250.047
+Version: 0.261.518
 Implemented in: 0.239.128
 Mark-read cache invalidation tuned in: 0.250.035
 Background streaming unread guard updated in: 0.250.036
@@ -477,7 +477,9 @@ def test_version_updated_for_feature():
     with open(config_file_path, 'r', encoding='utf-8') as handle:
         config_content = handle.read()
 
-    if 'VERSION = "0.250.047"' not in config_content:
+    # This file has recorded Cosmos doubles, so it must not gain import statements.
+    versioning = __import__('test_support.versioning', fromlist=['app_version_is_at_least'])
+    if not versioning.app_version_is_at_least("0.250.047"):
         print("❌ Version not updated to 0.250.047")
         return False
 

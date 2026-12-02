@@ -2,7 +2,7 @@
 # test_sidebar_group_badge_fix.py
 """
 Functional test for sidebar group badge display.
-Version: 0.233.162
+Version: 0.261.518
 Implemented in: 0.233.162
 
 This test ensures that the sidebar conversation list injects a group badge
@@ -15,21 +15,22 @@ import os
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 def test_sidebar_group_badge_script_update():
     """Verify sidebar script includes group badge markup and classes."""
     print("🔍 Testing sidebar group badge script update...")
     try:
-        script_path = os.path.join(
-            os.path.dirname(__file__),
-            "../application/single_app/static/js/chat/chat-sidebar-conversations.js"
-        )
+        script_path = os.path.join(REPO_ROOT, "application/single_app/static/js/chat/chat-sidebar-conversations.js")
         with open(script_path, "r", encoding="utf-8") as script_file:
             content = script_file.read()
 
         required_snippets = [
             "sidebar-conversation-group-badge",
-            "badge.textContent = 'group'",
+            # The badge shows the group's short name and falls back to 'group'.
+            "badge.textContent = getShortGroupLabel(primaryGroupContext?.name)",
+            "return 'group';",
             "badge.classList.add('badge', 'bg-info', 'sidebar-conversation-group-badge')",
             "titleWrapper.appendChild(badge)"
         ]

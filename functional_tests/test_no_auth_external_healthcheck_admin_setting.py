@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for no-auth external healthcheck admin wiring.
-Version: 0.241.014
+Version: 0.261.518
 Implemented in: 0.241.014
 
 This test ensures that the unauthenticated external healthcheck setting is wired
@@ -12,6 +12,7 @@ through defaults, admin save handling, and the admin settings template.
 import re
 import sys
 from pathlib import Path
+from test_support.templates import compose_if_admin_settings  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,7 +61,7 @@ def test_no_auth_healthcheck_admin_template() -> bool:
     print("🔍 Testing no-auth healthcheck admin template...")
 
     try:
-        template_content = read_text(ADMIN_TEMPLATE_FILE)
+        template_content = compose_if_admin_settings(ADMIN_TEMPLATE_FILE, read_text(ADMIN_TEMPLATE_FILE))
 
         required_template_snippets = [
             'id="enable_external_healthcheck"',

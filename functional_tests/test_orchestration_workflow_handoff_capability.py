@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_capability.py
 """
 Functional test for the workflow_handoff capability's registry entry, gates and plan rules.
-Version: 0.261.250
+Version: 0.261.517
 Implemented in: 0.261.250
 
 This test ensures that ``workflow_handoff``:
@@ -294,7 +294,11 @@ def test_an_offered_hand_off_is_resolved_and_shown_on_the_plan_card(modules, key
     descriptor = _descriptor()
     resolution = _resolution(settings, context)
 
-    _same(_ids(resolution)[-1], HANDOFF_CAPABILITY, "the last resolved capability")
+    # The conversation capabilities (#1835) are registered after workflow_handoff, so they may follow it.
+    _same(
+        [value for value in _ids(resolution) if value not in _registry().CONVERSATION_CAPABILITIES][-1],
+        HANDOFF_CAPABILITY, "the last resolved capability before the conversation capabilities",
+    )
     _require(HANDOFF_CAPABILITY not in resolution["unavailable"], "An offered hand-off must have no reason.")
     _same(
         [entry for entry in _client_projection(settings) if entry["id"] == HANDOFF_CAPABILITY],

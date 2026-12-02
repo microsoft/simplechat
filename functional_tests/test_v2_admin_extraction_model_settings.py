@@ -2,7 +2,7 @@
 # test_v2_admin_extraction_model_settings.py
 """
 Functional test for V2 Admin Settings metadata extraction and vision model saves.
-Version: 0.261.393
+Version: 0.261.517
 Implemented in: 0.261.393
 
 This test ensures that selecting a deployed model (such as gpt-5.6-terra) for
@@ -39,13 +39,24 @@ from functions_model_endpoint_types import (  # noqa: E402
     find_enabled_model_endpoint_for_model_name,
     get_model_endpoint_api_type,
     resolve_model_endpoint_request_model,
+    routing_schema_version,
 )
+from app_settings_store import SettingsConflictError  # noqa: E402
+from functions_keyvault_errors import KeyVaultSecretStorageError  # noqa: E402
 from test_support.app_stubs import import_app_module  # noqa: E402
 from test_support.nav import ADMIN_NAV  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
 ROUTE_SOURCE = APP_ROOT / "route_backend_v2.py"
+
+
+def _schema_two_routing_not_expected(*_args, **_kwargs):
+    raise AssertionError("These endpoints use the stored (schema-1) routing.")
+
+
+def _key_vault_not_expected(*_args, **_kwargs):
+    raise AssertionError("These saves never stage credentials in Key Vault.")
 ROUTE_TREE = ast.parse(ROUTE_SOURCE.read_text(encoding="utf-8"))
 
 
@@ -145,7 +156,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
                 return function(*args, **kwargs)
             return wrapped
 
-        def update_settings(updates):
+        def update_settings(updates, expected_etag=None):
             self.writes.append(copy.deepcopy(updates))
             if self.fail_write:
                 return False
@@ -181,7 +192,8 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "get_admin_settings_api_secret_fields": lambda: (),
             "redact_admin_settings_secrets_for_api": lambda values: copy.deepcopy(values),
             "resolve_admin_settings_secret_value": lambda _k, val, _cur: val,
-            "sanitize_model_endpoints_for_frontend": lambda endpoints: copy.deepcopy(endpoints),
+            # Admin reads pass include_hidden_persona_text=True (e7c179a0f).
+            "sanitize_model_endpoints_for_frontend": lambda endpoints, **_kwargs: copy.deepcopy(endpoints),
             "read_nested_setting": lambda *_args: None,
             "write_nested_setting": lambda *_args: None,
             "effective_capability_ids": lambda values: list(values or []),
@@ -209,8 +221,19 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "get_auth_security": lambda: [],
             "log_event": lambda *_args, **_kwargs: None,
             "logging": logging,
+            # The save goes through _persist_v2_admin_settings, which stages Web IQ credentials
+            # in Key Vault only when Key Vault storage is on; these tests never turn it on.
+            "copy": copy,
+            "AZURE_ENVIRONMENT": "public",
+            "SettingsConflictError": SettingsConflictError,
+            "KeyVaultSecretStorageError": KeyVaultSecretStorageError,
+            "keyvault_model_endpoint_save_helper": _key_vault_not_expected,
+            "keyvault_model_endpoint_cleanup_helper": _key_vault_not_expected,
+            "validate_secret_name_dynamic": _key_vault_not_expected,
+            "secret_reference_matches_context": _key_vault_not_expected,
         }
         nodes = _extract_route_functions({
+            "_persist_v2_admin_settings",
             "_build_model_catalog",
             "_redact_admin_settings_for_v2",
             "v2_admin_get_settings",
@@ -535,7 +558,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
                 "_normalize_model_endpoint_selection",
                 "_build_model_endpoint_client_for_model",
                 "resolve_vision_model_endpoint",
-                "_resolve_metadata_extraction_client",
+                "resolve_metadata_extraction_client",
             }
         ]
         doc_nodes.sort(key=lambda node: node.lineno)
@@ -565,10 +588,14 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "MODEL_ENDPOINT_PROVIDER_ALLOWLIST": {"aoai", "aifoundry", "new_foundry", "custom"},
             "_build_model_endpoint_client": fake_build_client,
             "build_model_endpoint_identity_headers": lambda *_a, **_k: {},
+            # The client builder routes schema-2 endpoints through the context resolver;
+            # these endpoints use the stored (schema-1) routing.
+            "routing_schema_version": routing_schema_version,
+            "resolve_model_endpoint_from_context": _schema_two_routing_not_expected,
         }
         exec(compile(ast.Module(body=doc_nodes, type_ignores=[]), "functions_documents.py", "exec"), doc_ns)
 
-        client, deployment = doc_ns["_resolve_metadata_extraction_client"](self.settings)
+        client, deployment = doc_ns["resolve_metadata_extraction_client"](self.settings)
         self.assertEqual("client:new_foundry:gpt-5.6-terra", client)
         self.assertEqual("gpt-5.6-terra", deployment)
         self.assertEqual("secondary-foundry", built_clients[-1]["endpoint_id"])
@@ -582,7 +609,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
         # Disabling the selected second endpoint fails closed rather than silently routing to the first endpoint.
         self.settings["model_endpoints"][1]["enabled"] = False
         with self.assertRaises(ValueError):
-            doc_ns["_resolve_metadata_extraction_client"](self.settings)
+            doc_ns["resolve_metadata_extraction_client"](self.settings)
         with self.assertRaises(ValueError):
             doc_ns["resolve_vision_model_endpoint"](
                 self.settings, self.settings["multimodal_vision_model"]

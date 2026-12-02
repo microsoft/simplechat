@@ -2,7 +2,7 @@
 # test_activity_trends_implementation.py
 """
 Functional test for Activity Trends implementation in Control Center.
-Version: 0.230.003
+Version: 0.261.518
 Implemented in: 0.230.003
 
 This test ensures that the Activity Trends functionality works correctly in the Control Center,
@@ -17,6 +17,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import requests
 import json
 from datetime import datetime, timedelta
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def test_activity_trends_api():
     """Test the activity trends API endpoint."""
@@ -79,7 +81,7 @@ def test_route_definition():
     
     try:
         # Check if the route is defined in the backend file
-        backend_file = "../application/single_app/route_backend_control_center.py"
+        backend_file = os.path.join(REPO_ROOT, "application/single_app/route_backend_control_center.py")
         if os.path.exists(backend_file):
             with open(backend_file, 'r', encoding='utf-8') as f:
                 content = f.read()
@@ -120,7 +122,7 @@ def test_frontend_integration():
     
     try:
         # Check the control center HTML template
-        template_file = "../application/single_app/templates/control_center.html"
+        template_file = os.path.join(REPO_ROOT, "application/single_app/templates/control_center.html")
         if os.path.exists(template_file):
             with open(template_file, 'r', encoding='utf-8') as f:
                 content = f.read()
@@ -169,7 +171,7 @@ def test_chartjs_local_file():
     
     try:
         # Check if Chart.js file exists locally
-        chartjs_file = "../application/single_app/static/js/chart.min.js"
+        chartjs_file = os.path.join(REPO_ROOT, "application/single_app/static/js/chart.min.js")
         if os.path.exists(chartjs_file):
             # Check file size (should be substantial for Chart.js)
             file_size = os.path.getsize(chartjs_file)
@@ -203,7 +205,7 @@ def test_javascript_functionality():
     
     try:
         # Check the control center JavaScript file
-        js_file = "../application/single_app/static/js/control-center.js"
+        js_file = os.path.join(REPO_ROOT, "application/single_app/static/js/control-center.js")
         if os.path.exists(js_file):
             with open(js_file, 'r', encoding='utf-8') as f:
                 content = f.read()
@@ -251,7 +253,7 @@ def test_config_version_update():
     print("🔍 Testing config version update...")
     
     try:
-        config_file = "../application/single_app/config.py"
+        config_file = os.path.join(REPO_ROOT, "application/single_app/config.py")
         if os.path.exists(config_file):
             with open(config_file, 'r', encoding='utf-8') as f:
                 content = f.read()
@@ -275,7 +277,7 @@ def test_real_data_containers():
     print("🔍 Testing real data containers configuration...")
     
     try:
-        config_file = "../application/single_app/config.py"
+        config_file = os.path.join(REPO_ROOT, "application/single_app/config.py")
         if os.path.exists(config_file):
             with open(config_file, 'r', encoding='utf-8') as f:
                 content = f.read()

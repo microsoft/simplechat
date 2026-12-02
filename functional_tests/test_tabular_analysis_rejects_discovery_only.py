@@ -2,7 +2,7 @@
 # test_tabular_analysis_rejects_discovery_only.py
 """
 Functional test for tabular analytical-only orchestration fix.
-Version: 0.239.114
+Version: 0.261.518
 Implemented in: 0.239.111
 
 This test ensures that discovery-only tabular tool calls are not accepted as
@@ -15,6 +15,8 @@ import ast
 import os
 import sys
 from types import SimpleNamespace
+
+from test_support.module_imports import load_module_imports  # noqa: E402
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(ROOT_DIR)
@@ -47,6 +49,8 @@ def load_tabular_route_helpers():
 
     module = ast.Module(body=selected_nodes, type_ignores=[])
     namespace = {'json': __import__('json')}
+    # Module-level names the copied helpers read (imports and constants).
+    load_module_imports('route_backend_chats.py', selected_nodes, namespace, assignments=True)
     exec(compile(module, ROUTE_FILE, 'exec'), namespace)
     return namespace, route_content
 
