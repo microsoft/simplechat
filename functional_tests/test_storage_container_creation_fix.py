@@ -104,18 +104,13 @@ def test_container_name_constants():
     print("\n🔍 Testing Container Name Constants...")
 
     try:
-        # Import container name constants
-        from config import (
-            storage_account_user_documents_container_name,
-            storage_account_group_documents_container_name,
-            storage_account_public_documents_container_name
-        )
+        import config
 
         # Validate container names follow expected naming convention
         expected_names = {
-            storage_account_user_documents_container_name: "user-documents",
-            storage_account_group_documents_container_name: "group-documents",
-            storage_account_public_documents_container_name: "public-documents"
+            config.storage_account_user_documents_container_name: "user-documents",
+            config.storage_account_group_documents_container_name: "group-documents",
+            config.storage_account_public_documents_container_name: "public-documents"
         }
 
         for actual, expected in expected_names.items():
