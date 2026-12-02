@@ -2,6 +2,30 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.523)**
+
+#### New Features
+
+*   **Links Sections for Chat Links, With Owners**
+    *   Chat links are no longer created from the chat. Each workspace has a **Links** section under a new **Sharing** heading: **My workspace → Links** for personal links, a group's **Links** for its owner and admins, and a public workspace's **Links** for its owner and admins. Administrators create global links in **Control Center → Chat Links → Global links**.
+    *   A link belongs to its owner. A group's or public workspace's links are listed, managed and revoked by that workspace's owner and admins and keep working when the person who made them leaves. Global links are managed only in Control Center.
+    *   Each owner's links may use only what belongs to it or to everyone: personal links any agent or model their creator can use and their own workspace; group links that group's and global agents and models and that group's documents; public links global agents and models and that workspace's documents; global links global agents and models, a public workspace's documents, or a whole group (individual documents in a group are refused, since the administrator may not see them). The server returns these choices through a new options route, so the builder never offers one it would refuse.
+    *   A link can now name no documents, opening a chat with only the agent or model. Agents with their own assigned knowledge can be linked this way.
+    *   **Create link** beside an agent in a workspace's Agents list, in an agent's details in the Agents catalog, and in a workspace's document list opens the builder with that agent or those documents chosen.
+    *   The builder and the list say when a personal link works only for its creator (a personal agent or model, or specific personal documents) and when **All documents** in your workspace opens each recipient's own workspace.
+    *   Links made before this release keep working and appear under their creator's personal links. A link still never grants access.
+    *   (Ref: `functions_chat_links.py`, `route_chat_links.py`, `route_backend_control_center.py`, `chat_link_contract.py`, `functions_workspace_context.py`, `functions_workspace_sections.py`, `ChatLinksManager.tsx`, `ChatLinkBuilder.tsx`, `LinksSection.tsx`, `ChatLinksSection.tsx`, [Create workspace chat links](https://microsoft.github.io/simplechat/guides/create-workspace-chat-links/), [Workspace chat deep links](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/WORKSPACE_CHAT_DEEP_LINKS.md))
+
+*   **Admin Switch for Chat Links**
+    *   **Admin Settings → Chat → Chat Experience → Chat Links → Enable Chat Links** turns the feature on or off (on by default). Off hides every Links section and stops every link from opening; links are kept and work again when it is turned back on. Control Center can still list and revoke them.
+    *   (Ref: `admin_settings_fields.py`, `admin_settings_nav.py`, `functions_settings.py`, `templates/admin/_panes/chat-experience.html`)
+
+#### User Interface Enhancements
+
+*   **Create Chat Link Removed From the Chat**
+    *   The **Create chat link** button is gone from the V2 message toolbar and the classic chat header, along with its dialog. Both chats still open links, including links without documents.
+    *   (Ref: `Composer.tsx`, `chats.html`, `chat-links.js`, `chat-messages.js`)
+
 ### **(v0.261.522)**
 
 #### New Features

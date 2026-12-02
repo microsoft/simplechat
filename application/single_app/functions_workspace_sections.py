@@ -23,6 +23,7 @@ for them.
 
 import logging
 
+from chat_link_contract import CHAT_LINKS_DISABLED_REASON, chat_links_enabled
 from functions_appinsights import log_event
 from functions_file_sync import is_file_sync_enabled_for_user
 from functions_governance import (
@@ -42,6 +43,7 @@ WORKSPACE_SECTION_IDS = (
     "workflows",
     "identities",
     "endpoints",
+    "links",
 )
 
 # Grouping is reported with the availability so the two interfaces agree on where a
@@ -57,6 +59,8 @@ WORKSPACE_SECTION_GROUPS = {
     "workflows": "automation",
     "identities": "connections",
     "endpoints": "connections",
+    # "sharing" is what you hand to other people: the chat links a workspace owns.
+    "links": "sharing",
 }
 
 _DISABLED_BY_ADMIN = "Your administrator has not enabled this for your account."
@@ -208,6 +212,7 @@ def build_workspace_section_availability(
             if allow_endpoints and not governance["user_endpoints"]
             else "Personal model endpoints are not enabled for your account.",
         ),
+        "links": _section(chat_links_enabled(source_settings), CHAT_LINKS_DISABLED_REASON),
     }
 
     for section_id, section in sections.items():

@@ -20,6 +20,7 @@ import {
     Columns3,
     Download,
     LayoutGrid,
+    Link2,
     List,
     Loader2,
     MessageSquare,
@@ -69,6 +70,7 @@ export function ExplorerCommandBar({
     onDownload,
     onTag,
     onChat,
+    onCreateLink,
     onExtractMetadata,
     onDelete,
     onSaveView,
@@ -95,6 +97,8 @@ export function ExplorerCommandBar({
     onDownload: () => void;
     onTag: () => void;
     onChat: () => void;
+    /** Create link: absent when the viewer cannot make links for this workspace. */
+    onCreateLink?: () => void;
     onExtractMetadata: () => void;
     onDelete: () => void;
     onSaveView: () => void;
@@ -113,6 +117,7 @@ export function ExplorerCommandBar({
     ));
     const actions = [
         { value: 'chat', label: 'Chat', visible: true, enabled: hasSelection && availability.chat, run: onChat },
+        { value: 'link', label: 'Create link', visible: Boolean(onCreateLink), enabled: hasSelection, run: () => onCreateLink?.() },
         { value: 'download', label: 'Download', visible: availability.downloads, enabled: hasSelection && availability.allows('download', selectedDocuments), run: onDownload },
         { value: 'tag', label: 'Tag', visible: availability.tagDocuments, enabled: hasSelection && availability.allows('tag_documents', selectedDocuments), run: onTag },
         { value: 'extract', label: 'Extract', visible: availability.extractMetadata, enabled: hasSelection && availability.allows('extract_metadata', selectedDocuments), run: onExtractMetadata },
@@ -172,6 +177,14 @@ export function ExplorerCommandBar({
                 <MessageSquare size={14} />
                 Chat
             </GlassButton>
+
+            {onCreateLink ? (
+                <GlassButton variant="ghost" size="sm" onClick={onCreateLink} disabled={!hasSelection}
+                    title="Create a link that opens a chat with the selected documents">
+                    <Link2 size={14} />
+                    Create link
+                </GlassButton>
+            ) : null}
 
             {availability.extractMetadata ? (
                 <GlassButton

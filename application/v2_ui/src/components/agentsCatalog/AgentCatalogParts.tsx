@@ -1,12 +1,14 @@
 // AgentCatalogParts.tsx
 
-import { MessageSquare } from 'lucide-react';
+import { Link2, MessageSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { agentScopeType } from '../../lib/adminAgents';
 import {
     agentLinkScope, catalogDisplayName, catalogScopeLabel, promotedBadgeLabel, type CatalogAgent,
 } from '../../lib/agentCatalog';
 import { chatHrefForAgent } from '../../lib/conversationUrl';
+import { chatLinkDraftState } from '../../pages/workspace/LinksSection';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { GlassButton } from '../ui/primitives';
 import { Pill } from '../workspace/primitives';
 
@@ -39,6 +41,24 @@ export function AgentChatLink({ agent }: { agent: CatalogAgent }) {
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover">
             <MessageSquare size={14} aria-hidden="true" />
             Chat
+        </Link>
+    );
+}
+
+/**
+ * Create link: opens the personal Links section with this agent chosen. A personal link may use any
+ * agent its creator can use, so this works for personal, group and global agents alike.
+ */
+export function AgentCreateLinkButton({ agent }: { agent: CatalogAgent }) {
+    const linksEnabled = useBootstrapStore((state) => state.data?.features?.enable_chat_links !== false
+        && state.data?.workspace?.sections?.links?.enabled === true);
+    const scope = agentLinkScope(agent);
+    if (!linksEnabled || !scope || !agent.id) return null;
+    return (
+        <Link to="/workspace/links" state={chatLinkDraftState({ agent: { id: agent.id, scope } })}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-text-2 transition-colors hover:bg-surface-2 hover:text-text-1">
+            <Link2 size={14} aria-hidden="true" />
+            Create link
         </Link>
     );
 }

@@ -63,6 +63,10 @@ _CONNECT_OPTIONS_EXPORT = connect_options
 APP_ROOT = Path(__file__).resolve().parents[2] / "application" / "single_app"
 
 
+def _chat_link_constant(name):
+    return _app_constant("chat_link_contract.py", name)
+
+
 def _app_constant(file_name, name):
     """Return a reviewed module-level constant from ``application/single_app/<file_name>``.
 
@@ -163,6 +167,8 @@ FILE_SYNC_DEFAULT_REMOTE_DELETE_POLICY = _app_constant(
 )["file_sync_default_remote_delete_policy"]
 
 
+CHAT_LINKS_MANAGER_REASON = _chat_link_constant("CHAT_LINKS_MANAGER_REASON")
+CHAT_LINK_WORKSPACE_MANAGER_ROLES = _chat_link_constant("CHAT_LINK_WORKSPACE_MANAGER_ROLES")
 SECTION_GROUPS = {
     "documents": "knowledge", "tags": "knowledge", "sync": "knowledge", "prompts": "knowledge",
     "agents": "automation", "actions": "automation", "workflows": "automation",
@@ -1144,6 +1150,10 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
         "manage", manage_decisions["view_stats"] is None, False, GROUP_SETTINGS_MANAGER_REASON,
         open_in_any_status=manage_manager,
     )
+    # Links (the chat links the group owns) sits in the "sharing" group and opens to the Owner and
+    # Admins in a status that can be viewed, as build_group_workspace_context builds it.
+    links_manager = role in CHAT_LINK_WORKSPACE_MANAGER_ROLES
+    sections["links"] = section("sharing", links_manager, links_manager, CHAT_LINKS_MANAGER_REASON)
     return {
         "schema_version": 1, "enabled": True, "viewer_id": viewer,
         "scope": {"kind": "group", "id": identifier},

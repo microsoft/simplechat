@@ -1332,7 +1332,7 @@ export interface BootstrapPayload {
  * `manage` is group-only: the group workspace context reports its management sections
  * (Members) there, and the personal workspace never uses it.
  */
-export type WorkspaceSectionGroup = 'knowledge' | 'automation' | 'connections' | 'manage';
+export type WorkspaceSectionGroup = 'knowledge' | 'automation' | 'connections' | 'sharing' | 'manage';
 
 export interface WorkspaceSectionAvailability {
     enabled: boolean;

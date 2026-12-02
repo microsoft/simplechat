@@ -2,8 +2,9 @@
 
 import type { WorkspaceAvailability } from './types';
 import {
-    GROUP_MANAGE_SECTION_IDS, GROUP_WORKSPACE_SECTION_IDS, requireWorkspaceId, workspaceBasePath,
-    type GroupManageSectionId, type GroupWorkspaceContext, type GroupWorkspaceSectionId,
+    GROUP_MANAGE_SECTION_IDS, GROUP_WORKSPACE_SECTION_IDS, WORKSPACE_SHARING_SECTION_IDS, requireWorkspaceId,
+    workspaceBasePath, type GroupManageSectionId, type GroupWorkspaceContext, type GroupWorkspaceSectionId,
+    type WorkspaceSharingSectionId,
 } from './workspaceContext';
 
 export const GROUP_SECTION_BLURBS: Record<GroupWorkspaceSectionId, string> = {
@@ -26,9 +27,14 @@ export function isGroupManageSection(value: string | undefined): value is GroupM
     return GROUP_MANAGE_SECTION_IDS.some((id) => id === value);
 }
 
+export function isWorkspaceSharingSection(value: string | undefined): value is WorkspaceSharingSectionId {
+    return WORKSPACE_SHARING_SECTION_IDS.some((id) => id === value);
+}
+
 export function groupWorkspacePath(groupId: string, section?: string): string {
     const base = workspaceBasePath({ kind: 'group', id: groupId });
-    return isGroupWorkspaceSection(section) || isGroupManageSection(section) ? `${base}/${section}` : base;
+    return isGroupWorkspaceSection(section) || isGroupManageSection(section) || isWorkspaceSharingSection(section)
+        ? `${base}/${section}` : base;
 }
 
 export function groupWorkspaceDocumentPath(groupId: string, documentId: string): string {

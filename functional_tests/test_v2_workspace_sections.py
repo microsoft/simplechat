@@ -211,7 +211,7 @@ def test_section_ids_agree_between_server_and_client():
 
     helper = _read(APP_DIR / "functions_workspace_sections.py")
     server_ids = set(
-        re.findall(r'"(\w+)": "(?:knowledge|automation|connections)"', helper)
+        re.findall(r'"(\w+)": "(?:knowledge|automation|connections|sharing)"', helper)
     )
     assert server_ids, "Could not read the server's section groups"
 

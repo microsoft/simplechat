@@ -40,10 +40,17 @@ export const PUBLIC_WORKSPACE_SECTION_IDS = [
  */
 export const PUBLIC_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'statistics'] as const;
 
+/**
+ * The sections every group and public workspace reports in its `sharing` group: the chat links the
+ * workspace owns. Kept apart from the manage lists, whose sections must sit in the `manage` group.
+ */
+export const WORKSPACE_SHARING_SECTION_IDS = ['links'] as const;
+
 export type GroupWorkspaceSectionId = typeof GROUP_WORKSPACE_SECTION_IDS[number];
 export type GroupManageSectionId = typeof GROUP_MANAGE_SECTION_IDS[number];
 export type PublicWorkspaceSectionId = typeof PUBLIC_WORKSPACE_SECTION_IDS[number];
 export type PublicManageSectionId = typeof PUBLIC_MANAGE_SECTION_IDS[number];
+export type WorkspaceSharingSectionId = typeof WORKSPACE_SHARING_SECTION_IDS[number];
 export type GroupWorkspaceRole = 'Owner' | 'Admin' | 'DocumentManager' | 'User';
 export type GroupWorkspaceStatus = 'active' | 'locked' | 'upload_disabled' | 'inactive' | 'unknown';
 
@@ -73,7 +80,8 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
      * membership control is gated by the member list's own hints.
      */
     sections: Record<GroupWorkspaceSectionId, WorkspaceSectionAccess>
-        & Partial<Record<GroupManageSectionId, WorkspaceSectionAccess>>;
+        & Partial<Record<GroupManageSectionId, WorkspaceSectionAccess>>
+        & Partial<Record<WorkspaceSharingSectionId, WorkspaceSectionAccess>>;
     /** The already-shipped Call agent surface has its own eligibility, independent of the personal kernel. */
     native_delegation?: WorkspaceSectionAccess;
     document_permissions: {
@@ -218,7 +226,8 @@ export interface PublicWorkspaceContext extends WorkspaceAvailability {
      * settings control by settings_management.
      */
     sections: Record<PublicWorkspaceSectionId, WorkspaceSectionAccess>
-        & Partial<Record<PublicManageSectionId, WorkspaceSectionAccess>>;
+        & Partial<Record<PublicManageSectionId, WorkspaceSectionAccess>>
+        & Partial<Record<WorkspaceSharingSectionId, WorkspaceSectionAccess>>;
     document_permissions: {
         can_view: boolean;
         can_chat: boolean;
@@ -403,6 +412,13 @@ function matchesWorkspaceContextShape(
         && typeof queries.facets === 'boolean' && typeof queries.places === 'boolean';
 }
 
+/** A sharing section the server does not report is unavailable; when reported it must sit in `sharing`. */
+function hasValidSharingSections(sections: Record<string, unknown>): boolean {
+    return WORKSPACE_SHARING_SECTION_IDS.every((sectionId) => (
+        sections[sectionId] === undefined || isSectionAccess(sections[sectionId], ['sharing'])
+    ));
+}
+
 export function isGroupWorkspaceContext(
     value: unknown,
     viewerId: string,
@@ -414,7 +430,8 @@ export function isGroupWorkspaceContext(
         && GROUP_MANAGE_SECTION_IDS.every((sectionId) => {
             const sections = value.sections as Record<string, unknown>;
             return sections[sectionId] === undefined || isSectionAccess(sections[sectionId], ['manage']);
-        });
+        })
+        && hasValidSharingSections(value.sections);
 }
 
 /**
@@ -433,7 +450,8 @@ export function isPublicWorkspaceContext(
         && PUBLIC_MANAGE_SECTION_IDS.every((sectionId) => {
             const sections = value.sections as Record<string, unknown>;
             return sections[sectionId] === undefined || isSectionAccess(sections[sectionId], ['manage']);
-        });
+        })
+        && hasValidSharingSections(value.sections);
 }
 
 export async function fetchGroupWorkspaceContext(

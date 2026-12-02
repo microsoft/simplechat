@@ -13,14 +13,20 @@ from chat_link_contract import (
 from functions_appinsights import log_event
 from functions_authentication import (
     get_current_user_id,
+    get_current_user_info,
     login_required,
     user_required,
 )
 from functions_chat_links import (
     ChatLinkError,
     ChatLinkServiceError,
+    ChatLinkValidationError,
+    authorize_chat_link_owner,
+    chat_link_builder_options,
     create_chat_link,
+    ensure_chat_links_enabled,
     list_chat_links,
+    normalize_chat_link_owner_request,
     resolve_chat_link,
     revoke_chat_link,
 )
@@ -66,6 +72,22 @@ def _chat_link_error(error):
             "message": failure.public_message,
         }), failure.status_code)
     )
+
+
+def _owner_from_query():
+    """The owner a listing or options request names: the caller's personal links by default."""
+    kind = request.args.get("owner_kind") or "personal"
+    owner_id = request.args.get("owner_id")
+    value = {"kind": kind}
+    if owner_id is not None and kind != "personal":
+        value["id"] = owner_id
+    return normalize_chat_link_owner_request(value, get_current_user_id())
+
+
+def _creator_display_name():
+    user_info = get_current_user_info() or {}
+    name = user_info.get("displayName")
+    return name if isinstance(name, str) else None
 
 
 def _parse_create_body():
@@ -118,7 +140,18 @@ def register_route_chat_links(bp):
     def chat_link_create():
         try:
             user_id = get_current_user_id()
-            created = create_chat_link(user_id, _parse_create_body())
+            body = _parse_create_body()
+            owner = normalize_chat_link_owner_request(body.pop("owner", None), user_id)
+            if owner["kind"] == "global":
+                raise ChatLinkValidationError(
+                    "Create global links from Control Center."
+                )
+            created = create_chat_link(
+                user_id,
+                body,
+                owner=owner,
+                creator_display_name=_creator_display_name(),
+            )
             return _chat_link_response(
                 (jsonify(created["projection"]), 201)
             )
@@ -142,12 +175,33 @@ def register_route_chat_links(bp):
                     "Choose a valid page size.",
                     400,
                 ) from error
+            settings = get_settings()
+            ensure_chat_links_enabled(settings)
+            owner = _owner_from_query()
+            authorize_chat_link_owner(get_current_user_id(), owner, settings=settings)
             result = list_chat_links(
-                created_by_user_id=get_current_user_id(),
+                owner=owner,
                 page_size=page_size,
                 continuation_token=request.args.get("continuation_token") or None,
             )
             return _chat_link_response(jsonify(result))
+        except ChatLinkError as error:
+            return _chat_link_error(error)
+        except Exception as error:
+            return _chat_link_error(error)
+
+    @bp.route("/api/chat-links/options", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def chat_link_options():
+        """The agents, models and workspaces a new link for one owner may use."""
+        try:
+            options = chat_link_builder_options(
+                get_current_user_id(),
+                _owner_from_query(),
+            )
+            return _chat_link_response(jsonify(options))
         except ChatLinkError as error:
             return _chat_link_error(error)
         except Exception as error:
@@ -172,7 +226,9 @@ def register_route_chat_links(bp):
     @user_required
     def chat_link_revoke(reference):
         try:
-            revoke_chat_link(reference, get_current_user_id())
+            settings = get_settings()
+            ensure_chat_links_enabled(settings)
+            revoke_chat_link(reference, get_current_user_id(), settings=settings)
             return _chat_link_response(("", 204))
         except ChatLinkError as error:
             return _chat_link_error(error)

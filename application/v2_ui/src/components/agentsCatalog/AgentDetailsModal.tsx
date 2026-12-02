@@ -8,7 +8,7 @@ import { PlainMarkdown } from '../ui/PlainMarkdown';
 import { GlassButton } from '../ui/primitives';
 import { Pill } from '../workspace/primitives';
 import { AgentIcon } from '../workspaceAgents/AgentIdentityFields';
-import { AgentCatalogBadges, AgentChatLink } from './AgentCatalogParts';
+import { AgentCatalogBadges, AgentChatLink, AgentCreateLinkButton } from './AgentCatalogParts';
 
 export function AgentDetailsModal({
     agent, showInstructions, onClose,
@@ -21,7 +21,7 @@ export function AgentDetailsModal({
     const tags = agent.tags ?? [];
     return (
         <Modal title={`Details for ${catalogDisplayName(agent)}`} size="lg" onClose={onClose}
-            footer={<><GlassButton size="sm" onClick={onClose}>Close</GlassButton><AgentChatLink agent={agent} /></>}>
+            footer={<><GlassButton size="sm" onClick={onClose}>Close</GlassButton><AgentCreateLinkButton agent={agent} /><AgentChatLink agent={agent} /></>}>
             <div className="min-w-0 space-y-5 break-words">
                 <div className="flex items-start gap-3">
                     <AgentIcon icon={agent.icon} />
