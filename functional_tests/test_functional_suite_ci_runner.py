@@ -2,10 +2,11 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.530
+Version: 0.261.531
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 Selection through helper code, module objects and same-module uses added in: 0.261.530
+Changed decorators seen as a change to the definition in: 0.261.531
 
 This test ensures that the known-failures list guard reports only new entries and,
 like the JavaScript runner, reads the list without pytest,
@@ -15,7 +16,8 @@ Development and every file on pull requests into Staging and main, that
 select_tests.py follows changed names through the application and test support
 modules, including a name used inside its own module, a name called on a module
 object (planner.plan_request) and a module a test reaches only through the
-helper code it imports, and that prune_known_failures.py removes only entries
+helper code it imports, that a changed decorator counts as a change to the
+function or class it decorates, and that prune_known_failures.py removes only entries
 for tests that pass.
 """
 
@@ -254,6 +256,26 @@ TINY_REPOSITORY = {
     "functional_tests/test_reads_version.py": (
         "import config\n\n\ndef test_version():\n    assert config.VERSION\n"
     ),
+    # Top-level route handlers: one behind a guard decorator, one without, and a plain function.
+    "application/single_app/guards.py": (
+        "def signed_in(handler):\n    return handler\n\n\n"
+        "def audited(handler):\n    return handler\n"
+    ),
+    "application/single_app/routes.py": (
+        "from guards import audited, signed_in\nfrom web import bp\n\n\n"
+        '@bp.route("/api/items")\n@signed_in\ndef list_items():\n    return []\n\n\n'
+        '@bp.route("/api/item")\ndef get_item():\n    return {}\n\n\n'
+        'def health():\n    return "ok"\n'
+    ),
+    "functional_tests/test_route_list.py": (
+        "import routes\n\n\ndef test_list():\n    assert routes.list_items() == []\n"
+    ),
+    "functional_tests/test_route_get.py": (
+        "import routes\n\n\ndef test_get():\n    assert routes.get_item() == {}\n"
+    ),
+    "functional_tests/test_route_health.py": (
+        "import routes\n\n\ndef test_health():\n    assert routes.health()\n"
+    ),
 }
 
 
@@ -317,6 +339,34 @@ def test_selector_does_not_follow_the_version_floor_helper_on_a_version_bump(tmp
     code = select.helper_code(TINY_REPOSITORY["functional_tests/test_support/versioning.py"])
     assert "VERSION" not in code["assert_version_at_least"][2]
     assert {"search", "read_text", "CONFIG"} <= code["assert_version_at_least"][2]
+
+
+def test_selector_sees_a_changed_decorator_as_a_change_to_its_definition(tmp_path):
+    """A decorator runs at import and what it returns is what the name is bound to, so a
+    definition changes with its decorators and uses the names in them."""
+    select, changed = _tiny_selector(tmp_path)
+    old = '@bp.route("/api/a")\n@login_required\ndef a():\n    return 1\n\ndef b():\n    return 2\n'
+    new = '@bp.route("/api/a")\ndef a():\n    return 1\n\ndef b():\n    return 3\n'
+    assert select.changed_names(old, new) == {"a", "b"}
+    assert select.changed_names(old, old.replace("@login_required\n", "")) == {"a"}
+    record = "@dataclass\nclass Record:\n    name: str\n"
+    assert select.changed_names(record, record.replace("@dataclass", "@dataclass(frozen=True)")) == {"Record"}
+
+    # The second guard came off list_items() in the change that edited health(): both are followed.
+    path = "application/single_app/routes.py"
+    before = TINY_REPOSITORY[path].replace("@signed_in\n", "@signed_in\n@audited\n", 1).replace('"ok"', '"up"', 1)
+    assert select.changed_names(before, TINY_REPOSITORY[path]) == {"list_items", "health"}
+    assert set(select.select([path], old_source=lambda asked: before if asked == path else None)) == {
+        "test_route_list.py", "test_route_health.py",
+    }
+    # A decorator alone: the handler it decorates, no longer the whole module.
+    assert changed("routes", "@signed_in\n@audited\n", "@signed_in\n") == {"test_route_list.py"}
+    # A change to the decorator itself reaches the handlers it decorates.
+    assert select.names_using(TINY_REPOSITORY[path], {"signed_in"}) == {"list_items"}
+    assert changed("guards", "return handler or None", "return handler") == {"test_route_list.py"}
+    # Helper code is cut the same way: the text of a fixture starts at its decorator.
+    code = select.helper_code(TINY_REPOSITORY["functional_tests/test_fixture_home.py"])
+    assert code["loaded"][0].startswith("@pytest.fixture\ndef loaded():")
 
 
 def test_selector_selects_the_planner_goldens_and_the_alias_test():
