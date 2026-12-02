@@ -87,9 +87,9 @@ def get_default_cosmos_throughput_settings():
         'cosmos_throughput_account_name': os.getenv('AZURE_COSMOS_ACCOUNT_NAME', ''),
         'cosmos_throughput_database_name': os.getenv('AZURE_COSMOS_DATABASE_NAME', DEFAULT_COSMOS_DATABASE_NAME),
         'cosmos_throughput_metrics_window_minutes': 5,
-        'cosmos_throughput_scale_up_threshold_percent': 90,
-        'cosmos_throughput_scale_down_threshold_percent': 70,
-        'cosmos_throughput_scale_up_step_ru': 1000,
+        'cosmos_throughput_scale_up_threshold_percent': 65,
+        'cosmos_throughput_scale_down_threshold_percent': 30,
+        'cosmos_throughput_scale_up_step_ru': 3000,
         'cosmos_throughput_scale_down_step_ru': 1000,
         'cosmos_throughput_scale_up_cooldown_minutes': 5,
         'cosmos_throughput_scale_down_cooldown_minutes': 20,
@@ -256,13 +256,13 @@ def normalize_cosmos_throughput_settings(settings, repair_policy_relationships=T
     )
     normalized['cosmos_throughput_scale_up_threshold_percent'] = _coerce_int(
         normalized.get('cosmos_throughput_scale_up_threshold_percent'),
-        90,
+        65,
         minimum=1,
         maximum=100,
     )
     normalized['cosmos_throughput_scale_down_threshold_percent'] = _coerce_int(
         normalized.get('cosmos_throughput_scale_down_threshold_percent'),
-        70,
+        30,
         minimum=0,
         maximum=99,
     )
@@ -277,7 +277,7 @@ def normalize_cosmos_throughput_settings(settings, repair_policy_relationships=T
         )
 
     normalized['cosmos_throughput_scale_up_step_ru'] = normalize_ru(
-        normalized.get('cosmos_throughput_scale_up_step_ru'),
+        normalized.get('cosmos_throughput_scale_up_step_ru', 3000),
         mode='autoscale',
         direction='up',
     )
@@ -580,18 +580,18 @@ def normalize_container_policy(container_name, policy=None, settings=None, repai
         ),
         'scale_up_threshold_percent': _coerce_int(
             source_policy.get('scale_up_threshold_percent'),
-            settings.get('cosmos_throughput_scale_up_threshold_percent', 90),
+            settings.get('cosmos_throughput_scale_up_threshold_percent', 65),
             minimum=1,
             maximum=100,
         ),
         'scale_down_threshold_percent': _coerce_int(
             source_policy.get('scale_down_threshold_percent'),
-            settings.get('cosmos_throughput_scale_down_threshold_percent', 70),
+            settings.get('cosmos_throughput_scale_down_threshold_percent', 30),
             minimum=0,
             maximum=99,
         ),
         'scale_up_step_ru': normalize_ru(
-            source_policy.get('scale_up_step_ru', settings.get('cosmos_throughput_scale_up_step_ru', 1000)),
+            source_policy.get('scale_up_step_ru', settings.get('cosmos_throughput_scale_up_step_ru', 3000)),
             mode='autoscale',
             direction='up',
         ),

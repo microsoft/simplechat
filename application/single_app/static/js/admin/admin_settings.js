@@ -1444,8 +1444,8 @@ function validateCosmosThroughputSettings(options = {}) {
     const errors = [];
     const invalidFields = [];
     const metricsWindow = getNumericFieldValue('cosmos_throughput_metrics_window_minutes', 5);
-    const scaleUpThreshold = getNumericFieldValue('cosmos_throughput_scale_up_threshold_percent', 90);
-    const scaleDownThreshold = getNumericFieldValue('cosmos_throughput_scale_down_threshold_percent', 70);
+    const scaleUpThreshold = getNumericFieldValue('cosmos_throughput_scale_up_threshold_percent', 65);
+    const scaleDownThreshold = getNumericFieldValue('cosmos_throughput_scale_down_threshold_percent', 30);
     const scaleUpInterval = getNumericFieldValue('cosmos_throughput_scale_up_cooldown_minutes', 5);
     const scaleDownInterval = getNumericFieldValue('cosmos_throughput_scale_down_cooldown_minutes', 20);
 
@@ -1568,9 +1568,9 @@ function buildGlobalCosmosContainerPolicy(containerName = '') {
         enabled: true,
         auto_scale_up_enabled: isFieldChecked('cosmos_throughput_auto_scale_up_enabled'),
         auto_scale_down_enabled: isFieldChecked('cosmos_throughput_auto_scale_down_enabled'),
-        scale_up_threshold_percent: getNumericFieldValue('cosmos_throughput_scale_up_threshold_percent', 90),
-        scale_down_threshold_percent: getNumericFieldValue('cosmos_throughput_scale_down_threshold_percent', 70),
-        scale_up_step_ru: getNumericFieldValue('cosmos_throughput_scale_up_step_ru', 1000),
+        scale_up_threshold_percent: getNumericFieldValue('cosmos_throughput_scale_up_threshold_percent', 65),
+        scale_down_threshold_percent: getNumericFieldValue('cosmos_throughput_scale_down_threshold_percent', 30),
+        scale_up_step_ru: getNumericFieldValue('cosmos_throughput_scale_up_step_ru', 3000),
         scale_down_step_ru: getNumericFieldValue('cosmos_throughput_scale_down_step_ru', 1000),
         scale_up_cooldown_minutes: getNumericFieldValue('cosmos_throughput_scale_up_cooldown_minutes', 5),
         scale_down_cooldown_minutes: getNumericFieldValue('cosmos_throughput_scale_down_cooldown_minutes', 20),
@@ -2022,14 +2022,14 @@ function renderCosmosContainerPolicyModal(containers) {
 
         const upCell = document.createElement('td');
         upCell.appendChild(createPolicyCheckbox(containerName, 'auto_scale_up_enabled', policy.auto_scale_up_enabled !== false, 'Auto'));
-        upCell.appendChild(createPolicyNumberInput(containerName, 'scale_up_threshold_percent', policy.scale_up_threshold_percent || 90, 1, 100, 1, 'At %'));
-        upCell.appendChild(createPolicyNumberInput(containerName, 'scale_up_step_ru', policy.scale_up_step_ru || 1000, 100, null, 100, 'Step RU/s'));
+        upCell.appendChild(createPolicyNumberInput(containerName, 'scale_up_threshold_percent', policy.scale_up_threshold_percent || 65, 1, 100, 1, 'At %'));
+        upCell.appendChild(createPolicyNumberInput(containerName, 'scale_up_step_ru', policy.scale_up_step_ru || 3000, 100, null, 100, 'Step RU/s'));
         upCell.appendChild(createPolicyNumberInput(containerName, 'scale_up_cooldown_minutes', policy.scale_up_cooldown_minutes || 5, 1, 1440, 1, 'Interval min'));
         row.appendChild(upCell);
 
         const downCell = document.createElement('td');
         downCell.appendChild(createPolicyCheckbox(containerName, 'auto_scale_down_enabled', policy.auto_scale_down_enabled !== false, 'Auto'));
-        downCell.appendChild(createPolicyNumberInput(containerName, 'scale_down_threshold_percent', policy.scale_down_threshold_percent || 70, 0, 99, 1, 'At %'));
+        downCell.appendChild(createPolicyNumberInput(containerName, 'scale_down_threshold_percent', policy.scale_down_threshold_percent || 30, 0, 99, 1, 'At %'));
         downCell.appendChild(createPolicyNumberInput(containerName, 'scale_down_step_ru', policy.scale_down_step_ru || 1000, 100, null, 100, 'Step RU/s'));
         downCell.appendChild(createPolicyNumberInput(containerName, 'scale_down_cooldown_minutes', policy.scale_down_cooldown_minutes || 20, 1, 1440, 1, 'Interval min'));
         row.appendChild(downCell);
@@ -2224,9 +2224,9 @@ function buildCosmosThroughputAccessPayload() {
         cosmos_throughput_account_name: getFieldValue('cosmos_throughput_account_name'),
         cosmos_throughput_database_name: getFieldValue('cosmos_throughput_database_name'),
         cosmos_throughput_metrics_window_minutes: getNumericFieldValue('cosmos_throughput_metrics_window_minutes', 5),
-        cosmos_throughput_scale_up_threshold_percent: getNumericFieldValue('cosmos_throughput_scale_up_threshold_percent', 90),
-        cosmos_throughput_scale_down_threshold_percent: getNumericFieldValue('cosmos_throughput_scale_down_threshold_percent', 70),
-        cosmos_throughput_scale_up_step_ru: getNumericFieldValue('cosmos_throughput_scale_up_step_ru', 1000),
+        cosmos_throughput_scale_up_threshold_percent: getNumericFieldValue('cosmos_throughput_scale_up_threshold_percent', 65),
+        cosmos_throughput_scale_down_threshold_percent: getNumericFieldValue('cosmos_throughput_scale_down_threshold_percent', 30),
+        cosmos_throughput_scale_up_step_ru: getNumericFieldValue('cosmos_throughput_scale_up_step_ru', 3000),
         cosmos_throughput_scale_down_step_ru: getNumericFieldValue('cosmos_throughput_scale_down_step_ru', 1000),
         cosmos_throughput_scale_up_cooldown_minutes: getNumericFieldValue('cosmos_throughput_scale_up_cooldown_minutes', 5),
         cosmos_throughput_scale_down_cooldown_minutes: getNumericFieldValue('cosmos_throughput_scale_down_cooldown_minutes', 20),
