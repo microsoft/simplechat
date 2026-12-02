@@ -1,9 +1,10 @@
 # select_tests.py
 """Choose the Python functional test files a change can affect.
 
-Version: 0.261.499
+Version: 0.261.530
 Implemented in: 0.261.496
 Test files that import a changed test file selected in: 0.261.499
+Helper code, module objects and uses inside the changed module followed in: 0.261.530
 
 Pull requests into Development run only these files; pull requests into Staging
 and main run every file (see docs/contributing/testing.md, "Test plan").
@@ -22,16 +23,24 @@ selected when it:
   that imports one, at any depth: shared fixtures live in test files too;
 - names a changed module in ``functional_tests/test_support/``, or a support
   module that names one, at any depth;
-- names an affected application module. A changed module in
-  ``application/single_app/`` is affected. So is each module that imports it
-  (``import x``, ``from x import``, ``import_module("x")``) and uses one of the
-  names that changed: the top-level functions, classes and assignments whose
-  source differs from the base. In such an importer, the changed names are its
-  own definitions that use them, and so on at any depth. A version bump in
-  ``config.py`` therefore selects the tests of code that reads ``VERSION``, not
-  of every module that imports ``config``. "Names" means the module name appears
-  as a whole word anywhere in the test file, which covers imports,
-  ``execute_functions("x.py")`` and loading a module from its path;
+- depends on an affected application module. A changed module in
+  ``application/single_app/`` is affected. Its affected names are the top-level
+  functions, classes and assignments whose source differs from the base, and
+  the module's own definitions that use them, at any depth: a function that
+  builds its prompt from a changed constant is affected with it. Each module
+  that imports an affected one (``import x``, ``from x import``,
+  ``import_module("x")``) and uses one of its affected names is affected too,
+  through its definitions that use them, and so on through the import graph. A
+  version bump in ``config.py`` therefore selects the tests of code that reads
+  ``VERSION``, not of every module that imports ``config``.
+
+  A test depends on an affected module when it refers to it and uses one of its
+  affected names (or the module changed as a whole). It refers to a module in its
+  own text (imports, the quoted name, ``execute_functions("x.py")``, the path)
+  or through the helper code it can run: the definitions it imports from other
+  test files and from ``test_support``, what those use, and so on (see
+  ``Helpers``). It uses a name in its own text, alone or after a dot
+  (``planner.plan_request``), or through that helper code;
 - names a changed non-Python file (a template, script, stylesheet or V2 UI
   source) by its file name;
 - or is in ``ALWAYS_RUN``.
@@ -140,34 +149,66 @@ def app_modules():
     return modules
 
 
+@functools.lru_cache(maxsize=8)
+def parsed(source):
+    """The syntax tree of ``source``, or ``None``. Only the last few are kept: a
+    helper file's imports and definitions are read one after the other."""
+    try:
+        return ast.parse(source)
+    except SyntaxError:
+        return None
+
+
+@functools.lru_cache(maxsize=None)
+def imports(source):
+    """Every import in ``source``, lazy ones included, as ``(module, name, local, level)``.
+
+    ``name`` is ``None`` when the module itself is bound, and ``local`` is the name
+    it is bound to: ``import a.b as c`` -> ``("a.b", None, "c", 0)``;
+    ``from a import b as c`` -> ``("a", "b", "c", 0)``; ``import_module("a")`` ->
+    ``("a", None, None, 0)``. ``level`` counts the dots of a relative import.
+    """
+    tree = parsed(source)
+    if tree is None:
+        return ()
+    found = [(name, None, None, 0) for name in IMPORT_MODULE_CALL.findall(source)]
+    # Imports are statements: only statement lists are walked, which is several
+    # times faster than visiting every expression of every file.
+    pending = list(tree.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.Import):
+            found += [(alias.name, None, alias.asname or alias.name, 0) for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            found += [(node.module or "", alias.name, alias.asname or alias.name, node.level)
+                      for alias in node.names]
+        else:
+            for field in ("body", "orelse", "finalbody", "handlers", "cases"):
+                pending.extend(getattr(node, field, ()))
+    return tuple(found)
+
+
+IMPORT_MODULE_CALL = re.compile(r"\bimport_module\(\s*[\"']([\w.]+)[\"']")
+
+
 def imported_names(source):
     """Module names a source file imports, including lazy and ``import_module`` imports."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return set()
     names = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-            names.add(node.module)
-            names.update(f"{node.module}.{alias.name}" for alias in node.names)
-        elif (
-            isinstance(node, ast.Call) and node.args
-            and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
-            and getattr(node.func, "attr", getattr(node.func, "id", None)) == "import_module"
-        ):
-            names.add(node.args[0].value)
+    for module, name, _local, level in imports(source):
+        if level or not module:
+            continue
+        names.add(module)
+        if name:
+            names.add(f"{module}.{name}")
     return names
 
 
 def test_importers(stems, tests):
     """Test files that import one of the test modules ``stems``, directly or through each other."""
-    imports = {path.name: {name.split(".")[0] for name in imported_names(read(path))} for path in tests}
+    imported = {path.name: {name.split(".")[0] for name in imported_names(read(path))} for path in tests}
     reached, frontier = set(stems), set(stems)
     while frontier:
-        found = {Path(name).stem for name, names in imports.items()
+        found = {Path(name).stem for name, names in imported.items()
                  if Path(name).stem not in reached and names & frontier}
         reached |= found
         frontier = found
@@ -237,13 +278,81 @@ def changed_names(old_source, new_source):
     return {WHOLE_MODULE} if WHOLE_MODULE in names else names
 
 
-def names_using(source, names):
-    """The top-level names in ``source`` whose definition uses one of ``names``."""
-    sources = top_level_sources(source)
-    if sources is None:
+def names_using(source, names, after_dot=False):
+    """The top-level names in ``source`` whose definition uses one of ``names``.
+
+    With ``after_dot``, ``module.name`` is a use as well as ``name`` alone.
+    """
+    words = top_level_words(source)
+    if words is None:
         return {WHOLE_MODULE}
-    pattern = word_pattern(names)
-    return {name for name, segment in sources.items() if pattern.search(segment)}
+    return {name for name, (alone, dotted) in words.items()
+            if not alone.isdisjoint(names) or after_dot and not dotted.isdisjoint(names)}
+
+
+def closed_names(source, names):
+    """``names`` plus the module's own definitions that use them, at any depth.
+
+    ``plan()`` calls ``_messages()``, which reads ``PROMPT``: a change to ``PROMPT``
+    changes all three, so a test that only calls ``plan()`` is affected.
+    """
+    words = top_level_words(source) if source is not None else None
+    closed = set(names)
+    if not words:
+        return closed
+    frontier = closed
+    while frontier and WHOLE_MODULE not in closed:
+        frontier = {name for name, (alone, _dotted) in words.items()
+                    if name not in closed and not alone.isdisjoint(frontier)}
+        closed |= frontier
+    return closed
+
+
+IDENTIFIER = re.compile(r"(?<!\w)[A-Za-z_]\w*")
+
+
+def words_in(text):
+    """``(identifiers that stand alone, identifiers after a dot)`` anywhere in ``text``."""
+    alone, dotted = set(), set()
+    for match in IDENTIFIER.finditer(text):
+        start = match.start()
+        (dotted if start and text[start - 1] == "." else alone).add(match.group())
+    return frozenset(alone), frozenset(dotted)
+
+
+@functools.lru_cache(maxsize=None)
+def all_words(text):
+    """Every identifier in ``text``, alone or after a dot."""
+    alone, dotted = words_in(text)
+    return alone | dotted
+
+
+@functools.lru_cache(maxsize=None)
+def top_level_words(source):
+    """``words_in`` the source of each top-level name; ``None`` when ``source`` does not parse."""
+    sources = top_level_sources(source)
+    return None if sources is None else {name: words_in(segment) for name, segment in sources.items()}
+
+
+def importer_names(source, module, names):
+    """How an importer of ``module`` writes ``names``: ``(names, also after a dot)``.
+
+    ``from module import a as b`` uses ``a`` as ``b``. A file that holds the module
+    itself (``import module``, ``import module as m``, ``import_module("module")``,
+    ``from package import module``) uses ``a`` as ``m.a``.
+    """
+    written, after_dot = set(names), False
+    for imported, name, local, level in imports(source):
+        if level:
+            continue
+        if name is None:
+            after_dot = after_dot or imported == module or imported.startswith(module + ".")
+        elif imported == module:
+            if name in names:
+                written.add(local)
+        elif f"{imported}.{name}" == module:
+            after_dot = True
+    return written, after_dot
 
 
 def propagated_names(source, names):
@@ -261,8 +370,10 @@ def propagated_names(source, names):
 def affected_modules(changes, modules):
     """Application modules affected by ``{module: changed names}``, following importers.
 
-    An importer is affected when its text uses one of the changed names; its own
-    changed names are then its definitions that use them.
+    In a changed module, the affected names are the changed ones and the module's
+    own definitions that use them (``closed_names``). An importer is affected when
+    one of its definitions uses an affected name; its affected names are those
+    definitions, closed the same way.
     """
     importers = app_importers(modules)
     texts = {}
@@ -272,22 +383,22 @@ def affected_modules(changes, modules):
             texts[name] = read(modules[name])
         return texts[name]
 
-    affected = {name: set(names) for name, names in changes.items() if names}
+    affected = {name: closed_names(text(name), names) for name, names in changes.items() if names}
     pending = list(affected)
     while pending:
         module = pending.pop()
         names = propagated_names(text(module), affected[module])
         if not names:
             continue
-        pattern = word_pattern(names)
         for importer in importers.get(module, ()):
-            if not pattern.search(text(importer)):
+            if all_words(text(importer)).isdisjoint(names):
                 continue
-            uses = names_using(text(importer), names)
+            uses = names_using(text(importer), *importer_names(text(importer), module, names))
             if not uses:
                 continue
             known = affected.setdefault(importer, set())
-            if uses - known:
+            uses = closed_names(text(importer), uses - known) - known
+            if uses:
                 known |= uses
                 pending.append(importer)
     return affected
@@ -321,41 +432,233 @@ def route_prefixes(source, names):
 ROUTE_DECORATORS = {"route", "get", "post", "put", "patch", "delete"}
 
 
-def module_index(tests, module_names):
-    """``{module: test paths that refer to it}`` (see ``module_reference_pattern``)."""
-    pattern = module_reference_pattern(module_names)
-    index = {}
-    for path in tests:
-        for match in pattern.finditer(read(path)):
-            name = next(group for group in match.groups() if group).replace("/", ".")
-            index.setdefault(name, set()).add(path)
-    return index
+def modules_referred(text, pattern):
+    """The application modules ``text`` refers to (see ``module_reference_pattern``)."""
+    return {next(group for group in match.groups() if group).replace("/", ".")
+            for match in pattern.finditer(text)}
 
 
-def tests_for_module(names, source, referring):
-    """The ``referring`` tests that, unless all of the module changed, use a changed name.
+def defined_names(node):
+    """The top-level names a statement defines; none for an ``if`` block or a call."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return [node.name]
+    if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        return [n.id for target in targets for n in ast.walk(target) if isinstance(n, ast.Name)]
+    return []
 
-    A test that only stubs a module (``sys.modules["config"] = ...``) does not
-    depend on what changed in it, so a test is selected when it also names one of
-    ``names`` or requests the URL of a changed route handler.
+
+# The whole of a string such as "name" or "module.name": getattr, setattr, patch().
+DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
+
+
+@functools.lru_cache(maxsize=None)
+def helper_code(source):
+    """``{name: (text, names read, names resolved)}`` for a helper file's top level.
+
+    Module-level statements, the imports among them, are collected under
+    ``WHOLE_MODULE``: importing the file runs them. ``names read`` are the plain
+    identifiers and parameters of a definition (a fixture asks for another by
+    parameter name). ``names resolved`` are what Python looks up when the
+    definition runs: identifiers, attributes (``module.name``), imported names and
+    strings that are exactly a name (``setattr(module, "name", ...)``). A name in a
+    comment, a docstring or a longer string is not one of them.
     """
-    if WHOLE_MODULE in names:
-        return {path.name for path in referring}
-    words = word_pattern(names)
-    prefixes = route_prefixes(source, names) if source is not None else set()
-    return {
-        path.name for path in referring
-        if words.search(read(path)) or any(prefix in read(path) for prefix in prefixes)
-    }
+    tree = parsed(source)
+    if tree is None:
+        words = all_words(source)
+        return {WHOLE_MODULE: (source, words, words)}
+    lines = source.splitlines()
+    code = {}
+    for node in tree.body:
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            continue
+        read_names, resolved = set(), set()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            keys = [WHOLE_MODULE]
+        else:
+            keys = defined_names(node) or [WHOLE_MODULE]
+            for child in ast.walk(node):
+                if isinstance(child, ast.Name):
+                    read_names.add(child.id)
+                    resolved.add(child.id)
+                elif isinstance(child, ast.Attribute):
+                    resolved.add(child.attr)
+                elif isinstance(child, ast.arg):
+                    read_names.add(child.arg)
+                elif isinstance(child, ast.alias):
+                    read_names.add(child.asname or child.name)
+                    resolved.add(child.name)
+                elif (isinstance(child, ast.Constant) and isinstance(child.value, str)
+                      and DOTTED_NAME.fullmatch(child.value)):
+                    resolved.update(child.value.split("."))
+        text = "\n".join(lines[node.lineno - 1:node.end_lineno]) + "\n"
+        for key in keys:
+            entry = code.setdefault(key, ["", set(), set()])
+            entry[0] += text
+            entry[1] |= read_names
+            entry[2] |= resolved
+    return {key: (text, frozenset(read_names), frozenset(resolved))
+            for key, (text, read_names, resolved) in code.items()}
+
+
+class Helpers:
+    """The helper code each test file can run: what it imports from other test
+    files and from ``test_support``, and what that code uses in turn.
+
+    A test reaches the application through this code as well as through its own
+    text: ``HarnessEnvironment`` in ``test_support`` loads
+    ``functions_orchestration_services``, so a test that builds one depends on that
+    module without naming it. Helper code is followed by definition, not by file:
+    a test that imports one fixture from a test file depends on that fixture, the
+    definitions it uses in its own file and what it imports, at any depth. The
+    module-level code of each file on the way counts too.
+    """
+
+    def __init__(self):
+        # Every Python file under functional_tests, by the name a test imports it with:
+        # test_x, test_support.x, route_tests.x.
+        self.paths = {}
+        for path in FUNCTIONAL.rglob("*.py"):
+            parts = path.relative_to(FUNCTIONAL).with_suffix("").parts
+            if "__pycache__" not in parts and parts[-1] not in ("__init__", "conftest"):
+                self.paths[".".join(parts)] = path
+        self._bindings, self._steps, self._reached, self._found, self._evidence = {}, {}, {}, {}, {}
+
+    def bindings(self, path):
+        """``({local name: helper definitions}, helpers loaded whole)`` for a file's imports.
+
+        A definition is ``(helper, name)``; the helper as a module is ``(helper, None)``.
+        """
+        if path not in self._bindings:
+            bound, whole = {}, set()
+            package = ".".join(path.relative_to(FUNCTIONAL).parts[:-1])
+            for module, name, local, level in imports(read(path)):
+                if level:  # from .x import y, inside a package such as test_support
+                    if level != 1 or not package:
+                        continue
+                    module = f"{package}.{module}" if module else package
+                if name is None:
+                    if module not in self.paths:
+                        continue
+                    if local is None or local == module and "." in module:
+                        whole.add(module)  # import_module("test_x"), import test_support.x
+                    else:
+                        bound.setdefault(local, set()).add((module, None))
+                elif module in self.paths:
+                    if name == "*":
+                        whole.add(module)
+                    else:
+                        bound.setdefault(local, set()).add((module, name))
+                elif f"{module}.{name}" in self.paths:  # from test_support import x
+                    bound.setdefault(local, set()).add((f"{module}.{name}", None))
+            self._bindings[path] = (bound, whole)
+        return self._bindings[path]
+
+    def steps(self, definition):
+        """The helper definitions ``definition`` leads to directly."""
+        if definition not in self._steps:
+            helper, name = definition
+            path = self.paths[helper]
+            code = helper_code(read(path))
+            bound, whole = self.bindings(path)
+            if name is None:
+                found = {(helper, key) for key in code}
+            elif name == WHOLE_MODULE:
+                found = {(other, None) for other in whole}
+            else:  # a name not defined here was imported and passed on, or defined in a block
+                found = set(bound.get(name, ()))
+            found.add((helper, WHOLE_MODULE))
+            for word in code[name][1] if name in code else ():
+                if word in code:
+                    found.add((helper, word))
+                found |= bound.get(word, set())
+            self._steps[definition] = found - {definition}
+        return self._steps[definition]
+
+    def reached(self, path):
+        """Every helper definition the test file ``path`` can run."""
+        if path not in self._reached:
+            bound, whole = self.bindings(path)
+            pending = [definition for targets in bound.values() for definition in targets]
+            pending += [(helper, None) for helper in whole]
+            own = ".".join(path.relative_to(FUNCTIONAL).with_suffix("").parts)
+            seen = set()
+            while pending:
+                definition = pending.pop()
+                if definition in seen or definition[0] == own:
+                    continue
+                seen.add(definition)
+                pending.extend(self.steps(definition))
+            self._reached[path] = frozenset(seen)
+        return self._reached[path]
+
+    def evidence(self, path, module_pattern, prefix_pattern):
+        """``(application modules referred to, names resolved, route prefixes named)``
+        in the helper code ``path`` can run. One selection uses one pair of patterns."""
+        reached = self.reached(path)
+        if reached not in self._evidence:
+            referred, resolved, prefixes = set(), set(), set()
+            for definition in reached:
+                if definition not in self._found:
+                    helper, name = definition
+                    text, _read_names, names = helper_code(read(self.paths[helper])).get(name, ("", (), ()))
+                    self._found[definition] = (
+                        modules_referred(text, module_pattern), names,
+                        {match.group(1) for match in prefix_pattern.finditer(text)} if prefix_pattern else (),
+                    )
+                found = self._found[definition]
+                referred.update(found[0])
+                resolved.update(found[1])
+                prefixes.update(found[2])
+            self._evidence[reached] = (referred, resolved, prefixes)
+        return self._evidence[reached]
+
+
+def tests_for_modules(affected, modules, tests):
+    """The test files that depend on what changed in the ``affected`` application modules.
+
+    A test depends on a module when its own text or the helper code it can run
+    (``Helpers``) refers to the module. Unless all of the module changed, the test
+    or that helper code must also use one of the module's affected names, or
+    request the URL of an affected route handler: a test that only stubs a module
+    (``sys.modules["config"] = ...``) does not depend on what changed in it.
+
+    In the test's own text a name counts wherever it stands as a whole word, alone
+    or after a dot (``planner.plan_request``), so a test that asserts on source
+    text is found. In helper code it must be a name Python resolves (see
+    ``helper_code``): helper code is shared by many tests, and prose that happens
+    to hold the word would select all of them.
+    """
+    module_pattern = module_reference_pattern(set(affected))
+    prefixes = {name: route_prefixes(read(modules[name]), names)
+                for name, names in affected.items() if name in modules and WHOLE_MODULE not in names}
+    every_prefix = set().union(*prefixes.values()) if prefixes else set()
+    # Longest first, and looked for at every position: "/api/groups/" also counts
+    # inside "/api/groups/agents/".
+    prefix_pattern = re.compile(rf"(?=({_alternation(every_prefix)}))") if every_prefix else None
+    helpers = Helpers()
+    selected = set()
+    for path in tests:
+        text = read(path)
+        referred, resolved, helper_prefixes = helpers.evidence(path, module_pattern, prefix_pattern)
+        for name in modules_referred(text, module_pattern) | referred:
+            names = affected[name]
+            wanted = prefixes.get(name, ())
+            if (
+                WHOLE_MODULE in names
+                or not names.isdisjoint(all_words(text))
+                or any(prefix in text for prefix in wanted)
+                or not names.isdisjoint(resolved)
+                or any(found.startswith(prefix) for prefix in wanted for found in helper_prefixes)
+            ):
+                selected.add(path.name)
+                break
+    return selected
 
 
 def _alternation(words):
     return "|".join(sorted((re.escape(word) for word in words), key=len, reverse=True))
-
-
-def word_pattern(words):
-    """Any of ``words`` as a whole identifier (not part of a dotted name)."""
-    return re.compile(r"(?<![\w.])(?:" + _alternation(words) + r")(?!\w)") if words else None
 
 
 def module_reference_pattern(names):
@@ -479,10 +782,7 @@ def select(changed, known_failure_files=(), old_source=None):
         affected = affected_modules(changes, modules)
         for name in app_changed - set(affected):
             affected[name] = {WHOLE_MODULE}  # deleted, or nothing parsed: every test of it
-        index = module_index(tests, set(affected))
-        for name, names in affected.items():
-            source = read(modules[name]) if name in modules else None
-            selected |= tests_for_module(names, source, index.get(name, ()))
+        selected |= tests_for_modules(affected, modules, tests)
 
     if file_names:
         # A template, script or V2 UI source, by its file name.
