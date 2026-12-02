@@ -2,6 +2,25 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.528)**
+
+#### New Features
+
+*   **Home Page Layout Blocks and Content Width**
+    *   The home page text can align passages on their own with `:::left`, `:::center` or `:::right` … `:::`, and set passages side by side with `:::columns` (or `:::columns cards`) and `+++` between columns. Columns stack on a phone. The existing alignment setting is now the default for text outside a block.
+    *   A new **Content Width** setting (Narrow 640 px, Standard 768 px, Wide 1040 px, Full) replaces V2's fixed 768 px column and applies to the classic and modern-style home pages as well.
+    *   Markdown tables now render on the classic home page; they already did in V2. On a narrow screen a wide table scrolls in its own box.
+    *   Both Admin Settings editors gain Left, Center, Right, 2 columns, 3 columns and Table buttons, and both previews show the blocks as the home page will.
+    *   The server, V2 and the classic admin preview parse the same grammar, and a test checks the three stay in step. Every passage still goes through the existing sanitizer.
+    *   (Ref: `functions_landing_layout.py`, `static/css/landing-layout.css`, `static/js/admin/admin_landing_layout.js`, `v2_ui/src/lib/landingLayout.ts`, `PlainMarkdown.tsx`, `HomePage.tsx`, `docs/explanation/features/HOME_PAGE_LAYOUT_AND_TITLE_PLACEMENT.md`)
+
+#### User Interface Enhancements
+
+*   **Application Title Shown per Location**
+    *   **Hide Application Title** is replaced by three switches: navigation (sidebar and top bar), home page, and sign-in and access pages. A logo that already carries the name can drop the repeated home page heading while the sidebar keeps the title.
+    *   An install that had the title hidden keeps it hidden everywhere: the stored setting migrates to all three switches on load.
+    *   (Ref: `functions_settings.py` `normalize_app_title_visibility_settings`, `admin_settings_fields.py`, `route_backend_v2.py`, `Sidebar.tsx`, `_sidebar_nav.html`, `_top_nav.html`, `modern/standalone_base.html`)
+
 ### **(v0.261.527)**
 
 #### Bug Fixes
