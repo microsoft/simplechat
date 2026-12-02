@@ -458,6 +458,16 @@ def revise_image_message(
             if mask_regions and mask is None:
                 raise ImageEditError('The selected region contains no editable pixels.', 'invalid_image_mask', 400)
         effective_prompt = compose_edit_prompt(current_prompt, normalized_instruction, mask)
+        # An instruction can ask for what only the rendering controls can do -- a transparent
+        # background above all, which prompt text alone paints as a checkerboard. The
+        # instruction is read for those options; any the request set itself are kept.
+        from functions_image_instruction_options import resolve_instruction_image_options
+
+        rendering = resolve_instruction_image_options(
+            settings, normalized_instruction, capability,
+            explicit={'size': size, 'quality': quality, 'background': background},
+        )
+        size, quality, background = rendering['size'], rendering['quality'], rendering['background']
     elif revision_origin == ORIGIN_PROMPT:
         normalized_instruction = ''
         effective_prompt = normalize_prompt(prompt)
@@ -478,6 +488,9 @@ def revise_image_message(
         quality=quality,
         background=background,
         operation=effective_operation,
+        # A source edit should keep what the instruction does not change, so the models that
+        # accept it are asked to preserve the source's detail.
+        input_fidelity='high' if effective_operation == 'edit' and capability.get('input_fidelity') else '',
     )
 
     stored = store_revision_image(
@@ -647,6 +660,7 @@ def request_image_edit(
     quality='',
     background='',
     operation='',
+    input_fidelity='',
 ):
     """Ask the model for an edited image, returning its bytes and how it was produced.
 
@@ -686,6 +700,7 @@ def request_image_edit(
         else:
             generated_source = request_edited_image_source(
                 settings, prompt, source_image, mask=mask, size=size, quality=quality, background=background,
+                input_fidelity=input_fidelity,
             )
     except ImageGenerationError as exc:
         raise ImageEditError(exc.public_message, exc.code, exc.status_code, exc.context) from exc
