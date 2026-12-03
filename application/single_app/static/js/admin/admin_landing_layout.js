@@ -162,6 +162,17 @@
         cm.focus();
     }
 
+    function insertCards(editor, count) {
+        const cm = editor.codemirror;
+        const prefix = ensureOwnLine(cm);
+        const cards = [];
+        for (let index = 1; index <= count; index += 1) {
+            cards.push(`### Card ${index}\nText for card ${index}.`);
+        }
+        cm.replaceSelection(`${prefix}:::columns cards\n${cards.join('\n+++\n')}\n:::\n`);
+        cm.focus();
+    }
+
     function insertTable(editor) {
         const cm = editor.codemirror;
         const prefix = ensureOwnLine(cm);
@@ -207,6 +218,12 @@
                 action: (editor) => insertColumns(editor, 3),
                 className: 'bi bi-layout-three-columns',
                 title: 'Insert three columns',
+            },
+            {
+                name: 'landing-cards',
+                action: (editor) => insertCards(editor, 3),
+                className: 'bi bi-card-text',
+                title: 'Insert three cards',
             },
             {
                 name: 'landing-table',
