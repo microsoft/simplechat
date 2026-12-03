@@ -729,6 +729,9 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):
         record['task_completeness'] = deepcopy(result['task_completeness'])
+    if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:
+        # How many charts the step wrote with no values in them; they are not in its content.
+        record['charts_left_out'] = result['charts_left_out']
     record['role'] = step['role']
     task = result.get('task_result')
     if task is not None:

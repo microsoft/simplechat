@@ -200,6 +200,7 @@ _VISUAL_FENCES = {KIND_CHART: f'```{INLINE_CHART_BLOCK_LANGUAGE}', KIND_DIAGRAM:
 # Why the answer does not show a chart or diagram the user asked for. The text is what users see.
 VISUAL_DELIVERY_MESSAGES = {
     'chart_not_created': 'The chart could not be created from the retrieved data.',
+    'chart_without_values': 'The results held no values to chart.',
     'not_in_answer': 'The answer did not include it.',
     'step_not_completed': 'The step that makes it did not finish.',
 }
@@ -1626,6 +1627,93 @@ def _draws_charts(step):
     )
 
 
+_CHART_BLOCK = re.compile(
+    r'```' + re.escape(INLINE_CHART_BLOCK_LANGUAGE) + r'[ \t]*\r?\n(.*?)```[ \t]*\r?\n?', re.S,
+)
+CHART_FINDING_MAX_DATASETS = 8
+
+
+def _holds_number(value):
+    """Whether a chart value is, or holds, a finite number. A missing value and text are not."""
+    if type(value) in (int, float):
+        return value == value and value not in (float('inf'), float('-inf'))
+    if isinstance(value, dict):
+        return any(_holds_number(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_holds_number(item) for item in value)
+    return False
+
+
+def _chart_without_values(payload):
+    """What a chart block that holds no number says of itself, or None for any other block.
+
+    Its title, how many labels it has and, for each dataset, its label, how many values it
+    lists and how many of them are numbers. A block that is not a chart with a list of
+    datasets is not judged: its shape is not this check's to know.
+    """
+    data = payload.get('data') if isinstance(payload, dict) else None
+    datasets = data.get('datasets') if isinstance(data, dict) else None
+    if type(datasets) is not list:
+        return None
+    datasets = [item for item in datasets if isinstance(item, dict)]
+    if any(_holds_number(item.get('data')) for item in datasets):
+        return None
+    title = payload.get('title')
+    labels = data.get('labels')
+    return {
+        'title': title[:120] if isinstance(title, str) and title.strip() else None,
+        'labels': len(labels) if type(labels) is list else 0,
+        'datasets': [
+            {
+                'label': str(item.get('label'))[:80] if item.get('label') is not None else None,
+                'values': len(item['data']) if type(item.get('data')) is list else 0, 'numbers': 0,
+            }
+            for item in datasets[:CHART_FINDING_MAX_DATASETS]
+        ],
+    }
+
+
+def charts_without_values(text):
+    """Each chart block in ``text`` that holds no number, as the facts its author is told."""
+    found = []
+    for match in _CHART_BLOCK.finditer(text if isinstance(text, str) else ''):
+        try:
+            facts = _chart_without_values(json.loads(match.group(1)))
+        except (TypeError, ValueError):
+            continue
+        if facts is not None:
+            found.append(facts)
+    return found
+
+
+def strip_charts_without_values(text):
+    """``text`` without its chart blocks that hold no number, and how many were taken out.
+
+    A chart with nothing in it is not a chart the person asked for, and the page would draw
+    its empty axes (run 12: a chart of five missing values, shown as delivered). The text is
+    returned unchanged where taking the charts out would leave nothing.
+    """
+    if not isinstance(text, str):
+        return text, 0
+    removed = 0
+
+    def drop(match):
+        nonlocal removed
+        try:
+            empty = _chart_without_values(json.loads(match.group(1))) is not None
+        except (TypeError, ValueError):
+            empty = False
+        if not empty:
+            return match.group(0)
+        removed += 1
+        return ''
+
+    stripped = _CHART_BLOCK.sub(drop, text)
+    if not removed or not stripped.strip():
+        return text, 0
+    return re.sub(r'\n{3,}', '\n\n', stripped).rstrip() + ('\n' if text.endswith('\n') else ''), removed
+
+
 def has_visual_block(text, kind):
     """The same format-presence check for compose correction and final answer delivery."""
     return _VISUAL_FENCES[kind] in text
@@ -1694,7 +1782,7 @@ def show_gathered_charts(text, charts):
     return place_chart_blocks(text, missing) if missing else text
 
 
-def visual_delivery(plan, statuses, answer, charts):
+def visual_delivery(plan, statuses, answer, charts, *, without_values=None):
     """Whether the answer shows each chart and diagram the user asked for, and what to run again.
 
     Returns ``(states, redraw)``. ``states`` has one ``{'id', 'state', 'message'}`` entry, without
@@ -1703,7 +1791,10 @@ def visual_delivery(plan, statuses, answer, charts):
     because the file's own status covers it. ``redraw`` lists the steps that finished without the
     chart or diagram the plan asked of them; a retry runs them, and every step computed from
     them, again. ``charts`` is ``gathered_charts``' result and ``answer`` the published text.
+    ``without_values`` are the steps whose chart was left out because it held no number; a
+    chart missing for that reason is reported as that.
     """
+    without_values = set(without_values or ())
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
     final_step, _ = _final_step_id(plan.get('final_response'))
     answer_steps = _shown_steps(steps, final_step, include_files=False, include_images=False)
@@ -1735,7 +1826,10 @@ def visual_delivery(plan, statuses, answer, charts):
                 elif has_visual_block(answer, kind):
                     shown = True
                 else:
-                    reasons.append('not_in_answer')
+                    reasons.append(
+                        'chart_without_values'
+                        if kind == KIND_CHART and step['step_id'] in without_values else 'not_in_answer'
+                    )
                     again.append(step['step_id'])
         if shown:
             states.append({'id': deliverable['id'], 'state': 'delivered'})

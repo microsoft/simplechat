@@ -1813,7 +1813,13 @@ class HarnessExecution:
         statuses = {step.get("step_id"): step.get("status") for step in current.get("execution_steps") or []}
         # Deterministic, model-free: whether the answer shows each chart and diagram the user asked for.
         visual_states, redraw = (
-            visual_delivery(self.record["plan"], statuses, prepared, charts)
+            visual_delivery(
+                self.record["plan"], statuses, prepared, charts,
+                without_values={
+                    step.get("step_id") for step in current.get("execution_steps") or []
+                    if isinstance(step, dict) and step.get("charts_left_out")
+                },
+            )
             if error is None and status not in {"waiting", "cancelled"} else ([], [])
         )
         if status == "completed" and any(state["state"] == "not_delivered" for state in visual_states):
