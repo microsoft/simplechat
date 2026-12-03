@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v0.261.547 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.546 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.545 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v0.261.544 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -418,6 +419,15 @@ This page includes the latest release notes inline. Older release sections are s
 | v0.235.003 | [Release notes 0.235 series]({{ '/explanation/release-notes/v0.235/' | relative_url }}) |
 
 ## Latest release notes
+
+### **(v0.261.547)**
+
+#### User Interface Enhancements
+
+*   **Cards Button In The Home Page Text Editor**
+    *   The home page text editor in classic Admin Settings (Branding) and V2 Admin Settings (Appearance) has a Cards button. It inserts three `:::columns cards` columns, each drawn as a card, ready to edit. Before, cards meant inserting columns and changing `:::columns` to `:::columns cards` by hand.
+    *   The column buttons' tooltips and the help text under the editor now point to the button instead of the manual edit.
+    *   (Ref: `admin_landing_layout.js`, `fields.tsx`, `admin/_panes/branding.html`, `test_landing_page_layout_blocks.py`, `HOME_PAGE_LAYOUT_AND_TITLE_PLACEMENT.md`)
 
 ### **(v0.261.546)**
 
