@@ -2,7 +2,7 @@
 # test_single_app_template_json_bootstrap_safety.py
 """
 Functional test for single_app template JSON bootstrap safety.
-Version: 0.240.073
+Version: 0.261.548
 Implemented in: 0.240.020
 
 This test ensures the workspace and admin templates emit bootstrapped JSON as
@@ -96,7 +96,13 @@ def test_single_app_templates_bootstrap_json_with_direct_literals():
     for template_name, case in TEMPLATE_CASES.items():
         content = case["path"].read_text(encoding="utf-8")
 
-        missing_safe = [snippet for snippet in case["safe"] if snippet not in content]
+        # Flask's tojson already returns markup-safe JSON, so a trailing |safe changes
+        # nothing; c1a0637c4 (#904) dropped it from workspace.html. Either form is a
+        # direct literal.
+        missing_safe = [
+            snippet for snippet in case["safe"]
+            if snippet not in content and snippet.replace(")|safe }}", ") }}").replace("|tojson|safe }}", "|tojson }}") not in content
+        ]
         if missing_safe:
             failures.append(f"{template_name} missing safe snippets: {missing_safe}")
 

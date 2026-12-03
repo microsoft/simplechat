@@ -2,7 +2,7 @@
 # test_workflow_file_sync_prompt_context.py
 """
 Functional test for File Sync prompt context reaching the first workflow task.
-Version: 0.261.241
+Version: 0.261.548
 Implemented in: 0.250.226
 Stub namespace extended for workflow Merge tasks in: 0.261.241
 
@@ -183,7 +183,9 @@ def test_first_task_receives_context_and_later_tasks_do_not() -> None:
     assert "[Previous workflow task output]" in second["task_prompt"]
 
     runner_source = read_text(RUNNER_FILE)
-    assert "include_file_sync_context=task_index == 0," in runner_source, (
+    # 4b84e5ddd (structured control flow) keeps the first-task gate for sequence
+    # workflows and leaves version 3 (structured) definitions out of it.
+    assert "include_file_sync_context=task_index == 0 and not structured_definition," in runner_source, (
         "The sequence must gate File Sync context on the first task explicitly."
     )
     assert "if include_document_action and file_sync_context:" not in runner_source, (

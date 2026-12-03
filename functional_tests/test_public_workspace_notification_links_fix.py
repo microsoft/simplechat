@@ -2,7 +2,7 @@
 # test_public_workspace_notification_links_fix.py
 """
 Functional test for the public workspace notification links.
-Version: 0.261.148
+Version: 0.261.548
 Implemented in: 0.261.146
 V2 links checked against the V2 router: 0.261.148
 
@@ -192,9 +192,15 @@ def test_the_fixed_links_quote_the_workspace_id():
 
 
 def _spa_routes():
-    """The V2 router's own paths, read from App.tsx, without the catch-all that redirects home."""
-    paths = re.findall(r'<Route\s+path="([^"]+)"', APP_TSX.read_text(encoding="utf-8"))
-    return [path for path in paths if path != SPA_CATCH_ALL]
+    """The V2 router's own paths, read from App.tsx, without the catch-all that redirects home.
+
+    The Terms of Use (d1b9be417) and Access restricted (ab55a8f87) pages render on their
+    own before the router, chosen by ``location.pathname === '<path>'``; they are pages too.
+    """
+    app_source = APP_TSX.read_text(encoding="utf-8")
+    paths = re.findall(r'<Route\s+path="([^"]+)"', app_source)
+    standalone_pages = re.findall(r"const on\w+Page = location\.pathname === '([^']+)';", app_source)
+    return [path for path in paths if path != SPA_CATCH_ALL] + standalone_pages
 
 
 @pytest.fixture(scope="module")

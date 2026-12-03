@@ -1,7 +1,7 @@
 # test_personal_workflows_feature.py
 """
 Functional test for personal workflows feature.
-Version: 0.241.106
+Version: 0.261.548
 Implemented in: 0.241.029
 
 This test ensures personal workflows are wired through backend routes,
@@ -65,7 +65,8 @@ def test_personal_workflows_feature_wiring():
     assert "'require_member_of_workflow_user': False" in settings_content, (
         "Expected functions_settings.py to default require_member_of_workflow_user to False."
     )
-    assert "register_route_backend_workflows(app)" in app_content, (
+    # Routes are registered as blueprints since 094424bc0.
+    assert "register_route_blueprint('backend_workflows', register_route_backend_workflows, user_required_blueprint)" in app_content, (
         "Expected app.py to register the backend workflow routes."
     )
     assert "run_workflow_scheduler_loop" in background_tasks_content, (

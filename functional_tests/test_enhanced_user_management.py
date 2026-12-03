@@ -2,7 +2,7 @@
 # test_enhanced_user_management.py
 """
 Functional test for enhanced user management with profile images and detailed metrics.
-Version: 0.230.018
+Version: 0.261.548
 Implemented in: 0.230.018
 
 This test ensures that the enhanced user management system correctly:
@@ -14,10 +14,9 @@ This test ensures that the enhanced user management system correctly:
 """
 
 import sys
-import os
 
 # Import required modules
-from application.single_app.route_backend_control_center import enhance_user_with_activity
+from route_backend_control_center import enhance_user_with_activity
 
 def test_enhanced_user_activity():
     """Test enhanced user activity data extraction."""
@@ -50,34 +49,37 @@ def test_enhanced_user_activity():
         assert enhanced_user['profile_image'] == test_user['settings']['profileImage'], "Profile image should match settings"
         print("✅ Profile image extraction working correctly")
         
-        # Validate chat metrics structure
+        # Validate chat metrics structure. #584 (89c032599) replaced the estimated
+        # chat_volume_3m/estimated_size metrics with counts and the measured size of
+        # the message content.
         assert 'chat_metrics' in enhanced_user['activity'], "Chat metrics should be present"
         chat_metrics = enhanced_user['activity']['chat_metrics']
         
-        required_chat_fields = ['total_conversations', 'total_messages', 'chat_volume_3m', 'estimated_size']
+        required_chat_fields = ['total_conversations', 'total_messages', 'total_content_size']
         for field in required_chat_fields:
             assert field in chat_metrics, f"Chat metrics should include {field}"
         print("✅ Chat metrics structure is correct")
         
-        # Validate document metrics structure
+        # Validate document metrics structure. Since #584 the storage size is the
+        # measured storage account size, and enhanced citations are an app setting the
+        # frontend reads itself, so the user's metrics must not carry a copy of it.
         assert 'document_metrics' in enhanced_user['activity'], "Document metrics should be present"
         doc_metrics = enhanced_user['activity']['document_metrics']
         
-        required_doc_fields = ['personal_workspace_enabled', 'enhanced_citation_enabled', 'total_documents', 'total_storage_size', 'ai_search_size']
+        required_doc_fields = ['personal_workspace_enabled', 'total_documents', 'storage_account_size', 'ai_search_size']
         for field in required_doc_fields:
             assert field in doc_metrics, f"Document metrics should include {field}"
+        assert 'enhanced_citation_enabled' not in doc_metrics, "Enhanced citations come from app settings, not user data"
         print("✅ Document metrics structure is correct")
         
         # Validate feature flags
         assert doc_metrics['personal_workspace_enabled'] == True, "Personal workspace should be enabled"
-        assert doc_metrics['enhanced_citation_enabled'] == True, "Enhanced citation should be enabled"
         print("✅ Feature flags extracted correctly")
         
-        # Validate activity timestamps structure
-        assert 'last_chat_activity' in enhanced_user['activity'], "Last chat activity should be tracked"
-        assert 'last_document_activity' in enhanced_user['activity'], "Last document activity should be tracked"
-        assert 'last_login' in enhanced_user['activity'], "Last login should be tracked"
-        print("✅ Activity timestamp structure is correct")
+        # Validate activity structure: login and token metrics sit beside chat and documents.
+        assert 'last_login' in enhanced_user['activity']['login_metrics'], "Last login should be tracked"
+        assert 'total_tokens' in enhanced_user['activity']['token_metrics'], "Token usage should be tracked"
+        print("✅ Activity structure is correct")
         
         # Test with user without profile image
         test_user_no_image = {
@@ -93,7 +95,6 @@ def test_enhanced_user_activity():
         enhanced_no_image = enhance_user_with_activity(test_user_no_image)
         assert enhanced_no_image['profile_image'] is None, "Profile image should be None when not set"
         assert enhanced_no_image['activity']['document_metrics']['personal_workspace_enabled'] == False, "Personal workspace should be disabled"
-        assert enhanced_no_image['activity']['document_metrics']['enhanced_citation_enabled'] == False, "Enhanced citation should be disabled"
         print("✅ Handling users without profile images or disabled features")
         
         print("✅ Enhanced User Management test passed successfully!")

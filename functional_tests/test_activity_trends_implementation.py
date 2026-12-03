@@ -2,7 +2,7 @@
 # test_activity_trends_implementation.py
 """
 Functional test for Activity Trends implementation in Control Center.
-Version: 0.261.518
+Version: 0.261.548
 Implemented in: 0.230.003
 
 This test ensures that the Activity Trends functionality works correctly in the Control Center,
@@ -15,8 +15,6 @@ from test_support.versioning import app_version_is_at_least  # noqa: E402
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 import requests
-import json
-from datetime import datetime, timedelta
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -94,10 +92,10 @@ def test_route_definition():
                 return False
                 
             # Check for required functions
+            # 5cd2f28b9 replaced the sample-data generator with real activity data.
             required_functions = [
                 "api_get_activity_trends",
-                "get_activity_trends_data", 
-                "generate_sample_activity_data"
+                "get_activity_trends_data",
             ]
             
             for func in required_functions:
@@ -211,11 +209,15 @@ def test_javascript_functionality():
                 content = f.read()
                 
             # Check for activity trends methods
+            # 6ec77ee5f split the single activity chart into one chart per metric.
             required_methods = [
                 "loadActivityTrends",
-                "renderActivityChart",
+                "renderLoginsChart",
+                "renderChatsChart",
+                "renderDocumentsChart",
+                "renderTokensChart",
                 "changeTrendPeriod",
-                "showActivityTrendsError"
+                "showAllChartsError"
             ]
             
             for method in required_methods:
@@ -233,7 +235,7 @@ def test_javascript_functionality():
                 return False
                 
             # Check for activity trends properties
-            if "activityChart" in content and "currentTrendDays" in content:
+            if all(chart in content for chart in ("loginsChart", "chatsChart", "documentsChart", "tokensChart")) and "currentTrendDays" in content:
                 print("✅ Activity trends properties found in ControlCenter class")
             else:
                 print("❌ Activity trends properties not found in ControlCenter class")

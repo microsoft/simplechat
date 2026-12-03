@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the SimpleChat agent action.
-Version: 0.241.038
+Version: 0.261.548
 Implemented in: 0.241.038
 
 This test ensures the SimpleChat action is discoverable, supports per-agent
@@ -160,6 +160,10 @@ def test_simplechat_action_defaults_feed_runtime_overlay():
         "invite_group_conversation_members",
         "add_conversation_message",
         "upload_markdown_document",
+        # #912 added Word and PowerPoint uploads; an action that grants Markdown uploads
+        # and says nothing about them grants them too.
+        "upload_word_document",
+        "upload_powerpoint_document",
         "create_personal_workflow",
         "create_personal_collaboration_conversation"
     ], "Runtime overlay should honor action-level SimpleChat capability defaults when no agent override exists"

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for tabular Claude model endpoint support.
-Version: 0.250.172
+Version: 0.261.548
 Implemented in: 0.241.186
 Updated in: 0.250.172
 
@@ -91,8 +91,18 @@ def test_claude_tabular_uses_direct_planner_fallback():
 def test_runtime_helper_supports_claude_sk_services():
     """Validate runtime helper can build Anthropic SK services from context."""
     source_text = read_text(RUNTIME_HELPER)
-    assert_contains(source_text, "'claude'", "Claude provider allowlist")
-    assert_contains(source_text, "MODEL_ENDPOINT_PROVIDER_CUSTOM", "Custom provider allowlist")
+    # 864bfe8eb wrote the allowlist as literals; read its values rather than its spelling.
+    allowlist = None
+    for node in ast.parse(source_text).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "MODEL_ENDPOINT_PROVIDER_ALLOWLIST" for target in node.targets
+        ):
+            allowlist = ast.literal_eval(node.value)
+    assert allowlist is not None, "MODEL_ENDPOINT_PROVIDER_ALLOWLIST not found"
+    providers_source = read_text(APP_ROOT / "functions_model_endpoint_providers.py")
+    assert_contains(providers_source, 'MODEL_ENDPOINT_PROVIDER_CUSTOM = "custom"', "Custom provider id")
+    assert "claude" in allowlist, "Claude provider allowlist"
+    assert "custom" in allowlist, "Custom provider allowlist"
     assert_contains(source_text, "resolve_model_endpoint_from_context", "model context re-resolution")
     assert_contains(source_text, "AnthropicSemanticKernelChatCompletion", "Anthropic SK adapter")
     assert_contains(source_text, "sanitize_model_endpoint_auth_for_context", "non-secret auth context")

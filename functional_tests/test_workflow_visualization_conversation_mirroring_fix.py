@@ -2,7 +2,7 @@
 # test_workflow_visualization_conversation_mirroring_fix.py
 """
 Functional test for workflow visualization conversation mirroring.
-Version: 0.241.052
+Version: 0.261.548
 Implemented in: 0.241.052
 
 This test ensures workflow agent runs persist tool citations on the workflow
@@ -58,7 +58,8 @@ def test_workflow_runner_persists_agent_citations_on_workflow_messages():
     workflow_runner_source = _read(WORKFLOW_RUNNER_FILE)
 
     required_fragments = [
-        'def _build_agent_citations_from_invocations(user_id, conversation_id):',
+        # 864bfe8eb added the execution whose invocations are read.
+        'def _build_agent_citations_from_invocations(user_id, conversation_id, execution=None):',
         "'agent_citations': prepared_agent_citations,",
         "'agent_display_name': result.get('agent_display_name'),",
         "'agent_name': result.get('agent_name'),",
@@ -85,7 +86,8 @@ def test_workflow_runner_mirrors_visualizations_into_created_conversations():
         "'create_personal_conversation',",
         'mirror_source_message_to_collaboration(',
         '_mirror_assistant_message_to_personal_conversation(',
-        '_filter_visualization_agent_citations(raw_agent_citations)',
+        # b68103f84 filters the result message's citations where it mirrors them.
+        "retained_citations = _filter_visualization_agent_citations(result_message.get('agent_citations') or [])",
         '_mirror_workflow_visualizations_to_created_conversations(',
     ]
 

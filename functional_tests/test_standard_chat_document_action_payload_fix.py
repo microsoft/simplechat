@@ -2,7 +2,7 @@
 # test_standard_chat_document_action_payload_fix.py
 """
 Functional test for standard chat document action payload fix.
-Version: 0.241.095
+Version: 0.261.548
 Implemented in: 0.241.075
 
 This test ensures standard chat omits disabled document-action payload fields
@@ -50,7 +50,9 @@ def test_standard_chat_omits_disabled_document_action_payloads():
     assert 'document_action: documentAction,' not in chat_messages_content, (
         "Standard chat should no longer serialize document_action unconditionally."
     )
-    assert 'return requestPayload;' in chat_messages_content, (
+    # e965ae640 passes the trimmed payload through applySavedAnalysisContext, which
+    # returns it unchanged unless a saved Analyze answer is the context.
+    assert 'return applySavedAnalysisContext(requestPayload);' in chat_messages_content, (
         "Expected buildChatRequestPayload to return the trimmed request payload."
     )
 

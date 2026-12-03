@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Outlook MSG file upload support.
-Version: 0.242.072
+Version: 0.261.548
 Implemented in: 0.242.063
 
 This test ensures Outlook .msg files are accepted for workspace and chat uploads,
@@ -206,12 +206,20 @@ def test_msg_processor_and_chat_paths_are_wired():
         ],
         "chat .msg handling",
     )
-    assert_contains(chat_template_source, [".docx,.msg", "docx, msg"], "chat picker .msg support")
+    # The chat picker's accept list and its tooltip both name .msg (#912 and 864bfe8eb
+    # added .dotx in front of it, so read the lists rather than a neighbouring pair).
+    accept_match = re.search(r'id="file-input" accept="([^"]*)"', chat_template_source)
+    assert accept_match, "chat picker file input not found"
+    assert ".msg" in accept_match.group(1).split(","), "chat picker must accept .msg files"
+    tooltip_match = re.search(r'id="choose-file-btn"[^>]*title="[^"(]*\(([^)]*)\)', chat_template_source)
+    assert tooltip_match, "chat picker tooltip not found"
+    assert "msg" in [kind.strip() for kind in tooltip_match.group(1).split(",")], "chat picker tooltip must list msg"
     assert_contains(
         group_route_source,
         [
-            "allowed_extensions = sorted(get_allowed_extensions(",
-            "allowed_extensions_str = \"Allowed: \" + \", \".join(allowed_extensions)",
+            # 4db9f931e moved the label to grouped categories from the same central list.
+            "allowed_extension_categories = get_allowed_extension_categories(",
+            "allowed_extension_categories=allowed_extension_categories,",
         ],
         "central group workspace extension label",
     )

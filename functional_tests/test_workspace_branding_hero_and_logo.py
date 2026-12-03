@@ -1,7 +1,7 @@
 # test_workspace_branding_hero_and_logo.py
 """
 Functional test for workspace branding hero and logo support.
-Version: 0.241.177
+Version: 0.261.548
 Implemented in: 0.241.125
 
 This test ensures that group and public workspace branding metadata, logo
@@ -303,7 +303,8 @@ def test_workspace_manage_and_active_pages_include_branding_hooks():
             'function filterPublicDropdownItems()',
             'const shouldShowSearch = userPublics.length > 0;',
             "publicSearchInput.addEventListener('input', filterPublicDropdownItems);",
-            'No public workspaces are available. Select My Workspaces to create one.',
+            # eea8b7156 names public workspaces by the configured display name.
+            'emptyItem.textContent = `No ${publicWorkspaceLowerPlural} available. Select My Workspaces to create one.`;',
         ],
         "public workspace script",
     )
