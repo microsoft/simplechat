@@ -1,0 +1,427 @@
+# functions_orchestration_plan_successor.py
+"""The plan that follows a failed attempt, and the one check every such plan passes.
+
+Version: 0.261.551
+Implemented in: 0.261.551
+
+A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The
+plan has one of three writers.
+
+- The approved plan itself, run again from the step that failed.
+- The server, where it can write the plan from the failed attempt alone: an answer from
+  partial results, or a file's content written as the reply.
+- The planner, given how every step of the attempt ended. This is the general case, and
+  the only one that costs a model call.
+
+Whoever wrote it, a successor that is not the approved plan passes ``check_successor_plan``:
+
+- A step that completed is kept exactly as it ran. Its saved definition is the server's:
+  the planner names it and never rewrites it.
+- Any other step is replaced or left out. A step that is to run now takes a step ID no
+  step of the approved plan has, which the server sees to.
+- A new step uses a capability the approved plan uses, or writes from results. It never
+  acts outside the conversation and never needs the person's approval to run.
+- No step names a source outside the approved plan's sources and the person's selection.
+- Every deliverable of the approved plan is still planned, or is stated as not delivered.
+  The reply then says so.
+
+A plan that breaks one of these is refused with what broke it, by name. The planner is told
+through the same bounded correction as for a first plan.
+
+Nothing here reads storage or calls a model. Design: section 7.5 of
+docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
+"""
+
+import json
+from copy import deepcopy
+
+from functions_orchestration_registry import (
+    CAPABILITY_COMPOSE, approval_floor_capability_ids, external_effect_capability_ids,
+)
+from functions_orchestration_schema import (
+    PlanValidationError, plan_document_ids, safe_failure, validate_generated_plan_tabular_admission,
+)
+
+PLAN_REVISION_SETTING = 'enable_chat_orchestration_plan_revision'
+PLAN_REVISION_CODE = 'plan_revision_invalid'
+PLAN_REVISION_ACCEPTED = 'accepted'
+PLAN_REVISION_NOT_ACCEPTED = 'not_accepted'
+WRITTEN_BY_PLANNER = 'planner'
+# The observation a planner is given when it is asked to revise: how the attempt ended.
+ATTEMPT_OUTCOME_OBSERVATION = 'attempt_outcome'
+# One failed step's finding is shown whole or not at all, so it is never cut mid-value.
+FINDING_DETAIL_MAX_CHARS = 6000
+_RETAINED = ('completed', 'partial')
+_PLANNER_PLAN_FIELDS = (
+    'planner_contract_version', 'intent', 'assumptions', 'deliverables', 'steps', 'final_response',
+)
+_FAILURE_FIELDS = ('code', 'message', 'calculation_cause', 'provider_status', 'repeats_on_retry')
+
+
+def plan_revision_enabled(settings):
+    """Whether the planner may be asked to revise a plan after a failed attempt."""
+    return (settings or {}).get(PLAN_REVISION_SETTING) is True
+
+
+def _steps(plan):
+    return [step for step in (plan or {}).get('steps') or [] if isinstance(step, dict)]
+
+
+def _same_step(left, right):
+    # Imported here, not at the top: the checkpoint module loads the planner, which loads
+    # this module for its refusal code, so a top-level import would be circular.
+    from functions_orchestration_checkpoints import effective_plan
+
+    return effective_plan({'steps': [left]}) == effective_plan({'steps': [right]})
+
+
+def _refused(rule, message, **feedback):
+    return PlanValidationError(
+        message, code=PLAN_REVISION_CODE, rule=rule,
+        feedback={'rule': rule, **{name: value for name, value in feedback.items() if value not in (None, [], {})}},
+        diagnostics={'successor_rule': rule},
+    )
+
+
+def _planned_deliverables(plan):
+    """The deliverables a plan undertook, by ID. The answer the server assumes is not one."""
+    return {
+        item['id']: item for item in (plan or {}).get('deliverables') or ()
+        if isinstance(item, dict) and isinstance(item.get('id'), str)
+        and item.get('status') == 'planned' and item.get('implicit') is not True
+    }
+
+
+def stated_not_delivered(plan):
+    """The IDs a successor plan states it does not deliver, however it was written."""
+    return {
+        item['id'] for name in ('not_delivered', 'undelivered_files')
+        for item in (plan or {}).get(name) or () if isinstance(item, dict) and isinstance(item.get('id'), str)
+    }
+
+
+def check_successor_plan(approved, plan, kept, *, selected_document_ids=()):
+    """Refuse a plan that may not follow a failed attempt of ``approved``.
+
+    ``kept`` are the steps whose saved results the next attempt reuses. A step that
+    completed and runs again in a new attempt, such as a file that is rendered anew, is
+    not one of them: it is a step to run. Raises ``PlanValidationError`` with the rule and
+    the names.
+    """
+    kept = set(kept)
+    earlier = {step.get('step_id'): step for step in _steps(approved)}
+    written = {step.get('step_id'): step for step in _steps(plan)}
+    missing = sorted(kept - set(written))
+    if missing:
+        raise _refused(
+            'completed_step_missing', 'A step that completed is not in the plan.',
+            completed_steps_not_in_the_plan=missing,
+        )
+    changed = sorted(
+        step_id for step_id, step in written.items()
+        if step_id in kept and not _same_step(step, earlier[step_id])
+    )
+    if changed:
+        raise _refused(
+            'completed_step_changed', 'A step that completed was changed.',
+            completed_steps_that_were_changed=changed,
+        )
+    new = {step_id: step for step_id, step in written.items() if step_id not in kept}
+    approved_capabilities = {
+        step.get('capability_id') for step in earlier.values() if step.get('enabled', True)
+    }
+    acting = external_effect_capability_ids() | approval_floor_capability_ids()
+    outside = sorted({
+        step.get('capability_id') for step in new.values()
+        if step.get('enabled', True) and step.get('capability_id') in acting
+    })
+    if outside:
+        raise _refused(
+            'step_needs_approval',
+            'A step that is to run now acts outside the conversation or runs only when the person starts it.',
+            capabilities_a_new_step_may_not_use=outside,
+        )
+    added = sorted({
+        step.get('capability_id') for step in new.values()
+        if step.get('enabled', True)
+        and step.get('capability_id') not in approved_capabilities | {CAPABILITY_COMPOSE}
+    })
+    if added:
+        raise _refused(
+            'capability_outside_approved_plan',
+            'A step that is to run now uses a capability the plan as approved does not use.',
+            capabilities_not_in_the_approved_plan=added,
+            capabilities_the_approved_plan_uses=sorted(
+                value for value in approved_capabilities | {CAPABILITY_COMPOSE} if isinstance(value, str)
+            ),
+        )
+    sources = set(plan_document_ids(approved, include_disabled=True)) | {
+        value for value in selected_document_ids or () if isinstance(value, str)
+    }
+    unknown = sorted(set(plan_document_ids(plan, include_disabled=True)) - sources)
+    if unknown:
+        raise _refused(
+            'source_outside_approved_plan',
+            'A step names a source that is neither in the plan as approved nor selected for this request.',
+            sources_outside_the_approved_plan=unknown,
+        )
+    before, now = _planned_deliverables(approved), _planned_deliverables(plan)
+    stated = stated_not_delivered(plan)
+    both = sorted(stated & set(now))
+    if both:
+        raise _refused(
+            'not_delivered_is_planned', 'A deliverable is both planned and listed in not_delivered.',
+            deliverables_listed_both_ways=both,
+        )
+    dropped = sorted(set(before) - set(now) - stated)
+    if dropped:
+        raise _refused(
+            'deliverable_dropped',
+            'A deliverable of the plan as approved is neither planned nor listed in not_delivered.',
+            deliverables_left_out=dropped,
+        )
+    altered = sorted(
+        identifier for identifier in set(before) & set(now)
+        if any(before[identifier].get(name) != now[identifier].get(name) for name in ('kind', 'format'))
+    )
+    if altered:
+        raise _refused(
+            'deliverable_changed', 'A deliverable kept its id and changed its kind or format.',
+            deliverables_whose_kind_or_format_changed=altered,
+        )
+
+
+def _finding_shown(finding):
+    """A failed step's finding as its planner is shown it, or None when it cannot be shown whole."""
+    if not isinstance(finding, dict) or not finding:
+        return None
+    try:
+        size = len(json.dumps(finding, ensure_ascii=False, default=str))
+    except (TypeError, ValueError):
+        return None
+    if size <= FINDING_DETAIL_MAX_CHARS:
+        return deepcopy(finding)
+    shown = {name: deepcopy(finding[name]) for name in ('author', 'code', 'rule') if name in finding}
+    return {**shown, 'detail_not_shown': 'larger_than_this_request_carries'} if shown else None
+
+
+class PlanRevision:
+    """One revision of a failed attempt's plan: what the planner is given, and what is checked.
+
+    ``steps`` are the attempt's saved step rows, ``kept`` the steps whose results the next
+    attempt reuses, and ``findings`` what each failed step's author was last told, by step ID.
+    ``reusable`` answers, for a candidate plan, which saved results a next attempt of it
+    would reuse; a plan for which that is not exactly ``kept`` cannot be prepared.
+    """
+
+    def __init__(
+        self, record, steps, kept, *, findings=None, round_number=None, round_limit=None, reusable=None,
+    ):
+        self.approved = record['plan']
+        self.rows = {row.get('step_id'): row for row in steps or () if isinstance(row, dict)}
+        self.completed = {
+            step_id for step_id, row in self.rows.items() if row.get('status') in _RETAINED
+        }
+        self.kept = set(kept) & self.completed
+        self.findings = findings if isinstance(findings, dict) else {}
+        self.selected = [
+            value for value in ((record.get('seeds') or {}).get('document_ids') or ()) if isinstance(value, str)
+        ]
+        self.attempt = int(record.get('attempt_index') or 1)
+        self.round_number, self.round_limit = round_number, round_limit
+        self.reusable = reusable
+        self.declared_not_delivered = []
+        self._not_delivered_invalid = False
+
+    # What the planner reads ---------------------------------------------------------
+
+    def context(self):
+        """How the attempt ended, for the planner. Names and codes of this request only."""
+        approved = {
+            key: deepcopy(self.approved[key]) for key in _PLANNER_PLAN_FIELDS if key in self.approved
+        }
+        for step in approved.get('steps') or []:
+            if isinstance(step, dict):
+                # Derived again by validation; the planner writes the plan.
+                step.pop('deliverable_context', None)
+        if isinstance(approved.get('deliverables'), list):
+            approved['deliverables'] = [
+                item for item in approved['deliverables']
+                if not (isinstance(item, dict) and item.get('implicit') is True)
+            ]
+        completed, failed, not_run = [], [], []
+        for step in _steps(self.approved):
+            if not step.get('enabled', True):
+                continue
+            step_id = step.get('step_id')
+            row = self.rows.get(step_id) or {}
+            entry = {'step_id': step_id, 'capability_id': step.get('capability_id')}
+            failure = row.get('failure') if isinstance(row.get('failure'), dict) else {}
+            if step_id in self.kept:
+                completed.append({
+                    **entry, 'result': 'partial' if row.get('status') == 'partial' else 'complete',
+                    'outputs': [
+                        {'name': output.get('name'), 'kind': output.get('kind')}
+                        for output in step.get('outputs') or () if isinstance(output, dict)
+                    ],
+                })
+            elif row.get('status') == 'failed' and failure.get('code') != 'dependency_unavailable':
+                public = safe_failure(failure)
+                shown = _finding_shown(self.findings.get(step_id))
+                failed.append({
+                    **entry, 'failure': {name: public[name] for name in _FAILURE_FIELDS if name in public},
+                    **({'finding': shown} if shown else {}),
+                })
+            else:
+                not_run.append({
+                    **entry,
+                    'because': (
+                        'runs_again_in_a_new_attempt' if step_id in self.completed
+                        else 'a_step_it_reads_did_not_complete'
+                        if failure.get('code') == 'dependency_unavailable' else 'did_not_start'
+                    ),
+                })
+        return {
+            'approved_plan': approved,
+            'attempt': {
+                'number': self.attempt,
+                **({'next': self.round_number + 1, 'last': self.round_limit + 1}
+                   if type(self.round_number) is int and type(self.round_limit) is int else {}),
+            },
+            'completed_steps': completed, 'failed_steps': failed, 'steps_not_run': not_run,
+            'deliverables': [
+                {
+                    'id': identifier, 'kind': item.get('kind'),
+                    **({'format': item['format']} if item.get('format') else {}),
+                    'description': item.get('description'),
+                }
+                for identifier, item in _planned_deliverables(self.approved).items()
+            ],
+        }
+
+    def failed_step_count(self):
+        return sum(
+            1 for row in self.rows.values()
+            if row.get('status') == 'failed' and (row.get('failure') or {}).get('code') != 'dependency_unavailable'
+        )
+
+    # What the planner wrote ---------------------------------------------------------
+
+    def _new_id(self, step_id, taken):
+        base = f'{step_id}_v{self.attempt + 1}'
+        candidate, number = base, 1
+        while candidate in taken:
+            number += 1
+            candidate = f'{base}_{number}'
+        taken.add(candidate)
+        return candidate
+
+    def merge(self, parsed):
+        """The planner's reply with the server's part put in. Never raises.
+
+        A kept step is the saved one, whatever the reply wrote under its step ID, and every
+        kept step is in the plan whether or not the reply named it. A step that is to run
+        now and carries the step ID of any other step of the approved plan gets a new ID,
+        and every binding to it follows: the saved rows of the failed attempt are read by
+        step ID, and a step that runs now has none. ``not_delivered`` is taken out and kept
+        for the check.
+        """
+        if not isinstance(parsed, dict):
+            return parsed
+        raw = deepcopy(parsed)
+        listed = raw.pop('not_delivered', None)
+        self._not_delivered_invalid = listed is not None and (
+            type(listed) is not list or any(not isinstance(value, str) for value in listed)
+        )
+        self.declared_not_delivered = (
+            list(dict.fromkeys(value for value in listed if isinstance(value, str)))
+            if type(listed) is list else []
+        )
+        if type(raw.get('steps')) is not list:
+            return raw
+        earlier = {step.get('step_id'): step for step in _steps(self.approved)}
+        written = [step for step in raw['steps'] if isinstance(step, dict)]
+        taken = set(earlier) | {step.get('step_id') for step in written if isinstance(step.get('step_id'), str)}
+        renamed = {}
+        others = []
+        for step in written:
+            step_id = step.get('step_id')
+            if step_id in self.kept:
+                continue
+            if isinstance(step_id, str) and step_id in earlier:
+                renamed[step_id] = self._new_id(step_id, taken)
+            others.append(step)
+        for step in others:
+            if step.get('step_id') in renamed:
+                step['step_id'] = renamed[step['step_id']]
+            if type(step.get('depends_on')) is list:
+                step['depends_on'] = [renamed.get(value, value) if isinstance(value, str) else value
+                                      for value in step['depends_on']]
+            for value in (step.get('inputs') or {}).values() if type(step.get('inputs')) is dict else ():
+                binding = value.get('binding') if type(value) is dict else None
+                if type(binding) is dict and binding.get('step_id') in renamed:
+                    binding['step_id'] = renamed[binding['step_id']]
+        final = raw.get('final_response')
+        if type(final) is dict and final.get('step_id') in renamed:
+            final['step_id'] = renamed[final['step_id']]
+        raw['steps'] = [
+            deepcopy(step) for step in _steps(self.approved) if step.get('step_id') in self.kept
+        ] + others
+        return raw
+
+    def finish(self, plan):
+        """The validated plan as it is saved: kept steps exactly as they ran, and what is not delivered."""
+        final = deepcopy(plan)
+        earlier = {step.get('step_id'): step for step in _steps(self.approved)}
+        final['steps'] = [
+            deepcopy(earlier[step['step_id']]) if step.get('step_id') in self.kept else step
+            for step in _steps(final)
+        ]
+        before = _planned_deliverables(self.approved)
+        # The plan is the same turn's plan: it keeps the identity the approved one has.
+        for name in ('plan_id', 'revision', 'conversation_id', 'user_id', 'turn_id'):
+            if name in self.approved:
+                final[name] = deepcopy(self.approved[name])
+        final['not_delivered'] = [
+            {
+                'id': identifier, 'kind': before[identifier].get('kind'),
+                'description': before[identifier].get('description'),
+            }
+            for identifier in self.declared_not_delivered if identifier in before
+        ]
+        return final
+
+    def check(self, plan):
+        """Refuse a validated plan that may not follow the attempt. The plan is not changed."""
+        before = _planned_deliverables(self.approved)
+        if self._not_delivered_invalid:
+            raise _refused(
+                'not_delivered_invalid', '"not_delivered" is an array of deliverable ids.',
+                deliverables_of_the_approved_plan=sorted(before),
+            )
+        unknown = sorted(set(self.declared_not_delivered) - set(before))
+        if unknown:
+            raise _refused(
+                'not_delivered_unknown', '"not_delivered" lists an id that is not a deliverable of the plan as approved.',
+                ids_that_are_not_deliverables=unknown, deliverables_of_the_approved_plan=sorted(before),
+            )
+        final = self.finish(plan)
+        check_successor_plan(self.approved, final, self.kept, selected_document_ids=self.selected)
+        if not any(step.get('step_id') not in self.kept for step in _steps(final)):
+            raise _refused(
+                'nothing_to_run', 'The plan holds no step that is to run now.',
+                failed_steps=sorted(
+                    step_id for step_id, row in self.rows.items() if row.get('status') == 'failed'
+                ),
+            )
+        validate_generated_plan_tabular_admission(final)
+        if callable(self.reusable):
+            reused = set(self.reusable(final))
+            if reused != self.kept:
+                raise _refused(
+                    'completed_results_not_reusable',
+                    'A completed step cannot be reused under this plan, because of what now reads it or what it reads.',
+                    completed_steps_this_plan_cannot_reuse=sorted(self.kept - reused),
+                    steps_this_plan_would_reuse_without_a_result=sorted(reused - self.kept),
+                )
+        return final

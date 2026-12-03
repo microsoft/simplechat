@@ -32,6 +32,7 @@ from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, external_effect_capability_ids, get_capability,
 )
+from functions_orchestration_plan_successor import plan_revision_enabled
 from functions_orchestration_schema import failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
 
@@ -46,6 +47,7 @@ RECOVERY_ACCEPT_PARTIAL_INPUT = 'accept_partial_input'
 RECOVERY_RECHECK_ANSWER = 'recheck_answer'
 RECOVERY_CONTINUE_ATTEMPT = 'continue_attempt'
 RECOVERY_CONTINUE_AVAILABLE = 'continue_available_information'
+RECOVERY_REVISE_PLAN = 'revise_plan'
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -165,10 +167,22 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
     """Whether a failed attempt may be followed by the next one without the user's sign-off.
 
     The user approved a plan; the next attempt is admitted here only while it stays inside that
-    approval. It is one of the two successors the server already defines for a failed attempt:
-    the same plan run again from its failed step, or the server-derived plan that answers from
-    what was retrieved. Neither adds a capability or a source. An attempt that would run an
-    external action again, or that needs the user's confirmation, is never continued here.
+    approval. A failed attempt has one kind of successor, a plan and the completed steps it
+    keeps, and this is the one place that chooses who writes that plan:
+
+    - ``retry``: the approved plan again, from its failed step. Chosen while that can still
+      make progress.
+    - ``available_information``: a plan that is not the approved one and is ready now. The
+      server wrote it from the failed attempt alone, or the planner wrote it for this attempt
+      and the server accepted it (``revised_plan_ready``).
+    - ``revise_plan``: no such plan exists yet and the approved plan again would not help, so
+      the planner is asked for one (from 0.261.551, behind its own setting). The server
+      writes the plan itself wherever it can, which costs no model call; the planner is the
+      general case.
+
+    None adds a source, or a capability the approved plan does not use. An attempt that would
+    run an external action again, or that needs the user's confirmation, is never continued
+    here.
 
     Returns ``(decision, reason)``: a decision dict with ``kind``, ``recovery``, ``round`` and
     ``round_limit``, or ``None`` with the server code for why not.
@@ -177,10 +191,16 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         return None, 'disabled'
     if record.get('status') != 'failed' or record.get('cancellation_requested_at'):
         return None, 'not_failed'
-    if recovery.get('eligible') is True:
+    revised = recovery.get('revised_plan_ready') is True
+    may_revise = plan_revision_enabled(settings) and recovery.get('can_revise_plan') is True
+    if revised:
+        kind, recovery_id = 'available_information', RECOVERY_REVISE_PLAN
+    elif recovery.get('eligible') is True:
         kind, recovery_id = 'retry', RECOVERY_CONTINUE_ATTEMPT
     elif recovery.get('can_use_available_information') is True:
         kind, recovery_id = 'available_information', RECOVERY_CONTINUE_AVAILABLE
+    elif may_revise:
+        kind, recovery_id = 'revise_plan', RECOVERY_REVISE_PLAN
     else:
         return None, 'not_eligible'
     if recovery.get('requires_confirmation') is not False:
@@ -189,14 +209,21 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
     rounds = max(0, int(record.get('attempt_index') or 1) - 1)
 
     def answer_instead(reason):
-        """The same plan again would fail the same way. Where the server can answer from
-        what the attempt completed, that is the next attempt (from 0.261.549); before, the
-        turn ended there with no answer."""
-        if kind == 'retry' and recovery.get('can_use_available_information') is True and rounds < limit:
-            return {
-                'kind': 'available_information', 'recovery': RECOVERY_CONTINUE_AVAILABLE,
-                'round': rounds + 1, 'round_limit': limit,
-            }, None
+        """The same plan again would fail the same way, so another plan follows where there
+        is one: the server's answer from what the attempt completed (from 0.261.549), or
+        else the planner's revision (from 0.261.551). Before, the turn ended there with no
+        answer."""
+        if kind == 'retry' and rounds < limit:
+            if recovery.get('can_use_available_information') is True:
+                return {
+                    'kind': 'available_information', 'recovery': RECOVERY_CONTINUE_AVAILABLE,
+                    'round': rounds + 1, 'round_limit': limit,
+                }, None
+            if may_revise:
+                return {
+                    'kind': 'revise_plan', 'recovery': RECOVERY_REVISE_PLAN,
+                    'round': rounds + 1, 'round_limit': limit,
+                }, None
         return None, reason
 
     rerun = set(recovery.get('retry_step_ids') or ())
@@ -206,6 +233,12 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         for step in (record.get('plan') or {}).get('steps') or [] if isinstance(step, dict)
     ):
         return None, 'external_effect'
+    if revised or kind == 'revise_plan':
+        # A plan written for this attempt is not the approved plan again, so whether that
+        # one would repeat or stall does not bear on it. The round limit does.
+        if rounds >= limit:
+            return None, OUTCOME_ROUND_LIMIT
+        return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
     if any(
         isinstance(step, dict) and step.get('status') == 'failed'
         and (step.get('failure') or {}).get('repeats_on_retry') is True

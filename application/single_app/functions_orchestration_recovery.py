@@ -46,6 +46,9 @@ from functions_orchestration_checkpoints import (
     restore_context, step_input_fingerprint,
 )
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
+from functions_orchestration_plan_successor import (
+    PLAN_REVISION_ACCEPTED, PLAN_REVISION_NOT_ACCEPTED, WRITTEN_BY_PLANNER, check_successor_plan,
+)
 from functions_orchestration_output_store import OutputError, build_output_cleanup_intent
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE, CAPABILITY_WORKFLOW_RESULTS, admitted_export_pairs, external_effect_capability_ids,
@@ -54,7 +57,7 @@ from functions_orchestration_registry import (
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, M365_STEP_FAILURE_CODES, PlanValidationError, build_failure,
     COMPLETED_WORK_ANSWER_ID, available_information_plan, build_step_result, completed_work_answer_plan,
-    failure_repeats_on_retry, is_legacy_plan,
+    failure_repeats_on_retry, generated_plan_admission_stamp, is_legacy_plan,
     safe_failure, step_input_specs, summarize_plan,
 )
 from functions_orchestration_result_contracts import (
@@ -570,14 +573,117 @@ def _completed_checkpoint(record, step_id, authorize, visited=None, *, result_se
 
 
 def _available_information_continuation_plan(record):
-    """The plan the server derives to follow a failed attempt with what it already has.
+    """The plan that follows a failed attempt when the approved plan again would not help.
 
-    One of two, each derived from the failed attempt alone so that the same attempt always
-    gives the same plan: the approved plan with its narrative steps reading partial results,
-    or, where only a file could not be made, the approved plan with that file's content
-    written as the reply (from 0.261.549).
+    One plan, with one of three writers, and the same attempt always gives the same plan.
+    The server writes it where it can from the failed attempt alone: the approved plan with
+    its narrative steps reading partial results, or, where only a file could not be made,
+    the approved plan with that file's content written as the reply (from 0.261.549).
+    Otherwise it is the plan the planner wrote for this attempt and the server accepted,
+    which is saved on the attempt (from 0.261.551). Whoever wrote it, it passes
+    ``check_successor_plan``.
     """
-    return _partial_input_continuation_plan(record) or _completed_work_continuation_plan(record)
+    return _checked_successor(
+        record, _partial_input_continuation_plan(record) or _completed_work_continuation_plan(record),
+    ) or _planner_revised_continuation_plan(record)
+
+
+def revision_basis(record):
+    """A failed attempt's saved step rows and the steps a next attempt reuses.
+
+    The same two facts ``recovery_projection`` reports, for the code that asks the planner
+    to revise. Raises ``CheckpointError`` where the saved steps cannot be trusted.
+    """
+    steps = _execution_steps(record)
+    completed = {step['step_id'] for step in steps if step.get('status') in _retained_statuses(record)}
+    return steps, completed - _reuse_invalidated_by_rerun(record, completed)
+
+
+def successor_reused_step_ids(record, plan):
+    """The saved results a next attempt of ``plan`` would reuse, as preparing it will find."""
+    candidate = {**record, 'plan': plan}
+    reused = {
+        step['step_id'] for step in _execution_steps(candidate)
+        if step.get('status') in _retained_statuses(candidate)
+    }
+    # A partial result that a step of this plan reads without accepting partial input can
+    # be neither reused nor made again, and preparing the attempt would be refused for it.
+    _rerun, blocked = _partial_dependency_recovery(candidate)
+    return reused - _reuse_invalidated_by_rerun(candidate, reused) - blocked
+
+
+def _checked_successor(record, plan):
+    """A server-written successor plan, or None where it does not pass the shared check."""
+    if plan is None:
+        return None
+    try:
+        _steps, kept = revision_basis(record)
+        check_successor_plan(
+            record['plan'], plan, kept,
+            selected_document_ids=(record.get('seeds') or {}).get('document_ids') or (),
+        )
+    except (CheckpointError, PlanValidationError, ResultContractError, KeyError, TypeError, ValueError) as exc:
+        log_event(
+            '[ORCHESTRATION_RUNS] A plan the server derived to follow a failed attempt did not pass its check.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(run_id=record.get('id'), conversation_id=record.get('conversation_id')),
+                'stage': 'successor_plan', 'validation_code': getattr(exc, 'code', None),
+                'validation_rule': getattr(exc, 'rule', None), 'error_type': type(exc).__name__,
+            },
+        )
+        return None
+    return plan
+
+
+def _planner_revised_continuation_plan(record):
+    """The plan the planner wrote to follow this failed attempt, if it still stands.
+
+    It was checked when it was written. It is checked again every time it is read, against
+    the attempt as it is saved now, so a plan that was changed where it is stored, or an
+    attempt whose saved steps changed, gives no plan.
+    """
+    revision = record.get('plan_revision')
+    if (
+        type(revision) is not dict or revision.get('status') != PLAN_REVISION_ACCEPTED
+        or revision.get('written_by') != WRITTEN_BY_PLANNER or record.get('status') != 'failed'
+        or type(revision.get('plan')) is not dict
+    ):
+        return None
+    plan = revision['plan']
+    try:
+        if revision.get('plan_digest') != fingerprint(effective_plan(plan)):
+            return None
+        _steps, kept = revision_basis(record)
+        check_successor_plan(
+            record['plan'], plan, kept,
+            selected_document_ids=(record.get('seeds') or {}).get('document_ids') or (),
+        )
+        if successor_reused_step_ids(record, plan) != kept:
+            return None
+    except (CheckpointError, PlanValidationError, ResultContractError, KeyError, TypeError, ValueError):
+        return None
+    return deepcopy(plan)
+
+
+def accepted_plan_revision(plan):
+    """What is saved on a failed attempt when the planner's revision of its plan is accepted."""
+    return {
+        'status': PLAN_REVISION_ACCEPTED, 'written_by': WRITTEN_BY_PLANNER, 'plan': deepcopy(plan),
+        'plan_digest': fingerprint(effective_plan(plan)), 'at': _now().isoformat(),
+    }
+
+
+def refused_plan_revision(code, rule=None):
+    """What is saved on a failed attempt when no revision of its plan was accepted.
+
+    A revision is asked for once per attempt. This mark is why the server does not ask
+    again, and why no reader counts the turn as going on.
+    """
+    return {
+        'status': PLAN_REVISION_NOT_ACCEPTED, 'written_by': WRITTEN_BY_PLANNER,
+        'code': code if isinstance(code, str) else None, 'rule': rule if isinstance(rule, str) else None,
+        'at': _now().isoformat(),
+    }
 
 
 def _completed_work_continuation_plan(record):
@@ -730,12 +836,30 @@ def recovery_projection(record):
         message = build_failure(reason)['message']
     can_use_available = (
         reason in {'input_partial_not_recoverable', 'search_result_incomplete'}
-        and _partial_input_continuation_plan(record) is not None
+        and _checked_successor(record, _partial_input_continuation_plan(record)) is not None
     ) or (
         # Only a file could not be made: its content can be written as the reply, whether
         # or not the same plan may also be tried again.
-        reason in (None, 'retry_would_repeat') and _completed_work_continuation_plan(record) is not None
+        reason in (None, 'retry_would_repeat')
+        and _checked_successor(record, _completed_work_continuation_plan(record)) is not None
     )
+    # The planner's revision of this attempt's plan (from 0.261.551). It may be asked for
+    # where the attempt's saved steps can be trusted and reused, a step failed for a cause
+    # of its own, and the server has no plan of its own to follow with. Once it is saved
+    # and accepted it is the plan that follows, like a server-written one.
+    revisable = reason in (None, 'retry_would_repeat', 'input_partial_not_recoverable', 'search_result_incomplete')
+    revised_ready = (
+        revisable and not can_use_available and _planner_revised_continuation_plan(record) is not None
+    )
+    can_revise = (
+        revisable and not can_use_available and record.get('plan_revision') is None
+        and record.get('status') == 'failed' and not uncertain
+        and any(
+            step.get('status') == 'failed' and (step.get('failure') or {}).get('code') != 'dependency_unavailable'
+            for step in steps
+        )
+    )
+    can_use_available = can_use_available or revised_ready
     checking_steps = {
         step['step_id'] for step in steps
         if step['step_id'] in retry and step.get('capability_id') == 'compose'
@@ -758,6 +882,8 @@ def recovery_projection(record):
         'requires_confirmation': uncertain,
         **({'retry_scope': 'check'} if check_only else {}),
         **({'can_use_available_information': True} if can_use_available else {}),
+        **({'revised_plan_ready': True} if revised_ready else {}),
+        **({'can_revise_plan': True} if can_revise else {}),
         **({'current_run_id': current} if current and current != run_id else {}),
     }
 
@@ -1699,6 +1825,8 @@ def prepare_retry(
         'edit_claim', 'edit_pending', 'edit_narrowing', 'terminal_publication', 'finalization_status',
         'inherited_checkpoints', 'chat_content_checked_output', 'chat_content_output_pending',
         'available_information_continuation', 'continuation_source_binding', 'continuation_source_checkpoints',
+        # The planner's revision of a failed attempt's plan belongs to that attempt.
+        'plan_revision',
         # A reused workflow proposal or hand-off keeps its decisions on the run that produced it.
         'workflow_proposal_decisions', 'workflow_handoff_decisions',
     ):
@@ -1743,6 +1871,10 @@ def prepare_retry(
         child['inherited_checkpoints'] = {}
         child.pop('execution_binding', None)
         child.pop('execution_initial_manifest', None)
+        if child.get('generated_plan_admission') is not None:
+            # The admission facts are read from the plan that runs. A plan written to follow
+            # the failed attempt may hold other calculation steps than the approved one.
+            child['generated_plan_admission'] = generated_plan_admission_stamp(child['plan'])
     child['plan'].update({'run_id': child_id, 'status': 'awaiting_approval', 'edit_version': child['edit_version']})
     for step in child['plan'].get('steps') or []:
         step['status'] = 'pending'

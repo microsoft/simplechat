@@ -152,10 +152,12 @@ from functions_orchestration_checkpoints import (
     CheckpointError, fingerprint, orchestration_answer_message_id,
 )
 from functions_orchestration_recovery import (
-    ExecutionLease, RecoveryError, checkpoint_store, prepare_retry,
-    public_execution_fields, recovery_projection, request_cancellation, validate_resume,
+    ExecutionLease, RecoveryError, accepted_plan_revision, checkpoint_store, prepare_retry,
+    public_execution_fields, recovery_projection, refused_plan_revision, request_cancellation,
+    revision_basis, successor_reused_step_ids, validate_resume,
     reconcile_for_reading,
 )
+from functions_orchestration_plan_successor import ATTEMPT_OUTCOME_OBSERVATION, PlanRevision
 from functions_orchestration_correction import turn_call_budget
 from functions_orchestration_memory import (
     OrchestrationMemoryError,
@@ -2448,6 +2450,118 @@ def _with_turn_continuation(frames, run_id, conversation_id, user_id, settings):
     return [*frames[:-1], serialize_sse({**payload, 'turn_continues': continuation})]
 
 
+def _step_findings(record, steps, turn_ledger, authorize):
+    """What the author of each failed step was last told, by step ID.
+
+    The code and rule are the turn ledger's. For a calculation the finding itself is read
+    from the step's own authoring record. A finding that cannot be read is left out.
+    """
+    try:
+        told = turn_ledger.entries(kind='finding', run_id=record.get('id'))
+    except Exception:
+        told = []
+    findings = {}
+    for row in steps or ():
+        if not isinstance(row, dict) or row.get('status') != 'failed' or not isinstance(row.get('step_id'), str):
+            continue
+        last = next((entry for entry in reversed(told) if entry.get('step_id') == row['step_id']), None) or {}
+        finding = {name: last[name] for name in ('author', 'code', 'rule') if isinstance(last.get(name), str)}
+        authoring = _calculation_authoring_row(record, row, authorize)
+        if isinstance(authoring, dict) and isinstance(authoring.get('last_finding'), dict):
+            finding['detail'] = authoring['last_finding']
+        if finding:
+            findings[row['step_id']] = finding
+    return findings
+
+
+def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
+    """Ask the planner for the plan that follows this failed attempt, and save its answer.
+
+    The planner is given how every step of the attempt ended. Its plan goes through the
+    same planning call, checks and bounded correction as a first plan, and through the
+    check every successor plan passes. An accepted plan is saved on the failed attempt,
+    which is what makes it the plan the next attempt runs; anything else is saved as not
+    accepted, so the planner is asked once per attempt and no reader counts the turn as
+    going on. Returns whether a plan was accepted. Never raises.
+    """
+    run_id, conversation_id = record['id'], record['conversation_id']
+    authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
+    correlation = workflow_log_context(
+        run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
+    )
+    started = time.monotonic()
+    plan, successor, code, rule, error_type = None, None, None, None, None
+    try:
+        steps, kept = revision_basis(record)
+        successor = PlanRevision(
+            record, steps, kept, findings=_step_findings(record, steps, turn_ledger, authorize),
+            round_number=decision['round'], round_limit=decision['round_limit'],
+            reusable=lambda candidate: successor_reused_step_ids(record, candidate),
+        )
+        # What the planner is told before it revises: how the attempt ended. Counts only.
+        turn_ledger.append(
+            'plan', 'planner', 'observation', run_id=run_id, code=ATTEMPT_OUTCOME_OBSERVATION,
+            count=successor.failed_step_count(), attempt=record.get('attempt_index') or 1,
+        )
+        outcome = build_plan_edit_outcome(
+            record, {'action': 'revise'}, user_id, settings,
+            identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent')),
+            conversation_context=_conversation_context_for_run(record, user_id, settings),
+            conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
+            successor=successor, turn_ledger=turn_ledger,
+            **_plan_result_options(record, user_id, settings),
+        )
+        plan = successor.check(outcome['document'])
+        update_orchestration_run(
+            run_id, user_id, {'plan_revision': accepted_plan_revision(plan)}, conversation_id=conversation_id,
+        )
+        saved = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+        if recovery_projection(reconcile_for_reading(saved, authorize)).get('revised_plan_ready') is not True:
+            # Saved, and not the plan the next attempt may run: preparing it would be refused.
+            plan, code = None, 'revision_not_preparable'
+    except Exception as exc:
+        # Asking for another plan is the server's own attempt to go on. Whatever stops it,
+        # the failed attempt stays exactly as it was, with its own retry controls.
+        plan = None
+        code = getattr(exc, 'code', None) if isinstance(getattr(exc, 'code', None), str) else 'revision_failed'
+        rule = getattr(exc, 'rule', None) if isinstance(getattr(exc, 'rule', None), str) else None
+        error_type = type(exc).__name__
+    if plan is None:
+        try:
+            update_orchestration_run(
+                run_id, user_id, {'plan_revision': refused_plan_revision(code, rule)},
+                conversation_id=conversation_id,
+            )
+        except Exception as exc:
+            error_type = error_type or type(exc).__name__
+    kept_count = len(successor.kept) if successor is not None else 0
+    log_event(
+        '[ORCHESTRATION_RUNS] The planner was asked to revise a failed attempt\'s plan.',
+        level=logging.INFO if plan is not None else logging.WARNING, extra={
+            **correlation, 'stage': 'plan_revision',
+            'revision_outcome': 'accepted' if plan is not None else 'not_accepted',
+            'validation_code': code, 'validation_rule': rule, 'error_type': error_type,
+            'attempt_index': record.get('attempt_index') or 1,
+            'round': decision['round'], 'round_limit': decision['round_limit'],
+            'failed_step_count': successor.failed_step_count() if successor is not None else None,
+            'kept_step_count': kept_count,
+            'new_step_count': (
+                sum(1 for step in plan['steps'] if step.get('step_id') not in successor.kept)
+                if plan is not None else None
+            ),
+            'not_delivered_count': len(plan.get('not_delivered') or ()) if plan is not None else None,
+            'duration_ms': int((time.monotonic() - started) * 1000),
+        },
+    )
+    turn_ledger.append(
+        'attempt', 'planner', 'recovery', run_id=run_id, recovery=decision['recovery'],
+        outcome='accepted' if plan is not None else 'not_accepted',
+        **({'code': code} if code else {}), **({'rule': rule} if rule else {}),
+        round=decision['round'], round_limit=decision['round_limit'],
+    )
+    return plan is not None
+
+
 def _release_server_continuation(record, user_id, conversation_id, refusal_code):
     """Hand an attempt the server prepared and could not start back to the person.
 
@@ -2659,7 +2773,17 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 attempt=record.get('attempt_index') or 1,
             )
             return False
-        use_available = decision['kind'] == 'available_information'
+        if decision['kind'] == 'revise_plan':
+            # No plan follows this attempt yet: the planner is asked for one. Once it is
+            # accepted and saved it is prepared below exactly like a server-written one.
+            if not _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
+                return False
+            record = reconcile_for_reading(
+                get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True), authorize,
+            )
+            recovery = recovery_projection(record)
+        use_available = decision['kind'] in ('available_information', 'revise_plan')
+        expected_kind = 'available_information' if use_available else decision['kind']
 
         def validate_retry(current):
             if _is_workflow_replay_run(current):
@@ -2668,7 +2792,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                     code=WORKFLOW_REPLAY_RUN_MANAGED_CODE, status_code=409,
                 )
             again, _why = _automatic_continuation(current, recovery_projection(current), user_id, settings)
-            if again is None or again['kind'] != decision['kind']:
+            if again is None or again['kind'] != expected_kind:
                 raise RecoveryError(
                     'This attempt is not continued automatically.', code='automatic_continuation_unavailable',
                 )

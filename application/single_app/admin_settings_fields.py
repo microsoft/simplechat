@@ -4729,6 +4729,20 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
         },
         {
+            "key": "enable_chat_orchestration_plan_revision",
+            "type": "switch",
+            "label": "Revise The Plan After A Failed Step",
+            "help": (
+                "When a step fails and running the same plan again would not help, the planner is "
+                "given how each step ended and writes the plan that follows. Completed steps are "
+                "kept and not run again. The revised plan may use only the sources and "
+                "capabilities of the plan it follows. Has no effect unless Recover From Step "
+                "Failures is on."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
+        },
+        {
             "key": "enable_chat_orchestration_sources_by_name",
             "type": "switch",
             "label": "Refer To Sources By Short Names",

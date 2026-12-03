@@ -1797,6 +1797,10 @@ def get_settings(use_cosmos=False, include_source=False):
         # A failed attempt the server goes on from is shown as part of one turn that is
         # still in progress, not as a failure. Needs the reactive loop.
         'enable_chat_orchestration_one_turn': True,
+        # When a failed attempt cannot usefully be run again and the server has no plan of
+        # its own to follow it with, the planner is asked for one (from 0.261.551). Off
+        # until a test run has measured it. Needs the reactive loop.
+        'enable_chat_orchestration_plan_revision': False,
         # Keeps one record per message of what was done to answer it
         # (calls, findings, attempts, step outcomes) as codes and counts, with the
         # conversation's own run records.
