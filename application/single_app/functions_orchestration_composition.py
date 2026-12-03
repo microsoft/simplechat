@@ -39,7 +39,8 @@ from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_context import ConversationContextError, execution_conversation_messages
 from functions_orchestration_deliverables import (
-    compose_deliverable_guidance, missing_compose_visuals, place_deck_images, place_image_tokens,
+    charts_without_values, compose_deliverable_guidance, missing_compose_visuals, place_deck_images,
+    place_image_tokens, strip_charts_without_values,
 )
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
@@ -279,6 +280,25 @@ def _compose_visual_rules(step, values):
         f'Include the explicitly requested {kind} in a ```{languages[kind]}``` block.'
         for kind in missing_compose_visuals(step, values)
     )
+
+
+def _chart_values_finding(values):
+    """What the author of a chart that holds no number is told, or '' where every chart has one.
+
+    The chart's own title and, for each dataset, its label, how many values it lists and
+    how many are numbers. It is told once and is not a refusal: a chart drawn from numbers
+    the results hold is kept, and a reply that still has no number to chart stands without
+    the chart, which the server leaves out and reports as not delivered (from 0.261.552).
+    """
+    charts = charts_without_values('\n'.join(value for value in values.values() if type(value) is str))
+    if not charts:
+        return ''
+    return ' '.join((
+        'A chart in your reply holds no values: '
+        + json.dumps({'charts_without_values': charts}, ensure_ascii=False, sort_keys=True) + '.',
+        'A chart is drawn from numbers the supplied results hold. Put those numbers in its datasets, '
+        'or leave the chart out and say in the reply which values the supplied results do not hold.',
+    ))
 
 
 def validate_prepared_output(specification, value, *, profile_validator=None):
@@ -1011,6 +1031,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             response = normalized_candidate(response)
 
             candidate_validation = {}
+            # Whether this step's author has been told that a chart it wrote holds no values.
+            chart_values_told = {'told': False}
 
             def validate_candidate(candidate):
                 nonlocal native_validation_code
@@ -1032,7 +1054,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         native_correction(error) if audit_contract else
                         _compose_correction(error, outputs) or 'The declared output format is invalid.'
                     ]
-                visual_rules = _compose_visual_rules(step, prepared)
+                chart_finding = _chart_values_finding(prepared)
+                if chart_finding and not chart_values_told['told']:
+                    chart_values_told['told'] = True
+                    return [chart_finding]
+                # Once told, a reply without the chart stands: asking for the chart again
+                # would ask for the empty one back.
+                visual_rules = '' if chart_values_told['told'] else _compose_visual_rules(step, prepared)
                 return [visual_rules] if visual_rules else []
 
             def invoke_check(check_messages, stage, *, response_format=None):
@@ -1272,6 +1300,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     JSON_OUTPUT_POLICY, *(_output_shape(output) for output in outputs),
                 )),
             )) if visual_rules else None
+            chart_finding = _chart_values_finding(values)
+            if chart_finding:
+                correction = ' '.join((
+                    chart_finding,
+                    'Return only the complete prepared text.' if plain_text else ' '.join((
+                        JSON_OUTPUT_POLICY, *(_output_shape(output) for output in outputs),
+                    )),
+                ))
         if check_policy['enabled']:
             correction = None
         if correction:
@@ -1318,6 +1354,25 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 response = invoke(retry_messages, stage=ANSWER_COMPOSE_STAGE, metadata=metadata)
                 recheck()
                 values = prepared_values(response)
+        # A chart that still holds no number is not drawn: it is left out of the content, and
+        # the run reports the chart as not delivered for that reason.
+        charts_left_out = 0
+        for name in markdown_names:
+            if type(values.get(name)) is str:
+                values[name], left_out = strip_charts_without_values(values[name])
+                charts_left_out += left_out
+        if charts_left_out:
+            log_event(
+                '[ORCHESTRATION_EXECUTOR] A chart with no values was left out of the prepared content.',
+                level=logging.WARNING,
+                extra={
+                    **workflow_log_context(
+                        run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                        step_id=step['step_id'],
+                    ),
+                    'capability_id': step['capability_id'], 'chart_count': charts_left_out,
+                },
+            )
         calculation_answer = (
             (step['arguments'].get('tabular_requirement') or {}).get('mode')
             == 'calculation_answer'
@@ -1385,6 +1440,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         )
         if completeness_report:
             result['task_completeness'] = completeness_report
+        if charts_left_out:
+            # Saved on the step's record, which is where the run reads why a chart is missing.
+            result['charts_left_out'] = charts_left_out
         # How often a step returns one of its inputs unchanged (from 0.261.546). Two follow-up
         # turns of one test run republished the earlier answer character for character.
         if any(

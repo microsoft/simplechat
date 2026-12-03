@@ -92,6 +92,7 @@ from functions_orchestration_schema import (
     validate_plan_requirements,
     plan_contract_version,
 )
+# A refusal of a plan that may not follow a failed attempt is known by what it carries.
 from functions_orchestration_turn_ledger import Exchange
 from functions_orchestration_source_names import (
     SOURCE_COVERAGE_OBSERVATION, SourceNames, sources_by_name_enabled,
@@ -345,6 +346,32 @@ If the user asks about the plan, or requests unavailable work, you may instead r
 That keeps the current plan unchanged. Do not silently substitute a different capability
 for one the user specifically requested. If necessary information is missing, return the
 existing elicitation shape; the editor will ask without discarding the current plan.
+"""
+
+# What a planner is told when it is asked for the plan that follows a failed attempt. It
+# describes the plan_revision object and what the server accepts back, and nothing else: no
+# fault is named here, and what went wrong is in the object as data.
+PLAN_REVISION_INSTRUCTIONS = """
+You are now revising a plan whose last attempt did not finish. The plan_revision object holds
+the plan as it was approved, how each of its steps ended in that attempt, and its
+deliverables. The request, the sources and the offered capabilities are unchanged.
+
+- completed_steps have their results. Each is kept as it ran and its result is not made
+  again. Bind to its outputs by step_id and output name as usual. Its saved definition is
+  the server's: you may name it in "steps" by step_id alone or leave it out, and whatever
+  you write under its step_id is replaced by the saved step.
+- failed_steps ended on the failure shown, with the finding its author was last given where
+  there is one. steps_not_run did not start, or run again in a new attempt.
+- Return kind "plan" with the normal plan fields. "steps" holds the steps that are to run
+  now. A step that is to run now may use only a capability the approved plan uses, or
+  compose, and may name only sources the approved plan names or the user selected.
+- Every entry of plan_revision.deliverables stays in "deliverables" with its id, kind and
+  format, planned and delivered by a step, unless you list its id in "not_delivered": an
+  array of the deliverable ids this plan does not deliver. The server then states in the
+  reply that each was not delivered.
+- An answer states only what a step result it reads establishes. Where a result the answer
+  was to rest on does not exist, the answer says so.
+- Return one JSON plan. Do not return an elicitation or a message.
 """
 
 # Appended to the system prompt only when the request offers "workflow_planning", so a request
@@ -983,7 +1010,7 @@ def planner_system_prompt(offered_capability_ids=None):
 
 def build_planner_messages(
     planner_context, replan_hint=None, edit_context=None, *, contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION,
-    plan_limits=None,
+    plan_limits=None, revision_context=None,
 ):
     """The two messages the planner sees.
 
@@ -995,6 +1022,9 @@ def build_planner_messages(
     payload = dict(planner_context or {})
     if edit_context is not None:
         payload['plan_edit'] = edit_context
+    if revision_context is not None:
+        # How the last attempt of this plan ended, for the plan that follows it.
+        payload['plan_revision'] = revision_context
 
     user_content = json.dumps(payload, ensure_ascii=False, separators=(',', ':'), default=str)
 
@@ -1043,6 +1073,8 @@ def build_planner_messages(
                 if payload.get('model_routing') == 'auto' else ''
             ) + (
                 '\n\n' + PLAN_EDIT_INSTRUCTIONS if edit_context is not None else ''
+            ) + (
+                '\n\n' + PLAN_REVISION_INSTRUCTIONS if revision_context is not None else ''
             ) + workflow_instructions,
         },
         {'role': 'user', 'content': user_content},
@@ -1673,6 +1705,11 @@ def _plan_repair_guidance(error, *, handoff_present=False):
             'it is supplied again here.\n'
             'Return the complete corrected plan as one JSON object for the same request.'
         )
+    if (getattr(error, 'diagnostics', None) or {}).get('successor_rule'):
+        return (
+            f'The server rejected that revision ({error.rule}): {error}\n'
+            'Return the complete corrected plan as one JSON object for the same request.'
+        )
     steer = ''
     if handoff_present and getattr(error, 'rule', None) == 'missing_final_response':
         steer = (
@@ -1950,6 +1987,7 @@ def plan_request(
     composition_profiles=None,
     export_catalog=None,
     ledger=None,
+    successor=None,
 ):
     """Produce a validated plan, or a question set, for one request.
 
@@ -1969,6 +2007,11 @@ def plan_request(
 
     ``ledger`` is the turn's ledger. The planner's calls, what it is told about each reply
     the server does not accept, and how planning ended are recorded in it.
+
+    ``successor`` is a ``PlanRevision``: the request is for the plan that follows a failed
+    attempt. The planner is given how that attempt ended, the server's part of the reply is
+    put in before the plan is checked, and a plan that may not follow the attempt is
+    returned to the planner like any other refused plan.
     """
     settings = settings if isinstance(settings, dict) else {}
     plan_contract_version({'planner_contract_version': contract_version})
@@ -2483,6 +2526,7 @@ def plan_request(
     _diagnose('planner_input')
     messages = build_planner_messages(
         context, replan_hint=replan_hint, edit_context=edit_context,
+        revision_context=successor.context() if successor is not None else None,
         contract_version=contract_version,
         plan_limits=_plan_limits_section(
             settings, capabilities,
@@ -2703,6 +2747,9 @@ def plan_request(
                 continue
             return _failure('repeated_elicitation', stage='plan_clarification', attempt=attempt)
 
+        if successor is not None:
+            # Kept steps are the saved ones, and a step that runs now has an ID of its own.
+            parsed = current_proposal = successor.merge(parsed)
         raw_steps = parsed.get('steps')
         if not isinstance(raw_steps, list) or not raw_steps:
             guidance = (
@@ -2996,6 +3043,16 @@ def plan_request(
             break
         if asked_again:
             continue
+        if successor is not None:
+            try:
+                successor.check(plan)
+            except PlanValidationError as exc:
+                if _correctable(plan_repair_message(exc), exc.code, exc.rule):
+                    messages = _correction_messages(exc, 'plan_revision', attempt, reply)
+                    continue
+                return _failure(
+                    'invalid_plan_or_missing_requirement', exc, stage='plan_revision', attempt=attempt,
+                )
         _diagnose('plan_validated', plan, attempt=attempt)
         break
     if (

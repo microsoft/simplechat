@@ -45,6 +45,11 @@
                     </div>
                     <p class="form-text" id="orchestration-one-turn-help">When an attempt fails and the server goes on with another, the conversation keeps showing the turn as in progress and ends with one message. The failed attempt's message is not shown. Has no effect unless Recover from step failures is on.</p>
                     <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_plan_revision" name="enable_chat_orchestration_plan_revision" aria-describedby="orchestration-plan-revision-help" {% if settings.get('enable_chat_orchestration_plan_revision', false) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_plan_revision">Revise the plan after a failed step</label>
+                    </div>
+                    <p class="form-text" id="orchestration-plan-revision-help">When a step fails and running the same plan again would not help, the planner is given how each step ended and writes the plan that follows. Completed steps are kept and not run again. The revised plan may use only the sources and capabilities of the plan it follows. Has no effect unless Recover from step failures is on.</p>
+                    <div class="form-check form-switch mb-2">
                         <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_sources_by_name" name="enable_chat_orchestration_sources_by_name" aria-describedby="orchestration-sources-by-name-help" {% if settings.get('enable_chat_orchestration_sources_by_name', false) %}checked{% endif %} />
                         <label class="form-check-label" for="enable_chat_orchestration_sources_by_name">Refer to sources by short names</label>
                     </div>

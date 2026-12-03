@@ -532,8 +532,16 @@ def build_plan_edit_outcome(
     document_transform_source_reader=None, document_transform_source_resolver=None,
     document_transform_candidate_reader=None,
     selected_source_context_reader=None,
+    successor=None, turn_ledger=None,
 ):
     """Prepare a revision without changing its admitted contract or executing work.
+
+    With action ``revise`` (from 0.261.552) the record is a failed attempt and ``successor``
+    its ``PlanRevision``: the planner is asked for the plan that follows the attempt. The
+    request and its sources are the attempt's own, nothing is retrieved anew, no question
+    is asked, and the planner's calls are recorded in ``turn_ledger``. Everything else is
+    built exactly as for an edit, so a revised plan is planned under the same access,
+    catalogs and contract as the plan it follows.
 
     The optional resolver, catalogs, native factory, rendering service, and
     external-source callbacks have the same server-only contract as
@@ -637,7 +645,10 @@ def build_plan_edit_outcome(
         context, user_id, result_alias_resolver=result_alias_resolver,
     )
     admitted_catalog = resolve_revision_export_catalog(export_catalog)
-    narrowing = {} if action == 'answer' else data.get('edits', record.get('edit_narrowing'))
+    revising = action == 'revise'
+    if revising and successor is None:
+        raise PlanRevisionError('A revision needs the attempt it follows.', code='invalid_request', status_code=400)
+    narrowing = {} if action == 'answer' or revising else data.get('edits', record.get('edit_narrowing'))
     current_plan = apply_plan_edits(
         current_plan, {} if narrowing is None else narrowing,
         existing_results=existing_results, contract_version=contract_version,
@@ -664,7 +675,7 @@ def build_plan_edit_outcome(
     )
     context['edit_user_urls'] = _editor_urls(context, instruction, chat)
     current_request = context.get('resolved_message') or context['user_message']
-    changed_request = (
+    changed_request = current_request if revising else (
         f'Current task:\n{current_request}\n\n'
         f'User-requested change (takes precedence where it changes the task):\n{instruction}'
     )
@@ -678,7 +689,8 @@ def build_plan_edit_outcome(
     context['memory_scope'] = memory_context['scope']
     resolution = context.get('request_resolution') or {}
     candidates = []
-    if conversation_retrieval_allowed(resolution, changed_request, seeds):
+    # A revision reads the sources its attempt was approved with; nothing is retrieved anew.
+    if not revising and conversation_retrieval_allowed(resolution, changed_request, seeds):
         candidates, _probed = resolve_candidate_documents(
             build_elicitation_user_request(changed_request, context.get('answered_questions')),
             user_id, seeds=seeds, conversation_id=context['conversation_id'], settings=settings,
@@ -781,7 +793,9 @@ def build_plan_edit_outcome(
             authorized_document_ids={item['document_id'] for item in candidates},
             turn_id=context['turn_id'], seeds=seeds,
             document_labels={item['document_id']: item['file_name'] for item in candidates},
-            request_context=caller, edit_context=edit_context, allow_elicitation=allow_elicitation,
+            request_context=caller,
+            **({'successor': successor, 'ledger': turn_ledger} if revising else {'edit_context': edit_context}),
+            allow_elicitation=allow_elicitation and not revising,
             revision=int(record.get('revision') or 0) + 1, planner_model=planner_model,
             contract_version=contract_version, existing_results=existing_results,
             composition_profiles=composition_profiles, export_catalog=admitted_catalog,
@@ -799,6 +813,10 @@ def build_plan_edit_outcome(
         context.get('reasoning_adjustments'), current_plan.get('reasoning_adjustments'),
         document.get('reasoning_adjustments'),
     )
+    if revising:
+        if kind != 'plan':
+            raise PlanRevisionError('A revision is a plan.', code='plan_changed')
+        return {'kind': 'plan', 'document': document, 'turn_context': context, 'origin': 'ai'}
     chat.append(_chat_turn('user', user_content, submission_id, references=ask_references))
     if kind == 'elicitation':
         document.update({
