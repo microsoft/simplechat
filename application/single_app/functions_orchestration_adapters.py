@@ -2293,6 +2293,7 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
     from agent_execution_context import AgentExecutionCancelled
     from agent_interaction_contracts import AgentInteractionRequired
     from functions_action_credentials import credential_continuation
+    from functions_action_manifest import action_type_is_read_only
 
     arguments = _arguments(step)
     action_ref = _text(arguments.get('action_ref'))
@@ -2308,6 +2309,12 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
         )
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before using the action.')
+    if action_type_is_read_only(selected):
+        # Recorded with the step, whatever it then does: a step of an action that only reads
+        # may be run again without confirmation (from 0.261.553).
+        read_only = getattr(context, 'read_only_action_steps', None)
+        if isinstance(read_only, set):
+            read_only.add(step['step_id'])
     display_name = _text(selected.get('display_name') or selected.get('name'), 200)
     _emit(emit, _progress(step, CAPABILITY_ACTION_INVOKE, f'Using action {display_name}'))
     visual_request = _step_visuals(context, settings, task, step=step)

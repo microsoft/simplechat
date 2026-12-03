@@ -87,6 +87,22 @@ was refused at planning.
 - Every function call of an action step is logged by its code-owned names, and an error
   is entered in the turn's ledger as a finding of the action's model.
 
+### An action that only reads
+
+- An action type whose every function only reads is listed in `READ_ONLY_ACTION_TYPES`
+  (`functions_action_manifest.py`). A step of such an action may be run again without the
+  person's confirmation, by the same plan or by the planner's revision, inside the round
+  limit. Running it twice changes nothing outside the conversation.
+- The fact is the action's own stored type, recorded with the step when it runs. It is
+  never taken from the plan: a step's intent is what the planner wrote, and a plan could
+  call a write a read.
+- A type is listed only after its plugin has been read and found to have no function that
+  sends, creates, changes or deletes anything. One type is listed: the telemetry reader,
+  whose one SQL function refuses any statement that is not a read. Every other action
+  still waits for confirmation.
+- A step whose every function call returned an error now fails (`action_results_missing`).
+  It used to complete, and the answer was written from the errors.
+
 ### The next attempt
 
 - An attempt that fails the same steps as the one before it for another reason is
@@ -118,11 +134,14 @@ was refused at planning.
 - `application/single_app/functions_orchestration_actions.py`
 - `application/single_app/semantic_kernel_plugins/yamcs_plugin.py`
 - `application/single_app/functions_orchestration_progress.py`
+- `application/single_app/functions_orchestration_recovery.py`
+- `application/single_app/functions_orchestration_adapters.py`
+- `application/single_app/functions_action_manifest.py`
 - `application/single_app/functions_appinsights.py`
 
 ## Testing
 
-- New `functional_tests/test_orchestration_run13_findings.py` (20 tests).
+- New `functional_tests/test_orchestration_run13_findings.py` (24 tests).
 - The engine measurement was made outside the application with a counting stand-in for
   the stop check, on the first five steps of the failed program and 300 synthetic rows.
 
@@ -145,12 +164,11 @@ was refused at planning.
 
 ## Not changed, and not established
 
-- An action step whose every call returned an error still completes, and the answer is
-  written from that. Failing the step would end the turn today, because a next attempt
-  that runs an action again waits for the person's confirmation. Whether a read-only
-  action may be run again without it is a decision.
-- A deck was delivered beside a reply that said it could not be prepared: two steps wrote
-  from the same blocked lookup and neither reads the other.
+- Only the telemetry reader is listed as read-only. A search, a map or a query action may
+  qualify; each has to be read first. A query action that accepts any statement does not.
+- A step of an action that can act, whose every call returned an error, now fails and
+  waits for confirmation before it runs again. Before, its turn got an answer written
+  from the errors.
 - Whether the planner mis-copied the action reference or misjudged the action is not
   established. Short labels remove the first.
 - One web research step made one search and returned one source. Nothing judges whether

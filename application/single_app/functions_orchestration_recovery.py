@@ -152,9 +152,23 @@ def _stopped_without_effects(step):
     )
 
 
+def read_only_action_step_ids(steps):
+    """The steps of an attempt that ran an action whose functions only read.
+
+    Recorded by the executor from the action's own stored type (from 0.261.553), never from
+    the plan. A step that did not start has no record of it and is not in the set.
+    """
+    return frozenset(
+        step.get('step_id') for step in steps or ()
+        if isinstance(step, dict) and step.get('action_read_only') is True
+        and step.get('capability_id') == CAPABILITY_ACTION_INVOKE
+    )
+
+
 def _effects_uncertain(step):
     return (
         step.get('capability_id') in EFFECT_CAPABILITIES and bool(step.get('effects_uncertain'))
+        and step.get('action_read_only') is not True
         and not _stopped_without_effects(step)
     )
 
@@ -786,10 +800,12 @@ def recovery_projection(record):
         if step.get('enabled', True) and step['step_id'] not in reused
     ]
     repeats_refusal = _retry_repeats_refusal(record, steps, retry)
+    read_only = read_only_action_step_ids(steps)
     uncertain = any(_effects_uncertain(step) for step in steps) or any(
-        # A step run again to draw a missing chart repeats what it did the first time.
+        # A step run again to draw a missing chart repeats what it did the first time. A
+        # step of an action that only reads repeats nothing outside the conversation.
         step.get('capability_id') in EFFECT_CAPABILITIES and step['step_id'] in retry
-        and step['step_id'] in _redraw_step_ids(record)
+        and step['step_id'] in _redraw_step_ids(record) and step['step_id'] not in read_only
         for step in record.get('plan', {}).get('steps') or []
     )
     reason, message = None, None

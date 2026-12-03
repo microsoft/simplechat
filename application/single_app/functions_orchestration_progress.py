@@ -234,8 +234,17 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
 
     rerun = set(recovery.get('retry_step_ids') or ())
     effects = external_effect_capability_ids()
+    # A step that ran an action whose functions only read may run again: it changes nothing
+    # outside the conversation (from 0.261.553). The executor records it from the action's
+    # stored type. One turn ended on a telemetry read's first failed call because of this.
+    read_only = {
+        step.get('step_id') for step in record.get('execution_steps') or []
+        if isinstance(step, dict) and step.get('action_read_only') is True
+        and step.get('capability_id') == 'action_invoke'
+    }
     if any(
         step.get('step_id') in rerun and step.get('capability_id') in effects
+        and step.get('step_id') not in read_only
         for step in (record.get('plan') or {}).get('steps') or [] if isinstance(step, dict)
     ):
         return None, 'external_effect'

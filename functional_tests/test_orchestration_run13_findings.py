@@ -476,5 +476,87 @@ def test_one_run_of_a_program_is_timed():
         assert f'"{name}"' in kept
 
 
+# --- an action that only reads may run again ------------------------------------------------
+
+def test_read_only_is_the_actions_own_type_never_the_plans_word(runtime):
+    from functions_action_manifest import READ_ONLY_ACTION_TYPES, action_type_is_read_only
+
+    assert action_type_is_read_only({"type": "yamcs"}) and action_type_is_read_only({"type": " Yamcs "})
+    assert action_type_is_read_only({"metadata": {"type": "yamcs"}})
+    for other in ({"type": "msgraph"}, {"type": "openapi"}, {"type": "snowflake"}, {"type": ""}, {}, None, "yamcs",
+                  {"type": "servicenow", "execution_intent": "gather", "read_only": True}):
+        assert action_type_is_read_only(other) is False, other
+    assert READ_ONLY_ACTION_TYPES == frozenset({"yamcs"}), "a type is added only after its plugin is read"
+    plugin = _read("application", "single_app", "semantic_kernel_plugins", "yamcs_plugin.py")
+    assert "_validate_read_only_statement(statement)" in plugin, "its one SQL function refuses a write"
+
+
+def test_the_executor_records_a_step_of_a_read_only_action(runtime):
+    import functions_orchestration_executor as executor
+
+    step = {"step_id": "read_telemetry", "capability_id": "action_invoke", "arguments": {}, "role": "gather",
+            "title": "Read telemetry", "enabled": True, "depends_on": [], "inputs": {}, "outputs": []}
+    reading = types.SimpleNamespace(run_id="run-1", read_only_action_steps={"read_telemetry"})
+    record = executor._step_record(reading, step, 0, "failed", {"failure": {"code": "action_results_missing"}},
+                                   "2026-12-03T18:32:41Z", "2026-12-03T18:32:56Z", 15000)
+    assert record["action_read_only"] is True and record["effects_uncertain"] is False
+    acting = types.SimpleNamespace(run_id="run-1", read_only_action_steps=set())
+    record = executor._step_record(acting, step, 0, "running", {}, "2026-12-03T18:32:41Z", None, 0)
+    assert "action_read_only" not in record and record["effects_uncertain"] is True
+    adapters = _read("application", "single_app", "functions_orchestration_adapters.py")
+    assert "if action_type_is_read_only(selected):" in adapters
+
+
+def test_a_read_only_action_runs_again_without_confirmation(runtime):
+    import functions_orchestration_progress as progress
+    import functions_orchestration_recovery as recovery
+
+    failed = {"step_id": "read_telemetry", "capability_id": "action_invoke", "status": "failed",
+              "effects_uncertain": True, "failure": {"code": "action_results_missing"}}
+    assert recovery._effects_uncertain(failed) is True
+    assert recovery._effects_uncertain({**failed, "action_read_only": True}) is False
+    assert recovery.read_only_action_step_ids([{**failed, "action_read_only": True}, failed, None]) == {"read_telemetry"}
+    assert recovery.read_only_action_step_ids(
+        [{"step_id": "write", "capability_id": "compose", "action_read_only": True}],
+    ) == frozenset(), "only an action step carries the fact"
+
+    def record(**step):
+        return {
+            'id': 'run-1', 'conversation_id': 'conversation-1', 'status': 'failed', 'attempt_index': 1,
+            'failure': {'code': 'action_results_missing', 'capability_id': 'action_invoke'},
+            'plan': {'steps': [
+                {'step_id': 'read_telemetry', 'capability_id': 'action_invoke'},
+                {'step_id': 'answer', 'capability_id': 'compose'},
+            ]},
+            'execution_steps': [{
+                'step_id': 'read_telemetry', 'capability_id': 'action_invoke', 'status': 'failed',
+                'failure': {'code': 'action_results_missing'}, **step,
+            }],
+        }
+
+    offered = {'eligible': True, 'reason_code': None, 'requires_confirmation': False,
+               'retry_step_ids': ['read_telemetry', 'answer'], 'reused_step_ids': []}
+    assert progress.automatic_continuation(record(), offered, REACTIVE) == (None, 'external_effect')
+    decision, reason = progress.automatic_continuation(record(action_read_only=True), offered, REACTIVE)
+    assert reason is None and decision['kind'] == 'retry'
+    # The fact on a step of another kind changes nothing for an action that can act.
+    mixed = record()
+    mixed['execution_steps'].append({'step_id': 'answer', 'capability_id': 'compose', 'action_read_only': True})
+    assert progress.automatic_continuation(mixed, offered, REACTIVE) == (None, 'external_effect')
+
+
+def test_a_step_whose_every_call_returned_an_error_fails(runtime):
+    import functions_orchestration_actions as actions
+
+    failed = actions._function_result_failed
+    assert failed({"success": False, "error": "x"}) and failed({"error": "blocked"})
+    assert failed('{"success": false, "error": "x"}')
+    assert not failed({"success": True, "rows": []}) and not failed({"rows": []})
+    assert not failed("plain text") and not failed(None) and not failed(["x"])
+    source = _read("application", "single_app", "functions_orchestration_actions.py")
+    assert "if not m365_step and all(_function_result_failed(output) for output in outputs):" in source
+    assert "rule='function_results_all_errors'," in source
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

@@ -79,6 +79,16 @@ _LOG_TOKEN = re.compile(r'[a-z][a-z0-9_]{0,79}')
 FUNCTION_REFUSED_ARGUMENTS = 'invalid_argument'
 
 
+def _function_result_failed(value):
+    """Whether a function returned an error as its result, in the shape plugins report one."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError):
+            return False
+    return isinstance(value, dict) and (value.get('success') is False or bool(value.get('error')))
+
+
 def _note_function_result(context, invocation, call_index, manifest):
     """Record which function an action step called and whether it returned an error.
 
@@ -91,7 +101,9 @@ def _note_function_result(context, invocation, call_index, manifest):
     the function refused the call's arguments, and one it cannot otherwise.
     """
     value = invocation.result.value if invocation.result is not None else None
-    failed = isinstance(value, dict) and (value.get('success') is False or bool(value.get('error')))
+    failed = _function_result_failed(value)
+    if isinstance(value, str):
+        value = {}
     error_type = value.get('error_type') if failed else None
     error_type = error_type if isinstance(error_type, str) and _LOG_TOKEN.fullmatch(error_type) else None
     name = getattr(invocation.function, 'name', None)
@@ -1342,6 +1354,20 @@ async def invoke_action(
                         'model_reply_count': len(replies or []), 'request_correction_count': request_corrections,
                         'call_finding_count': call_findings,
                         'bound_document_count': len(bound_ids), 'function_call_limit': limit,
+                    },
+                )
+            if not m365_step and all(_function_result_failed(output) for output in outputs):
+                # Every call returned an error, so the step gathered nothing (from 0.261.553).
+                # It used to complete, and the answer was written from the errors: one reply
+                # said a deck could not be prepared beside a deck built from a blocked lookup.
+                # A Microsoft 365 step is left as it was: its refusals stop the step by their
+                # own rule above, and what remains (an item that is not there) is a finding.
+                raise ActionExecutionError(
+                    'Every function call of the action returned an error.',
+                    failure_code='action_results_missing', rule='function_results_all_errors',
+                    diagnostics={
+                        'function_calls_started': calls, 'function_results_captured': len(outputs),
+                        'request_correction_count': request_corrections, 'function_call_limit': limit,
                     },
                 )
             findings = '\n\n'.join(str(reply) for reply in replies or [] if str(reply).strip())

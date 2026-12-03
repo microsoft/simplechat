@@ -732,6 +732,11 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         'reused_from_run_id': None,
         'effects_uncertain': status == STEP_STATUS_RUNNING and step.get('capability_id') in _EFFECT_CAPABILITIES,
     }
+    if step.get('step_id') in (getattr(context, 'read_only_action_steps', None) or ()):
+        # The step ran an action whose functions only read (``READ_ONLY_ACTION_TYPES``), so
+        # nothing it did is uncertain and it may be run again without confirmation.
+        record['action_read_only'] = True
+        record['effects_uncertain'] = False
     if result.get('saved_analyses'):
         record['saved_analyses'] = deepcopy(result['saved_analyses'])
     if result.get('model_binding'):
@@ -1624,6 +1629,8 @@ def _execute_dependency_plan(
     records, statuses, hints = [], {}, []
     hint_limit = _replan_hint_limit(settings)
     context.accepted_partial_inputs = set()
+    # Steps that ran an action whose functions only read, added by the action adapter.
+    context.read_only_action_steps = set()
     # Where this context's ledger entries belong: this run and, below, the running step.
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
@@ -1945,7 +1952,8 @@ def _execute_dependency_plan(
             'reused': bool(reused),
             'reused_from_run_id': (reused.get('provenance') or {}).get('run_id') if reused else None,
             'effects_uncertain': step['capability_id'] in _EFFECT_CAPABILITIES
-            and status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED),
+            and status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED)
+            and record.get('action_read_only') is not True,
         })
         save(record)
         records.append(record)

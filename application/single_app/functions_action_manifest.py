@@ -52,6 +52,29 @@ def is_mcp_action(manifest):
     return resolve_action_type(manifest) == "mcp"
 
 
+# Action types whose every function only reads (from 0.261.553). A step of one may be run
+# again without the person's confirmation, because running it twice changes nothing outside
+# the conversation. A type is listed only after its plugin has been read and found to have
+# no function that sends, creates, changes or deletes anything; a type that is not listed is
+# treated as able to act. Listed so far:
+# - yamcs: lists, describes and reads telemetry; its one SQL function refuses any statement
+#   that is not a read (``YamcsPlugin._validate_read_only_statement``).
+READ_ONLY_ACTION_TYPES = frozenset({"yamcs"})
+
+
+def action_type_is_read_only(action):
+    """Whether the action's stored type is one whose functions only read.
+
+    Read from the action's own configuration, never from a plan: a step's intent is what the
+    planner wrote, and a plan could call a write a read.
+    """
+    try:
+        declared = resolve_action_type(action)
+    except (TypeError, ValueError):
+        return False
+    return declared.strip().lower() in READ_ONLY_ACTION_TYPES
+
+
 def is_document_search_action(manifest):
     """Only registered native Document Search types can bind workspace sources."""
     declared = resolve_action_type(manifest)
