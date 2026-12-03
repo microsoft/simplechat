@@ -1,7 +1,7 @@
 # test_enhanced_citations_pdf_error_logging_fix.py
 """
 Functional test for enhanced citations PDF dependency and logging fixes.
-Version: 0.241.010
+Version: 0.261.550
 Implemented in: 0.241.009
 
 This test ensures the enhanced citations PDF route resolves stored blob
@@ -43,7 +43,8 @@ def test_route_imports_blob_helper_and_structured_logging():
     assert 'from functions_appinsights import log_event' in route_content, (
         'Enhanced citations route should import log_event for structured diagnostics.'
     )
-    assert 'from functions_documents import get_document_metadata, get_document_blob_storage_info' in route_content, (
+    # #912 reads the document record (get_document_record) instead of its metadata.
+    assert 'from functions_documents import get_document_blob_storage_info, get_document_record' in route_content, (
         'Enhanced citations route should import get_document_blob_storage_info explicitly.'
     )
     assert 'def _log_enhanced_citations_debug(message, **details):' in route_content, (
@@ -95,7 +96,8 @@ def test_pdf_modal_prefetches_and_surfaces_backend_errors():
     assert "showToast(error.message || 'Failed to load PDF document.', 'danger');" in js_content, (
         'Backend PDF error messages should be shown to the user through a toast.'
     )
-    assert 'fallBackToTextCitation(citationId);' in js_content, (
+    # #912 passes the document and page so the text fallback can locate the citation.
+    assert 'fallBackToTextCitation(citationId, {\n            documentId: docId,\n            pageNumber,\n        });' in js_content, (
         'Failed PDF loads should still fall back to text citations.'
     )
     assert 'pdfFrame.src = `${pdfObjectUrl}#page=${encodeURIComponent(viewerPage)}`;' in js_content, (

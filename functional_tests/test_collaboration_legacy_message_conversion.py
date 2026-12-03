@@ -2,7 +2,7 @@
 # test_collaboration_legacy_message_conversion.py
 """
 Functional test for legacy-to-collaboration message conversion helpers.
-Version: 0.241.008
+Version: 0.261.550
 Implemented in: 0.241.008
 
 This test ensures that legacy personal-chat messages can be safely converted
@@ -54,7 +54,9 @@ def test_uploaded_image_conversion_preserves_user_sender():
     )
 
     assert collaboration_message is not None
-    assert collaboration_message['role'] == 'user'
+    # #912 mirrors the legacy role so the timeline can render the upload as an
+    # image; the sender stays the human uploader.
+    assert collaboration_message['role'] == 'image'
     assert collaboration_message['message_kind'] == MESSAGE_KIND_HUMAN
     assert collaboration_message['content'] == '[Uploaded image] diagram.png'
     assert collaboration_message['metadata']['sender']['user_id'] == 'owner-legacy-001'

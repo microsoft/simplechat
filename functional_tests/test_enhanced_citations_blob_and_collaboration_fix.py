@@ -1,7 +1,7 @@
 # test_enhanced_citations_blob_and_collaboration_fix.py
 """
 Functional test for enhanced citations blob resolution and collaboration artifact hydration.
-Version: 0.241.048
+Version: 0.261.550
 Implemented in: 0.241.048
 
 This test ensures enhanced citations resolve persisted blob references for
@@ -44,7 +44,9 @@ def test_enhanced_citations_use_persisted_blob_references_for_preview_and_render
     required_snippets = [
         'from functions_documents import get_document_blob_storage_info',
         'def _resolve_document_blob_reference(raw_doc):',
-        'container_name, blob_name = get_document_blob_storage_info(raw_doc)',
+        # 816d1448b resolves the reference through the content-screening
+        # availability check before serving it.
+        '_, container_name, blob_name = get_available_blob_reference(raw_doc, purpose="citation")',
         'container_name, blob_name = _resolve_document_blob_reference(raw_doc)',
         'Blob reference is incomplete for this document',
     ]

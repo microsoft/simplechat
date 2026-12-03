@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for AZD private DNS zone config wiring.
-Version: 0.261.333
+Version: 0.261.550
 Implemented in: 0.240.006
 Enhanced in: 0.261.333 (Refs #1765)
 
@@ -204,8 +204,15 @@ def test_fresh_and_compact_network_tables():
 
     for path in ['docs/deploy/special-scenarios.md', 'deployers/bicep/README.md', 'deployers/terraform/ReadMe.md', 'deployers/azurecli/README.md', 'artifacts/PRIVATE_ENDPOINTS_NETWORK_REFERENCE.md']:
         reference = (REPO_ROOT / path).read_text(encoding='utf-8')
-        assert 'enterprise-networking.md#networking-in-azure-commercial' in reference
-        assert 'enterprise-networking.md#networking-in-azure-government' in reference
+        # 0583bcede: pages of the docs site link with relative_url to the
+        # rendered page; repository READMEs keep the Markdown file link.
+        page_link = (
+            "/guides/enterprise-networking/#{}' | relative_url"
+            if path.startswith('docs/')
+            else 'enterprise-networking.md#{}'
+        )
+        assert page_link.format('networking-in-azure-commercial') in reference
+        assert page_link.format('networking-in-azure-government') in reference
 
 
 def test_cli_monitor_failure_and_existing_dns_reconciliation():

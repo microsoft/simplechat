@@ -2,7 +2,7 @@
 # test_chat_selected_document_metadata_authorization.py
 """
 Functional test for chat selected-document metadata authorization.
-Version: 0.261.106
+Version: 0.261.550
 Implemented in: 0.241.017; 0.241.022
 
 This test ensures chat selected-document metadata resolution only returns
@@ -26,7 +26,7 @@ FIX_DOC = os.path.join(
     'docs',
     'explanation',
     'fixes',
-    'v0.241.017',
+    'v0.241.022',
     'CHAT_SELECTED_DOCUMENT_METADATA_AUTHORIZATION_FIX.md',
 )
 TARGET_FUNCTIONS = {
