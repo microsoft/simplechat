@@ -15,6 +15,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `functional_tests/known_failures.txt` goes from 315 entries to 279.
     *   (Ref: `functional_tests/known_failures.txt`, `test_profile_workspace_tabs.py`, `test_shared_conversation_file_approval_fix.py`, `test_workflow_access_controls.py`, `test_top_nav_sidebar_offset_fix.py`, `docs/contributing/testing.md`)
 
+### **(v0.261.547)**
+
+#### User Interface Enhancements
+
+*   **Cards Button In The Home Page Text Editor**
+    *   The home page text editor in classic Admin Settings (Branding) and V2 Admin Settings (Appearance) has a Cards button. It inserts three `:::columns cards` columns, each drawn as a card, ready to edit. Before, cards meant inserting columns and changing `:::columns` to `:::columns cards` by hand.
+    *   The column buttons' tooltips and the help text under the editor now point to the button instead of the manual edit.
+    *   (Ref: `admin_landing_layout.js`, `fields.tsx`, `admin/_panes/branding.html`, `test_landing_page_layout_blocks.py`, `HOME_PAGE_LAYOUT_AND_TITLE_PLACEMENT.md`)
+
 ### **(v0.261.546)**
 
 #### Bug Fixes
