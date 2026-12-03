@@ -1,7 +1,7 @@
 # test_orchestration_planning_persistence.py
 """
 Regression coverage for durable initial orchestration turns.
-Version: 0.261.551
+Version: 0.261.552
 Implemented in: 0.261.415
 Typed planner failure persistence added in: 0.261.419
 Shared two-correction allowance updated in: 0.261.422
@@ -113,7 +113,7 @@ def hold_planner(runtime, modules, monkeypatch):
             settled.set()
         return result
 
-    # From 0.261.551 the worker says how its run ended through the same function every
+    # From 0.261.552 the worker says how its run ended through the same function every
     # attempt uses when it ends, not through its own claim.
     original_settle = modules.route.settle_planning_attempt
 

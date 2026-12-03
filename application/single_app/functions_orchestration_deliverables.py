@@ -1592,7 +1592,7 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
         lines.append(f'- Not delivered: {description or "A requested file"}. The file could not be created.')
     for item in plan.get('not_delivered') or ():
         # A plan revised after a failed attempt states what it does not deliver (from
-        # 0.261.551). It was asked for, so the reply says it was not delivered.
+        # 0.261.552). It was asked for, so the reply says it was not delivered.
         description = _safe_markdown_text((item or {}).get('description')).rstrip('.').rstrip()
         lines.append(
             f'- Not delivered: {description or "A requested item"}. The work it depends on did not complete.'

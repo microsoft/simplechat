@@ -259,7 +259,7 @@ def settle_planning_attempt(messages, conversation_id, message_id, turn_id, stat
     The planning worker set this only from the frames it read. A run that paused for a file
     and was finished later, an attempt the server started after a failed one, and a retry the
     person started all ended where no worker was reading, so the question kept ``running``,
-    or the first attempt's ``failed``, after its turn had completed (0.261.551). Every
+    or the first attempt's ``failed``, after its turn had completed (0.261.552). Every
     attempt now says so itself when it ends.
 
     Only the status of a question whose run the server started is settled, and only to how a

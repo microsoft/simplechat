@@ -536,7 +536,7 @@ def build_plan_edit_outcome(
 ):
     """Prepare a revision without changing its admitted contract or executing work.
 
-    With action ``revise`` (from 0.261.551) the record is a failed attempt and ``successor``
+    With action ``revise`` (from 0.261.552) the record is a failed attempt and ``successor``
     its ``PlanRevision``: the planner is asked for the plan that follows the attempt. The
     request and its sources are the attempt's own, nothing is retrieved anew, no question
     is asked, and the planner's calls are recorded in ``turn_ledger``. Everything else is

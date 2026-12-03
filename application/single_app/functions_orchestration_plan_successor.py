@@ -1,8 +1,8 @@
 # functions_orchestration_plan_successor.py
 """The plan that follows a failed attempt, and the one check every such plan passes.
 
-Version: 0.261.551
-Implemented in: 0.261.551
+Version: 0.261.552
+Implemented in: 0.261.552
 
 A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The
 plan has one of three writers.

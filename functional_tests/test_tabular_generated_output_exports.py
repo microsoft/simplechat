@@ -2,7 +2,7 @@
 # test_tabular_generated_output_exports.py
 """
 Functional test for generated tabular output exports and diagnostics.
-Version: 0.241.144
+Version: 0.261.551
 Implemented in: 0.241.144
 
 This test ensures large tabular structured-output requests now persist both
@@ -106,16 +106,17 @@ def test_generated_tabular_output_diagnostics_hooks() -> None:
     assert 'def _build_tabular_generated_output_candidate_diagnostics(' in chat_route_content, (
         "Expected route_backend_chats.py to collect export-source diagnostics across tabular invocations."
     )
-    assert "'[Tabular Generated Output] Evaluated source candidates'" in chat_route_content, (
+    # #1160 standardized the log tag prefixes.
+    assert "'[TABULAR_GENERATED_OUTPUT] Evaluated source candidates'" in chat_route_content, (
         "Expected route_backend_chats.py to log the tabular export candidate set before choosing an export source."
     )
-    assert "'[Tabular Generated Output] Selected source candidate'" in chat_route_content, (
+    assert "'[TABULAR_GENERATED_OUTPUT] Selected source candidate'" in chat_route_content, (
         "Expected route_backend_chats.py to log the selected tabular export source candidate."
     )
-    assert "'[Tabular Generated Output] Structured export batch attempt mismatch'" in chat_route_content, (
+    assert "'[TABULAR_GENERATED_OUTPUT] Structured export batch attempt mismatch'" in chat_route_content, (
         "Expected route_backend_chats.py to log structured-export batch parse mismatches with a response preview."
     )
-    assert "'[Tabular Related Documents] Resolved row-linked document evidence'" in chat_route_content, (
+    assert "'[TABULAR_RELATED_DOCUMENTS] Resolved row-linked document evidence'" in chat_route_content, (
         "Expected route_backend_chats.py to log when row-linked related-document evidence is successfully resolved."
     )
     assert 'def _log_tabular_generated_output_handoff(' in chat_route_content, (
@@ -167,7 +168,9 @@ def test_generated_tabular_output_download_route() -> None:
     assert 'def _get_authorized_chat_artifact_message(' in enhanced_citations_route_content, (
         "Expected route_enhanced_citations.py to authorize chat artifact access before downloading."
     )
-    assert "'blob_container': message_item.get('blob_container')" in enhanced_citations_route_content, (
+    # cf0caae17 moved the download into _serve_chat_artifact_download, which reads the
+    # stored blob reference of the authorized artifact message.
+    assert "content = download_blob_content(artifact['blob_container'], artifact['blob_path'])" in enhanced_citations_route_content, (
         "Expected the chat artifact download route to reuse the blob download helper with the stored blob reference."
     )
 

@@ -288,7 +288,7 @@ def _chart_values_finding(values):
     The chart's own title and, for each dataset, its label, how many values it lists and
     how many are numbers. It is told once and is not a refusal: a chart drawn from numbers
     the results hold is kept, and a reply that still has no number to chart stands without
-    the chart, which the server leaves out and reports as not delivered (from 0.261.551).
+    the chart, which the server leaves out and reports as not delivered (from 0.261.552).
     """
     charts = charts_without_values('\n'.join(value for value in values.values() if type(value) is str))
     if not charts:

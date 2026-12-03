@@ -2,7 +2,7 @@
 # test_personal_conversation_followup_authorization.py
 """
 Functional test for personal conversation authorization follow-up.
-Version: 0.261.497
+Version: 0.261.551
 Implemented in: 0.241.012; 0.241.022
 
 This test ensures destructive, file-content, and frontend personal
@@ -42,7 +42,7 @@ FIX_DOC = os.path.join(
     'docs',
     'explanation',
     'fixes',
-    'v0.241.012',
+    'v0.241.022',
     'PERSONAL_CONVERSATION_AUTHORIZATION_FOLLOW_UP_FIX.md',
 )
 
@@ -649,8 +649,11 @@ def test_fix_documentation_and_version_exist():
     """Verify the follow-up fix document exists under the current version."""
     print('🔍 Testing follow-up fix documentation and version...')
 
-    if read_config_version() != '0.241.022':
-        print(f'❌ Expected config version 0.241.022, got {read_config_version()}')
+    # The fix shipped in 0.241.022; later versions keep it. Loaded through importlib
+    # because this file's imports are pinned by its recorded Cosmos doubles.
+    versioning = importlib.import_module('test_support.versioning')
+    if not versioning.app_version_is_at_least('0.241.022'):
+        print(f'❌ Expected config version 0.241.022 or later, got {read_config_version()}')
         return False
     if not os.path.exists(FIX_DOC):
         print(f'❌ Expected follow-up fix documentation at {FIX_DOC}')

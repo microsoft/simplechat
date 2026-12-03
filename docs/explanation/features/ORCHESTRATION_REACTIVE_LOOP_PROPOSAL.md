@@ -317,7 +317,7 @@ own run). Built from it in 0.261.549, described in
 Not in the harness: the web search model's quota, file render time under load (item 54), the
 sign-in session that expires without a message, and the agent cases.
 
-Built after it in 0.261.551, from what the same run left open:
+Built after it in 0.261.552, from what the same run left open:
 
 - Item 3, the rest: the planner revises a plan after a failed attempt (section 7.5, items 5
   and 6, as built there). It is behind `enable_chat_orchestration_plan_revision`, off until
@@ -727,7 +727,7 @@ Own setting, not the loop's: the page's behaviour changes, and a second, shorter
 isolate it. Not built in the first part: a live stream of the next attempt's steps, and Stop
 in the moment between two attempts.
 
-The second part is built in 0.261.551, behind `enable_chat_orchestration_plan_revision` (off
+The second part is built in 0.261.552, behind `enable_chat_orchestration_plan_revision` (off
 by default; it has no effect unless the reactive loop is on). It is described in
 [ORCHESTRATION_PLAN_REVISION.md](ORCHESTRATION_PLAN_REVISION.md). What was settled while
 building it:

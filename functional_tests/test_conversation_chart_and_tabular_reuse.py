@@ -2,7 +2,7 @@
 # test_conversation_chart_and_tabular_reuse.py
 """
 Functional test for conversation chart abilities and reusable tabular analysis.
-Version: 0.250.070
+Version: 0.261.550
 Implemented in: 0.241.031; proactive chart guidance added in 0.241.033
 
 This test ensures the built-in chart plugin is loaded as a conversation-level
@@ -145,7 +145,8 @@ def test_proactive_chart_guidance_for_analytical_outputs() -> None:
 
     assert len(updated_history) == 3, updated_history
     guidance = updated_history[1]["content"]
-    assert "[Proactive Analytical Chart Guidance]" in guidance, guidance
+    # #1160 (2abda5219) standardized the marker to an upper-case tag.
+    assert "[PROACTIVE_ANALYTICAL_CHART_GUIDANCE]" in guidance, guidance
     assert "proactively include inline charts" in guidance, guidance
     assert "multiple high-value charts" in guidance, guidance
     assert "Place each chart immediately after" in guidance, guidance
@@ -211,7 +212,7 @@ def test_workflow_prompts_apply_proactive_chart_guidance() -> None:
     workflow_content = read_text(WORKFLOW_RUNNER_FILE)
     chart_operations_content = read_text(CHART_OPERATIONS_FILE)
 
-    assert "PROACTIVE_CHART_GUIDANCE_MARKER = '[Proactive Analytical Chart Guidance]'" in chart_operations_content, (
+    assert "PROACTIVE_CHART_GUIDANCE_MARKER = '[PROACTIVE_ANALYTICAL_CHART_GUIDANCE]'" in chart_operations_content, (
         "Expected a reusable proactive chart guidance marker."
     )
     assert "def append_proactive_chart_guidance(prompt_text, force=False):" in chart_operations_content, (

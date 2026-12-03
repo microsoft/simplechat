@@ -2,8 +2,8 @@
 # test_orchestration_chart_without_values.py
 """
 Functional test for a chart that holds no values.
-Version: 0.261.551
-Implemented in: 0.261.551
+Version: 0.261.552
+Implemented in: 0.261.552
 
 This test ensures that a chart block whose datasets hold no number is found by its shape;
 that its author is told once, with the chart's own title, labels and counts; that a chart

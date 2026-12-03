@@ -2,7 +2,7 @@
 # test_tabular_processing_enhanced_citations_dependency.py
 """
 Functional test for tabular processing enhanced citations dependency.
-Version: 0.240.002
+Version: 0.261.551
 Implemented in: 0.240.002
 
 This test ensures that tabular processing is automatically enabled when
@@ -82,7 +82,12 @@ def test_admin_plugin_settings_remove_independent_toggle():
     js_content = read_text(ADMIN_JS)
 
     assert "'enable_tabular_processing_plugin': is_tabular_processing_enabled(settings)" in backend_content, 'Admin plugin GET response should return derived tabular state'
-    assert "deprecated_optional_keys = ['enable_tabular_processing_plugin']" in backend_content, 'Admin plugin POST should tolerate legacy callers'
+    # 17ed25e14 added enable_fact_memory_plugin to the same list of tolerated legacy keys.
+    legacy_keys_line = next(
+        (line.strip() for line in backend_content.splitlines() if line.strip().startswith('deprecated_optional_keys = [')),
+        '',
+    )
+    assert "'enable_tabular_processing_plugin'" in legacy_keys_line, 'Admin plugin POST should tolerate legacy callers'
     assert "'enable_tabular_processing_plugin',\n        'allow_user_plugins'" not in backend_content, 'Independent tabular toggle should not remain in required plugin POST fields'
 
     assert 'toggle-tabular-processing-plugin' not in template_content, 'Admin template should not render an independent tabular checkbox'

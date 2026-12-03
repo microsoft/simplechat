@@ -176,7 +176,7 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
       server wrote it from the failed attempt alone, or the planner wrote it for this attempt
       and the server accepted it (``revised_plan_ready``).
     - ``revise_plan``: no such plan exists yet and the approved plan again would not help, so
-      the planner is asked for one (from 0.261.551, behind its own setting). The server
+      the planner is asked for one (from 0.261.552, behind its own setting). The server
       writes the plan itself wherever it can, which costs no model call; the planner is the
       general case.
 
@@ -211,7 +211,7 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
     def answer_instead(reason):
         """The same plan again would fail the same way, so another plan follows where there
         is one: the server's answer from what the attempt completed (from 0.261.549), or
-        else the planner's revision (from 0.261.551). Before, the turn ended there with no
+        else the planner's revision (from 0.261.552). Before, the turn ended there with no
         answer."""
         if kind == 'retry' and rounds < limit:
             if recovery.get('can_use_available_information') is True:

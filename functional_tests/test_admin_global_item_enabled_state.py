@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for admin-managed global enabled state controls.
-Version: 0.241.076
+Version: 0.261.550
 Implemented in: 0.241.076
 
 This test ensures global agents and actions can be disabled without deletion,
@@ -55,7 +55,7 @@ def test_admin_global_item_enabled_state():
         "Expected a dedicated helper for toggling global action enabled state."
     )
 
-    assert "def get_global_agents(include_disabled=False):" in global_agents_content, (
+    assert "def get_global_agents(include_disabled=False, return_type=SecretReturnType.TRIGGER):" in global_agents_content, (
         "Expected global agents helper to support admin-only disabled-item reads."
     )
     assert 'NOT IS_DEFINED(c.is_enabled) OR c.is_enabled = true' in global_agents_content, (

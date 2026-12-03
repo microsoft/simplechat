@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.551)**
+### **(v0.261.552)**
 
 #### New Features
 
@@ -24,6 +24,30 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **A Question's Planning Status Follows Its Turn**
     *   A user message kept the status "running" after its run paused for a file and completed later, and kept "failed" after a later attempt of its turn completed. Every attempt now sets the status when it ends, whether or not anything is reading its progress.
     *   (Ref: `functions_orchestration_planning.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `test_orchestration_question_planning_status.py`, `ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md`)
+
+### **(v0.261.551)**
+
+#### Bug Fixes
+
+*   **36 More Listed Tests Pass**
+    *   Source checks follow code that moved or was renamed, each traced to its commit: blueprint registration and the `frontend_profile.profile` endpoint (094424bc0); the sidebars reach the profile tabs through the legacy routes, which redirect there; Admin Settings secret helpers in `admin_settings_secret_utils.py` (90ff77ee1); the global toast helper and in-place masked ranges (02e2d89c1, #912); checksum-locked RPMs instead of `tdnf install` (05801ebec); the sidebar offset rules in `sidebar.css` as CSS variables (#584); the passthrough-aware output-schema deferral (361fae679); `#1160` log tags; the chat artifact download helper (cf0caae17); the configurable public workspace name (eea8b7156); the endpoint governance gate (#904); and the split manual setup page (b69879add).
+    *   Checks read values instead of spelling: the `.msg` upload list, the provider allowlist (864bfe8eb), the tolerated legacy plugin keys (17ed25e14), and every personal workflow route's gates instead of a fixed count of fourteen.
+    *   Deliberate changes the tests now expect: the artifact download route no longer echoes exception text (a683cf3a0, 61320e813); only orchestration-retained outputs still refuse a participant (bb420df09); user metrics carry measured sizes and leave enhanced citations to app settings (#584); a Markdown-upload grant also covers Word and PowerPoint uploads (#912); Terms of Use and Access restricted are standalone V2 pages.
+    *   Harness fixes: executor tasks are submitted from a request context, the mixed-source hand-off test switches off its content-screening re-check, and the plan replay stub takes the run record (a93b2bf4e).
+    *   Eight entries stay listed with a new reason: three `blocked` (live Cosmos, query read-back, live Document Intelligence) and five `product`: governance 403 handlers in `route_backend_models.py` return `str(exc)` (1427dc20d, 864bfe8eb), and `/bitbucket/connect` (20de8b1ce) and `/l/<reference>` (87b74bd4d) have no rows in `ui_route_map.json`.
+    *   `functional_tests/known_failures.txt` goes from 274 entries to 238.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_profile_workspace_tabs.py`, `test_shared_conversation_file_approval_fix.py`, `test_workflow_access_controls.py`, `test_top_nav_sidebar_offset_fix.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.550)**
+
+#### Bug Fixes
+
+*   **41 More Listed Tests Pass**
+    *   Source checks follow code that moved or was renamed, each traced to its commit: the release-registration email body (#835); the Admin Settings ignore-change helper and blueprint-registered Agents page (#912, 094424bc0); the agent-citation route that refreshes Azure Maps tokens and disables caching (#912); the settings write guard that now also validates content screening (7c0ae4b61); saved Analyze results that export directly and the structured export content (e965ae640); file-output guidance on every model and agent branch (535556cc9); the activity-log search moved into the Cosmos query (#912); the document-action citation sort path (#912); the rate-limit-aware stream error and the withheld file payload (d0f896d79, 535556cc9); the image refusal now built by `functions_image_generation` (864bfe8eb); assigned-knowledge context raised to 50 (c4653ab66); the retained-orchestration-file blob cleanup (864bfe8eb); the workflow completeness switches placed before chat results (7efabcf0a); the `[PROACTIVE_ANALYTICAL_CHART_GUIDANCE]` and `[COSMOS_THROUGHPUT]` tags (#1160); the `Page: 2` citation label (9a17a134c); the Admin secret list in `admin_settings_secret_utils.py` (90ff77ee1); screened blob references for enhanced citations (816d1448b); fact-memory recall before any agent is selected (#826); and the index route's local UI-mode import (d71258ca8).
+    *   Harness fixes: the Send Feedback order and sidebar parity checks read `admin_settings_nav` (the parity check now uses the declared map and counts `if`/`else` copies of one card once); the V2 settings GET stub supplies `copy` and `AZURE_ENVIRONMENT` (0a2e368c8); the AI connection consumers take the protocol helpers from `functions_model_endpoint_validation` (87c0891fe), the `resolved_route` and `model_name` arguments (864bfe8eb), the no-store agent settings response (88a167097) and the public metadata resolver (2d35effa0); the scope tag filter test checks the shared `_search_index` by outcome (45a9c0c89); deployer and docs checks follow the key-auth guidance (5f987300b), the docs-site links (0583bcede) and the array-built Azure CLI deployment call (#912).
+    *   Four entries stay listed with a product reason naming the commit: the Custom network-policy controls repeated with the same ids and names (2546e4d16, two entries), the Microsoft 365 retrieval card with no sidebar destination (b8a754182), and the collaboration upload placeholder renamed to `[UPLOADED_IMAGE]` (#1160). The stream conversation-reference probe is now marked blocked: replies are published with a transactional batch (55168baef) that its recorded offline Cosmos double does not implement.
+    *   `functional_tests/known_failures.txt` goes from 315 entries to 274.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_admin_send_feedback_tab.py`, `test_admin_settings_sidebar_card_parity.py`, `test_ai_connection_text_consumers.py`, `test_chat_scope_tag_filter_fix.py`, `test_chat_error_response_sanitization.py`, `docs/contributing/testing.md`)
 
 ### **(v0.261.549)**
 

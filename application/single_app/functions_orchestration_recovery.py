@@ -580,7 +580,7 @@ def _available_information_continuation_plan(record):
     its narrative steps reading partial results, or, where only a file could not be made,
     the approved plan with that file's content written as the reply (from 0.261.549).
     Otherwise it is the plan the planner wrote for this attempt and the server accepted,
-    which is saved on the attempt (from 0.261.551). Whoever wrote it, it passes
+    which is saved on the attempt (from 0.261.552). Whoever wrote it, it passes
     ``check_successor_plan``.
     """
     return _checked_successor(
@@ -843,7 +843,7 @@ def recovery_projection(record):
         reason in (None, 'retry_would_repeat')
         and _checked_successor(record, _completed_work_continuation_plan(record)) is not None
     )
-    # The planner's revision of this attempt's plan (from 0.261.551). It may be asked for
+    # The planner's revision of this attempt's plan (from 0.261.552). It may be asked for
     # where the attempt's saved steps can be trusted and reused, a step failed for a cause
     # of its own, and the server has no plan of its own to follow with. Once it is saved
     # and accepted it is the plan that follows, like a server-written one.

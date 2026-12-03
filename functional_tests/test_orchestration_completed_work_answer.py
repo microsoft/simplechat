@@ -2,7 +2,7 @@
 # test_orchestration_completed_work_answer.py
 """
 Functional test for the answer a turn gives from its completed work when a file cannot be made.
-Version: 0.261.551
+Version: 0.261.552
 Implemented in: 0.261.549
 
 This test ensures that a failed attempt in which only a file could not be made is followed
@@ -270,7 +270,7 @@ def test_the_continuation_is_derived_only_from_a_failed_attempt_that_is_not_one_
     # The plan a continuation is checked against is the one derived from its parent.
     chooser = source[source.index("def _available_information_continuation_plan(record):"):]
     chooser = chooser[:chooser.index("def revision_basis(record):")]
-    # From 0.261.551 the server's plan passes the check every successor plan passes, and the
+    # From 0.261.552 the server's plan passes the check every successor plan passes, and the
     # planner's saved revision follows where the server has none.
     assert "record, _partial_input_continuation_plan(record) or _completed_work_continuation_plan(record)," in chooser
     assert "return _checked_successor(" in chooser and "or _planner_revised_continuation_plan(record)" in chooser

@@ -1,7 +1,7 @@
 # A Chart With No Values, A Question's Planning Status, And Two Unexpected Questions
 
-Version: 0.261.551
-Fixed in: 0.261.551
+Version: 0.261.552
+Fixed in: 0.261.552
 
 ## Issue
 

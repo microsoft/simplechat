@@ -2,8 +2,8 @@
 # test_orchestration_question_planning_status.py
 """
 Functional test for the planning status saved on a person's question.
-Version: 0.261.551
-Implemented in: 0.261.551
+Version: 0.261.552
+Implemented in: 0.261.552
 
 This test ensures that a question's saved planning status follows the latest attempt of
 its turn wherever that attempt ended: read by the planning worker or not, on the first

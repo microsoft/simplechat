@@ -2,8 +2,8 @@
 # test_orchestration_plan_revision.py
 """
 Functional test for the plan a planner writes to follow a failed attempt.
-Version: 0.261.551
-Implemented in: 0.261.551
+Version: 0.261.552
+Implemented in: 0.261.552
 
 This test ensures that a failed attempt whose plan cannot usefully be run again is followed
 by a plan the planner writes from how each step ended; that the planner is given the
