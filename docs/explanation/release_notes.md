@@ -11,7 +11,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A failed attempt now has one kind of successor: a plan and the completed steps it keeps. The approved plan again, a plan the server writes itself and a plan the planner writes all pass one check, and one place chooses between them. The server's own plan is taken first where there is one.
     *   A revised plan may use only the capabilities and sources of the plan it follows. It may not add a step that acts outside the conversation. A plan outside that is refused and the planner is told what broke the rule, by name.
     *   A deliverable the revised plan cannot produce is listed as not delivered, and the reply says so. A reply states only what a step established.
-    *   Off by default. Turn on **Revise the plan after a failed step** in Admin Settings, Chat Orchestration. It has not been measured by a test run yet.
+    *   On by default. **Revise the plan after a failed step** in Admin Settings, Chat Orchestration turns it off. It has not been measured by a test run yet.
     *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_progress.py`, `functions_orchestration_recovery.py`, `functions_orchestration_planner.py`, `functions_orchestration_plan_editing.py`, `route_backend_orchestration.py`, `test_orchestration_plan_revision.py`, `ORCHESTRATION_PLAN_REVISION.md`)
 
 #### Bug Fixes

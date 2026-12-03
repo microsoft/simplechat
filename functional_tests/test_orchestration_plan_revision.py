@@ -227,6 +227,11 @@ def test_a_revised_plan_that_changes_a_completed_step_is_refused():
     refused = _rule(lambda: successor.check_successor_plan(approved, changed, {"find_policy"}))
     assert refused.rule == "completed_step_changed"
     assert refused.feedback["completed_steps_that_were_changed"] == ["find_policy"]
+    # The planner is told it as a refused revision, by what the refusal carries.
+    planner = importlib.import_module("functions_orchestration_planner")
+    told = planner.plan_repair_message(refused)
+    assert told.startswith("The server rejected that revision (completed_step_changed): ")
+    assert '"completed_steps_that_were_changed": ["find_policy"]' in told
     missing = deepcopy(plan)
     missing["steps"] = missing["steps"][1:]
     refused = _rule(lambda: successor.check_successor_plan(approved, missing, {"find_policy"}))
@@ -348,7 +353,7 @@ def test_the_plans_the_server_writes_pass_the_same_check():
     answered = schema.completed_work_answer_plan(file_only, retained={"find_policy"})
     assert answered is not None and successor.stated_not_delivered(answered) == {"workbook"}
     successor.check_successor_plan(file_only, answered, {"find_policy"})
-    recovery_source = open(os.path.join(str(APP_ROOT), "functions_orchestration_recovery.py"), encoding="utf-8").read()
+    recovery_source = (APP_ROOT / "functions_orchestration_recovery.py").read_text(encoding="utf-8")
     chooser = recovery_source[recovery_source.index("def _available_information_continuation_plan(record):"):]
     chooser = chooser[:chooser.index("def revision_basis(record):")]
     assert "return _checked_successor(" in chooser and "or _planner_revised_continuation_plan(record)" in chooser
@@ -371,7 +376,7 @@ def _attempt(run_id, attempt_index, retry_of=None, **failure):
 
 def test_one_place_chooses_who_writes_the_next_plan_and_the_limit_holds():
     loop = {progress.REACTIVE_LOOP_SETTING: True}
-    revising = {**loop, successor.PLAN_REVISION_SETTING: True}
+    revising = {**loop, progress.PLAN_REVISION_SETTING: True}
     retry = {"eligible": True, "requires_confirmation": False, "retry_step_ids": ["overpayments", "answer"]}
     revisable = {**retry, "can_revise_plan": True}
     first, second = _attempt("run-1", 1), _attempt("run-2", 2, retry_of="run-1")
@@ -421,26 +426,29 @@ def test_one_place_chooses_who_writes_the_next_plan_and_the_limit_holds():
         repeating, {**revisable, "requires_confirmation": True}, revising,
     ) == (None, "confirmation_required")
     # Nothing is revised without the loop that makes attempts.
-    assert progress.automatic_continuation(second, revisable, {successor.PLAN_REVISION_SETTING: True}, parent=first) == (
+    assert progress.automatic_continuation(second, revisable, {progress.PLAN_REVISION_SETTING: True}, parent=first) == (
         None, "disabled",
     )
 
 
-def test_the_setting_is_off_until_a_run_has_measured_it():
+def test_the_setting_is_on_by_default_and_an_administrator_can_turn_it_off():
     settings = importlib.import_module("functions_settings")
-    source = open(os.path.join(str(APP_ROOT), "functions_settings.py"), encoding="utf-8").read()
-    assert "'enable_chat_orchestration_plan_revision': False," in source
-    assert successor.PLAN_REVISION_SETTING not in settings.ORCHESTRATION_HARNESS_SETTING_KEYS
-    assert successor.plan_revision_enabled({successor.PLAN_REVISION_SETTING: True}) is True
-    assert successor.plan_revision_enabled({successor.PLAN_REVISION_SETTING: "true"}) is False
-    assert successor.plan_revision_enabled(None) is False
-    fields = open(os.path.join(str(APP_ROOT), "admin_settings_fields.py"), encoding="utf-8").read()
-    assert '"key": "enable_chat_orchestration_plan_revision"' in fields
-    pane = open(os.path.join(
-        str(APP_ROOT), "templates", "admin", "_panes", "chat-orchestration.html",
-    ), encoding="utf-8").read()
+    source = (APP_ROOT / "functions_settings.py").read_text(encoding="utf-8")
+    assert "'enable_chat_orchestration_plan_revision': True," in source
+    # It is not one of the settings an upgrade once turned on: no deployment holds a stored
+    # off for it, and an administrator who turns it off keeps that choice.
+    assert progress.PLAN_REVISION_SETTING not in settings.ORCHESTRATION_HARNESS_SETTING_KEYS
+    assert progress.plan_revision_enabled({progress.PLAN_REVISION_SETTING: True}) is True
+    assert progress.plan_revision_enabled({progress.PLAN_REVISION_SETTING: False}) is False
+    assert progress.plan_revision_enabled({progress.PLAN_REVISION_SETTING: "true"}) is False
+    assert progress.plan_revision_enabled(None) is False
+    fields = (APP_ROOT / "admin_settings_fields.py").read_text(encoding="utf-8")
+    field = fields[fields.index('"key": "enable_chat_orchestration_plan_revision"'):]
+    field = field[:field.index('"depends_on"')]
+    assert '"default": True,' in field
+    pane = (APP_ROOT / "templates" / "admin" / "_panes" / "chat-orchestration.html").read_text(encoding="utf-8")
     assert 'name="enable_chat_orchestration_plan_revision"' in pane
-    saved = open(os.path.join(str(APP_ROOT), "route_frontend_admin_settings.py"), encoding="utf-8").read()
+    saved = (APP_ROOT / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
     assert "form_data.get('enable_chat_orchestration_plan_revision') == 'on'" in saved
 
 

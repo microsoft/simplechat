@@ -42,7 +42,6 @@ from functions_orchestration_schema import (
     PlanValidationError, plan_document_ids, safe_failure, validate_generated_plan_tabular_admission,
 )
 
-PLAN_REVISION_SETTING = 'enable_chat_orchestration_plan_revision'
 PLAN_REVISION_CODE = 'plan_revision_invalid'
 PLAN_REVISION_ACCEPTED = 'accepted'
 PLAN_REVISION_NOT_ACCEPTED = 'not_accepted'
@@ -56,11 +55,6 @@ _PLANNER_PLAN_FIELDS = (
     'planner_contract_version', 'intent', 'assumptions', 'deliverables', 'steps', 'final_response',
 )
 _FAILURE_FIELDS = ('code', 'message', 'calculation_cause', 'provider_status', 'repeats_on_retry')
-
-
-def plan_revision_enabled(settings):
-    """Whether the planner may be asked to revise a plan after a failed attempt."""
-    return (settings or {}).get(PLAN_REVISION_SETTING) is True
 
 
 def _steps(plan):

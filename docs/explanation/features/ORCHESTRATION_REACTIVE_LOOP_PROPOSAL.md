@@ -254,7 +254,7 @@ other work before it merged, so it was renumbered.
 | 71 | The derived tabular requirement (0.261.514) does not apply. | 0.261.514 run (13 planner corrections for `tabular_requirement_sources_invalid`) | Cause not established. One case fixed in 0.261.524 (item 69); the refusal now logs the counts that tell the cases apart. |
 | 72 | The approval card shows its controls in the middle of a turn the server is running. | 0.261.514 run (2 reported) | Changed in 0.261.524: hidden while the saved question says planning or running. |
 | 73 | New log fields reach the log as a length only. | 0.261.514 run (`refusal_kind`, `review_outcome` and four more) | Fixed in 0.261.524. |
-| 74 | The server step that asks the planner for a revised plan after a failed attempt (`_revise_failed_plan`) has no test of its own. | 0.261.552 review | Open. The end-to-end test covers the function the step calls (`build_plan_edit_outcome` with action `revise`), the check, and the next attempt on the real services. The step itself runs for the first time in the next run through the application with `enable_chat_orchestration_plan_revision` on. |
+| 74 | The server step that asks the planner for a revised plan after a failed attempt (`_revise_failed_plan`) has no test of its own. | 0.261.552 review | Open. The end-to-end test covers the function the step calls (`build_plan_edit_outcome` with action `revise`), the check, and the next attempt on the real services. The step itself runs for the first time in the next run through the application. |
 | 75 | A revised plan wider than the approved one, by a capability or a source, is refused. Pausing the turn for the person's approval of it is not built (section 7.5, item 6; decision 1 of section 4). | 0.261.552 review | Open. Not built. |
 | 76 | A question whose plan the person approved by hand keeps `awaiting_review` as its saved planning status after its run ends. | 0.261.552 review | Open. Left out of 0.261.552 on purpose: that status also decides whether the question may be planned again, so that rule has to be looked at first. The question's row is read from the run and is right. |
 
@@ -323,8 +323,8 @@ sign-in session that expires without a message, and the agent cases.
 Built after it in 0.261.552, from what the same run left open:
 
 - Item 3, the rest: the planner revises a plan after a failed attempt (section 7.5, items 5
-  and 6, as built there). It is behind `enable_chat_orchestration_plan_revision`, off until
-  a run has measured it. Described in
+  and 6, as built there). It is behind `enable_chat_orchestration_plan_revision`, which is
+  on by default by the project owner's decision of 3 December 2026. Described in
   [ORCHESTRATION_PLAN_REVISION.md](ORCHESTRATION_PLAN_REVISION.md).
 - A chart that holds no number is told to its author once and is then left out of the
   reply and reported as not delivered. One answer had drawn a chart of five missing values.
@@ -731,7 +731,7 @@ Own setting, not the loop's: the page's behaviour changes, and a second, shorter
 isolate it. Not built in the first part: a live stream of the next attempt's steps, and Stop
 in the moment between two attempts.
 
-The second part is built in 0.261.552, behind `enable_chat_orchestration_plan_revision` (off
+The second part is built in 0.261.552, behind `enable_chat_orchestration_plan_revision` (on
 by default; it has no effect unless the reactive loop is on). It is described in
 [ORCHESTRATION_PLAN_REVISION.md](ORCHESTRATION_PLAN_REVISION.md). What was settled while
 building it:

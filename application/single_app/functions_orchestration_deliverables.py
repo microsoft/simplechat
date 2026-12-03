@@ -1636,7 +1636,7 @@ CHART_FINDING_MAX_DATASETS = 8
 def _holds_number(value):
     """Whether a chart value is, or holds, a finite number. A missing value and text are not."""
     if type(value) in (int, float):
-        return value == value and value not in (float('inf'), float('-inf'))
+        return float('-inf') < value < float('inf')
     if isinstance(value, dict):
         return any(_holds_number(item) for item in value.values())
     if isinstance(value, (list, tuple)):

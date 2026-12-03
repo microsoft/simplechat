@@ -146,8 +146,8 @@ All are codes and counts. No part of a plan or a finding is logged.
 
 | File | Role |
 | --- | --- |
-| `functions_orchestration_plan_successor.py` | `PlanRevision`, `check_successor_plan`, the setting |
-| `functions_orchestration_progress.py` | The decision, `automatic_continuation` |
+| `functions_orchestration_plan_successor.py` | `PlanRevision`, `check_successor_plan` |
+| `functions_orchestration_progress.py` | The decision, `automatic_continuation`, and the setting |
 | `functions_orchestration_recovery.py` | The saved revision as the plan that follows; `recovery_projection` fields `can_revise_plan` and `revised_plan_ready` |
 | `functions_orchestration_planner.py` | The revision input, its instructions, the check inside the correction loop |
 | `functions_orchestration_plan_editing.py` | The planner's context, built as for a plan edit |
@@ -160,9 +160,12 @@ Admin Settings, Chat Orchestration: **Revise the plan after a failed step**
 (`enable_chat_orchestration_plan_revision`). It has no effect unless **Recover from step
 failures** is on.
 
-It is **off by default**. Each harness build shipped off and was turned on after a test run
-had measured it, and this one has not been measured. Turn it on for the next run of the test
-set.
+It is **on by default**, by the project owner's decision of 3 December 2026. No test run had
+measured it when it was turned on. Turning it off returns a failed attempt to the three
+successors the server had before.
+
+It is not one of the settings an upgrade once turned on: no deployment holds a stored off
+for it, and an administrator who turns it off keeps that choice.
 
 An example. A plan searches a policy, calculates overpayments from two tables, writes an
 answer and renders a workbook. The calculation fails twice on the same finding.
@@ -192,7 +195,7 @@ answer and renders a workbook. The calculation fails twice on the same finding.
 
 Limitations:
 
-- Not measured. No run of the test set has been made with the setting on.
+- Not measured. No run of the test set has been made with it.
 - A plan wider than the approved one is refused. Pausing for the person's approval of it is
   not built (open item 75 of the loop proposal).
 - A failed step that acts outside the conversation ends the turn as before.

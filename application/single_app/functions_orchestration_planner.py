@@ -92,7 +92,7 @@ from functions_orchestration_schema import (
     validate_plan_requirements,
     plan_contract_version,
 )
-from functions_orchestration_plan_successor import PLAN_REVISION_CODE
+# A refusal of a plan that may not follow a failed attempt is known by what it carries.
 from functions_orchestration_turn_ledger import Exchange
 from functions_orchestration_source_names import (
     SOURCE_COVERAGE_OBSERVATION, SourceNames, sources_by_name_enabled,
@@ -1705,7 +1705,7 @@ def _plan_repair_guidance(error, *, handoff_present=False):
             'it is supplied again here.\n'
             'Return the complete corrected plan as one JSON object for the same request.'
         )
-    if getattr(error, 'code', None) == PLAN_REVISION_CODE:
+    if (getattr(error, 'diagnostics', None) or {}).get('successor_rule'):
         return (
             f'The server rejected that revision ({error.rule}): {error}\n'
             'Return the complete corrected plan as one JSON object for the same request.'

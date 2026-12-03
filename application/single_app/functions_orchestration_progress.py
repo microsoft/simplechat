@@ -32,7 +32,6 @@ from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, external_effect_capability_ids, get_capability,
 )
-from functions_orchestration_plan_successor import plan_revision_enabled
 from functions_orchestration_schema import failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
 
@@ -48,6 +47,8 @@ RECOVERY_RECHECK_ANSWER = 'recheck_answer'
 RECOVERY_CONTINUE_ATTEMPT = 'continue_attempt'
 RECOVERY_CONTINUE_AVAILABLE = 'continue_available_information'
 RECOVERY_REVISE_PLAN = 'revise_plan'
+# The planner may be asked for the plan that follows a failed attempt (from 0.261.552).
+PLAN_REVISION_SETTING = 'enable_chat_orchestration_plan_revision'
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -119,6 +120,11 @@ def reactive_loop_enabled(settings):
 def one_turn_enabled(settings):
     """Whether a turn's attempts are presented as one turn. It needs the loop that makes them."""
     return reactive_loop_enabled(settings) and (settings or {}).get(ONE_TURN_SETTING) is True
+
+
+def plan_revision_enabled(settings):
+    """Whether the planner may be asked to revise a plan after a failed attempt."""
+    return (settings or {}).get(PLAN_REVISION_SETTING) is True
 
 
 def round_limit(settings):

@@ -4739,7 +4739,7 @@ ADMIN_SETTINGS_FIELDS = {
                 "capabilities of the plan it follows. Has no effect unless Recover From Step "
                 "Failures is on."
             ),
-            "default": False,
+            "default": True,
             "depends_on": {"key": "enable_chat_orchestration_reactive_loop", "equals": True},
         },
         {

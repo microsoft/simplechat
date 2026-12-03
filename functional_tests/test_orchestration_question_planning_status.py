@@ -167,12 +167,12 @@ def test_every_attempt_settles_its_question_when_it_ends(harness):
 
 
 def test_the_planning_worker_and_every_run_end_use_the_one_settle():
-    route = open(os.path.join(str(APP_ROOT), "route_backend_orchestration.py"), encoding="utf-8").read()
+    route = (APP_ROOT / "route_backend_orchestration.py").read_text(encoding="utf-8")
     worker = route[route.index("_update_planning_owner(holder, status='running', run_started=True)\n"
                                "                            for frame in response.response:"):]
     worker = worker[:worker.index("finally:")]
     assert "settle_planning_attempt(" in worker and "_update_planning_owner(" not in worker.split("\n", 1)[1]
-    execution = open(os.path.join(str(APP_ROOT), "functions_orchestration_execution.py"), encoding="utf-8").read()
+    execution = (APP_ROOT / "functions_orchestration_execution.py").read_text(encoding="utf-8")
     assert execution.count("self._settle_question(") == 2
     assert "self._settle_question(status)" in execution and 'self._settle_question("failed")' in execution
 
