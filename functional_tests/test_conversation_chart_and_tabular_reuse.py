@@ -2,7 +2,7 @@
 # test_conversation_chart_and_tabular_reuse.py
 """
 Functional test for conversation chart abilities and reusable tabular analysis.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.241.031; proactive chart guidance added in 0.241.033
 
 This test ensures the built-in chart plugin is loaded as a conversation-level

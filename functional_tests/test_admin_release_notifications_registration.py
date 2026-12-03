@@ -2,7 +2,7 @@
 # test_admin_release_notifications_registration.py
 """
 Functional test for admin release notifications registration.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.240.011
 
 This test ensures that Admin Settings exposes the release notifications

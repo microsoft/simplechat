@@ -84,18 +84,26 @@ def validate_composition_profile(profile, value):
     from functions_generated_office_adapters import prepare_generated_slide_deck
     from functions_office_file_renderers import OfficeRenderError
 
+    # What the slides broke goes back to their author with the refusal (from 0.261.549): the
+    # schema paths and rules, the two counts, or the slide, shape, rule and measurements.
     try:
         prepare_generated_slide_deck(value)
     except GeneratedFileExportError as exc:
         if exc.code not in {"invalid_data", "count_mismatch"}:
             raise
-        raise ResultContractError(
+        error = ResultContractError(
             "result_count_mismatch" if exc.code == "count_mismatch" else "result_schema_invalid",
-        ) from exc
+        )
+        if getattr(exc, "issues", None):
+            error.validation_issues = exc.issues
+        raise error from exc
     except OfficeRenderError as exc:
         if exc.code != "layout_overflow":
             raise
-        raise ResultContractError("result_layout_invalid") from exc
+        error = ResultContractError("result_layout_invalid")
+        if exc.detail:
+            error.validation_issues = [exc.detail]
+        raise error from exc
     return True
 
 
@@ -249,13 +257,47 @@ def _bounded_result_details(details):
     return {alias: bounded[alias] for alias in details}
 
 
-def discover_result_aliases(runs, results):
+def result_documents_by_digest(runs):
+    """The documents every result of these runs was made from, by the result's digest.
+
+    Worked out oldest run first, over every run given (from 0.261.549). A result made from
+    an earlier result takes that result's documents, so the earlier run has to be read
+    first and has to be among the runs: the caller passes the conversation's runs before
+    it narrows them to the ones a turn may read. Before, the runs were read newest first
+    and already narrowed, and a follow-up answer was told it had used none of the selected
+    sources (36 answers in one test run).
+    """
+    found = {}
+    for run in sorted(
+        (item for item in runs or () if type(item) is dict), key=lambda item: str(item.get("created_at") or ""),
+    ):
+        tasks = run.get("task_results")
+        for step_id, value in (tasks.items() if type(tasks) is dict else ()):
+            try:
+                task = TaskResult.from_dict(value)
+            except Exception:
+                # Refused, with its code, where the run's results are admitted.
+                continue
+            for reference in task.outputs:
+                found[canonical_digest(reference.to_dict())] = _result_source_documents(run, step_id, found)
+    return found
+
+
+def discover_result_aliases(runs, results, *, documents_by_result=None):
     """Return admitted refs, what each one is, the documents each was made from, and a
-    count of inaccessible results."""
+    count of inaccessible results.
+
+    ``documents_by_result`` is ``result_documents_by_digest`` of the conversation's runs,
+    when the caller has more of them than it offers here.
+    """
     if type(runs) is not list or len(runs) > 10:
         raise ResultContractError("result_reference_untrusted")
     aliases, unavailable_count = {}, 0
-    details, documents, documents_by_result = {}, {}, {}
+    details, documents = {}, {}
+    documents_by_result = {
+        **result_documents_by_digest(runs),
+        **(documents_by_result if type(documents_by_result) is dict else {}),
+    }
 
     def found():
         return {
@@ -303,7 +345,6 @@ def discover_result_aliases(runs, results):
                 continue
             for reference in task.outputs:
                 made_from = _result_source_documents(run, task.producer.step_id, documents_by_result)
-                documents_by_result[canonical_digest(reference.to_dict())] = made_from
                 if reference.completeness.status != "complete" and not narrative_result_ready(reference):
                     continue
                 try:

@@ -1,7 +1,7 @@
 # test_enhanced_citations_pdf_error_logging_fix.py
 """
 Functional test for enhanced citations PDF dependency and logging fixes.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.241.009
 
 This test ensures the enhanced citations PDF route resolves stored blob

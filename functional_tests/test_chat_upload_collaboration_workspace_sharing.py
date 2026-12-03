@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for collaborative chat upload workspace sharing.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.241.175
 
 This test ensures personal multi-user collaborative chat uploads resolve the

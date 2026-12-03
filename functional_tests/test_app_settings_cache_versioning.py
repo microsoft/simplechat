@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for shared app settings and governance cache versioning.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.242.020
 
 Settings versions are now carried with the shared document. Governance caches

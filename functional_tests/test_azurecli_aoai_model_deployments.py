@@ -2,7 +2,7 @@
 # test_azurecli_aoai_model_deployments.py
 """
 Functional test for Azure CLI Azure OpenAI model deployment support.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.237.048
 
 This test ensures that the Azure CLI deployer and its documentation include

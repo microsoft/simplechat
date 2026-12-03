@@ -1,7 +1,7 @@
 # test_enhanced_citations_blob_and_collaboration_fix.py
 """
 Functional test for enhanced citations blob resolution and collaboration artifact hydration.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.241.048
 
 This test ensures enhanced citations resolve persisted blob references for

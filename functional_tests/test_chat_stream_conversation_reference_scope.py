@@ -1,7 +1,7 @@
 # test_chat_stream_conversation_reference_scope.py
 """Runtime regression for request-owned conversation-reference stream state.
 
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.261.387
 
 Exercise the real Flask SSE route in a fresh offline process, including document

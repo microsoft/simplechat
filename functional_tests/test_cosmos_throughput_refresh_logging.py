@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Cosmos throughput refresh logging.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.241.149
 Read-only status refresh fixed in: 0.250.037
 

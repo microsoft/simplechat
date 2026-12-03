@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for chat error response sanitization.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.250.113
 
 This test ensures that unexpected chat exceptions are logged server-side and

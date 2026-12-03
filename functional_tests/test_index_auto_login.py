@@ -2,7 +2,7 @@
 # test_index_auto_login.py
 """
 Functional test for index-page auto-login configuration.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.250.222
 
 This test ensures SimpleChat can redirect unauthenticated index-page requests

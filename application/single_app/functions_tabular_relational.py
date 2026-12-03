@@ -55,7 +55,10 @@ RELATIONAL_COLUMN_RULES = (
     "may use only the result step's columns, so a column dropped by project or aggregate cannot be "
     "used later. allocate preserves both inputs and adds stepid.allocated_amount and "
     "stepid.allocation_status; cumulative_sum preserves its input and adds stepid.cumulative_value "
-    "and stepid.cumulative_status. Shared-ancestor branches may rejoin only after their output column namespaces are "
+    "and stepid.cumulative_status. allocation_status holds complete, or one of unknown_no_detail, "
+    "unknown_missing_amount, unknown_weight, unknown_nonpositive_denominator, and allocated_amount "
+    "is then no value. cumulative_status holds complete, excluded, unknown_partition, unknown_order "
+    "or unknown_amount. Shared-ancestor branches may rejoin only after their output column namespaces are "
     "provably disjoint, usually through project or aggregate. Aggregated sum/min/max values are "
     "decimal strings. A min or max measure with value_type date or datetime reads its column as "
     "dates and its value is ISO 8601 text; a measure without value_type reads numbers."
@@ -881,32 +884,79 @@ def _join(step, left, right, budget):
                 "right_cardinality", "join_right_cardinality", len(repeated), max(repeated),
             )
     if effective and right_unique:
+        # Counted for the whole join and by the way two intervals collide (from 0.261.549).
+        # Before, the finding gave a step number only; an author told it twice had nothing
+        # to correct it with, and the step ended (run 12, FEMA-02).
+        keys_overlapping = touching = overlapping = open_ended = 0
         for group in index.values():
             ordered = sorted((intervals[position] for position, _row in group), key=lambda item: item[0])
+            collides = False
             for previous, current in zip(ordered, ordered[1:]):
-                _require(
-                    previous[1] is not None and (
-                        previous[1] < current[0] if effective["end_inclusive"] else previous[1] <= current[0]
-                    ), "relational_match_ambiguous",
-                    check="effective_interval_overlap", role="join_right_interval",
-                )
+                if previous[1] is None:
+                    open_ended, collides = open_ended + 1, True
+                elif previous[1] == current[0]:
+                    if effective["end_inclusive"]:
+                        touching, collides = touching + 1, True
+                elif previous[1] > current[0]:
+                    overlapping, collides = overlapping + 1, True
+            keys_overlapping += collides
+        if keys_overlapping:
+            raise TabularRelationalError("relational_match_ambiguous", detail={
+                "check": "effective_interval_overlap", "role": "join_right_interval",
+                "missing_count": keys_overlapping, "value_count": len(index),
+            }, feedback={
+                "join_declares": {
+                    "cardinality": step["cardinality"], "end_inclusive": effective["end_inclusive"],
+                },
+                "right_key_columns": list(right_keys),
+                "interval_columns": {"start": effective["start"], "end": effective["end"]},
+                "right_keys": len(index), "right_keys_whose_intervals_collide": keys_overlapping,
+                "pairs_of_intervals_where": {
+                    "one_ends_on_the_date_the_next_starts": touching,
+                    "one_ends_after_the_next_starts": overlapping,
+                    "one_has_no_end_and_another_follows": open_ended,
+                },
+            })
     used = defaultdict(int)
     rows = []
     matched = unmatched = 0
+    unmatched_why = {"empty_key": 0, "key_in_no_right_row": 0, "no_interval_holds_the_effective_date": 0}
     left_reused, several_right = False, []
     # ``unmatched: error`` is the author's statement that every row has a match. When the data
     # says otherwise the finding states which side and how many rows, in the author's own key
     # names, so the statement or the keys can be corrected.
     must_match = step.get("unmatched", "allow") == "error"
 
+    def key_kinds(table, columns):
+        """How many cells of each key column are text, a number or empty."""
+        kinds = {}
+        for column in columns:
+            counts = defaultdict(int)
+            for row in table.rows:
+                value = row.values[column]
+                counts[
+                    "empty" if is_no_value(value) else "number" if type(value) in (int, float)
+                    else "text" if type(value) is str else type(value).__name__
+                ] += 1
+            kinds[column] = dict(counts)
+        return kinds
+
     def match_missing(check, role, missing, total):
+        # Why the left rows had no match, and what each side's key cells are (from
+        # 0.261.549): a key no right row holds, an empty key and a date outside every
+        # interval call for different corrections, and the count alone said none of them.
         return TabularRelationalError("relational_match_missing", detail={
             "check": check, "role": role, "missing_count": missing, "value_count": total,
         }, feedback={
-            "join_declares": {"unmatched": "error"},
+            "join_declares": {"unmatched": "error", "normalization": normalization},
             "left_rows": len(left.rows), "right_rows": len(right.rows),
             "rows_without_a_match": {"side": "left" if check == "left_unmatched" else "right", "count": missing},
             "left_key_columns": list(left_keys), "right_key_columns": list(right_keys),
+            **({"left_rows_without_a_match_because": {
+                name: count for name, count in unmatched_why.items() if count
+            }} if check == "left_unmatched" else {}),
+            "kinds_of_the_left_key_cells": key_kinds(left, left_keys),
+            "kinds_of_the_right_key_cells": key_kinds(right, right_keys),
             **({"left_rows_with_an_empty_effective_date": points_empty} if points_empty else {}),
         })
 
@@ -914,6 +964,7 @@ def _join(step, left, right, budget):
         budget.check()
         key = _key(row, left_keys, normalization)
         matches = list(index.get(key, ())) if key is not None else []
+        why = "empty_key" if key is None else "key_in_no_right_row" if not matches else None
         if effective:
             point = points[left_position]
             filtered = []
@@ -922,7 +973,11 @@ def _join(step, left, right, budget):
                 start, end = intervals[position]
                 if point >= start and (end is None or (point <= end if effective["end_inclusive"] else point < end)):
                     filtered.append((position, candidate))
+            if matches and not filtered and point is not None:
+                why = "no_interval_holds_the_effective_date"
             matches = filtered
+        if not matches and why:
+            unmatched_why[why] += 1
         if right_unique and len(matches) > 1:
             # Counted to the end, so the finding says how many rows the declaration is wrong for.
             several_right.append(len(matches))
@@ -1299,6 +1354,61 @@ def _lineage(ranges):
     return result
 
 
+# The values the engine writes to the status column of each operation that adds one. The
+# column rules state them, and they are pinned to the runtime by a functional test.
+RELATIONAL_STATUS_VALUES = {
+    "allocate": ("allocation_status", (
+        "complete", "unknown_no_detail", "unknown_missing_amount", "unknown_weight",
+        "unknown_nonpositive_denominator",
+    )),
+    "cumulative_sum": ("cumulative_status", (
+        "complete", "excluded", "unknown_partition", "unknown_order", "unknown_amount",
+    )),
+}
+
+
+def _literal_text(value):
+    """The text a comparison operand states outright, or None when it is not a text literal."""
+    if isinstance(value, dict) and set(value) == {"value"}:
+        value = value["value"]
+    return value if isinstance(value, str) else None
+
+
+def status_values_never_held(expression, status_columns):
+    """Comparisons of an engine status column with text that column never holds.
+
+    Yields ``(column, text)`` for each. The engine writes a closed set of values to
+    ``allocation_status`` and ``cumulative_status``, so such a comparison is the same for every
+    row whatever the data (from 0.261.549). In one test run a program tested
+    ``allocation_status`` against ``ALLOCATED``: no row matched, every allocation was classed
+    as unallocated, and the answer reported no overpayment (run 12, TRE-04).
+    """
+    if isinstance(expression, list):
+        for item in expression:
+            yield from status_values_never_held(item, status_columns)
+        return
+    if not isinstance(expression, dict):
+        return
+    operation = expression.get("op")
+    if operation in ("eq", "ne"):
+        for column_side, text_side in (("left", "right"), ("right", "left")):
+            column = expression.get(column_side)
+            column = column.get("source") if isinstance(column, dict) and set(column) == {"source"} else None
+            text = _literal_text(expression.get(text_side))
+            if column in status_columns and text is not None and text not in status_columns[column]:
+                yield column, text
+    elif operation == "in":
+        column = expression.get("value")
+        column = column.get("source") if isinstance(column, dict) and set(column) == {"source"} else None
+        if column in status_columns:
+            for item in expression.get("values") or ():
+                text = _literal_text(item)
+                if text is not None and text not in status_columns[column]:
+                    yield column, text
+    for item in expression.values():
+        yield from status_values_never_held(item, status_columns)
+
+
 def check_relational_columns(spec, headers, *, findings=None):
     """Reject a column reference no run can satisfy, from complete headers already known.
 
@@ -1328,7 +1438,19 @@ def check_relational_columns(spec, headers, *, findings=None):
         if error is not None:
             fail(error)
 
+    status_columns = {
+        f'{step["id"]}.{RELATIONAL_STATUS_VALUES[step["op"]][0]}': RELATIONAL_STATUS_VALUES[step["op"]][1]
+        for step in spec["steps"] if step["op"] in RELATIONAL_STATUS_VALUES
+    }
+
     def require_references(columns, expression, role, where):
+        for column, text in status_values_never_held(expression, status_columns) if status_columns else ():
+            fail(TabularRelationalError("relational_expression_invalid", detail={
+                "check": "status_value_never_held", "role": role, **where,
+            }, feedback={
+                "column": column, "values_this_column_holds": list(status_columns[column]),
+                "value_the_program_compares_it_with": text[:60],
+            }))
         # The runtime applies no source-column check to a table without columns.
         if columns:
             require(columns, get_tabular_transformation_source_references(expression), role, where)

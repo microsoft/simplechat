@@ -1,7 +1,7 @@
 # test_chat_scope_tag_filter_fix.py
 """
 Functional test for chat scoped tag filter enforcement.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.240.029
 
 This test ensures that hybrid chat search applies the selected tag filter

@@ -2,7 +2,7 @@
 # test_agents_catalog_feature.py
 """
 Functional test for the Agents catalog page and agent icon/tag metadata.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.242.061; updated in 0.242.064; 0.242.065; 0.242.066
 
 This test ensures the global Agents page, shared catalog APIs, safe agent

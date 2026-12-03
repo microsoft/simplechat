@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for admin-managed global enabled state controls.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.241.076
 
 This test ensures global agents and actions can be disabled without deletion,

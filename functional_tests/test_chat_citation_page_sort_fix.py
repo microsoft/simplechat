@@ -1,7 +1,7 @@
 # test_chat_citation_page_sort_fix.py
 """
 Functional test for mixed citation page sorting.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.240.055
 
 This test ensures hybrid citations with numeric pages and text labels such as

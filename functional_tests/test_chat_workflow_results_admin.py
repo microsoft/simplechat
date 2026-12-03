@@ -2,7 +2,7 @@
 # test_chat_workflow_results_admin.py
 """
 Functional test for the admin switch that lets chat answer from stored workflow results.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.261.214
 
 This test ensures that ``enable_chat_workflow_results`` (Use Workflow Results In Chat) is off

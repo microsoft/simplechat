@@ -2,7 +2,7 @@
 # test_collaboration_legacy_message_conversion.py
 """
 Functional test for legacy-to-collaboration message conversion helpers.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.241.008
 
 This test ensures that legacy personal-chat messages can be safely converted

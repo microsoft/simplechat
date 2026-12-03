@@ -2,7 +2,7 @@
 # test_agent_citation_full_results_modal.py
 """
 Functional test for full agent citation result hydration.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.240.048
 
 This test ensures the chat UI can lazy-load raw agent citation artifacts and

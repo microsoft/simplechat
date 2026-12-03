@@ -202,11 +202,12 @@ def test_the_author_is_shown_what_its_program_produced():
     ]
     assert profile["rows_after_each_step"] == [{"step_id": "latest", "row_count": 4}]
     assert profile["output_fields"] == [
-        {"name": "shelter", "records_without_a_value": 0, "different_values": 2},
+        # From 0.261.549 a field of short text with few different values states them.
+        {"name": "shelter", "records_without_a_value": 0, "different_values": 2,
+         "values": [{"value": "A", "records": 1}, {"value": "B", "records": 1}]},
         # The case of the test run: every record without the value the question was about.
         {"name": "occupied", "records_without_a_value": 2, "different_values": 1},
     ]
-    assert "A" not in json.dumps(profile["output_fields"])
 
     review = {
         "category": native.RESULT_REVIEW, "check": "result_profile", "step_index": 0,

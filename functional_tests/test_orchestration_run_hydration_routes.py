@@ -124,6 +124,10 @@ def _load_projections():
         return SimpleNamespace(rendering=SimpleNamespace(
             list_public_outputs=lambda run_id: deepcopy(completed),
             committed_artifacts=lambda run_id: [{"output_id": "o1"}, {"output_id": "o2"}],
+            # From 0.261.549 a run's detail reads both lists in one pass over its files.
+            public_outputs_and_artifacts=lambda run_id: (
+                deepcopy(completed), [{"output_id": "o1"}, {"output_id": "o2"}],
+            ),
         ))
 
     class UncheckedReplyMessages:

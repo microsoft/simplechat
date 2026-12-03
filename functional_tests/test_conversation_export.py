@@ -2,7 +2,7 @@
 # test_conversation_export.py
 """
 Functional test for conversation export enhancements.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.239.022 (base); Updated in: 0.250.215
 
 This test ensures conversation export now includes normalized and raw citations,

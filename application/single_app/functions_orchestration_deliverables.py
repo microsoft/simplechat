@@ -92,6 +92,8 @@ REQUESTED_SUGGESTED = 'suggested'
 STATUS_PLANNED = 'planned'
 STATUS_UNAVAILABLE = 'unavailable'
 IMPLICIT_ANSWER_ID = 'answer'
+# The step, and the answer it delivers, of a plan the server derives when a file cannot be made.
+COMPLETED_WORK_ANSWER_ID = 'answer_from_completed_work'
 MAX_DELIVERABLES = 12
 MAX_DELIVERABLE_QUANTITY = 12
 MAX_DESCRIPTION_LENGTH = 300
@@ -702,9 +704,22 @@ def _parse_deliverables(raw, workflow_allowed=False):
             elif workflow_allowed and reason in WORKFLOW_UNAVAILABLE_REASONS:
                 message = WORKFLOW_UNAVAILABLE_REASONS[reason]
             else:
+                # The reason given and the reasons there are, stated (from 0.261.549). The
+                # refusal used to point at a list by name only; a planner that had written a
+                # reason of its own wrote it again and the request was not planned (run 12).
+                allowed = [*UNAVAILABLE_REASONS, *(WORKFLOW_UNAVAILABLE_REASONS if workflow_allowed else ())]
+                given = (
+                    'has no unavailable_reason; it needs one of' if not isinstance(reason, str) or not reason.strip()
+                    # Repeated only when it is written as a code, as the listed reasons are.
+                    else f'has unavailable_reason "{reason}", which is not one of'
+                    if re.fullmatch(r'[A-Za-z0-9_.-]{1,60}', reason)
+                    else 'has an unavailable_reason that is not one of'
+                )
                 raise DeliverableError(
-                    f'Unavailable deliverable "{identifier}" needs an unavailable_reason from '
-                    'capability_availability.deliverables.unavailable_reasons.', rule='invalid_unavailable_reason',
+                    f'Unavailable deliverable "{identifier}" {given}: {", ".join(allowed)}. '
+                    'Status unavailable states one of these facts about this deployment and no '
+                    'other reason. A deliverable that none of them describes has status planned.',
+                    rule='invalid_unavailable_reason',
                 )
             deliverable['unavailable_reason'] = reason
             deliverable['unavailable_message'] = message
@@ -1568,6 +1583,12 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
             ]
             if missing:
                 lines.append(f'- Not delivered: {description}. The file was not created.')
+    for item in plan.get('undelivered_files') or () if COMPLETED_WORK_ANSWER_ID in steps else ():
+        # A plan the server derived to answer from the completed work has no step for a file
+        # that could not be made, so the file is not among its deliverables (from 0.261.549).
+        # It was asked for, and the reply says it was not delivered.
+        description = _safe_markdown_text((item or {}).get('description')).rstrip('.').rstrip()
+        lines.append(f'- Not delivered: {description or "A requested file"}. The file could not be created.')
     lines.extend(transformation_delivery_notes(file_outputs))
     return 'Delivery notes:\n' + '\n'.join(lines) if lines else ''
 

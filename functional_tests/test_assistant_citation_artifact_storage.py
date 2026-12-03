@@ -1,7 +1,7 @@
 # test_assistant_citation_artifact_storage.py
 """
 Functional test for assistant citation artifact storage.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.240.013
 
 This test ensures assistant messages keep compact agent citation summaries while

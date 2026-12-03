@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.549)**
+### **(v0.261.550)**
 
 #### Bug Fixes
 
@@ -12,6 +12,26 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Four entries stay listed with a product reason naming the commit: the Custom network-policy controls repeated with the same ids and names (2546e4d16, two entries), the Microsoft 365 retrieval card with no sidebar destination (b8a754182), and the collaboration upload placeholder renamed to `[UPLOADED_IMAGE]` (#1160). The stream conversation-reference probe is now marked blocked: replies are published with a transactional batch (55168baef) that its recorded offline Cosmos double does not implement.
     *   `functional_tests/known_failures.txt` goes from 315 entries to 274.
     *   (Ref: `functional_tests/known_failures.txt`, `test_admin_send_feedback_tab.py`, `test_admin_settings_sidebar_card_parity.py`, `test_ai_connection_text_consumers.py`, `test_chat_scope_tag_filter_fix.py`, `test_chat_error_response_sanitization.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.549)**
+
+#### Bug Fixes
+
+*   **Findings Of The Eighth Orchestration Test Run**
+    *   A slide deck that is refused tells its author which slide and shape broke which rule, with the measurements, or which part of the deck's schema it broke. Three decks in one run were corrected twice from one generic sentence and came back unchanged.
+    *   The calculation engine states the values its `allocation_status` and `cumulative_status` columns hold and refuses a comparison with a value they never hold. A program that tested for a value the column never holds had classed every payment as unallocated and reported no overpayment.
+    *   The author of a calculation is shown the lowest and highest of each numeric field of its result and the values of each field with few of them, before it accepts the result.
+    *   Colliding date ranges in a join are counted for the whole join by the way they collide, and left rows without a match say why (an empty key, a key no right row holds, no range that holds the date).
+    *   A planner that marks a deliverable unavailable for a reason of its own is shown the reasons there are. A paging argument sent for a Word file is refused as a request the action can correct, not as an unreadable source.
+    *   "Partial document evidence" is no longer shown when one source was searched and another was calculated over, and a follow-up answer built on an earlier result is no longer told it used none of the selected sources.
+    *   A rate limit met on two attempts is followed by a third instead of being stopped as a stall. An agent that ends without writing a reply is no longer saved as an empty answer.
+    *   A run's status read authorizes its files once, inside one bounded read that checks shared results once and re-checks everything on fresh authority before it returns. It took up to 27 seconds while files were pending, longer than the page waits. Nothing is kept between reads.
+    *   A turn that gathered everything and could not make one file now answers from the completed work and says the file was not created, when trying the same plan again would stall.
+    *   Every finding returned to a model records whether it held anything to act on. Findings without detail and failed steps that were never offered a correction are counted per turn and logged by code.
+    *   The V2 page renews the platform sign-in session when it lapses and sends again the request that was turned away, so a long-open page no longer loses a message or stops updating until it is reloaded.
+    *   A web search made directly from chat that fails is made again after 3 and 10 seconds.
+    *   A reply without an answer opens with one plain sentence, lists what was not delivered and the cause, and no longer lists a skipped step as a second failure or points to the run details.
+    *   (Ref: `functions_generated_office_adapters.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_deliverables.py`, `functions_search_service.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_services.py`, `functions_orchestration_progress.py`, `functions_orchestration_rendering.py`, `functions_orchestration_schema.py`, `functions_orchestration_recovery.py`, `functions_orchestration_turn_ledger.py`, `route_backend_chats.py`, `apiClient.ts`, `ORCHESTRATION_EIGHTH_RUN_FINDINGS_FIX.md`)
 
 ### **(v0.261.547)**
 

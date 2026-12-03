@@ -1332,6 +1332,18 @@ def get_document_accessibility_payload(
         )
         stored_metadata = excel_inspection["metadata"]
     elif (native_cursor or cell_range) and native_inspection is None:
+        if extension not in (".pdf", ".pptx", ".xlsx", ".xlsm", ".xls"):
+            # This format has no paged inventory, so the request is refused as a request
+            # (from 0.261.549). It used to be reported as a source that could not be read,
+            # which ended the step that asked (run 12: a cursor sent for a Word file).
+            refused = [
+                name for name, supplied in (("native_cursor", native_cursor), ("cell_range", cell_range))
+                if supplied
+            ]
+            raise NativeInspectionRequestError(
+                "native_paging_arguments_unsupported", field=refused[0],
+                rule="native_paging_arguments_unsupported", refused_arguments=refused,
+            )
         raise LookupError("The original workbook or full native inventory is unavailable for this inspection.")
 
     active_hash = ((current_document.get("content_screening") or {}).get("active_blob") or {}).get("content_hash")

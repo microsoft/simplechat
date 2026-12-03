@@ -1,7 +1,7 @@
 # test_admin_settings_sidebar_card_parity.py
 """
 Functional test for Admin Settings sidebar card parity.
-Version: 0.261.549
+Version: 0.261.550
 Implemented in: 0.250.195
 
 This test ensures every top-level Admin Settings configuration card has an
