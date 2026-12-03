@@ -1,0 +1,203 @@
+# Orchestration Plan Revision After A Failed Attempt
+
+Version: 0.261.551
+Implemented in: 0.261.551
+
+## Overview
+
+A **turn** is one message from a person and everything the server does to answer it. An
+**attempt** is one run of the turn's plan. When an attempt fails, the server may start
+another without asking. That is the reactive loop.
+
+Until this version the server had three ways to follow a failed attempt, each written by the
+server from the failed attempt alone:
+
+1. The approved plan again, from the step that failed.
+2. An answer from partial search results.
+3. A file's content written as the reply, where only the file could not be made.
+
+A turn whose calculation, search or analysis step failed, and whose plan would fail the same
+way again, ended with no answer.
+
+With this version the planner can be asked for the plan that follows. It is given how every
+step of the attempt ended and writes a plan that keeps the completed work.
+
+Dependencies: the reactive loop (`enable_chat_orchestration_reactive_loop`). The turn ledger
+records the planner's calls where it is on.
+
+## Technical Specifications
+
+### One successor, three writers
+
+A failed attempt has one kind of successor: **a plan, and the completed steps it keeps**.
+The plan has one of three writers.
+
+| Writer | When | Cost |
+| --- | --- | --- |
+| The approved plan itself | While running it again can still make progress | None |
+| The server | Where it can write the plan from the failed attempt alone (2 and 3 above) | None |
+| The planner | Otherwise | One planning exchange |
+
+`automatic_continuation` in `functions_orchestration_progress.py` is the one place that
+chooses. Its decisions are `retry`, `available_information` (a plan that is not the approved
+one and is ready now) and `revise_plan` (no such plan exists yet, so the planner is asked).
+
+The server's own plan is taken first wherever there is one, because it costs no model call.
+The planner is the general case.
+
+### What the planner is given
+
+The planner's request carries a `plan_revision` object, built by `PlanRevision.context()` in
+`functions_orchestration_plan_successor.py`:
+
+| Field | Content |
+| --- | --- |
+| `approved_plan` | The plan as it was approved |
+| `attempt` | The attempt's number, the next one's, and the last one the turn may have |
+| `completed_steps` | Each completed step, its outputs, and whether its result is complete or partial |
+| `failed_steps` | Each failed step with its failure in the application's words, and the finding its author was last given |
+| `steps_not_run` | Steps that did not start, or that run again in a new attempt (a file is rendered anew) |
+| `deliverables` | Every deliverable the approved plan undertook |
+
+The finding of a failed step is the code and rule the turn ledger holds for it. For a
+calculation it is also the finding itself, read from the step's own authoring record. A
+finding too large to show whole is named by its code and never cut.
+
+The instructions added to the planner's prompt describe this object and what the server
+accepts back. They name no fault. What went wrong is data in the object.
+
+### What the planner returns
+
+A plan, through the same planning call, schema checks and bounded correction as a first
+plan. Two things are the server's:
+
+- **A completed step is the saved one.** The planner names it by step ID. Whatever the reply
+  holds under that ID is replaced by the saved step, and every kept step is in the plan
+  whether or not the reply named it.
+- **A step that runs now has an ID of its own.** A step the reply gives the ID of any other
+  step of the approved plan is renamed, and every binding to it follows.
+
+The planner lists in `not_delivered` the deliverables its plan does not deliver.
+
+### The one check
+
+`check_successor_plan` is passed by every successor plan that is not the approved plan,
+whoever wrote it. The server's own plans are checked by it too.
+
+| Rule | Refused when |
+| --- | --- |
+| `completed_step_missing`, `completed_step_changed` | A kept step is absent, or differs from the step that ran |
+| `step_needs_approval` | A step that runs now acts outside the conversation, or runs only when the person starts it |
+| `capability_outside_approved_plan` | A step that runs now uses a capability the approved plan does not use (writing from results is always allowed) |
+| `source_outside_approved_plan` | A step names a source that is neither in the approved plan nor selected for the request |
+| `deliverable_dropped` | A deliverable is neither planned nor listed in `not_delivered` |
+| `deliverable_changed`, `not_delivered_is_planned` | A deliverable changed kind or format, or is listed both ways |
+
+The planner's own reply is also checked for `not_delivered_unknown`, `not_delivered_invalid`,
+`nothing_to_run` and `completed_results_not_reusable` (a completed step that preparing the
+next attempt could not reuse under this plan).
+
+A refusal names the rule and the steps, capabilities, sources or deliverables it is about.
+The planner is told through the same correction as for any refused plan, at most as often as
+a first plan is corrected.
+
+### How the plan becomes the next attempt
+
+1. An accepted plan is saved on the failed attempt as `plan_revision`, with a digest.
+2. From then on the failed attempt gives that plan as the plan that follows it. The existing
+   continuation checks compare the next attempt with the plan its parent gives, so nothing in
+   them changed.
+3. The next attempt is prepared and run by the same fenced code as a server-written
+   continuation. Kept steps are reused from their checkpoints and not run again.
+
+The saved plan is checked again every time it is read. A plan that was changed where it is
+stored, or an attempt whose saved steps changed, gives no plan.
+
+A revision is asked for once per attempt. One that is not accepted is saved as that, with
+the code and rule that refused it, so the server does not ask again and no reader counts the
+turn as going on.
+
+### What the reply says
+
+- A reply states only what a step result establishes. The revised plan's answer step reads
+  step results, and the answer check runs on it as on any answer.
+- Each deliverable listed in `not_delivered` is stated after the answer: "Not delivered:
+  ... The work it depends on did not complete."
+
+### Bounds
+
+- A revision is one of the turn's attempts, inside the round limit
+  (`chat_orchestration_max_recovery_rounds`) and the turn's call budget.
+- A failed step that acts outside the conversation is never followed, and neither is an
+  attempt that needs the person's confirmation.
+- The planner does not ask a question in a revision.
+
+### Records
+
+| Record | Content |
+| --- | --- |
+| Turn ledger | An `attempt_outcome` observation when the planner is asked, the planner's calls and each refusal with its rule, and a `revise_plan` recovery entry that says accepted or not accepted |
+| Log | `[ORCHESTRATION_RUNS] The planner was asked to revise a failed attempt's plan.` with the outcome, the refusing code and rule, counts of kept, new and not delivered, and the time taken |
+| Log | `[ORCHESTRATION_PROGRESS] Progress recorded.` with recovery `revise_plan` for the attempt that follows |
+
+All are codes and counts. No part of a plan or a finding is logged.
+
+### File structure
+
+| File | Role |
+| --- | --- |
+| `functions_orchestration_plan_successor.py` | `PlanRevision`, `check_successor_plan`, the setting |
+| `functions_orchestration_progress.py` | The decision, `automatic_continuation` |
+| `functions_orchestration_recovery.py` | The saved revision as the plan that follows; `recovery_projection` fields `can_revise_plan` and `revised_plan_ready` |
+| `functions_orchestration_planner.py` | The revision input, its instructions, the check inside the correction loop |
+| `functions_orchestration_plan_editing.py` | The planner's context, built as for a plan edit |
+| `route_backend_orchestration.py` | `_revise_failed_plan`, called when the server follows a failed attempt |
+| `functions_orchestration_deliverables.py` | The "Not delivered" line |
+
+## Usage Instructions
+
+Admin Settings, Chat Orchestration: **Revise the plan after a failed step**
+(`enable_chat_orchestration_plan_revision`). It has no effect unless **Recover from step
+failures** is on.
+
+It is **off by default**. Each harness build shipped off and was turned on after a test run
+had measured it, and this one has not been measured. Turn it on for the next run of the test
+set.
+
+An example. A plan searches a policy, calculates overpayments from two tables, writes an
+answer and renders a workbook. The calculation fails twice on the same finding.
+
+- Before: the turn ends with "I couldn't complete this request."
+- Now: the planner is given the finding. It may plan the calculation another way over the
+  same tables, in which case every deliverable stays. Or it may plan an answer from the
+  policy search that says the total could not be established, and list the workbook in
+  `not_delivered`. The search is not run again in either case.
+
+## Testing and Validation
+
+`functional_tests/test_orchestration_plan_revision.py` (11 tests):
+
+- What the planner is given, including a finding and one too large to show.
+- A kept step is the saved one; a step that runs now gets its own ID.
+- A revised plan that changes a completed step, drops a deliverable without stating it,
+  names a source or capability outside the approved plan, or adds a step that acts outside
+  the conversation is refused, with the names.
+- The plans the server writes itself pass the same check.
+- The decision: the setting off, a stall, a step that repeats, the server's plan first, a
+  saved revision, the round limit, an external action, a needed confirmation.
+- The whole path on the real services: a calculation over a column the file does not have
+  fails, the planner's first revision is refused for a capability outside the plan and
+  corrected, the next attempt reuses the completed step, runs the corrected calculation
+  and replies.
+
+Limitations:
+
+- Not measured. No run of the test set has been made with the setting on.
+- A plan wider than the approved one is refused. Pausing for the person's approval of it is
+  not built.
+- A failed step that acts outside the conversation ends the turn as before.
+- The end-to-end test asks the planner through the planning call directly. The route that
+  does so after a real failed attempt (`_revise_failed_plan`) is not run by a test; the
+  next run through the application is its first run.
+- The page shows the turn as going on while the planner is asked, as it does for any next
+  attempt. It has no text of its own for a revision.

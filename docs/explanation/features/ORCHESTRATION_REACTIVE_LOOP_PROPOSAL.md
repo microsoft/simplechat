@@ -317,6 +317,24 @@ own run). Built from it in 0.261.549, described in
 Not in the harness: the web search model's quota, file render time under load (item 54), the
 sign-in session that expires without a message, and the agent cases.
 
+Built after it in 0.261.551, from what the same run left open:
+
+- Item 3, the rest: the planner revises a plan after a failed attempt (section 7.5, items 5
+  and 6, as built there). It is behind `enable_chat_orchestration_plan_revision`, off until
+  a run has measured it. Described in
+  [ORCHESTRATION_PLAN_REVISION.md](ORCHESTRATION_PLAN_REVISION.md).
+- A chart that holds no number is told to its author once and is then left out of the
+  reply and reported as not delivered. One answer had drawn a chart of five missing values.
+- A question's saved planning status follows the latest attempt of its turn. It stayed at
+  running after a run that paused for a file, and at failed after a later attempt completed.
+- The two clarification questions the test did not expect were read from their saved runs.
+  Both are the planner's judgment, and nothing that would have answered them was withheld.
+  They are described, with the options there are, in
+  [ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md](../fixes/ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md).
+  Nothing was changed for them.
+
+None of it is measured until the next run.
+
 ### 5.2 Closed
 
 | Item | Closed in | Confirmed by |
@@ -709,7 +727,36 @@ Own setting, not the loop's: the page's behaviour changes, and a second, shorter
 isolate it. Not built in the first part: a live stream of the next attempt's steps, and Stop
 in the moment between two attempts.
 
-The second part (items 5 to 7, the planner revising a plan after a failure) is not built.
+The second part is built in 0.261.551, behind `enable_chat_orchestration_plan_revision` (off
+by default; it has no effect unless the reactive loop is on). It is described in
+[ORCHESTRATION_PLAN_REVISION.md](ORCHESTRATION_PLAN_REVISION.md). What was settled while
+building it:
+
+| Item | As built |
+| --- | --- |
+| 5 | Built, and not as a third sibling. A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The plan has one of three writers: the approved plan again, the server where it can write the plan from the failed attempt alone, and the planner. `automatic_continuation` is the one place that chooses. It takes the approved plan again while that can make progress, the server's plan where there is one (it costs no model call), and asks the planner otherwise. The planner is given the approved plan, how each step ended (the failure in the application's words, the code and rule of the last finding from the ledger, and for a calculation the finding itself), and the deliverables. Its plan goes through the same planning call, checks and bounded correction as a first plan |
+| 6 | Built, with a narrower scope than written. Whoever wrote it, a successor plan passes one check (`check_successor_plan`): a completed step is kept exactly as it ran; a new step uses a capability the approved plan uses, or writes from results; no step acts outside the conversation or needs approval to run; no step names a source outside the approved plan's sources and the person's selection; every deliverable is still planned or stated as not delivered. A plan outside that is refused and told to the planner, with the names. Pausing for the person's approval of a wider plan is not built |
+| 7 | Not built as a new outcome. A failed step already carries a typed failure and, where its author was corrected, a typed finding. Those are what the planner is given |
+
+What else was settled:
+
+- **The server owns a completed step.** The planner names a completed step by its ID and
+  never rewrites it: whatever the reply holds under that ID is replaced by the saved step,
+  and every kept step is in the plan whether or not the reply named it. A step that runs
+  now gets an ID no step of the approved plan has, and bindings to it follow.
+- **A revised plan is saved on the attempt it follows.** That is what makes it the plan the
+  next attempt runs: the existing continuation checks compare a continuation with the plan
+  its parent gives, and the parent gives the saved revision. It is checked again every time
+  it is read. A revision is asked for once per attempt. One that is not accepted is saved
+  as that, so no reader counts the turn as going on.
+- **What is not delivered is stated, not dropped.** The planner lists the deliverables its
+  plan does not deliver. A deliverable that is neither planned nor listed is a refusal. The
+  reply states each one that is listed.
+- **A reply states only what a step established.** The revised plan's answer reads step
+  results, and the answer check runs on it as on any answer.
+- **Bounded as before.** A revision is one of the turn's attempts, inside the round limit
+  and the turn's call budget. A failed step that acts outside the conversation, or an
+  attempt that needs confirmation, is never followed.
 
 ### 7.6 Order and measure
 

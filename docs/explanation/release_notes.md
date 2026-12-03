@@ -2,6 +2,29 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.551)**
+
+#### New Features
+
+*   **The Planner Revises A Plan After A Failed Step**
+    *   When a step fails and running the same plan again would not help, the planner is given how every step ended and writes the plan that follows. Completed steps are kept and not run again. A turn whose calculation or search failed used to end with no answer.
+    *   A failed attempt now has one kind of successor: a plan and the completed steps it keeps. The approved plan again, a plan the server writes itself and a plan the planner writes all pass one check, and one place chooses between them. The server's own plan is taken first where there is one.
+    *   A revised plan may use only the capabilities and sources of the plan it follows. It may not add a step that acts outside the conversation. A plan outside that is refused and the planner is told what broke the rule, by name.
+    *   A deliverable the revised plan cannot produce is listed as not delivered, and the reply says so. A reply states only what a step established.
+    *   Off by default. Turn on **Revise the plan after a failed step** in Admin Settings, Chat Orchestration. It has not been measured by a test run yet.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_progress.py`, `functions_orchestration_recovery.py`, `functions_orchestration_planner.py`, `functions_orchestration_plan_editing.py`, `route_backend_orchestration.py`, `test_orchestration_plan_revision.py`, `ORCHESTRATION_PLAN_REVISION.md`)
+
+#### Bug Fixes
+
+*   **A Chart With No Values Is Not Drawn**
+    *   An answer that includes a chart with no numbers in it is told so once, with the chart's title and the count of values in each dataset. A chart that comes back with numbers is kept.
+    *   A chart that still has none is left out of the reply and reported as not delivered: "The results held no values to chart." One answer had shown a chart of five missing values as delivered.
+    *   (Ref: `functions_orchestration_deliverables.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `test_orchestration_chart_without_values.py`, `ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md`)
+
+*   **A Question's Planning Status Follows Its Turn**
+    *   A user message kept the status "running" after its run paused for a file and completed later, and kept "failed" after a later attempt of its turn completed. Every attempt now sets the status when it ends, whether or not anything is reading its progress.
+    *   (Ref: `functions_orchestration_planning.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `test_orchestration_question_planning_status.py`, `ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md`)
+
 ### **(v0.261.549)**
 
 #### Bug Fixes
