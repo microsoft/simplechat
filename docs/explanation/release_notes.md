@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.553)**
+
+#### Bug Fixes
+
+*   **Findings Of The Ninth Orchestration Test Run**
+    *   A calculation no longer reads the database on every row to ask whether its run was stopped. Inside its loop over rows it now reads the run at most once a second; a stop at a step boundary is still seen at once. One turn had failed three times on the calculation's time limit over 300 rows, and calculations and file renders were slow for the same reason.
+    *   A plan over its step budget is told how many steps it has and how many it may have, so a plan that comes back smaller is corrected again. One request had gone from 72 steps to 60 and planning stopped.
+    *   A refused calculation tells its author more: the field and the rule an expression broke, the names it used that do not exist, the name of a property the program's schema does not define, and the rule a row could not be evaluated under.
+    *   A table query that names something that is not a column has its own failure, and the planner is asked for another plan in place of running the same one again.
+    *   A plan that is revised after a failed attempt, or edited, is told what its earlier results are and which documents they were made from. A revision had been refused for an input the plan before it read without trouble, and a reply had listed the file its exports were made from as not used.
+    *   The answer check is told what the other steps of a plan deliver, so one step is no longer failed for another step's work. Content for a CSV had been refused twice for not containing the note the next step writes.
+    *   A reply that was delivered with something unconfirmed says what was asked for in plain words. It had quoted the check's own reasoning, including an internal image token.
+    *   The planner names each action by a short label, as it names each document, and the server puts the reference back. A plan had carried another action's reference.
+    *   A telemetry read with an instance the server does not have is refused as a request the action can correct. The action had stopped on it.
+    *   A turn that fails the same steps again for a different reason is followed by another plan where there is one.
+    *   New log records give the time of each run of a calculation program and the function each action step called.
+    *   (Ref: `functions_orchestration_executor.py`, `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_services.py`, `functions_orchestration_plan_editing.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_source_names.py`, `functions_orchestration_actions.py`, `yamcs_plugin.py`, `functions_orchestration_progress.py`, `test_orchestration_run13_findings.py`, `ORCHESTRATION_NINTH_RUN_FINDINGS_FIX.md`)
+
 ### **(v0.261.552)**
 
 #### New Features

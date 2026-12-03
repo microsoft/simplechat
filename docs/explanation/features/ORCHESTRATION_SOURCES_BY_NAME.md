@@ -54,6 +54,18 @@ The same boundary is used in three places:
 | Planner | The request's documents, and each step's documents |
 | Calculation program author | The prepared tables, and each dataset's document |
 
+### Actions by name (from 0.261.553)
+
+With the same setting, the planner reads and writes `act:1`, `act:2`, ... in place of each
+action reference of the request, in the order the actions are offered. An action reference is
+a long opaque string, and two references of one person's actions are the same for most of
+their length; one plan carried the reference of a different action from the one its step
+described. The server puts the reference back before any check. A label the request does
+not have is left as written and refused by the plan's own check, which names the actions
+there are. `ActionNames` and `BoundaryNames` in `functions_orchestration_source_names.py`
+hold the mapping; `BoundaryNames` applies it together with the document labels wherever
+the planner is sent a message or replies.
+
 ### A step that names no documents
 
 A step that reads documents and names none is connected to the selected sources it can
