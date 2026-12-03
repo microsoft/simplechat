@@ -956,6 +956,51 @@ class OrchestrationRenderingService:
         """Current per-file state; one unavailable file cannot hide its siblings."""
         return [projection for projection, _ in self._public_records(run_id)]
 
+    def public_outputs_and_artifacts(self, run_id):
+        """Current per-file state and the committed files' cards, from one read of each file.
+
+        The page reads a run's detail every few seconds while files are pending. That read
+        asked for the two lists one after the other, and each list read and authorized every
+        file again: about three seconds a file, up to 27 seconds for three, which is longer
+        than the page waits for an answer (run 12: 730 of 732 slow run reads spent their
+        time here). The same check of the same file in the same request, made once.
+
+        The files are authorized inside one bounded read of the result service
+        (``read_operation``). Files of one run are made from the same earlier results, and
+        each file's check walked that whole chain again, twice. Inside the bounded read a
+        manifest is loaded once and a chain is checked once, however many files share it,
+        and when the read ends everything it relied on is checked again with fresh
+        authority. Nothing is remembered from one poll to the next, so access that is
+        withdrawn is refused on the next read exactly as before. A file past its deadline
+        is closed after the bounded read, which never spans a write.
+        """
+        read = []
+        candidates = self._read_metadata(self.store.list_outputs, run_id)
+        with self.results.read_operation():
+            for candidate in candidates:
+                try:
+                    record = self._authorize_read_record(self._read_metadata(self.store.get, candidate["id"]))
+                except _SOURCE_READ_FAILURES as exc:
+                    code = _source_visibility_code(exc)
+                    if code is None:
+                        raise
+                    read.append((candidate, None, code))
+                else:
+                    read.append((candidate, record, None))
+        outputs, artifacts = [], []
+        for candidate, record, code in read:
+            if record is None:
+                # One unavailable file does not hide its siblings.
+                outputs.append(public_output(candidate, unavailable_code=code))
+                continue
+            if self._pending_deadline_exceeded(record):
+                record = self.store.fail(record["id"], code="output_deadline_exceeded", retryable=False)
+            projection = public_output(record)
+            outputs.append(projection)
+            if projection["available"] and record["state"] == "completed":
+                artifacts.append(committed_artifact_card(record))
+        return outputs, artifacts
+
     def claim_due(self, output_id, *, worker_id=None):
         record = self.store.get(output_id)
         if record["state"] in {"completed", "cancelled", "failed"}:

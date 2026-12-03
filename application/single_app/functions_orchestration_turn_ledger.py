@@ -73,9 +73,34 @@ _IDENTIFIER_FIELDS = (
 )
 _CODE_FIELDS = ('code', 'rule', 'outcome', 'recovery')
 _COUNT_FIELDS = ('calls', 'reply_budget', 'attempt', 'round', 'round_limit', 'count', 'ceiling')
-_FLAG_FIELDS = ('new', 'reused')
+# ``detail``: whether what an author was told held more than the rule it broke.
+_FLAG_FIELDS = ('new', 'reused', 'detail')
 _ARTIFACT_FIELDS = {'kind', 'digest', 'key'}
 _SYSTEM_FIELDS = ('_rid', '_self', '_etag', '_attachments', '_ts')
+
+
+# Parts of a finding that say where it is or carry other things, not what was observed.
+_NOT_AN_OBSERVATION = frozenset({'location', 'program', 'reviewed_program', 'also'})
+
+
+def finding_has_detail(finding):
+    """Whether what an author is told says more than which rule it broke.
+
+    A finding made of codes and positions names a rule. One that also holds an observation
+    (counts by name, the values there are, the paths that differ, the arguments refused)
+    gives its author something to act on. Judged by shape, so it holds for every author's
+    findings and for checks that do not exist yet. ``None`` for a finding that is text:
+    its shape does not say.
+
+    From 0.261.549. Until then a check that returned only a code was found one test run at
+    a time, when a step ended on a finding its author had been told twice.
+    """
+    if not isinstance(finding, dict):
+        return None
+    return any(
+        isinstance(value, (dict, list, tuple)) and len(value) > 0
+        for name, value in finding.items() if name not in _NOT_AN_OBSERVATION
+    )
 
 
 def turn_ledger_enabled(settings):
@@ -337,6 +362,11 @@ class TurnLedger:
                 by_author[entry['author']] = by_author.get(entry['author'], 0) + 1
         steps = [entry for entry in entries if entry['kind'] == 'ended' and entry['phase'] == 'step']
         attempts = [entry for entry in entries if entry['kind'] == 'ended' and entry['phase'] == 'attempt']
+        corrected = {
+            (entry.get('run_id'), entry.get('step_id')) for entry in entries
+            if (entry['kind'] in _TOLD_KINDS and entry.get('outcome') == FINDING_ASKED_AGAIN)
+            or (entry['kind'] == 'recovery' and entry.get('outcome') == 'applied')
+        }
         return {
             'entry_count': len(entries), 'call_count': sum(by_author.values()),
             **{f'{author}_call_count': count for author, count in sorted(by_author.items())},
@@ -348,6 +378,16 @@ class TurnLedger:
             'repeated_finding_count': sum(1 for entry in told if entry.get('new') is False),
             'asked_again_count': sum(1 for entry in told if entry.get('outcome') == FINDING_ASKED_AGAIN),
             'ceiling_count': sum(1 for entry in told if entry.get('outcome') == FINDING_CEILING),
+            # Findings that named a rule and held nothing to act on, and failed steps whose
+            # author was never asked again: where the loop had nothing to work with.
+            'finding_without_detail_count': sum(
+                1 for entry in told if entry['kind'] == 'finding' and entry.get('detail') is False
+            ),
+            'failed_step_without_correction_count': sum(
+                1 for entry in steps
+                if entry.get('outcome') == 'failed' and entry.get('code') != 'dependency_unavailable'
+                and (entry.get('run_id'), entry.get('step_id')) not in corrected
+            ),
             'attempt_count': sum(
                 1 for entry in entries if entry['kind'] == 'started' and entry['phase'] == 'attempt'
             ),
@@ -377,6 +417,26 @@ class TurnLedger:
         )
 
 
+def _log_finding_without_detail(ledger, author, code, rule, new):
+    """One record for each finding that named a rule and held nothing to act on.
+
+    Codes only. Grouped by author, code and rule over a run, these are the checks whose
+    findings need an observation added, before a step ends on one of them.
+    """
+    log_event(
+        f'{_LOG_PREFIX} A finding was returned without detail.', level=logging.WARNING,
+        extra={
+            **workflow_log_context(
+                conversation_id=getattr(ledger, 'conversation_id', None), turn_id=getattr(ledger, 'turn_id', None),
+            ),
+            'stage': 'turn_ledger', 'ledger_author': author,
+            'finding_code': code if isinstance(code, str) else None,
+            'finding_rule': rule if isinstance(rule, str) else None,
+            'finding_new': new if isinstance(new, bool) else None,
+        },
+    )
+
+
 class Exchange:
     """One author's calls and corrections on one piece of work: where the correction rule applies.
 
@@ -401,7 +461,9 @@ class Exchange:
         )
         return self.calls
 
-    def finding(self, finding, *, code=None, rule=None, kind='finding', correctable=True, identity=None):
+    def finding(
+        self, finding, *, code=None, rule=None, kind='finding', correctable=True, identity=None, detail=None,
+    ):
         """Enter what the author would be told. Returns ``(new, again)``.
 
         ``new`` says whether this exchange had not been given it. ``again`` says whether the
@@ -411,9 +473,12 @@ class Exchange:
         identity = identity or finding_identity(finding)
         new = record_finding(self.given, identity)
         again = correctable is True and may_ask_again(self.calls, self.ceiling, new)
+        detail = finding_has_detail(finding) if detail is None else bool(detail)
+        if kind == 'finding' and detail is False:
+            _log_finding_without_detail(self.ledger, self.author, code, rule, new)
         self.ledger.append(
             self.phase, self.author, kind, identity=identity, new=new, code=code, rule=rule,
-            attempt=self.calls, ceiling=self.ceiling,
+            attempt=self.calls, ceiling=self.ceiling, detail=detail if kind == 'finding' else None,
             outcome=(
                 FINDING_ASKED_AGAIN if again else FINDING_NOT_CORRECTABLE if correctable is not True
                 else FINDING_CEILING if new else FINDING_REPEATED
@@ -482,6 +547,12 @@ def record_in_step(context, author, kind, finding=None, **facts):
     place = getattr(context, 'ledger_place', None)
     if finding is not None:
         facts.setdefault('identity', finding_identity(finding))
+    if kind == 'finding' and facts.get('detail') is None and finding is not None:
+        facts['detail'] = finding_has_detail(finding)
+    if kind == 'finding' and facts.get('detail') is False:
+        _log_finding_without_detail(
+            ledger_of(context), author, facts.get('code'), facts.get('rule'), facts.get('new'),
+        )
     return ledger_of(context).append(
         'step', author, kind, **{**(place if isinstance(place, dict) else {}), **facts},
     )

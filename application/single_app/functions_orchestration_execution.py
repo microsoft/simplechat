@@ -1901,9 +1901,20 @@ class HarnessExecution:
         if status == "waiting":
             content.append(build_failure("result_not_ready")["message"])
         elif status in {"failed", "cancelled"} and not answer_qualified:
-            content.append(failure_explanation(
+            explanation = failure_explanation(
                 failures, partial=outcome == "partial", cancelled=status == "cancelled", answered=bool(prepared),
-            ))
+            )
+            if prepared or status == "cancelled":
+                # A stopped run says so after what it had already done, as before.
+                content.append(explanation)
+            else:
+                # A failed reply with no answer opens by saying so, then states what was not
+                # delivered, then why (from 0.261.549). It used to open with the delivery
+                # notes and state the outcome below them.
+                heading, _, causes = explanation.partition("\n\n")
+                content.insert(0, heading)
+                if causes:
+                    content.append(causes)
         elif not content:
             # A plan saved before every gather step needed a reader can gather without answering.
             content.append(

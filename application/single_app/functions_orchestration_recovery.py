@@ -53,7 +53,8 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, M365_STEP_FAILURE_CODES, PlanValidationError, build_failure,
-    available_information_plan, build_step_result, failure_repeats_on_retry, is_legacy_plan,
+    COMPLETED_WORK_ANSWER_ID, available_information_plan, build_step_result, completed_work_answer_plan,
+    failure_repeats_on_retry, is_legacy_plan,
     safe_failure, step_input_specs, summarize_plan,
 )
 from functions_orchestration_result_contracts import (
@@ -569,6 +570,47 @@ def _completed_checkpoint(record, step_id, authorize, visited=None, *, result_se
 
 
 def _available_information_continuation_plan(record):
+    """The plan the server derives to follow a failed attempt with what it already has.
+
+    One of two, each derived from the failed attempt alone so that the same attempt always
+    gives the same plan: the approved plan with its narrative steps reading partial results,
+    or, where only a file could not be made, the approved plan with that file's content
+    written as the reply (from 0.261.549).
+    """
+    return _partial_input_continuation_plan(record) or _completed_work_continuation_plan(record)
+
+
+def _completed_work_continuation_plan(record):
+    """``completed_work_answer_plan`` for a failed attempt whose completed results can be read.
+
+    Never for an attempt that is itself such a continuation, so one cannot follow another.
+    """
+    if record.get('status') != 'failed' or record.get('available_information_continuation') is True:
+        return None
+    try:
+        saved = {step['step_id']: step for step in _execution_steps(record)}
+        retained = {step_id for step_id, step in saved.items() if step.get('status') in _retained_statuses(record)}
+        retained -= _reuse_invalidated_by_rerun(record, retained)
+        plan = completed_work_answer_plan(record['plan'], retained=retained)
+        if plan is None:
+            return None
+        answer = next(step for step in plan['steps'] if step['step_id'] == COMPLETED_WORK_ANSWER_ID)
+        for spec in step_input_specs(answer):
+            producer_id = spec.binding.step_id
+            if producer_id is None:
+                continue
+            value = saved[producer_id].get('task_result')
+            if value is None:
+                return None
+            TaskResult.from_dict(value).output(spec.binding.output_name).completeness.require_readable(
+                allow_partial=spec.allow_partial,
+            )
+    except (CheckpointError, PlanValidationError, ResultContractError, KeyError, StopIteration, TypeError, ValueError):
+        return None
+    return plan
+
+
+def _partial_input_continuation_plan(record):
     """Only change failed narrative consumers; every retained producer stays identical."""
     saved = {step['step_id']: step for step in _execution_steps(record)}
     retained = {step_id for step_id, step in saved.items() if step.get('status') in _retained_statuses(record)}
@@ -688,7 +730,11 @@ def recovery_projection(record):
         message = build_failure(reason)['message']
     can_use_available = (
         reason in {'input_partial_not_recoverable', 'search_result_incomplete'}
-        and _available_information_continuation_plan(record) is not None
+        and _partial_input_continuation_plan(record) is not None
+    ) or (
+        # Only a file could not be made: its content can be written as the reply, whether
+        # or not the same plan may also be tried again.
+        reason in (None, 'retry_would_repeat') and _completed_work_continuation_plan(record) is not None
     )
     checking_steps = {
         step['step_id'] for step in steps

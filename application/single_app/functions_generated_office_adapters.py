@@ -144,15 +144,38 @@ def _deck_text(value):
     return value
 
 
-def _validate_slide_geometry(box, occupied, width, height):
+def _box_facts(box):
+    return {name: round(getattr(box, name), 3) for name in ('left', 'top', 'width', 'height')}
+
+
+def _layout_refused(rule, **facts):
+    """A slide layout refusal that names the rule it broke, in measurements only.
+
+    Before 0.261.549 every layout refusal was one code, and the author of the slides was told
+    a sentence listing every way a slide can fail to fit. Three decks in one test run were
+    corrected twice from that sentence and came back unchanged (FAA-10, FDA-10, OAGT-07).
+    """
+    error = office.OfficeRenderError('layout_overflow')
+    error.detail = {'rule': rule, **facts}
+    return error
+
+
+def _validate_slide_geometry(box, occupied, width, height, names=None):
     if box.left + box.width > width + 0.001 or box.top + box.height > height + 0.001:
-        raise office.OfficeRenderError('layout_overflow')
-    if any(
-        min(box.left + box.width, other.left + other.width) > max(box.left, other.left) + 0.001
-        and min(box.top + box.height, other.top + other.height) > max(box.top, other.top) + 0.001
-        for other in occupied
-    ):
-        raise office.OfficeRenderError('layout_overflow')
+        raise _layout_refused(
+            'box_extends_outside_the_slide', box=_box_facts(box),
+            slide_size={'width': round(width, 3), 'height': round(height, 3)},
+        )
+    for position, other in enumerate(occupied):
+        if (
+            min(box.left + box.width, other.left + other.width) > max(box.left, other.left) + 0.001
+            and min(box.top + box.height, other.top + other.height) > max(box.top, other.top) + 0.001
+        ):
+            raise _layout_refused(
+                'box_overlaps_another', box=_box_facts(box),
+                overlaps=names[position] if names and position < len(names) else 'another shape',
+                other_box=_box_facts(other),
+            )
     occupied.append(box)
 
 
@@ -206,7 +229,23 @@ def _fit_slide_text_box(box, paragraphs, requested_font, occupied, slide_height)
                     target_height, math.ceil(needed_height) / 72.0,
                 )
                 return office.SlideBox(box.left, box.top, box.width, fitted_height), font_size
-    raise office.OfficeRenderError('layout_overflow')
+    facts = {
+        'box': _box_facts(box), 'tallest_height_this_box_may_grow_to': round(max_height, 3),
+        'smallest_font_size_tried': candidates[-1], 'paragraphs': len(paragraphs),
+        'characters': sum(len(paragraph.text) for paragraph in paragraphs),
+    }
+    try:
+        needed = 9
+        for paragraph in paragraphs:
+            needed += office._slide_text_height(
+                paragraph.text, box.width, candidates[-1], paragraph.level, paragraph.list_kind,
+            )
+        facts['height_needed_at_that_font_size'] = round(needed / 72.0, 3)
+    except office.OfficeRenderError as exc:
+        if exc.code != 'layout_overflow':
+            raise
+        facts['a_word_is_wider_than_the_box_at_that_font_size'] = True
+    raise _layout_refused('text_does_not_fit_its_box', **facts)
 
 
 def _fit_slide_table(box, rows, columns, requested_font, occupied, slide_height):
@@ -243,7 +282,80 @@ def _fit_slide_table(box, rows, columns, requested_font, occupied, slide_height)
                     target_height, math.ceil(needed_total) / 72.0,
                 )
                 return office.SlideBox(box.left, box.top, box.width, fitted_height), font_size
-    raise office.OfficeRenderError('layout_overflow')
+    facts = {
+        'box': _box_facts(box), 'tallest_height_this_box_may_grow_to': round(max_height, 3),
+        'smallest_font_size_tried': candidates[-1], 'rows': len(rows), 'columns': columns,
+        'characters_in_the_longest_cell': max(len(cell) for row in rows for cell in row),
+    }
+    try:
+        tallest = max(
+            office._slide_text_height(cell, box.width / columns, candidates[-1]) + 9
+            for row in rows for cell in row
+        )
+        facts['height_needed_at_that_font_size'] = round(tallest * len(rows) / 72.0, 3)
+    except office.OfficeRenderError as exc:
+        if exc.code != 'layout_overflow':
+            raise
+        facts['a_word_is_wider_than_its_column_at_that_font_size'] = True
+    raise _layout_refused('table_does_not_fit_its_box', **facts)
+
+
+def _schema_issues(value, schema, limit=8):
+    """Where a prepared value departs from its schema: paths, rules and names, never content.
+
+    A shape that matches none of the shape kinds is reported by the rules of the kind its
+    ``type`` names, or by the kinds there are when it names none of them. Before 0.261.549
+    the author was told only that the value did not match its schema.
+    """
+    issues = []
+
+    def expected(issue):
+        return issue.validator_value if type(issue.validator_value) in (str, int, float, bool, list) else None
+
+    def add(issue):
+        if len(issues) >= limit:
+            return
+        if issue.validator in ('oneOf', 'anyOf') and issue.context:
+            kinds = [
+                branch.get('properties', {}).get('type', {}).get('const')
+                for branch in (
+                    schema.get('$defs', {}).get(str(option.get('$ref', '')).rsplit('/', 1)[-1], option)
+                    for option in issue.validator_value if isinstance(option, dict)
+                )
+            ]
+            named = issue.instance.get('type') if isinstance(issue.instance, dict) else None
+            if all(kinds) and named not in kinds:
+                issues.append({
+                    'path': [*issue.absolute_path, 'type'], 'rule': 'enum', 'expected': kinds,
+                    'observed_type': type(named).__name__,
+                })
+                return
+            branch = kinds.index(named) if all(kinds) and named in kinds else None
+            for inner in issue.context:
+                if branch is None or (inner.schema_path and inner.schema_path[0] == branch):
+                    add(inner)
+            return
+        entry = {
+            'path': list(issue.absolute_path), 'rule': issue.validator,
+            'observed_type': type(issue.instance).__name__,
+        }
+        if expected(issue) is not None:
+            entry['expected'] = expected(issue)
+        if issue.validator == 'additionalProperties' and isinstance(issue.instance, dict):
+            allowed = set((issue.schema or {}).get('properties') or ())
+            entry['properties_not_in_the_schema'] = sorted(
+                str(name)[:60] for name in issue.instance if name not in allowed
+            )[:8]
+            entry['properties_in_the_schema'] = sorted(allowed)
+        if issue.validator == 'required' and isinstance(issue.instance, dict):
+            entry['missing'] = [name for name in issue.validator_value if name not in issue.instance]
+        issues.append(entry)
+
+    for issue in Draft202012Validator(schema).iter_errors(value):
+        add(issue)
+        if len(issues) >= limit:
+            break
+    return issues
 
 
 def prepare_generated_slide_deck(
@@ -272,9 +384,13 @@ def prepare_generated_slide_deck(
     try:
         Draft202012Validator(get_prepared_slide_deck_schema()).validate(value)
     except ValidationError as exc:
-        raise GeneratedFileExportError('invalid_data', 'The prepared slide deck does not match its JSON schema.') from exc
+        error = GeneratedFileExportError('invalid_data', 'The prepared slide deck does not match its JSON schema.')
+        error.issues = _schema_issues(value, get_prepared_slide_deck_schema())
+        raise error from exc
     if value['slide_count'] != len(value['slides']):
-        raise GeneratedFileExportError('count_mismatch', 'The declared slide count does not match the prepared slides.')
+        error = GeneratedFileExportError('count_mismatch', 'The declared slide count does not match the prepared slides.')
+        error.issues = [{'slide_count_declared': value['slide_count'], 'slides_prepared': len(value['slides'])}]
+        raise error
     if len(value['slides']) > renderer_limits.max_slides:
         raise office.OfficeRenderError('limit_exceeded')
     size = value.get('size', 'wide')
@@ -285,29 +401,67 @@ def prepare_generated_slide_deck(
     image_count = 0
     diagram_references = {}
     deck_images = {}
-    for slide in value['slides']:
+    for slide_number, slide in enumerate(value['slides'], start=1):
         checks.run()
-        slide_title = _deck_text(slide['title'])
-        slide_notes = _deck_text(slide.get('notes', ''))
-        if slide['layout'] == 'title_and_content':
-            title_box = office.SlideBox(
-                PREPARED_SLIDE_TITLE_LEFT, PREPARED_SLIDE_TITLE_TOP,
-                width - 2 * PREPARED_SLIDE_TITLE_LEFT, PREPARED_SLIDE_TITLE_HEIGHT,
+        try:
+            prepared_slide, shape_count, cell_count, image_count = _prepare_slide(
+                slide, width, height, renderer_limits, checks, diagram_pictures, diagram_references,
+                deck_images, shape_count, cell_count, image_count,
             )
+        except office.OfficeRenderError as exc:
+            if exc.code == 'layout_overflow':
+                # Which slide, beside the shape and the rule the refusal already names.
+                exc.detail = {'slide_number': slide_number, **(exc.detail or {'rule': 'content_does_not_fit'})}
+            raise
+        slides.append(prepared_slide)
+    checks.run()
+    return office.PreparedDeck(
+        tuple(slides), value['slide_count'], title=_deck_text(value.get('title', '')), size=size,
+        images=deck_images,
+    )
+
+
+def _prepare_slide(
+    slide, width, height, renderer_limits, checks, diagram_pictures, diagram_references,
+    deck_images, shape_count, cell_count, image_count,
+):
+    """One slide, validated and fitted. A layout refusal names the shape it is about."""
+    slide_title = _deck_text(slide['title'])
+    slide_notes = _deck_text(slide.get('notes', ''))
+    names = []
+    if slide['layout'] == 'title_and_content':
+        title_box = office.SlideBox(
+            PREPARED_SLIDE_TITLE_LEFT, PREPARED_SLIDE_TITLE_TOP,
+            width - 2 * PREPARED_SLIDE_TITLE_LEFT, PREPARED_SLIDE_TITLE_HEIGHT,
+        )
+        try:
             office._slide_title_font_size(slide_title, title_box)
-            occupied = [title_box]
-        else:
-            occupied = []
-        shapes = []
-        shape_count += len(slide['shapes'])
-        if shape_count > renderer_limits.max_shapes:
-            raise office.OfficeRenderError('limit_exceeded')
-        shape_boxes = []
-        for shape in slide['shapes']:
+        except office.OfficeRenderError as exc:
+            if exc.code != 'layout_overflow':
+                raise
+            raise _layout_refused(
+                'title_does_not_fit_the_title_rectangle', title_rectangle=_box_facts(title_box),
+                title_characters=len(slide_title), title_lines=slide_title.count('\n') + 1,
+                smallest_title_font_size_tried=14,
+            ) from exc
+        occupied = [title_box]
+        names.append('the title rectangle')
+    else:
+        occupied = []
+    shapes = []
+    shape_count += len(slide['shapes'])
+    if shape_count > renderer_limits.max_shapes:
+        raise office.OfficeRenderError('limit_exceeded')
+    shape_boxes = []
+    shape_number = 0
+    try:
+        for shape_number, shape in enumerate(slide['shapes'], start=1):
             box = office.SlideBox(**shape['box'])
-            _validate_slide_geometry(box, occupied, width, height)
+            _validate_slide_geometry(box, occupied, width, height, names)
+            names.append(f'shape number {shape_number}')
             shape_boxes.append(box)
         for index, shape in enumerate(slide['shapes']):
+            shape_number = index + 1
             box = shape_boxes[index]
             if shape['type'] == 'text_box':
                 paragraphs = []
@@ -370,14 +524,13 @@ def prepare_generated_slide_deck(
                 prepared = office.SlideImage(box, shape['source'], _deck_text(shape.get('alt', '')))
             shapes.append(prepared)
             checks.run()
-        slides.append(office.PreparedSlide(
-            slide_title, tuple(shapes), slide_notes, slide['layout'],
-        ))
-    checks.run()
-    return office.PreparedDeck(
-        tuple(slides), value['slide_count'], title=_deck_text(value.get('title', '')), size=size,
-        images=deck_images,
-    )
+    except office.OfficeRenderError as exc:
+        if exc.code == 'layout_overflow' and shape_number:
+            exc.detail = {'shape_number': shape_number, **(exc.detail or {'rule': 'content_does_not_fit'})}
+        raise
+    return office.PreparedSlide(
+        slide_title, tuple(shapes), slide_notes, slide['layout'],
+    ), shape_count, cell_count, image_count
 
 
 def deck_diagram_sources(value):

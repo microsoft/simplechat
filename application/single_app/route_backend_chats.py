@@ -16460,6 +16460,13 @@ def resolve_streaming_multi_endpoint_gpt_config(settings, data, user_id, active_
     )
 
 
+# How long a directly made web search waits before each further try after a failure.
+WEB_SEARCH_RETRY_WAIT_SECONDS = (3, 10)
+
+# What a reply says when its agent ended without writing one.
+AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply. Send the request again to get an answer.'
+
+
 def classify_agent_stream_retry_mode(stream_error):
     """Return retry details for agent streaming failures that can recover without tools."""
     normalized_error = str(stream_error or '').lower()
@@ -27714,6 +27721,23 @@ def register_route_backend_chats(bp):
                                 loop.run_until_complete(agent_stream.aclose())
                             restore_agent_stream_retry_state(selected_agent, retry_state)
 
+                        if not accumulated_content.strip():
+                            # An agent that ends without writing anything is not saved as an empty,
+                            # completed answer (from 0.261.549; one did in a test run, after a
+                            # successful tool call). The reply says so. The agent is not invoked
+                            # again here: that would run its tools a second time.
+                            log_event(
+                                "[STREAMING] Agent stream returned no assistant content.",
+                                extra={
+                                    "conversation_id": conversation_id,
+                                    "agent_name": agent_name_used,
+                                    "retried": agent_retry_plan is not None,
+                                },
+                                level=logging.WARNING,
+                            )
+                            accumulated_content = AGENT_EMPTY_REPLY_NOTE
+                            yield f"data: {json.dumps({'content': accumulated_content})}\n\n"
+
                         actual_model_used = (
                             getattr(selected_agent, 'last_run_model', None)
                             or actual_model_used
@@ -31984,15 +32008,45 @@ def perform_web_search(
         } if invocation_capture is not None else {}
         if _execution_control is not None:
             invocation_kwargs["_execution_control"] = _execution_control
-        result = asyncio.run(
-            execute_foundry_agent(
-                foundry_settings=foundry_settings,
-                global_settings=settings,
-                message_history=message_history,
-                metadata={k: v for k, v in foundry_metadata.items() if v is not None},
-                **invocation_kwargs,
-            )
-        )
+        # A web search reads and changes nothing, so a search that failed is made again:
+        # after 3 seconds, then after 10 (from 0.261.549). In one test run three of the
+        # first searches failed because the search model was rate limited for a moment, and
+        # each was answered with "the web search encountered an error". A failure that says
+        # the request itself was refused (a 4xx other than 408 and 429) is not made again.
+        # Only for a search made directly: one made inside an orchestration step is
+        # captured as that step's single invocation and is retried by the run.
+        search_waits = WEB_SEARCH_RETRY_WAIT_SECONDS if (
+            invocation_capture is None and _execution_control is None
+        ) else ()
+        for search_attempt in range(len(search_waits) + 1):
+            try:
+                result = asyncio.run(
+                    execute_foundry_agent(
+                        foundry_settings=foundry_settings,
+                        global_settings=settings,
+                        message_history=message_history,
+                        metadata={k: v for k, v in foundry_metadata.items() if v is not None},
+                        **invocation_kwargs,
+                    )
+                )
+                break
+            except OrchestrationExecutionStopped:
+                raise
+            except Exception as search_error:
+                facts = describe_web_search_exception(search_error)
+                status = facts.get('provider_status')
+                refused = isinstance(status, int) and 400 <= status <= 499 and status not in (408, 429)
+                if search_attempt >= len(search_waits) or refused:
+                    raise
+                log_event(
+                    "[WEB_SEARCH] A web search failed and is being made again.",
+                    extra={
+                        "conversation_id": conversation_id, "search_attempt": search_attempt + 1,
+                        "wait_seconds": search_waits[search_attempt], **facts,
+                    },
+                    level=logging.WARNING,
+                )
+                time.sleep(search_waits[search_attempt])
     except OrchestrationExecutionStopped:
         raise
     except FoundryAgentInvocationError as exc:

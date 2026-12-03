@@ -145,7 +145,8 @@ from functions_orchestration_output_store import (
 )
 from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_services import (
-    admitted_result_aliases, composition_profiles, discover_result_aliases, selected_conversation_results,
+    admitted_result_aliases, composition_profiles, discover_result_aliases, result_documents_by_digest,
+    selected_conversation_results,
 )
 from functions_orchestration_checkpoints import (
     CheckpointError, fingerprint, orchestration_answer_message_id,
@@ -2181,11 +2182,14 @@ def _run_summary_row(record, *, include_artifacts=False):
             row['generated_artifacts'] = []
     elif isinstance(plan, dict) and not is_legacy_plan(plan):
         services = _orchestration_services(record['user_id'], record['conversation_id'])
-        row['outputs'] = services.rendering.list_public_outputs(record['id'])
         if include_artifacts:
-            row['generated_artifacts'] = services.rendering.committed_artifacts(record['id'])
+            # One read of each file for both lists (from 0.261.549); see the service.
+            row['outputs'], row['generated_artifacts'] = services.rendering.public_outputs_and_artifacts(
+                record['id'],
+            )
             row['artifact_count'] = len(row['generated_artifacts'])
         else:
+            row['outputs'] = services.rendering.list_public_outputs(record['id'])
             row['artifact_count'] = sum(
                 output['state'] == 'completed' and output.get('available') is True
                 for output in row['outputs']
@@ -4327,6 +4331,9 @@ def register_route_backend_orchestration(bp):
                     turn_context['seeds'] = deepcopy(seeds)
                     context['document_transform_references'] = deepcopy(seeds['document_transform_references'])
                 retained_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)
+                # From every run read, before they are narrowed to the ones this turn may use:
+                # a result made from an earlier result has that result's documents.
+                documents_by_result = result_documents_by_digest(retained_runs)
                 if resolution['requires_retrieval'] is False and resolution['message_ids']:
                     retained_runs = [
                         record for record in retained_runs
@@ -4338,7 +4345,9 @@ def register_route_backend_orchestration(bp):
                         if record.get('user_message_id') in context_ids or record.get('assistant_message_id') in context_ids
                     ]
                 retained_runs = retained_runs[-10:]
-                retained = discover_result_aliases(retained_runs, services.results)
+                retained = discover_result_aliases(
+                    retained_runs, services.results, documents_by_result=documents_by_result,
+                )
                 if retained['unavailable_count']:
                     yield build_planning_thought(
                         'Some saved results are no longer accessible and are not offered as inputs.',

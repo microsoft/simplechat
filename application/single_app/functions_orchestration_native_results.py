@@ -14,6 +14,7 @@ imports are deferred so metadata discovery remains safe before bootstrap.
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 import json
 import logging
 import os
@@ -980,6 +981,43 @@ def _pass_findings(errors, first=None, *, told=()):
     return others[:PASS_FINDINGS_MAX - 1]
 
 
+RESULT_PROFILE_VALUES_MAX = 12
+RESULT_PROFILE_VALUE_CHARS = 80
+
+
+def _field_values(present):
+    """What an output field holds, for its author's review: a range, or its few values."""
+    if not present:
+        return {}
+    numbers = []
+    for value in present:
+        if type(value) in (int, float):
+            value = str(value)
+        try:
+            number = Decimal(value) if type(value) is str else None
+        except InvalidOperation:
+            number = None
+        if number is None or not number.is_finite():
+            numbers = None
+            break
+        numbers.append(number)
+    if numbers:
+        return {"lowest": format(min(numbers), "f"), "highest": format(max(numbers), "f")}
+    if not all(type(value) in (str, bool) for value in present):
+        return {}
+    counts = {}
+    for value in present:
+        counts[value] = counts.get(value, 0) + 1
+    if len(counts) > RESULT_PROFILE_VALUES_MAX or any(
+        type(value) is str and len(value) > RESULT_PROFILE_VALUE_CHARS for value in counts
+    ):
+        return {}
+    return {"values": [
+        {"value": value, "records": count}
+        for value, count in sorted(counts.items(), key=lambda item: (-item[1], str(item[0])))
+    ]}
+
+
 def _result_profile(calculated):
     """What a program produced, for its author to read before the result is kept.
 
@@ -987,6 +1025,12 @@ def _result_profile(calculated):
     step, records returned, and for each output field how many records hold no value and
     how many different values there are. No cell value, except that a filter which kept no
     rows states the range of each column it compared (``kept_no_rows``, from 0.261.546).
+
+    From 0.261.549 an output field of numbers also states its lowest and highest, and a field
+    of short text with few different values states each value and how many records hold it.
+    A program whose every amount came out zero, or whose status field held one label for
+    every record, was accepted by an author that could see only "1 different value" (run 12,
+    TRE-04: no overpayment reported where three earlier runs found $1,600).
     """
     coverage = calculated.get("coverage") or {}
     records = calculated.get("records") or []
@@ -994,11 +1038,13 @@ def _result_profile(calculated):
     for column in calculated.get("columns") or ():
         name = column.get("name")
         values = [record.get(name) for record in records]
-        fields.append({
+        entry = {
             "name": name,
             "records_without_a_value": sum(1 for value in values if value is None or value == ""),
             "different_values": len({json.dumps(value, sort_keys=True, default=str) for value in values}),
-        })
+        }
+        entry.update(_field_values([value for value in values if value is not None and value != ""]))
+        fields.append(entry)
     return {
         "rows_read": [
             {"dataset": item.get("dataset"), "rows": item.get("row_count"),
