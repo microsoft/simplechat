@@ -254,6 +254,9 @@ other work before it merged, so it was renumbered.
 | 71 | The derived tabular requirement (0.261.514) does not apply. | 0.261.514 run (13 planner corrections for `tabular_requirement_sources_invalid`) | Cause not established. One case fixed in 0.261.524 (item 69); the refusal now logs the counts that tell the cases apart. |
 | 72 | The approval card shows its controls in the middle of a turn the server is running. | 0.261.514 run (2 reported) | Changed in 0.261.524: hidden while the saved question says planning or running. |
 | 73 | New log fields reach the log as a length only. | 0.261.514 run (`refusal_kind`, `review_outcome` and four more) | Fixed in 0.261.524. |
+| 74 | The server step that asks the planner for a revised plan after a failed attempt (`_revise_failed_plan`) has no test of its own. | 0.261.552 review | Open. The end-to-end test covers the function the step calls (`build_plan_edit_outcome` with action `revise`), the check, and the next attempt on the real services. The step itself runs for the first time in the next run through the application with `enable_chat_orchestration_plan_revision` on. |
+| 75 | A revised plan wider than the approved one, by a capability or a source, is refused. Pausing the turn for the person's approval of it is not built (section 7.5, item 6; decision 1 of section 4). | 0.261.552 review | Open. Not built. |
+| 76 | A question whose plan the person approved by hand keeps `awaiting_review` as its saved planning status after its run ends. | 0.261.552 review | Open. Left out of 0.261.552 on purpose: that status also decides whether the question may be planned again, so that rule has to be looked at first. The question's row is read from the run and is right. |
 
 ### 5.1.1 After the next run
 
@@ -329,9 +332,10 @@ Built after it in 0.261.552, from what the same run left open:
   running after a run that paused for a file, and at failed after a later attempt completed.
 - The two clarification questions the test did not expect were read from their saved runs.
   Both are the planner's judgment, and nothing that would have answered them was withheld.
-  They are described, with the options there are, in
+  Decided 3 December 2026: they are left as they are, and the test answers a clarification
+  form instead of leaving it. Described in
   [ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md](../fixes/ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md).
-  Nothing was changed for them.
+- What 0.261.552 leaves open is items 74 to 76.
 
 None of it is measured until the next run.
 

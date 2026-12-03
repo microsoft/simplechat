@@ -194,10 +194,11 @@ Limitations:
 
 - Not measured. No run of the test set has been made with the setting on.
 - A plan wider than the approved one is refused. Pausing for the person's approval of it is
-  not built.
+  not built (open item 75 of the loop proposal).
 - A failed step that acts outside the conversation ends the turn as before.
-- The end-to-end test asks the planner through the planning call directly. The route that
-  does so after a real failed attempt (`_revise_failed_plan`) is not run by a test; the
-  next run through the application is its first run.
+- The end-to-end test asks the planner through the function the server step calls to build
+  the planner's request (`build_plan_edit_outcome` with action `revise`). The server step
+  itself, which runs after a real failed attempt (`_revise_failed_plan`), is not run by a
+  test; the next run through the application is its first run (open item 74).
 - The page shows the turn as going on while the planner is asked, as it does for any next
   attempt. It has no text of its own for a revision.

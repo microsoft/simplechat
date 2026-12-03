@@ -47,7 +47,7 @@ was changed.
   cancelled or interrupted is left alone.
 - A question that cannot be read never fails the run that ended.
 
-### The two unexpected questions: nothing changed
+### The two unexpected questions: left as they are, by decision
 
 | Case | Who asked | What it was given | Reading |
 | --- | --- | --- | --- |
@@ -58,17 +58,27 @@ In both cases the test sent its next prompt as a new message and the question wa
 answered.
 
 Nothing that would have answered either question existed and was withheld from the model
-that asked. Both are judgment, so no prompt text was added to suppress them. The options:
+that asked. Both are judgment, so no prompt text was added to suppress them.
 
-1. **Leave it.** A question is a correct outcome for a request that reads two ways. The
-   test's second case selected files of two cases; selecting one set removes the question.
-   The test can answer a question instead of sending the next prompt.
-2. **Proceed on a stated assumption** where the answer would change neither the sources read
-   nor the steps run. The cadence question is of that kind: the review is the same content
-   whether it runs daily or on demand. The planner would return the plan with the assumption
-   stated, and the reply would offer the choice. This is a change in what a question is, and
-   it is the project owner's decision.
-3. **Count a turn that ends on a question separately** in the test's scoring.
+**Decided 3 December 2026 by the project owner: leave them.** A question is a correct
+outcome for a request that reads two ways. The product is unchanged. What changes is the
+test:
+
+- A clarification form is answered with the choice that matches the case as written, and
+  the question and the choice are recorded with the result. The test's rule had been to
+  leave forms unanswered, so a fair question ended its turn.
+- A choice that would create, approve or run a workflow or an agent, or write outside the
+  conversation, is still not taken.
+- Where a case means one document set, only that set is selected.
+
+The test's own catalog lists the second case as a workflow case, which is how the planner
+read "repeatable" in both.
+
+Considered and not taken:
+
+- Proceeding on a stated assumption where the answer would change neither the sources read
+  nor the steps run. It changes what a question is.
+- Counting a turn that ends on a question separately in the test's scoring.
 
 ## Files modified
 
