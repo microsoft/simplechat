@@ -482,7 +482,16 @@ def normalize_assessment(payload, *, candidate, evidence, previous=()):
 # contradicts is never delivered.
 DELIVERABLE_UNMET_STATUSES = frozenset(("missing", "uncertain"))
 ANSWER_CHECK_LIMITATION = "answer_check_requirements_unmet"
-UNMET_NOTE_HEADING = "The check of this answer found these requested items not fully covered:"
+UNMET_NOTE_HEADING = "A final check of this answer could not confirm all of it:"
+# What the reply says for each obligation the application itself defines. The check's own
+# reason is its working, in the harness's words: one answer ended by telling the person that
+# it "does not place the required ((image:...)) token on its own Markdown line" (0.261.552
+# test run). The reason stays in the run details.
+UNMET_NOTE_LINES = {
+    "requested_content": "Part of what you asked for may not be covered.",
+    "supported_claims": "Some statements could not be confirmed against the sources.",
+    "information_limits": "It may not say clearly what the sources did not cover.",
+}
 
 
 def answer_deliverable_with_gaps(state):
@@ -511,8 +520,10 @@ def answer_deliverable_with_gaps(state):
 def unmet_requirements_note(reports):
     """What the reply says after an answer that was delivered with unmet requirements, or ''.
 
-    ``reports`` are public completeness reports of the turn's steps. The requirement text is
-    the check's own, already shown in the run details; it is flattened to one plain line.
+    ``reports`` are public completeness reports of the turn's steps. Each line says what
+    was asked for, never how the check reasoned about it (from 0.261.553): an obligation
+    the application defines has its own plain sentence, and one the check discovered is
+    stated as the requirement, flattened to one plain line.
     """
     lines = []
     for report in reports or ():
@@ -520,7 +531,7 @@ def unmet_requirements_note(reports):
             continue
         for item in report.get("requirements") or ():
             if isinstance(item, dict) and item.get("status") in DELIVERABLE_UNMET_STATUSES:
-                text = " ".join(str(item.get("reason") or item.get("requirement") or "").split())
+                text = UNMET_NOTE_LINES.get(item.get("id")) or " ".join(str(item.get("requirement") or "").split())
                 text = text.replace("`", "'").replace("[", "(").replace("]", ")")[:400]
                 if text and f"- {text}" not in lines:
                     lines.append(f"- {text}")

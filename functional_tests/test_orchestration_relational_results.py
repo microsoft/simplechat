@@ -989,6 +989,8 @@ def test_program_correction_never_repairs_genuine_interval_or_numeric_faults(mon
             "step_op": "aggregate", "role": "aggregate_measure", "measure_index": 2,
             "left_category": "string", "expected_type": "number",
         },
+        # From 0.261.553 a finding with no names of its own still states its rule in words.
+        "feedback": {"rule_broken": "Numeric value is invalid"},
     }
     assert native._saved_correction_admissible(returned)
     assert not native._saved_correction_admissible({"category": "relational_match_ambiguous", "step_index": 1})

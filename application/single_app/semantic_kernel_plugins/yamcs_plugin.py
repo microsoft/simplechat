@@ -119,7 +119,7 @@ class YamcsPlugin(BasePlugin):
                     "name": "list_links",
                     "description": "List data links and their status for a Yamcs instance.",
                     "parameters": [
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Link names, status, and packet counts."},
                 },
@@ -129,7 +129,7 @@ class YamcsPlugin(BasePlugin):
                     "parameters": [
                         {"name": "search", "type": "str", "description": "Optional case-insensitive text to match in the parameter name.", "required": False},
                         {"name": "parameter_type", "type": "str", "description": "Optional parameter type such as float or integer.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Parameter names, types, units, and descriptions."},
                 },
@@ -138,7 +138,7 @@ class YamcsPlugin(BasePlugin):
                     "description": "Describe a single mission database parameter, including type, units, and enumerations.",
                     "parameters": [
                         {"name": "parameter", "type": "str", "description": "Qualified XTCE name or NAMESPACE/NAME alias.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Parameter definition details."},
                 },
@@ -147,7 +147,7 @@ class YamcsPlugin(BasePlugin):
                     "description": "List mission database command definitions. This only describes commands and never issues them.",
                     "parameters": [
                         {"name": "search", "type": "str", "description": "Optional case-insensitive text to match in the command name.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Command names, significance, and argument definitions."},
                 },
@@ -156,7 +156,7 @@ class YamcsPlugin(BasePlugin):
                     "description": "Get the latest processed values for one or more parameters.",
                     "parameters": [
                         {"name": "parameters", "type": "str", "description": "Comma-separated parameter names.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                         {"name": "processor", "type": "str", "description": "Optional processor name.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Engineering and raw values with monitoring status."},
@@ -168,7 +168,7 @@ class YamcsPlugin(BasePlugin):
                         {"name": "parameter", "type": "str", "description": "Qualified XTCE name or NAMESPACE/NAME alias.", "required": True},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Time-ordered archived parameter values."},
                 },
@@ -181,7 +181,7 @@ class YamcsPlugin(BasePlugin):
                         {"name": "text_filter", "type": "str", "description": "Optional text to match in the event message.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Archived events with severity, source, and message."},
                 },
@@ -192,7 +192,7 @@ class YamcsPlugin(BasePlugin):
                         {"name": "name", "type": "str", "description": "Optional packet name.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Packet names, times, sizes, and links."},
                 },
@@ -203,7 +203,7 @@ class YamcsPlugin(BasePlugin):
                         {"name": "name", "type": "str", "description": "Optional alarm or parameter name.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Alarms with severity, trigger time, and acknowledgement state."},
                 },
@@ -212,7 +212,7 @@ class YamcsPlugin(BasePlugin):
                     "description": "Run a read-only Yamcs archive SQL statement. Disabled unless archive SQL is enabled on the action.",
                     "parameters": [
                         {"name": "statement", "type": "str", "description": "Read-only SELECT, SHOW, or DESCRIBE statement.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Columns and rows returned by the archive query."},
                 },
@@ -390,7 +390,34 @@ class YamcsPlugin(BasePlugin):
         return request_with_timeout
 
     def _resolve_instance(self, instance: str = "") -> str:
+        # Kept for the error path: an instance the caller named, where it is not the
+        # configured one, is the caller's argument to correct.
+        self._requested_instance = str(instance or "").strip()
         return str(instance or self.instance or "").strip()
+
+    def _refused_instance(self, exc, operation_name):
+        """The refusal for an ``instance`` argument the server does not have, or None.
+
+        Every function takes an optional instance and uses the configured one without it. A
+        caller that named something else (the spacecraft, in one test run) got the server's
+        404 back as a failed operation and stopped, where runs before had read the samples.
+        The call read nothing, so it is refused as a request (from 0.261.553): the argument,
+        and what to do instead.
+        """
+        requested = getattr(self, "_requested_instance", "")
+        status = getattr(getattr(exc, "response", None), "status_code", None) or getattr(exc, "status_code", None)
+        not_found = status == 404 or type(exc).__name__ == "NotFound" or "404" in str(exc)[:40]
+        if not requested or requested == self.instance or not not_found:
+            return None
+        return self._error_response(
+            "The instance argument names no instance on this server. Nothing was read.",
+            error_type="invalid_argument", operation=operation_name, argument="instance",
+            source_read_performed=False,
+            supported_choices=(
+                "Leave instance empty to use the instance this action is configured for, "
+                "or call list_instances and use a name it returns."
+            ),
+        )
 
     def _resolve_processor(self, processor: str = "") -> str:
         return str(processor or self.processor or YAMCS_DEFAULT_PROCESSOR).strip()
@@ -526,6 +553,9 @@ class YamcsPlugin(BasePlugin):
                 return self._error_response("The Yamcs client dependency is unavailable.", error_type="dependency")
             return self._error_response(str(exc), error_type="dependency")
         except Exception as exc:
+            refused = self._refused_instance(exc, operation_name)
+            if refused is not None:
+                return refused
             if credential_slots(self.manifest):
                 from functions_action_credentials import resolve_personal_credentials
 

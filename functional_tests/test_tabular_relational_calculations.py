@@ -1141,6 +1141,9 @@ def test_a_program_that_fails_its_schema_says_where():
             "argument_branch": spec["steps"][1]["op"], "extra_property_count": 1,
             "allowed_properties": sorted(set(spec["steps"][1]) - {"private_marker_property"}
                                          | {"normalization", "unmatched", "effective"}),
+            # From 0.261.553 the property is named to its author: "one extra property" came
+            # back twice to an author that had wrapped its program in one.
+            "properties_the_schema_does_not_define": ["private_marker_property"],
         },
         {
             "step_index": 3, "argument_keyword": "enum", "argument_path": "steps_3_measures_0_operation",
@@ -1148,8 +1151,11 @@ def test_a_program_that_fails_its_schema_says_where():
             "allowed_values": ["count", "sum", "min", "max", "distinct_count"],
         },
     ]}
-    # What the author wrote is its own text: counted or omitted, in the detail and in the feedback.
-    assert "private_marker" not in repr(error.value.detail) + repr(error.value.feedback)
+    # What the author wrote is its own text. The detail, which is logged, counts it. The
+    # feedback goes only to that author: it names a property the schema does not define
+    # (from 0.261.553) and still leaves out a value the author wrote.
+    assert "private_marker" not in repr(error.value.detail)
+    assert "private_marker_operation" not in repr(error.value.feedback)
 
 
 def test_a_program_with_many_schema_departures_returns_a_bounded_number():

@@ -115,7 +115,8 @@ def test_an_answer_with_something_missing_is_delivered_and_a_wrong_one_is_not():
         {"status": "missing", "requirement": "Cite each row.", "reason": "Rows are `not` each [cited]."},
     ]}
     note = completeness.unmet_requirements_note([None, report, {"requirements": [missing]}])
-    assert note == completeness.UNMET_NOTE_HEADING + "\n- Rows are 'not' each (cited)."
+    # From 0.261.553 the reply states the requirement, not the check's reason for it.
+    assert note == completeness.UNMET_NOTE_HEADING + "\n- Cite each row."
     assert completeness.unmet_requirements_note([{"requirements": [missing]}]) == ""
 
 

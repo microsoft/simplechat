@@ -386,6 +386,55 @@ def _answer_visuals(step, settings, context):
     }
 
 
+# What the candidate holds where its author wrote an image token (from 0.261.553). The
+# server has already replaced each token before the candidate is checked, so a check that was
+# told only the author's rule ("place the token on its own line") found the token missing in
+# an answer that showed its image, twice in one test run.
+IMAGE_REPRESENTATION = (
+    'The server has already replaced each image token the author wrote with that image: a '
+    'Markdown image whose address begins asset:, followed by its caption. The candidate '
+    'therefore holds no image token. Where a token stood, and how it was written, is not '
+    'assessed.'
+)
+
+
+def _step_scope(step, context):
+    """What the plan gives this step to prepare, and what its other steps deliver.
+
+    The check reads the person's whole request as evidence. Without the plan's own division
+    of the work it held one step to another step's deliverable: content for a CSV was refused
+    twice for not containing the review note that the next step of the same plan writes, and
+    neither was delivered (0.261.552 test run). These are the plan's facts, stated to the
+    check as data (from 0.261.553). The final step is assessed against the whole request and
+    is not given them.
+    """
+    if getattr(context, 'completeness_final_step', None) == step['step_id']:
+        return {}
+    described = lambda entries: [
+        {'kind': entry.get('kind'), 'description': entry.get('description')}
+        for entry in entries or () if isinstance(entry, dict) and isinstance(entry.get('description'), str)
+    ]
+    own = described(step.get('deliverable_context'))
+    own_keys = {(item['kind'], item['description']) for item in own}
+    others = []
+    for other in getattr(context, 'plan_steps', None) or ():
+        if not isinstance(other, dict) or other.get('step_id') == step['step_id'] or other.get('enabled') is False:
+            continue
+        for item in described(other.get('deliverable_context')):
+            if (item['kind'], item['description']) not in own_keys and item not in others:
+                others.append(item)
+    if not others:
+        return {}
+    return {
+        'this_step_prepares': own,
+        'other_steps_of_the_plan_deliver': others[:40],
+        'step_scope_rule': (
+            'The candidate is the output of one step of an approved plan. What another step of '
+            'the plan delivers is not required of this candidate.'
+        ),
+    }
+
+
 def _input_charts(inputs):
     """Charts an upstream gathering step already drew from its exact results."""
     citations = []
@@ -1169,6 +1218,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'approved_plan_scope': getattr(context, 'completeness_plan_scope', []),
                         'scope_rule': 'Only enabled approved work is required. Do not restore disabled work.',
                     } if getattr(context, 'completeness_final_step', None) == step['step_id'] else {}),
+                    **_step_scope(step, context),
                 },
                 contract={
                     'outputs': outputs, 'profiles': profiles, 'knowledge_basis': basis,
@@ -1186,6 +1236,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             'Assess the requested explanation and honest limitations against those facts.'
                         ),
                     } if audit_contract else {}),
+                    **({'image_representation': IMAGE_REPRESENTATION} if images else {}),
                     'visual_requirements': _compose_visual_rules(step, {}),
                 },
                 evidence=completeness_evidence,

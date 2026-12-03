@@ -317,15 +317,24 @@ def _emit(emit, event):
 
 
 def _make_cancel_probe(cancel_requested):
+    """The run's stop check for its steps. Every call asks the run.
+
+    A step that asks inside a loop over rows paces its own questions
+    (``paced_stop_check`` in ``functions_tabular_relational.py``, from 0.261.553). This one is
+    not paced: the executor and a step ask it between pieces of work, where a stop has to be
+    seen at once. ``asked`` counts the questions, for the step's log.
+    """
     if not callable(cancel_requested):
         return lambda: False
 
     def _probe():
+        _probe.asked += 1
         try:
             return bool(cancel_requested())
         except Exception as exc:
             raise CheckpointError('ownership_lost') from exc
 
+    _probe.asked = 0
     return _probe
 
 

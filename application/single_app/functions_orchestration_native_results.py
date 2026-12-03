@@ -20,6 +20,7 @@ import logging
 import os
 import re
 import sys
+import time
 import hashlib
 
 from jsonschema import Draft202012Validator
@@ -67,6 +68,9 @@ _MESSAGES = {
     "native_guard_unavailable": "The owning attempt cannot authorize native result retention.",
     "native_result_invalid": "The native computation did not provide all complete declared outputs.",
     "native_execution_failed": "Native computation did not complete successfully.",
+    "native_query_name_unknown": (
+        "The step's row expression names something that is not a column of the table it reads."
+    ),
     "native_storage_unavailable": STORAGE_FAILURE_MESSAGE,
     "native_retention_failed": "The complete native output could not be retained. No preview was substituted.",
     "native_cancelled": "Native computation was canceled.",
@@ -585,6 +589,8 @@ def _failure(step, exc, stage, context=None):
         code = "native_relational_limit"
     elif service_code == "sheet_required":
         code = "native_relational_invalid"
+    elif service_code == "native_compute_query_name_unknown":
+        code = "native_query_name_unknown"
     elif service_code == "formula_cache_missing":
         code = "native_formula_value_unavailable"
     elif isinstance(exc, (PermissionError, ScreeningError)) or service_code in _SOURCE_CHANGED_CODES:
@@ -630,6 +636,11 @@ def _failure(step, exc, stage, context=None):
         summary=_MESSAGES[code], error=_MESSAGES[code], failure=build_failure(failure_code),
     )
     result["failure"].update({"native_code": code, "retryable": code == "native_storage_unavailable"})
+    if code == "native_query_name_unknown":
+        # The expression is the plan's. The same plan fails the same way, so the next attempt
+        # is the planner's revision of it, which is told this message (from 0.261.553).
+        result["failure"]["repeats_on_retry"] = True
+        result["failure"]["message"] = _MESSAGES[code]
     calculation_cause = None
     if _failure_rule(exc) in {"lowering_call_limit", "lowering_call_uncertain", *_REPLY_INCOMPLETE_RULES}:
         calculation_cause = "generation_incomplete"
@@ -1386,6 +1397,11 @@ def _evaluation_correction(error):
     # The author's own names, for the author only: the field and the columns it reads.
     if isinstance(getattr(error, "feedback", None), dict) and error.feedback:
         correction["feedback"] = deepcopy(error.feedback)
+    else:
+        # At least the rule in words (from 0.261.553). Every message of this class is a
+        # fixed phrase with no value, header or name in it; three findings in one test run
+        # reached their author as a code and a step number.
+        correction["feedback"] = {"rule_broken": str(error)[:200]}
     return correction
 
 
@@ -1523,6 +1539,49 @@ def _unread_dataset_positions(correction):
     if type(positions) is not list or not all(type(item) is int and 0 <= item < 1000 for item in positions):
         return {}
     return {"unread_dataset_positions": ",".join(str(item) for item in positions[:50])}
+
+
+class _EvaluationTimer:
+    """How long one run of a calculation program took, and how often it asked whether its run
+    was stopped (from 0.261.553).
+
+    No record held either. In one test run a step over 300 rows reached the engine's time
+    limit thirteen times, and the cause (a database read behind every such question) had to
+    be found by running the engine outside the application.
+    """
+
+    def __init__(self, cancel_requested):
+        self.cancel_requested = cancel_requested
+        self.started = time.monotonic()
+        self.asked = getattr(cancel_requested, "asked", None)
+
+    def log(self, context, step, program, state, *, outcome):
+        from functions_tabular_relational import RELATIONAL_EVALUATION_SECONDS
+
+        counts = {}
+        now = getattr(self.cancel_requested, "asked", None)
+        if isinstance(self.asked, int) and isinstance(now, int):
+            # How many times this run of the program read the run to ask whether it was stopped.
+            counts["stop_check_reads"] = now - self.asked
+        log_event(
+            "[ORCHESTRATION_NATIVE] Calculation program evaluated.",
+            extra={
+                **workflow_log_context(
+                    run_id=getattr(context, "run_id", None),
+                    conversation_id=getattr(context, "conversation_id", None),
+                    step_id=step["step_id"],
+                ),
+                "stage": "tabular_program_lowering",
+                "evaluation_ms": int((time.monotonic() - self.started) * 1000),
+                "evaluation_limit_ms": RELATIONAL_EVALUATION_SECONDS * 1000,
+                "evaluation_outcome": str(outcome)[:80],
+                "program_step_count": len(program.get("steps") or []) if isinstance(program, dict) else 0,
+                "dataset_count": len(program.get("datasets") or []) if isinstance(program, dict) else 0,
+                "calls_used": (state or {}).get("calls_used"),
+                **counts,
+            },
+            level=logging.INFO,
+        )
 
 
 def _log_program_returned(context, step, correction, state, *, given=None, new=None, calls_limit=None):
@@ -2268,12 +2327,21 @@ def _execute_prepared_relational(
                 binding=checkpoint_binding, input_fingerprint=fingerprint,
             )
             refused_steps = []
+            evaluation = _EvaluationTimer(cancel_requested)
             try:
-                calculated = calculate_relational_sources(
-                    program, datasets, limits=limits, cancel_requested=cancel_requested,
-                    allow_unread=True, findings=refused_steps,
-                    max_seconds=RELATIONAL_EVALUATION_SECONDS,
-                )
+                try:
+                    calculated = calculate_relational_sources(
+                        program, datasets, limits=limits, cancel_requested=cancel_requested,
+                        allow_unread=True, findings=refused_steps,
+                        max_seconds=RELATIONAL_EVALUATION_SECONDS,
+                    )
+                    evaluation.log(context, step, program, state, outcome="evaluated")
+                except BaseException as raised:
+                    evaluation.log(
+                        context, step, program, state,
+                        outcome=getattr(raised, "code", None) or type(raised).__name__,
+                    )
+                    raise
             except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
                 given = correction
                 correction = _safe_program_correction(exc)

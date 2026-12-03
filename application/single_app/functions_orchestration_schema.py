@@ -1448,6 +1448,11 @@ def validate_dependency_plan(
                 code=PLAN_BUDGET_EXCEEDED_CODE, rule='plan_step_budget',
                 # The raw list length and effective limit, which a count of dictionary steps cannot show.
                 diagnostics={'plan_step_count': len(raw_steps), 'plan_step_limit': max_steps},
+                # The measure, so a plan that came back smaller and still over is a new
+                # finding (from 0.261.553). Without it the second refusal read the same as
+                # the first, and planning stopped at two of six attempts on a plan that had
+                # gone from 72 steps to 60.
+                feedback={'steps_in_the_plan': len(raw_steps), 'steps_a_plan_may_have': max_steps},
             )
         raise PlanValidationError(
             'The complete plan exceeds the available step budget.', code='result_step_limit',
@@ -1635,6 +1640,11 @@ def validate_dependency_plan(
                         raise PlanValidationError(
                             'The complete calculation source selection exceeds the document limit.',
                             code=PLAN_BUDGET_EXCEEDED_CODE, rule='plan_document_budget',
+                            feedback={
+                                'step': raw.get('step_id'),
+                                'documents_the_step_names': len(arguments['document_ids']),
+                                'documents_one_calculation_may_read': tabular_merge_limits(settings).max_sources,
+                            },
                         )
             if capability_id == CAPABILITY_WORKFLOW_PROPOSE:
                 # Loaded only when a plan proposes a workflow; the draft service is not needed otherwise.
@@ -1731,6 +1741,11 @@ def validate_dependency_plan(
                                 'The complete source selection exceeds the document limit. Reduce the '
                                 'plan, or hand the work off with one workflow_handoff step.',
                                 code=PLAN_BUDGET_EXCEEDED_CODE, rule='plan_document_budget',
+                                feedback={
+                                    'step': raw.get('step_id'), 'argument': name,
+                                    'documents_the_step_names': len(arguments[name]),
+                                    'documents_the_step_may_name': limit,
+                                },
                             )
                         raise _step_contract_error(
                             'The complete source selection exceeds the document limit.', raw,
@@ -2378,7 +2393,19 @@ def _validate_tabular_composition_requirements(
                 raise _step_contract_error(
                     'Word provenance must name the complete prepared output of one native comments reader.',
                     step, code='plan_arguments_invalid', rule='annotation_provenance_binding_invalid',
-                    feedback={**ANNOTATION_PROVENANCE_SHAPE, 'problem': problem},
+                    feedback={
+                        **ANNOTATION_PROVENANCE_SHAPE, 'problem': problem,
+                        # What the input names and what there is to name (from 0.261.553).
+                        # "producer_not_found" alone came back to a planner revising a plan
+                        # twice, and the revision ended there.
+                        'input_name': provenance_input,
+                        'the_input_names': {
+                            name: (binding.get('binding') or {}).get(name)
+                            for name in ('step_id', 'existing_result', 'output_name')
+                        } if isinstance(binding, dict) and isinstance(binding.get('binding'), dict) else None,
+                        'steps_of_this_plan': sorted(steps_by_id)[:40],
+                        'earlier_results_offered': sorted(result_producers or {})[:40],
+                    },
                     binding_problem=problem,
                 )
         upstream = _tabular_upstream_producers(step, steps_by_id)

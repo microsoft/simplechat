@@ -261,8 +261,22 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         if not isinstance(parent, dict) or parent.get('id') != record['retry_of_run_id']:
             return None, OUTCOME_STALLED
         failed = _failed_steps(record)
-        if failed and failed == _failed_steps(parent) and not _failed_transiently(record):
+        before = _failed_steps(parent)
+        if failed and failed == before and not _failed_transiently(record):
             return answer_instead(OUTCOME_STALLED)
+        if (
+            failed and {step_id for step_id, _ in failed} == {step_id for step_id, _ in before}
+            and not _failed_transiently(record)
+        ):
+            # The same steps failed again for another reason. The approved plan a third time
+            # is the same steps a third time, so another plan follows where there is one
+            # (from 0.261.553). One turn failed a calculation on its time limit, then on its
+            # program, then on its time limit: no two attempts in a row matched, the rounds
+            # ran out, and the planner was never asked. Without another plan the approved
+            # one is tried again, as before.
+            decision, _ = answer_instead(OUTCOME_STALLED)
+            if decision is not None:
+                return decision, None
     return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
 
 
