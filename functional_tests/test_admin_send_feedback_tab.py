@@ -2,7 +2,7 @@
 # test_admin_send_feedback_tab.py
 """
 Functional test for admin Send Feedback tab.
-Version: 0.240.010
+Version: 0.261.547
 Implemented in: 0.240.003
 
 This test ensures that Admin Settings exposes the Send Feedback tab,
@@ -17,6 +17,7 @@ from bs4 import BeautifulSoup
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.nav import get_tab_ids
 from test_support.templates import resolve_template_includes
 
 
@@ -24,7 +25,7 @@ CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(CURRENT_DIR, '..'))
 
 ADMIN_TEMPLATE = os.path.join(REPO_ROOT, 'application', 'single_app', 'templates', 'admin_settings.html')
-SIDEBAR_TEMPLATE = os.path.join(REPO_ROOT, 'application', 'single_app', 'templates', '_sidebar_nav.html')
+LATEST_FEATURES_PANE = os.path.join(REPO_ROOT, 'application', 'single_app', 'templates', 'admin', '_panes', 'latest-features.html')
 ADMIN_JS = os.path.join(REPO_ROOT, 'application', 'single_app', 'static', 'js', 'admin', 'admin_settings.js')
 BACKEND_SETTINGS = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_backend_settings.py')
 ACTIVITY_LOGGING = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_activity_logging.py')
@@ -96,20 +97,15 @@ def test_send_feedback_navigation_order():
     """Send Feedback should be the last top-nav tab and the last admin sidebar item."""
     print('🔍 Testing Send Feedback navigation order...')
 
-    template_content = read_text(ADMIN_TEMPLATE)
-    sidebar_content = read_text(SIDEBAR_TEMPLATE)
+    # The sidebar is rendered from the admin_settings_nav map (c1bfca2a8 split
+    # Search & Extract), and the top-nav tab buttons are gone.
+    tab_ids = get_tab_ids()
+    assert tab_ids.index('send-feedback') > tab_ids.index('logging'), 'Send Feedback should appear after Logging'
+    assert tab_ids[-1] == 'latest-features', 'Latest Features should be pinned last'
+    assert tab_ids.index('send-feedback') < tab_ids.index('latest-features'), 'Send Feedback should come before Latest Features'
 
-    send_feedback_tab_index = template_content.index('id="send-feedback-tab"')
-    logging_tab_index = template_content.index('id="logging-tab"')
-    assert send_feedback_tab_index > logging_tab_index, 'Send Feedback should appear after Logging in top nav'
-
-    send_feedback_sidebar_index = sidebar_content.index('data-tab="send-feedback"')
-    search_extract_sidebar_index = sidebar_content.index('data-tab="search-extract"')
-    latest_features_sidebar_index = sidebar_content.index('data-tab="latest-features"')
-    assert send_feedback_sidebar_index > search_extract_sidebar_index, 'Send Feedback should come after Search and Extract in the admin sidebar'
-    assert send_feedback_sidebar_index < latest_features_sidebar_index, 'Send Feedback should come before Latest Features, which is pinned last'
-
-    assert 'data-section="latest-features-send-feedback-card"' in sidebar_content, 'Latest Features submenu should expose the Send Feedback callout'
+    latest_features_content = read_text(LATEST_FEATURES_PANE)
+    assert 'id="latest-features-send-feedback-card"' in latest_features_content, 'Latest Features should expose the Send Feedback callout'
 
     print('✅ Send Feedback navigation order is correct')
     return True
@@ -134,7 +130,9 @@ def test_send_feedback_javascript_and_backend():
         'function updateSendFeedbackStatus(',
         "const submitButton = form.querySelector('.admin-send-feedback-submit');",
         "field.setAttribute('autocomplete', 'off');",
-        'querySelectorAll(\'input:not([data-ignore-settings-change="true"]), select:not([data-ignore-settings-change="true"]), textarea:not([data-ignore-settings-change="true"])\')'
+        # #912 moved the ignore check into a helper that change tracking filters through.
+        "return Boolean(element?.closest('[data-ignore-settings-change=\"true\"]'));",
+        '.filter(element => !isIgnoredSettingsChangeElement(element))'
     ]
     missing_js = [marker for marker in js_markers if marker not in js_content]
     if missing_js:
@@ -143,7 +141,8 @@ def test_send_feedback_javascript_and_backend():
     assert 'Admin Settings URL:' not in js_content, 'Send Feedback mailto body should not include the admin settings URL'
 
     sidebar_markers = [
-        'function showAdminTab(tabId)',
+        'function showAdminTab(requestedTabId)',
+        'const tabId = resolveAdminTabId(requestedTabId);',
         'button.nav-link[data-bs-target="#${tabId}"]',
         'bootstrap.Tab.getOrCreateInstance(bootstrapTabButton)',
         'window.location.hash = tabId;'

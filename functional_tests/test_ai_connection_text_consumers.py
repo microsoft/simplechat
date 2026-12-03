@@ -1,7 +1,7 @@
 # test_ai_connection_text_consumers.py
 """Behavioral regression tests for shared AI Connection text-consumer guards.
 
-Version: 0.261.511
+Version: 0.261.547
 Implemented in: 0.261.105
 Canonical endpoint protocol and strict credential regressions: 0.261.106
 Custom request identity and strict hydration merge coverage: 0.261.113
@@ -51,7 +51,11 @@ from functions_model_endpoint_types import (
     resolve_model_endpoint_request_model,
 )
 from functions_workflow_context import wrap_workflow_model_client
-from functions_model_endpoint_validation import ModelEndpointValidationError
+from functions_model_endpoint_validation import (
+    ModelEndpointValidationError,
+    endpoint_uses_mai_chat_completions,
+    endpoint_uses_openai_style_protocol,
+)
 from functions_model_endpoint_urls import routing_schema_version
 from functions_model_persona import active_model_persona_markdown
 from functions_model_endpoint_urls import normalize_endpoint_text
@@ -114,6 +118,7 @@ def load_boundaries(filename, names, extra=None, *, constants=(), register_chat=
         "DEFAULT_ANTHROPIC_VERSION": DEFAULT_ANTHROPIC_VERSION,
         "MODEL_ENDPOINT_PROVIDER_CUSTOM": MODEL_ENDPOINT_PROVIDER_CUSTOM,
         "ModelEndpointValidationError": ModelEndpointValidationError,
+        "endpoint_uses_mai_chat_completions": endpoint_uses_mai_chat_completions,
         "get_model_endpoint_provider": get_model_endpoint_provider,
         "get_model_endpoint_api_type": get_model_endpoint_api_type,
         "routing_schema_version": routing_schema_version,
@@ -404,13 +409,19 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
             allow_private_custom_endpoints=False, allow_insecure_custom_endpoints=False,
             custom_endpoint_ca_bundle_path="",
             settings=settings, endpoint_config=hydrated, model_id="selected-model",
+            # 864bfe8eb: only routing-schema-2 endpoints resolve a route.
+            resolved_route=None,
         )
 
     def test_sync_factory_uses_canonical_identity_and_keeps_legacy_name_only_calls(self):
+        # 87c0891fe moved endpoint_uses_openai_style_protocol into
+        # functions_model_endpoint_validation; model_endpoint_clients imports it.
         protocols = load_boundaries("model_endpoint_clients.py", {
-            "get_endpoint_path", "is_anthropic_model",
-            "endpoint_uses_openai_style_protocol", "infer_model_endpoint_protocol",
-        }, {"urlparse": urlparse, "normalize_endpoint_text": normalize_endpoint_text},
+            "get_endpoint_path", "is_anthropic_model", "infer_model_endpoint_protocol",
+        }, {
+            "urlparse": urlparse, "normalize_endpoint_text": normalize_endpoint_text,
+            "endpoint_uses_openai_style_protocol": endpoint_uses_openai_style_protocol,
+        },
             constants=("ANTHROPIC_MODEL_MARKERS",))
         for record, deployment, expected in (
             (model("claude-sonnet-4"), "custom-deployment", "anthropic"),
@@ -445,7 +456,8 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
                 else:
                     helpers["build_openai_style_chat_client"].assert_called_once_with(
                         "test-only-key", "https://selected.services.ai.azure.com/api/projects/test", "v1",
-                        default_headers={},
+                        # 864bfe8eb passes the canonical model name for the request policy.
+                        default_headers={}, model_name="gpt-4o",
                     )
                     helpers["build_anthropic_chat_client"].assert_not_called()
 
@@ -612,9 +624,12 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
         }, {
             "get_settings": lambda: settings,
             "get_global_agents": lambda: [],
-            "jsonify": lambda values: values,
+            # 88a167097 marks the response no-store, so jsonify returns a response.
+            "jsonify": lambda values: SimpleNamespace(json=values, headers={}),
         })
-        result = helpers["get_global_agent_settings"]()
+        response = helpers["get_global_agent_settings"]()
+        self.assertEqual("no-store", response.headers["Cache-Control"])
+        result = response.json
         self.assertFalse(result["enable_multi_model_endpoints"])
         self.assertEqual([item["id"] for item in result["model_endpoints"]], [image["id"], project["id"]])
         self.assertTrue(all(item["models"] == [] for item in result["model_endpoints"]))
@@ -924,7 +939,8 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
         helpers = load_boundaries("functions_documents.py", {
             "_normalize_model_endpoint_selection",
             "_build_model_endpoint_client_for_model",
-            "_resolve_metadata_extraction_client",
+            # 2d35effa0 made the resolver public (the private name is an alias).
+            "resolve_metadata_extraction_client",
         }, {
             "_build_model_endpoint_client": builder,
             "find_enabled_model_endpoint_for_model_name": find_enabled_model_endpoint_for_model_name,
@@ -934,7 +950,7 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
             with self.subTest(record=record):
                 selected = endpoint([record])
                 with self.assertRaises(ValueError):
-                    helpers["_resolve_metadata_extraction_client"]({
+                    helpers["resolve_metadata_extraction_client"]({
                         "enable_multi_model_endpoints": True, "model_endpoints": [selected],
                         "metadata_extraction_model_selection": {
                             "endpoint_id": selected["id"], "model_id": record["id"],
@@ -943,7 +959,7 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
         helpers["keyvault_model_endpoint_get_helper"].assert_not_called()
         builder.assert_not_called()
         selected = endpoint([model("private-chat-alias")])
-        client, deployment = helpers["_resolve_metadata_extraction_client"]({
+        client, deployment = helpers["resolve_metadata_extraction_client"]({
             "enable_multi_model_endpoints": True, "model_endpoints": [selected],
             "metadata_extraction_model_selection": {"endpoint_id": selected["id"], "model_id": "selected-model"},
         })
@@ -960,7 +976,7 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
             id="endpoint-two",
             provider="new_foundry",
         )
-        client, deployment = helpers["_resolve_metadata_extraction_client"]({
+        client, deployment = helpers["resolve_metadata_extraction_client"]({
             "enable_multi_model_endpoints": True,
             "model_endpoints": [first, second],
             "metadata_extraction_model": "gpt-5.6-terra",

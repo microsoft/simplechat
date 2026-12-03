@@ -2,7 +2,7 @@
 # test_admin_release_notifications_registration.py
 """
 Functional test for admin release notifications registration.
-Version: 0.240.011
+Version: 0.261.547
 Implemented in: 0.240.011
 
 This test ensures that Admin Settings exposes the release notifications
@@ -146,7 +146,7 @@ def test_release_notifications_javascript_markers():
         raise AssertionError(f'Missing release notifications JavaScript markers: {missing_js}')
 
     assert 'Release notifications registration prepared.' in js_content, 'Success toast message should be present'
-    assert 'Please register this admin settings instance' in js_content, 'Mailto body should explain the registration intent'
+    assert 'Registration submission to receive the latest release updates' in js_content, 'Mailto body should explain the registration intent'
 
     print('✅ Release notifications JavaScript markers are present')
     return True

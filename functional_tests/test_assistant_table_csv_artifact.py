@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for assistant-rendered table CSV artifacts.
-Version: 0.260.005
+Version: 0.261.547
 Implemented in: 0.241.050; non-tabular document CSV parsing in 0.250.065; generated file export framework in 0.250.072; updated in 0.250.073; linear fence parsing coverage in 0.250.112; version assertion compatibility updated in 0.250.172; Word function-result serialization restored in 0.250.178; CSV assistant-text preservation in 0.260.005
 
 This test ensures that explicit table-format requests with assistant-rendered
@@ -1110,7 +1110,8 @@ def test_chat_route_wires_assistant_table_artifacts():
         'Expected route_backend_chats.py to expose generic generated-file artifact creation.',
     )
     assert_true(
-        "output_format == 'csv' and should_queue_tabular_generated_output_background(" in chat_route_content,
+        # e965ae640: a saved Analyze result is exported directly, never queued.
+        "output_format == 'csv' and analysis_result is None and should_queue_tabular_generated_output_background(" in chat_route_content,
         'Expected large generated CSV artifacts to use the durable background export threshold.',
     )
     assert_true(
@@ -1134,17 +1135,32 @@ def test_chat_route_wires_assistant_table_artifacts():
         'Expected normal and streaming assistant messages to include generated file artifacts.',
     )
     assert_true(
-        'document_action_reply_content = get_generated_file_export_content(execution_result)' in chat_route_content
-        and 'assistant_content=document_action_reply_content' in chat_route_content,
+        # e965ae640: exports take the structured analysis rows when the action
+        # produced them, otherwise the export content of the reply.
+        'else get_generated_file_export_content(execution_result)' in chat_route_content
+        and 'serialize_generated_json(final_analysis_rows)' in chat_route_content
+        and 'else document_action_reply_content' in chat_route_content
+        and 'assistant_content=document_action_export_content' in chat_route_content,
         'Expected document-action file exports to use the structured analysis reply when available.',
     )
     assert_true(
         'assistant_content=get_generated_file_export_content(result)' in read_text(WORKFLOW_RUNNER_FILE),
         'Expected workflow file exports to use the structured analysis reply when available.',
     )
+    # 535556cc9 (XSD generation) applies the guidance on each model and agent
+    # branch, so compare the normal (chat_api) and streaming (generate) paths.
+    guidance_calls = {}
+    for node in ast.walk(ast.parse(chat_route_content)):
+        if isinstance(node, ast.FunctionDef) and node.name in {'chat_api', 'generate'}:
+            guidance_calls[node.name] = sum(
+                1 for call in ast.walk(node)
+                if isinstance(call, ast.Call)
+                and getattr(call.func, 'id', None) == 'build_generated_file_output_guidance'
+            )
     assert_true(
-        chat_route_content.count('build_generated_file_output_guidance(') == 2,
-        'Expected normal and streaming Chat to apply the same file-output guidance.',
+        guidance_calls.get('chat_api', 0) > 0
+        and guidance_calls.get('chat_api') == guidance_calls.get('generate'),
+        f'Expected normal and streaming Chat to apply the same file-output guidance: {guidance_calls}',
     )
     workflow_runner_content = read_text(WORKFLOW_RUNNER_FILE)
     generated_exports_content = read_text(GENERATED_EXPORTS_FILE)

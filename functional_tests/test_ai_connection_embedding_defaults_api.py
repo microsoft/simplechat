@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_defaults_api.py
 """
 Functional tests for embedding defaults and administrator save boundaries.
-Version: 0.261.505
+Version: 0.261.547
 Implemented in: 0.261.106
 
 Mount the actual Flask handlers and pure profile/preflight collaborators with
@@ -876,7 +876,14 @@ class EmbeddingEndpointSaveTests(unittest.TestCase):
         )
         response = self.api.classic_save(endpoints)
         self.assertEqual(302, response.status_code)
-        self.assertEqual(["preflight"], self.api.events)
+        # e7c179a0f runs the staged-secret cleanup on every AIConnectionError.
+        # Preflight fails before anything is staged, so that cleanup has nothing
+        # to discard: no secret is staged, deleted or written.
+        self.assertEqual("preflight", self.api.events[0])
+        self.assertEqual({"preflight", "cleanup"}, set(self.api.events))
+        self.assertNotIn("stage", self.api.events)
+        self.assertNotIn("delete", self.api.events)
+        self.assertTrue(all(discard == retain for discard, retain in self.api.credential_cleanup))
         self.assertEqual([], self.api.writes)
         self.assertTrue(any("Rebuild document" in message and level == "danger" for message, level in self.api.flashes))
 

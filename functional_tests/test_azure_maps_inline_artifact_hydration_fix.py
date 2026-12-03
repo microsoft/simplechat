@@ -2,7 +2,7 @@
 # test_azure_maps_inline_artifact_hydration_fix.py
 """
 Functional test for the Azure Maps inline artifact hydration fix.
-Version: 0.241.053
+Version: 0.261.547
 Implemented in: 0.241.053
 
 This test ensures the inline Azure Maps renderer prefers hydrated artifact
@@ -39,8 +39,10 @@ def test_inline_maps_prefers_hydrated_artifacts():
     content = _read(CHAT_INLINE_MAPS)
     errors = []
 
+    # #912 hydrates every map citation that has a stored artifact, not only
+    # externalized ones, and falls back to the compact payload.
     required_fragments = [
-        "citation?.raw_payload_externalized",
+        "const shouldPreferArtifact = Boolean(citation?.artifact_id && conversationId);",
         "hydrateAzureMapsCitation(conversationId, citation.artifact_id)",
         "normalizeAzureMapsResult(getCitationResult(citation))",
     ]
@@ -87,7 +89,10 @@ def test_inline_maps_shows_container_before_initialization():
     print("Testing Azure Maps inline renderer visibility before initialization...")
     content = _read(CHAT_INLINE_MAPS)
 
-    remove_fragment = 'container.classList.remove("d-none")'
+    # #912 toggles d-none on whether any map card was added, after the cards
+    # are appended and before any map is initialized.
+    remove_fragment = 'container.classList.toggle("d-none", container.children.length === 0);'
+    append_fragment = 'pendingMaps.push({ card, mapElement, popupElement, payload });'
     initialize_fragment = 'initializeOpenLayersMap(mapElement, popupElement, payload);'
     fit_fragment = 'fitViewToFeatures(olRef, vectorSource, view, payload, features.length);'
 
@@ -103,7 +108,7 @@ def test_inline_maps_shows_container_before_initialization():
         print(f"  FAIL: Missing fit fragment: {fit_fragment}")
         raise AssertionError("Fit fragment missing.")
 
-    if content.index(remove_fragment) > content.index(initialize_fragment):
+    if not content.index(append_fragment) < content.index(remove_fragment, content.index(append_fragment)) < content.index(initialize_fragment):
         print("  FAIL: Map initialization occurs before the container is shown.")
         raise AssertionError("Map initialization occurs before the container is shown.")
 

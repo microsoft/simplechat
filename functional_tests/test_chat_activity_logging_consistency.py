@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for chat activity logging consistency.
-Version: 0.241.102
+Version: 0.261.547
 Implemented in: 0.241.102
 
 This test ensures standard chat activity writes to activity_logs and that
@@ -202,10 +202,11 @@ def test_control_center_activity_logs_surface_chat_activity():
     assert "case 'chat_activity':" in javascript_content, (
         'Expected the Control Center details formatter to render chat_activity rows explicitly.'
     )
-    assert "additional_context.get('conversation_source', '')" in route_content, (
+    # #912 moved the search into the Cosmos query (build_activity_logs_query_context).
+    assert "CONTAINS(LOWER(c.additional_context.conversation_source), @activity_search_term)" in route_content, (
         'Expected the Activity Logs search path to include chat activity source fields.'
     )
-    assert "additional_context.get('document_action_type', '')" in route_content, (
+    assert "CONTAINS(LOWER(c.additional_context.document_action_type), @activity_search_term)" in route_content, (
         'Expected the Activity Logs search path to include document-action chat labels.'
     )
 

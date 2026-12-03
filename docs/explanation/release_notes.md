@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.547)**
+
+#### Bug Fixes
+
+*   **41 More Listed Tests Pass**
+    *   Source checks follow code that moved or was renamed, each traced to its commit: the release-registration email body (#835); the Admin Settings ignore-change helper and blueprint-registered Agents page (#912, 094424bc0); the agent-citation route that refreshes Azure Maps tokens and disables caching (#912); the settings write guard that now also validates content screening (7c0ae4b61); saved Analyze results that export directly and the structured export content (e965ae640); file-output guidance on every model and agent branch (535556cc9); the activity-log search moved into the Cosmos query (#912); the document-action citation sort path (#912); the rate-limit-aware stream error and the withheld file payload (d0f896d79, 535556cc9); the image refusal now built by `functions_image_generation` (864bfe8eb); assigned-knowledge context raised to 50 (c4653ab66); the retained-orchestration-file blob cleanup (864bfe8eb); the workflow completeness switches placed before chat results (7efabcf0a); the `[PROACTIVE_ANALYTICAL_CHART_GUIDANCE]` and `[COSMOS_THROUGHPUT]` tags (#1160); the `Page: 2` citation label (9a17a134c); the Admin secret list in `admin_settings_secret_utils.py` (90ff77ee1); screened blob references for enhanced citations (816d1448b); fact-memory recall before any agent is selected (#826); and the index route's local UI-mode import (d71258ca8).
+    *   Harness fixes: the Send Feedback order and sidebar parity checks read `admin_settings_nav` (the parity check now uses the declared map and counts `if`/`else` copies of one card once); the V2 settings GET stub supplies `copy` and `AZURE_ENVIRONMENT` (0a2e368c8); the AI connection consumers take the protocol helpers from `functions_model_endpoint_validation` (87c0891fe), the `resolved_route` and `model_name` arguments (864bfe8eb), the no-store agent settings response (88a167097) and the public metadata resolver (2d35effa0); the scope tag filter test checks the shared `_search_index` by outcome (45a9c0c89); deployer and docs checks follow the key-auth guidance (5f987300b), the docs-site links (0583bcede) and the array-built Azure CLI deployment call (#912).
+    *   Four entries stay listed with a product reason naming the commit: the Custom network-policy controls repeated with the same ids and names (2546e4d16, two entries), the Microsoft 365 retrieval card with no sidebar destination (b8a754182), and the collaboration upload placeholder renamed to `[UPLOADED_IMAGE]` (#1160). The stream conversation-reference probe is now marked blocked: replies are published with a transactional batch (55168baef) that its recorded offline Cosmos double does not implement.
+    *   `functional_tests/known_failures.txt` goes from 315 entries to 274.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_admin_send_feedback_tab.py`, `test_admin_settings_sidebar_card_parity.py`, `test_ai_connection_text_consumers.py`, `test_chat_scope_tag_filter_fix.py`, `test_chat_error_response_sanitization.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.546)**
 
 #### Bug Fixes

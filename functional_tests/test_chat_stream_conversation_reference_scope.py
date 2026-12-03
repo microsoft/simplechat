@@ -1,7 +1,7 @@
 # test_chat_stream_conversation_reference_scope.py
 """Runtime regression for request-owned conversation-reference stream state.
 
-Version: 0.261.387
+Version: 0.261.547
 Implemented in: 0.261.387
 
 Exercise the real Flask SSE route in a fresh offline process, including document
@@ -74,6 +74,9 @@ def run_probe():
 
         model = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=complete)))
         world.stack.enter_context(patch.object(chats, "AzureOpenAI", lambda **kwargs: model))
+        # f08723dc9: the chat routes build the legacy client through
+        # build_legacy_chat_client rather than calling AzureOpenAI directly.
+        world.stack.enter_context(patch.object(chats, "build_legacy_chat_client", lambda *args, **kwargs: model))
         reference_resolver = world.stack.enter_context(patch.object(
             chats, "_resolve_chat_conversation_references",
             wraps=chats._resolve_chat_conversation_references,

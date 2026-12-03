@@ -2,7 +2,7 @@
 # test_chat_workflow_results_admin.py
 """
 Functional test for the admin switch that lets chat answer from stored workflow results.
-Version: 0.261.526
+Version: 0.261.547
 Implemented in: 0.261.214
 
 This test ensures that ``enable_chat_workflow_results`` (Use Workflow Results In Chat) is off
@@ -152,8 +152,12 @@ def test_the_v2_field_is_an_off_by_default_switch_gated_on_personal_workflows():
     assert (field["type"], field["label"], field["default"]) == ("switch", LABEL, False)
     assert field["depends_on"] == {"key": "allow_user_workflows", "equals": True}
     keys = [item.get("key") for item in FIELDS.ADMIN_SETTINGS_FIELDS[SECTION]]
-    # It sits with the other personal-workflow switches, after the AI workflow assistant.
-    assert keys.index(KEY) == keys.index("enable_workflow_ai_assistant") + 1
+    # It sits with the other personal-workflow switches, after the AI workflow
+    # assistant and the completeness check that 7efabcf0a placed between them.
+    assistant = keys.index("enable_workflow_ai_assistant")
+    assert keys[assistant + 1:keys.index(KEY)] == [
+        "enable_workflow_completeness_check", "workflow_completeness_max_corrections",
+    ]
     assert "role" not in field
 
     for workflows in (False, True):

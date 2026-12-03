@@ -1,7 +1,7 @@
 # test_admin_update_banner_version_comparison.py
 """
 Functional coverage for shared classic/V2 admin release status.
-Version: 0.261.269
+Version: 0.261.547
 Implemented in: 0.261.126
 Non-blocking V2 release check: 0.261.133
 Settings payload adds section guides and runtime flags: 0.261.269
@@ -15,6 +15,7 @@ never hold up the settings GET; both sides of that boundary are exercised here.
 """
 
 import ast
+import copy
 from datetime import datetime, timedelta, timezone
 import logging
 from pathlib import Path
@@ -218,6 +219,8 @@ class UpdateStatusTests(unittest.TestCase):
             '_build_status_readouts': dict, '_build_endpoint_readouts': lambda settings: {},
             '_build_model_catalog': lambda settings: [], '_build_runtime_flags': dict,
             'get_suppressed_capability_keys': list, 'logging': logging, 'log_event': self.log,
+            # 0a2e368c8 copies the field schema and disables Web IQ outside public cloud.
+            'copy': copy, 'AZURE_ENVIRONMENT': 'public',
         })
         # An empty cache would force a GitHub request if the GET still ran the check.
         payload, code = get_admin_settings()

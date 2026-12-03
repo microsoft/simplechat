@@ -1,7 +1,7 @@
 # test_chat_citation_page_sort_fix.py
 """
 Functional test for mixed citation page sorting.
-Version: 0.240.055
+Version: 0.261.547
 Implemented in: 0.240.055
 
 This test ensures hybrid citations with numeric pages and text labels such as
@@ -118,7 +118,20 @@ def test_route_uses_shared_sort_helper_for_standard_and_streaming_paths():
 
     _, route_source = load_sort_helpers()
 
-    assert route_source.count('hybrid_citations_list.sort(key=_build_hybrid_citation_sort_key, reverse=True)') == 2
+    # #912 added a third retrieval path (document actions); every path that
+    # sorts hybrid citations must use the shared helper.
+    sort_call = 'hybrid_citations_list.sort(key=_build_hybrid_citation_sort_key, reverse=True)'
+    sorting_paths = {
+        node.name
+        for node in ast.walk(ast.parse(route_source))
+        if isinstance(node, ast.FunctionDef) and sort_call in (ast.get_source_segment(route_source, node) or '')
+        and not any(
+            isinstance(child, ast.FunctionDef) and sort_call in (ast.get_source_segment(route_source, child) or '')
+            for child in ast.walk(node) if child is not node
+        )
+    }
+    assert {'chat_api', 'generate', 'execute_document_action_chat_request'} <= sorting_paths, sorting_paths
+    assert "hybrid_citations_list.sort(key=lambda" not in route_source
     assert "lambda x: x.get('page_number', 0)" not in route_source
     assert 'def _build_hybrid_citation_sort_key(citation):' in route_source
 

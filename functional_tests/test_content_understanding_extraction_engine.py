@@ -2,7 +2,7 @@
 # test_content_understanding_extraction_engine.py
 """
 Functional test for Enhanced extraction backed by Azure AI Content Understanding.
-Version: 0.261.025
+Version: 0.261.547
 Implemented in: 0.250.221
 
 This test ensures that the Content Understanding client parses analyzer results into the same
@@ -348,6 +348,7 @@ def test_settings_and_admin_surface_contract():
     print("Testing Content Understanding settings and admin surface...")
 
     settings = read_repo_file("application/single_app/functions_settings.py")
+    secret_utils = read_repo_file("application/single_app/admin_settings_secret_utils.py")
     admin_route = read_repo_file("application/single_app/route_frontend_admin_settings.py")
     backend_route = read_repo_file("application/single_app/route_backend_settings.py")
     admin_html = read_repo_file("application/single_app/templates/admin_settings.html")
@@ -356,7 +357,9 @@ def test_settings_and_admin_surface_contract():
     assert_contains(settings, "'enable_enhanced_extraction': False", "Enhanced toggle default")
     assert_contains(settings, "'azure_content_understanding_endpoint': ''", "endpoint default")
     assert_contains(settings, "'azure_content_understanding_authentication_type': 'key'", "auth type default")
-    assert_contains(settings, '"azure_content_understanding_key",', "key registered as a redacted admin secret")
+    # 90ff77ee1 moved the admin secret list into admin_settings_secret_utils
+    # (functions_settings re-exports it).
+    assert_contains(secret_utils, '"azure_content_understanding_key",', "key registered as a redacted admin secret")
     assert_contains(settings, "'enable_office_embedded_image_analysis': True", "Office image analysis default")
 
     # The key must be stripped from user-facing settings by the shared sanitizer.

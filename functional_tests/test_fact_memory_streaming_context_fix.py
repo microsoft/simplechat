@@ -1,7 +1,7 @@
 # test_fact_memory_streaming_context_fix.py
 """
 Functional test for fact memory chat-context parity.
-Version: 0.261.104
+Version: 0.261.547
 Implemented in: 0.240.050; 0.240.051
 
 This test ensures both standard and streaming agent chat paths inject saved fact
@@ -146,8 +146,11 @@ def test_route_wires_fact_memory_injection_for_standard_and_streaming_paths():
     assert route_source.count('inject_fact_memory_context(') == 3, (
         'Expected one helper definition and two call sites for fact-memory injection.'
     )
-    assert "agent_id=getattr(selected_agent, 'id', None)" in route_source, (
-        'Expected streaming injection to use the selected agent id.'
+    # #826 moved recall out of the agent-only branch so plain model chats use
+    # saved facts too; neither path has an agent selected at that point.
+    call_sites = route_source.split('inject_fact_memory_context(')[2:]
+    assert all('agent_id=None,' in call.split(')', 1)[0] for call in call_sites), (
+        'Expected both chat paths to recall facts before any agent is selected.'
     )
     context_source = read_file_text(CONTEXT_FILE)
     assert '<Fact Memory>' in context_source, 'Expected fact memory system message markup.'

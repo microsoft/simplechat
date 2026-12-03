@@ -2,7 +2,7 @@
 # test_conversation_export.py
 """
 Functional test for conversation export enhancements.
-Version: 0.250.215
+Version: 0.261.547
 Implemented in: 0.239.022 (base); Updated in: 0.250.215
 
 This test ensures conversation export now includes normalized and raw citations,
@@ -208,7 +208,8 @@ def test_tracked_export_references_exclude_uncited_sources():
     assert len(sanitized['agent_citations']) == 2
     assert sanitized['cited_hybrid_citations'] == [cited_document]
     assert sanitized['cited_web_search_citations'] == [cited_web]
-    assert 'used-policy.pdf — Page 2' in labels
+    # 9a17a134c labels a location as '{label}: {value}' so sheets read 'Sheet: name'.
+    assert 'used-policy.pdf — Page: 2' in labels
     assert 'Used web reference' in labels
     assert 'Calculator' in labels
     assert all('retrieved-only.pdf' not in label for label in labels)

@@ -1,7 +1,7 @@
 # test_admin_settings_sidebar_card_parity.py
 """
 Functional test for Admin Settings sidebar card parity.
-Version: 0.250.195
+Version: 0.261.547
 Implemented in: 0.250.195
 
 This test ensures every top-level Admin Settings configuration card has an
@@ -19,7 +19,7 @@ from test_support.templates import (
     read_admin_settings_template,
     resolve_template_includes,
 )
-from test_support.nav import get_section_ids, get_tab_ids, iter_tabs
+from test_support.nav import DECLARED_ADMIN_NAV, get_section_ids, iter_tabs
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -108,9 +108,13 @@ def _navigation_contract():
     sidebar_soup = BeautifulSoup(sidebar_source, "html.parser")
     section_map = _parse_section_map(script_source)
 
-    tab_targets = set(get_tab_ids())
+    # The statically composed template holds every conditional pane (the
+    # content-screening pane renders only when that package is installed), so
+    # compare it with the declared map, before unavailable tabs are withheld.
+    declared_tabs = [tab for group in DECLARED_ADMIN_NAV for tab in group["tabs"]]
+    tab_targets = {tab["id"] for tab in declared_tabs}
     section_targets = defaultdict(list)
-    for _, tab in iter_tabs():
+    for tab in declared_tabs:
         for section in tab["sections"]:
             section_targets[tab["id"]].append(
                 section_map.get(section["id"], section["id"])
@@ -151,7 +155,10 @@ def test_every_top_level_card_has_sidebar_destination():
                     f"{tab_id}: top-level card '{_card_title(card)}' has no id"
                 )
                 continue
-            card_ids.append(card_id)
+            # Alternative {% if %}/{% else %} branches of one card share its
+            # id; only one of them renders.
+            if card_id not in card_ids:
+                card_ids.append(card_id)
 
         if len(card_ids) == 1 and tab_id in contract["tab_targets"]:
             continue

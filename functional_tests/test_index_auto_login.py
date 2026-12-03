@@ -2,7 +2,7 @@
 # test_index_auto_login.py
 """
 Functional test for index-page auto-login configuration.
-Version: 0.250.222
+Version: 0.261.547
 Implemented in: 0.250.222
 
 This test ensures SimpleChat can redirect unauthenticated index-page requests
@@ -86,7 +86,12 @@ def test_index_redirects_unauthenticated_users_when_enabled():
 
     app_tree = ast.parse(_read_source(APP_FILE), filename=str(APP_FILE))
     index_function = _find_function(app_tree, "index")
-    first_statement = index_function.body[0]
+    # d71258ca8 imports the UI-mode helpers locally; the guard is still the
+    # first statement that runs anything.
+    first_statement = next(
+        statement for statement in index_function.body
+        if not isinstance(statement, (ast.Import, ast.ImportFrom))
+    )
 
     assert isinstance(first_statement, ast.If), "Expected index route to begin with the auto-login guard"
     assert _is_auto_login_condition(first_statement.test), "Expected auto-login guard to require flag and no user session"
