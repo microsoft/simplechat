@@ -207,6 +207,11 @@ the saved runs.
   figure in the reply that no step established. The planner revising a plan after such a
   failure (loop proposal, section 7.5, items 5 to 7) is not built.
 - Web search: the search model's quota is a deployment setting and is unchanged.
+- The sign-in session, as the server saw it: the application received no request from
+  the page for seven minutes (one health check apart) while its runs went on working,
+  and it answered every request of the run with 200 or 304. It never refused or
+  redirected one, and no request for a sign-in path reached it. The lapse was wholly in
+  the platform layer in front of the application.
 - The sign-in session: the renewal was checked by hand against the test deployment (the
   platform answered 200 and moved the token's expiry forward an hour). Whether it also
   extends the eight-hour session cannot be read from a page and is not established.

@@ -485,6 +485,14 @@ function columnsTemplate(count: number): string {
     return `:::columns\n${columns.join('\n+++\n')}\n:::`;
 }
 
+function cardsTemplate(count: number): string {
+    const cards = Array.from(
+        { length: count },
+        (_, index) => `### Card ${index + 1}\nText for card ${index + 1}.`,
+    );
+    return `:::columns cards\n${cards.join('\n+++\n')}\n:::`;
+}
+
 const LAYOUT_ACTIONS: { label: string; title: string; insert: LayoutInsertion }[] = [
     {
         label: 'Left',
@@ -503,13 +511,18 @@ const LAYOUT_ACTIONS: { label: string; title: string; insert: LayoutInsertion }[
     },
     {
         label: '2 columns',
-        title: 'Insert two columns. Write ":::columns cards" to draw each one as a card.',
+        title: 'Insert two columns',
         insert: () => columnsTemplate(2),
     },
     {
         label: '3 columns',
-        title: 'Insert three columns. Write ":::columns cards" to draw each one as a card.',
+        title: 'Insert three columns',
         insert: () => columnsTemplate(3),
+    },
+    {
+        label: 'Cards',
+        title: 'Insert three cards',
+        insert: () => cardsTemplate(3),
     },
     {
         label: 'Table',

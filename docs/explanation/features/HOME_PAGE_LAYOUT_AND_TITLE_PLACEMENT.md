@@ -86,7 +86,7 @@ Three parsers implement the same grammar:
 1. Open **Admin Settings → Branding** (classic) or **Admin Settings → Appearance** (V2).
 2. Under the title switches, turn off **Show Title on Home Page** when the logo is a wordmark; keep **Show Title in Navigation** on to keep the name in the sidebar.
 3. Under **Home Page Text**, pick a **Content Width**, and use **Default Alignment** for the text as a whole.
-4. Turn on the Markdown editor. Select lines and press **Center** (or Left/Right) to wrap them in an alignment block; use **2 columns**, **3 columns** and **Table** to insert templates. Change `:::columns` to `:::columns cards` to draw cards.
+4. Turn on the Markdown editor. Select lines and press **Center** (or Left/Right) to wrap them in an alignment block; use **2 columns**, **3 columns**, **Cards** and **Table** to insert templates. **Cards** inserts three `:::columns cards` columns, each drawn as a card; add or remove `+++` sections for more or fewer cards.
 5. Check the preview under the editor, then save.
 
 ## Testing and Validation
@@ -94,6 +94,7 @@ Three parsers implement the same grammar:
 - `functional_tests/test_landing_page_layout_blocks.py`: grammar (plain text, alignment, columns, nesting, depth limit, code fences, stray and unclosed fences), rendering through the real `markdown_filter` including sanitizing inside blocks, column cap, tables, width and alignment normalization, the parity of the three parsers, and the `hide_app_title` migration.
 - `functional_tests/test_modern_standalone_pages.py`: the landing page's width class, stylesheet and rendered blocks, and the home and public-page title switches acting independently.
 - `functional_tests/test_v2_bootstrap_branding_and_navigation.py`: the bootstrap payload's title switches and content width.
+- `test_classic_toolbar_cards_button_inserts_cards` runs the classic toolbar's Cards button in Node and parses what it inserts; `test_v2_toolbar_offers_cards_action` checks the V2 toolbar offers the same block (0.261.547).
 - Checked by hand: the V2 home page at Wide width with cards and a table, the same page at 375 px (columns stack, no horizontal scroll), and the V2 admin toolbar inserting blocks into the text and the preview showing them.
 
 **Limitations**

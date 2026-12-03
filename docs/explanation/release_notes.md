@@ -22,6 +22,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A reply without an answer opens with one plain sentence, lists what was not delivered and the cause, and no longer lists a skipped step as a second failure or points to the run details.
     *   (Ref: `functions_generated_office_adapters.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_deliverables.py`, `functions_search_service.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_services.py`, `functions_orchestration_progress.py`, `functions_orchestration_rendering.py`, `functions_orchestration_schema.py`, `functions_orchestration_recovery.py`, `functions_orchestration_turn_ledger.py`, `route_backend_chats.py`, `apiClient.ts`, `ORCHESTRATION_EIGHTH_RUN_FINDINGS_FIX.md`)
 
+### **(v0.261.547)**
+
+#### User Interface Enhancements
+
+*   **Cards Button In The Home Page Text Editor**
+    *   The home page text editor in classic Admin Settings (Branding) and V2 Admin Settings (Appearance) has a Cards button. It inserts three `:::columns cards` columns, each drawn as a card, ready to edit. Before, cards meant inserting columns and changing `:::columns` to `:::columns cards` by hand.
+    *   The column buttons' tooltips and the help text under the editor now point to the button instead of the manual edit.
+    *   (Ref: `admin_landing_layout.js`, `fields.tsx`, `admin/_panes/branding.html`, `test_landing_page_layout_blocks.py`, `HOME_PAGE_LAYOUT_AND_TITLE_PLACEMENT.md`)
+
 ### **(v0.261.546)**
 
 #### Bug Fixes
