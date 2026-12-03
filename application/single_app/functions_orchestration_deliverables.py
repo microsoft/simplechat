@@ -92,6 +92,8 @@ REQUESTED_SUGGESTED = 'suggested'
 STATUS_PLANNED = 'planned'
 STATUS_UNAVAILABLE = 'unavailable'
 IMPLICIT_ANSWER_ID = 'answer'
+# The step, and the answer it delivers, of a plan the server derives when a file cannot be made.
+COMPLETED_WORK_ANSWER_ID = 'answer_from_completed_work'
 MAX_DELIVERABLES = 12
 MAX_DELIVERABLE_QUANTITY = 12
 MAX_DESCRIPTION_LENGTH = 300
@@ -1581,6 +1583,12 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
             ]
             if missing:
                 lines.append(f'- Not delivered: {description}. The file was not created.')
+    for item in plan.get('undelivered_files') or () if COMPLETED_WORK_ANSWER_ID in steps else ():
+        # A plan the server derived to answer from the completed work has no step for a file
+        # that could not be made, so the file is not among its deliverables (from 0.261.549).
+        # It was asked for, and the reply says it was not delivered.
+        description = _safe_markdown_text((item or {}).get('description')).rstrip('.').rstrip()
+        lines.append(f'- Not delivered: {description or "A requested file"}. The file could not be created.')
     lines.extend(transformation_delivery_notes(file_outputs))
     return 'Delivery notes:\n' + '\n'.join(lines) if lines else ''
 

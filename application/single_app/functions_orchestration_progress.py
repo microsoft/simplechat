@@ -185,6 +185,20 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         return None, 'not_eligible'
     if recovery.get('requires_confirmation') is not False:
         return None, 'confirmation_required'
+    limit = round_limit(settings)
+    rounds = max(0, int(record.get('attempt_index') or 1) - 1)
+
+    def answer_instead(reason):
+        """The same plan again would fail the same way. Where the server can answer from
+        what the attempt completed, that is the next attempt (from 0.261.549); before, the
+        turn ended there with no answer."""
+        if kind == 'retry' and recovery.get('can_use_available_information') is True and rounds < limit:
+            return {
+                'kind': 'available_information', 'recovery': RECOVERY_CONTINUE_AVAILABLE,
+                'round': rounds + 1, 'round_limit': limit,
+            }, None
+        return None, reason
+
     rerun = set(recovery.get('retry_step_ids') or ())
     effects = external_effect_capability_ids()
     if any(
@@ -199,9 +213,7 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
     ):
         # A step said the same inputs fail the same way, such as a file refused for its content.
         # The server does not start that attempt by itself; the person may still ask for it.
-        return None, 'repeats'
-    limit = round_limit(settings)
-    rounds = max(0, int(record.get('attempt_index') or 1) - 1)
+        return answer_instead('repeats')
     if rounds >= limit:
         return None, OUTCOME_ROUND_LIMIT
     if record.get('retry_of_run_id'):
@@ -211,7 +223,7 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
             return None, OUTCOME_STALLED
         failed = _failed_steps(record)
         if failed and failed == _failed_steps(parent) and not _failed_transiently(record):
-            return None, OUTCOME_STALLED
+            return answer_instead(OUTCOME_STALLED)
     return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
 
 

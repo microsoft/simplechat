@@ -90,7 +90,7 @@ from functions_orchestration_result_contracts import (
     ResultContractError, StepBindings, TaskResult, canonical_bytes, output_name, validate_input_bindings,
     is_narrative_output, uses_available_information,
 )
-from functions_orchestration_deliverables import DeliverableError, compile_deliverables
+from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, DeliverableError, compile_deliverables
 # The wait rules import this module lazily, so importing them here does not form a cycle.
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
 from functions_orchestration_source_names import source_coverage, source_coverage_review
@@ -749,6 +749,134 @@ def available_information_plan(raw, *, step_ids=None):
                     )
                 ):
                     value['allow_partial'] = True
+    return plan
+
+
+def completed_work_answer_plan(raw, *, retained):
+    """The approved plan with a file's content written as the reply, or None where that does not apply.
+
+    For an attempt in which everything was gathered and reasoned and only a file could not be
+    made: the step that prepares the file's content failed its format check, or the file was
+    refused when it was rendered. Running the same plan again fails the same way, and the
+    person was left with no answer although the work behind it was complete (run 12: a deck
+    of telemetry figures).
+
+    The plan this returns is derived from the approved one and nothing else, so the same
+    attempt always gives the same plan. Every completed step stays exactly as it was. The
+    steps that did not complete are left out, and one compose step is added that reads what
+    the failed content step read (or the prepared content, where only the rendering failed)
+    and writes it as the reply. It uses the model the approved content step was given, if any, and
+    adds no capability and no source. A file with no step left to make it is no longer a
+    planned deliverable; it is kept as ``undelivered_files``, which the reply states.
+
+    It never applies to a plan that writes an answer of its own: there the answer either was
+    delivered or failed for a reason of reasoning, which this does not paper over. It applies
+    to one content step and its files at a time.
+    """
+    if type(raw) is not dict or type(raw.get('steps')) is not list:
+        return None
+    steps = [step for step in raw['steps'] if type(step) is dict]
+    by_id = {step.get('step_id'): step for step in steps}
+    if COMPLETED_WORK_ANSWER_ID in by_id or (raw.get('final_response') or {}).get('step_id'):
+        return None
+    remaining = [step for step in steps if step.get('enabled', True) and step.get('step_id') not in retained]
+    contents = [step for step in remaining if step.get('capability_id') == CAPABILITY_COMPOSE]
+    renders = [step for step in remaining if step.get('capability_id') == 'render_file']
+    if not renders or len(contents) + len(renders) != len(remaining) or len(contents) > 1:
+        return None
+
+    def source(step):
+        binding = ((step.get('inputs') or {}).get('source') or {}).get('binding')
+        binding = binding if type(binding) is dict else {}
+        return binding.get('step_id'), binding.get('output_name')
+
+    sources = {source(step) for step in renders}
+    if contents:
+        content = contents[0]
+        requirement = (content.get('arguments') or {}).get('tabular_requirement') or {}
+        if any(step_id != content['step_id'] for step_id, _name in sources) or requirement.get('mode') == 'complete_records':
+            return None
+        inputs, depends_on = deepcopy(content.get('inputs') or {}), list(content.get('depends_on') or [])
+        arguments = {
+            name: deepcopy(value) for name, value in (content.get('arguments') or {}).items() if name != 'instruction'
+        }
+    else:
+        if len(sources) != 1:
+            return None
+        step_id, output_name = next(iter(sources))
+        content = by_id.get(step_id)
+        if (
+            content is None or step_id not in retained or content.get('capability_id') != CAPABILITY_COMPOSE
+            or not isinstance(output_name, str)
+        ):
+            return None
+        inputs = {'prepared_content': {
+            'allow_partial': False, 'binding': InputBinding(step_id=step_id, output_name=output_name).to_dict(),
+        }}
+        depends_on = [step_id]
+        arguments = {
+            'content_intent': 'substantive', 'response_policy': 'complete_inputs',
+            'knowledge_basis': (content.get('arguments') or {}).get('knowledge_basis', 'sources'),
+        }
+    if type(inputs) is not dict or not inputs:
+        return None
+    for value in inputs.values():
+        binding = value.get('binding') if type(value) is dict else None
+        if type(binding) is not dict or (binding.get('step_id') not in retained and not binding.get('existing_result')):
+            return None
+    undelivered = sorted({value for step in renders for value in step.get('delivers') or () if isinstance(value, str)})
+    if not undelivered:
+        return None
+    descriptions = [
+        item['description'].strip().rstrip('.') for item in raw.get('deliverables') or ()
+        if type(item) is dict and item.get('id') in undelivered
+        and isinstance(item.get('description'), str) and item['description'].strip()
+    ]
+    arguments['instruction'] = ' '.join((
+        'A file requested here could not be created. From the supplied results, write as the reply '
+        'the content that file was to carry, and say that the file could not be created.',
+        *(f'File not created: {text}.' for text in descriptions),
+    ))
+    plan = deepcopy(raw)
+    left_out = {step['step_id'] for step in remaining}
+    plan['steps'] = [step for step in plan['steps'] if step.get('step_id') not in left_out]
+    plan['steps'].append({
+        'step_id': COMPLETED_WORK_ANSWER_ID, 'capability_id': CAPABILITY_COMPOSE,
+        'title': 'Answer from the completed work',
+        'rationale': 'A requested file could not be created, so its content is written as the reply.',
+        'role': content.get('role', 'reason'), 'enabled': True, 'optional': False, 'status': 'pending',
+        'estimated_cost': content.get('estimated_cost', 'low'),
+        'depends_on': depends_on, 'inputs': inputs,
+        'outputs': [{'kind': 'markdown-v1', 'name': 'answer'}],
+        'arguments': arguments, 'delivers': [COMPLETED_WORK_ANSWER_ID],
+        **{name: deepcopy(content[name]) for name in ('model_binding', 'model_task') if name in content},
+    })
+    plan['deliverables'] = [
+        *(
+            item for item in plan.get('deliverables') or ()
+            if type(item) is dict and item.get('implicit') is not True and item.get('id') not in undelivered
+        ),
+        {
+            'id': COMPLETED_WORK_ANSWER_ID, 'kind': 'answer', 'requested': 'explicit', 'status': 'planned',
+            'description': 'The content of a file that could not be created, written as the reply.',
+        },
+    ]
+    plan['final_response'] = InputBinding(step_id=COMPLETED_WORK_ANSWER_ID, output_name='answer').to_dict()
+    approval = deepcopy(plan.get('approval'))
+    try:
+        # The checks a saved plan gets before it runs, with nothing further edited.
+        plan = apply_plan_edits(plan, {})
+    except (PlanValidationError, ResultContractError, KeyError, TypeError, ValueError):
+        return None
+    if approval is None:
+        plan.pop('approval', None)
+    else:
+        plan['approval'] = approval
+    plan['outputs'] = build_plan_outputs(plan)
+    plan['undelivered_files'] = [
+        {'id': item['id'], 'description': item.get('description') or ''}
+        for item in raw.get('deliverables') or () if type(item) is dict and item.get('id') in undelivered
+    ]
     return plan
 
 
