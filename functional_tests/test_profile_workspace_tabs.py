@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for profile workspace tabs.
-Version: 0.241.031
+Version: 0.261.551
 Implemented in: 0.241.028
 
 This test ensures that My Groups and My Public Workspaces are exposed as
@@ -57,12 +57,12 @@ def test_profile_workspace_tabs_static_contract():
         require_token(profile_route_text, token, "application/single_app/route_frontend_profile.py")
 
     groups_route_text = read_text(APP_ROOT / "route_frontend_groups.py")
-    require_token(groups_route_text, "return redirect(url_for('profile', tab='groups'))", "application/single_app/route_frontend_groups.py")
+    require_token(groups_route_text, "return redirect(url_for('frontend_profile.profile', tab='groups'))", "application/single_app/route_frontend_groups.py")
 
     public_route_text = read_text(APP_ROOT / "route_frontend_public_workspaces.py")
     require_token(
         public_route_text,
-        "return redirect(url_for('profile', tab='public-workspaces'))",
+        "return redirect(url_for('frontend_profile.profile', tab='public-workspaces'))",
         "application/single_app/route_frontend_public_workspaces.py",
     )
 
@@ -112,15 +112,25 @@ def test_profile_workspace_tabs_static_contract():
     ]:
         require_token(profile_js_text, token, "application/single_app/static/js/profile/profile-tabs.js")
 
+    # A menu reaches each profile tab either directly or through the legacy route,
+    # which redirects to that tab (the redirects are checked above and in
+    # test_profile_and_admin_review_tabs.py). The sidebars use the legacy routes.
+    legacy_endpoints = {
+        "groups": "frontend_groups.my_groups",
+        "public-workspaces": "frontend_public_workspaces.my_public_workspaces",
+        "feedback": "frontend_feedback.my_feedback",
+        "violations": "frontend_safety.my_safety_violations",
+    }
     for template_name in ["_top_nav.html", "_sidebar_nav.html", "_sidebar_short_nav.html"]:
         template_text = read_text(APP_ROOT / "templates" / template_name)
-        require_token(template_text, "url_for('profile', tab='groups')", f"application/single_app/templates/{template_name}")
-        require_token(template_text, "url_for('profile', tab='public-workspaces')", f"application/single_app/templates/{template_name}")
-        require_token(template_text, "url_for('profile', tab='feedback')", f"application/single_app/templates/{template_name}")
-        require_token(template_text, "url_for('profile', tab='violations')", f"application/single_app/templates/{template_name}")
+        for tab, legacy_endpoint in legacy_endpoints.items():
+            direct_link = f"url_for('frontend_profile.profile', tab='{tab}')"
+            legacy_link = f"url_for('{legacy_endpoint}')"
+            if legacy_link not in template_text:
+                require_token(template_text, direct_link, f"application/single_app/templates/{template_name}")
 
     redirect_targets = {
-        "application/single_app/templates/group_workspaces.html": "url_for('profile', tab='groups')",
+        "application/single_app/templates/group_workspaces.html": "url_for('frontend_profile.profile', tab='groups')",
         "application/single_app/static/js/group/manage_group.js": "/profile?tab=groups",
         "application/single_app/static/js/public/public_workspace.js": "/profile?tab=public-workspaces",
         "application/single_app/static/js/public/manage_public_workspace.js": "/profile?tab=public-workspaces",

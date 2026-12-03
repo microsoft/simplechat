@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.551)**
+
+#### Bug Fixes
+
+*   **36 More Listed Tests Pass**
+    *   Source checks follow code that moved or was renamed, each traced to its commit: blueprint registration and the `frontend_profile.profile` endpoint (094424bc0); the sidebars reach the profile tabs through the legacy routes, which redirect there; Admin Settings secret helpers in `admin_settings_secret_utils.py` (90ff77ee1); the global toast helper and in-place masked ranges (02e2d89c1, #912); checksum-locked RPMs instead of `tdnf install` (05801ebec); the sidebar offset rules in `sidebar.css` as CSS variables (#584); the passthrough-aware output-schema deferral (361fae679); `#1160` log tags; the chat artifact download helper (cf0caae17); the configurable public workspace name (eea8b7156); the endpoint governance gate (#904); and the split manual setup page (b69879add).
+    *   Checks read values instead of spelling: the `.msg` upload list, the provider allowlist (864bfe8eb), the tolerated legacy plugin keys (17ed25e14), and every personal workflow route's gates instead of a fixed count of fourteen.
+    *   Deliberate changes the tests now expect: the artifact download route no longer echoes exception text (a683cf3a0, 61320e813); only orchestration-retained outputs still refuse a participant (bb420df09); user metrics carry measured sizes and leave enhanced citations to app settings (#584); a Markdown-upload grant also covers Word and PowerPoint uploads (#912); Terms of Use and Access restricted are standalone V2 pages.
+    *   Harness fixes: executor tasks are submitted from a request context, the mixed-source hand-off test switches off its content-screening re-check, and the plan replay stub takes the run record (a93b2bf4e).
+    *   Eight entries stay listed with a new reason: three `blocked` (live Cosmos, query read-back, live Document Intelligence) and five `product`: governance 403 handlers in `route_backend_models.py` return `str(exc)` (1427dc20d, 864bfe8eb), and `/bitbucket/connect` (20de8b1ce) and `/l/<reference>` (87b74bd4d) have no rows in `ui_route_map.json`.
+    *   `functional_tests/known_failures.txt` goes from 274 entries to 238.
+    *   (Ref: `functional_tests/known_failures.txt`, `test_profile_workspace_tabs.py`, `test_shared_conversation_file_approval_fix.py`, `test_workflow_access_controls.py`, `test_top_nav_sidebar_offset_fix.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.550)**
 
 #### Bug Fixes

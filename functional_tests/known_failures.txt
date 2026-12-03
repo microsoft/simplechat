@@ -14,9 +14,6 @@ test_v2_workspace_action_authoring_logic.mjs                                    
 
 # Individual tests
 test_activity_trends_field_mapping.py::test_activity_trends_field_mapping         # blocked: needs a live server
-test_activity_trends_implementation.py::test_activity_trends_api                  # blocked: needs a live server
-test_activity_trends_implementation.py::test_javascript_functionality             # script-style check returned False
-test_activity_trends_implementation.py::test_route_definition                     # script-style check returned False
 test_admin_configuration_improvements.py::test_admin_form_processing              # blocked: needs a live server
 test_admin_configuration_improvements.py::test_admin_settings_accessibility       # blocked: needs a live server
 test_admin_configuration_improvements.py::test_health_check_consolidation         # blocked: needs a live server
@@ -25,7 +22,6 @@ test_admin_settings_field_contract.py::test_no_unexpected_duplicate_field_names 
 test_admin_settings_group_shared_regions.py::test_shared_controls_are_not_duplicated  # product: 2546e4d16 (custom endpoints) repeated the Custom network-policy controls in templates/admin/_panes/model-endpoints.html with the same ids (allow_private_custom_model_endpoints, allow_insecure_custom_model_endpoints, custom_model_endpoint_ca_bundle_path)
 test_admin_settings_sidebar_card_parity.py::test_every_top_level_card_has_sidebar_destination  # product: b8a754182 (Microsoft 365 source actions) added the top-level m365-retrieval-configuration card to the Actions pane without a section in admin_settings_nav.ADMIN_NAV, so the sidebar cannot reach it
 test_admin_settings_template_composition.py::test_no_functional_test_reads_the_template_uncomposed  # assertion: AssertionError: These tests reference cards that live inside Admin Settings partials but read admin_settings.h...
-test_agent_actions_with_workspace_evidence.py::test_mixed_source_handoff_permits_action_invocation  # script-style check returned False
 test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[False-personal-actor]  # blocked: the personal save reads legacy settings and Key Vault, as in test_user_plugin_bulk_save_id_preservation.py
 test_agent_delegation_action.py::test_storage_save_executes_shared_validation_before_persistence[True-personal-actor]  # blocked: the personal save reads legacy settings and Key Vault, as in test_user_plugin_bulk_save_id_preservation.py
 test_agent_delegation_auth_handoff.py::test_nested_local_parent_preserves_the_foundry_leaf_handoff  # out of date: ImportError: cannot import name 'CosmosResourceExistsError' from 'azure.cosmos.exceptions' (unknown lo
@@ -37,7 +33,6 @@ test_agent_delegation_entrypoints.py::test_real_loader_filters_delegation_by_id_
 test_agent_document_search_citations.py::test_merge_runs_before_tracking_and_persistence  # script-style check returned False
 test_agents_plugins_blueprint_fix.py::test_agents_plugins_endpoints               # blocked: needs a live server
 test_ai_connections_capabilities.py::CatalogMetadataTests::test_each_positive_tool_flag_has_a_model_specific_official_source  # product: a8c17078a (.438, 0.261.438) gave gpt-6-luna imageGenerationTool without its model-specific developers.openai.com source in sourceIds (only azure-spec-gpt-6 and azure-reasoning)
-test_all_executor_fixes.py::test_background_task_submission                       # script-style check returned False
 test_analyze_native_saved_integration.py::test_foreground_adapter_captures_complete_native_values_without_reduction  # out of date: TypeError: test_foreground_adapter_captures_complete_native_values_without_reduction.<locals>.<lambd
 test_api_endpoint_investigation.py::test_api_endpoint_direct                      # blocked: needs a live Cosmos account holding one developer's user 07e61033-… and its documents
 test_api_endpoint_investigation.py::test_user_settings_directly                   # blocked: needs a live Cosmos account holding one developer's user 07e61033-… and its documents
@@ -81,7 +76,6 @@ test_embedding_token_tracking.py::test_create_document_has_embedding_fields     
 test_embedding_token_tracking.py::test_generate_embedding_returns_token_usage     # blocked: needs a live Azure OpenAI embedding deployment and a saved settings document
 test_enhanced_control_center_api.py::test_activity_trends_api                     # blocked: needs a live server
 test_enhanced_control_center_api.py::test_user_management_api                     # blocked: needs a live server
-test_enhanced_user_management.py::test_enhanced_user_activity                     # script-style check returned False
 test_export_mermaid_server_render.py::test_container_image_installs_scalable_fonts  # assertion: AssertionError: no scalable font family is installed in the image
 test_fact_memory_read_only_context.py::MemoryContextTests::test_identifier_matched_and_latest_scoped_facts_rank_ahead_of_stale_entries  # assertion: IndexError: list index out of range
 test_file_sync_capability.py::test_file_sync_admin_and_sidebar_discovery          # product: the File Sync group/public-workspace assignment modals (fileSyncGroupAssignmentModal, fileSyncPublicWorkspaceAssignmentModal, #manage-file-sync-groups-btn) have had no JavaScript since #912 (3fab884e5): no setupFileSyncAssignments/fileSyncAssignmentManagers and no script reads their ids, so the file_sync_allowed_*_ids lists cannot be edited
@@ -122,7 +116,7 @@ test_m365_chat_action_cards.py::test_real_typed_tools_reach_json_live_sse_replay
 test_m365_conversation_lifecycle.py::test_real_conversation_deletion_fork_copy_and_retention_routes  # assertion: AssertionError: IN_FUNCTION_LOGGER] Decorating function for plugin -- {'function_name': 'divide', 'plugin_name...
 test_m365_source_citations.py::test_chat_route_attaches_and_aggregates_at_every_persistence_site  # assertion: assert 2 == 5
 test_malicious_pr_security_review_checker.py::test_checker_workflow_prompt_and_version_are_wired_into_repo  # assertion: AssertionError: assert 'actions/upload-artifact@v4' in 'name: Malicious PR Security Review\n\non:\n pull_reque...
-test_migration.py::test_migration                                                 # script-style check returned False
+test_migration.py::test_migration                                                 # blocked: needs a live Cosmos and app startup (saves, lists and deletes personal agents and actions; the settings cache is configured only at app startup)
 test_mixed_source_chat_search_consistency.py::test_foundry_context_opt_out_and_compacted_handoff_are_safe  # product: #1160 renamed the Foundry workflow-task marker to [WORKFLOW_TASK] while functions_workflow_runner.py still writes [Workflow task] (and the filter lowercases before searching), so with document context off the task is dropped
 test_mixed_source_hardening.py::test_foundry_context_opt_out_filters_mixed_evidence_for_all_runtime_shapes  # product: #1160 renamed the Foundry workflow-task marker to [WORKFLOW_TASK] (and the filter lowercases before searching), so with document context off the workflow task is dropped
 test_model_catalog_rebase_integration.py::TestModelCatalogRebaseIntegration::test_original_audit_and_v2_inventories_coexist  # product: a8c17078a (.438, 0.261.438) cites openai-spec-gpt-6-luna in gpt-6-luna's tool-effort profile evidence without adding it to the record's sourceIds, so validate_catalog_integrity rejects the catalog (Unresolved evidence source)
@@ -136,7 +130,6 @@ test_model_endpoint_app_identity_rule.py::test_the_legacy_group_post_resaves_an_
 test_model_endpoint_app_identity_rule.py::test_the_personal_saves_refuse_a_breach[POST-/api/user/model-endpoints-body1]  # out of date: KeyError: 'code'
 test_model_endpoint_catalog_profile_validation_fix.py::test_legacy_group_save_refuses_a_malformed_profile_with_a_stable_400  # assertion: AssertionError: assert {'error': 'A ...ion_required'} == {'error': 'Ch...odel_profile'}
 test_model_vision_capability_resolution.py::test_the_catalog_overrules_the_name_heuristic  # assertion: AssertionError: The heuristic no longer matches gpt-5.3-chat, so this check is comparing nothing. Point it at ...
-test_msg_file_upload_support.py::test_msg_processor_and_chat_paths_are_wired      # assertion: AssertionError: Missing chat picker .msg support snippets: ['.docx,.msg', 'docx, msg']
 test_msgraph_plugin_operations.py::test_msgraph_plugin_auto_sends_mail            # out of date: AttributeError: module 'semantic_kernel_plugins.msgraph_plugin' has no attribute 'get_valid_access_token_
 test_msgraph_plugin_operations.py::test_msgraph_plugin_creates_manual_mail_drafts  # out of date: AttributeError: module 'semantic_kernel_plugins.msgraph_plugin' has no attribute 'get_valid_access_token_
 test_msgraph_plugin_operations.py::test_msgraph_plugin_creates_teams_calendar_invites_with_group_attendees  # out of date: AttributeError: module 'semantic_kernel_plugins.msgraph_plugin' has no attribute 'get_valid_access_token_
@@ -146,7 +139,7 @@ test_msgraph_plugin_operations.py::test_msgraph_plugin_reads_mailbox_timezone   
 test_msgraph_plugin_operations.py::test_msgraph_plugin_schedules_delayed_mail     # out of date: AttributeError: module 'semantic_kernel_plugins.msgraph_plugin' has no attribute 'get_valid_access_token_
 test_msgraph_plugin_operations.py::test_msgraph_plugin_surfaces_token_consent_errors  # out of date: AttributeError: module 'semantic_kernel_plugins.msgraph_plugin' has no attribute 'get_valid_access_token_
 test_new_foundry_streaming_runtime.py::test_new_foundry_streaming_runtime         # assertion: AssertionError: Expected to find 'response = loop.run_until_complete(agent_stream.__anext__())' in E:\claude\s...
-test_nist_pdf_url_processing_fix.py::test_nist_pdf_url_processing                 # script-style check returned False
+test_nist_pdf_url_processing_fix.py::test_nist_pdf_url_processing                 # blocked: downloads a NIST PDF and sends it to a live Document Intelligence endpoint
 test_orchestration_action_runtime.py::test_model_context_never_accepts_client_credentials_or_actor_overrides  # assertion: AssertionError: assert [{'active_gro...-model', ...}] == [{'active_gro...id': 'actor'}]
 test_orchestration_actions_admin.py::OrchestrationActionsAdminTests::test_every_registered_capability_is_an_admin_option  # assertion: AssertionError: Lists differ: ['act[36 chars]e', 'deep_research', 'document_analyze', 'docu[237 chars]run'] !=...
 test_orchestration_compose_output_retry.py::test_an_endpoint_refusing_json_mode_is_asked_again_without_it  # assertion: AssertionError: assert [{'error_type...object', ...}] == [{'error_type...ion_compose'}]
@@ -169,42 +162,26 @@ test_orchestration_workflow_run_effects.py::test_a_step_record_is_uncertain_only
 test_orchestration_workflow_run_effects.py::test_no_orchestration_module_keeps_its_own_list_of_them  # assertion: AssertionError: ('functions_orchestration_executor.py', 1321, ['action_invoke', 'agent_invoke'])
 test_orchestration_workflow_run_effects.py::test_the_capabilities_that_act_outside_a_plan_are_read_from_the_registry  # assertion: AssertionError: assert frozenset({'a...orkflow_run'}) == frozenset({'a...orkflow_run'})
 test_orchestration_workflow_runs_admin.py::test_the_capability_allowlist_offers_run_workflows_with_its_requirement  # assertion: AssertionError: assert ['action_invo...compare', ...] == ['action_invo...on_send', ...]
-test_personal_conversation_followup_authorization.py::test_fix_documentation_and_version_exist  # script-style check returned False
 test_personal_conversation_followup_authorization.py::test_owner_delete_succeeds_and_removes_records  # out of date: ImportError: cannot import name 'cosmos_activity_logs_container' from 'config' (unknown location). Did
-test_personal_workflows_feature.py::test_personal_workflows_feature_wiring        # assertion: AssertionError: Expected app.py to register the backend workflow routes.
-test_plugin_duplication_fix.py::test_plugin_duplication_fix                       # script-style check returned False
-test_profile_and_admin_review_tabs.py::test_navigation_links_point_to_profile_tabs  # assertion: AssertionError: Missing feedback profile link in _top_nav.html
-test_profile_and_admin_review_tabs.py::test_profile_tabs_and_legacy_routes        # assertion: AssertionError: Missing frontend feedback redirect markers: ["return redirect(url_for('profile', tab='feedback...
-test_profile_workspace_tabs.py::test_profile_workspace_tabs_static_contract       # assertion: AssertionError: Expected "return redirect(url_for('profile', tab='groups'))" in application/single_app/route_f...
+test_plugin_duplication_fix.py::test_plugin_duplication_fix                       # blocked: reads saved personal actions back by query, which the offline Cosmos always answers with []
 test_public_document_count_predicate.py::test_the_list_and_the_count_share_one_predicate[functions_public_document_reads.py-count_current_public_documents-_query_public_document_records]  # assertion: AssertionError: assert '_query_public_document_records' in {'_load_public_document_catalog', 'current_public_d...
 test_public_document_payload_redaction.py::test_collaboration_state_is_never_serialized_into_a_document_payload  # assertion: AssertionError: assert {'document_id...'status', ...} == {'document_id...e', 'version'}
 test_public_document_payload_redaction.py::test_unscreened_document_never_serializes_private_fields  # assertion: AssertionError: assert {'document_id...'status', ...} == {'document_id...e', 'version'}
 test_public_workspace_document_write_inventory.py::test_the_container_never_escapes_unreviewed  # assertion: AssertionError: assert {'route_backe...Stores', 97)]} == {}
-test_public_workspace_notification_links_fix.py::test_every_v2_link_matches_a_v2_route  # assertion: AssertionError: assert [('app.py:955...-restricted')] == []
 test_public_workspace_statistics.py::test_activity_calculations                   # blocked: needs a live Cosmos DB (the offline fake stores items by id, but every query returns no rows, so the workspace's documents read back by query is never found)
 test_query_parameter_auto_detection.py::test_safety_logs_endpoint                 # product: #912 (3fab884e5) moved the status/action filters of GET /api/safety/logs into a helper, so the generated OpenAPI spec no longer lists them as query parameters (the WAF 'illegal parameter' gap this test guards)
 test_real_website_integration.py::test_real_websites                              # assertion: Failed: async def functions are not natively supported.
 test_refresh_mechanism_debug.py::test_enhance_user_with_specific_user             # blocked: needs a live Cosmos account holding one developer's user 07e61033-… and its documents
 test_refresh_mechanism_debug.py::test_storage_client_initialization               # blocked: needs a live Azure Storage account (the blob client is built from a real deployment's settings)
 test_refresh_mechanism_debug.py::test_update_user_settings                        # blocked: needs a live Cosmos account holding one developer's user 07e61033-… and its documents
-test_route_backend_models_safe_logging.py::test_route_backend_models_uses_safe_logging_and_errors  # assertion: AssertionError: route_backend_models.py must not return raw exception text from handled exceptions.
+test_route_backend_models_safe_logging.py::test_route_backend_models_uses_safe_logging_and_errors  # product: 1427dc20d and 864bfe8eb (init merge v2) added governance 403 handlers that return jsonify({"error": str(exc)}) in route_backend_models.py; c1f6e6f95 changed one to build_safe_error_response and six remain
 test_security_authorization_hardening.py::test_public_workspace_details_route_limits_non_member_payloads  # product: the non-member workspace summary includes the owner's email again (since #912)
 test_security_headers_comprehensive.py::test_security_headers                     # blocked: needs a live server
 test_session_upload.py::test_authenticated_session_upload                         # blocked: needs a live Cosmos DB (the offline fake stores items by id, but every query returns no rows, so the uploaded document read back by query is never found)
-test_settings_secrets_exposure_hardening.py::test_admin_secret_redaction_and_preservation  # assertion: AssertionError: Missing redaction sentinel: ADMIN_SETTINGS_SECRET_REDACTED_VALUE = "***REDACTED***"
-test_shared_conversation_file_approval_fix.py::test_admin_setting_is_exposed_and_safe_to_share  # assertion: AssertionError: The admin settings page must expose the toggle
-test_shared_conversation_file_approval_fix.py::test_artifact_upload_stages_participant_files  # assertion: AssertionError: Participant artifact writes must no longer fail with a bare Forbidden
-test_shared_conversation_file_approval_fix.py::test_download_route_enforces_approval_before_publication  # assertion: AssertionError: The artifact download route must surface the specific permission message
-test_simplechat_agent_action.py::test_simplechat_action_defaults_feed_runtime_overlay  # assertion: AssertionError: Runtime overlay should honor action-level SimpleChat capability defaults when no agent overrid...
 test_simplechat_group_conversation_member_invites.py::test_invite_group_conversation_members_for_current_user_rejects_non_group_chat  # assertion: LookupError: Conversation not found or access denied
-test_single_app_template_json_bootstrap_safety.py::test_single_app_templates_bootstrap_json_with_direct_literals  # assertion: AssertionError: workspace.html missing safe snippets: ['window.workspaceModelEndpoints = {{ personal_model_end...
-test_sql_container_odbc_runtime.py::test_dockerfile_packages_odbc_runtime         # assertion: AssertionError: Dockerfile is missing expected ODBC runtime snippets: ['tdnf install -y unixODBC unixODBC-deve...
 test_sql_plugin_key_vault_secret_storage.py::test_global_and_group_action_wrappers_preserve_existing_sql_secret_references  # out of date: ImportError: cannot import name 'get_settings' from 'functions_settings' (unknown location). Did you m
 test_sql_plugin_key_vault_secret_storage.py::test_personal_action_wrapper_preserves_existing_sql_secret_references  # out of date: ImportError: cannot import name 'clean_name_for_keyvault' from 'functions_keyvault' (unknown location)
-test_standard_chat_document_action_payload_fix.py::test_standard_chat_omits_disabled_document_action_payloads  # assertion: AssertionError: Expected buildChatRequestPayload to return the trimmed request payload.
 test_storage_fallback_isolation.py::test_fallback_logic_isolation                 # script-style check returned False
-test_stored_xss_share_activity_and_masking_fix.py::test_chat_toast_uses_text_nodes_for_messages  # assertion: AssertionError: Missing chat toast hardening snippets: ['const toastEl = document.createElement("div");', 'bod...
-test_stored_xss_share_activity_and_masking_fix.py::test_masking_renderer_and_backend_identity_are_hardened  # assertion: AssertionError: Missing chat masking renderer hardening snippets: ['const fragment = document.createDocumentFr...
 test_streaming_thought_finalization.py::test_plugin_invocation_thoughts_stream_live_during_agent_execution  # assertion: assert False
 test_streaming_thought_finalization.py::test_streaming_parser_buffers_split_sse_events  # assertion: assert False
 test_swagger_caching.py::test_cache_headers                                       # blocked: needs a live server (requests to https://127.0.0.1:5000)
@@ -218,18 +195,12 @@ test_swagger_performance_impact.py::test_swagger_generation_performance         
 test_swagger_performance_impact.py::test_swagger_performance_impact               # blocked: needs a live server
 test_swagger_wrapper_system.py::test_swagger_wrapper_system                       # blocked: needs a live server
 test_tabular_all_scope_group_source_context.py::test_selected_tabular_document_lookup_checks_all_scope_containers  # assertion: AssertionError: []
-test_tabular_claude_model_endpoint_support.py::test_runtime_helper_supports_claude_sk_services  # assertion: AssertionError: Missing Custom provider allowlist: MODEL_ENDPOINT_PROVIDER_CUSTOM
-test_tabular_combined_output_schema_deferral_fix.py::test_run_creation_source_uses_the_deferral_fix  # assertion: AssertionError: queue_tabular_generated_output_run must use the deferral fix
 test_tabular_entity_lookup_mode.py::test_per_row_exports_route_to_exhaustive_mode  # script-style check returned False
-test_tabular_generated_output_exports.py::test_generated_tabular_output_diagnostics_hooks  # assertion: AssertionError: Expected route_backend_chats.py to log the tabular export candidate set before choosing an exp...
-test_tabular_generated_output_exports.py::test_generated_tabular_output_download_route  # assertion: AssertionError: Expected the chat artifact download route to reuse the blob download helper with the stored bl...
-test_tabular_processing_enhanced_citations_dependency.py::test_admin_plugin_settings_remove_independent_toggle  # assertion: AssertionError: Admin plugin POST should tolerate legacy callers
 test_thoughts_feature.py::test_thoughts_chat_instrumentation                      # script-style check returned False
-test_top_nav_sidebar_offset_fix.py::test_sidebar_offset_alignment                 # assertion: AssertionError: Unable to locate sidebar nav style attribute in template.
-test_ui_route_parity_registry.py::test_every_classic_page_route_has_a_registry_row  # assertion: AssertionError: 1 classic page route(s) have no row in application\single_app\ui_route_map.json:
-test_ui_route_parity_registry.py::test_every_page_template_belongs_to_a_row       # assertion: AssertionError: Page templates and rows disagree (application\single_app\ui_route_map.json):
-test_ui_route_parity_registry.py::test_guard_names_the_row_to_add_for_a_new_classic_page_route  # assertion: AssertionError: test_every_classic_page_route_has_a_registry_row failure should mention '"classic": "/reports"':
-test_ui_route_parity_registry.py::test_routes_in_scope_are_all_accounted_for_somewhere  # assertion: AssertionError: Routes with neither a row nor an exclusion:
+test_ui_route_parity_registry.py::test_every_classic_page_route_has_a_registry_row  # product: 20de8b1ce (Bitbucket review action) and 87b74bd4d (workspace chat deep links) added the classic page routes /bitbucket/connect (bitbucket_connection.html) and /l/<reference> without rows in ui_route_map.json; the guard is right, the registry needs rows whose V2 status the owners choose
+test_ui_route_parity_registry.py::test_every_page_template_belongs_to_a_row       # product: 20de8b1ce (Bitbucket review action) and 87b74bd4d (workspace chat deep links) added the classic page routes /bitbucket/connect (bitbucket_connection.html) and /l/<reference> without rows in ui_route_map.json; the guard is right, the registry needs rows whose V2 status the owners choose
+test_ui_route_parity_registry.py::test_guard_names_the_row_to_add_for_a_new_classic_page_route  # product: 20de8b1ce (Bitbucket review action) and 87b74bd4d (workspace chat deep links) added the classic page routes /bitbucket/connect (bitbucket_connection.html) and /l/<reference> without rows in ui_route_map.json; the guard is right, the registry needs rows whose V2 status the owners choose (the guard's own check expects /reports to be the first unregistered route)
+test_ui_route_parity_registry.py::test_routes_in_scope_are_all_accounted_for_somewhere  # product: 20de8b1ce (Bitbucket review action) and 87b74bd4d (workspace chat deep links) added the classic page routes /bitbucket/connect (bitbucket_connection.html) and /l/<reference> without rows in ui_route_map.json; the guard is right, the registry needs rows whose V2 status the owners choose
 test_upload_auth_response_contract.py::test_upload_authentication_response_contract[False]  # assertion: AssertionError: Traceback (most recent call last):
 test_upload_auth_response_contract.py::test_upload_authentication_response_contract[True]  # assertion: AssertionError: C:\Users\PAULLI~1\AppData\Local\Temp\claude\e97c06d9c20bac65\bc27bbce-0e61-4974-a84f-1e7c1f2d3...
 test_upload_diagnosis.py::test_upload_validation_points                           # blocked: needs a live Cosmos DB (the offline fake stores items by id, but every query returns no rows, so the uploaded document read back by query is never found)
@@ -262,7 +233,6 @@ test_v2_workflows_admin_design_language.py::test_the_typescript_logic_checks_pas
 test_video_indexer_debug_logging_enhancement.py::test_video_indexer_debug_logging  # product: #528 (5546e5a75) removed the Video Indexer delete call from document deletion, so deleting a video document leaves the video in Video Indexer
 test_visio_ingestion_preview.py::test_visio_reference_geometry_fixture            # blocked: needs artifacts/architecture.svg, a Visio SVG export of artifacts/architecture.vsdx that was never committed
 test_vision_model_parameter_fix.py::test_vision_analysis_parameter_handling       # script-style check returned False
-test_workflow_access_controls.py::test_workflow_access_control_wiring             # assertion: AssertionError: Expected fourteen backend personal workflow API route gates.
 test_workflow_assist_candidate_parity.py::test_the_editor_agrees_with_every_candidate  # assertion: AssertionError: FAIL weekdays at seven with urgent alerts and Run as: the editor opens the saved workflow as t...
 test_workflow_assist_candidate_parity.py::test_the_editor_opens_and_saves_every_result_exactly_as_the_server_does  # assertion: AssertionError: weekdays at seven with urgent alerts and Run as, original: $.model_scope_id is only in the edi...
 test_workflow_assist_candidate_parity.py::test_the_port_opens_every_corpus_workflow_as_the_editor_does  # assertion: AssertionError: {'id': 'workflow-0001-saved', 'user_id': 'user-0001-abcdef', 'definition_version': '\uff11\uff...
@@ -272,16 +242,10 @@ test_workflow_assist_field_parity.py::test_authored_fields_match_the_editor_in_o
 test_workflow_assist_operations_security.py::test_agents_and_models_come_only_from_the_choices  # assertion: AssertionError: assert {'model_endpo...ype': '', ...} == {'model_endpo...ype': 'model'}
 test_workflow_authoring_history.py::test_replay_restores_exact_compiler_meaning[redone-preview]  # assertion: AssertionError: assert '02f5d741d10e...6ae1c2e80347a' == 'ee9028ac75ee...12b2784fe311f'
 test_workflow_chat_delivery_refusals.py::test_retry_and_edit_refuse_every_message_a_workflow_run_posted  # assertion: AssertionError: A stranger's edit: 403 {"code": "forbidden", "error": "You can only retry messages from your o...
-test_workflow_file_sync_prompt_context.py::test_first_task_receives_context_and_later_tasks_do_not  # assertion: AssertionError: The sequence must gate File Sync context on the first task explicitly.
 test_workflow_flow_authoring.py::test_actual_typescript_preview_preserves_authored_digest_and_compiler_meaning_without_opaque_metadata  # assertion: AssertionError: assert {'alert_evalu...enabled', ...} == {'alert_evalu...enabled', ...}
 test_workflow_handoff_builder.py::test_the_builder_imports_nothing_from_flask_azure_or_settings  # product: #1903 (864bfe8eb init merge v2) made functions_workflow_definitions import functions_conversation_references (azure.cosmos) and public_source_policy (flask); the hand-off builder loads them through functions_workflow_loop_schema
 test_workflow_handoff_end_to_end.py::test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat[three-documents]  # out of date: the fixture model does not answer the workflow completeness check (on by default), so the run ends incomplete; answered, the 3-document run then fails on product: the runner's completeness logs (7efabcf0a, via #1903) carry the raw run id, and the 200-document run spends over 45 minutes in Collect recomputing workflow identity digests per item load
 test_workflow_handoff_end_to_end.py::test_an_accepted_handoff_runs_once_and_posts_its_summary_to_chat[two-hundred-documents]  # out of date: the fixture model does not answer the workflow completeness check (on by default), so the run ends incomplete; answered, the 3-document run then fails on product: the runner's completeness logs (7efabcf0a, via #1903) carry the raw run id, and the 200-document run spends over 45 minutes in Collect recomputing workflow identity digests per item load
-test_workflow_plan_replay_routes.py::test_a_refused_replay_run_reaches_the_bell_with_its_fixed_reason  # assertion: AssertionError: The run carries the fixed reason: test_a_refused_replay_run_reaches_the_bell_with_its_fixed_re...
 test_workflow_result_chat_routes.py::test_the_real_routes_answer_only_from_the_selected_stored_result  # assertion: AssertionError: , 'usage': {'total_tokens': '***REDACTED***', 'model': 'gpt-4o', 'prompt_tokens': '***REDACTED...
 test_workflow_result_review_paths.py::test_review_paths_withhold_copies_exports_replays_and_cached_searches  # assertion: AssertionError: E_MONITOR] No connection string found - skipping Application Insights setup
-test_workflow_visualization_conversation_mirroring_fix.py::test_workflow_runner_mirrors_visualizations_into_created_conversations  # assertion: AssertionError: Missing workflow visualization mirroring fragments: ['_filter_visualization_agent_citations(ra...
-test_workflow_visualization_conversation_mirroring_fix.py::test_workflow_runner_persists_agent_citations_on_workflow_messages  # assertion: AssertionError: Missing workflow citation persistence fragments: ['def _build_agent_citations_from_invocations...
 test_workspace_authoring_backend.py::test_every_action_type_create_edit_reload_delete[microsoft_decision]  # assertion: AssertionError: {'error': 'Invalid action configuration.'}
-test_workspace_branding_hero_and_logo.py::test_workspace_manage_and_active_pages_include_branding_hooks  # assertion: AssertionError: Missing required public workspace script snippets: ['No public workspaces are available. Selec...
-test_workspace_endpoint_disabled_state_quiet.py::test_workspace_endpoint_disabled_state_quiet  # assertion: AssertionError: Expected workspace.html to gate the endpoint module behind the same conditions as the endpoint...

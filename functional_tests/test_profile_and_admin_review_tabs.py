@@ -2,7 +2,7 @@
 # test_profile_and_admin_review_tabs.py
 """
 Functional test for profile and admin review tabs.
-Version: 0.261.511
+Version: 0.261.551
 Implemented in: 0.241.115; 0.241.118; 0.241.119
 
 This test ensures the profile page and the admin feedback and safety review pages
@@ -65,12 +65,12 @@ def test_profile_tabs_and_legacy_routes():
 
     assert_markers(
         feedback_route,
-        ["return redirect(url_for('profile', tab='feedback'))"],
+        ["return redirect(url_for('frontend_profile.profile', tab='feedback'))"],
         'frontend feedback redirect',
     )
     assert_markers(
         safety_route,
-        ["return redirect(url_for('profile', tab='violations'))"],
+        ["return redirect(url_for('frontend_profile.profile', tab='violations'))"],
         'frontend safety redirect',
     )
 
@@ -119,13 +119,22 @@ def test_navigation_links_point_to_profile_tabs():
     """Navigation entry points should route user feedback and violations through profile tabs."""
     print('🔍 Testing navigation links for profile tab deep links...')
 
-    expected_feedback_link = "url_for('profile', tab='feedback')"
-    expected_violations_link = "url_for('profile', tab='violations')"
+    # A menu links to the profile tab directly or to the legacy route, which
+    # redirects to that tab (checked in test_profile_tabs_and_legacy_routes). The
+    # sidebars use the legacy routes.
+    expected_feedback_links = (
+        "url_for('frontend_profile.profile', tab='feedback')",
+        "url_for('frontend_feedback.my_feedback')",
+    )
+    expected_violations_links = (
+        "url_for('frontend_profile.profile', tab='violations')",
+        "url_for('frontend_safety.my_safety_violations')",
+    )
 
     for template_path in [TOP_NAV_TEMPLATE, SIDEBAR_TEMPLATE, SIDEBAR_SHORT_TEMPLATE]:
         template_text = read_text(template_path)
-        assert expected_feedback_link in template_text, f'Missing feedback profile link in {template_path.name}'
-        assert expected_violations_link in template_text, f'Missing violations profile link in {template_path.name}'
+        assert any(link in template_text for link in expected_feedback_links), f'Missing feedback profile link in {template_path.name}'
+        assert any(link in template_text for link in expected_violations_links), f'Missing violations profile link in {template_path.name}'
 
     print('✅ Navigation links point to the profile feedback and violations tabs')
     return True

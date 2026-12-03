@@ -1,7 +1,7 @@
 # test_sql_container_odbc_runtime.py
 """
 Functional test for SQL container ODBC runtime packaging.
-Version: 0.241.095
+Version: 0.261.551
 Implemented in: 0.241.081
 
 This test ensures that the application container packages the unixODBC runtime
@@ -10,6 +10,7 @@ unixODBC driver registry path, and keeps fresh SQL defaults on ODBC Driver 18
 across the backend and frontend surfaces.
 """
 
+import json
 from pathlib import Path
 
 
@@ -27,7 +28,8 @@ def test_dockerfile_packages_odbc_runtime() -> bool:
 
     dockerfile = read_workspace_file("application/single_app/Dockerfile")
     expected_snippets = [
-        "tdnf install -y unixODBC unixODBC-devel msodbcsql18",
+        # 05801ebec replaced `tdnf install` with checksum-locked RPMs (common profile).
+        "python3 /build-assets/install_locked_rpms.py --profile common",
         "COPY --from=builder /odbc-runtime/ /",
         'LD_LIBRARY_PATH="/usr/lib64:/opt/microsoft/msodbcsql18/lib64"',
         "mkdir -p /odbc-runtime/usr/lib /odbc-runtime/opt",
@@ -47,6 +49,14 @@ def test_dockerfile_packages_odbc_runtime() -> bool:
     missing = [snippet for snippet in expected_snippets if snippet not in dockerfile]
     if missing:
         raise AssertionError(f"Dockerfile is missing expected ODBC runtime snippets: {missing}")
+
+    package_lock = json.loads(read_workspace_file("docker-customization/azurelinux-packages.lock.json"))
+    common_packages = [record["url"].rsplit("/", 1)[-1] for record in package_lock["profiles"]["common"]]
+    for package_name in ("unixODBC", "unixODBC-devel", "msodbcsql18"):
+        assert any(
+            file_name.startswith(f"{package_name}-") and file_name[len(package_name) + 1:][:1].isdigit()
+            for file_name in common_packages
+        ), f"The common RPM lock is missing {package_name}"
 
     assert "cp -a /etc/odbcinst.ini /odbc-runtime/etc/" not in dockerfile, (
         "Dockerfile should not hard-code /etc/odbcinst.ini because Azure Linux 3 registers the driver under the path reported by odbcinst -j"

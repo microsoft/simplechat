@@ -1,7 +1,7 @@
 # test_stored_xss_share_activity_and_masking_fix.py
 """
 Functional test for stored XSS sharing, activity, and masking hardening.
-Version: 0.261.516
+Version: 0.261.551
 Implemented in: 0.241.020
 
 This test ensures document-sharing modals, group activity rendering, and chat
@@ -16,6 +16,7 @@ from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 CHAT_TOAST_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "chat" / "chat-toast.js"
+GLOBAL_TOAST_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "toast.js"
 CHAT_MESSAGES_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "chat" / "chat-messages.js"
 GROUP_MANAGE_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "group" / "manage_group.js"
 GROUP_SHARE_JS = ROOT_DIR / "application" / "single_app" / "static" / "js" / "workspace" / "group-documents-sharing.js"
@@ -53,24 +54,34 @@ def assert_forbidden_snippets(source: str, forbidden_snippets: list[str], descri
 def test_chat_toast_uses_text_nodes_for_messages() -> None:
     """Verify the shared chat toast helper no longer interpolates raw HTML messages."""
     source = read_text(CHAT_TOAST_JS)
+    # Since 02e2d89c1 / 6f4e38948 the chat helper forwards to the global toast utility,
+    # which builds the toast from elements and sets the message as text.
+    global_source = read_text(GLOBAL_TOAST_JS)
 
     assert_required_snippets(
         source,
+        ['return window.showToast(message, variant, options);'],
+        "chat toast forwarding",
+    )
+    assert_required_snippets(
+        global_source,
         [
-            'const toastEl = document.createElement("div");',
-            'bodyEl.textContent = String(message ?? "");',
+            "const toastEl = document.createElement('div');",
+            'bodyEl.textContent = normalizedMessage;',
             'container.appendChild(toastEl);',
         ],
         "chat toast hardening",
     )
-    assert_forbidden_snippets(
-        source,
-        [
-            'container.insertAdjacentHTML("beforeend", toastHtml);',
-            '${message}',
-        ],
-        "unsafe chat toast rendering",
-    )
+    for toast_source in (source, global_source):
+        assert_forbidden_snippets(
+            toast_source,
+            [
+                'container.insertAdjacentHTML("beforeend", toastHtml);',
+                '${message}',
+                'bodyEl.innerHTML',
+            ],
+            "unsafe chat toast rendering",
+        )
 
 
 def test_document_share_modals_use_safe_rendering_and_delegated_clicks() -> None:
@@ -165,13 +176,14 @@ def test_masking_renderer_and_backend_identity_are_hardened() -> None:
 
     assert_required_snippets(
         chat_messages_source,
+        # #912 wraps each masked range in place over the rendered text nodes instead of
+        # rebuilding the message from a fragment; the span is still built as an element.
         [
-            "const fragment = document.createDocumentFragment();",
-            "fragment.appendChild(document.createTextNode(content.substring(lastIndex, range.start)));",
+            "const walker = document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT);",
             "const maskedSpan = document.createElement('span');",
             "maskedSpan.setAttribute('data-display-name', String(range.display_name ?? ''));",
             "maskedSpan.title = `Masked by ${String(range.display_name ?? 'Unknown User')} on ${timestamp}`;",
-            'messageText.replaceChildren(fragment);',
+            'domRange.surroundContents(maskedSpan);',
         ],
         "chat masking renderer hardening",
     )

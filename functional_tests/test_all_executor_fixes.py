@@ -2,7 +2,7 @@
 # test_all_executor_fixes.py
 """
 Test all executor fixes across multiple route files.
-Version: 0.228.007
+Version: 0.261.551
 
 This test validates that all executor references have been properly fixed
 across all route files that use background task processing.
@@ -70,10 +70,10 @@ def test_background_task_submission():
     
     try:
         import app
-        from flask import Flask
         
-        # Create test client to have application context
-        with app.app.app_context():
+        # Uploads submit background tasks from a request (Flask-Executor copies the
+        # request context into the task), so submit from one here too.
+        with app.app.test_request_context():
             executor = app.current_app.extensions['executor']
             
             # Test a simple background task

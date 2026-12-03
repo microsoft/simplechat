@@ -2,7 +2,7 @@
 # test_workflow_plan_replay_routes.py
 """
 Functional test for the saved-plan replay routes: preview and save a completed chat plan.
-Version: 0.261.317
+Version: 0.261.551
 Implemented in: 0.261.308
 Shared schedule policy coverage implemented in: 0.261.317
 
@@ -360,7 +360,8 @@ def test_a_refused_replay_run_reaches_the_bell_with_its_fixed_reason(h, monkeypa
         ("_save_workflow_run_record", lambda workflow, record: record),
         ("_save_workflow_run_item_record", lambda workflow, item: saved_items.append(deepcopy(item)) or item),
         ("_is_workflow_run_cancellation_requested", lambda workflow, run_id: False),
-        ("_ensure_workflow_conversation", lambda workflow: dict(conversation)),
+        # a93b2bf4e passes the run record and run id for scoped results delivery.
+        ("_ensure_workflow_conversation", lambda workflow, run_record=None, run_id=None: dict(conversation)),
         ("_create_user_message", lambda *args, **kwargs: {"id": "user-message", "conversation_id": conversation["id"]}),
         ("_initialize_workflow_assistant_tracking", lambda *args, **kwargs: ("assistant-message", None)),
         ("_prepare_workflow_url_access_context", lambda *args, **kwargs: {}),

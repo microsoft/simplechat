@@ -2,7 +2,7 @@
 # test_settings_secrets_exposure_hardening.py
 """
 Functional test for settings and secrets exposure hardening.
-Version: 0.242.059
+Version: 0.261.551
 Implemented in: 0.242.059
 
 This test ensures Admin Settings redacts stored secrets from browser markup while
@@ -18,6 +18,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ADMIN_ROUTE = os.path.join(REPO_ROOT, "application", "single_app", "route_frontend_admin_settings.py")
 SETTINGS_HELPER = os.path.join(REPO_ROOT, "application", "single_app", "functions_settings.py")
+# 90ff77ee1 moved the secret registry and helpers out of functions_settings.py.
+SECRET_UTILS = os.path.join(REPO_ROOT, "application", "single_app", "admin_settings_secret_utils.py")
 SETTINGS_TEST_ROUTE = os.path.join(REPO_ROOT, "application", "single_app", "route_backend_settings.py")
 ADMIN_TEMPLATE = os.path.join(REPO_ROOT, "application", "single_app", "templates", "admin_settings.html")
 AZURE_BILLING_PLUGIN = os.path.join(
@@ -87,7 +89,7 @@ def assert_not_contains(source, needle, description):
 def test_admin_secret_redaction_and_preservation():
     """Admin Settings should render redacted values and preserve stored submissions."""
     print("Testing Admin Settings secret redaction and preservation wiring...")
-    helper_source = read_source(SETTINGS_HELPER)
+    helper_source = read_source(SETTINGS_HELPER) + read_source(SECRET_UTILS)
     admin_route_source = read_source(ADMIN_ROUTE)
     template_source = read_source(ADMIN_TEMPLATE)
 

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the combined tabular Analyze output-schema deferral fix.
-Version: 0.250.189
+Version: 0.261.551
 Implemented in: 0.250.189
 
 This test ensures a combined (Analyze) tabular run with no upfront output hints
@@ -30,8 +30,12 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 IMPLEMENTED_VERSION = "0.250.189"
 EXPORT_MODULE = APP_ROOT / "functions_tabular_generated_exports.py"
 
+# 361fae679 kept the deferral and added passthrough CSV runs, whose schema is known
+# upfront: with no public schema the run starts from the passthrough schema, which is
+# empty (so None, deferred) for every other run.
 FIXED_LINE = (
-    "'output_schema': contract_internal_checkpoint_schema if contract_public_output_schema else None,"
+    "'output_schema': ( contract_internal_checkpoint_schema if contract_public_output_schema "
+    "else passthrough_output_schema or None ),"
 )
 BUGGY_LINE = "'output_schema': contract_internal_checkpoint_schema or None,"
 
@@ -123,7 +127,7 @@ def test_combined_run_with_no_output_hints_defers_schema():
 def test_run_creation_source_uses_the_deferral_fix():
     """Guard against silently reverting the one-line output_schema fix."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-    source = EXPORT_MODULE.read_text(encoding="utf-8")
+    source = " ".join(EXPORT_MODULE.read_text(encoding="utf-8").split())
     assert FIXED_LINE in source, "queue_tabular_generated_output_run must use the deferral fix"
     assert BUGGY_LINE not in source, "the lineage-only schema lock must not be reintroduced"
 
