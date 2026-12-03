@@ -2,7 +2,7 @@
 # test_agent_citation_full_results_modal.py
 """
 Functional test for full agent citation result hydration.
-Version: 0.240.048
+Version: 0.261.550
 Implemented in: 0.240.048
 
 This test ensures the chat UI can lazy-load raw agent citation artifacts and
@@ -41,7 +41,9 @@ def test_route_exposes_agent_citation_artifact_endpoint():
         "@bp.route('/api/conversation/<conversation_id>/agent-citation/<artifact_id>', methods=['GET'])",
         'build_message_artifact_payload_map',
         "artifact_payload_map.get(str(artifact_id or ''))",
-        "return jsonify({'citation': citation})",
+        # #912 refreshes Azure Maps tile tokens and disables caching on the response.
+        "response = jsonify({'citation': refresh_azure_maps_citation_payload(citation)})",
+        'return _disable_response_caching(response)',
     ]
 
     missing = [snippet for snippet in required_snippets if snippet not in route_source]
