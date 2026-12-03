@@ -12,7 +12,7 @@ was changed.
 | Finding | Evidence | Cause |
 | --- | --- | --- |
 | A chart drawn with no values | One turn asked for the federal deficit of five fiscal years and a simple chart. The reply held a bar chart whose five values were all empty, and the chart was reported as delivered | The web search returned excerpts without the annual figures. The answer step is told to include a requested chart and not to invent values, so it wrote the chart with no values. The server checked only that a chart block was there |
-| A question's planning status left at running | A user message kept `planning_status: running` after its run had paused for a file and then completed. Another kept `failed` although the second attempt of its turn completed | The planning worker set the status from the frames it read. A run that paused and was finished later, an attempt the server started after a failed one, and a retry the person started all ended where no worker was reading |
+| A question's planning status left at running | Five turns of the run paused for a file and then completed. All five questions still read `planning_status: running` in their saved messages, and no other question in those five conversations does. One more question reads `failed` although the second attempt of its turn completed | The planning worker set the status from the frames it read. A run that paused and was finished later, an attempt the server started after a failed one, and a retry the person started all ended where no worker was reading |
 | Two clarification questions the test did not expect | One turn was asked how often a "repeatable" review should run. One was asked which of two selected document sets is "the quality file" | The planner's judgment in both. See below |
 
 ## What changed
