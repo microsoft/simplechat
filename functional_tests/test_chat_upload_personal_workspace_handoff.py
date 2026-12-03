@@ -1,7 +1,7 @@
 # test_chat_upload_personal_workspace_handoff.py
 """
 Functional test for chat upload personal workspace handoff.
-Version: 0.261.547
+Version: 0.261.549
 Implemented in: 0.241.203; expanded in: 0.241.207, 0.241.208, and 0.241.209
 
 This test ensures chat uploads are wired to queue personal workspace documents,

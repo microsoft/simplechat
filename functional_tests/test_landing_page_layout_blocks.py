@@ -2,7 +2,7 @@
 # test_landing_page_layout_blocks.py
 """
 Functional test for home page layout blocks, content width and per-location title switches.
-Version: 0.261.535
+Version: 0.261.547
 Implemented in: 0.261.535
 
 This test ensures that:
@@ -12,15 +12,21 @@ This test ensures that:
     Markdown renderer, so a block cannot carry script;
   - the classic server parser, the V2 parser and the classic admin preview use the same
     patterns, so the three renderings agree;
-  - the retired ``hide_app_title`` switch migrates to the three per-location switches.
+  - the retired ``hide_app_title`` switch migrates to the three per-location switches;
+  - the classic and V2 editor toolbars each offer a Cards button that inserts a
+    ``:::columns cards`` block (added in 0.261.547).
 """
 
+import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import bleach
 import markdown2
+import pytest
 from markupsafe import Markup
 
 sys.path.append(str(Path(__file__).resolve().parent))
@@ -205,6 +211,64 @@ def test_shown_title_and_migrated_documents():
     already = {"show_app_title_in_navigation": False}
     assert migrate(already) is False
     assert already == {"show_app_title_in_navigation": False}
+
+
+CLASSIC_CARDS_SCRIPT = r"""
+const fs = require('fs');
+global.window = {};
+eval(fs.readFileSync(process.argv[1], 'utf8'));
+const button = window.adminLandingLayout.buildToolbar().find((item) => item && item.name === 'landing-cards');
+if (!button) {
+    console.log(JSON.stringify({ found: false }));
+    process.exit(0);
+}
+let inserted = '';
+const editor = {
+    codemirror: {
+        getCursor: () => ({ line: 0, ch: 0 }),
+        getSelection: () => '',
+        replaceSelection: (text) => { inserted = text; },
+        focus: () => {},
+    },
+};
+button.action(editor);
+console.log(JSON.stringify({ found: true, title: button.title, inserted }));
+"""
+
+
+def test_classic_toolbar_cards_button_inserts_cards():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required to run the classic editor toolbar")
+    result = subprocess.run(
+        [node, "-e", CLASSIC_CARDS_SCRIPT, str(JS_PARSER)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    assert output["found"], "classic toolbar has no landing-cards button"
+
+    nodes = layout.parse_landing_layout(output["inserted"])
+    assert len(nodes) == 1
+    assert nodes[0]["kind"] == "columns"
+    assert nodes[0]["style"] == "cards"
+    assert len(nodes[0]["columns"]) == 3
+
+    html = _render(output["inserted"])
+    assert '<div class="landing-columns landing-columns-3 landing-columns-cards">' in html
+
+
+def test_v2_toolbar_offers_cards_action():
+    source = (REPO_ROOT / "application" / "v2_ui" / "src" / "components" / "admin" / "fields.tsx").read_text(
+        encoding="utf-8"
+    )
+    assert re.search(r"label:\s*'Cards',[^}]*insert:\s*\(\)\s*=>\s*cardsTemplate\(3\)", source)
+    template = re.search(r"function cardsTemplate\(count: number\): string \{.*?\n\}", source, re.S)
+    assert template and ":::columns cards" in template.group(0)
+    # The column buttons no longer tell administrators to edit the fence by hand.
+    assert 'Write ":::columns cards"' not in source
 
 
 if __name__ == "__main__":

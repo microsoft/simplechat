@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v0.261.547)**
+### **(v0.261.549)**
 
 #### Bug Fixes
 
@@ -12,6 +12,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Four entries stay listed with a product reason naming the commit: the Custom network-policy controls repeated with the same ids and names (2546e4d16, two entries), the Microsoft 365 retrieval card with no sidebar destination (b8a754182), and the collaboration upload placeholder renamed to `[UPLOADED_IMAGE]` (#1160). The stream conversation-reference probe is now marked blocked: replies are published with a transactional batch (55168baef) that its recorded offline Cosmos double does not implement.
     *   `functional_tests/known_failures.txt` goes from 315 entries to 274.
     *   (Ref: `functional_tests/known_failures.txt`, `test_admin_send_feedback_tab.py`, `test_admin_settings_sidebar_card_parity.py`, `test_ai_connection_text_consumers.py`, `test_chat_scope_tag_filter_fix.py`, `test_chat_error_response_sanitization.py`, `docs/contributing/testing.md`)
+
+### **(v0.261.547)**
+
+#### User Interface Enhancements
+
+*   **Cards Button In The Home Page Text Editor**
+    *   The home page text editor in classic Admin Settings (Branding) and V2 Admin Settings (Appearance) has a Cards button. It inserts three `:::columns cards` columns, each drawn as a card, ready to edit. Before, cards meant inserting columns and changing `:::columns` to `:::columns cards` by hand.
+    *   The column buttons' tooltips and the help text under the editor now point to the button instead of the manual edit.
+    *   (Ref: `admin_landing_layout.js`, `fields.tsx`, `admin/_panes/branding.html`, `test_landing_page_layout_blocks.py`, `HOME_PAGE_LAYOUT_AND_TITLE_PLACEMENT.md`)
 
 ### **(v0.261.546)**
 

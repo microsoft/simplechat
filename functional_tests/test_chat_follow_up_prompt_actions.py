@@ -1,7 +1,7 @@
 # test_chat_follow_up_prompt_actions.py
 """
 Functional test for chat follow-up prompt actions.
-Version: 0.261.547
+Version: 0.261.549
 Implemented in: 0.241.050
 
 This test ensures assistant next-step suggestions are rendered as prompt actions

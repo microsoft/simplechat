@@ -2,7 +2,7 @@
 # test_azure_maps_inline_artifact_hydration_fix.py
 """
 Functional test for the Azure Maps inline artifact hydration fix.
-Version: 0.261.547
+Version: 0.261.549
 Implemented in: 0.241.053
 
 This test ensures the inline Azure Maps renderer prefers hydrated artifact

@@ -1,7 +1,7 @@
 # test_fact_memory_streaming_context_fix.py
 """
 Functional test for fact memory chat-context parity.
-Version: 0.261.547
+Version: 0.261.549
 Implemented in: 0.240.050; 0.240.051
 
 This test ensures both standard and streaming agent chat paths inject saved fact
