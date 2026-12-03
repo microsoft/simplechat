@@ -288,6 +288,26 @@ built in 0.261.524. Still to build, in order:
     declares what it reads its column as. A column whose cells can all be read with either
     decimal mark is still the program's to declare.
 
+State after the run of 2 to 3 December 2026 on 0.261.546 (157 of 169 runs completed; 54
+findings returned to calculation authors, 62 and 90 in the two runs before; 2 calculation
+steps without a program, 6 and 18 before; six failed answer checks corrected inside their
+own run). Built from it in 0.261.549, described in
+[ORCHESTRATION_EIGHTH_RUN_FINDINGS_FIX.md](../fixes/ORCHESTRATION_EIGHTH_RUN_FINDINGS_FIX.md):
+
+- Item 4 is built: the documents behind an earlier result are worked out oldest run first,
+  from the conversation's runs before they are narrowed.
+- Item 1, the slide deck half: the composer was already told a deck was refused, in one
+  sentence that listed every way a slide can fail to fit. It is now told the slide, the
+  shape, the rule and the measurements. The PDF and Word half is not built.
+- Item 2, in part: an attempt whose failed steps all failed on a provider condition that
+  passes is followed to the round limit and is not stopped as a stall. Waiting inside the
+  step, and the web search agent's error code, are not built.
+- Item 3 is now the largest cause of a turn that ends with nothing. Three turns gathered
+  what they needed and then failed to prepare one file; both successors the server has
+  (the same plan again, an answer from partial search results) did not fit, and two of the
+  three ended with no answer. The third successor of section 7.5 is the next build: an
+  answer from what the completed steps hold, with what was not delivered stated.
+
 Not in the harness: the web search model's quota, file render time under load (item 54), the
 sign-in session that expires without a message, and the agent cases.
 

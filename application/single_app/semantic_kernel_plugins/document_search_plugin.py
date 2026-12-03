@@ -528,6 +528,9 @@ class DocumentSearchPlugin(BasePlugin):
             return {
                 "error": error.public_message, "error_code": error.code,
                 "validation_rule": error.validation_rule,
+                # Which supplied arguments the refusal is about, and that nothing was read.
+                **({"unsupported_arguments": list(error.refused_arguments)} if error.refused_arguments else {}),
+                "source_read_performed": False,
             }
         except ScreeningError as error:
             return {"error": error.public_message, "error_code": error.code, "status_code": error.status_code}

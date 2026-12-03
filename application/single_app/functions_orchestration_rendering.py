@@ -956,6 +956,22 @@ class OrchestrationRenderingService:
         """Current per-file state; one unavailable file cannot hide its siblings."""
         return [projection for projection, _ in self._public_records(run_id)]
 
+    def public_outputs_and_artifacts(self, run_id):
+        """Current per-file state and the committed files' cards, from one read of each file.
+
+        The page reads a run's detail every few seconds while files are pending. That read
+        asked for the two lists one after the other, and each list read and authorized every
+        file again: about three seconds a file, up to 27 seconds for three, which is longer
+        than the page waits for an answer (run 12: 730 of 732 slow run reads spent their
+        time here). The same check of the same file in the same request, made once.
+        """
+        outputs, artifacts = [], []
+        for projection, record in self._public_records(run_id):
+            outputs.append(projection)
+            if record is not None and projection["available"] and record["state"] == "completed":
+                artifacts.append(committed_artifact_card(record))
+        return outputs, artifacts
+
     def claim_due(self, output_id, *, worker_id=None):
         record = self.store.get(output_id)
         if record["state"] in {"completed", "cancelled", "failed"}:

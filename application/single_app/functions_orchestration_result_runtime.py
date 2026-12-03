@@ -15,7 +15,7 @@ from content_screening.contracts import DocumentHeldError, ScreeningError
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_analysis_access import analysis_source_snapshot
-from functions_evidence_status import evidence_status_from_sources
+from functions_evidence_status import STATUS_SUGGESTIONS, evidence_status_from_sources
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCancelledError, OrchestrationInvocationControlError, OrchestrationInvocationServiceError,
 )
@@ -411,6 +411,12 @@ def _search_evidence_citations(reader, prepared):
     return associated
 
 
+# Capabilities that read their sources themselves, so their own completeness says what was read.
+_SOURCE_READING_CAPABILITIES = frozenset({
+    'tabular_analyze', 'tabular_inspect', 'document_analyze', 'document_compare', CAPABILITY_ACTION_INVOKE,
+})
+
+
 def read_result_document_citations(context, reference, *, evidence_status_out=None):
     """Project document provenance from the exact final result, never ambient work."""
     service = require_result_service(context)
@@ -672,6 +678,14 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
                 if type(coverage) is not dict or type(coverage.get('citations', [])) is not list:
                     raise ResultContractError('result_citations_invalid')
                 retained_citations = coverage.get('citations', [])
+        if producer.capability_id in _SOURCE_READING_CAPABILITIES:
+            # A step that reads its sources itself (a calculation over whole tables, an
+            # analysis, a native read) states what it read by its own completeness (from
+            # 0.261.549). Only a search reported a state before, so an answer that searched
+            # one file and calculated over another was labelled partial evidence.
+            read_state = 'complete' if current.completeness.status == 'complete' else 'partial'
+            for source in lineage['sources']:
+                source_outcomes.setdefault(source_key(source), {})[key] = read_state
         for citation in retained_citations:
             if type(citation) is not dict or citation.get('source_type') not in (None, 'document'):
                 raise ResultContractError('result_citations_invalid')
@@ -769,9 +783,17 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
             if count is not None:
                 row["evidence_count"] = count
             rows.append(row)
-        evidence_status_out["value"] = evidence_status_from_sources(
-            rows, partial=root.completeness.status == 'partial',
-        )
+        status = evidence_status_from_sources(rows, partial=root.completeness.status == 'partial')
+        known = [row for row in rows if row["state"] != "unknown"]
+        if status is not None and known and len(known) != len(rows):
+            # A source no step reported on is listed as unknown; it does not make the
+            # evidence that was returned partial. The sources an answer did not use are
+            # stated by the selected-sources note.
+            status["state"] = evidence_status_from_sources(
+                known, partial=root.completeness.status == 'partial',
+            )["state"]
+            status["suggestions"] = list(STATUS_SUGGESTIONS.get(status["state"], ()))
+        evidence_status_out["value"] = status
     return projected
 
 

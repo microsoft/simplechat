@@ -132,7 +132,13 @@ _ERROR_MESSAGES = {
 
 
 class OfficeRenderError(ValueError):
-    """Stable errors; only source-unavailable and renderer I/O failures are retryable."""
+    """Stable errors; only source-unavailable and renderer I/O failures are retryable.
+
+    ``detail`` is set where a slide layout is refused: which slide and shape broke which
+    rule, in positions and measurements only, for the author of the slides to act on.
+    """
+
+    detail = None
 
     def __init__(self, code: str):
         self.code = code

@@ -32,6 +32,7 @@ from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, external_effect_capability_ids, get_capability,
 )
+from functions_orchestration_schema import failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
 
 REACTIVE_LOOP_SETTING = 'enable_chat_orchestration_reactive_loop'
@@ -143,6 +144,23 @@ def _failed_steps(record):
     )
 
 
+def _failed_transiently(record):
+    """Whether every step that failed, failed on a condition of its provider that passes.
+
+    A rate limit or a provider outage met twice is not the attempt making no progress: the
+    request was never judged. Such an attempt is followed until the round limit, not stopped
+    as stalled (from 0.261.549). In one test run an image step was rate limited on two
+    attempts and no third was made, where the run before had delivered on its third.
+    Steps that only waited on a failed step are not counted.
+    """
+    failures = [
+        step.get('failure') for step in (record or {}).get('execution_steps') or []
+        if isinstance(step, dict) and step.get('status') == 'failed'
+        and (step.get('failure') or {}).get('code') != 'dependency_unavailable'
+    ]
+    return bool(failures) and all(failure_is_transient(failure) for failure in failures)
+
+
 def automatic_continuation(record, recovery, settings, *, parent=None):
     """Whether a failed attempt may be followed by the next one without the user's sign-off.
 
@@ -192,7 +210,7 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         if not isinstance(parent, dict) or parent.get('id') != record['retry_of_run_id']:
             return None, OUTCOME_STALLED
         failed = _failed_steps(record)
-        if failed and failed == _failed_steps(parent):
+        if failed and failed == _failed_steps(parent) and not _failed_transiently(record):
             return None, OUTCOME_STALLED
     return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
 

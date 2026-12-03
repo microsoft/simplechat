@@ -16460,6 +16460,10 @@ def resolve_streaming_multi_endpoint_gpt_config(settings, data, user_id, active_
     )
 
 
+# What a reply says when its agent ended without writing one.
+AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply. Send the request again to get an answer.'
+
+
 def classify_agent_stream_retry_mode(stream_error):
     """Return retry details for agent streaming failures that can recover without tools."""
     normalized_error = str(stream_error or '').lower()
@@ -27713,6 +27717,23 @@ def register_route_backend_chats(bp):
                             if agent_stream is not None and hasattr(agent_stream, 'aclose'):
                                 loop.run_until_complete(agent_stream.aclose())
                             restore_agent_stream_retry_state(selected_agent, retry_state)
+
+                        if not accumulated_content.strip():
+                            # An agent that ends without writing anything is not saved as an empty,
+                            # completed answer (from 0.261.549; one did in a test run, after a
+                            # successful tool call). The reply says so. The agent is not invoked
+                            # again here: that would run its tools a second time.
+                            log_event(
+                                "[STREAMING] Agent stream returned no assistant content.",
+                                extra={
+                                    "conversation_id": conversation_id,
+                                    "agent_name": agent_name_used,
+                                    "retried": agent_retry_plan is not None,
+                                },
+                                level=logging.WARNING,
+                            )
+                            accumulated_content = AGENT_EMPTY_REPLY_NOTE
+                            yield f"data: {json.dumps({'content': accumulated_content})}\n\n"
 
                         actual_model_used = (
                             getattr(selected_agent, 'last_run_model', None)

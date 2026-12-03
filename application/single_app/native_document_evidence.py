@@ -35,6 +35,11 @@ NATIVE_INSPECTION_ERROR_MESSAGES = {
         "inventories. Request sections=comments without those arguments. "
         "This does not mean the source is missing."
     ),
+    "native_paging_arguments_unsupported": (
+        "native_cursor and cell_range page or read an Excel, PDF or PowerPoint inventory. "
+        "This file format has no such inventory: its report is returned whole. Request it "
+        "without those arguments. This does not mean the source is missing."
+    ),
 }
 
 

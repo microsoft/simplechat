@@ -702,9 +702,22 @@ def _parse_deliverables(raw, workflow_allowed=False):
             elif workflow_allowed and reason in WORKFLOW_UNAVAILABLE_REASONS:
                 message = WORKFLOW_UNAVAILABLE_REASONS[reason]
             else:
+                # The reason given and the reasons there are, stated (from 0.261.549). The
+                # refusal used to point at a list by name only; a planner that had written a
+                # reason of its own wrote it again and the request was not planned (run 12).
+                allowed = [*UNAVAILABLE_REASONS, *(WORKFLOW_UNAVAILABLE_REASONS if workflow_allowed else ())]
+                given = (
+                    'has no unavailable_reason; it needs one of' if not isinstance(reason, str) or not reason.strip()
+                    # Repeated only when it is written as a code, as the listed reasons are.
+                    else f'has unavailable_reason "{reason}", which is not one of'
+                    if re.fullmatch(r'[A-Za-z0-9_.-]{1,60}', reason)
+                    else 'has an unavailable_reason that is not one of'
+                )
                 raise DeliverableError(
-                    f'Unavailable deliverable "{identifier}" needs an unavailable_reason from '
-                    'capability_availability.deliverables.unavailable_reasons.', rule='invalid_unavailable_reason',
+                    f'Unavailable deliverable "{identifier}" {given}: {", ".join(allowed)}. '
+                    'Status unavailable states one of these facts about this deployment and no '
+                    'other reason. A deliverable that none of them describes has status planned.',
+                    rule='invalid_unavailable_reason',
                 )
             deliverable['unavailable_reason'] = reason
             deliverable['unavailable_message'] = message

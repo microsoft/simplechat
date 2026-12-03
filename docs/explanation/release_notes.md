@@ -2,6 +2,22 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.549)**
+
+#### Bug Fixes
+
+*   **Findings Of The Eighth Orchestration Test Run**
+    *   A slide deck that is refused tells its author which slide and shape broke which rule, with the measurements, or which part of the deck's schema it broke. Three decks in one run were corrected twice from one generic sentence and came back unchanged.
+    *   The calculation engine states the values its `allocation_status` and `cumulative_status` columns hold and refuses a comparison with a value they never hold. A program that tested for a value the column never holds had classed every payment as unallocated and reported no overpayment.
+    *   The author of a calculation is shown the lowest and highest of each numeric field of its result and the values of each field with few of them, before it accepts the result.
+    *   Colliding date ranges in a join are counted for the whole join by the way they collide, and left rows without a match say why (an empty key, a key no right row holds, no range that holds the date).
+    *   A planner that marks a deliverable unavailable for a reason of its own is shown the reasons there are. A paging argument sent for a Word file is refused as a request the action can correct, not as an unreadable source.
+    *   "Partial document evidence" is no longer shown when one source was searched and another was calculated over, and a follow-up answer built on an earlier result is no longer told it used none of the selected sources.
+    *   A rate limit met on two attempts is followed by a third instead of being stopped as a stall. An agent that ends without writing a reply is no longer saved as an empty answer.
+    *   A run's status read reads each of its files once instead of twice. It took up to 27 seconds while files were pending, longer than the page waits.
+    *   A reply without an answer opens with one plain sentence, lists what was not delivered and the cause, and no longer lists a skipped step as a second failure or points to the run details.
+    *   (Ref: `functions_generated_office_adapters.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_deliverables.py`, `functions_search_service.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_services.py`, `functions_orchestration_progress.py`, `functions_orchestration_rendering.py`, `functions_orchestration_schema.py`, `route_backend_chats.py`, `ORCHESTRATION_EIGHTH_RUN_FINDINGS_FIX.md`)
+
 ### **(v0.261.546)**
 
 #### Bug Fixes

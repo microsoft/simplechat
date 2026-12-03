@@ -3127,7 +3127,7 @@ FAILURE_MESSAGES = {
         'Review the source schema and calculation plan; no result was published.'
     ),
     STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
-    'completeness_incomplete': "The answer still needs an adjustment after checking. Your progress is saved.",
+    'completeness_incomplete': 'Part of the response did not pass its final check and was held back.',
     'completeness_unavailable': "I couldn't finish checking the prepared answer. Your progress is saved.",
     'search_result_too_large': (
         'The full search response exceeds the retained-result storage budget. No shortened result was '
@@ -3427,22 +3427,39 @@ def failure_repeats_on_retry(failure):
 ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this answer may be incomplete.'
 
 
+def failure_heading(*, partial=False, cancelled=False):
+    """The one sentence that opens a reply whose run did not complete."""
+    return 'The run was stopped.' if cancelled else (
+        "I couldn't finish all of this request." if partial else "I couldn't complete this request."
+    )
+
+
+def failure_causes(failures):
+    """What stopped the run, one line each, for the reply.
+
+    A step that did not run because an earlier one failed is a consequence of that failure,
+    not another cause, so it is left out wherever a cause is stated (from 0.261.549).
+    """
+    stated = [safe_failure(value) for value in failures or []]
+    causes = [failure for failure in stated if failure.get('code') != 'dependency_unavailable'] or stated
+    return list(dict.fromkeys(failure['message'] for failure in causes))
+
+
 def failure_explanation(failures, *, partial=False, cancelled=False, answered=False):
     """The fixed text a reply carries when its run did not complete.
 
     A reply that already holds an answer gets one plain sentence: the details and the retry
     controls belong to the run's own notice, not to the body of the answer.
+
+    From 0.261.549 the text is the heading and the causes only. It used to end by sending
+    the reader to the run details, list a skipped step beside the failure that skipped it,
+    and say "partially completed" in the harness's own words. The run's notice, shown under
+    the reply, holds the retry control and the details.
     """
     if answered and partial and not cancelled:
         return ANSWERED_PARTIAL_NOTE
-    facts = [safe_failure(value)['message'] for value in failures or []]
-    facts = list(dict.fromkeys(facts))
-    heading = 'The run was stopped.' if cancelled else (
-        'The request was only partially completed.' if partial else 'The request could not be completed.'
-    )
-    return heading + ('\n\n' + '\n'.join(facts) if facts else '') + (
-        '\n\nCheck the run details for saved progress and retry availability.'
-    )
+    facts = failure_causes(failures)
+    return failure_heading(partial=partial, cancelled=cancelled) + ('\n\n' + '\n'.join(facts) if facts else '')
 
 
 def build_step_result(
