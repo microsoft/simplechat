@@ -302,11 +302,17 @@ own run). Built from it in 0.261.549, described in
 - Item 2, in part: an attempt whose failed steps all failed on a provider condition that
   passes is followed to the round limit and is not stopped as a stall. Waiting inside the
   step, and the web search agent's error code, are not built.
-- Item 3 is now the largest cause of a turn that ends with nothing. Three turns gathered
-  what they needed and then failed to prepare one file; both successors the server has
-  (the same plan again, an answer from partial search results) did not fit, and two of the
-  three ended with no answer. The third successor of section 7.5 is the next build: an
-  answer from what the completed steps hold, with what was not delivered stated.
+- Item 3, in part: a third successor is built for one case. Three turns gathered what they
+  needed and then failed to prepare one file; both successors the server had (the same
+  plan again, an answer from partial search results) did not fit, and two of the three
+  ended with no answer. Where only a file's content or rendering failed, the server now
+  derives a plan that writes that content as the reply. It is server-derived, so the
+  existing checks on a continuation apply to it unchanged. A failed calculation or search
+  is not answered this way; that still needs the planner to revise the plan (section 7.5,
+  items 5 to 7).
+- A measure for the gaps themselves: every finding records whether it held anything to
+  act on, and a turn counts findings without detail and failed steps whose author was
+  never asked again. The next run lists the checks to give an observation, by code.
 
 Not in the harness: the web search model's quota, file render time under load (item 54), the
 sign-in session that expires without a message, and the agent cases.

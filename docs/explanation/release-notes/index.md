@@ -432,9 +432,13 @@ This page includes the latest release notes inline. Older release sections are s
     *   A planner that marks a deliverable unavailable for a reason of its own is shown the reasons there are. A paging argument sent for a Word file is refused as a request the action can correct, not as an unreadable source.
     *   "Partial document evidence" is no longer shown when one source was searched and another was calculated over, and a follow-up answer built on an earlier result is no longer told it used none of the selected sources.
     *   A rate limit met on two attempts is followed by a third instead of being stopped as a stall. An agent that ends without writing a reply is no longer saved as an empty answer.
-    *   A run's status read reads each of its files once instead of twice. It took up to 27 seconds while files were pending, longer than the page waits.
+    *   A run's status read authorizes its files once, inside one bounded read that checks shared results once and re-checks everything on fresh authority before it returns. It took up to 27 seconds while files were pending, longer than the page waits. Nothing is kept between reads.
+    *   A turn that gathered everything and could not make one file now answers from the completed work and says the file was not created, when trying the same plan again would stall.
+    *   Every finding returned to a model records whether it held anything to act on. Findings without detail and failed steps that were never offered a correction are counted per turn and logged by code.
+    *   The V2 page renews the platform sign-in session when it lapses and sends again the request that was turned away, so a long-open page no longer loses a message or stops updating until it is reloaded.
+    *   A web search made directly from chat that fails is made again after 3 and 10 seconds.
     *   A reply without an answer opens with one plain sentence, lists what was not delivered and the cause, and no longer lists a skipped step as a second failure or points to the run details.
-    *   (Ref: `functions_generated_office_adapters.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_deliverables.py`, `functions_search_service.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_services.py`, `functions_orchestration_progress.py`, `functions_orchestration_rendering.py`, `functions_orchestration_schema.py`, `route_backend_chats.py`, `ORCHESTRATION_EIGHTH_RUN_FINDINGS_FIX.md`)
+    *   (Ref: `functions_generated_office_adapters.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_deliverables.py`, `functions_search_service.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_services.py`, `functions_orchestration_progress.py`, `functions_orchestration_rendering.py`, `functions_orchestration_schema.py`, `functions_orchestration_recovery.py`, `functions_orchestration_turn_ledger.py`, `route_backend_chats.py`, `apiClient.ts`, `ORCHESTRATION_EIGHTH_RUN_FINDINGS_FIX.md`)
 
 ### **(v0.261.546)**
 

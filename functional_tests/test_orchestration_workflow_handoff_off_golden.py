@@ -55,8 +55,8 @@ that applies whatever the gated setting says:
   e7c179a0f (model_scope_type/model_scope_id) and 785b14b7d (public_source_policy).
 
 Recaptured in 0.261.549 (findings of the eighth orchestration test run). Every difference is
-the calculation column rules in the capability contracts: the values allocation_status and
-cumulative_status hold.
+the calculation column rules in the capability contracts (the values allocation_status and
+cumulative_status hold) or a line number in a planner log site.
 
 Recaptured in 0.261.540 (findings of the sixth orchestration test run). Every difference is
 the calculation grammar's text in the capability contracts (an empty effective date, and one

@@ -560,5 +560,74 @@ def test_an_agent_that_writes_nothing_is_not_saved_as_an_empty_answer():
     assert "invoke_stream" not in guard
 
 
+def test_a_finding_with_nothing_to_act_on_is_counted_and_logged(monkeypatch):
+    ledger_module = importlib.import_module("functions_orchestration_turn_ledger")
+    logged = []
+    monkeypatch.setattr(ledger_module, "log_event", lambda message, **kwargs: logged.append((message, kwargs)))
+    has_detail = ledger_module.finding_has_detail
+    # Codes and positions name a rule; an observation gives something to act on.
+    assert has_detail({"category": "relational_match_ambiguous", "check": "left_reuse", "step_index": 3}) is False
+    assert has_detail({"category": "x", "location": {"step_op": "join"}, "program": {"steps": [1]}}) is False
+    assert has_detail({"category": "x", "feedback": {"left_rows": 4}}) is True
+    assert has_detail({"error_code": "x", "unsupported_arguments": ["native_cursor"]}) is True
+    # Text does not say by its shape.
+    assert has_detail("The plan must name a selected document.") is None
+
+    ledger = ledger_module.TurnLedger()
+    author = ledger_module.Exchange(ledger, "step", "program_author", 4, run_id="run-1", step_id="calculate")
+    author.call()
+    author.told({"category": "relational_match_ambiguous", "check": "effective_interval_overlap"},
+                code="relational_match_ambiguous", rule="effective_interval_overlap")
+    author.call()
+    author.told({"category": "relational_match_missing", "feedback": {"left_rows": 4}}, code="relational_match_missing")
+    ledger.append("step", "server", "ended", run_id="run-1", step_id="calculate", outcome="failed", code="result_invalid")
+    # A step that failed and whose author was never asked again, and one that only waited.
+    ledger.append("step", "server", "ended", run_id="run-1", step_id="read", outcome="failed", code="step_failed")
+    ledger.append("step", "server", "ended", run_id="run-1", step_id="write", outcome="failed", code="dependency_unavailable")
+    summary = ledger.summary()
+    assert (summary["finding_count"], summary["finding_without_detail_count"]) == (2, 1)
+    assert summary["failed_step_without_correction_count"] == 1
+    bare = [extra for message, extra in logged if message.endswith("A finding was returned without detail.")]
+    assert len(bare) == 1
+    assert bare[0]["extra"]["ledger_author"] == "program_author"
+    assert bare[0]["extra"]["finding_code"] == "relational_match_ambiguous"
+    assert bare[0]["extra"]["finding_rule"] == "effective_interval_overlap"
+    # The log keeps the code and rule of such a finding.
+    appinsights = _read("application", "single_app", "functions_appinsights.py")
+    assert '"findingcode", "findingrule",' in appinsights
+
+
+def test_a_directly_made_web_search_that_fails_is_made_again():
+    chats = _read("application", "single_app", "route_backend_chats.py")
+    assert "WEB_SEARCH_RETRY_WAIT_SECONDS = (3, 10)" in chats
+    retry = chats[chats.index("search_waits = WEB_SEARCH_RETRY_WAIT_SECONDS if ("):]
+    retry = retry[:retry.index("except FoundryAgentInvocationError as exc:")]
+    # Only a search made directly; one inside an orchestration step is that step's single invocation.
+    assert "invocation_capture is None and _execution_control is None" in retry
+    assert "for search_attempt in range(len(search_waits) + 1):" in retry
+    # A stop is never retried, and neither is a refusal of the request itself.
+    assert retry.index("except OrchestrationExecutionStopped:") < retry.index("except Exception as search_error:")
+    assert "refused = isinstance(status, int) and 400 <= status <= 499 and status not in (408, 429)" in retry
+    assert "if search_attempt >= len(search_waits) or refused:" in retry
+    assert "time.sleep(search_waits[search_attempt])" in retry
+
+
+def test_a_listed_source_takes_the_name_its_run_holds():
+    runtime = importlib.import_module("functions_orchestration_result_runtime")
+    status = {"state": "complete", "sources": [
+        {"name": "memo.docx", "document_id": "doc-1", "state": "complete"},
+        {"name": "Selected source 2", "document_id": "doc-2", "state": "complete"},
+        {"name": "Selected source 3", "document_id": "doc-3", "state": "unknown"},
+    ]}
+    context = types.SimpleNamespace(
+        execution_manifest=[{"document_id": "doc-2", "file_name": "ledger.csv"}], source_manifest=[],
+        seeds={"document_labels": {"doc-1": "Another name", "doc-3": "bank.csv"}},
+    )
+    runtime._name_unnamed_sources(context, status)
+    # A name a citation gave is kept; the others come from the run's manifest and labels.
+    assert [row["name"] for row in status["sources"]] == ["memo.docx", "ledger.csv", "bank.csv"]
+    runtime._name_unnamed_sources(context, None)
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

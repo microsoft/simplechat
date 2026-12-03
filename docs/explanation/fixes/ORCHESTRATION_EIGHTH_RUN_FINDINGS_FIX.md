@@ -27,8 +27,9 @@ the saved runs.
 | An empty answer saved as complete | One agent turn: one successful tool call, then a reply of no characters | The agent path had no check for an empty reply; the plain model path has one |
 | A slow run-status read | 732 reads took 2 seconds or longer; 83 took 10 or longer and 9 took 20 or longer, which is longer than the page waits | The time is in projecting the run's files (730 of the 732). The read asked for two lists, each of which read and authorized every file again, and each authorization checked the file's sources twice: about 3 seconds a file |
 | A failed turn's message | Five stacked sentences in the harness's words, a step that only waited listed as a second failure, and a pointer to "run details" | The text was assembled from every failure's message under the delivery notes |
-| Web search errors | Three classic chat searches failed in the first 80 seconds of the run | The search agent's model was rate limited (two) or returned a provider error (one). Nothing retries. Not changed here: see below |
-| The sign-in session | Every request redirected to sign-in from about 80 minutes into the run until a page was reloaded; one sent message was lost | The platform's sign-in layer redirects a request once its session lapses, and the page does not refresh it. Not changed here: see below |
+| Web search errors | Three classic chat searches failed in the first 80 seconds of the run | The search agent's model was rate limited (two) or returned a provider error (one). Nothing made the search again |
+| The sign-in session | Every request redirected to sign-in from about 80 minutes into the run until a page was reloaded; one sent message was lost | The platform's sign-in layer ends its session after a fixed time, eight hours by default, however active the page is. The browser had been signed in since the run before. From then on it redirects every request, which a page request cannot follow, so the request fails before the application receives it. The page did not renew the session |
+| A turn that ended with nothing | Two turns gathered what they needed, could not prepare one file, and gave no answer | The server had two ways to follow a failed attempt: the same plan again, and an answer from partial search results. Neither fits a file that cannot be made |
 
 ## What changed
 
@@ -79,6 +80,8 @@ the saved runs.
   read) states what it read by its own completeness.
 - A source no step reported on is listed as unknown and does not make the returned
   evidence partial.
+- A listed source takes the file name its run holds for it. A table read by a calculation
+  was listed as "Selected source 2".
 - The documents behind every result are worked out oldest run first, from the
   conversation's runs before they are narrowed, so a result made from an earlier result
   has that result's documents.
@@ -97,6 +100,55 @@ the saved runs.
 ### Run-status read
 
 - A run's detail reads each of its files once for both of its lists.
+- The files are authorized inside one bounded read of the result service. A manifest is
+  loaded once and a chain of earlier results is checked once, however many files share
+  it; before, each file's check walked the whole chain, twice. When the read ends,
+  everything it relied on is checked again on fresh authority. Nothing is kept from one
+  poll to the next, so access that is withdrawn is refused on the next read as before.
+
+### A turn that cannot make a file
+
+- A failed attempt in which only a file's content or its rendering failed can be followed
+  by an answer from the completed work. The plan is derived by the server from the failed
+  attempt alone: every completed step unchanged, the steps that did not complete left
+  out, and one compose step that reads what the content step read and writes it as the
+  reply, with the model the content step was given.
+- The server takes it when the same plan again would stall or repeat, within the round
+  limit. The person can also ask for it ("Use available information").
+- It passes the checks a saved plan gets and is checked against its parent like the
+  existing continuation, so a continuation that does not match what the server derives
+  is refused.
+- It is never derived for a plan that writes its own answer, for a step that is not a
+  file or its content (a calculation, a search), for a complete export of records, or from
+  an attempt that is itself such a continuation.
+- The reply states the file that was not created.
+
+### Findings with nothing to act on
+
+- Every finding records whether it held more than the rule it broke (an observation:
+  counts by name, values, paths, refused arguments). The judgment is by shape, so it
+  covers checks that do not exist yet.
+- A turn's record counts findings without detail and failed steps whose author was never
+  asked again. Each finding without detail is logged with its author, code and rule.
+  Grouped over a run, these are the checks to give an observation, before a step ends on
+  one of them.
+
+### Web search
+
+- A web search made directly from chat that fails is made again after 3 seconds and then
+  after 10. A search reads and changes nothing. A failure that says the request itself
+  was refused is not made again. A search inside an orchestration step is retried by the
+  run, as before.
+
+### The sign-in session
+
+- The page's session check no longer follows a redirect, so it sees a redirect to sign in
+  as one. It then asks the platform to renew the session. When the platform does, the
+  request that was turned away is sent again, once. Any other network error is never
+  sent again, because the application may have acted on it.
+- While the person is working, the page renews the platform session in the background
+  every thirty minutes.
+- Where the platform will not renew it, the page says sign-in is required.
 
 ### A reply without an answer
 
@@ -126,10 +178,20 @@ the saved runs.
 - `application/single_app/functions_orchestration_rendering.py`
 - `application/single_app/route_backend_orchestration.py`
 - `application/single_app/route_backend_chats.py`
+- `application/single_app/functions_orchestration_recovery.py`
+- `application/single_app/functions_orchestration_turn_ledger.py`
+- `application/single_app/functions_appinsights.py`
+- `application/v2_ui/src/lib/apiClient.ts`
+- `application/v2_ui/src/components/chat/OrchestrationRecoveryNotice.tsx`
 
 ## Testing
 
-- New `functional_tests/test_orchestration_run12_findings.py` (14 tests).
+- New `functional_tests/test_orchestration_run12_findings.py` (17 tests).
+- New `functional_tests/test_orchestration_completed_work_answer.py` (7 tests). One runs
+  the whole path on the real services: a deck that cannot be prepared, the failed
+  attempt, the continuation, and the reply.
+- `functional_tests/test_v2_app_session_recovery.mjs`: 4 tests added for the platform
+  session.
 
 ## What the logging added in 0.261.546 showed
 
@@ -140,16 +202,16 @@ the saved runs.
 
 ## Not changed, and not established
 
-- A turn whose attempts all stall still ends with no answer although its gather steps
-  succeeded (the deck turns). The server has two successors for a failed attempt, the same
-  plan again and an answer from partial search results; neither fits. Answering from what
-  was gathered and stating what was not delivered needs the third successor of the loop
-  proposal (section 7.5, second part). Not built.
-- Web search: the search agent's failure reaches the application as text only. Retrying it
-  as transient needs the run's error code, and the model's quota is a deployment setting.
-- The sign-in session: the page would have to refresh the platform session before it
-  lapses, and the platform's sign-in settings would have to allow it.
-- The page's own notice under a failed reply (its sentence and its buttons) is unchanged.
+- The answer from completed work covers one content step and its files. A turn whose
+  calculation or search fails still ends without an answer: answering there would put a
+  figure in the reply that no step established. The planner revising a plan after such a
+  failure (loop proposal, section 7.5, items 5 to 7) is not built.
+- Web search: the search model's quota is a deployment setting and is unchanged.
+- The sign-in session: the renewal was checked by hand against the test deployment (the
+  platform answered 200 and moved the token's expiry forward an hour). Whether it also
+  extends the eight-hour session cannot be read from a page and is not established.
+- The page's notice under a failed reply no longer repeats that the answer needs revision.
+  Its other sentences and its buttons are unchanged.
 - Two turns asked a question the test did not expect (how often a "repeatable" review
   should run; which of two selected file sets is "the quality file"). Planner judgment.
 - One answer excluded a shelter as stale where another counted it. The two questions read
