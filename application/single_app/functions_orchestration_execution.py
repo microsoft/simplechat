@@ -157,6 +157,7 @@ from functions_orchestration_memory import (
 from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_correction import larger_reply_budget
+from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_turn_ledger import ledger_scope, open_turn_ledger
 from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
@@ -1718,6 +1719,21 @@ class HarnessExecution:
         except (ResultContractError, ResultUnavailableError, PermissionError):
             return True
 
+    def _settle_question(self, status):
+        """Say on the person's question how this attempt of its turn ended.
+
+        Every attempt ends here, whoever started it and whether or not anything is reading
+        its frames, so the question's saved status follows its turn (from 0.261.551). A
+        status that cannot be saved is logged and changes nothing else.
+        """
+        try:
+            settle_planning_attempt(
+                self.lease.message_container, self.record["conversation_id"],
+                self.record.get("user_message_id"), self.record.get("turn_id"), status,
+            )
+        except Exception as exc:
+            _log_failure("A question's planning status could not be settled.", self.record, exc)
+
     def _finalize(self, result, error, *, refreshes=0):
         # Recovery is an application-owned store dependency, not an import-time dependency.
         from functions_orchestration_recovery import public_execution_fields
@@ -2140,6 +2156,7 @@ class HarnessExecution:
             application_version=getattr(getattr(self._bootstrap, "config", None), "VERSION", None),
             attempt_index=finalized.get("attempt_index"), message_saved=True,
         )
+        self._settle_question(status)
         public = public_execution_fields(finalized)
         frame = build_run_done_event(
             self.record["conversation_id"], message_id=message_id, run_id=self.record["id"],
@@ -2187,6 +2204,7 @@ class HarnessExecution:
                     application_version=getattr(getattr(self._bootstrap, "config", None), "VERSION", None),
                     attempt_index=self.record.get("attempt_index"), message_saved=False,
                 )
+                self._settle_question("failed")
             self._frames = [
                 build_error_event(failure["message"], self.record["conversation_id"]),
                 build_run_done_event(

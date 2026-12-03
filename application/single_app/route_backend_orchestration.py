@@ -169,7 +169,7 @@ from functions_orchestration_planning import (
     cancel_planning_attempt, claim_planning_attempt, heartbeat_planning_attempt,
     new_planning_attempt, planning_projection, planning_question_id, public_planning_message,
     planning_was_cancelled, read_planning_attempt, record_planning_cancellation,
-    require_planning_claim, update_planning_attempt,
+    require_planning_claim, settle_planning_attempt, update_planning_attempt,
 )
 from functions_orchestration_collaboration import (
     SHARED_ORCHESTRATION_STALE_COPY,
@@ -560,9 +560,12 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                                     if payload.get('done'):
                                         status = payload.get('status') or ('failed' if payload.get('error') else 'completed')
                                         if status in ('completed', 'failed', 'cancelled'):
-                                            _update_planning_owner(
-                                                holder, status=status,
-                                                **({'error': payload['error']} if payload.get('error') else {}),
+                                            # The attempt said so itself when it ended; this
+                                            # adds the error text its last frame carries.
+                                            settle_planning_attempt(
+                                                cosmos_messages_container, holder['conversation_id'],
+                                                holder['message_id'], holder['turn_id'], status,
+                                                error=payload.get('error'),
                                             )
                     finally:
                         response.close()

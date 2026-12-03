@@ -248,6 +248,53 @@ def update_planning_attempt(messages, conversation_id, message_id, turn_id, upda
     raise PlanningStateError("This planning attempt changed. Reload its saved state.")
 
 
+_RUN_END_STATES = frozenset({"completed", "failed", "cancelled"})
+_SETTLED_FROM = frozenset({"running", "completed", "failed", "cancelled"})
+_ERROR_FIELDS = ("error", "error_code", "error_stage", "error_rule", "error_attempt")
+
+
+def settle_planning_attempt(messages, conversation_id, message_id, turn_id, status, *, error=None):
+    """Say on a question how the latest attempt of its turn ended. Returns the saved state, or None.
+
+    The planning worker set this only from the frames it read. A run that paused for a file
+    and was finished later, an attempt the server started after a failed one, and a retry the
+    person started all ended where no worker was reading, so the question kept ``running``,
+    or the first attempt's ``failed``, after its turn had completed (0.261.551). Every
+    attempt now says so itself when it ends.
+
+    Only the status of a question whose run the server started is settled, and only to how a
+    run ended. A question still being planned, waiting for an answer or for review, or whose
+    planning was cancelled or interrupted is left alone, and so is one this turn does not
+    own. Saying the same thing twice changes nothing. Never raises for a question that
+    cannot be read: the run that ended is not failed by its question's status.
+    """
+    if status not in _RUN_END_STATES or not message_id or not turn_id:
+        return None
+    for _attempt in range(5):
+        try:
+            question, state = _read_question(messages, conversation_id, message_id, turn_id)
+        except PlanningStateError:
+            return None
+        if state is None or state.get("run_started") is not True or state["status"] not in _SETTLED_FROM:
+            return None
+        updated = {
+            key: value for key, value in state.items()
+            if status != "completed" or key not in _ERROR_FIELDS
+        }
+        updated["status"] = status
+        if status != "completed" and isinstance(error, str) and error:
+            updated["error"] = error
+        if updated == state:
+            return state
+        updated["updated_at"] = _now().isoformat()
+        try:
+            saved = _replace(messages, question, updated)
+            return saved["metadata"][PLANNING_METADATA]
+        except CosmosAccessConditionFailedError:
+            continue
+    return None
+
+
 def require_planning_claim(messages, conversation_id, message_id, turn_id, claim_id):
     _question, state = read_planning_attempt(messages, conversation_id, message_id, turn_id)
     if state.get("claim_id") != claim_id or state["status"] not in {"planning", "running"}:
