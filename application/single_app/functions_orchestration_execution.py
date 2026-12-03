@@ -1904,10 +1904,11 @@ class HarnessExecution:
             explanation = failure_explanation(
                 failures, partial=outcome == "partial", cancelled=status == "cancelled", answered=bool(prepared),
             )
-            if prepared:
+            if prepared or status == "cancelled":
+                # A stopped run says so after what it had already done, as before.
                 content.append(explanation)
             else:
-                # A reply with no answer opens by saying so, then states what was not
+                # A failed reply with no answer opens by saying so, then states what was not
                 # delivered, then why (from 0.261.549). It used to open with the delivery
                 # notes and state the outcome below them.
                 heading, _, causes = explanation.partition("\n\n")

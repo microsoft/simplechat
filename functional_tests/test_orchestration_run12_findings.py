@@ -21,6 +21,7 @@ import io
 import json
 import os
 import sys
+import types
 
 import pytest
 
@@ -483,25 +484,64 @@ def test_a_reply_without_an_answer_says_so_plainly_and_states_causes_only():
     assert "content.insert(0, heading)" in opening[:200]
 
 
-def test_a_run_detail_reads_each_file_once(monkeypatch):
+def test_a_run_detail_reads_each_file_once_inside_one_bounded_read(monkeypatch):
     rendering = importlib.import_module("functions_orchestration_rendering")
     monkeypatch.setattr(rendering, "committed_artifact_card", lambda record: {"card": record["id"]})
-    reads = []
+    monkeypatch.setattr(
+        rendering, "public_output",
+        lambda record, unavailable_code=None: {
+            "output_id": record["id"], "available": unavailable_code is None, "state": record["state"],
+        },
+    )
+    monkeypatch.setattr(rendering, "_source_visibility_code", lambda error: "output_source_unavailable")
+    events = []
+    stored = {
+        "a": {"id": "a", "state": "completed"}, "b": {"id": "b", "state": "rendering"},
+        "c": {"id": "c", "state": "completed"}, "d": {"id": "d", "state": "waiting"},
+    }
 
-    def records(run_id):
-        reads.append(run_id)
-        yield {"output_id": "a", "available": True}, {"id": "a", "state": "completed"}
-        yield {"output_id": "b", "available": True}, {"id": "b", "state": "rendering"}
-        yield {"output_id": "c", "available": False}, None
+    class _Operation:
+        def __enter__(self):
+            events.append("read begins")
+
+        def __exit__(self, *exc):
+            events.append("read ends")
+            return False
+
+    def authorize(record):
+        events.append(f"authorize {record['id']}")
+        if record["id"] == "c":
+            raise PermissionError("source access was withdrawn")
+        return record
+
+    def fail(output_id, **kwargs):
+        events.append(f"close {output_id}")
+        return {"id": output_id, "state": "failed"}
 
     service = rendering.OrchestrationRenderingService.__new__(rendering.OrchestrationRenderingService)
-    service._public_records = records
+    service.store = types.SimpleNamespace(
+        list_outputs=lambda run_id: [dict(stored[name]) for name in "abcd"],
+        get=lambda output_id: dict(stored[output_id]), fail=fail,
+    )
+    service.results = types.SimpleNamespace(read_operation=_Operation)
+    service._authorize_read_record = authorize
+    service._pending_deadline_exceeded = lambda record: record["id"] == "d"
     outputs, artifacts = service.public_outputs_and_artifacts("run-1")
-    assert [item["output_id"] for item in outputs] == ["a", "b", "c"]
-    assert artifacts == [{"card": "a"}] and reads == ["run-1"]
-    # The same lists as the two separate reads give.
-    assert outputs == service.list_public_outputs("run-1")
-    assert artifacts == service.committed_artifacts("run-1")
+    # Every file is authorized once, inside one bounded read; the file past its deadline is
+    # closed after that read has ended, because the bounded read never spans a write.
+    assert events == [
+        "read begins", "authorize a", "authorize b", "authorize c", "authorize d", "read ends", "close d",
+    ]
+    # One file that cannot be read does not hide the others.
+    assert [(item["output_id"], item["available"], item["state"]) for item in outputs] == [
+        ("a", True, "completed"), ("b", True, "rendering"), ("c", False, "completed"), ("d", True, "failed"),
+    ]
+    assert artifacts == [{"card": "a"}]
+    source = _read("application", "single_app", "functions_orchestration_rendering.py")
+    listing = source[source.index("def public_outputs_and_artifacts("):source.index("def claim_due(")]
+    assert "with self.results.read_operation():" in listing
+    # Nothing is kept from one poll to the next.
+    assert "cache" not in listing.replace("fresh\n        authority", "")
     route = _read("application", "single_app", "route_backend_orchestration.py")
     row = route[route.index("def _run_summary_row("):route.index("def _run_detail_row(")]
     assert "services.rendering.public_outputs_and_artifacts(" in row

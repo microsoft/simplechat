@@ -964,11 +964,40 @@ class OrchestrationRenderingService:
         file again: about three seconds a file, up to 27 seconds for three, which is longer
         than the page waits for an answer (run 12: 730 of 732 slow run reads spent their
         time here). The same check of the same file in the same request, made once.
+
+        The files are authorized inside one bounded read of the result service
+        (``read_operation``). Files of one run are made from the same earlier results, and
+        each file's check walked that whole chain again, twice. Inside the bounded read a
+        manifest is loaded once and a chain is checked once, however many files share it,
+        and when the read ends everything it relied on is checked again with fresh
+        authority. Nothing is remembered from one poll to the next, so access that is
+        withdrawn is refused on the next read exactly as before. A file past its deadline
+        is closed after the bounded read, which never spans a write.
         """
+        read = []
+        candidates = self._read_metadata(self.store.list_outputs, run_id)
+        with self.results.read_operation():
+            for candidate in candidates:
+                try:
+                    record = self._authorize_read_record(self._read_metadata(self.store.get, candidate["id"]))
+                except _SOURCE_READ_FAILURES as exc:
+                    code = _source_visibility_code(exc)
+                    if code is None:
+                        raise
+                    read.append((candidate, None, code))
+                else:
+                    read.append((candidate, record, None))
         outputs, artifacts = [], []
-        for projection, record in self._public_records(run_id):
+        for candidate, record, code in read:
+            if record is None:
+                # One unavailable file does not hide its siblings.
+                outputs.append(public_output(candidate, unavailable_code=code))
+                continue
+            if self._pending_deadline_exceeded(record):
+                record = self.store.fail(record["id"], code="output_deadline_exceeded", retryable=False)
+            projection = public_output(record)
             outputs.append(projection)
-            if record is not None and projection["available"] and record["state"] == "completed":
+            if projection["available"] and record["state"] == "completed":
                 artifacts.append(committed_artifact_card(record))
         return outputs, artifacts
 

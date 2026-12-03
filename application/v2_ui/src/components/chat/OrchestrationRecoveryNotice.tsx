@@ -226,7 +226,8 @@ export function OrchestrationRecoveryNotice({
                     : saved?.transportUnknown ? 'Reconnecting to progress… Your last known progress is saved.'
                     : saved?.error ? saved.error
                     : waiting ? 'Waiting for required results'
-                    : revisionNeeded ? 'The answer still needs revision. Your progress is saved.'
+                    // The reply above says what was held back and why; this line does not say it again.
+                    : revisionNeeded ? 'Your progress is saved.'
                     : checkingFailed ? "I couldn't finish checking the answer. Your progress is saved."
                     : fileOutputs && !planRetryForFiles ? 'A file needs attention. Review its file controls below.'
                     : outcome === 'partial' ? 'Some work could not finish. Your completed results are saved.'
