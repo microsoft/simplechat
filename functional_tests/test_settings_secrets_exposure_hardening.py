@@ -2,7 +2,7 @@
 # test_settings_secrets_exposure_hardening.py
 """
 Functional test for settings and secrets exposure hardening.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.242.059
 
 This test ensures Admin Settings redacts stored secrets from browser markup while

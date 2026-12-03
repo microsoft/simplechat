@@ -1,5 +1,5 @@
 // test_v2_app_session_recovery.mjs
-// Version: 0.261.354
+// Version: 0.261.549
 // Implemented in: 0.261.338
 // Multipart response negotiation fixed in: 0.261.354
 // Executes real request, bootstrap, replay and pending-action modules with only HTTP replaced.
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import './test_support/tsResolve.mjs';
 
-const { api, isAppSessionError, isAppSessionRequired, verifyAppSession, uploadFile } =
+const { api, isAppSessionError, isAppSessionRequired, refreshPlatformSession, verifyAppSession, uploadFile } =
     await import('../application/v2_ui/src/lib/apiClient.ts');
 const { SESSION_REQUIRED_MESSAGE, useAppSessionStore } =
     await import('../application/v2_ui/src/stores/appSessionStore.ts');
@@ -344,4 +344,68 @@ test('ambiguous upload failures share read-only verification without resending t
     handler = (path) => path === '/api/v2/bootstrap' ? expired() : Promise.reject(new TypeError('Failed to fetch'));
     await assert.rejects(uploadFile('/upload', new FormData()), isAppSessionError);
     assert.deepEqual(requests.map((item) => item.path), ['/upload', '/api/v2/bootstrap']);
+});
+
+// From 0.261.549. The platform's sign-in layer ends its session after a fixed time and then
+// redirects every request to sign in; a request cannot follow that, so it fails as a network
+// error before the application receives it.
+const signInRedirect = () => ({
+    type: 'opaqueredirect', status: 0, ok: false, redirected: false, url: '', headers: new Headers(),
+});
+
+test('a request the platform turned away is sent again once the platform session is renewed', async () => {
+    let turnedAway = true;
+    handler = (path) => {
+        if (path === '/.auth/refresh') {
+            turnedAway = false;
+            return new Response('', { status: 200 });
+        }
+        if (path === '/api/v2/bootstrap') return turnedAway ? signInRedirect() : json(bootstrap());
+        return turnedAway ? Promise.reject(new TypeError('Failed to fetch')) : json({ saved: true });
+    };
+    assert.deepEqual(await api.post('/send', { text: 'Use the approved assumptions.' }), { saved: true });
+    assert.deepEqual(
+        requests.map((item) => item.path), ['/send', '/api/v2/bootstrap', '/.auth/refresh', '/send'],
+    );
+    // The session check does not follow the redirect, and the message is sent as it was.
+    assert.equal(requests[1].redirect, 'manual');
+    assert.equal(requests[2].redirect, 'manual');
+    assert.equal(requests[3].body, requests[0].body);
+    assert.equal(useAppSessionStore.getState().status, 'ready');
+});
+
+test('a platform session that cannot be renewed asks for sign-in and sends nothing again', async () => {
+    handler = (path) => {
+        if (path === '/.auth/refresh') return new Response('', { status: 401 });
+        if (path === '/api/v2/bootstrap') return signInRedirect();
+        return Promise.reject(new TypeError('Failed to fetch'));
+    };
+    await assert.rejects(api.post('/send', { text: 'once' }), isAppSessionError);
+    assert.deepEqual(requests.map((item) => item.path), ['/send', '/api/v2/bootstrap', '/.auth/refresh']);
+    assert.equal(useAppSessionStore.getState().status, 'required');
+});
+
+test('the platform session is renewed in the background while the person is working', async () => {
+    handler = (path) => path === '/.auth/refresh' ? new Response('', { status: 200 }) : json({ saved: true });
+    await api.get('/preview');
+    await api.post('/save', { value: 1 });
+    assert.deepEqual(requests.map((item) => item.path), ['/preview', '/save'], 'not within thirty minutes');
+    clock += 31 * 60_000;
+    await api.get('/preview');
+    assert.equal(requests.length, 3, 'a read does not renew it');
+    await api.post('/save', { value: 2 });
+    assert.deepEqual(requests.slice(3).map((item) => item.path), ['/.auth/refresh', '/save']);
+    await api.post('/save', { value: 3 });
+    assert.equal(requests.length, 6, 'and not again within thirty minutes');
+});
+
+test('a deployment without a platform sign-in layer is asked once and never again', async () => {
+    handler = (path) => {
+        if (path === '/.auth/refresh') return new Response('', { status: 404 });
+        if (path === '/api/v2/bootstrap') return signInRedirect();
+        return Promise.reject(new TypeError('Failed to fetch'));
+    };
+    assert.equal(await refreshPlatformSession(), false);
+    assert.equal(await refreshPlatformSession(), false);
+    assert.deepEqual(requests.map((item) => item.path), ['/.auth/refresh']);
 });

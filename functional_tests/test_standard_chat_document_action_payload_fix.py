@@ -2,7 +2,7 @@
 # test_standard_chat_document_action_payload_fix.py
 """
 Functional test for standard chat document action payload fix.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.241.075
 
 This test ensures standard chat omits disabled document-action payload fields

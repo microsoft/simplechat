@@ -1233,6 +1233,12 @@ def retry_runtime(runtime, monkeypatch):
             committed_artifacts=Mock(return_value=[]),
         ),
     )
+    # From 0.261.549 a run's detail reads both lists in one pass over its files. The double
+    # answers that read from the same two mocks, so each test still states both lists.
+    runtime.service.rendering.public_outputs_and_artifacts = lambda run_id: (
+        runtime.service.rendering.list_public_outputs(run_id),
+        runtime.service.rendering.committed_artifacts(run_id),
+    )
     runtime.factory = Mock(return_value=runtime.service)
     monkeypatch.setattr(runtime.modules.route, "_orchestration_services", runtime.factory)
     return runtime

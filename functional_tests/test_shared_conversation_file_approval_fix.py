@@ -2,7 +2,7 @@
 # test_shared_conversation_file_approval_fix.py
 """
 Functional test for shared conversation file generation and owner approvals.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.260.006
 
 This test ensures that a non-owner participant of a shared (collaborative) conversation can

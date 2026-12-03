@@ -204,6 +204,8 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # Which ownership check a file attempt lost, what the scheduler was doing when an item
     # could not be confirmed, and which rule refused an action (0.261.546).
     "ownershipreason", "scope",
+    # The code and rule of a finding that was returned with nothing to act on (0.261.549).
+    "findingcode", "findingrule",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

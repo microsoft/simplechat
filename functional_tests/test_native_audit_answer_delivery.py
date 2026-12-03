@@ -420,8 +420,8 @@ def test_selected_file_auto_audit_delivers_supported_answers_and_honest_limits(d
     text = answers[0]["content"]
     assert text.startswith("## Audit findings") and "### What cannot be established" in text
     assert "That information is not in the data provided" in text
-    assert "The request was only partially completed" not in text
-    assert "The request could not be completed" not in text
+    assert "I couldn't finish all of this request" not in text
+    assert "I couldn't complete this request" not in text
     assert text.count("## Native file evidence") == 1
     assert delivery.downloads and set(delivery.downloads) == {LEFT}
     changed = [
@@ -597,7 +597,7 @@ def test_native_audit_with_real_supporting_chunk_citation_reaches_saved_answer(
             "### Presentation fixes", "### Limits of review",
         ))
         assert "shift-lead signature" in text and "not modified" in text
-        assert "The request was only partially completed" not in text
+        assert "I couldn't finish all of this request" not in text
         assert citation["citation"] not in delivery.contract["citations"]
         assert delivery.contract["files"] == [name]
         assert all(source.name not in fact["location"] for fact in delivery.contract["facts"])

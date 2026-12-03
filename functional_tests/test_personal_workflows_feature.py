@@ -1,7 +1,7 @@
 # test_personal_workflows_feature.py
 """
 Functional test for personal workflows feature.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.241.029
 
 This test ensures personal workflows are wired through backend routes,

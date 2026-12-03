@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the combined tabular Analyze output-schema deferral fix.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.250.189
 
 This test ensures a combined (Analyze) tabular run with no upfront output hints

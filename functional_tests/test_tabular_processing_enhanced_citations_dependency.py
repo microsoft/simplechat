@@ -2,7 +2,7 @@
 # test_tabular_processing_enhanced_citations_dependency.py
 """
 Functional test for tabular processing enhanced citations dependency.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.240.002
 
 This test ensures that tabular processing is automatically enabled when

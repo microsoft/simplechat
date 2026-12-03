@@ -2,7 +2,7 @@
 # test_personal_conversation_followup_authorization.py
 """
 Functional test for personal conversation authorization follow-up.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.241.012; 0.241.022
 
 This test ensures destructive, file-content, and frontend personal

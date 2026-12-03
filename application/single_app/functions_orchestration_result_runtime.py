@@ -15,7 +15,7 @@ from content_screening.contracts import DocumentHeldError, ScreeningError
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_analysis_access import analysis_source_snapshot
-from functions_evidence_status import evidence_status_from_sources
+from functions_evidence_status import STATUS_SUGGESTIONS, evidence_status_from_sources
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCancelledError, OrchestrationInvocationControlError, OrchestrationInvocationServiceError,
 )
@@ -411,11 +411,45 @@ def _search_evidence_citations(reader, prepared):
     return associated
 
 
+# Capabilities that read their sources themselves, so their own completeness says what was read.
+_SOURCE_READING_CAPABILITIES = frozenset({
+    'tabular_analyze', 'tabular_inspect', 'document_analyze', 'document_compare', CAPABILITY_ACTION_INVOKE,
+})
+
+
+def _name_unnamed_sources(context, status):
+    """Give a listed source the file name its run already holds for it (from 0.261.549).
+
+    Only a citation named a source, so a table read by a calculation was listed as
+    "Selected source 2". The names are the run's own: its source manifest and its labels.
+    """
+    if not isinstance(status, dict):
+        return
+    names = {}
+    for attribute in ('execution_manifest', 'source_manifest'):
+        for item in getattr(context, attribute, None) or ():
+            name = (item.get('file_name') or item.get('display_name')) if isinstance(item, dict) else None
+            if isinstance(name, str) and name.strip() and isinstance(item.get('document_id'), str):
+                names.setdefault(item['document_id'], name.strip())
+    labels = (getattr(context, 'seeds', None) or {}).get('document_labels')
+    for document_id, label in (labels.items() if isinstance(labels, dict) else ()):
+        if isinstance(label, str) and label.strip():
+            names.setdefault(document_id, label.strip())
+    for row in status.get('sources') or ():
+        if (
+            isinstance(row, dict) and str(row.get('name') or '').startswith('Selected source ')
+            and row.get('document_id') in names
+        ):
+            row['name'] = names[row['document_id']][:160]
+
+
 def read_result_document_citations(context, reference, *, evidence_status_out=None):
     """Project document provenance from the exact final result, never ambient work."""
     service = require_result_service(context)
     with service.read_operation():
         citations = _read_result_document_citations(service, reference, evidence_status_out=evidence_status_out)
+    if evidence_status_out is not None:
+        _name_unnamed_sources(context, evidence_status_out.get('value'))
     if is_debug_enabled():
         producer = reference.producer
         consumer = workflow_log_context(run_id=getattr(context, 'run_id', None))
@@ -440,6 +474,7 @@ def read_result_evidence_status(context, reference):
     outcome = {}
     with service.read_operation():
         _read_result_document_citations(service, reference, evidence_status_out=outcome)
+    _name_unnamed_sources(context, outcome.get("value"))
     return outcome.get("value")
 
 
@@ -672,6 +707,14 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
                 if type(coverage) is not dict or type(coverage.get('citations', [])) is not list:
                     raise ResultContractError('result_citations_invalid')
                 retained_citations = coverage.get('citations', [])
+        if producer.capability_id in _SOURCE_READING_CAPABILITIES:
+            # A step that reads its sources itself (a calculation over whole tables, an
+            # analysis, a native read) states what it read by its own completeness (from
+            # 0.261.549). Only a search reported a state before, so an answer that searched
+            # one file and calculated over another was labelled partial evidence.
+            read_state = 'complete' if current.completeness.status == 'complete' else 'partial'
+            for source in lineage['sources']:
+                source_outcomes.setdefault(source_key(source), {})[key] = read_state
         for citation in retained_citations:
             if type(citation) is not dict or citation.get('source_type') not in (None, 'document'):
                 raise ResultContractError('result_citations_invalid')
@@ -769,9 +812,17 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
             if count is not None:
                 row["evidence_count"] = count
             rows.append(row)
-        evidence_status_out["value"] = evidence_status_from_sources(
-            rows, partial=root.completeness.status == 'partial',
-        )
+        status = evidence_status_from_sources(rows, partial=root.completeness.status == 'partial')
+        known = [row for row in rows if row["state"] != "unknown"]
+        if status is not None and known and len(known) != len(rows):
+            # A source no step reported on is listed as unknown; it does not make the
+            # evidence that was returned partial. The sources an answer did not use are
+            # stated by the selected-sources note.
+            status["state"] = evidence_status_from_sources(
+                known, partial=root.completeness.status == 'partial',
+            )["state"]
+            status["suggestions"] = list(STATUS_SUGGESTIONS.get(status["state"], ()))
+        evidence_status_out["value"] = status
     return projected
 
 

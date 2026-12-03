@@ -82,13 +82,64 @@ function checkWriteSession(method: string): void {
     }
 }
 
+// The platform's own sign-in layer (App Service authentication), where the app sits behind
+// one. Its session ends after a fixed time (eight hours by default) however active the page
+// is, and from then on it answers every request with a redirect to sign in. A request the
+// page makes cannot follow that redirect, so it fails as a network error and never reaches
+// the application: a message sent in that moment was lost, and every poll failed until the
+// page was reloaded (test run of 3 December 2026). The platform renews the session at this
+// address without leaving the page.
+const PLATFORM_REFRESH_PATH = '/.auth/refresh';
+const PLATFORM_REFRESH_INTERVAL_MS = 30 * 60_000;
+let platformRefresh: Promise<boolean> | null = null;
+let lastPlatformRefresh = Date.now();
+let platformSessionAbsent = false;
+
+/** Ask the platform to renew its sign-in session. True when it did. */
+export function refreshPlatformSession(): Promise<boolean> {
+    if (platformSessionAbsent) return Promise.resolve(false);
+    if (platformRefresh) return platformRefresh;
+    lastPlatformRefresh = Date.now();
+    platformRefresh = (async () => {
+        try {
+            const response = await v2ApiFetch(apiUrl(PLATFORM_REFRESH_PATH), {
+                credentials: CREDENTIALS_MODE, cache: 'no-store', redirect: 'manual',
+            });
+            // No such address: this deployment has no platform sign-in layer to renew.
+            if (response.status === 404) platformSessionAbsent = true;
+            return response.ok;
+        } catch {
+            return false;
+        } finally {
+            platformRefresh = null;
+        }
+    })();
+    return platformRefresh;
+}
+
+// How many times a session check found the platform redirecting to sign in and renewed it.
+let platformRenewals = 0;
+
 async function fetchWithSessionCheck(path: string, init: RequestInit): Promise<Response> {
+    const method = (init.method || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' &&
+        Date.now() - lastPlatformRefresh >= PLATFORM_REFRESH_INTERVAL_MS) {
+        // While the person is working, keep the platform session renewed. Not awaited: the
+        // request that prompted it goes ahead on the session it has.
+        void refreshPlatformSession();
+    }
     try {
         return await v2ApiFetch(apiUrl(path), init);
     } catch (error) {
         if (error instanceof TypeError && !init.signal?.aborted &&
             useAppSessionStore.getState().viewerId) {
+            const renewalsBefore = platformRenewals;
             await verifyAppSession();
+            // Sent again only when the session check saw the platform redirecting to sign
+            // in, which means the request was turned away before the application received
+            // it, and only after the platform renewed the session. Any other network error
+            // is never retried here: the application may have acted on that request.
+            if (platformRenewals !== renewalsBefore) return await v2ApiFetch(apiUrl(path), init);
             if (useAppSessionStore.getState().status === 'required') throw sessionError();
         }
         throw error;
@@ -108,9 +159,22 @@ export function verifyAppSession(force = false): Promise<boolean> {
             const response = await v2ApiFetch(apiUrl('/api/v2/bootstrap'), {
                 credentials: CREDENTIALS_MODE,
                 cache: 'no-store',
+                // Not followed, so a redirect to sign in is seen as one and not as a
+                // network error.
+                redirect: 'manual',
                 headers: { Accept: 'application/json' },
                 signal: controller.signal,
             });
+            if (response.type === 'opaqueredirect') {
+                // The platform's sign-in session has ended. Renewed here, the page carries
+                // on; if the platform will not renew it, the person has to sign in again.
+                if (await refreshPlatformSession()) {
+                    platformRenewals += 1;
+                } else {
+                    useAppSessionStore.getState().requireSignIn(revision);
+                }
+                return false;
+            }
             if (isSignInRedirect(response)) {
                 useAppSessionStore.getState().requireSignIn(revision);
                 return false;

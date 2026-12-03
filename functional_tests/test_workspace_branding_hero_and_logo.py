@@ -1,7 +1,7 @@
 # test_workspace_branding_hero_and_logo.py
 """
 Functional test for workspace branding hero and logo support.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.241.125
 
 This test ensures that group and public workspace branding metadata, logo

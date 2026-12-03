@@ -2,7 +2,7 @@
 # test_single_app_template_json_bootstrap_safety.py
 """
 Functional test for single_app template JSON bootstrap safety.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.240.020
 
 This test ensures the workspace and admin templates emit bootstrapped JSON as

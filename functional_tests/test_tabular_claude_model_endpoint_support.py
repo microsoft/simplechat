@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for tabular Claude model endpoint support.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.241.186
 Updated in: 0.250.172
 

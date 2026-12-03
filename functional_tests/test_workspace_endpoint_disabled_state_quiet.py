@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for workspace endpoint disabled-state suppression.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.240.005
 
 This test ensures the workspace endpoint module only loads when the endpoints

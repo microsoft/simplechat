@@ -2,7 +2,7 @@
 # test_public_workspace_notification_links_fix.py
 """
 Functional test for the public workspace notification links.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.261.146
 V2 links checked against the V2 router: 0.261.148
 

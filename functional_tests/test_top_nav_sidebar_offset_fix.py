@@ -2,7 +2,7 @@
 # test_top_nav_sidebar_offset_fix.py
 """
 Functional test for top navigation sidebar offset alignment.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.233.163
 
 This test ensures that the short sidebar sits below the fixed top navigation

@@ -2,7 +2,7 @@
 # test_agent_actions_with_workspace_evidence.py
 """
 Functional test for additive evidence gathering when a workspace is in scope.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.260.025
 
 This test ensures that selecting an agent with actions and enabling a workspace

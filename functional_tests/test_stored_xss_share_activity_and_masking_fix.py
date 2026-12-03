@@ -1,7 +1,7 @@
 # test_stored_xss_share_activity_and_masking_fix.py
 """
 Functional test for stored XSS sharing, activity, and masking hardening.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.241.020
 
 This test ensures document-sharing modals, group activity rendering, and chat

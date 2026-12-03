@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for profile workspace tabs.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.241.028
 
 This test ensures that My Groups and My Public Workspaces are exposed as

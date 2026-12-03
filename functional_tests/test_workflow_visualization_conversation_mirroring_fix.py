@@ -2,7 +2,7 @@
 # test_workflow_visualization_conversation_mirroring_fix.py
 """
 Functional test for workflow visualization conversation mirroring.
-Version: 0.261.548
+Version: 0.261.551
 Implemented in: 0.241.052
 
 This test ensures workflow agent runs persist tool citations on the workflow
