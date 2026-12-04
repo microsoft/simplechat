@@ -2,9 +2,10 @@
 # test_orchestration_workflow_planning_context.py
 """
 Functional test for the workflow proposal planning context.
-Version: 0.261.317
+Version: 0.261.560
 Implemented in: 0.261.207
 Shared schedule policy coverage implemented in: 0.261.317
+Time zone kept with every turn from: 0.261.560
 
 This test ensures that chat orchestration builds the workflow proposal planning context
 (the requester's agents, File Sync sources, documents and existing workflows, the
@@ -12,7 +13,8 @@ validated browser time zone and the workflow limits) only when workflow proposal
 configured and available to the requester in a private conversation. The planner-facing
 catalog is bounded, names every record by a request-local handle and never carries a
 record id; the handle map stays on the server. The context and the time zone are carried
-through runs and plan revisions, and nothing changes when the setting is off.
+through runs and plan revisions. With the setting off no workflow context is built; the
+turn still keeps the validated time zone, which the planner's calendar is computed in.
 """
 
 import importlib
@@ -978,13 +980,15 @@ def _route_readers(wf, monkeypatch, calls):
         monkeypatch.setitem(wf._DEFAULT_READERS, name, reader)
 
 
-def test_real_http_planning_with_the_setting_off_stores_neither_value(real_http_harness, wf, monkeypatch):
+def test_real_http_planning_with_the_setting_off_keeps_only_the_time_zone(real_http_harness, wf, monkeypatch):
     runtime = real_http_harness
     runtime.harness.settings.update(enable_user_workspace=False, allow_user_workflows=True)
     calls = []
     _route_readers(wf, monkeypatch, calls)
     _text, record = _plan(runtime, "setting-off-turn", time_zone="America/New_York")
-    assert "time_zone" not in record and "workflow_planning" not in record
+    # From 0.261.560 every turn keeps the validated time zone: the planner's calendar is in it.
+    assert record["time_zone"] == "America/New_York"
+    assert "workflow_planning" not in record
     assert calls == []
 
 

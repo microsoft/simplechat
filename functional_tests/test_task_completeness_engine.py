@@ -31,6 +31,7 @@ def assessment(status="satisfied", quote="Evaluation", refs=None):
         "status": status, "reason": "Dates omitted." if status == "missing" else "",
         "evidence_refs": ["record"] if refs is None else refs,
         "answer_quote": quote if status == "satisfied" else "",
+        "aspect": "content",
     }]})
 
 
@@ -322,7 +323,8 @@ def test_public_projection_never_contains_candidates_or_evidence():
         "version", "status", "corrections", "max_corrections", "checks", "reason_code", "requirements",
         "preparation_status", "check_kind", "deterministic_status", "semantic_enabled", "stages",
     }
-    assert all(set(item) == {"id", "requirement", "status", "reason"} for item in public["requirements"])
+    # What each judgment is about, typed by the check, is inert metadata too (from 0.261.560).
+    assert all(set(item) == {"id", "requirement", "status", "reason", "aspect"} for item in public["requirements"])
 
 
 def test_paraphrased_requirements_use_canonical_scope_not_exact_prose():
@@ -451,6 +453,7 @@ def test_discontiguous_heading_quotes_and_negative_constraints_pass_normalizatio
                 "reason": "Starts with the required plain paragraph line.",
                 "evidence_refs": ["approved_request", "instruction"],
                 "answer_quote": "Civic Bridge desk brief (CB-27-983413)",
+                "aspect": "content",
             },
             {
                 "id": "headings_order",
@@ -459,6 +462,7 @@ def test_discontiguous_heading_quotes_and_negative_constraints_pass_normalizatio
                 "reason": "All three Markdown headings appear in the exact required order.",
                 "evidence_refs": [],
                 "answer_quote": "## Decision ... ## Evidence ... ## Next step",
+                "aspect": "content",
             },
             {
                 "id": "baseline_facts",
@@ -467,6 +471,7 @@ def test_discontiguous_heading_quotes_and_negative_constraints_pass_normalizatio
                 "reason": "Every baseline fact is stated explicitly.",
                 "evidence_refs": [],
                 "answer_quote": "Civic Bridge review CB-27-983413; FED-PROGRAM-027; $200,000 budget; amber readiness; Rowan as mission owner",
+                "aspect": "content",
             },
             {
                 "id": "no_em_dashes",
@@ -475,6 +480,7 @@ def test_discontiguous_heading_quotes_and_negative_constraints_pass_normalizatio
                 "reason": "No em dashes appear in the response.",
                 "evidence_refs": [],
                 "answer_quote": "",
+                "aspect": "content",
             },
             {
                 "id": "concise_tone",
@@ -483,6 +489,7 @@ def test_discontiguous_heading_quotes_and_negative_constraints_pass_normalizatio
                 "reason": "The brief is concise and professional.",
                 "evidence_refs": [],
                 "answer_quote": "",
+                "aspect": "content",
             },
         ]
     })
@@ -534,6 +541,7 @@ def test_nested_evidence_identifiers_and_citations_resolve_to_top_level_evidence
                     "instruction",
                 ],
                 "answer_quote": "Policy reference: FCRA-ACQ-027",
+                "aspect": "content",
             },
         ]
     })
@@ -560,6 +568,7 @@ def text_assessment(candidate=SUPPLIED_NOTE, *, status="satisfied"):
             "reason": "An added fact lacks support." if status != "satisfied" else "",
             "evidence_refs": ["user_provided_content"],
             "answer_quote": candidate if status == "satisfied" or identifier != "supported_claims" else "",
+            "aspect": "content",
         }
         for identifier, _ in NARRATIVE_OBLIGATIONS
     }})
@@ -636,7 +645,7 @@ def test_fixed_report_mismatch_provides_concrete_protocol_repair_feedback():
 def test_legacy_report_description_cannot_relax_application_owned_quote_requirements():
     payload = json.dumps({"requirements": [{
         "id": "deadline", "requirement": "Keep the answer concise.",
-        "status": "satisfied", "reason": "", "evidence_refs": [], "answer_quote": "",
+        "status": "satisfied", "reason": "", "evidence_refs": [], "answer_quote": "", "aspect": "content",
     }]})
     with pytest.raises(CompletenessError, match="completeness_candidate_reference_invalid"):
         normalize_assessment(
@@ -714,7 +723,7 @@ def test_legacy_user_source_representation_upgrade_preserves_identity_and_allowa
     policy = completeness_policy({}, "chat_orchestration", semantic_review="on")
     legacy_report = json.dumps({"requirements": [
         {"id": identifier, "requirement": requirement, "status": "satisfied",
-         "reason": "", "evidence_refs": [], "answer_quote": SUPPLIED_NOTE}
+         "reason": "", "evidence_refs": [], "answer_quote": SUPPLIED_NOTE, "aspect": "content"}
         for identifier, requirement in NARRATIVE_OBLIGATIONS
     ]})
     _, retained, _, _ = check_supplied_text([legacy_report], policy=policy, evidence={})

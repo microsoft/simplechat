@@ -28,6 +28,7 @@ def _answer_report(status):
         "id": "details", "requirement": "Include status, proposal deadline and response days.",
         "status": status, "reason": "Requested facts omitted." if status != "satisfied" else "",
         "evidence_refs": [], "answer_quote": "Evaluation" if status == "satisfied" else "",
+        "aspect": "content",
     }]})
 
 
