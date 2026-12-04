@@ -1,4 +1,8 @@
-![SimpleChat logo](./docs/images/logo-wide.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/simplechat-1-0-readme-banner-dark.png 1x, ./docs/images/simplechat-1-0-readme-banner-dark-2x.png 2x">
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/simplechat-1-0-readme-banner-light.png 1x, ./docs/images/simplechat-1-0-readme-banner-light-2x.png 2x">
+  <img alt="SimpleChat 1.0: Your work, orchestrated." src="./docs/images/simplechat-1-0-readme-banner-light-2x.png" width="1280">
+</picture>
 
 # SimpleChat
 
