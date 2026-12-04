@@ -778,7 +778,8 @@ def test_a_min_or_max_measure_reads_a_date_column_when_its_value_type_says_so():
     }]
     assert "value_type" in relational_spec_schema()["properties"]["steps"]["items"]["oneOf"][4][
         "properties"]["measures"]["items"]["properties"]
-    assert "value_type date or datetime" in RELATIONAL_COLUMN_RULES
+    assert "value_type date reads its column as dates" in RELATIONAL_COLUMN_RULES
+    assert "With value_type datetime it orders whole instants" in RELATIONAL_COLUMN_RULES
 
 
 def test_a_date_measure_without_its_value_type_is_a_finding_that_names_the_kind():

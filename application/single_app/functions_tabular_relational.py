@@ -60,8 +60,10 @@ RELATIONAL_COLUMN_RULES = (
     "is then no value. cumulative_status holds complete, excluded, unknown_partition, unknown_order "
     "or unknown_amount. Shared-ancestor branches may rejoin only after their output column namespaces are "
     "provably disjoint, usually through project or aggregate. Aggregated sum/min/max values are "
-    "decimal strings. A min or max measure with value_type date or datetime reads its column as "
-    "dates and its value is ISO 8601 text; a measure without value_type reads numbers."
+    "decimal strings. A min or max measure with value_type date reads its column as dates and its "
+    "value is the ISO 8601 day. With value_type datetime it orders whole instants and its value "
+    "is the cell that holds the earliest or latest one, as the table writes it, so it equals "
+    "that row's cell; a measure without value_type reads numbers."
 )
 RELATIONAL_EXPRESSION_GRAMMAR = (
     "Expressions (filter predicate, transform and output fields) are deterministic "
@@ -1099,10 +1101,35 @@ def _join(step, left, right, budget):
             if position not in used:
                 budget.append(rows, RelationalRow({**dict.fromkeys(left.columns), **row.values}, row.lineage))
     columns = left.columns if step["how"] == "anti" else left.columns + right.columns
-    return budget.table(columns, rows), {
+
+    def key_text_lengths(table, columns):
+        """The shortest and longest text of each key column: two ways of writing one value show here."""
+        lengths = {}
+        for column in columns:
+            sizes = [len(row.values[column]) for row in table.rows if type(row.values[column]) is str]
+            if sizes:
+                lengths[column] = {"shortest": min(sizes), "longest": max(sizes)}
+        return lengths
+
+    details = {
         "matched_left_rows": matched, "unmatched_left_rows": unmatched, "unmatched_right_rows": unmatched_right,
         **({"left_rows_with_an_empty_effective_date": points_empty} if points_empty else {}),
     }
+    if not matched and left.rows and right.rows and step["how"] != "anti":
+        # A join that pairs no row at all is allowed, and it is said to the author who reviews
+        # the result (from 0.261.554): both sides had rows, so the keys did not agree. In run 14
+        # a join of a time written two ways matched nothing and every shelter was reported
+        # without an occupancy record. Kinds and lengths only, never a cell.
+        details["matched_no_rows"] = {
+            "left_rows": len(left.rows), "right_rows": len(right.rows), "normalization": normalization,
+            "left_key_columns": list(left_keys), "right_key_columns": list(right_keys),
+            "left_rows_without_a_match_because": {name: count for name, count in unmatched_why.items() if count},
+            "kinds_of_the_left_key_cells": key_kinds(left, left_keys),
+            "kinds_of_the_right_key_cells": key_kinds(right, right_keys),
+            "length_of_the_left_key_text": key_text_lengths(left, left_keys),
+            "length_of_the_right_key_text": key_text_lengths(right, right_keys),
+        }
+    return budget.table(columns, rows), details
 
 
 def _aggregate(step, table, budget):
