@@ -120,6 +120,9 @@ Updated:
 - `test_orchestration_workflow_week_preview.py`, `test_orchestration_workflow_proposal_done_when.py`
   and `test_orchestration_workflow_propose_capability.py`: a compiled plan now lists the
   proposal first.
+- `test_orchestration_workflow_handoff_off_golden.py`: the fixture is recaptured. Every
+  difference is a line number in a planner log site (`error_site`), because the schema and
+  workflows modules gained lines above those sites.
 
 ## Impact
 
