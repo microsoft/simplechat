@@ -22,7 +22,7 @@ pluggy==1.7.0
 pycparser==3.12
 pygments==2.21.0
 pyjwt==2.15.1
-pytest==8.4.2
+pytest==9.0.3
 pyyaml==6.0.2
 referencing==0.37.0
 requests==2.33.1
