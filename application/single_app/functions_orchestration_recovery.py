@@ -1837,6 +1837,10 @@ def prepare_retry(
     for key in (
         'execution_steps', 'execution_lease', 'failure', 'failures', 'outcome',
         'assistant_message_id', 'cancellation_requested_at', 'cancellation_requested_by',
+        # The time of an attempt's own message, and whether the server stopped following
+        # that attempt (from 0.261.554). Inherited, they stamped every later attempt's
+        # message with the first failure's time.
+        'assistant_message_created_at', 'server_continuation_ended_at',
         'retry_submission', 'latest_attempt_run_id', 'recovery_blocked_code', 'message_saved',
         'edit_claim', 'edit_pending', 'edit_narrowing', 'terminal_publication', 'finalization_status',
         'inherited_checkpoints', 'chat_content_checked_output', 'chat_content_output_pending',

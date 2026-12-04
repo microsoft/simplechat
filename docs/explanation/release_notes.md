@@ -2,6 +2,22 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.554)**
+
+#### Bug Fixes
+
+*   **Findings Of The Tenth Orchestration Test Run**
+    *   A check of a retained result reads the conversation once and each run once, where it read both four times for every result the result was prepared from. The rendering service no longer makes each check twice. One small file reads its run and conversation 40 times instead of 128; the test run made about 1,000 database calls a second.
+    *   A file whose results come from an action, the web or an agent is tried again by the run that owns it, with its own sign-in. It was only ever tried again by the scheduler, which has none, and failed asking for a sign-in.
+    *   A file attempt whose worker stopped is reported as interrupted, not as a network fault, and a file step whose record was written meanwhile reads it again instead of ending.
+    *   A turn the server decided to continue and then could not is recorded as ended. A new request is no longer refused for ten minutes, and the page stops waiting.
+    *   The latest or earliest time of a group is the cell that holds it, so it can be matched back to its row. One answer reported that no shelter qualified because a rewritten time matched nothing. A join that pairs no row says so to the author who reviews the result.
+    *   A calculation's author can say that no program can compute a step, with its reason, which the planner is given when it revises the plan.
+    *   A document analysis step that is given spreadsheets says so and the planner is asked for another plan. It ended as "This operation could not complete" three times.
+    *   The answer check's requirement to explain information limits yields to an instruction that rules it out. Two Word files were held back for it.
+    *   A retried answer carries its own time, not the first failed attempt's.
+    *   (Ref: `functions_orchestration_results.py`, `functions_orchestration_rendering.py`, `functions_orchestration_scheduler.py`, `route_backend_orchestration.py`, `functions_tabular_transformations.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_adapters.py`, `functions_task_completeness.py`, `ORCHESTRATION_TENTH_RUN_FINDINGS_FIX.md`)
+
 ### **(v0.261.553)**
 
 #### Bug Fixes

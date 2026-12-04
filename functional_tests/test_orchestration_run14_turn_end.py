@@ -70,3 +70,15 @@ def test_a_preparation_that_lost_a_write_is_tried_again():
     assert "for prepare_try in range(1, _PREPARE_NEXT_TRIES + 1):" in body
     assert "exc.code != 'recovery_changed' or prepare_try == _PREPARE_NEXT_TRIES" in body
     assert "_mark_turn_not_continued(run_id, user_id, conversation_id)" in body
+
+
+def test_a_next_attempt_does_not_inherit_the_first_attempts_message_time():
+    print("Testing a next attempt starts without the earlier attempt's message time...")
+    source = open(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "application", "single_app",
+        "functions_orchestration_recovery.py",
+    ), encoding="utf-8").read()
+    body = source[source.index("    child = run_store._strip_cosmos_metadata(deepcopy(record))"):]
+    dropped = body[:body.index("):")]
+    for key in ("assistant_message_id", "assistant_message_created_at", "server_continuation_ended_at"):
+        assert f"'{key}'" in dropped, key
