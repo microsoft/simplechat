@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.554)**
+
+#### Bug Fixes
+
+*   **The Plan Panel Is Solid On Phones**
+    *   Below 1280 px the conversation drawer, which holds the Orchestrate plan panel, lies over the chat. It kept the see-through glass it has beside the chat on desktop, so the chat, a plan card and its Approve button showed through the plan text. Dark mode was worse than light.
+    *   The drawer now has a solid surface there: the page background with its usual glass on top, which is the color it has beside the chat. Light, dark and custom color schemes each get their own version, and the drawer's other modes (Contents, Documents, Context) are solid too.
+    *   Desktop is unchanged.
+    *   (Ref: `theme.css`, `ConversationDrawer.tsx`, `test_v2_conversation_drawer_phone_surface.py`, `PLAN_PANEL_SEE_THROUGH_ON_PHONES_FIX.md`)
+
 ### **(v0.261.553)**
 
 #### Bug Fixes
