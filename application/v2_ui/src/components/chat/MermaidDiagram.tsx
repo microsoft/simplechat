@@ -42,6 +42,7 @@ import { downloadDataUri, fileNameStem, svgElementToPngDataUri } from '../../lib
 import { registerExportDiagram } from '../../lib/exportVisuals';
 import { VisualStyleMenu } from './VisualStyleMenu';
 import { DiagramEditor } from './DiagramEditor';
+import { MarkdownOverlay } from './MarkdownOverlay';
 import {
     clampZoom,
     defaultStageHeight,
@@ -663,48 +664,52 @@ export function MermaidDiagram({
             {body}
 
             {/* Outside the figure, which clips its overflow and would otherwise be an odd place
-                to nest a dialog. */}
+                to nest a dialog, and drawn outside any glass panel the reply sits in. */}
             {expanded && state.status === 'ready' && (
-                <DiagramLightbox
-                    svg={state.svg}
-                    size={size}
-                    title={title}
-                    background={styled ? background : undefined}
-                    onDownload={(element) => void downloadPng(element)}
-                    onClose={() => setExpanded(false)}
-                />
+                <MarkdownOverlay>
+                    <DiagramLightbox
+                        svg={state.svg}
+                        size={size}
+                        title={title}
+                        background={styled ? background : undefined}
+                        onDownload={(element) => void downloadPng(element)}
+                        onClose={() => setExpanded(false)}
+                    />
+                </MarkdownOverlay>
             )}
 
             {editing && (
-                <DiagramEditor
-                    title={title}
-                    currentSource={shownSource}
-                    revisions={revisions.revisions}
-                    currentIndex={revisions.currentIndex}
-                    chat={revisions.chat}
-                    canPersist={revisions.canPersist}
-                    busy={revisions.busy}
-                    error={revisions.error}
-                    onClearError={revisions.clearError}
-                    onSave={revisions.save}
-                    onRestore={revisions.restore}
-                    onAsk={revisions.ask}
-                    threadKey={revisions.threadKey}
-                    conversationId={revisions.conversationId}
-                    // Passed as a render prop so the editor never writes diagram markup itself:
-                    // every such sink stays in this file, which is what the boundary check in
-                    // test_v2_rich_rendering.py protects.
-                    renderPreview={(previewSource) => (
-                        <DiagramPreview
-                            source={previewSource}
-                            theme={theme}
-                            style={style}
-                            background={background}
-                            signature={signature}
-                        />
-                    )}
-                    onClose={() => setEditing(false)}
-                />
+                <MarkdownOverlay>
+                    <DiagramEditor
+                        title={title}
+                        currentSource={shownSource}
+                        revisions={revisions.revisions}
+                        currentIndex={revisions.currentIndex}
+                        chat={revisions.chat}
+                        canPersist={revisions.canPersist}
+                        busy={revisions.busy}
+                        error={revisions.error}
+                        onClearError={revisions.clearError}
+                        onSave={revisions.save}
+                        onRestore={revisions.restore}
+                        onAsk={revisions.ask}
+                        threadKey={revisions.threadKey}
+                        conversationId={revisions.conversationId}
+                        // Passed as a render prop so the editor never writes diagram markup itself:
+                        // every such sink stays in this file, which is what the boundary check in
+                        // test_v2_rich_rendering.py protects.
+                        renderPreview={(previewSource) => (
+                            <DiagramPreview
+                                source={previewSource}
+                                theme={theme}
+                                style={style}
+                                background={background}
+                                signature={signature}
+                            />
+                        )}
+                        onClose={() => setEditing(false)}
+                    />
+                </MarkdownOverlay>
             )}
         </>
     );

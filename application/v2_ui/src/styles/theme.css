@@ -483,13 +483,20 @@ html[data-font-size='xl'] {
     /*
      * The single glass primitive. backdrop-filter is genuinely expensive, so this is
      * applied to a bounded set of persistent chrome surfaces (rail, header, composer,
-     * drawers) and never to repeated list items such as message bubbles.
+     * drawers) and never to repeated list items such as message bubbles, or to the cards in
+     * a page (.glass-card below).
+     *
+     * In every backdrop-filter pair in this file the -webkit- declaration comes first and
+     * the standard one last. The production build's optimizer (Lightning CSS, run by
+     * Tailwind) keeps only the -webkit- one when it follows the standard one, and Chrome,
+     * Edge and Android Chrome read only the standard property, so in that order nothing
+     * blurred outside Safari. In this order the build keeps both.
      */
     .glass {
         background-color: var(--surface-1);
         border: 1px solid var(--edge);
-        backdrop-filter: blur(var(--blur-glass)) saturate(180%);
         -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(180%);
+        backdrop-filter: blur(var(--blur-glass)) saturate(180%);
         box-shadow: var(--shadow-glass);
     }
 
@@ -499,11 +506,26 @@ html[data-font-size='xl'] {
         border: 1px solid var(--edge);
     }
 
+    /*
+     * In-page card: the .glass surface, edge and shadow without the blur. A card sits in the
+     * page flow with only the page backdrop behind it, whose wide, soft gradients look the
+     * same blurred or not, so a blur there would cost a backdrop pass per card for nothing.
+     * It would also make each card the containing block for its fixed-position descendants
+     * and a stacking context: a dialog a card renders in place (AdminModal does) would be
+     * confined to the card, and a menu hanging past a card's edge would be drawn under the
+     * next card. GlassPanel's default elevation, SectionCard and the editor sections use it.
+     */
+    .glass-card {
+        background-color: var(--surface-1);
+        border: 1px solid var(--edge);
+        box-shadow: var(--shadow-glass);
+    }
+
     .glass-raised {
         background-color: var(--surface-2);
         border: 1px solid var(--edge);
-        backdrop-filter: blur(calc(var(--blur-glass) * 1.25)) saturate(180%);
         -webkit-backdrop-filter: blur(calc(var(--blur-glass) * 1.25)) saturate(180%);
+        backdrop-filter: blur(calc(var(--blur-glass) * 1.25)) saturate(180%);
         box-shadow: var(--shadow-lift);
     }
 
@@ -515,8 +537,8 @@ html[data-font-size='xl'] {
     .glass-modal {
         background-color: var(--surface-modal);
         border: 1px solid var(--edge);
-        backdrop-filter: blur(calc(var(--blur-glass) * 1.5)) saturate(180%);
         -webkit-backdrop-filter: blur(calc(var(--blur-glass) * 1.5)) saturate(180%);
+        backdrop-filter: blur(calc(var(--blur-glass) * 1.5)) saturate(180%);
         box-shadow: var(--shadow-lift);
     }
 
@@ -556,10 +578,15 @@ html[data-font-size='xl'] {
  *
  * A utility rather than a component class, so a breakpoint variant can apply it:
  * ConversationDrawer.tsx uses `max-xl:glass-solid`, the breakpoint of its `xl:static`.
+ *
+ * Nothing shows through an opaque panel, so it drops the glass blur as well: on a phone the
+ * drawer covers nine tenths of the screen, and a blur there would be paid for and never seen.
  */
 @utility glass-solid {
     background-color: var(--backdrop-base);
     background-image: linear-gradient(var(--surface-1), var(--surface-1));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 
 @layer utilities {
@@ -912,11 +939,12 @@ html[data-font-size='xl'] {
     @media (prefers-reduced-transparency: reduce) {
         .glass,
         .glass-flat,
+        .glass-card,
         .glass-raised,
         .glass-modal {
             background-color: var(--surface-solid);
-            backdrop-filter: none;
             -webkit-backdrop-filter: none;
+            backdrop-filter: none;
         }
 
         body::before {
