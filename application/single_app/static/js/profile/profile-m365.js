@@ -13,6 +13,7 @@
             return;
         }
         let connection = null;
+        let availableSources = [];
         let chatConnectBusy = false;
         let bindingContinuation = null;
         let revocation = null;
@@ -26,6 +27,47 @@
             element.className = `alert alert-${type}`;
             element.textContent = text;
             element.classList.remove('d-none');
+        }
+
+        function readAvailableSources(value) {
+            if (!Array.isArray(value) || !value.every(source => typeof source === 'string'
+                && Object.prototype.hasOwnProperty.call(api.sourceLabels, source))) {
+                throw new Error('The Microsoft 365 sources your administrator turned on could not be verified. Refresh before trying again.');
+            }
+            return value;
+        }
+
+        // Only sources the administrator turned on in Enterprise Connections appear.
+        function applyAvailableSources(sources) {
+            availableSources = sources;
+            root.querySelectorAll('[data-m365-source-block]').forEach(block => {
+                block.classList.toggle('d-none', !sources.includes(block.dataset.m365SourceBlock));
+            });
+            document.getElementById('m365-unavailable').classList.toggle('d-none', sources.length > 0);
+            document.getElementById('m365-profile-body').classList.toggle('d-none', sources.length === 0);
+        }
+
+        function describeMissingPermissions(missing) {
+            const entries = Object.entries(missing || {}).filter(([source, scopes]) =>
+                availableSources.includes(source) && Array.isArray(scopes) && scopes.length);
+            if (!entries.length) {
+                return '';
+            }
+            const details = entries.map(([source, scopes]) => `${api.sourceLabels[source] || source} (${scopes.join(', ')})`).join('; ');
+            return `Your administrator turned on more for ${details}. Reconnect those sources to grant the new permissions.`;
+        }
+
+        function showUpgrade(id, missing, checkboxAttribute) {
+            const element = document.getElementById(id);
+            const text = describeMissingPermissions(missing);
+            element.textContent = text;
+            element.classList.toggle('d-none', !text);
+            Object.keys(missing || {}).forEach(source => {
+                const checkbox = root.querySelector(`[${checkboxAttribute}="${source}"]`);
+                if (checkbox && availableSources.includes(source)) {
+                    checkbox.checked = true;
+                }
+            });
         }
 
         function applyPreferences(preferences) {
@@ -53,6 +95,7 @@
             document.getElementById('m365-preferences-fields').disabled = true;
             try {
                 const response = await api.requestJson('/api/m365/preferences');
+                applyAvailableSources(readAvailableSources(response.available_sources));
                 applyPreferences(response.preferences);
                 showStatus('m365-preferences-status', 'Preferences loaded. Sharing decisions remain subject to each source action\'s policy.');
             } catch (error) {
@@ -67,10 +110,14 @@
             try {
                 const changes = { sources: {}, extended_analysis: {} };
                 root.querySelectorAll('[data-m365-sharing]').forEach(select => {
-                    changes.sources[select.dataset.m365Sharing] = select.value;
+                    if (availableSources.includes(select.dataset.m365Sharing)) {
+                        changes.sources[select.dataset.m365Sharing] = select.value;
+                    }
                 });
                 root.querySelectorAll('[data-m365-analysis]').forEach(select => {
-                    changes.extended_analysis[select.dataset.m365Analysis] = select.value;
+                    if (availableSources.includes(select.dataset.m365Analysis)) {
+                        changes.extended_analysis[select.dataset.m365Analysis] = select.value;
+                    }
                 });
                 const response = await api.requestJson('/api/m365/preferences', { method: 'PATCH', body: changes });
                 applyPreferences(response.preferences);
@@ -142,6 +189,7 @@
                 root.querySelectorAll('[data-m365-chat-connect-source]').forEach(checkbox => {
                     checkbox.checked = selected.includes(checkbox.dataset.m365ChatConnectSource);
                 });
+                showUpgrade('m365-chat-connection-upgrade', chatConnection.missing_permissions, 'data-m365-chat-connect-source');
                 const labels = chatConnection.sources.map(source => api.sourceLabels[source]).join(', ');
                 document.getElementById('m365-chat-connection-details').textContent = chatConnection.persistence_message
                     || 'Reconnect once to save this chat connection across sign-ins when Key Vault is configured.';
@@ -162,7 +210,8 @@
             }
             const fields = document.getElementById('m365-chat-connection-fields');
             const sources = Array.from(root.querySelectorAll('[data-m365-chat-connect-source]:checked'))
-                .map(input => input.dataset.m365ChatConnectSource);
+                .map(input => input.dataset.m365ChatConnectSource)
+                .filter(source => availableSources.includes(source));
             if (!sources.length) {
                 showStatus('m365-chat-connection-status', 'Select at least one source to reconnect for chat.', 'warning');
                 document.getElementById('m365-chat-connection-status').focus();
@@ -226,6 +275,7 @@
                 root.querySelectorAll('[data-m365-connect-source]').forEach(checkbox => {
                     checkbox.checked = (connection?.sources || []).includes(checkbox.dataset.m365ConnectSource);
                 });
+                showUpgrade('m365-connection-upgrade', response.missing_permissions, 'data-m365-connect-source');
                 const readiness = response.workflow_connections;
                 const blocked = readiness?.available === false;
                 const readinessElement = document.getElementById('m365-connection-readiness');
@@ -253,7 +303,9 @@
             const button = document.getElementById('m365-connect-btn');
             button.disabled = true;
             try {
-                const sources = Array.from(root.querySelectorAll('[data-m365-connect-source]:checked')).map(input => input.dataset.m365ConnectSource);
+                const sources = Array.from(root.querySelectorAll('[data-m365-connect-source]:checked'))
+                    .map(input => input.dataset.m365ConnectSource)
+                    .filter(source => availableSources.includes(source));
                 if (!sources.length) {
                     throw new Error('Select at least one source to connect for workflows.');
                 }

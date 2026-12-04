@@ -2,6 +2,36 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.557)**
+
+#### New Features
+
+*   **Enterprise Connections For Microsoft 365**
+    *   Admin Settings has a new **Enterprise Connections** tab. Its **Microsoft 365** entry has one switch per source: Calendar, Email, OneDrive and SharePoint Online.
+    *   Turning a source on creates or enables the global action behind it, and the options under the switch set its operations, its longest sharing approval and, for Calendar and Email, how invitations and mail are delivered. An older global action of that type is adopted, so agents that reference it keep working. Turning a source off disables every global action of that type.
+    *   The enabled global Microsoft 365 actions are the only record of what the organization allows. Global Microsoft 365 actions are no longer created on the Actions tab; its add and edit routes point to Enterprise Connections. The Microsoft 365 Retrieval card moved to the new tab.
+    *   Profile offers sharing preferences, chat sign-in and workflow sign-in only for sources that are on. With none on, Profile says Microsoft 365 is not available.
+    *   Sign-in asks Microsoft only for the permissions the allowed operations need. When an administrator allows more operations, people who already connected are asked to reconnect for the permissions still missing.
+    *   (Ref: `functions_m365_enterprise.py`, `route_backend_enterprise_connections.py`, `templates/admin/_panes/enterprise-connections.html`, `admin_enterprise_connections.js`, `M365EnterpriseConnection.tsx`, `functions_m365_connections.py`, `route_backend_m365.py`, `profile-m365.js`, `M365Cards.tsx`, `test_m365_enterprise_connections.py`, `M365_ENTERPRISE_CONNECTIONS.md`)
+
+*   **Workflows Read Microsoft 365 Without An Agent**
+    *   A workflow task that runs on the model can name the Microsoft 365 sources it reads, and the actions behind the Enterprise Connections switches serve it. Run as, approvals, preflight and the revision a run approves govern them as they govern an agent's actions.
+    *   A workflow proposed from chat may put such a task on the default model; the server writes its sources and requires Run as yourself. A proposal like "Weekly Email Priorities" used to be shown as unavailable because none of the user's agents loaded an email action.
+    *   The V2 task editor has a "Microsoft 365 this task reads" picker on model tasks. The classic editor sends such workflows to V2, so saving cannot drop the sources.
+    *   (Ref: `functions_m365_runtime.py`, `functions_workflow_runner.py`, `functions_personal_workflows.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_workflows.py`, `functions_orchestration_planner.py`, `functions_workflow_drafts.py`, `functions_workflow_editor.py`, `WorkflowTaskFields.tsx`, `test_m365_workflow_task_sources.py`, `M365_ENTERPRISE_CONNECTIONS.md`)
+
+#### Breaking Changes
+
+*   **Personal And Group Microsoft 365 Actions Follow The Organization**
+    *   A personal or group Microsoft 365 action works only while an administrator has its source on, and it can narrow the allowed operations but never add to them. Saving one for a source that is off is refused. An organization with no Microsoft 365 source on offers people nothing to connect until an administrator turns one on.
+    *   (Ref: `functions_personal_actions.py`, `functions_group_actions.py`, `functions_m365_execution.py`, `msgraph_plugin.py`, `functions_action_catalog.py`, `route_backend_plugins.py`)
+
+#### Bug Fixes
+
+*   **Admin Settings Sidebar Reaches The Microsoft 365 Retrieval Card**
+    *   The card now sits under a sidebar section on the Enterprise Connections tab, and its test comes off `functional_tests/known_failures.txt`.
+    *   (Ref: `admin_settings_nav.py`, `test_admin_settings_sidebar_card_parity.py`)
+
 ### **(v0.261.556)**
 
 #### Bug Fixes

@@ -663,7 +663,7 @@ const TASK_FIELD_LABELS = new Map<string, string>([
     ['inputs', 'Inputs'],
     ['input_processing', 'Input processing'], ['output_contract', 'Output contract'], ['approval', 'Approval'],
     ['publication', 'Publication'], ['run_when', 'Run when'], ['placement', 'Position in flow'],
-    ['chat_execution', 'Chat execution'],
+    ['chat_execution', 'Chat execution'], ['m365_sources', 'Microsoft 365 sources'],
 ]);
 const NODE_FIELD_LABELS = new Map<string, string>([
     ['placement', 'Position in flow'], ['kind', 'Block type'], ['condition', 'Condition'], ['inputs', 'Inputs'],

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 0.261.549
+Version: 0.261.557
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -41,6 +41,11 @@ that applies whatever the gated setting says:
   5aea1e9eb (request_resolution.open_question).
 - workflow planning (proposals on): 17d2a5cc7 (min_interval_seconds 3600 -> 1, honor requested
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
+
+Recaptured in 0.261.557 (workflow tasks read Microsoft 365 without an agent), under the
+all-sources-on policy the functional tests run with. The only difference is the
+workflow_propose instructions in the planner prompt (a task can run on the default model for
+the Microsoft 365 sources the organization turned on in Enterprise Connections).
 
 Recaptured in 0.261.549 (findings of the eighth orchestration test run). Every difference is
 the calculation column rules in the capability contracts: the values allocation_status and

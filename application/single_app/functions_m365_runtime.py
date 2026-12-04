@@ -377,8 +377,18 @@ def load_current_workflow(workflow):
     return workflow_definition_for_editor(cleaned)
 
 
+def workflow_task_runs_on_model(workflow, task):
+    """Whether a workflow task runs on the model rather than an agent."""
+    mode = ((task or {}).get("runner") or {}).get("type") or "inherit"
+    return mode == "model" or (mode == "inherit" and (workflow or {}).get("runner_type") != "agent")
+
+
 def workflow_m365_manifests(workflow):
-    """Resolve all statically selected agent actions before a workflow can run."""
+    """Resolve every Microsoft 365 action a workflow can use before it runs.
+
+    Those are the actions its agents load and, for a task that runs on the model, the
+    organization's Enterprise Connection actions for the sources the task names.
+    """
     from functions_global_actions import get_global_actions
     from functions_global_agents import get_global_agents
     from functions_group import assert_group_role
@@ -391,8 +401,15 @@ def workflow_m365_manifests(workflow):
     from functions_m365_operations import get_m365_enabled_function_names
     from functions_settings import get_settings
 
+    from functions_m365_enterprise import (
+        m365_task_source_actions,
+        normalize_m365_task_sources,
+        restrict_m365_functions,
+    )
+
     tasks = workflow.get("tasks") or []
     selections = []
+    task_sources = set()
     if not tasks:
         selections.append(workflow.get("selected_agent") or {})
     for task in tasks:
@@ -402,7 +419,11 @@ def workflow_m365_manifests(workflow):
             selections.append(workflow.get("selected_agent") or {})
         elif mode == "agent":
             selections.append(runner.get("selected_agent") or {})
-    if not any(isinstance(item, dict) and (item.get("id") or item.get("name")) for item in selections):
+        if workflow_task_runs_on_model(workflow, task):
+            task_sources.update(normalize_m365_task_sources(task.get("m365_sources")))
+    if not task_sources and not any(
+        isinstance(item, dict) and (item.get("id") or item.get("name")) for item in selections
+    ):
         return [], dict(workflow)
     owner_id = workflow["user_id"]
     group_id = workflow.get("group_id")
@@ -473,6 +494,16 @@ def workflow_m365_manifests(workflow):
             normalized["enabled_functions"] = sorted(set(enabled) | set((previous or {}).get("enabled_functions") or []))
             if normalized["enabled_functions"]:
                 selected_actions_by_id[action_id] = normalized
+    # A model task's sources are served by the organization's Enterprise Connection actions,
+    # with every operation the administrator turned on and no agent overlay.
+    for action in m365_task_source_actions(task_sources, global_actions) if task_sources else ():
+        enabled = restrict_m365_functions(action["type"], get_m365_enabled_function_names(action["type"], action))
+        action_id = str(action.get("id") or action.get("name"))
+        previous = selected_actions_by_id.get(action_id)
+        normalized = dict(action)
+        normalized["enabled_functions"] = sorted(set(enabled) | set((previous or {}).get("enabled_functions") or []))
+        if normalized["enabled_functions"]:
+            selected_actions_by_id[action_id] = normalized
     selected_actions = list(selected_actions_by_id.values())
     fingerprint_workflow = dict(workflow)
     fingerprint_workflow["selected_agent"] = [
@@ -568,8 +599,12 @@ def validate_m365_workflow_execution(context):
 
 
 def _step_action_manifest(action):
-    """A saved action's own enabled functions, with no agent overlay."""
-    return orchestration_m365_manifest(action)
+    """A saved action's own enabled functions, with no agent overlay, inside the organization's bound."""
+    from functions_m365_enterprise import restrict_m365_functions
+
+    manifest = orchestration_m365_manifest(action)
+    manifest["enabled_functions"] = restrict_m365_functions(manifest["type"], manifest["enabled_functions"])
+    return manifest
 
 
 def step_selected_m365_manifests(selection, actor_user_id):
