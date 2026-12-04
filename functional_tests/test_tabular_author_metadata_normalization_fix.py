@@ -1,8 +1,9 @@
 # test_tabular_author_metadata_normalization_fix.py
 """
 Functional test for tabular author metadata normalization.
-Version: 0.240.028
+Version: 0.261.518
 Implemented in: 0.240.028
+Chunk author normalization is checked in the background search metadata sync: 0.261.268
 
 This test ensures tabular schema-summary indexing normalizes author metadata
 before Azure AI Search upload so null or blank author entries do not break
@@ -12,6 +13,7 @@ enhanced citation processing.
 import ast
 import os
 import sys
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,8 +88,10 @@ def test_tabular_chunk_indexing_uses_normalized_authors_everywhere():
             "'authors': []",
             '"authors": ensure_list(carried_forward.get("authors"))',
             "author = ensure_list(metadata.get('authors')) if metadata else []",
-            "chunk_updates['author'] = ensure_list(existing_document.get('authors'))",
-            "chunk_item[field] = ensure_list(kwargs[field])",
+            # The background search metadata sync normalizes authors before merging them into chunks.
+            "value = ensure_list(value)",
+            # Chunk updates send a partial metadata_update and still normalize authors.
+            "metadata_update[field] = ensure_list(kwargs[field])",
         ]
 
         missing = [snippet for snippet in required_snippets if snippet not in source]
@@ -109,7 +113,7 @@ def test_version_bump_applied():
 
     try:
         version = read_config_version()
-        assert version == '0.240.028', version
+        assert app_version_is_at_least('0.240.028'), version
 
         print('✅ Config version bump passed')
         return True

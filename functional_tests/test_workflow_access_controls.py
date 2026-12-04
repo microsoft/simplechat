@@ -1,7 +1,7 @@
 # test_workflow_access_controls.py
 """
 Functional test for workflow access controls.
-Version: 0.250.062
+Version: 0.261.551
 Implemented in: 0.241.106
 Updated in: 0.250.062
 
@@ -13,8 +13,8 @@ import json
 from pathlib import Path
 from test_support.versioning import assert_app_version_at_least
 from test_support.nav import iter_tabs
+from test_support.route_decorators import route_functions
 from test_support.templates import compose_if_admin_settings
-from test_support.nav import iter_tabs
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +45,8 @@ def test_workflow_access_control_wiring():
     sidebar_css_content = read_text("application/single_app/static/css/sidebar.css")
     personal_workflows_doc_content = read_text("docs/explanation/features/PERSONAL_WORKFLOWS.md")
     fix_doc_content = read_text("docs/explanation/fixes/WORKFLOW_ACCESS_CONTROL_FIX.md")
-    setup_docs_content = read_text("docs/setup_instructions_manual.md")
+    # b69879add split the manual setup page; the app roles table moved here.
+    setup_docs_content = read_text("docs/deploy/manual/application-specific-configuration.md")
     terraform_content = read_text("deployers/terraform/main.tf")
     deployer_version = read_text("deployers/version.txt").strip()
     app_roles = json.loads(read_text("deployers/azurecli/appRegistrationRoles.json"))
@@ -70,10 +71,21 @@ def test_workflow_access_control_wiring():
         "Expected reusable workflow route decorator."
     )
 
-    workflow_api_route_count = workflow_routes_content.count("@enabled_required('allow_user_workflows')")
-    assert workflow_api_route_count == 12, "Expected twelve backend personal workflow API route gates."
-    assert workflow_routes_content.count("@workflow_user_required") == workflow_api_route_count, (
-        "Expected every backend workflow API route to require workflow user access."
+    # The personal workflow API grew from fourteen routes to many more (runs, executions,
+    # runtime decisions, assist); check each personal route instead of a fixed count.
+    personal_routes = [
+        route for route in route_functions("route_backend_workflows.py")
+        if any(path.startswith("/api/user/workflows") for path in route["paths"])
+    ]
+    assert len(personal_routes) >= 14, "Expected the backend personal workflow API routes."
+    ungated = [route["name"] for route in personal_routes if "enabled_required('allow_user_workflows')" not in route["decorators"]]
+    assert not ungated, f"Expected every backend personal workflow API route to be gated: {ungated}"
+    assert workflow_routes_content.count("@enabled_required('allow_user_workflows')") == len(personal_routes), (
+        "Expected the personal workflow gate only on personal workflow routes."
+    )
+    without_role = [route["name"] for route in personal_routes if "workflow_user_required" not in route["decorators"]]
+    assert not without_role, (
+        f"Expected every backend workflow API route to require workflow user access: {without_role}"
     )
     assert "def _authorize_workflow_activity_view(user_id, settings):" in frontend_chats_content, (
         "Expected the workflow activity page to use scope-aware authorization."

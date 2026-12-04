@@ -2,7 +2,7 @@
 # test_route_policy_test_coverage.py
 """
 Functional test for route policy test coverage completeness.
-Version: 0.250.055
+Version: 0.261.447
 Implemented in: 0.242.069
 
 This test ensures the route inventory and unauthenticated access policy tests
@@ -10,6 +10,7 @@ cover the same route set, so adding or removing a route requires both policy
 contracts to stay in sync.
 """
 
+import ast
 import importlib.util
 import sys
 from pathlib import Path
@@ -67,10 +68,58 @@ def test_route_policy_test_files_are_documented_in_repo_instructions() -> None:
         assert expected_reference in instruction_source, f"Missing route test instruction reference: {expected_reference}"
 
 
+def test_v2_public_workspace_management_routes_require_control_center_admin():
+    """All five Phase 5 routes remain under the login Blueprint and strict role guard."""
+    source = ROOT_DIR / "application" / "single_app" / "route_backend_control_center.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    routes = [
+        node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+        and node.name.startswith("api_v2_control_center_public_workspace")
+    ]
+    assert len(routes) == 5
+    for node in routes:
+        decorators = [ast.unparse(decorator) for decorator in node.decorator_list]
+        assert decorators[0].startswith("bp.route(")
+        assert decorators[1] == "swagger_route(security=get_auth_security())"
+        assert "login_required" in decorators
+        assert "control_center_required('admin')" in decorators
+
+
+def test_model_catalog_updates_keep_admin_policy_and_registration():
+    source = ROOT_DIR / "application" / "single_app" / "route_backend_model_catalog_updates.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    handler = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "model_catalog_updates")
+    decorators = [ast.unparse(decorator) for decorator in handler.decorator_list]
+    assert decorators == [
+        "bp.route('/api/admin/model-catalog/updates', methods=['GET', 'POST'])",
+        "swagger_route(security=get_auth_security())", "login_required", "admin_required",
+    ]
+    registrar = (source.parent / "route_backend_models.py").read_text(encoding="utf-8")
+    assert "register_catalog_update_routes(bp)" in registrar
+
+
+def test_runtime_usage_aliases_require_activity_logs_capability():
+    source = ROOT_DIR / "application" / "single_app" / "route_backend_control_center.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    handlers = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+                and node.name in {"api_classic_control_center_usage", "api_v2_control_center_usage"}]
+    assert len(handlers) == 2
+    for handler in handlers:
+        decorators = [ast.unparse(decorator) for decorator in handler.decorator_list]
+        assert decorators[0].startswith("bp.route(")
+        assert decorators[1:] == [
+            "swagger_route(security=get_auth_security())", "login_required",
+            "control_center_required('activity_logs')",
+        ]
+
+
 if __name__ == "__main__":
     tests = [
         test_route_policy_tests_cover_identical_route_sets,
         test_route_policy_test_files_are_documented_in_repo_instructions,
+        test_v2_public_workspace_management_routes_require_control_center_admin,
+        test_model_catalog_updates_keep_admin_policy_and_registration,
+        test_runtime_usage_aliases_require_activity_logs_capability,
     ]
     results = []
     for test in tests:

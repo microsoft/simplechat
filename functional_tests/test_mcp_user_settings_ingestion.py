@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional tests for the legacy action user-settings request boundary.
-Version: 0.261.030
+Version: 0.261.542
 Implemented in: 0.261.029
 
 Executes the actual route and sanitizer with Flask request dispatch and isolated
@@ -270,7 +270,10 @@ class McpUserSettingsIngestionTests(unittest.TestCase):
     def test_get_avoids_sanitizer_fields_in_legacy_action_round_trips(self):
         response = self.dispatch()
         result = response.get_json()
-        self.assertIn("public_workspace_labels", result["settings"])
+        # Derived fields go on the top level only (0.261.542); nested values are passed
+        # through with nothing added.
+        self.assertIn("public_workspace_labels", result)
+        self.assertNotIn("public_workspace_labels", result["settings"])
         for view in result["settings"]["plugins"]:
             self.assertNotIn("public_workspace_labels", view)
             self.assertNotIn("public_workspace_labels", view["metadata"])

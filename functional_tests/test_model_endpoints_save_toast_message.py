@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for model endpoint save toast messaging.
-Version: 0.236.022
+Version: 0.261.543
 Implemented in: 0.236.022
 
 This test ensures the save toast reminds admins to save settings to persist changes.
@@ -21,7 +21,11 @@ def test_model_endpoints_save_toast_message():
     js_path = os.path.join(repo_root, 'application', 'single_app', 'static', 'js', 'admin', 'admin_model_endpoints.js')
     content = read_file_text(js_path)
 
-    assert "Please save your settings" in content, "Expected save toast reminder in endpoint save flow."
+    # Since 864bfe8eb the endpoint modal saves each connection straight away through the
+    # V2 admin API, so the old "Please save your settings" reminder would be wrong.
+    assert '"/api/v2/admin/model-endpoints"' in content, "Expected the endpoint modal to save through the API."
+    assert "{ detail: { saved: true, endpoint: savedEndpoint } }" in content
+    assert "Please save your settings" not in content, "A saved endpoint must not ask the admin to save again."
 
     print("✅ Save toast reminder verified.")
 

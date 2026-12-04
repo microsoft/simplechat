@@ -1,6 +1,8 @@
 # Yamcs Action
 
 Implemented in version: **0.250.212**
+Personal service/proxy credential sources implemented in: **0.261.333**,
+recorded in `application/single_app/config.py`.
 
 Related config.py version update: `application/single_app/config.py` is **0.250.212** for this implementation.
 
@@ -97,8 +99,8 @@ Every retrieval is bounded before it reaches an agent:
 
 ### TLS verification policy
 
-Corrected in version **0.261.064**, with the related patch update in
-`application/single_app/config.py`.
+Corrected in Development version **0.261.442**, with the related patch update in
+`application/single_app/config.py`; ported from the [main fix](https://github.com/microsoft/simplechat/pull/1937).
 
 The configured `tls_verify` is passed as a request default for connection testing,
 initial login, action API calls, and token renewal. Explicitly disabling
@@ -107,7 +109,8 @@ remains enabled by default, and verified requests still use the configured CA
 bundle. There is no automatic retry with verification disabled.
 
 The [existing container certificate workflow](../../guides/docker-customization.md#custom-certificate-authorities)
-is unchanged. See the [TLS setting fix](../fixes/YAMCS_TLS_VERIFY_ENV_OVERRIDE_FIX.md)
+is unchanged, as are destination/redirect checks and personal credential recovery.
+See the [TLS setting fix](../fixes/YAMCS_TLS_VERIFY_ENV_OVERRIDE_FIX.md)
 for the request-policy details and regression coverage.
 
 ### Authentication mapping
@@ -170,6 +173,35 @@ both. An identity resolves within the workspace scope that owns the action, so a
 action paired with a personal identity uses that user's own credential. A shared group
 action resolves one group-scoped credential rather than a distinct credential per member.
 
+### Personal credentials on a shared action
+
+With `credential_requirements.version = 1`, a Yamcs action can request a
+personal `service` or `proxy` identity from each invoking user. An omitted slot
+keeps configured credentials and same-scope identity behavior. Choosing a
+personal source explicitly clears competing inline credentials and shared
+identity references for that slot.
+
+Users configure the required personal identity in a private chat card on first
+use, then **Save and continue** the blocked work. A confirmed authentication
+rejection can require replacement. Group/global action authors do not manage or
+see the user's secret, and ordinary personal authoring permissions are not
+required solely to satisfy an authorized shared action's request.
+
+Personal source does not permit Yamcs username/password or bearer auth alongside
+proxy Basic. The same HTTP-header restrictions apply. Connection testing for a
+personal slot occurs through saved-action use in chat, not by silently falling
+back to an administrator credential.
+
+See [Personal action credentials](PERSONAL_ACTION_CREDENTIALS.md) for the
+framework, storage behavior, continuation, and limitations.
+
+Fixed in version **0.261.341**: runtime credential references are translated to
+the action catalog's canonical format before reauthorization. This prevents a
+correctly configured personal credential source from failing with a generic
+validation error before its chat card appears. Existing actions, identities, and
+private bindings do not need migration. See the
+[personal credential prompt fix](../fixes/YAMCS_PERSONAL_CREDENTIAL_PROMPT_FIX.md).
+
 ## Usage Instructions
 
 Create a new action from a personal, group, or admin action surface and choose **Yamcs**. Enter the Yamcs server URL and the instance name, and optionally change the processor from the `realtime` default.
@@ -186,9 +218,9 @@ After saving the action, assign it to agents that need Yamcs telemetry or archiv
 
 ## Testing and Validation
 
-- Functional coverage: `functional_tests/test_yamcs_action_plugin.py` (14 tests)
-- Reverse proxy coverage: `functional_tests/test_yamcs_basic_auth.py` (12 tests)
-- TLS request-policy coverage: `functional_tests/test_yamcs_tls_verify.py` (6 tests,
+- Functional coverage: `functional_tests/test_yamcs_action_plugin.py` (15 tests)
+- Reverse proxy coverage: `functional_tests/test_yamcs_basic_auth.py` (13 tests)
+- TLS request-policy coverage: `functional_tests/test_yamcs_tls_verify.py` (7 tests,
   also exercised with optimized Python)
 - Route policy coverage: `functional_tests/route_tests/` — the new endpoint is covered by the existing authenticated-route prefix rules
 - JavaScript syntax checks: `plugin_modal_stepper.js` and `workspace/view-utils.js`
@@ -202,5 +234,5 @@ After saving the action, assign it to agents that need Yamcs telemetry or archiv
 - Streaming and subscription APIs (parameter, packet, event, and alarm subscriptions) are not exposed, because agent tool calls are request/response.
 - Testing a connection that uses a reusable identity requires saving the action first.
 - Reverse proxy HTTP Basic authentication cannot be combined with Yamcs username/password or access token authentication, because only one `Authorization` header can be sent.
-- A shared group action resolves a single group-scoped proxy credential. Per-user credentials on one shared action are not supported; use a personal action with a personal identity where each operator must present their own credential.
+- Ordinary shared identity references resolve in the action's own workspace. Use an explicit personal credential source when every operator must supply their own identity; only Yamcs supports that source in this release.
 - Live connectivity is validated only when credentials and a reachable Yamcs server are configured in the running app.

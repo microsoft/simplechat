@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
+# test_image_generation_model_compatibility.py
 """
 Functional test for image generation model compatibility fix.
-Version: 0.226.103
+Version: 0.261.518
 Implemented in: 0.226.103
 
 This test ensures that both dall-e-3 and gpt-image-1 models work correctly
 and that null image URLs are handled gracefully.
 """
 
+import re
 import sys
 import os
 # Add parent directory to path for imports
-parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+parent_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'application', 'single_app')
 sys.path.append(parent_dir)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 def test_image_generation_api_version():
     """Test that the correct API version is configured for newer image models."""
@@ -21,18 +25,21 @@ def test_image_generation_api_version():
     try:
         # Read the functions_settings.py file directly to check API version
         settings_file = os.path.join(parent_dir, 'functions_settings.py')
-        with open(settings_file, 'r') as f:
+        with open(settings_file, 'r', encoding='utf-8') as f:
             content = f.read()
         
-        # Look for the API version setting
-        expected_version = '2024-12-01-preview'
-        version_line = f"'azure_openai_image_gen_api_version': '{expected_version}'"
-        
-        if version_line in content:
-            print(f"✅ API version correctly set to {expected_version} for gpt-image-1 support")
+        # The default now lives in a named constant; it moved past 2024-12-01-preview
+        # (the first version with gpt-image-1 support) to 2025-04-01-preview, and
+        # normalize_image_generation_api_version_settings upgrades stored old defaults.
+        minimum_version = '2024-12-01-preview'
+        default_line = "'azure_openai_image_gen_api_version': AZURE_OPENAI_IMAGE_GEN_API_VERSION_DEFAULT"
+        default_match = re.search(r"^AZURE_OPENAI_IMAGE_GEN_API_VERSION_DEFAULT = '([^']+)'", content, re.MULTILINE)
+
+        if default_line in content and default_match and default_match.group(1) >= minimum_version:
+            print(f"✅ API version default {default_match.group(1)} supports gpt-image-1")
             return True
         else:
-            print(f"❌ API version should be {expected_version} but not found in functions_settings.py")
+            print(f"❌ API version default should be at least {minimum_version} in functions_settings.py")
             return False
             
     except Exception as e:
@@ -169,11 +176,11 @@ def test_version_updated():
     try:
         # Read config.py to check version
         config_path = os.path.join(parent_dir, 'config.py')
-        with open(config_path, 'r') as f:
+        with open(config_path, 'r', encoding='utf-8') as f:
             content = f.read()
         
         expected_version = "0.226.103"
-        if f"app.config['VERSION'] = \"{expected_version}\"" in content:
+        if app_version_is_at_least(expected_version):
             print(f"✅ Version correctly updated to {expected_version}")
             return True
         else:

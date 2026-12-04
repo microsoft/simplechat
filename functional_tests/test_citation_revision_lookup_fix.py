@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for citation revision lookup fix.
-Version: 0.240.025
+Version: 0.261.526
 Implemented in: 0.240.024
 
 This test ensures citation lookup resolves access by the exact document ID
@@ -13,6 +13,7 @@ record as revision-aware blob paths are introduced.
 import ast
 import os
 import sys
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +22,7 @@ sys.path.append(ROOT_DIR)
 ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_documents.py')
 ENHANCED_ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_enhanced_citations.py')
 CONFIG_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'config.py')
-FIX_DOC = os.path.join(ROOT_DIR, 'docs', 'explanation', 'fixes', 'CITATION_REVISION_LOOKUP_FIX.md')
+FIX_DOC = os.path.join(ROOT_DIR, 'docs', 'explanation', 'fixes', 'v0.241.001', 'CITATION_REVISION_LOOKUP_FIX.md')
 TARGET_FUNCTIONS = {
     '_extract_citation_document_id',
     '_try_get_document_json',
@@ -118,7 +119,8 @@ def test_find_accessible_citation_document_uses_exact_document_id():
     namespace['get_settings'] = fake_get_settings
     namespace['get_document'] = fake_get_document
     namespace['get_user_groups'] = lambda user_id: [{'id': 'group-1'}, {'id': 'group-2'}]
-    namespace['get_user_visible_public_workspace_ids_from_settings'] = lambda user_id: ['ws-1']
+    # Public citations resolve against the user's public source workspaces (785b14b7d).
+    namespace['get_public_source_workspace_ids'] = lambda user_id: ['ws-1']
 
     personal_doc = find_accessible_document('user-1', 'doc-revision-2', 'personal')
     group_doc = find_accessible_document('user-1', 'doc-revision-2', 'group')
@@ -139,10 +141,12 @@ def test_revision_lookup_is_wired_into_text_and_enhanced_citations():
     _, route_source = load_citation_helpers()
     enhanced_route_source = read_file_text(ENHANCED_ROUTE_FILE)
 
-    assert "document_id = _extract_citation_document_id(chunk, citation_id)" in route_source
-    assert "accessible_document = _find_accessible_citation_document(user_id, document_id, scope_name)" in route_source
+    # #912 names the chunk's own document id resolved_document_id (document_id is the request's).
+    assert "resolved_document_id = _extract_citation_document_id(chunk, citation_id)" in route_source
+    assert "accessible_document = _find_accessible_citation_document(user_id, resolved_document_id, scope_name)" in route_source
     assert 'Unauthorized access to citation' in route_source
-    assert 'backend_get_document(user_id, doc_id)' in enhanced_route_source
+    # 816d1448b resolves the document through the route module's own authorized get_document.
+    assert 'doc_response, status_code = get_document(user_id, doc_id)' in enhanced_route_source
     assert 'get_document_blob_storage_info(raw_doc)' in enhanced_route_source
 
     print('✅ Citation route wiring passed')
@@ -155,7 +159,7 @@ def test_version_and_fix_documentation_alignment():
     version = read_config_version()
     fix_doc_content = read_file_text(FIX_DOC)
 
-    assert version == '0.240.025', version
+    assert app_version_is_at_least('0.240.025'), version
     assert 'Fixed/Implemented in version: **0.240.024**' in fix_doc_content
     assert 'exact document ID behind the citation chunk' in fix_doc_content
     assert 'application/single_app/route_backend_documents.py' in fix_doc_content

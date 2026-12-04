@@ -1,8 +1,8 @@
 # test_custom_favicon_persistence.py
 """
 Regression coverage for custom favicon restoration and cross-instance updates.
-Version: 0.261.063
-Implemented in: 0.261.062
+Version: 0.261.441
+Implemented in: 0.261.440
 
 Real application modules run in fresh processes with external I/O blocked.
 Temporary instance roots isolate generated files from the repository. Refs #1932.
@@ -58,6 +58,15 @@ def make_worker(app_module, root):
             app_settings=app_module.sanitize_settings_for_user(settings),
         )
 
+    @worker.route("/v2")
+    def v2_page():
+        from route_frontend_v2 import _apply_shell_branding
+
+        return _apply_shell_branding(
+            '<head><title>SimpleChat</title><link rel="icon" href="/static/images/favicon.ico"></head>'
+            '<body><h1>V2 favicon fixture</h1></body>'
+        )
+
     return worker
 
 
@@ -108,6 +117,8 @@ def offline_probe(first_module, browser_ready=None):
             initialize_worker(app_module, workers[1])
             check(paths[1].read_bytes() == first, "Second instance did not restore the icon.")
             store = app_module.app_settings_cache.get_settings_store()
+            backend_v2 = importlib.import_module("route_backend_v2")
+            branding_urls = importlib.import_module("functions_branding_urls")
             for mode, data, version in (("redis", second, 3), ("redis-failed", first, 4), ("cosmos", second, 5)):
                 store.redis = FakeRedis()
                 store.redis_required = mode != "cosmos"
@@ -116,7 +127,15 @@ def offline_probe(first_module, browser_ready=None):
                 for worker, path in zip(workers, paths):
                     with patch.object(app_module, "app", worker):
                         with worker.test_client() as client:
-                            response = client.get(f"/static/images/favicon.ico?v={version}")
+                            settings = settings_module.get_settings()
+                            public_settings = app_module.sanitize_settings_for_user(settings)
+                            branding = backend_v2._build_branding(settings, public_settings)
+                            icon_url = branding_urls.build_favicon_url(settings)
+                            check(branding["favicon_url"] == icon_url, "V2 bootstrap favicon URL diverged.")
+                            shell = client.get("/v2")
+                            check(f'href="{icon_url}"' in shell.get_data(as_text=True), "V2 shell favicon URL diverged.")
+                            shell.close()
+                            response = client.get(icon_url)
                             payload = response.get_data()
                             status = response.status_code
                             response.close()

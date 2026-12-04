@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_new_conversation_agent_model_refresh.py
 """
 Functional test for new conversation agent/model refresh.
-Version: 0.236.066
+Version: 0.261.543
 Implemented in: 0.236.066
 
 This test ensures new conversations refresh both agent and model lists and
@@ -60,8 +61,12 @@ def test_new_conversation_agent_model_refresh():
     chat_retry_js = _read_file(chat_retry_path)
     chat_conversations_js = _read_file(chat_conversations_path)
 
-    _assert_contains(chat_agents_js, "activeGroupOid", "chat-agents.js")
-    _assert_contains(chat_agents_js, "fetchGroupAgentsForActiveGroup(activeGroupId)", "chat-agents.js")
+    # Since #812 chat-agents.js renders the preloaded agent list; switching
+    # conversations sets activeGroupOid first and then repopulates the picker.
+    _assert_contains(chat_agents_js, "getPreloadedAgentOptions()", "chat-agents.js")
+    _assert_contains(chat_conversations_js, "await setUserSetting('activeGroupOid', convoGroupId);", "chat-conversations.js")
+    _assert_contains(chat_conversations_js, "await ensureActiveGroupForConversation();", "chat-conversations.js")
+    _assert_contains(chat_conversations_js, "await agentsModule.populateAgentDropdown();", "chat-conversations.js")
     _assert_contains(chat_retry_js, "activeGroupOid", "chat-retry.js")
     _assert_contains(chat_conversations_js, "refreshModelSelection", "chat-conversations.js")
 

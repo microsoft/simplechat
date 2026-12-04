@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_ai_search_index_management_fix.py
 """
 Functional test for AI Search index management and agent settings fixes.
-Version: 0.227.010
+Version: 0.261.518
 Implemented in: 0.227.010
 
 This test ensures that:
@@ -14,6 +15,7 @@ This test ensures that:
 import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 def test_agent_settings_conditional_loading():
     """Test that agent settings loading is conditional based on semantic kernel enablement."""
@@ -21,7 +23,7 @@ def test_agent_settings_conditional_loading():
     
     try:
         # Read the JavaScript file
-        admin_js_path = os.path.join(os.path.dirname(__file__), "../static/js/admin/admin_settings.js")
+        admin_js_path = os.path.join(os.path.dirname(__file__), "../application/single_app/static/js/admin/admin_settings.js")
         if not os.path.exists(admin_js_path):
             raise FileNotFoundError(f"admin_settings.js not found at {admin_js_path}")
         
@@ -61,7 +63,7 @@ def test_ai_search_index_error_handling():
     
     try:
         # Read the backend settings file
-        settings_path = os.path.join(os.path.dirname(__file__), "../route_backend_settings.py")
+        settings_path = os.path.join(os.path.dirname(__file__), "../application/single_app/route_backend_settings.py")
         if not os.path.exists(settings_path):
             raise FileNotFoundError(f"route_backend_settings.py not found at {settings_path}")
         
@@ -70,12 +72,14 @@ def test_ai_search_index_error_handling():
         
         # Check for improved error handling patterns
         required_patterns = [
-            "if not idx_type or idx_type not in ['user', 'group']:",
-            "if not settings.get(\"azure_ai_search_endpoint\"):",
+            # Public workspaces joined user/group; errors are logged with log_event.
+            "if not idx_type or idx_type not in ['user', 'group', 'public']:",
+            "\"azure_apim_ai_search_endpoint\" if settings.get(\"enable_ai_search_apim\")",
             "needsConfiguration': True",
             "needsCreation': True",
             "indexExists': False",
-            "app.logger.error(f\"Error in check_index_fields:",
+            "\"[EMBEDDING] Index check failed.\"",
+            "does not exist yet",
         ]
         
         missing_patterns = []
@@ -101,7 +105,7 @@ def test_index_creation_endpoint():
     
     try:
         # Read the backend settings file
-        settings_path = os.path.join(os.path.dirname(__file__), "../route_backend_settings.py")
+        settings_path = os.path.join(os.path.dirname(__file__), "../application/single_app/route_backend_settings.py")
         if not os.path.exists(settings_path):
             raise FileNotFoundError(f"route_backend_settings.py not found at {settings_path}")
         
@@ -140,7 +144,7 @@ def test_javascript_index_management():
     
     try:
         # Read the JavaScript file
-        admin_js_path = os.path.join(os.path.dirname(__file__), "../static/js/admin/admin_settings.js")
+        admin_js_path = os.path.join(os.path.dirname(__file__), "../application/single_app/static/js/admin/admin_settings.js")
         if not os.path.exists(admin_js_path):
             raise FileNotFoundError(f"admin_settings.js not found at {admin_js_path}")
         
@@ -149,13 +153,14 @@ def test_javascript_index_management():
         
         # Check for improved JavaScript patterns
         required_patterns = [
-            "const action = fixBtn.dataset.action || 'fix';",
+            # The fix button became one handler per index type that switches on
+            # its data-action; the server's error text is shown in the warning.
+            "const action = fixButton.dataset.action || 'fix';",
             "const endpoint = action === 'create' ? '/api/admin/settings/create_index' : '/api/admin/settings/fix_index_fields';",
-            "fixBtn.textContent = `Create ${type} Index`;",
-            "fixBtn.dataset.action = 'create';",
-            "does not exist yet",
-            "not configured",
-            "return r.json().then(errorData =>",
+            "button.textContent = `${action === 'create' ? 'Create' : 'Fix'} ${type} Index`;",
+            "button.dataset.action = action || 'fix';",
+            "data.needsCreation ? 'create' : null",
+            "data.error || 'Unable to inspect the AI Search index.'",
         ]
         
         missing_patterns = []
@@ -181,8 +186,9 @@ def test_index_schema_files_exist():
     
     try:
         required_files = [
-            "../static/json/ai_search-index-user.json",
-            "../static/json/ai_search-index-group.json"
+            "../application/single_app/static/json/ai_search-index-user.json",
+            "../application/single_app/static/json/ai_search-index-group.json",
+            "../application/single_app/static/json/ai_search-index-public.json",
         ]
         
         for file_path in required_files:
@@ -215,14 +221,14 @@ def test_version_consistency():
     print("🔍 Testing Version Consistency...")
     
     try:
-        config_path = os.path.join(os.path.dirname(__file__), "../config.py")
+        config_path = os.path.join(os.path.dirname(__file__), "../application/single_app/config.py")
         if not os.path.exists(config_path):
             raise FileNotFoundError(f"config.py not found at {config_path}")
         
         with open(config_path, 'r', encoding='utf-8') as f:
             content = f.read()
         
-        if "app.config['VERSION'] = \"0.227.010\"" not in content:
+        if not app_version_is_at_least("0.227.010"):
             raise AssertionError("Version not updated to 0.227.010 in config.py")
         
         print("✅ Version consistency validated!")

@@ -1,11 +1,13 @@
-# Yamcs TLS Verification Setting Fix (v0.261.064)
+# Yamcs TLS Verification Setting Fix (v0.261.442)
 
-Fixed/Implemented in version: **0.261.064**
+Fixed/Implemented in version: **0.261.442**
 
-Related configuration update: `application\single_app\config.py` increments
-`VERSION` from `0.261.063` to `0.261.064` after merging the latest main changes.
+Related configuration update: `application/single_app/config.py` increments
+Development's `VERSION` from `0.261.441` to `0.261.442`.
 
 Related issue: [#1934](https://github.com/microsoft/simplechat/issues/1934).
+This is the Development port of the [main fix](https://github.com/microsoft/simplechat/pull/1937),
+using the functional patch verified in commit `3e058c7c82ace5258eaebe7193a54e44dc46cbe0`.
 
 ## Issue
 
@@ -27,13 +29,15 @@ The standard SimpleChat container already specifies `REQUESTS_CA_BUNDLE`, making
 the interaction relevant to normal deployments. This Requests behavior predates
 2.33.1; the dependency version is not changed.
 
-SimpleChat's existing wrappers supplied only a timeout, and were installed after
-`YamcsClient` construction. Username/password login happens during construction,
-so changing only those post-construction wrappers would still miss initial login.
+SimpleChat's general request wrappers supplied only a timeout after
+`YamcsClient` construction. Development also wrapped login for personal
+credential-status detection, but not for every authentication path.
+Username/password login happens during construction, so changing only the
+post-construction wrappers would still miss initial login.
 
 ## Technical details
 
-The plugin and connection-test route now supply the configured `verify` as a
+The plugin and connection-test route supply the configured `verify` as a
 request default alongside the timeout. `setdefault` preserves an explicit
 request-level verification value or timeout.
 
@@ -43,16 +47,31 @@ token state, authentication headers, and renewal continue to use the same
 configured session. A failed login closes that session and re-raises the error.
 Clients without credentials receive the wrapper immediately after construction.
 
+### Development safeguards
+
+`guard_login_credentials()` still installs the outbound session guard before
+the shared adapter runs. The post-construction `guard_requests_session()` remains
+in place, including for NoAuth clients. URL, connection-address, redirect, and
+credential-retention policies are unchanged.
+
+The shared adapter replaces the conditional `BoundCredentials` implementation
+rather than layering another request wrapper onto it. `_with_timeout()` still
+detects HTTP 401, 403, and 407 for `_credential_status_transport`; the existing
+personal service/proxy credential contracts and recovery behavior are preserved.
+
 ### Files modified
 
-- `application\single_app\functions_yamcs_operations.py`: shared pre-login adapter.
-- `application\single_app\semantic_kernel_plugins\yamcs_plugin.py`: runtime TLS
-  default and early session configuration.
-- `application\single_app\route_backend_plugins.py`: matching connection-test policy.
-- `functional_tests\test_yamcs_tls_verify.py`: real SDK/Requests regression coverage
-  with intercepted transport.
-- Existing Yamcs functional tests: SDK-faithful credential-login doubles and
-  current-version headers.
+- `application/single_app/functions_yamcs_operations.py`: shared pre-login adapter.
+- `application/single_app/semantic_kernel_plugins/yamcs_plugin.py`: runtime TLS
+  default and early guarded session configuration.
+- `application/single_app/route_backend_plugins.py`: matching connection-test policy.
+- `functional_tests/test_yamcs_tls_verify.py`: real SDK/Requests regression coverage
+  with intercepted HTTP transport, blocked DNS/socket access, and real
+  credential/destination helpers.
+- Existing Yamcs functional tests: SDK-faithful login callbacks and current-version
+  headers.
+- `functional_tests/cosmos_response_boundaries.json`: renewed module fingerprints
+  for three unchanged Cosmos owners, preserving their contracts and runtime evidence.
 - Yamcs action reference and feature documentation, release notes, and `config.py`.
 
 ### Behavior and impact
@@ -61,7 +80,7 @@ Clients without credentials receive the wrapper immediately after construction.
 | --- | --- | --- |
 | Verification disabled; environment CA bundle present | Bundle could override the session setting | Requests receive explicit `verify=False` |
 | Verification enabled or omitted | Certificates verified using the configured/default trust | Same secure default and environment CA resolution |
-| Username/password login | Occurred before SimpleChat's request wrapper | Uses the configured TLS default and timeout |
+| Username/password login | General request policy was applied too late | Uses the configured TLS default and timeout |
 | Token renewal | Used the client's existing session settings | Retains the same configured request policy |
 | Explicit per-request verification/timeout | Caller override accepted | Caller override still accepted |
 
@@ -71,28 +90,33 @@ verification disabled.
 
 ## Validation
 
-The new suite produced **27 failing subcases on unpatched main**, identifying
-ignored TLS defaults, unbounded constructor-time login, and failed-login session
-cleanup. After the fix:
-
-- `python .\functional_tests\test_yamcs_tls_verify.py`: **6 tests passed**.
-- `python -O .\functional_tests\test_yamcs_tls_verify.py`: **6 tests passed**.
-- `python .\functional_tests\test_yamcs_action_plugin.py`: **14 tests passed**.
-- `python .\functional_tests\test_yamcs_basic_auth.py`: **12 tests passed**.
-- Route Blueprint inventory, unauthenticated-policy, and policy-coverage suites:
-  **6, 4, and 2 tests passed**, respectively.
-- `python .\functional_tests\test_docs_app_surface_coverage.py`: **7 checks passed**;
-  the generated application-surface inventory remains current.
-- `python .\functional_tests\test_docs_site_quality.py`: **6 checks passed**.
-- Python compilation of the changed application/test modules and Git whitespace
-  validation passed.
+The six ported regression methods reproduced **27 failing subcases on unpatched
+Development 0.261.441**. The suite now has **7 passing methods**, including an
+additional Development-specific check for credential-status interception.
+Both normal and optimized Python runs execute the same checks.
 
 Coverage includes both CA environment variables, their precedence and absence,
 secure defaults, runtime and Flask connection-test requests, constructor-time
 login, token renewal, API key/bearer/proxy Basic authentication, explicit
-request overrides, environment proxy behavior, and failed-login cleanup.
+request overrides, and failed-login cleanup. Every tested SDK request retains
+the guarded adapter, including initial login.
 
-Tests execute the real plugin/route bodies and pinned SDK request behavior with
+The wrapper-only proxy test verifies that adding the TLS default does not disable
+Requests environment handling. It does not relax Development's separate policy
+that explicitly rejects deployment-wide forward-proxy routing.
+
+Existing action and Basic-auth suites cover **15** and **13** checks. The
+destination-policy suite covers **57** cases. The three route-policy scripts
+cover **15**, **10**, and **4** checks.
+
+Both affected Cosmos owner suites pass **13 network-blocked SDK-default cases**,
+covering exact scoped point records, ETags, mapping-compatible legacy validation,
+missing/mismatched record refusal, lazy query draining, and response-hook headers.
+The response-boundary checker reports **0 review gaps** across **1104 owners**
+and **430 doubles**. The three owner ASTs and Cosmos consumers are unchanged;
+only their enclosing Yamcs route-module fingerprint changed.
+
+Tests execute real plugin/route bodies and pinned SDK request behavior with
 HTTP transport intercepted. Route policy is checked separately; the isolated
 behavior harness is not an application import-lifecycle test.
 

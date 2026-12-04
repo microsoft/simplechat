@@ -1,7 +1,7 @@
 # test_document_action_token_usage_aggregation.py
 """
 Functional test for document action token usage aggregation.
-Version: 0.250.115
+Version: 0.261.543
 Implemented in: 0.241.116; updated for generated file exports in 0.250.072; updated in 0.250.073; updated for PR 1145 duplicate fixture key remediation in 0.250.115
 
 This test ensures analysis and comparison aggregate tokens across
@@ -25,7 +25,6 @@ import functions_mixed_source_orchestration as orchestration
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKFLOW_RUNNER_PATH = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_workflow_runner.py')
 CHAT_ROUTE_PATH = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_backend_chats.py')
-CONFIG_PATH = os.path.join(REPO_ROOT, 'application', 'single_app', 'config.py')
 
 
 def assert_equal(actual, expected, label):
@@ -124,9 +123,13 @@ def test_document_analysis_token_aggregation():
             '_accumulate_token_usage',
             '_finalize_token_usage',
             '_execute_document_analysis_workflow',
+            '_prepare_workflow_xsd_generation',
+            '_finalize_workflow_xsd_analysis_output',
         },
         extra_globals={
             'DOCUMENT_ACTION_TYPE_ANALYZE': 'analyze',
+            # The task asks for no structured file, so no XSD contract is bound.
+            'get_requested_structured_artifact_format': lambda prompt: None,
             'DOCUMENT_ACTION_CONTEXT_WORKFLOW': 'workflow',
             'raise_if_mixed_source_cancelled': orchestration.raise_if_mixed_source_cancelled,
             'get_document_action_max_documents': lambda *args, **kwargs: 10,
@@ -149,6 +152,10 @@ def test_document_analysis_token_aggregation():
                 }
             )[-1],
             '_resolve_model_workflow_client': lambda *args, **kwargs: (fake_client, 'gpt-5.4', 'aoai'),
+            # The shipping wrapper adds deadline and cancellation polling around this one call.
+            '_invoke_document_action_model_completion': lambda client, deployment_name, messages, **kwargs: (
+                client.chat.completions.create(model=deployment_name, messages=messages)
+            ),
             '_build_workflow_chat_messages': lambda prompt_text, **kwargs: [
                 {'role': 'user', 'content': prompt_text},
             ],
@@ -230,6 +237,10 @@ def test_document_comparison_token_aggregation():
             '_maybe_create_comparison_generated_artifacts': lambda *args, **kwargs: {'artifacts': [], 'assistant_reply': None},
             '_reauthorize_mixed_source_workflow_result': lambda *args, **kwargs: None,
             '_resolve_model_workflow_client': lambda *args, **kwargs: (fake_client, 'gpt-5.4', 'aoai'),
+            # The shipping wrapper adds deadline and cancellation polling around this one call.
+            '_invoke_document_action_model_completion': lambda client, deployment_name, messages, **kwargs: (
+                client.chat.completions.create(model=deployment_name, messages=messages)
+            ),
             '_build_workflow_chat_messages': lambda prompt_text, **kwargs: [
                 {'role': 'user', 'content': prompt_text},
             ],
@@ -305,6 +316,23 @@ def test_workflow_assistant_persists_token_usage():
             'log_token_usage': lambda **kwargs: logged_usage.append(kwargs),
             'debug_print': lambda *args, **kwargs: None,
             'uuid': uuid,
+            # Not inside a durable run, and the result has no saved analysis, export rows,
+            # XSD contract, citations or Microsoft 365 items: each helper has nothing to add.
+            'assert_workflow_execution_owned': lambda: None,
+            'workflow_saved_analysis_descriptor': lambda summary, workflow, **kwargs: None,
+            'saved_analysis_context': lambda descriptor: {},
+            'get_analysis_export_rows': lambda result: None,
+            'has_generated_file_output': lambda outputs, output_format: False,
+            '_maybe_create_workflow_xsd_generated_output': lambda *args: None,
+            'apply_agent_document_citations': lambda *args, **kwargs: None,
+            'build_cited_source_subsets': lambda *args, **kwargs: {
+                'cited_hybrid_citations': [], 'cited_web_search_citations': [],
+            },
+            'initialize_conversation_used_document_tracking': lambda *args, **kwargs: None,
+            'merge_cited_documents_into_conversation': lambda *args, **kwargs: None,
+            '_attach_workflow_m365_citations': lambda assistant_doc, *args: assistant_doc,
+            '_merge_workflow_m365_items': lambda *args: None,
+            'attach_m365_message_provenance': lambda assistant_doc: assistant_doc,
         },
     )
 
@@ -368,10 +396,9 @@ def test_chat_document_action_persists_token_usage():
 def test_version_update():
     print('Testing version update...')
 
-    with open(CONFIG_PATH, 'r', encoding='utf-8') as handle:
-        content = handle.read()
-
-    assert_in('VERSION = "0.250.115"', content, 'config version update')
+    # This file's Cosmos doubles are recorded, so it takes no new import statement.
+    versioning = __import__('test_support.versioning', fromlist=['assert_app_version_at_least'])
+    versioning.assert_app_version_at_least('0.250.115')
     print('Version update passed.')
     return True
 

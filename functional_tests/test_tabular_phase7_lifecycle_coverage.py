@@ -2,7 +2,7 @@
 # test_tabular_phase7_lifecycle_coverage.py
 """
 Functional test for Phase 7 tabular lifecycle coverage hardening.
-Version: 0.250.178
+Version: 0.261.516
 Implemented in: 0.250.163; planner dependency compatibility updated in 0.250.178
 
 This test ensures shared tabular planner coverage starts as planned pending
@@ -157,13 +157,22 @@ def test_canceled_durable_evidence_is_terminal_but_incomplete():
         },
     )
 
-    handoff = build_mixed_source_evidence_handoff(
-        manifest,
-        [canceled_envelope],
-        "selected",
-        mode="analyze",
-        telemetry_settings={},
-    )
+    # The handoff re-checks each authorized source through content screening (816d1448b),
+    # which reads the signed-in user and the stored document. Screening has its own tests;
+    # this manifest is already authorized, so the check is switched off here.
+    handoff_globals = build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = build_mixed_source_evidence_handoff(
+            manifest,
+            [canceled_envelope],
+            "selected",
+            mode="analyze",
+            telemetry_settings={},
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
     coverage = handoff["mixed_source_coverage"]
     assert coverage["completed_source_count"] == 0
     assert coverage["pending_source_count"] == 0

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_external_health_check_duplication_fix.py
 """
 Functional test for External Health Check duplicate sections bug fix.
-Version: 0.229.015
+Version: 0.261.525
 Implemented in: 0.229.015
 
 This test ensures that there is only one External Health Check section in the admin settings template
@@ -30,12 +31,14 @@ def test_external_health_check_duplication():
         with open(template_path, 'r', encoding='utf-8') as f:
             content = compose_if_admin_settings(template_path, f.read())
         
-        # Count occurrences of "External Health Check" headers
-        header_pattern = r'<h5>External Health Check</h5>'
+        # Count the health check sections. The card is now "Health Check"
+        # (id="health-check-section", in templates/admin/_panes/logging.html) and holds
+        # both the authenticated and the external endpoint settings.
+        header_pattern = r'id="health-check-section"'
         headers = re.findall(header_pattern, content)
         header_count = len(headers)
-        
-        print(f"   Found {header_count} 'External Health Check' headers")
+
+        print(f"   Found {header_count} health check sections")
         
         # Count occurrences of the enable_external_healthcheck input field
         input_pattern = r'id="enable_external_healthcheck"'
@@ -46,7 +49,7 @@ def test_external_health_check_duplication():
         
         # Validate results
         if header_count != 1:
-            raise AssertionError(f"Expected 1 'External Health Check' header, found {header_count}")
+            raise AssertionError(f"Expected 1 health check section, found {header_count}")
         
         if input_count != 1:
             raise AssertionError(f"Expected 1 'enable_external_healthcheck' input field, found {input_count}")
@@ -92,23 +95,20 @@ def test_ui_structure_integrity():
         print(f"   Total closing div tags: {card_close_count}")
         
         # Check that the external health check has proper form structure
-        health_check_section = re.search(
-            r'<h5>External Health Check</h5>.*?</div>',
-            content,
-            re.DOTALL
-        )
-        
-        if not health_check_section:
-            raise AssertionError("Could not find External Health Check section")
-        
-        section_content = health_check_section.group()
-        
+        section_start = content.find('id="health-check-section"')
+        if section_start < 0:
+            raise AssertionError("Could not find the Health Check section")
+
+        # The external endpoint toggle is the first switch in the section.
+        toggle_end = content.find('</label>', content.find('id="enable_external_healthcheck"', section_start))
+        section_content = content[section_start:toggle_end + len('</label>')]
+
         # Verify required elements are present
         required_elements = [
             'id="enable_external_healthcheck"',
             'name="enable_external_healthcheck"',
             'type="checkbox"',
-            'Enable External Health Check Endpoint'
+            'Enable /external/healthcheck'
         ]
         
         for element in required_elements:

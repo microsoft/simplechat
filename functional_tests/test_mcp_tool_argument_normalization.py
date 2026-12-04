@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for outbound MCP tool argument normalization.
-Version: 0.261.029
-Implemented in: 0.250.128; 0.261.029
+Version: 0.261.512
+Implemented in: 0.250.128; 0.261.029; 0.261.371
 
 This test ensures wrapped Semantic Kernel kwargs are normalized before outbound
 MCP tool validation and invocation, while legitimate kwargs tool fields remain
@@ -69,6 +69,7 @@ _TEST_MODULES = {
         MCPSsePlugin=object,
         MCPStreamableHttpPlugin=object,
         MCPWebsocketPlugin=object,
+        _mcp_call_tool_result_to_kernel_contents=lambda result: result.content,
     ),
 }
 
@@ -210,7 +211,7 @@ def test_factory_call_tool_normalizes_cached_tool_arguments():
     """Validate direct factory callers also receive top-level MCP arguments."""
     captured_call = {}
 
-    async def fake_run_with_retries(cls, _config, _operation, operation_factory):
+    async def fake_run_with_retries(cls, _config, _operation, operation_factory, **_kwargs):
         return await operation_factory()
 
     async def fake_call_tool_once(cls, _config, tool_name, arguments=None, *, origin=None):
@@ -247,7 +248,7 @@ def test_factory_preserves_wrapper_without_cached_tool_metadata():
     manifest["additionalFields"]["mcp_tools"] = []
     wrapped_arguments = {"kwargs": {"type": "intended-wrapper"}}
 
-    async def fake_run_with_retries(cls, _config, _operation, operation_factory):
+    async def fake_run_with_retries(cls, _config, _operation, operation_factory, **_kwargs):
         return await operation_factory()
 
     async def fake_call_tool_once(cls, _config, tool_name, arguments=None, *, origin=None):

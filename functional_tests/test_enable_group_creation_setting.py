@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_enable_group_creation_setting.py
 """
 Functional test for enable_group_creation setting implementation.
-Version: 0.230.029
+Version: 0.261.525
 Implemented in: 0.230.029
 
 This test ensures that the enable_group_creation setting works correctly across:
@@ -16,6 +17,7 @@ import sys
 import os
 from test_support.versioning import assert_app_version_at_least
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.templates import compose_if_admin_settings  # noqa: E402
 
 def test_default_settings_include_enable_group_creation():
     """Test that default settings include enable_group_creation."""
@@ -24,7 +26,7 @@ def test_default_settings_include_enable_group_creation():
     try:
         # Read the functions_settings.py file directly to check for enable_group_creation
         settings_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'functions_settings.py')
-        with open(settings_path, 'r') as f:
+        with open(settings_path, 'r', encoding='utf-8') as f:
             settings_content = f.read()
         
         # Verify enable_group_creation exists in default settings
@@ -51,16 +53,23 @@ def test_admin_settings_template_includes_toggle():
     try:
         # Read the admin settings template
         template_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'templates', 'admin_settings.html')        
-        with open(template_path, 'r') as f:
-            template_content = f.read()
+        with open(template_path, 'r', encoding='utf-8') as f:
+            template_content = compose_if_admin_settings(template_path, f.read())
         
-        # Check for enable_group_creation toggle
-        assert 'id="enable_group_creation"' in template_content, "enable_group_creation toggle missing from admin settings"
-        assert 'name="enable_group_creation"' in template_content, "enable_group_creation form name missing"
-        assert 'Enable Group Creation' in template_content, "Enable Group Creation label missing"
+        # The toggle is shown inverted as "Disable Group Creation" (ce140f5c0), the same
+        # way Control Center shows it; it is checked when enable_group_creation is False.
+        assert 'id="disable_group_creation"' in template_content, "disable_group_creation toggle missing from admin settings"
+        assert 'name="disable_group_creation"' in template_content, "disable_group_creation form name missing"
+        assert 'Disable Group Creation' in template_content, "Disable Group Creation label missing"
+        toggle = template_content.index('id="disable_group_creation"')
+        assert '{% if not settings.enable_group_creation %}checked{% endif %}' in template_content[toggle:toggle + 300], \
+            "Toggle not bound (inverted) to enable_group_creation"
         
         # Check that it's properly conditional on group workspaces
-        assert 'enable_group_creation_setting' in template_content, "enable_group_creation_setting wrapper missing"
+        wrapper = template_content.rfind('<div id="create_group_permission_setting"', 0, toggle)
+        assert wrapper >= 0, "create_group_permission_setting wrapper missing"
+        assert '{% if not settings.enable_group_workspaces %}style="display: none;"{% endif %}' in template_content[wrapper:toggle], \
+            "Toggle wrapper is not hidden while group workspaces are off"
         
         print("  ✓ enable_group_creation toggle exists in admin settings")
         print("  ✓ Toggle is properly labeled")
@@ -81,11 +90,12 @@ def test_admin_settings_backend_processes_toggle():
     try:
         # Read the admin settings route file
         backend_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'route_frontend_admin_settings.py')
-        with open(backend_path, 'r') as f:
+        with open(backend_path, 'r', encoding='utf-8') as f:
             backend_content = f.read()
         
         # Check that enable_group_creation is processed
-        assert "'enable_group_creation': form_data.get('enable_group_creation') == 'on'" in backend_content, "enable_group_creation not processed in backend"
+        # The form posts the inverted disable_group_creation toggle (ce140f5c0).
+        assert "'enable_group_creation': form_data.get('disable_group_creation') != 'on'" in backend_content, "enable_group_creation not processed in backend"
         
         print("  ✓ enable_group_creation is processed in admin settings backend")
         print("✅ Admin settings backend test passed!")
@@ -104,7 +114,7 @@ def test_group_creation_api_has_required_decorator():
     try:
         # Read the groups backend route file
         backend_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'route_backend_groups.py')
-        with open(backend_path, 'r') as f:
+        with open(backend_path, 'r', encoding='utf-8') as f:
             backend_content = f.read()
         
         # Check that api_create_group has the enable_group_creation decorator
@@ -143,8 +153,8 @@ def test_control_center_integration():
     try:
         # Read the control center template
         template_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'templates', 'control_center.html')
-        with open(template_path, 'r') as f:
-            template_content = f.read()
+        with open(template_path, 'r', encoding='utf-8') as f:
+            template_content = compose_if_admin_settings(template_path, f.read())
         
         # Check for disable group creation toggle
         assert 'id="disableGroupCreation"' in template_content, "disableGroupCreation toggle missing"
@@ -176,7 +186,7 @@ def test_admin_settings_javascript_visibility():
     try:
         # Read the admin settings JavaScript file
         js_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'static', 'js', 'admin', 'admin_settings.js')
-        with open(js_path, 'r') as f:
+        with open(js_path, 'r', encoding='utf-8') as f:
             js_content = f.read()
         
         # Check for enable_group_creation_setting visibility logic
@@ -201,7 +211,7 @@ def test_version_updated():
     try:
         # Read config.py
         config_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'config.py')
-        with open(config_path, 'r') as f:
+        with open(config_path, 'r', encoding='utf-8') as f:
             config_content = f.read()
         
         # Check for version update

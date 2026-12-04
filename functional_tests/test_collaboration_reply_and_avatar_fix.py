@@ -1,7 +1,7 @@
 # test_collaboration_reply_and_avatar_fix.py
 """
 Functional test for collaboration reply, avatar, and replay suppression fixes.
-Version: 0.241.014
+Version: 0.261.526
 Implemented in: 0.241.014
 
 This test ensures shared conversations expose the reply preview scaffold,
@@ -39,7 +39,8 @@ def test_collaboration_reply_and_avatar_fix():
     assert 'getPendingMessageContext' in collaboration_source
     assert 'reply_to_message_id: activeReplyContext?.message_id || null' in collaboration_source
     assert 'seenCollaborationEventKeys' in collaboration_source
-    assert 'isReplayEvent' in collaboration_source
+    # 2d35effa0: replays are skipped by the event cursor (start_index), not by timestamp.
+    assert 'start_index: String(Math.max(0, Number(eventCursor) || 0))' in collaboration_source
 
     assert 'renderReplyQuoteHtml' in messages_source
     assert 'createCollaboratorAvatarHtml' in messages_source

@@ -2,7 +2,7 @@
 # test_sql_plugin_key_vault_secret_storage.py
 """
 Functional test for SQL plugin Key Vault secret storage.
-Version: 0.250.124
+Version: 0.261.507
 Implemented in: 0.239.114; 0.250.121; 0.250.124
 
 This test ensures that SQL plugin secret-bearing fields are stored in Key Vault,
@@ -207,7 +207,8 @@ def _load_functions_keyvault():
     keyvault_stub.secrets = secrets_stub
 
     original_modules = {}
-    for module_name, module_stub in {
+    # Each stub lies over its real module, so the azure package keeps its other subpackages (azure.storage).
+    for module_name, module_stub in importlib.import_module("test_support.app_stubs").overlay_real_modules({
         'config': config_stub,
         'functions_appinsights': appinsights_stub,
         'functions_authentication': auth_stub,
@@ -218,7 +219,7 @@ def _load_functions_keyvault():
         'azure.identity': identity_stub,
         'azure.keyvault': keyvault_stub,
         'azure.keyvault.secrets': secrets_stub,
-    }.items():
+    }).items():
         original_modules[module_name] = sys.modules.get(module_name)
         sys.modules[module_name] = module_stub
 
@@ -303,6 +304,7 @@ def _load_action_module(module_name, container, recorder):
         'azure.cosmos.exceptions': cosmos_exceptions_stub,
     }
 
+    module_stubs = importlib.import_module('test_support.app_stubs').overlay_real_modules(module_stubs)
     for module_name_to_stub, module_stub in module_stubs.items():
         original_modules[module_name_to_stub] = sys.modules.get(module_name_to_stub)
         sys.modules[module_name_to_stub] = module_stub

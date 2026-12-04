@@ -10,9 +10,14 @@ from decimal import Decimal
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from semantic_kernel.functions import kernel_function
+from action_credential_contracts import (
+    ADAPTERS, ActionCredentialError, credential_slots, validate_credential_requirements,
+)
 
 from functions_appinsights import log_event
 from functions_debug import debug_print
+from functions_outbound_destinations import normalize_outbound_url
+from functions_outbound_http import guard_login_credentials, guard_requests_session
 from functions_yamcs_operations import (
     YAMCS_ALLOWED_READ_STATEMENTS,
     YAMCS_AUTH_METHOD_API_KEY,
@@ -25,6 +30,7 @@ from functions_yamcs_operations import (
     YAMCS_SUPPORTED_AUTH_METHODS,
     YAMCS_SUPPORTED_AUTH_TYPES,
     build_yamcs_basic_auth_header,
+    build_yamcs_api_key_credentials,
     normalize_yamcs_additional_fields,
     normalize_yamcs_server_url,
     wrap_yamcs_login_credentials,
@@ -113,7 +119,7 @@ class YamcsPlugin(BasePlugin):
                     "name": "list_links",
                     "description": "List data links and their status for a Yamcs instance.",
                     "parameters": [
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Link names, status, and packet counts."},
                 },
@@ -123,7 +129,7 @@ class YamcsPlugin(BasePlugin):
                     "parameters": [
                         {"name": "search", "type": "str", "description": "Optional case-insensitive text to match in the parameter name.", "required": False},
                         {"name": "parameter_type", "type": "str", "description": "Optional parameter type such as float or integer.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Parameter names, types, units, and descriptions."},
                 },
@@ -132,7 +138,7 @@ class YamcsPlugin(BasePlugin):
                     "description": "Describe a single mission database parameter, including type, units, and enumerations.",
                     "parameters": [
                         {"name": "parameter", "type": "str", "description": "Qualified XTCE name or NAMESPACE/NAME alias.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Parameter definition details."},
                 },
@@ -141,7 +147,7 @@ class YamcsPlugin(BasePlugin):
                     "description": "List mission database command definitions. This only describes commands and never issues them.",
                     "parameters": [
                         {"name": "search", "type": "str", "description": "Optional case-insensitive text to match in the command name.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Command names, significance, and argument definitions."},
                 },
@@ -150,7 +156,7 @@ class YamcsPlugin(BasePlugin):
                     "description": "Get the latest processed values for one or more parameters.",
                     "parameters": [
                         {"name": "parameters", "type": "str", "description": "Comma-separated parameter names.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                         {"name": "processor", "type": "str", "description": "Optional processor name.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Engineering and raw values with monitoring status."},
@@ -162,7 +168,7 @@ class YamcsPlugin(BasePlugin):
                         {"name": "parameter", "type": "str", "description": "Qualified XTCE name or NAMESPACE/NAME alias.", "required": True},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Time-ordered archived parameter values."},
                 },
@@ -175,7 +181,7 @@ class YamcsPlugin(BasePlugin):
                         {"name": "text_filter", "type": "str", "description": "Optional text to match in the event message.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Archived events with severity, source, and message."},
                 },
@@ -186,7 +192,7 @@ class YamcsPlugin(BasePlugin):
                         {"name": "name", "type": "str", "description": "Optional packet name.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Packet names, times, sizes, and links."},
                 },
@@ -197,7 +203,7 @@ class YamcsPlugin(BasePlugin):
                         {"name": "name", "type": "str", "description": "Optional alarm or parameter name.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Alarms with severity, trigger time, and acknowledgement state."},
                 },
@@ -206,7 +212,7 @@ class YamcsPlugin(BasePlugin):
                     "description": "Run a read-only Yamcs archive SQL statement. Disabled unless archive SQL is enabled on the action.",
                     "parameters": [
                         {"name": "statement", "type": "str", "description": "Read-only SELECT, SHOW, or DESCRIBE statement.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional Yamcs instance name.", "required": False},
+                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Columns and rows returned by the archive query."},
                 },
@@ -229,6 +235,7 @@ class YamcsPlugin(BasePlugin):
         ]
 
     def _validate_configuration(self) -> None:
+        personal = validate_credential_requirements(self.manifest)
         if not self.server_url:
             raise ValueError("Yamcs action requires a server URL.")
         if not self.instance:
@@ -242,6 +249,8 @@ class YamcsPlugin(BasePlugin):
                 "Yamcs action supports auth methods username_password, api_key, bearer_token, or none."
             )
         self._validate_basic_auth_configuration()
+        if "service" in personal:
+            return
         if self.auth_type == "identity":
             if not (self._auth.get("identity") or self.manifest.get("identity_id")):
                 raise ValueError("Yamcs reusable identity auth requires auth.identity or identity_id.")
@@ -261,6 +270,8 @@ class YamcsPlugin(BasePlugin):
             return
         if yamcs_basic_auth_conflicts_with_auth_method(self.auth_method):
             raise ValueError(YAMCS_BASIC_AUTH_CONFLICT_MESSAGE)
+        if "proxy" in credential_slots(self.manifest):
+            return
         if not self.basic_auth_username:
             raise ValueError(
                 "Yamcs HTTP Basic authentication requires additionalFields.basic_auth_username."
@@ -277,7 +288,10 @@ class YamcsPlugin(BasePlugin):
             return self._build_basic_auth_credentials() if self.enable_basic_auth else None
 
         try:
-            from yamcs.client import APIKeyCredentials, Credentials
+            try:
+                from yamcs.client import Credentials
+            except ImportError:
+                from yamcs.core.auth import Credentials
         except ImportError as exc:
             raise ImportError(
                 "Yamcs client library is not installed. Install yamcs-client to use Yamcs actions."
@@ -285,7 +299,7 @@ class YamcsPlugin(BasePlugin):
 
         auth_key = str(self._auth.get("key") or "")
         if self.auth_method == YAMCS_AUTH_METHOD_API_KEY:
-            return APIKeyCredentials(auth_key)
+            return build_yamcs_api_key_credentials(auth_key)
         if self.auth_method == YAMCS_AUTH_METHOD_BEARER_TOKEN:
             return Credentials(access_token=auth_key)
         return Credentials(username=str(self._auth.get("identity") or ""), password=auth_key)
@@ -297,7 +311,10 @@ class YamcsPlugin(BasePlugin):
         running an older yamcs-client keeps working for every non-proxy auth method.
         """
         try:
-            from yamcs.client import BasicAuthCredentials
+            try:
+                from yamcs.client import BasicAuthCredentials
+            except ImportError:
+                from yamcs.core.auth import BasicAuthCredentials
         except ImportError as exc:
             raise ImportError(
                 "Yamcs HTTP Basic authentication requires yamcs-client 1.8.8 or newer. "
@@ -307,6 +324,7 @@ class YamcsPlugin(BasePlugin):
         return BasicAuthCredentials(self.basic_auth_username, self.basic_auth_password)
 
     def _connect(self):
+        normalize_outbound_url(self.server_url)
         try:
             from yamcs.client import YamcsClient
         except ImportError as exc:
@@ -323,12 +341,15 @@ class YamcsPlugin(BasePlugin):
         credentials = self._build_credentials()
         client = YamcsClient(
             self.server_url,
-            credentials=wrap_yamcs_login_credentials(credentials, self._with_timeout),
+            credentials=guard_login_credentials(
+                wrap_yamcs_login_credentials(credentials, self._with_timeout)
+            ),
             tls_verify=self.tls_verify,
             user_agent="SimpleChat",
         )
         session = getattr(getattr(client, "ctx", None), "session", None)
         if session is not None:
+            guard_requests_session(session)
             # Unauthenticated clients have no login callback to configure their session.
             if credentials is None:
                 session.request = self._with_timeout(session.request)
@@ -357,12 +378,46 @@ class YamcsPlugin(BasePlugin):
         def request_with_timeout(*args, **kwargs):
             kwargs.setdefault("timeout", configured_timeout)
             kwargs.setdefault("verify", configured_verify)
-            return request_callable(*args, **kwargs)
+            response = request_callable(*args, **kwargs)
+            if getattr(self, "_credential_status_transport", False) and response.status_code in {401, 403, 407}:
+                # yamcs-client discards HTTP status on several error paths.
+                # Preserve it before the SDK parses provider bodies/exceptions.
+                error = ActionCredentialError("yamcs_authentication_status")
+                error.status_code = response.status_code
+                raise error
+            return response
 
         return request_with_timeout
 
     def _resolve_instance(self, instance: str = "") -> str:
+        # Kept for the error path: an instance the caller named, where it is not the
+        # configured one, is the caller's argument to correct.
+        self._requested_instance = str(instance or "").strip()
         return str(instance or self.instance or "").strip()
+
+    def _refused_instance(self, exc, operation_name):
+        """The refusal for an ``instance`` argument the server does not have, or None.
+
+        Every function takes an optional instance and uses the configured one without it. A
+        caller that named something else (the spacecraft, in one test run) got the server's
+        404 back as a failed operation and stopped, where runs before had read the samples.
+        The call read nothing, so it is refused as a request (from 0.261.553): the argument,
+        and what to do instead.
+        """
+        requested = getattr(self, "_requested_instance", "")
+        status = getattr(getattr(exc, "response", None), "status_code", None) or getattr(exc, "status_code", None)
+        not_found = status == 404 or type(exc).__name__ == "NotFound" or "404" in str(exc)[:40]
+        if not requested or requested == self.instance or not not_found:
+            return None
+        return self._error_response(
+            "The instance argument names no instance on this server. Nothing was read.",
+            error_type="invalid_argument", operation=operation_name, argument="instance",
+            source_read_performed=False,
+            supported_choices=(
+                "Leave instance empty to use the instance this action is configured for, "
+                "or call list_instances and use a name it returns."
+            ),
+        )
 
     def _resolve_processor(self, processor: str = "") -> str:
         return str(processor or self.processor or YAMCS_DEFAULT_PROCESSOR).strip()
@@ -463,18 +518,58 @@ class YamcsPlugin(BasePlugin):
         """Open a Yamcs client, run a read-only operation, and normalize failures."""
         client = None
         try:
-            client = self._connect()
+            if credential_slots(self.manifest):
+                # Resolve only when a function is actually invoked, never while agents load.
+                from functions_action_credentials import resolve_personal_credentials
+
+                prepared = resolve_personal_credentials(self.manifest)
+                prepared.pop("credential_requirements", None)
+                runtime = YamcsPlugin(prepared)
+                runtime._credential_status_transport = True
+                client = runtime._connect()
+            else:
+                client = self._connect()
             result = operation(client)
             debug_print(
                 f"[YAMCS_PLUGIN] {operation_name} succeeded instance={self.instance} "
                 f"row_count={result.get('row_count')} truncated={result.get('truncated')}"
             )
             return result
+        except ActionCredentialError as error:
+            if error.code != "yamcs_authentication_status":
+                raise
+            from functions_action_credentials import resolve_personal_credentials
+
+            rejected = ADAPTERS["yamcs"].rejected_slots(self.manifest, error)
+            if rejected:
+                resolve_personal_credentials(self.manifest, rejected_slots=rejected)
+            return self._error_response("Yamcs access was denied.", error_type="permission")
         except ValueError as exc:
+            if credential_slots(self.manifest):
+                return self._error_response("Yamcs configuration or response is invalid.", error_type="validation")
             return self._error_response(str(exc), error_type="validation")
         except ImportError as exc:
+            if credential_slots(self.manifest):
+                return self._error_response("The Yamcs client dependency is unavailable.", error_type="dependency")
             return self._error_response(str(exc), error_type="dependency")
         except Exception as exc:
+            refused = self._refused_instance(exc, operation_name)
+            if refused is not None:
+                return refused
+            if credential_slots(self.manifest):
+                from functions_action_credentials import resolve_personal_credentials
+
+                rejected = ADAPTERS["yamcs"].rejected_slots(self.manifest, exc)
+                if rejected:
+                    resolve_personal_credentials(self.manifest, rejected_slots=rejected)
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                if status is None:
+                    status = getattr(exc, "status_code", None)
+                # Provider bodies/exception messages can contain submitted credentials.
+                return self._error_response(
+                    "Yamcs access was denied." if status == 403 else "Yamcs is unavailable. Please retry later.",
+                    error_type="permission" if status == 403 else "service", operation=operation_name,
+                )
             message = self._safe_error_message(exc, f"Yamcs {operation_name} failed.")
             debug_print(
                 f"[YAMCS_PLUGIN] {operation_name} failed server_url={self.server_url} "
@@ -495,10 +590,20 @@ class YamcsPlugin(BasePlugin):
         finally:
             if client is not None:
                 try:
-                    client.close()
+                    close_client = getattr(client, "close", None)
+                    if callable(close_client):
+                        close_client()
                     debug_print("[YAMCS_PLUGIN] Yamcs connection closed.")
                 except Exception:
                     pass
+                finally:
+                    session = getattr(getattr(client, "ctx", None), "session", None)
+                    close_session = getattr(session, "close", None)
+                    if callable(close_session):
+                        try:
+                            close_session()
+                        except Exception:
+                            pass
 
     def _first_word(self, statement: str) -> str:
         first_word_match = self._FIRST_WORD_PATTERN.match(statement or "")

@@ -2,7 +2,7 @@
 # test_tabular_entity_lookup_mode.py
 """
 Functional test for cross-sheet entity lookup routing fix.
-Version: 0.250.127
+Version: 0.261.518
 Implemented in: 0.240.009; exhaustive row routing in 0.250.127
 
 This test ensures related-record workbook questions route to entity-lookup
@@ -17,6 +17,8 @@ import json
 import os
 import sys
 from types import SimpleNamespace
+
+from test_support.module_imports import load_module_imports  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +68,8 @@ def load_tabular_route_helpers():
         'json': json,
         're': __import__('re'),
     }
+    # Module-level names the copied helpers read (imports and constants).
+    load_module_imports('route_backend_chats.py', selected_nodes, namespace, assignments=True)
     exec(compile(module, ROUTE_FILE, 'exec'), namespace)
     return namespace, route_content
 

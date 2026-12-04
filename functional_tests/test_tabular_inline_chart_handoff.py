@@ -2,7 +2,7 @@
 # test_tabular_inline_chart_handoff.py
 """
 Functional test for tabular inline chart handoff.
-Version: 0.241.166
+Version: 0.261.526
 Implemented in: 0.241.166
 
 This test ensures grouped tabular analysis results can be converted into
@@ -18,6 +18,7 @@ import sys
 import traceback
 from datetime import datetime
 from pathlib import Path
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +39,6 @@ TARGET_FUNCTIONS = {
     'build_tabular_inline_chart_citations',
     'get_tabular_invocation_error_message',
     'get_tabular_invocation_result_payload',
-    'user_requested_chart_visualization',
 }
 
 
@@ -137,6 +137,13 @@ def load_tabular_chart_helpers():
         're': re,
         'user_request_supports_proactive_charts': lambda user_message: False,
     }
+    # Chart intent detection moved to functions_chart_operations in 0.261.132 so
+    # orchestration can share it; the route imports it under the same name.
+    if str(APP_ROOT) not in sys.path:
+        sys.path.insert(0, str(APP_ROOT))
+    from functions_chart_operations import user_requested_chart_visualization  # pylint: disable=import-error,import-outside-toplevel
+
+    namespace['user_requested_chart_visualization'] = user_requested_chart_visualization
     exec(compile(ast.Module(body=selected_nodes, type_ignores=[]), str(ROUTE_FILE), 'exec'), namespace)
     return namespace, route_content
 
@@ -144,7 +151,7 @@ def load_tabular_chart_helpers():
 def test_version_matches_feature_header():
     """Validate the feature test header tracks the current app version."""
     print('Testing version header...')
-    assert read_current_version() == EXPECTED_VERSION
+    assert app_version_is_at_least(EXPECTED_VERSION)
     print('PASS: version header')
 
 
@@ -208,7 +215,9 @@ def test_chart_guidance_rejects_mermaid_as_visual_response():
     print('Testing reusable chart guidance wording...')
     chart_operations_source = read_text(CHART_OPERATIONS_FILE)
     assert 'Use SimpleChat inline chart blocks only' in chart_operations_source
-    assert 'Do not output Mermaid' in chart_operations_source
+    # The guidance names Mermaid among the plotting formats that are not a chart response,
+    # and keeps Mermaid for structural diagrams.
+    assert 'Do not output matplotlib/Python, Vega, Mermaid, or other plotting code blocks as the visual chart response' in chart_operations_source
     print('PASS: reusable chart guidance wording')
 
 

@@ -1,6 +1,8 @@
-# Azure Government Speech routing and failure reporting (0.261.065)
+# Azure Government Speech routing, failure reporting, and deployment configuration (0.261.504)
 
-Fixed in version: **0.261.065**
+Speech routing and failure reporting fixed in version: **0.261.450**
+
+Deployment configuration fixed in version: **0.261.504**
 
 Tracking issue: [#1946](https://github.com/microsoft/simplechat/issues/1946).
 Application version: `application/single_app/config.py`.
@@ -22,6 +24,17 @@ These are code-level findings, not a confirmed diagnosis of a customer's inciden
 No customer logs, credentials, deployed version, authentication mode, or failing
 workflow were available.
 
+Version 0.261.504 addresses a separate deployment-time root cause. The Bicep
+Speech account output is an STS token URL ending in
+`/sts/v1.0/issuetoken`, while the application requires the resource base
+endpoint for Speech SDK configuration. Post-configuration previously persisted
+that STS URL verbatim, left authentication on the key default without populating
+a key for managed-identity deployments, omitted the Speech resource ID, and did
+not enable chat voice input or responses. A live Government deployment confirmed
+that this combination returned fallback voices with "Speech service not
+configured" even though the Speech resource and App Service identity RBAC were
+valid.
+
 ## Changes and compatibility
 
 `application/single_app/functions_documents.py` constructs managed-identity
@@ -29,54 +42,78 @@ synthesis configuration from the supplied endpoint for `AZURE_ENVIRONMENT` value
 `usgovernment` and `custom`. It then assigns the existing
 `aad#<resource-id>#<access-token>` authorization value, because the SDK rejects
 passing `auth_token` together with `endpoint` in its constructor. Missing endpoints
-fail explicitly in these clouds. Existing location and resource ID requirements
-remain. Public-cloud managed identity retains the region constructor. Key
-authentication continues to use the endpoint and subscription key in all clouds.
-Token audience selection in `config.py` is unchanged.
+fail explicitly in these clouds. The existing location and resource ID
+requirements remain.
 
-`application/single_app/route_backend_speech.py` retains main's inline SDK
-transcription path, with thread-safe completion and failure signals. Service-error
-cancellation and unexpected interruption raise errors even after partial
-recognition; an incomplete 120-second recognition wait raises a timeout.
-End-of-stream and normal completion preserve recognized text; true silence keeps
-the existing no-speech response. The recognizer is stopped on start/wait failures
-and callbacks are disconnected. The route returns a generic HTTP 500 response
-instead of raw exceptions, and retains temporary-file cleanup.
+Public-cloud managed identity retains the region constructor. Key authentication
+continues to use the configured endpoint and subscription key in all clouds.
+Token audience selection in `config.py` is unchanged. For Government deployments,
+configure `AZURE_ENVIRONMENT=usgovernment`, the resource's Government endpoint
+(for example, `https://<resource-name>.cognitiveservices.azure.us`), matching
+location such as `usgovvirginia`, resource ID, and identity permissions.
 
-Diagnostics use the existing `[SPEECH]` tag with application-owned reason values
-`speech_sdk_canceled`, `speech_sdk_interrupted`, and `speech_sdk_timeout`.
-Main's logger retains these under its existing allowlisted `reason` field;
-Development's newer `failure_code` sanitizer support is not imported.
-No audio, transcript text, tokens, keys, or provider error details are logged by
-the modified cancellation/error path. Raw cancellation/transcript debug output
-and route traceback printing are removed.
+`deployers/bicep/postconfig.py` now normalizes a deployed Speech endpoint by
+removing the STS token path. When a Speech resource is deployed, post-configuration
+also enables audio upload transcription, chat speech-to-text, and chat
+text-to-speech; persists the selected deployment authentication mode; records the
+subscription, resource group, resource name, and full Speech resource ID; and
+clears the unused key for managed-identity deployments. If the deployment does
+not provision Speech, existing administrator-managed Speech settings are
+preserved rather than overwritten with empty values.
 
-This is a narrow port of Development commit
-`467921145f593b8704618e02fc8912e0a6528211`, not a Development merge.
-Main's chat dictation remains SDK-only in all clouds; no Fast Transcription
-selection behavior is introduced. Main has no Cosmos response-boundary inventory
-machinery, and the fix changes no Cosmos ownership or response handling.
+`application/single_app/route_backend_speech.py` uses thread-safe completion and
+failure signals. Service-error cancellation and unexpected interruption raise
+errors even after partial recognition; an incomplete 120-second recognition wait
+raises a timeout. End-of-stream and normal session completion still preserve
+recognized text, and true silence still follows the existing no-speech response.
+The recognizer is stopped on start/wait failures and its callbacks are disconnected.
+The route retains its safe generic HTTP 500 response and temporary-file cleanup.
 
-## Validation
+Diagnostics use the existing `[SPEECH]` tag with application-owned `failure_code`
+values `speech_sdk_canceled`, `speech_sdk_interrupted`, and `speech_sdk_timeout`.
+They do not contain audio, transcript text, tokens, keys, or provider error details.
+Raw cancellation/transcript debug output and route traceback printing are removed
+from this path. Fast Transcription remains bypassed for Government/custom clouds.
+
+## Offline validation
 
 `functional_tests/test_government_speech.py` loads real application modules in
 fresh offline processes. Native SDK configuration checks cover Government/custom
 endpoint retention, authorization-token format, public-cloud region compatibility,
-key authentication, and required fields. Simulated recognizer events exercise
-the real route for normal recognition, silence, end-of-stream, cancellation
-with/without partial text, interruption, timeout with/without partial text,
-late failure, startup failure, safe responses, and resource cleanup.
-The logger sanitizer verifies that stable reason codes survive.
+key authentication, and required fields. Simulated recognizer events cover normal
+recognition, silence, end-of-stream, cancellation with/without partial text,
+interruption, timeout with/without partial text, late failure, startup failure,
+safe route responses, cleanup, and cloud-specific Fast Transcription selection.
+The logger sanitizer is exercised to verify stable failure codes survive.
 
-The two fresh-process Speech regression probes pass with native Speech SDK
-1.47.0. Swagger validation, all 12 route-policy checks, Python compilation,
-whitespace validation, and all 13 documentation coverage/quality checks pass.
-The broader audio fallback suite has six passing tests and two existing failures:
-its exact application/deployer version assertions expect `0.250.011` and
-`1.0.21`, respectively. Both failures also reproduce against unchanged main
-(`0.261.064` / `1.0.32`); this Speech fix does not alter those unrelated tests.
+Related TTS voice fallback, prosody, and V2 Speech resource ID regressions are
+retained. The document-module Cosmos inventory is refreshed and its existing
+owner-runtime SDK evidence rerun: the Speech helper changes no storage owner,
+import binding, point/query consumer, partition routing, or ETag handling.
+The 45 affected representative SDK cases pass. The full inventory gate remains
+blocked by 18 pre-existing stale reviews in `route_backend_orchestration.py`;
+this change does not approve or alter those unrelated reviews.
 
-Validation uses no live Azure services. Offline checks cannot establish resource
-availability, RBAC, network access, or successful recognition/synthesis against
-a deployed Government resource; those require an authorized deployment-specific
-smoke test. No Azure deployment or merge is part of this fix.
+Validation uses no live Azure services. Native Speech SDK configuration behavior
+is checked with both the locally installed 1.47.0 and application's pinned 1.48.2.
+This does not prove service availability, RBAC, network access, or successful
+recognition/synthesis against a deployed Government resource; those still require
+an authorized environment-specific smoke test.
+
+`functional_tests/test_deployment_configuration.py` now runs the real
+post-configuration entry point with a Government Speech STS endpoint and verifies
+that it persists a base custom-domain endpoint, managed-identity metadata, and
+enabled voice capabilities. It also verifies that a deployment without Speech
+preserves manual settings.
+
+## Live validation
+
+In the Azure Government deployment, the corrected settings completed a
+managed-identity round trip using 556 live voices returned from the configured
+Speech resource:
+
+1. Voice discovery returned `source: "azure"` and no warning.
+2. `POST /api/chat/tts` returned HTTP 200 `audio/mpeg`.
+3. The generated MP3 was converted to 16 kHz mono WAV.
+4. `POST /api/speech/transcribe-chat` returned HTTP 200 with
+   `Testing Azure government speech integration.`

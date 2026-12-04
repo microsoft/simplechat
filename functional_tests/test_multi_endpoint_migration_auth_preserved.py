@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for multi-endpoint migration auth preservation.
-Version: 0.236.016
+Version: 0.261.543
 Implemented in: 0.236.016
 
 This test ensures the migration preserves authentication type, API key,
@@ -19,7 +19,8 @@ def read_file_text(file_path):
 
 def test_multi_endpoint_migration_auth_preserved():
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    route_path = os.path.join(repo_root, 'application', 'single_app', 'route_frontend_admin_settings.py')
+    # The legacy-to-multi-endpoint migration now lives in functions_settings.py.
+    route_path = os.path.join(repo_root, 'application', 'single_app', 'functions_settings.py')
     content = read_file_text(route_path)
 
     assert "legacy_auth_type" in content, "Expected legacy auth type mapping for migration."

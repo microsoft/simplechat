@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for New Foundry endpoint API version handling.
-Version: 0.250.006
+Version: 0.261.543
 Implemented in: 0.250.003; updated in 0.250.006
 
 This test ensures that New Foundry endpoints default to a dated preview
@@ -11,6 +11,7 @@ endpoints, and preserve existing agent Responses API version handling.
 """
 
 from pathlib import Path
+from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +36,8 @@ def test_new_foundry_endpoint_api_version_handling() -> None:
     assert_contains(endpoint_js, 'const DEFAULT_AOAI_OPENAI_API_VERSION = "2024-05-01-preview";')
     assert_contains(endpoint_js, 'const DEFAULT_FOUNDRY_OPENAI_API_VERSION = "v1";')
     assert_contains(endpoint_js, 'const DEFAULT_FOUNDRY_PROJECT_API_VERSION = "v1";')
-    assert_contains(endpoint_js, 'return isFoundryProvider(provider) ? DEFAULT_FOUNDRY_OPENAI_API_VERSION : DEFAULT_AOAI_OPENAI_API_VERSION;')
+    # OpenAI-compatible endpoints share the Foundry v1 default.
+    assert_contains(endpoint_js, 'return isFoundryProvider(provider) || provider === "openai_compatible" ? DEFAULT_FOUNDRY_OPENAI_API_VERSION : DEFAULT_AOAI_OPENAI_API_VERSION;')
     assert_contains(endpoint_js, 'function getProjectNameFromEndpoint(endpoint) {')
     assert_contains(endpoint_js, 'syncProjectNameFromEndpoint();')
     assert_contains(endpoint_js, 'Claude deployments are detected from the model name')
@@ -55,7 +57,7 @@ def test_new_foundry_endpoint_api_version_handling() -> None:
     assert_contains(endpoint_modal, 'Split model families into separate endpoints')
     assert_contains(endpoint_modal, 'Claude deployments are detected from the model name')
     assert_contains(endpoint_modal, 'If the project endpoint includes /api/projects/&lt;project&gt;')
-    assert_contains(config_file, 'VERSION = "0.250.006"')
+    assert_app_version_at_least("0.250.006")
 
     print("✅ New Foundry endpoint API version handling verified.")
 

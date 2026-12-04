@@ -30,6 +30,11 @@ const ACTIVITY_LOGS_LAYOUT_HINTS = {
     'details-focus': 'Details Focus widens the Details column for longer entries. Click a row for the full raw log.',
     compact: 'Compact view prioritizes faster scanning. Click a row for the full raw log when details are truncated.'
 };
+const ACTIVITY_LOGS_AUTO_REFRESH_ENABLED_STORAGE_KEY = 'simplechat_activityLogsAutoRefreshEnabled';
+const ACTIVITY_LOGS_AUTO_REFRESH_INTERVAL_STORAGE_KEY = 'simplechat_activityLogsAutoRefreshIntervalSeconds';
+const ACTIVITY_LOGS_AUTO_REFRESH_MIN_SECONDS = 1;
+const ACTIVITY_LOGS_AUTO_REFRESH_MAX_SECONDS = 300;
+const ACTIVITY_LOGS_AUTO_REFRESH_DEFAULT_SECONDS = 30;
 const CONTROL_CENTER_MANAGEMENT_DEFAULT_PAGE_SIZE = 25;
 const CONTROL_CENTER_MANAGEMENT_MAX_PAGE_SIZE = 250;
 
@@ -203,6 +208,14 @@ class ControlCenter {
         this.activityLogsLayoutPreset = 'balanced';
         this.currentActivityLogUserMap = {};
         this.currentRawLogJson = '';
+        this.activityLogsAutoRefreshEnabled = false;
+        this.activityLogsAutoRefreshIntervalSeconds = ACTIVITY_LOGS_AUTO_REFRESH_DEFAULT_SECONDS;
+        this.activityLogsAutoRefreshTimerId = null;
+        this.activityLogsRefreshInFlight = false;
+        this.activityLogsLastRefreshAt = null;
+        this.activityLogsAutoRefreshFailureCount = 0;
+        this.activityLogsAutoRefreshPauseMessage = '';
+        this.activityLogsRequestId = 0;
         
         this.init();
     }
@@ -210,7 +223,9 @@ class ControlCenter {
     init() {
         this.bindEvents();
         this.loadActivityLogsLayoutPreset();
+        this.loadActivityLogsAutoRefreshSettings();
         this.applyActivityLogsLayoutPreset(this.activityLogsLayoutPreset);
+        this.syncActivityLogsAutoRefreshControls();
         
         // Check if user has admin role (passed from backend)
         const hasAdminRole = window.hasControlCenterAdmin === true;
@@ -233,6 +248,11 @@ class ControlCenter {
     }
     
     bindEvents() {
+        document.addEventListener('runtime-usage-filter', (event) => {
+            this.activityUsageFilters = event.detail;
+            this.activityLogsPage = 1;
+            this.loadActivityLogs();
+        });
         // Tab switching
         document.getElementById('users-tab')?.addEventListener('click', () => {
             setTimeout(() => this.loadUsers(), 100);
@@ -248,6 +268,11 @@ class ControlCenter {
         
         document.getElementById('activity-logs-tab')?.addEventListener('shown.bs.tab', () => {
             this.loadActivityLogs();
+        });
+
+        document.getElementById('activity-logs-tab')?.addEventListener('hidden.bs.tab', () => {
+            this.clearActivityLogsAutoRefreshTimer();
+            this.updateActivityLogsAutoRefreshStatus();
         });
         
         // Search and filter controls
@@ -365,15 +390,6 @@ class ControlCenter {
             radio.addEventListener('change', () => this.toggleExportCustomDateRange());
         });
         
-        // Chat functionality
-        document.getElementById('executeChatBtn')?.addEventListener('click', 
-            () => this.chatActivityTrends());
-        
-        // Chat modal - show/hide custom date range based on radio selection
-        document.querySelectorAll('input[name="chatTimeWindow"]').forEach(radio => {
-            radio.addEventListener('change', () => this.toggleChatCustomDateRange());
-        });
-        
         // Activity Logs event handlers
         document.getElementById('activityLogsSearchInput')?.addEventListener('input', 
             this.debounce(() => this.handleActivityLogsSearchChange(), 300));
@@ -388,6 +404,18 @@ class ControlCenter {
         document.querySelectorAll('input[name="activityLogsLayoutPreset"]').forEach((presetInput) => {
             presetInput.addEventListener('change', (event) => this.handleActivityLogsLayoutPresetChange(event));
         });
+        document.getElementById('activityLogsAutoRefreshToggle')?.addEventListener('change',
+            (event) => this.handleActivityLogsAutoRefreshToggle(event));
+        document.getElementById('activityLogsAutoRefreshIntervalRange')?.addEventListener('input',
+            (event) => this.handleActivityLogsAutoRefreshIntervalChange(event.target.value));
+        document.getElementById('activityLogsAutoRefreshIntervalInput')?.addEventListener('input',
+            (event) => this.handleActivityLogsAutoRefreshIntervalChange(event.target.value));
+        document.querySelectorAll('[data-activity-logs-refresh-preset]').forEach((presetButton) => {
+            presetButton.addEventListener('click', () => {
+                this.handleActivityLogsAutoRefreshIntervalChange(presetButton.dataset.activityLogsRefreshPreset);
+            });
+        });
+        document.addEventListener('visibilitychange', () => this.handleActivityLogsVisibilityChange());
     }
     
     debounce(func, wait) {
@@ -1498,22 +1526,27 @@ class ControlCenter {
         this.showToast(message, 'danger');
     }
     
-    showToast(message, type = 'info', allowHtml = false) {
-        const safeMessage = allowHtml
-            ? String(message ?? '')
-            : this.escapeHtml(String(message ?? ''));
+    showToast(message, type = 'info') {
+        // Toasts always render text; callers use "\n" for line breaks instead of markup.
+        const toastElement = document.createElement('div');
+        toastElement.className = `toast align-items-center text-bg-${String(type).replace(/[^a-z-]/gi, '')} border-0`;
+        toastElement.setAttribute('role', 'alert');
+        toastElement.setAttribute('aria-live', 'assertive');
+        toastElement.setAttribute('aria-atomic', 'true');
 
-        // Create toast HTML
-        const toastHtml = `
-            <div class="toast align-items-center text-bg-${type} border-0" role="alert" aria-live="assertive" aria-atomic="true">
-                <div class="d-flex">
-                    <div class="toast-body">
-                        ${safeMessage}
-                    </div>
-                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-                </div>
-            </div>
-        `;
+        const toastLayout = document.createElement('div');
+        toastLayout.className = 'd-flex';
+        const toastBody = document.createElement('div');
+        toastBody.className = 'toast-body';
+        toastBody.style.whiteSpace = 'pre-line';
+        toastBody.textContent = String(message ?? '');
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'btn-close btn-close-white me-2 m-auto';
+        closeButton.setAttribute('data-bs-dismiss', 'toast');
+        closeButton.setAttribute('aria-label', 'Close');
+        toastLayout.append(toastBody, closeButton);
+        toastElement.append(toastLayout);
         
         // Get or create toast container
         let toastContainer = document.getElementById('toastContainer');
@@ -1525,11 +1558,8 @@ class ControlCenter {
             document.body.appendChild(toastContainer);
         }
         
-        // Add toast to container
-        toastContainer.insertAdjacentHTML('beforeend', toastHtml);
-        
-        // Show toast
-        const toastElement = toastContainer.lastElementChild;
+        // Add and show the toast
+        toastContainer.appendChild(toastElement);
         const toast = new bootstrap.Toast(toastElement);
         toast.show();
         
@@ -2698,7 +2728,213 @@ class ControlCenter {
         this.saveActivityLogsLayoutPreset();
     }
 
+    normalizeActivityLogsAutoRefreshInterval(value) {
+        const parsedValue = Number.parseInt(value, 10);
+        if (!Number.isFinite(parsedValue)) {
+            return ACTIVITY_LOGS_AUTO_REFRESH_DEFAULT_SECONDS;
+        }
+
+        return Math.min(
+            ACTIVITY_LOGS_AUTO_REFRESH_MAX_SECONDS,
+            Math.max(ACTIVITY_LOGS_AUTO_REFRESH_MIN_SECONDS, parsedValue)
+        );
+    }
+
+    formatActivityLogsAutoRefreshInterval(seconds = this.activityLogsAutoRefreshIntervalSeconds) {
+        const normalizedSeconds = this.normalizeActivityLogsAutoRefreshInterval(seconds);
+        if (normalizedSeconds === 60) {
+            return '1 min';
+        }
+        if (normalizedSeconds > 60 && normalizedSeconds % 60 === 0) {
+            return `${normalizedSeconds / 60} min`;
+        }
+
+        return `${normalizedSeconds} sec`;
+    }
+
+    loadActivityLogsAutoRefreshSettings() {
+        try {
+            this.activityLogsAutoRefreshEnabled = window.localStorage.getItem(ACTIVITY_LOGS_AUTO_REFRESH_ENABLED_STORAGE_KEY) === 'true';
+            this.activityLogsAutoRefreshIntervalSeconds = this.normalizeActivityLogsAutoRefreshInterval(
+                window.localStorage.getItem(ACTIVITY_LOGS_AUTO_REFRESH_INTERVAL_STORAGE_KEY)
+            );
+        } catch (error) {
+            console.warn('Unable to load Activity Logs auto-refresh settings:', error);
+            this.activityLogsAutoRefreshEnabled = false;
+            this.activityLogsAutoRefreshIntervalSeconds = ACTIVITY_LOGS_AUTO_REFRESH_DEFAULT_SECONDS;
+        }
+    }
+
+    saveActivityLogsAutoRefreshSettings() {
+        try {
+            window.localStorage.setItem(
+                ACTIVITY_LOGS_AUTO_REFRESH_ENABLED_STORAGE_KEY,
+                this.activityLogsAutoRefreshEnabled ? 'true' : 'false'
+            );
+            window.localStorage.setItem(
+                ACTIVITY_LOGS_AUTO_REFRESH_INTERVAL_STORAGE_KEY,
+                String(this.activityLogsAutoRefreshIntervalSeconds)
+            );
+        } catch (error) {
+            console.warn('Unable to save Activity Logs auto-refresh settings:', error);
+        }
+    }
+
+    syncActivityLogsAutoRefreshControls() {
+        const toggle = document.getElementById('activityLogsAutoRefreshToggle');
+        const rangeInput = document.getElementById('activityLogsAutoRefreshIntervalRange');
+        const numberInput = document.getElementById('activityLogsAutoRefreshIntervalInput');
+        const valueOutput = document.getElementById('activityLogsAutoRefreshIntervalValue');
+
+        if (toggle) {
+            toggle.checked = this.activityLogsAutoRefreshEnabled;
+        }
+        if (rangeInput) {
+            rangeInput.value = String(this.activityLogsAutoRefreshIntervalSeconds);
+        }
+        if (numberInput) {
+            numberInput.value = String(this.activityLogsAutoRefreshIntervalSeconds);
+        }
+        if (valueOutput) {
+            valueOutput.textContent = this.formatActivityLogsAutoRefreshInterval();
+        }
+
+        document.querySelectorAll('[data-activity-logs-refresh-preset]').forEach((presetButton) => {
+            const presetValue = this.normalizeActivityLogsAutoRefreshInterval(presetButton.dataset.activityLogsRefreshPreset);
+            const isActivePreset = presetValue === this.activityLogsAutoRefreshIntervalSeconds;
+            presetButton.classList.toggle('active', isActivePreset);
+            presetButton.setAttribute('aria-pressed', isActivePreset ? 'true' : 'false');
+        });
+
+        this.updateActivityLogsAutoRefreshStatus();
+    }
+
+    updateActivityLogsAutoRefreshStatus(message = '') {
+        const statusElement = document.getElementById('activityLogsAutoRefreshStatus');
+        if (!statusElement) {
+            return;
+        }
+
+        if (message) {
+            statusElement.textContent = message;
+            return;
+        }
+
+        if (!this.activityLogsAutoRefreshEnabled && this.activityLogsAutoRefreshPauseMessage) {
+            statusElement.textContent = this.activityLogsAutoRefreshPauseMessage;
+            return;
+        }
+
+        if (!this.activityLogsAutoRefreshEnabled) {
+            statusElement.textContent = 'Auto-refresh off';
+            return;
+        }
+
+        if (this.activityLogsRefreshInFlight) {
+            statusElement.textContent = 'Refreshing...';
+            return;
+        }
+
+        if (!this.isActivityLogsTabActive() || document.hidden) {
+            statusElement.textContent = 'Auto-refresh paused';
+            return;
+        }
+
+        const lastRefreshText = this.activityLogsLastRefreshAt
+            ? ` Last updated ${this.activityLogsLastRefreshAt.toLocaleTimeString()}.`
+            : '';
+        statusElement.textContent = `Every ${this.formatActivityLogsAutoRefreshInterval()}.${lastRefreshText}`;
+    }
+
+    handleActivityLogsAutoRefreshToggle(event) {
+        this.activityLogsAutoRefreshEnabled = Boolean(event.target?.checked);
+        this.activityLogsAutoRefreshFailureCount = 0;
+        this.activityLogsAutoRefreshPauseMessage = '';
+        this.saveActivityLogsAutoRefreshSettings();
+        this.syncActivityLogsAutoRefreshControls();
+
+        if (this.activityLogsAutoRefreshEnabled) {
+            this.loadActivityLogs();
+            return;
+        }
+
+        this.clearActivityLogsAutoRefreshTimer();
+        this.updateActivityLogsAutoRefreshStatus();
+    }
+
+    handleActivityLogsAutoRefreshIntervalChange(value) {
+        if (String(value ?? '').trim() === '') {
+            return;
+        }
+
+        this.activityLogsAutoRefreshIntervalSeconds = this.normalizeActivityLogsAutoRefreshInterval(value);
+        this.saveActivityLogsAutoRefreshSettings();
+        this.syncActivityLogsAutoRefreshControls();
+        this.scheduleActivityLogsAutoRefresh();
+    }
+
+    isActivityLogsTabActive() {
+        const activityLogsPane = document.getElementById('activity-logs');
+        return activityLogsPane ? activityLogsPane.classList.contains('active') : false;
+    }
+
+    clearActivityLogsAutoRefreshTimer() {
+        if (this.activityLogsAutoRefreshTimerId) {
+            window.clearTimeout(this.activityLogsAutoRefreshTimerId);
+            this.activityLogsAutoRefreshTimerId = null;
+        }
+    }
+
+    scheduleActivityLogsAutoRefresh() {
+        this.clearActivityLogsAutoRefreshTimer();
+
+        if (this.activityLogsRefreshInFlight) {
+            this.updateActivityLogsAutoRefreshStatus();
+            return;
+        }
+
+        if (!this.activityLogsAutoRefreshEnabled || !this.isActivityLogsTabActive() || document.hidden) {
+            this.updateActivityLogsAutoRefreshStatus();
+            return;
+        }
+
+        this.activityLogsAutoRefreshTimerId = window.setTimeout(() => {
+            this.activityLogsAutoRefreshTimerId = null;
+            if (!this.isActivityLogsTabActive() || document.hidden) {
+                this.updateActivityLogsAutoRefreshStatus();
+                return;
+            }
+            this.loadActivityLogs();
+        }, this.activityLogsAutoRefreshIntervalSeconds * 1000);
+        this.updateActivityLogsAutoRefreshStatus();
+    }
+
+    pauseActivityLogsAutoRefresh(message) {
+        this.activityLogsAutoRefreshEnabled = false;
+        this.activityLogsAutoRefreshPauseMessage = message || '';
+        this.clearActivityLogsAutoRefreshTimer();
+        this.saveActivityLogsAutoRefreshSettings();
+        this.syncActivityLogsAutoRefreshControls();
+        this.updateActivityLogsAutoRefreshStatus(message);
+    }
+
+    handleActivityLogsVisibilityChange() {
+        if (document.hidden) {
+            this.clearActivityLogsAutoRefreshTimer();
+            this.updateActivityLogsAutoRefreshStatus();
+            return;
+        }
+
+        this.scheduleActivityLogsAutoRefresh();
+    }
+
     async loadActivityLogs() {
+        // A newer request (filter, page or manual reload) replaces one still running.
+        const requestId = ++this.activityLogsRequestId;
+        this.activityLogsRefreshInFlight = true;
+        this.clearActivityLogsAutoRefreshTimer();
+        this.updateActivityLogsAutoRefreshStatus();
+
         try {
             const params = new URLSearchParams({
                 page: this.activityLogsPage,
@@ -2707,6 +2943,7 @@ class ControlCenter {
                 activity_type_filter: this.activityTypeFilter
             });
 
+            for (const [key, value] of Object.entries(this.activityUsageFilters || {})) params.set(key, value);
             const response = await fetch(`/api/admin/control-center/activity-logs?${params}`);
             let data = null;
             try {
@@ -2714,17 +2951,43 @@ class ControlCenter {
             } catch (parseError) {
                 data = null;
             }
+
+            if (requestId !== this.activityLogsRequestId) {
+                return;
+            }
             
             if (!response.ok) {
-                throw new Error(data?.error || 'Failed to load activity logs');
+                const loadError = new Error(data?.error || 'Failed to load activity logs');
+                loadError.status = response.status;
+                throw loadError;
             }
             
             this.renderActivityLogs(data.logs, data.user_map);
             this.renderActivityLogsPagination(data.pagination);
+            this.activityLogsLastRefreshAt = new Date();
+            this.activityLogsAutoRefreshFailureCount = 0;
+            this.activityLogsAutoRefreshPauseMessage = '';
             
         } catch (error) {
+            if (requestId !== this.activityLogsRequestId) {
+                return;
+            }
+
             console.error('Error loading activity logs:', error);
             this.showActivityLogsError(error.message || 'Failed to load activity logs. Please try again.');
+            if (this.activityLogsAutoRefreshEnabled && (error.status === 401 || error.status === 403)) {
+                this.pauseActivityLogsAutoRefresh('Auto-refresh paused because access changed.');
+            } else if (this.activityLogsAutoRefreshEnabled) {
+                this.activityLogsAutoRefreshFailureCount += 1;
+                if (this.activityLogsAutoRefreshFailureCount >= 3) {
+                    this.pauseActivityLogsAutoRefresh('Auto-refresh paused after repeated refresh errors.');
+                }
+            }
+        } finally {
+            if (requestId === this.activityLogsRequestId) {
+                this.activityLogsRefreshInFlight = false;
+                this.scheduleActivityLogsAutoRefresh();
+            }
         }
     }
 
@@ -2793,6 +3056,8 @@ class ControlCenter {
     formatActivityType(activityType) {
         const typeMap = {
             'user_login': 'User Login',
+            'terms_of_use_accepted': 'Terms of Use Accepted',
+            'terms_of_use_declined': 'Terms of Use Declined',
             'chat_activity': 'Chat Activity',
             'conversation_creation': 'Conversation Created',
             'conversation_deletion': 'Conversation Deleted',
@@ -2839,6 +3104,10 @@ class ControlCenter {
         const activityType = log.activity_type;
         
         switch (activityType) {
+            case 'terms_of_use_accepted':
+            case 'terms_of_use_declined':
+                return `Terms version: ${this.escapeHtml(this.formatTermsOfUseVersion(log.terms_version))}<br><small class="text-muted">Frequency: ${this.escapeHtml(this.formatActivityValue(log.frequency))} · Source: ${this.escapeHtml(this.formatActivityValue(log.source))}</small>`;
+
             case 'user_login':
                 return `Login method: ${log.login_method || log.details?.login_method || 'N/A'}`;
 
@@ -3171,6 +3440,7 @@ class ControlCenter {
                 activity_type_filter: this.activityTypeFilter
             });
 
+            for (const [key, value] of Object.entries(this.activityUsageFilters || {})) params.set(key, value);
             const response = await fetch(`/api/admin/control-center/activity-logs/export?${params}`);
             
             if (!response.ok) {
@@ -3210,10 +3480,18 @@ class ControlCenter {
         }
     }
 
+    formatTermsOfUseVersion(version) {
+        return Number.isSafeInteger(version) && version > 0 ? `v${version}` : 'Legacy';
+    }
+
     getActivityDetailsForCSV(log) {
         const activityType = log.activity_type;
         
         switch (activityType) {
+            case 'terms_of_use_accepted':
+            case 'terms_of_use_declined':
+                return `Terms version: ${this.formatTermsOfUseVersion(log.terms_version)}, Frequency: ${log.frequency || 'Not recorded'}, Source: ${log.source || 'Not recorded'}`;
+
             case 'user_login':
                 return `Login method: ${this.escapeHtml(log.login_method || log.details?.login_method || 'N/A')}`;
                 
@@ -3454,6 +3732,26 @@ class ControlCenter {
         const summaryFields = [];
 
         switch (log.activity_type) {
+            case 'terms_of_use_accepted':
+            case 'terms_of_use_declined':
+                summaryFields.push(
+                    {
+                        label: 'Terms version',
+                        value: this.formatTermsOfUseVersion(log.terms_version),
+                        columnClass: 'col-12'
+                    },
+                    {
+                        label: 'Frequency',
+                        value: this.formatActivityValue(log.frequency),
+                        columnClass: 'col-md-6'
+                    },
+                    {
+                        label: 'Source',
+                        value: this.formatActivityValue(log.source),
+                        columnClass: 'col-md-6'
+                    }
+                );
+                break;
             case 'token_usage':
                 summaryFields.push(
                     {
@@ -3849,115 +4147,6 @@ class ControlCenter {
             "'": '&#039;'
         };
         return text.replace(/[&<>"']/g, m => map[m]);
-    }
-    
-    toggleChatCustomDateRange() {
-        const customRadio = document.getElementById('chatCustom');
-        const customDateRange = document.getElementById('chatCustomDateRange');
-        
-        if (customRadio.checked) {
-            customDateRange.style.display = 'block';
-            // Set default dates
-            const endDate = new Date();
-            const startDate = new Date();
-            startDate.setDate(startDate.getDate() - 29);
-            
-            document.getElementById('chatStartDate').value = startDate.toISOString().split('T')[0];
-            document.getElementById('chatEndDate').value = endDate.toISOString().split('T')[0];
-        } else {
-            customDateRange.style.display = 'none';
-        }
-    }
-    
-    async chatActivityTrends() {
-        try {
-            // Get selected charts
-            const selectedCharts = [];
-            if (document.getElementById('chatLogins').checked) selectedCharts.push('logins');
-            if (document.getElementById('chatChats').checked) selectedCharts.push('chats');
-            if (document.getElementById('chatDocuments').checked) selectedCharts.push('documents');
-            
-            if (selectedCharts.length === 0) {
-                showToast('Please select at least one chart to include in the chat.', 'warning');
-                return;
-            }
-            
-            // Get selected time window
-            const timeWindowRadio = document.querySelector('input[name="chatTimeWindow"]:checked');
-            const timeWindow = timeWindowRadio.value;
-            
-            let chatData = {
-                charts: selectedCharts,
-                time_window: timeWindow
-            };
-
-            const tokenFilters = this.getTokenFilterRequestPayload();
-            if (Object.keys(tokenFilters).length > 0) {
-                chatData.token_filters = tokenFilters;
-            }
-            
-            // Add custom dates if selected
-            if (timeWindow === 'custom') {
-                const startDate = document.getElementById('chatStartDate').value;
-                const endDate = document.getElementById('chatEndDate').value;
-                
-                if (!startDate || !endDate) {
-                    showToast('Please select both start and end dates for custom range.', 'warning');
-                    return;
-                }
-                
-                if (new Date(startDate) > new Date(endDate)) {
-                    showToast('Start date must be before end date.', 'warning');
-                    return;
-                }
-                
-                chatData.start_date = startDate;
-                chatData.end_date = endDate;
-            }
-            
-            // Show loading state
-            const chatBtn = document.getElementById('executeChatBtn');
-            const originalText = chatBtn.innerHTML;
-            chatBtn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Creating Chat...';
-            chatBtn.disabled = true;
-            
-            // Make API call
-            const response = await fetch('/api/admin/control-center/activity-trends/chat', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(chatData)
-            });
-            
-            const result = await response.json();
-            
-            if (response.ok && result.success) {
-                // Close modal
-                const modal = bootstrap.Modal.getInstance(document.getElementById('chatModal'));
-                modal.hide();
-                
-                // Show success message
-                this.showAlert('success', 'Chat conversation created successfully! Redirecting...');
-                
-                // Redirect to the new conversation
-                setTimeout(() => {
-                    window.location.href = result.redirect_url;
-                }, 1500);
-                
-            } else {
-                throw new Error(result.error || 'Failed to create chat conversation');
-            }
-            
-        } catch (error) {
-            console.error('Chat creation error:', error);
-            this.showAlert('danger', `Failed to create chat: ${error.message}`);
-        } finally {
-            // Reset button state
-            const chatBtn = document.getElementById('executeChatBtn');
-            chatBtn.innerHTML = '<i class="bi bi-chat-dots me-1"></i>Start Chat';
-            chatBtn.disabled = false;
-        }
     }
     
     destroyAllCharts() {
@@ -4943,172 +5132,6 @@ function showAlert(message, type = 'info') {
     }, 5000);
 }
 
-// Activity Log Migration Functions
-async function checkMigrationStatus() {
-    // Only admins can see migration status
-    if (window.hasControlCenterAdmin !== true) {
-        return;
-    }
-    
-    try {
-        const response = await fetch('/api/admin/control-center/migrate/status');
-        if (!response.ok) {
-            throw new Error('Failed to fetch migration status');
-        }
-        
-        const data = await response.json();
-        
-        if (data.migration_needed) {
-            // Update banner with counts
-            document.getElementById('migrationConversationCount').textContent = data.conversations_without_logs.toLocaleString();
-            document.getElementById('migrationDocumentCount').textContent = data.total_documents_without_logs.toLocaleString();
-            
-            // Show the banner
-            const banner = document.getElementById('migrationBanner');
-            if (banner) {
-                banner.style.display = 'block';
-            }
-        } else {
-            // Hide banner if no migration needed
-            const banner = document.getElementById('migrationBanner');
-            if (banner) {
-                banner.style.display = 'none';
-            }
-        }
-        
-        return data;
-    } catch (error) {
-        console.error('Error checking migration status:', error);
-        return null;
-    }
-}
-
-function showMigrationProgress() {
-    const progressDiv = document.getElementById('migrationProgress');
-    const migrateBtn = document.getElementById('migrateBannerBtn');
-    
-    if (progressDiv) {
-        progressDiv.style.display = 'block';
-    }
-    
-    if (migrateBtn) {
-        migrateBtn.disabled = true;
-        migrateBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Migrating...';
-    }
-}
-
-function hideMigrationProgress() {
-    const progressDiv = document.getElementById('migrationProgress');
-    const migrateBtn = document.getElementById('migrateBannerBtn');
-    
-    if (progressDiv) {
-        progressDiv.style.display = 'none';
-    }
-    
-    if (migrateBtn) {
-        migrateBtn.disabled = false;
-        migrateBtn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Migrate Now';
-    }
-}
-
-function updateMigrationProgress(percent, statusText) {
-    const progressBar = document.getElementById('migrationProgressBar');
-    const progressText = document.getElementById('migrationProgressText');
-    const statusTextEl = document.getElementById('migrationStatusText');
-    
-    if (progressBar) {
-        progressBar.style.width = percent + '%';
-        progressBar.setAttribute('aria-valuenow', percent);
-    }
-    
-    if (progressText) {
-        progressText.textContent = percent + '%';
-    }
-    
-    if (statusTextEl && statusText) {
-        statusTextEl.textContent = statusText;
-    }
-}
-
-function hideMigrationBanner() {
-    const banner = document.getElementById('migrationBanner');
-    if (banner) {
-        banner.style.display = 'none';
-    }
-}
-
-async function performMigration() {
-    // Show confirmation modal
-    const modal = new bootstrap.Modal(document.getElementById('migrationConfirmModal'));
-    modal.show();
-}
-
-async function executeMigration() {
-    // Close the confirmation modal
-    const modal = bootstrap.Modal.getInstance(document.getElementById('migrationConfirmModal'));
-    if (modal) {
-        modal.hide();
-    }
-    
-    try {
-        showMigrationProgress();
-        updateMigrationProgress(10, 'Starting migration...');
-        
-        const response = await fetch('/api/admin/control-center/migrate/all', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            }
-        });
-        
-        updateMigrationProgress(50, 'Processing records...');
-        
-        if (!response.ok) {
-            throw new Error('Migration request failed');
-        }
-        
-        const result = await response.json();
-        
-        updateMigrationProgress(90, 'Finalizing...');
-        
-        // Show results
-        setTimeout(() => {
-            updateMigrationProgress(100, 'Migration completed!');
-            
-            setTimeout(() => {
-                hideMigrationProgress();
-                hideMigrationBanner();
-                
-                // Show detailed results
-                const totalMigrated = result.total_migrated || 0;
-                const totalFailed = result.total_failed || 0;
-                
-                let message = `Migration completed! Conversations: ${result.conversations_migrated || 0}, Personal docs: ${result.personal_documents_migrated || 0}, Group docs: ${result.group_documents_migrated || 0}, Public docs: ${result.public_documents_migrated || 0}. Total: ${totalMigrated} records migrated`;
-                
-                if (totalFailed > 0) {
-                    message += `. Warning: ${totalFailed} records failed (check logs)`;
-                }
-                
-                showToast(message, 'success');
-                
-                // Refresh activity trends to show new data
-                if (window.controlCenter) {
-                    window.controlCenter.loadActivityTrends();
-                }
-            }, 1500);
-        }, 500);
-        
-    } catch (error) {
-        console.error('Migration error:', error);
-        hideMigrationProgress();
-        showToast(`Migration failed: ${error.message}. Check console and server logs for details.`, 'danger');
-    }
-}
-
-// Make migration functions globally accessible
-window.checkMigrationStatus = checkMigrationStatus;
-window.performMigration = performMigration;
-
 // Make refresh function globally accessible for debugging
 window.refreshControlCenterData = refreshControlCenterData;
 window.loadRefreshStatus = loadRefreshStatus;
@@ -5130,12 +5153,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Export GroupTableSorter to window for global access
     window.GroupTableSorter = GroupTableSorter;
     
-    // Wire up migration confirmation button
-    const confirmMigrationBtn = document.getElementById('confirmMigrationBtn');
-    if (confirmMigrationBtn) {
-        confirmMigrationBtn.addEventListener('click', executeMigration);
-    }
-    
     // Debug: Log element availability
     console.log('Control Center Elements Check on DOM Ready:');
     window.debugControlCenterElements();
@@ -5148,8 +5165,6 @@ document.addEventListener('DOMContentLoaded', function() {
         setTimeout(() => {
             loadRefreshStatus();
             
-            // Check migration status
-            checkMigrationStatus();
         }, 100);
     }
 });

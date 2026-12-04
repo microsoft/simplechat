@@ -180,6 +180,60 @@
             </div>
           </div>
 
+          <div id="bitbucket-config-section" class="d-none">
+            <p class="alert alert-info">Read repository source and compare branches. No repository changes or posted reviews. Users choose permitted repositories and branches in chat.</p>
+            <div class="mb-3">
+              <label for="bitbucket-edition" class="form-label">Bitbucket edition</label>
+              <select id="bitbucket-edition" class="form-select"><option value="data_center">Self-hosted Data Center</option><option value="cloud">Bitbucket Cloud</option></select>
+            </div>
+            <div class="mb-3">
+              <label for="bitbucket-endpoint" class="form-label">Bitbucket HTTPS base URL</label>
+              <input id="bitbucket-endpoint" type="url" class="form-control" />
+              <div class="form-text">Include the server context path if configured. SimpleChat needs private DNS/network access and a trusted TLS certificate.</div>
+            </div>
+            <div class="mb-3">
+              <label for="bitbucket-method" class="form-label">Bitbucket authentication</label>
+              <select id="bitbucket-method" class="form-select">
+                <option value="oauth">Each user's OAuth connection (SSO / smart card)</option>
+                <option value="bearer_token">HTTP access / bearer token</option>
+                <option id="bitbucket-email-option" value="username_password">Cloud: Atlassian email and scoped API token</option>
+              </select>
+            </div>
+            <div id="bitbucket-source-group" class="mb-3 d-none">
+              <label for="bitbucket-source" class="form-label">Token credential source</label>
+              <select id="bitbucket-source" class="form-select">
+                <option value="shared">Shared action credential</option>
+                <option value="identity">Saved workspace identity (shared by action users)</option>
+                <option value="personal">Each user's private identity, requested in chat</option>
+              </select>
+            </div>
+            <div id="bitbucket-identity-group" class="mb-3 d-none">
+              <label for="bitbucket-identity" class="form-label">Saved token identity</label>
+              <select id="bitbucket-identity" class="form-select"></select>
+            </div>
+            <div id="bitbucket-username-group" class="mb-3">
+              <label id="bitbucket-username-label" for="bitbucket-username" class="form-label">OAuth client ID</label>
+              <input id="bitbucket-username" class="form-control" autocomplete="off" />
+            </div>
+            <div id="bitbucket-credential-group" class="mb-3">
+              <label id="bitbucket-credential-label" for="bitbucket-credential" class="form-label">OAuth client secret</label>
+              <input id="bitbucket-credential" type="password" class="form-control" autocomplete="new-password" />
+            </div>
+            <p><a id="bitbucket-connect" class="d-none" target="_blank" rel="noopener noreferrer">Connect / reconnect my Bitbucket account</a></p>
+            <p class="form-text">Save connection settings first, then connect and reopen the editor to discover repositories. OAuth connections are private to each user. SimpleChat and Microsoft 365 session tokens are never reused.</p>
+            <fieldset>
+              <legend class="fs-6">Permitted repositories</legend>
+              <label for="bitbucket-project" class="form-label">Data Center project key or Cloud workspace</label>
+              <input id="bitbucket-project" class="form-control mb-2" />
+              <button id="bitbucket-discover" type="button" class="btn btn-outline-primary mb-2">Find repositories</button>
+              <button id="bitbucket-more" type="button" class="btn btn-outline-secondary mb-2 d-none">Load more repositories</button>
+              <p id="bitbucket-status" role="status" class="text-muted"></p>
+              <div id="bitbucket-options"></div>
+              <div id="bitbucket-repositories"></div>
+              <p class="form-text">Empty selections cannot read code. Fixed branches apply to both sides of comparisons. Discover using OAuth or a saved/shared token before switching to per-user tokens.</p>
+            </fieldset>
+          </div>
+
           <!-- Generic endpoint field for other plugin types -->
           <div id="generic-config-section">
             <div class="mb-3">
@@ -530,9 +584,99 @@
             </div>
           </div>
 
+          <div id="microsoft-decision-config-section" class="d-none">
+              <div class="alert alert-info mb-3">
+                <strong>Microsoft Decision-1 action:</strong> Makes bounded binary, choice, and score judgments for an agent. It returns typed decisions and probabilities, not written explanations.
+          </div>
+
           <div id="yamcs-config-section" class="d-none">
-            <div class="alert alert-info mb-3">
-              <strong>Yamcs action:</strong> Connect to a Yamcs mission control server for read-only telemetry, mission database, and archive retrieval.
+              <div class="alert alert-info mb-3">
+                <strong>Yamcs action:</strong> Connect to a Yamcs mission control server for read-only telemetry, mission database, and archive retrieval.
+              </div>
+              <div class="alert alert-warning mb-3">
+                <i class="bi bi-person-check me-2"></i>Low-confidence results are marked for review. Do not use this action as the sole decision-maker for consequential decisions about people.
+              </div>
+
+              <div class="simplechat-config-card mb-3">
+                <div class="config-section-label">
+                  <i class="bi bi-diagram-3 me-2"></i>Decision Service
+                </div>
+                <div class="mb-3">
+                  <label for="microsoft-decision-url-mode" class="form-label">Endpoint Format</label>
+                  <select class="form-select" id="microsoft-decision-url-mode">
+                    <option value="foundry">Foundry resource URL</option>
+                    <option value="exact">Exact Decision API URL</option>
+                  </select>
+                  <div class="form-text">A Foundry resource URL appends the Microsoft Decision path. Use Exact for a gateway route, including an APIM revision path.</div>
+                </div>
+                <div class="mb-3">
+                  <label for="microsoft-decision-endpoint" class="form-label">Endpoint <span class="text-danger">*</span></label>
+                  <input type="url" class="form-control" id="microsoft-decision-endpoint" placeholder="https://resource.services.ai.azure.com" />
+                  <div class="form-text" id="microsoft-decision-endpoint-help">The Decision API path is appended automatically.</div>
+                </div>
+                <div class="mb-0">
+                  <label for="microsoft-decision-deployment-name" class="form-label">Deployment Name <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control" id="microsoft-decision-deployment-name" placeholder="microsoft-decision-1" />
+                  <div class="form-text">Use the deployed model name, not the underlying model name.</div>
+                </div>
+              </div>
+
+              <div class="simplechat-config-card mb-3">
+                <div class="config-section-label">
+                  <i class="bi bi-shield-lock me-2"></i>Authentication
+                </div>
+                <div class="mb-3 d-none" id="microsoft-decision-action-identity-group">
+                  <label for="microsoft-decision-identity-select" class="form-label">Reusable Identity</label>
+                  <select class="form-select" id="microsoft-decision-identity-select"></select>
+                  <div class="form-text" id="microsoft-decision-identity-status"></div>
+                </div>
+                <div class="mb-3">
+                  <label for="microsoft-decision-auth-method" class="form-label">Authentication Method</label>
+                  <select class="form-select" id="microsoft-decision-auth-method">
+                    <option value="key">API Key</option>
+                    <option value="identity">System-assigned Managed Identity</option>
+                  </select>
+                </div>
+                <div id="microsoft-decision-api-key-fields">
+                  <div class="mb-3">
+                    <label for="microsoft-decision-api-key-header" class="form-label">API Key Header</label>
+                    <input type="text" class="form-control" id="microsoft-decision-api-key-header" value="api-key" />
+                    <div class="form-text">Direct Foundry uses <code>api-key</code> by default. APIM commonly uses <code>Ocp-Apim-Subscription-Key</code>; change this only when required by the gateway policy.</div>
+                  </div>
+                  <div class="mb-0">
+                    <label for="microsoft-decision-api-key" class="form-label">API Key <span class="text-danger">*</span></label>
+                    <input type="password" class="form-control" id="microsoft-decision-api-key" autocomplete="new-password" data-bwignore="true" data-1p-ignore="true" data-lpignore="true" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="simplechat-config-card mb-3">
+                <div class="config-section-label">
+                  <i class="bi bi-sliders me-2"></i>Decision Policy
+                </div>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label for="microsoft-decision-timeout" class="form-label">Timeout (seconds)</label>
+                    <input type="number" class="form-control" id="microsoft-decision-timeout" value="60" min="1" max="120" />
+                  </div>
+                  <div class="col-md-6">
+                    <label for="microsoft-decision-minimum-confidence" class="form-label">Minimum Confidence</label>
+                    <input type="number" class="form-control" id="microsoft-decision-minimum-confidence" value="0.75" min="0" max="1" step="0.01" />
+                    <div class="form-text">Results below this value are marked for human review.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-3 border-top" id="microsoft-decision-test-connection-section">
+                <div class="d-flex align-items-center gap-3">
+                  <button type="button" class="btn btn-outline-primary" id="microsoft-decision-test-connection-btn">
+                    <i class="bi bi-plug me-2"></i>Test Connection <span class="spinner-border spinner-border-sm d-none ms-2" role="status" aria-hidden="true"></span>
+                  </button>
+                </div>
+                <div id="microsoft-decision-test-connection-result" class="mt-2 d-none">
+                  <div class="alert mb-0 py-2 px-3 small" id="microsoft-decision-test-connection-alert" role="alert"></div>
+                </div>
+              </div>
             </div>
             <div class="alert alert-warning mb-3">
               <i class="bi bi-shield-check me-2"></i><strong>Read-only by design.</strong>
@@ -565,6 +709,14 @@
             <div class="simplechat-config-card mb-3">
               <div class="config-section-label">
                 <i class="bi bi-shield-lock me-2"></i>Authentication
+              </div>
+              <div class="mb-3">
+                <label for="yamcs-service-credential-source" class="form-label">Yamcs credential source</label>
+                <select class="form-select" id="yamcs-service-credential-source">
+                  <option value="shared">Action configuration (shared)</option>
+                  <option value="personal">Each invoking user's personal identity</option>
+                </select>
+                <div class="form-text">Personal credentials are requested privately in chat when this action needs access. They are not saved in the shared action.</div>
               </div>
               <div class="mb-3 d-none" id="yamcs-action-identity-group">
                 <label for="yamcs-identity-select" class="form-label">Reusable Identity</label>
@@ -614,6 +766,14 @@
                 </div>
               </div>
               <div id="yamcs-basic-auth-fields" class="d-none">
+                <div class="mb-3">
+                  <label for="yamcs-proxy-credential-source" class="form-label">Proxy credential source</label>
+                  <select class="form-select" id="yamcs-proxy-credential-source">
+                    <option value="shared">Action configuration (shared)</option>
+                    <option value="personal">Each invoking user's personal identity</option>
+                  </select>
+                  <div class="form-text">The proxy sign-in is separate from Yamcs service authentication.</div>
+                </div>
                 <div class="alert alert-warning py-2 px-3 small mb-3 d-none" id="yamcs-basic-auth-conflict" role="alert">
                   <i class="bi bi-exclamation-triangle me-2"></i>
                   HTTP Basic authentication cannot be combined with username/password or access token
@@ -672,6 +832,10 @@
               </div>
 
               <div class="mt-4 pt-3 border-top" id="yamcs-test-connection-section">
+                <p class="alert alert-info small d-none" id="yamcs-personal-test-note">
+                  Save this action, then use it in chat to configure and check your personal identity.
+                  A shared connection test cannot check each user's credentials.
+                </p>
                 <div class="d-flex align-items-center gap-3">
                   <button type="button" class="btn btn-outline-primary" id="yamcs-test-connection-btn">
                     <i class="bi bi-plug me-2"></i>Test Yamcs Connection
@@ -735,6 +899,56 @@
                     <option value="always" selected>Always, until revoked</option>
                 </select>
                 <div id="m365-sharing-policy-help" class="form-text">This is a ceiling, not permission to share. Users choose No or a duration up to this limit before publishing Microsoft 365 answers and retained evidence to a shared conversation. Private and single-user group-context chats do not need this warning.</div>
+            </div>
+          </div>
+
+          <div id="agent-config-section" class="d-none">
+            <div class="alert alert-info mb-3">
+              <strong>Call agent action:</strong> Delegate a task to one explicitly selected agent in this workspace.
+              Only the task and context you provide are shared with it, not the full conversation or these instructions.
+              Nested calls are limited to 3 delegation levels and 10 delegated calls per turn, with a 120 second limit per call;
+              direct and indirect self-calls are always blocked.
+            </div>
+
+            <div class="simplechat-config-card mb-0">
+              <div class="config-section-label">
+                <i class="bi bi-diagram-3 me-2"></i>Target Agent
+              </div>
+
+              <div class="mb-3">
+                <label for="agent-target-search" class="form-label">Search agents</label>
+                <input type="search" class="form-control" id="agent-target-search" placeholder="Search by name or description..." autocomplete="off" />
+                <div class="form-text">Only agents you are permitted to call from this workspace are shown.</div>
+              </div>
+
+              <div id="agent-target-loading" class="d-flex align-items-center gap-2 text-muted small mb-2 d-none">
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                <span>Loading available agents...</span>
+              </div>
+
+              <div id="agent-target-error" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+
+              <div id="agent-target-empty" class="alert alert-secondary py-2 px-3 small d-none" role="alert">
+                No eligible agents are available to call from this workspace.
+              </div>
+
+              <div id="agent-target-unavailable" class="alert alert-warning py-2 px-3 small d-none" role="alert"></div>
+
+              <div id="agent-target-list" class="list-group agent-target-list mb-3 d-none" style="max-height: 260px; overflow-y: auto;" role="listbox" aria-label="Available agents"></div>
+
+              <div id="agent-target-selected-summary" class="border rounded p-3 bg-light d-none">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-semibold" id="agent-target-selected-name">-</div>
+                    <div class="text-muted small" id="agent-target-selected-description"></div>
+                    <div class="mt-1">
+                      <span class="badge bg-secondary me-1" id="agent-target-selected-type-badge"></span>
+                      <span class="badge bg-info text-dark" id="agent-target-selected-scope-badge"></span>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="agent-target-change-btn">Change</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -2487,6 +2701,36 @@
             </div>
           </div>
 
+          <div class="card mb-3 border-0 shadow-sm" id="summary-agent-section" style="display: none;">
+            <div class="card-header text-white p-3" style="background: linear-gradient(135deg, #6f42c1 0%, #4b2e83 100%);">
+              <h6 class="mb-0 fw-bold">
+                <i class="bi bi-diagram-3 me-2"></i>Call Agent Target
+              </h6>
+            </div>
+            <div class="card-body p-3">
+              <div class="row g-3">
+                <div class="col-12">
+                  <div class="d-flex flex-column">
+                    <label class="text-muted small mb-1">Target Agent</label>
+                    <span class="fw-medium" id="summary-agent-target-name">-</span>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="d-flex flex-column">
+                    <label class="text-muted small mb-1">Agent Type</label>
+                    <span class="fw-medium" id="summary-agent-target-type">-</span>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="d-flex flex-column">
+                    <label class="text-muted small mb-1">Workspace</label>
+                    <span class="fw-medium" id="summary-agent-target-scope">-</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="card mb-3 border-0 shadow-sm" id="summary-document-search-section" style="display: none;">
             <div class="card-header text-white p-3" style="background: linear-gradient(135deg, #198754 0%, #146c43 100%);">
               <h6 class="mb-0 fw-bold">
@@ -2705,6 +2949,22 @@
   font-size: 0.875rem;
   color: #6c757d;
   margin-bottom: 0;
+}
+
+/* Call agent target picker */
+.agent-target-list .list-group-item {
+  cursor: pointer;
+}
+
+.agent-target-list .list-group-item.active {
+  border-color: #0d6efd;
+  background-color: #e7f1ff;
+  color: inherit;
+}
+
+.agent-target-list .list-group-item[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 /* OpenAPI configuration styling */

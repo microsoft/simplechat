@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_personal_agent_dropdown_in_chats_fix.py
 """
 Functional test for personal agent dropdown visibility in chats.
-Version: 0.236.061
+Version: 0.261.543
 Implemented in: 0.236.061
 
 This test ensures that chat agent dropdown logic treats invalid active group IDs
@@ -57,7 +58,15 @@ def test_personal_agent_dropdown_guard():
     chat_agents_js = _read_file(chat_agents_path)
     chat_retry_js = _read_file(chat_retry_path)
 
-    _assert_normalization_guard(chat_agents_js, "chat-agents.js")
+    # Since #812 the main picker takes the conversation's group id from
+    # chat-conversation-scope.js, which treats the same strings as empty.
+    scope_js = _read_file(os.path.join(
+        repo_root, "application", "single_app", "static", "js", "chat", "chat-conversation-scope.js",
+    ))
+    assert "loweredValue === 'none' || loweredValue === 'null' || loweredValue === 'undefined'" in scope_js
+    assert "const groupId = sanitizeScopeId(activeItem?.getAttribute('data-group-id'));" in scope_js
+    assert "getConversationFilteringContext()" in chat_agents_js
+    assert "return !agent.is_group;" in chat_agents_js, "personal chats must keep personal agents"
     _assert_normalization_guard(chat_retry_js, "chat-retry.js")
 
     print("✅ Personal agent dropdown guard is present in chat JS files")

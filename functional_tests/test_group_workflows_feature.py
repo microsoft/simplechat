@@ -2,9 +2,10 @@
 #!/usr/bin/env python3
 """
 Functional test for group workflows.
-Version: 0.241.201
+Version: 0.261.484
 Implemented in: 0.241.179
 Updated in: 0.241.201
+Member roles defined in the pure workflow policy module: 0.261.178
 
 This test ensures that group workflow storage, settings, routes, scheduler,
 runtime wiring, activity deep links, and workspace UI contracts are present.
@@ -13,8 +14,11 @@ runtime wiring, activity deep links, and workspace UI contracts are present.
 import sys
 from pathlib import Path
 
+from test_support.versioning import assert_app_version_at_least
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+IMPLEMENTED_IN_VERSION = "0.241.201"
 
 
 def _read(relative_path):
@@ -36,18 +40,25 @@ def test_group_workflow_feature_contracts():
     config = _read("application/single_app/config.py")
     settings = _read("application/single_app/functions_settings.py")
     group_workflows = _read("application/single_app/functions_group_workflows.py")
+    group_workflow_policy = _read("application/single_app/functions_group_workflow_policy.py")
     workflow_routes = _read("application/single_app/route_backend_workflows.py")
     workflow_runner = _read("application/single_app/functions_workflow_runner.py")
     background_tasks = _read("application/single_app/background_tasks.py")
-    admin_template = _read("application/single_app/templates/admin_settings.html")
+    admin_template = "\n".join((
+        _read("application/single_app/templates/admin/_panes/workflow.html"),
+        _read("application/single_app/templates/admin/_panes/workspace-types.html"),
+    ))
     admin_js = _read("application/single_app/static/js/admin/admin_settings.js")
     workspace_template = _read("application/single_app/templates/workspace.html")
     group_template = _read("application/single_app/templates/group_workspaces.html")
     workspace_workflows_js = _read("application/single_app/static/js/workspace/workspace_workflows.js")
     activity_js = _read("application/single_app/static/js/workflow/workflow-activity.js")
 
+    assert_app_version_at_least(
+        IMPLEMENTED_IN_VERSION,
+        reason="Group workflows require the implementation version or later.",
+    )
     checks = [
-        _assert_contains(config, 'VERSION = "0.241.201"', "version bump"),
         _assert_contains(config, 'cosmos_group_workflows_container_name = "group_workflows"', "group workflow container"),
         _assert_contains(config, 'cosmos_group_workflow_runs_container_name = "group_workflow_runs"', "group workflow runs container"),
         _assert_contains(config, 'cosmos_group_workflow_run_items_container_name = "group_workflow_run_items"', "group workflow run items container"),
@@ -55,7 +66,8 @@ def test_group_workflow_feature_contracts():
         _assert_contains(settings, "'require_group_assignment_for_group_workflows': False", "group workflow assignment default"),
         _assert_contains(settings, "def is_group_workflows_enabled_for_group", "group assignment helper"),
         _assert_contains(settings, "def get_group_workflow_management_roles", "group workflow management role helper"),
-        _assert_contains(group_workflows, 'GROUP_WORKFLOW_MEMBER_ROLES = ("Owner", "Admin", "DocumentManager", "User")', "member runtime roles"),
+        _assert_contains(group_workflow_policy, 'GROUP_WORKFLOW_MEMBER_ROLES = ("Owner", "Admin", "DocumentManager", "User")', "member runtime roles"),
+        _assert_contains(group_workflows, "from functions_group_workflow_policy import GROUP_WORKFLOW_MEMBER_ROLES", "member runtime roles from the policy module"),
         _assert_contains(group_workflows, "def get_group_workflow_agent_options", "group agent picker helper"),
         _assert_contains(group_workflows, "is_file_sync_enabled_for_group", "group File Sync gate"),
         _assert_contains(group_workflows, "scope_type != FILE_SYNC_SCOPE_GROUP or scope_id != group_id", "group-only File Sync sources"),
@@ -77,8 +89,8 @@ def test_group_workflow_feature_contracts():
         _assert_contains(admin_template, "Require Owner to Manage Group Agents, Actions and Workflows", "owner-only setting rename"),
         _assert_contains(admin_js, "setupGroupWorkflowAssignments", "admin assignment JavaScript"),
         _assert_contains(admin_js, "url.searchParams.set('showAll', 'true')", "admin group discovery API use"),
-        _assert_contains(workspace_template, "Personal Workflows", "personal workflow rename"),
-        _assert_contains(group_template, "Group Workflows", "group workflow tab label"),
+        _assert_contains(workspace_template, "New Personal Workflow", "personal workflow UI label"),
+        _assert_contains(group_template, "New Group Workflow", "group workflow UI label"),
         _assert_contains(group_template, "window.workflowWorkspaceConfig", "group workflow UI config"),
         _assert_contains(group_template, "apiBase: '/api/group/workflows'", "group workflow API base"),
         _assert_contains(group_template, "scope: 'group'", "group workflow UI scope"),

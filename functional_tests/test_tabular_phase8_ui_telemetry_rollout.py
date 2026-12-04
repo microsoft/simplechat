@@ -2,7 +2,7 @@
 # test_tabular_phase8_ui_telemetry_rollout.py
 """
 Functional test for Phase 8 tabular UI telemetry and rollout metadata.
-Version: 0.250.201
+Version: 0.261.511
 Implemented in: 0.250.164; planning-only metadata hardening in 0.250.167; Phase 7 harness compatibility in 0.250.177; safe failure metadata in 0.250.199; exhaustive Markdown compatibility in 0.250.201
 
 This test ensures shared tabular planner rollout assignment is stable and
@@ -53,6 +53,7 @@ def install_lightweight_planner_dependency_stubs():
 
 install_lightweight_planner_dependency_stubs()
 
+from blob_container_readiness import STORAGE_FAILURE_CODE, STORAGE_FAILURE_MESSAGE  # noqa: E402
 from functions_tabular_orchestration import (  # noqa: E402
     build_tabular_parity_rollout_assignment,
     normalize_tabular_legacy_post_tool_fallback_mode,
@@ -145,6 +146,10 @@ def load_public_status_helpers():
         "_build_or_update_artifact_set_manifest": lambda run: {"lifecycle_state": "completed"},
         "_build_public_generated_artifacts_from_manifest": lambda run, artifact_set_manifest: [],
         "_build_public_artifact_projection": lambda artifact: dict(artifact or {}),
+        # The source stays available here; the screened status is covered by test_content_screening_read_boundaries.py.
+        "_screened_run_public_status": lambda run: None,
+        "STORAGE_FAILURE_CODE": STORAGE_FAILURE_CODE,
+        "STORAGE_FAILURE_MESSAGE": STORAGE_FAILURE_MESSAGE,
         "TABULAR_EXPORT_STATUS_QUEUED": "queued",
         "TABULAR_EXPORT_STATUS_RUNNING": "running",
         "TABULAR_EXPORT_STATUS_COMPLETED": "completed",

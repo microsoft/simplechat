@@ -2,7 +2,7 @@
 # test_tabular_cross_sheet_bridge_analysis.py
 """
 Functional test for cross-sheet bridge analysis guidance.
-Version: 0.239.140
+Version: 0.261.518
 Implemented in: 0.239.140
 
 This test ensures grouped workbook questions that need one worksheet for
@@ -17,6 +17,8 @@ import os
 import re
 import sys
 
+from test_support.module_imports import load_module_imports  # noqa: E402
+
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(ROOT_DIR)
@@ -28,6 +30,7 @@ TARGET_FUNCTIONS = {
     'is_tabular_entity_lookup_question',
     'is_tabular_cross_sheet_bridge_question',
     'get_tabular_execution_mode',
+    'question_requests_tabular_exhaustive_results',
     '_normalize_tabular_sheet_token',
     '_tokenize_tabular_sheet_text',
     '_score_tabular_sheet_match',
@@ -52,6 +55,8 @@ def load_tabular_route_helpers():
     namespace = {
         're': re,
     }
+    # Module-level names the copied helpers read (imports and constants).
+    load_module_imports('route_backend_chats.py', selected_nodes, namespace, assignments=True)
     exec(compile(module, ROUTE_FILE, 'exec'), namespace)
     return namespace, route_content
 

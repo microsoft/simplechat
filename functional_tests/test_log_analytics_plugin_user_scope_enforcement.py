@@ -1,7 +1,7 @@
 # test_log_analytics_plugin_user_scope_enforcement.py
 """
 Functional test for Log Analytics plugin user-scope enforcement.
-Version: 0.241.022
+Version: 0.261.516
 Implemented in: 0.241.012; 0.241.022
 
 This test ensures the Log Analytics plugin no longer exposes a caller-controlled
@@ -34,7 +34,7 @@ FIX_DOC = os.path.join(
     "docs",
     "explanation",
     "fixes",
-    "v0.241.012",
+    "v0.241.022",
     "LOG_ANALYTICS_PLUGIN_USER_SCOPE_ENFORCEMENT_FIX.md",
 )
 
@@ -142,7 +142,11 @@ def test_user_settings_helpers_deny_cross_user_access_without_bypass():
         assert should_sync_profile("target-user", "actor-user", allow_cross_user=True) is False
 
         assert "def get_user_settings(user_id, allow_cross_user=False):" in source
-        assert "def update_user_settings(user_id, settings_to_update, allow_cross_user=False):" in source
+        assert (
+            "def update_user_settings(\n"
+            "    user_id, settings_to_update, allow_cross_user=False, *, expected_etag=None\n"
+            "):"
+        ) in source
     finally:
         if original_auth_module is None:
             sys.modules.pop("functions_authentication", None)

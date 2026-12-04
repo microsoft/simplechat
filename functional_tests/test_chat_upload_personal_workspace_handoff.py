@@ -1,7 +1,7 @@
 # test_chat_upload_personal_workspace_handoff.py
 """
 Functional test for chat upload personal workspace handoff.
-Version: 0.241.209
+Version: 0.261.550
 Implemented in: 0.241.203; expanded in: 0.241.207, 0.241.208, and 0.241.209
 
 This test ensures chat uploads are wired to queue personal workspace documents,
@@ -175,9 +175,10 @@ def test_assigned_knowledge_context_is_separate_from_task_documents_contract():
     """Validate assigned knowledge is searched as reference context, not task docs."""
     route_backend_chats = read_repo_file("application/single_app/route_backend_chats.py")
 
-    assert_contains(route_backend_chats, "ASSIGNED_KNOWLEDGE_CONTEXT_TOP_N = 12", "assigned knowledge top-12 context constant")
+    # c4653ab66 raised the assigned-knowledge context cap from 12 to 50.
+    assert_contains(route_backend_chats, "ASSIGNED_KNOWLEDGE_CONTEXT_TOP_N = 50", "assigned knowledge top-50 context constant")
     assert_contains(route_backend_chats, "def _build_assigned_knowledge_reference_context(", "assigned knowledge reference search helper")
-    assert_contains(route_backend_chats, "top_n=ASSIGNED_KNOWLEDGE_CONTEXT_TOP_N", "assigned knowledge search uses fixed top-12 cap")
+    assert_contains(route_backend_chats, "top_n=ASSIGNED_KNOWLEDGE_CONTEXT_TOP_N", "assigned knowledge search uses the fixed context cap")
     assert_contains(route_backend_chats, "metadata_type='assigned_knowledge_context'", "assigned knowledge context citation marker")
     assert_contains(route_backend_chats, "assigned_knowledge_context_citations", "assigned knowledge citations retained for action responses")
     assert_contains(route_backend_chats, "hybrid_citations_list.extend(assigned_knowledge_context_citations)", "action citations include assigned knowledge references")
@@ -298,7 +299,9 @@ def test_conversation_delete_selectable_workspace_document_contract():
     assert_order(
         route_backend_conversations,
         "if delete_workspace_document_ids:",
-        "if not archiving_enabled:\n            delete_blob_backed_chat_message_files(results)",
+        # 864bfe8eb keeps retained orchestration files (direct_messages) and
+        # passes the conversation to the blob cleanup.
+        "if not archiving_enabled:\n            delete_blob_backed_chat_message_files(direct_messages, conversation=conversation_item)",
         "selected workspace document deletion before archive-mode chat blob cleanup guard",
     )
     assert_not_contains(route_backend_conversations, "[ConversationBulkDelete] Failed to delete linked workspace documents", "bulk automatic linked document cleanup")

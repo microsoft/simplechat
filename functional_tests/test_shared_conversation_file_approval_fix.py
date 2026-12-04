@@ -2,7 +2,7 @@
 # test_shared_conversation_file_approval_fix.py
 """
 Functional test for shared conversation file generation and owner approvals.
-Version: 0.260.006
+Version: 0.261.551
 Implemented in: 0.260.006
 
 This test ensures that a non-owner participant of a shared (collaborative) conversation can
@@ -28,6 +28,7 @@ if TESTS_ROOT not in sys.path:
     sys.path.insert(0, TESTS_ROOT)
 
 from test_support.versioning import assert_app_version_at_least
+from test_support.templates import compose_if_admin_settings
 
 
 OWNER_USER_ID = 'owner-user-001'
@@ -507,10 +508,16 @@ def test_download_route_enforces_approval_before_publication():
         'Approval must be enforced before the export manifest short-circuit'
     )
 
-    # The original bug was an unactionable bare "Forbidden"; the download route must surface
-    # the specific reason so a pending file explains itself.
-    assert 'return jsonify({"error": str(exc) or "Forbidden"}), 403' in source, (
-        'The artifact download route must surface the specific permission message'
+    # 0.260.006 returned the permission message itself; a683cf3a0 (CodeQL "Information
+    # exposure through an exception") deliberately replaced it with a fixed reply, and
+    # 61320e813 made that reply say what happened, so the route must not echo exception
+    # text to the caller.
+    download_source = extract_function_source(source, 'download_chat_artifact')
+    assert 'return jsonify({"error": "You no longer have access to this artifact."}), 403' in download_source, (
+        'The artifact download route must say why a download was refused'
+    )
+    assert 'return jsonify({"error": str(exc) or "Forbidden"}), 403' not in source, (
+        'The artifact download route must not return the exception text'
     )
 
     print('Download route enforcement verified.')
@@ -526,9 +533,16 @@ def test_artifact_upload_stages_participant_files():
     assert 'build_conversation_participation_context' in function_source, (
         'Artifact uploads must authorize through the shared participation context'
     )
-    assert 'raise PermissionError("Forbidden")' not in function_source, (
-        'Participant artifact writes must no longer fail with a bare Forbidden'
-    )
+    # The only bare Forbidden left guards orchestration-retained outputs, which only the
+    # conversation owner may save from inside a running harness (bb420df09). Participant
+    # writes of every other artifact are staged, not refused.
+    function_tree = ast.parse(function_source)
+    for node in ast.walk(function_tree):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.Raise) and 'PermissionError("Forbidden")' in ast.get_source_segment(function_source, child):
+                assert isinstance(node, ast.If) and 'is_orchestration_source' in ast.get_source_segment(function_source, node.test), (
+                    'Participant artifact writes must no longer fail with a bare Forbidden'
+                )
     assert 'requires_generated_file_approval' in function_source, (
         'Artifact uploads must consult the approval decision'
     )
@@ -591,9 +605,10 @@ def test_admin_setting_is_exposed_and_safe_to_share():
         'The admin form must persist the approval toggle'
     )
 
+    # Admin Settings is composed from pane partials.
     template_path = os.path.join(APP_ROOT, 'templates', 'admin_settings.html')
     with open(template_path, 'r', encoding='utf-8') as template_file:
-        template_source = template_file.read()
+        template_source = compose_if_admin_settings(template_path, template_file.read())
     assert 'id="require_shared_conversation_file_approval"' in template_source, (
         'The admin settings page must expose the toggle'
     )

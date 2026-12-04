@@ -1,5 +1,10 @@
 # offline_bootstrap.py
-"""External-I/O-only bootstrap seams for fresh-process application integration tests."""
+"""External-I/O-only bootstrap seams for fresh-process application integration tests.
+
+Version: 0.261.485
+Implemented in: 0.261.324 (SDK-shaped point response default)
+Conditional partial updates implemented in: 0.261.485
+"""
 
 import asyncio
 from contextlib import contextmanager
@@ -10,29 +15,53 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from azure.core import MatchConditions
+from azure.cosmos.exceptions import CosmosAccessConditionFailedError, CosmosResourceNotFoundError
+from azure.cosmos._cosmos_responses import CosmosDict
+
+from test_support.cosmos_patch import patch_document
 
 
 class OfflineContainer:
-    def __init__(self):
+    def __init__(self, *, sdk_responses=True):
+        self.sdk_responses = sdk_responses
         self.items = {}
         self.revision = 0
+
+    def _response(self, body):
+        value = deepcopy(dict(body))
+        return CosmosDict(value, response_headers={}) if self.sdk_responses else value
 
     def read_item(self, item, partition_key, **kwargs):
         if item not in self.items:
             raise CosmosResourceNotFoundError(status_code=404)
-        return deepcopy(self.items[item])
+        return self._response(self.items[item])
 
     def upsert_item(self, body, **kwargs):
         self.revision += 1
         saved = {**deepcopy(body), "_etag": str(self.revision)}
         self.items[saved["id"]] = saved
-        return deepcopy(saved)
+        return self._response(saved)
 
     create_item = upsert_item
 
     def replace_item(self, item, body, **kwargs):
         return self.upsert_item(body)
+
+    def patch_item(
+        self, item, partition_key, patch_operations, *, filter_predicate=None,
+        etag=None, match_condition=None, no_response=False, **kwargs,
+    ):
+        if item not in self.items:
+            raise CosmosResourceNotFoundError(status_code=404)
+        current = self.items[item]
+        if match_condition is not None:
+            if match_condition is not MatchConditions.IfNotModified:
+                raise AssertionError(f"Unsupported patch match condition: {match_condition}")
+            if etag != current.get("_etag"):
+                raise CosmosAccessConditionFailedError(status_code=412, message="Precondition failed.")
+        saved = self.upsert_item(patch_document(current, patch_operations, filter_predicate=filter_predicate))
+        return self._response({}) if no_response else saved
 
     def query_items(self, *args, **kwargs):
         return []

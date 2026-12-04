@@ -2,7 +2,7 @@
 # test_agent_actions_with_workspace_evidence.py
 """
 Functional test for additive evidence gathering when a workspace is in scope.
-Version: 0.260.025
+Version: 0.261.551
 Implemented in: 0.260.025
 
 This test ensures that selecting an agent with actions and enabling a workspace
@@ -211,11 +211,20 @@ def test_mixed_source_handoff_permits_action_invocation():
             execute=False,
         )
 
-        handoff = orchestration.build_mixed_source_evidence_handoff(
-            manifest,
-            evidence_envelopes,
-            "selected",
-        )
+        # The hand-off re-checks each authorized source through content screening
+        # (816d1448b), which reads the signed-in user and the stored document.
+        # Screening has its own tests, so switch the re-check off here.
+        handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+        original_screening = handoff_globals["assert_evidence_available"]
+        handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+        try:
+            handoff = orchestration.build_mixed_source_evidence_handoff(
+                manifest,
+                evidence_envelopes,
+                "selected",
+            )
+        finally:
+            handoff_globals["assert_evidence_available"] = original_screening
         content = handoff["content"]
 
         assert 'starting evidence, not your only means of gathering evidence' in content, content

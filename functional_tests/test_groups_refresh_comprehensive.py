@@ -1,16 +1,33 @@
 #!/usr/bin/env python3
+# test_groups_refresh_comprehensive.py
 """
 Final validation test for Groups Tab Refresh Fix.
-Version: 0.230.055
+Version: 0.261.538
 
 This test performs comprehensive validation of the groups refresh functionality
 to ensure the fix completely resolves the issue.
+Implemented in: 0.230.055
+
+The group table's members were renamed when it was rebuilt (503a3e067 "group
+table refresh", 9eca4741c "consolidated row generators"): ``groupPage``,
+``goToGroupsPage``, ``updateGroupBulkActionButton``; rows come from
+``createGroupRow``, which draws the status badge inline.
 """
 
 import sys
 import os
 import re
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+def _method_body(js_content, signature):
+    """Return a class method's source, from its signature to its closing brace."""
+    start = js_content.find(signature)
+    if start == -1:
+        return ''
+    end = js_content.find('\n    }\n', start)
+    return js_content[start:end if end != -1 else len(js_content)]
+
 
 def test_comprehensive_groups_refresh():
     """Comprehensive test of groups refresh functionality."""
@@ -30,14 +47,17 @@ def test_comprehensive_groups_refresh():
         # Check ControlCenter constructor has group properties
         constructor_match = re.search(r'constructor\(\)\s*\{([^}]+)\}', js_content, re.DOTALL)
         if constructor_match and all(prop in constructor_match.group(1) for prop in 
-                                   ['currentGroupPage', 'groupsPerPage', 'groupSearchTerm', 'groupStatusFilter', 'selectedGroups']):
+                                   ['groupPage', 'groupsPerPage', 'groupSearchTerm', 'groupStatusFilter', 'selectedGroups']):
             print("   ✅ Group properties added to constructor")
         else:
             print("   ❌ Missing group properties in constructor")
             return False
         
-        # Check bindEvents has group handlers
-        if all(handler in js_content for handler in [
+        # Check bindEvents has group handlers. The select-all checkbox is
+        # bound by the group manager inline in control_center.html.
+        with open(os.path.join(base_path, 'templates', 'control_center.html'), 'r', encoding='utf-8') as f:
+            control_center_html = f.read()
+        if all(handler in js_content or handler in control_center_html for handler in [
             "getElementById('groups-tab')", 
             "getElementById('groupSearchInput')", 
             "getElementById('groupStatusFilterSelect')",
@@ -50,8 +70,8 @@ def test_comprehensive_groups_refresh():
             return False
         
         # Check loadGroups function structure
-        load_groups_match = re.search(r'async loadGroups\(\)\s*\{([^}]+)\}', js_content, re.DOTALL)
-        if load_groups_match and '/api/admin/control-center/groups' in load_groups_match.group(1):
+        load_groups_body = _method_body(js_content, 'async loadGroups() {')
+        if '/api/admin/control-center/groups' in load_groups_body:
             print("   ✅ loadGroups function properly implemented")
         else:
             print("   ❌ loadGroups function missing or incorrect")
@@ -119,23 +139,17 @@ def test_comprehensive_groups_refresh():
         # Test 4: Check function consistency
         print("\n🔄 Test 4: Function Pattern Consistency")
         
-        # Compare loadGroups with loadUsers pattern
-        load_users_match = re.search(r'async loadUsers\(\)\s*\{([^}]+)\}', js_content, re.DOTALL)
-        load_groups_match = re.search(r'async loadGroups\(\)\s*\{([^}]+)\}', js_content, re.DOTALL)
-        
-        if load_users_match and load_groups_match:
-            users_structure = load_users_match.group(1)
-            groups_structure = load_groups_match.group(1)
-            
-            # Check similar structure patterns
-            if ('showLoading(true)' in groups_structure and 
-                'showLoading(false)' in groups_structure and
-                'URLSearchParams' in groups_structure and
-                'fetch(' in groups_structure):
-                print("   ✅ loadGroups follows loadUsers pattern")
-            else:
-                print("   ❌ loadGroups doesn't follow loadUsers pattern")
-                return False
+        # loadGroups shows its own loading and error rows in the table
+        # (503a3e067) and fetches with the same query parameters as loadUsers.
+        if ('Loading groups...' in load_groups_body and
+                'URLSearchParams' in load_groups_body and
+                'fetch(' in load_groups_body and
+                'Error loading groups:' in load_groups_body and
+                'window.controlCenter.loadGroups()' in load_groups_body):
+            print("   ✅ loadGroups follows loadUsers pattern")
+        else:
+            print("   ❌ loadGroups doesn't follow loadUsers pattern")
+            return False
         
         # Test 5: Verify document metrics integration
         print("\n📊 Test 5: Document Metrics Integration")
@@ -161,7 +175,7 @@ def test_comprehensive_groups_refresh():
         with open(config_file, 'r', encoding='utf-8') as f:
             config_content = f.read()
         
-        if 'VERSION = "0.230.055"' in config_content:
+        if app_version_is_at_least("0.230.055"):
             print("   ✅ Version properly updated to 0.230.055")
         else:
             print("   ❌ Version not updated properly")

@@ -31,17 +31,18 @@ Speech is the place where managed identity setup becomes very specific. The most
 ## Azure Government
 
 For Government resources, use the resource-specific endpoint from the Government
-portal, such as `https://<resource-name>.cognitiveservices.azure.us`, and set
-`AZURE_ENVIRONMENT=usgovernment`. The configured Speech location must match the
-resource, for example `usgovvirginia`. The public-cloud `.azure.com` examples below
-are not Government endpoint examples.
+portal, such as `https://<resource-name>.cognitiveservices.azure.us`, and set the
+deployment's `AZURE_ENVIRONMENT=usgovernment`. The configured Speech location must
+match the resource, for example `usgovvirginia`. The public-cloud `.azure.com`
+examples below are not Government endpoint examples.
 
-Version **0.261.065** preserves this endpoint for managed-identity voice discovery
-and synthesis. Chat dictation continues to use the Speech SDK on this main-based
-branch. Service failures and incomplete recognition timeouts return an error
-rather than accepting partial text as a successful transcription. See the
-[Government Speech fix](../explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md) for
-verification scope and deployment limitations.
+Version **0.261.450** preserves this endpoint for managed-identity voice discovery
+and text-to-speech synthesis rather than inferring a public-cloud endpoint from
+the region. Government/custom chat dictation continues to use the Speech SDK,
+not Fast Transcription. Service failures and incomplete recognition timeouts
+return an error rather than accepting partial text as a successful transcription.
+See the [Government Speech fix](../explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md)
+for the offline verification scope and deployment limitations.
 
 <section class="latest-release-card-grid">
     <article class="latest-release-card">
@@ -262,6 +263,14 @@ az role assignment list \
 ```
 
 ### Step 3: Configure Admin Settings
+
+In V2, open **Knowledge > AI Voice Conversations > Speech resource**. Enter the
+Subscription ID, Resource Group, and Resource Name, then use **Build**, or paste
+the full **Speech Resource ID**. Starting with **0.261.397**, **Save changes**
+persists that ID with the rest of the main settings draft. A rejected save keeps
+the draft on screen; resolve the reported error and retry rather than discarding
+other unsaved settings. Saving the ID does not verify Azure permissions or prove
+that synthesis succeeds.
 
 In the Admin Settings → Search & Extract → Multimedia Support section:
 

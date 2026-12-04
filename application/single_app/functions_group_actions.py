@@ -27,6 +27,7 @@ from functions_workspace_identities import (
 )
 from functions_governance import ensure_action_type_access, filter_actions_by_action_type_access
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
+from functions_m365_enterprise import require_m365_action_source_enabled
 from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload, validate_legacy_action_update
 from functions_legacy_action_management import (
     authorize_scoped_mcp_secret_read,
@@ -35,6 +36,8 @@ from functions_legacy_action_management import (
     validate_scoped_mcp_action,
 )
 from functions_settings import get_settings
+from functions_agent_delegation import validate_agent_action_for_scope
+from functions_mcp_tool_pinning import validate_mcp_tool_pinning_for_save
 
 
 _NAME_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -131,6 +134,9 @@ def save_group_action(group_id: str, action_data: Dict[str, Any], user_id: Optio
     payload = normalize_m365_action_payload(action_data)
     payload = prepare_scoped_action(payload, "group", group_id)
     user_id = user_id or get_current_user_id()
+    payload = validate_agent_action_for_scope(
+        payload, user_id=user_id, scope_type="group", scope_id=group_id,
+    )
     action_id = payload.get("id") or str(uuid.uuid4())
     if not isinstance(action_id, str):
         raise ValueError("Action ID must be a string.")
@@ -150,6 +156,8 @@ def save_group_action(group_id: str, action_data: Dict[str, Any], user_id: Optio
     except exceptions.CosmosResourceNotFoundError:
         pass
     validate_legacy_action_update(submitted_action, existing_action, 'group_id', group_id)
+    require_m365_action_source_enabled(payload)
+    validate_mcp_tool_pinning_for_save(payload, existing_action)
     legacy_type = is_legacy_msgraph_type(payload.get('type'))
     if legacy_type:
         payload['type'] = 'msgraph'

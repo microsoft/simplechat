@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_activity_trends_chat_creation_date_export.py
 """
 Functional test for Activity Trends raw data export with creation date for chats.
-Version: 0.230.026
+Version: 0.261.518
 Implemented in: 0.230.026
 
 This test ensures that the Activity Trends export includes creation dates for chat records
@@ -15,6 +16,8 @@ import json
 from datetime import datetime, timedelta
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def test_export_includes_chat_creation_date():
     """Test that chat export includes creation date field."""
@@ -81,9 +84,9 @@ def test_function_structure():
     
     try:
         # Check if the backend file contains our new function
-        backend_file = "../application/single_app/route_backend_control_center.py"
+        backend_file = os.path.join(REPO_ROOT, "application/single_app/route_backend_control_center.py")
         if os.path.exists(backend_file):
-            with open(backend_file, 'r') as f:
+            with open(backend_file, 'r', encoding='utf-8') as f:
                 content = f.read()
             
             # Check for raw activity trends function
@@ -94,7 +97,8 @@ def test_function_structure():
                 return False
             
             # Check for creation date handling in chats
-            if "created_at = conv.get('created_at')" in content:
+            # The chat record reads the conversation timestamp, falling back to created_at.
+            if "timestamp = conv.get('timestamp') or conv.get('created_at')" in content:
                 print("✅ Creation date extraction found in chat processing")
             else:
                 print("❌ Creation date extraction not found in chat processing")
@@ -123,9 +127,9 @@ def test_frontend_update():
     print("🔍 Testing frontend template update...")
     
     try:
-        template_file = "../application/single_app/templates/control_center.html"
+        template_file = os.path.join(REPO_ROOT, "application/single_app/templates/control_center.html")
         if os.path.exists(template_file):
-            with open(template_file, 'r') as f:
+            with open(template_file, 'r', encoding='utf-8') as f:
                 content = f.read()
             
             # Check for updated chat description with creation date

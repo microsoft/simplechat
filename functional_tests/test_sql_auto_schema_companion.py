@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_sql_auto_schema_companion.py
 """
 Functional test for SQL Auto Schema Companion Plugin creation.
-Version: 0.239.015
+Version: 0.261.538
 Implemented in: 0.239.015
 
 This test ensures that when a SQL Query plugin is loaded via LoggedPluginLoader,
@@ -98,8 +99,9 @@ def test_schema_plugin_name_derivation():
         assert "SQLSchemaPlugin" in source, \
             "Method should create a SQLSchemaPlugin instance"
         
-        # Should register with kernel
-        assert "_register_plugin_with_kernel" in source, \
+        # Should register with kernel. 4c0afa3d0 registers action plugins
+        # through register_action_plugin, which also records the runtime role.
+        assert "register_action_plugin(" in source and 'runtime_role="sql_schema"' in source, \
             "Method should register the companion plugin with the kernel"
         
         print("✅ Schema plugin name derivation and creation logic is correct!")
@@ -181,7 +183,7 @@ def test_version_updated():
         # Read config.py directly to check version
         config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 
                                    '..', 'application', 'single_app', 'config.py')
-        with open(config_path, 'r') as f:
+        with open(config_path, 'r', encoding='utf-8') as f:
             config_content = f.read()
         
         assert_app_version_at_least("0.239.015")

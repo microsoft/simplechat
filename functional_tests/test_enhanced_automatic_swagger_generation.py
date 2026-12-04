@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
+# test_enhanced_automatic_swagger_generation.py
 """
 Test enhanced automatic swagger generation.
-Version: 0.229.063
+Version: 0.261.544
 Testing: Auto-generation of summary, description, and tags from route metadata
 
 This test demonstrates the enhanced swagger wrapper with automatic generation
 of summary from function names, description from docstrings, and tags from route paths.
+Implemented in: 0.229.068
 """
 
 import sys
@@ -123,7 +125,9 @@ def test_automatic_metadata_generation():
             tags = operation.get('tags', [])
             print(f"✅ Manual override - Summary: '{summary}', Tags: {tags}")
             assert summary == "Custom Summary", f"Manual summary not preserved: {summary}"
-            assert tags == ["CustomTag"], f"Manual tags not preserved: {tags}"
+            # Since #469 (Swagger lite) every operation also leads with its file tag.
+            assert tags[1:] == ["CustomTag"], f"Manual tags not preserved: {tags}"
+            assert tags[0].startswith("📄 "), f"File tag not first: {tags}"
         
         # Test 6: Check simple path handling
         health_path = '/health'

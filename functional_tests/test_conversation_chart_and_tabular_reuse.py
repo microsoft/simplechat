@@ -2,7 +2,7 @@
 # test_conversation_chart_and_tabular_reuse.py
 """
 Functional test for conversation chart abilities and reusable tabular analysis.
-Version: 0.250.070
+Version: 0.261.550
 Implemented in: 0.241.031; proactive chart guidance added in 0.241.033
 
 This test ensures the built-in chart plugin is loaded as a conversation-level
@@ -17,6 +17,7 @@ import re
 import sys
 import traceback
 from pathlib import Path
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +31,6 @@ WORKFLOW_RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 EXPECTED_VERSION = "0.250.070"
 
 TARGET_CHART_HELPERS = {
-    "user_requested_chart_visualization",
     "build_chart_tool_usage_system_message",
     "insert_system_message_after_existing_system_messages",
     "maybe_append_chart_tool_system_message",
@@ -59,15 +59,19 @@ def load_chart_helpers():
     ]
     module = ast.Module(body=selected_nodes, type_ignores=[])
     sys.path.insert(0, str(APP_ROOT))
+    # Chart intent detection moved to functions_chart_operations in 0.261.132 so
+    # orchestration can share it; the route imports it under the same name.
     from functions_chart_operations import (  # pylint: disable=import-error,import-outside-toplevel
         build_proactive_chart_guidance_message,
         user_request_supports_proactive_charts,
+        user_requested_chart_visualization,
     )
 
     namespace = {
         "re": re,
         "build_proactive_chart_guidance_message": build_proactive_chart_guidance_message,
         "user_request_supports_proactive_charts": user_request_supports_proactive_charts,
+        "user_requested_chart_visualization": user_requested_chart_visualization,
     }
     exec(compile(module, str(CHAT_ROUTE_FILE), "exec"), namespace)
     return namespace
@@ -75,7 +79,7 @@ def load_chart_helpers():
 
 def test_version_bumped_for_feature() -> None:
     print("Testing version bump...")
-    assert read_current_version() == EXPECTED_VERSION
+    assert app_version_is_at_least(EXPECTED_VERSION)
     print("PASS: version bump")
 
 
@@ -141,7 +145,8 @@ def test_proactive_chart_guidance_for_analytical_outputs() -> None:
 
     assert len(updated_history) == 3, updated_history
     guidance = updated_history[1]["content"]
-    assert "[Proactive Analytical Chart Guidance]" in guidance, guidance
+    # #1160 (2abda5219) standardized the marker to an upper-case tag.
+    assert "[PROACTIVE_ANALYTICAL_CHART_GUIDANCE]" in guidance, guidance
     assert "proactively include inline charts" in guidance, guidance
     assert "multiple high-value charts" in guidance, guidance
     assert "Place each chart immediately after" in guidance, guidance
@@ -207,7 +212,7 @@ def test_workflow_prompts_apply_proactive_chart_guidance() -> None:
     workflow_content = read_text(WORKFLOW_RUNNER_FILE)
     chart_operations_content = read_text(CHART_OPERATIONS_FILE)
 
-    assert "PROACTIVE_CHART_GUIDANCE_MARKER = '[Proactive Analytical Chart Guidance]'" in chart_operations_content, (
+    assert "PROACTIVE_CHART_GUIDANCE_MARKER = '[PROACTIVE_ANALYTICAL_CHART_GUIDANCE]'" in chart_operations_content, (
         "Expected a reusable proactive chart guidance marker."
     )
     assert "def append_proactive_chart_guidance(prompt_text, force=False):" in chart_operations_content, (

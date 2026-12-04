@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Cosmos Wave 4B document access shadow validation.
-Version: 0.250.047
+Version: 0.261.526
 Implemented in: 0.250.012
 Metrics added in: 0.250.013
 Candidate read metrics added in: 0.250.014
@@ -302,8 +302,10 @@ def test_shadow_validation_reports_missing_and_extra_projection_rows():
     assert result["status"] == "mismatch"
     assert result["missing_count"] == 1
     assert result["extra_count"] == 1
-    assert "doc-source" in result["missing_sample"]
-    assert "doc-projection" in result["extra_sample"]
+    # b653c9d72 compares document families, so a sample is a family identity
+    # (scope, owner, family, document id) rather than a bare document id.
+    assert any(sample.endswith(',"doc-source"]') for sample in result["missing_sample"]), result["missing_sample"]
+    assert any(sample.endswith(',"doc-projection"]') for sample in result["extra_sample"]), result["extra_sample"]
 
 
 def test_shadow_validation_applies_projected_filter_fields():
@@ -354,6 +356,9 @@ def test_shadow_validation_preserves_missing_group_classification_for_none_filte
     )
 
     with _load_document_access_index_module() as (indexing, index_container, _settings_container):
+        # A group document's sync reads its stored source through the projection fence,
+        # so the document must exist in the group documents container.
+        indexing.cosmos_group_documents_container.upsert_item(legacy_group_document)
         indexing.sync_document_access_index_for_document(legacy_group_document, force=True)
         projection_rows = list(index_container.items.values())
         assert projection_rows[0].get("document_classification") is None
@@ -683,7 +688,8 @@ def test_wave4b_admin_routes_and_version_are_wired():
     assert_app_version_at_least("0.250.047")
     assert "'enable_dai_debug': dai_debug_enabled" in route_settings_source
     assert "'enable_document_access_index_shadow_validation': document_access_index_shadow_validation_enabled" in route_settings_source
-    assert "if enable_dai_debug" in admin_template
+    # 0ed48201b: panes read the flag from settings, not a page-level variable.
+    assert "if settings.enable_dai_debug" in admin_template
     assert 'name="enable_document_access_index_shadow_validation"' in admin_template
     assert 'name="enable_document_access_index_reads"' in admin_template
     assert "Wave 5B default" in admin_template
@@ -705,9 +711,10 @@ def test_wave4b_admin_routes_and_version_are_wired():
     assert "cosmos_container.upsert_item(document_metadata)\n        sync_document_access_index_for_document_fail_open" not in functions_documents
     assert "document_for_sync = persisted_document if isinstance(persisted_document, dict) else document_item" in personal_route
     index_source = open(os.path.join(SINGLE_APP_DIR, "functions_document_access_index.py"), "r", encoding="utf-8").read()
+    # Only the candidate query itself: 95df035d6 added a deliberately bounded query after it.
+    candidate_start = index_source.index("def _query_candidate_projection_rows_for_scope")
     candidate_query_source = index_source[
-        index_source.index("def _query_candidate_projection_rows_for_scope"):
-        index_source.index("def _collect_candidate_read_metrics")
+        candidate_start:index_source.index("\ndef ", candidate_start + 1)
     ]
     assert "ORDER BY" not in candidate_query_source
     assert "OFFSET" not in candidate_query_source

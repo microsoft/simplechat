@@ -1,124 +1,109 @@
 #!/usr/bin/env python3
+# test_public_documents_export_support.py
 """
 Functional test for public documents export functionality.
-Version: 0.230.085
+Version: 0.261.538
 Implemented in: 0.230.085
 
 This test verifies that public documents are properly included in CSV exports
 and that the export UI includes public documents as an option.
+
+The export reads document records from ``document_creation`` activity logs
+(#553) through ``get_raw_activity_trends_data``, and the CSV writes one
+``=== PUBLIC_DOCUMENTS DATA ===`` section per requested chart (the old
+aggregated ``'public_documents': 'Public Documents'`` name map went with the
+v2 merge, 864bfe8eb). The backend check runs the function against an
+in-memory activity log whose rows have the shape Cosmos returns for the
+query's projection.
 """
 
 import sys
 import os
+from datetime import datetime
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'application', 'single_app'))
+
+
+class _ActivityLogs:
+    """In-memory activity_logs container answering the document queries."""
+
+    def __init__(self, rows_by_workspace):
+        self.rows_by_workspace = rows_by_workspace
+
+    def query_items(self, query, parameters=None, **_kwargs):
+        if "c.activity_type = 'document_creation'" not in query:
+            return []
+        for workspace_type, rows in self.rows_by_workspace.items():
+            if f"c.workspace_type = '{workspace_type}'" in query:
+                return [dict(row) for row in rows]
+        return []
+
 
 def test_public_documents_export_support():
     """Test that public documents are supported in export functionality."""
     print("🔍 Testing Public Documents Export Support...")
-    
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    # Test 1: the export modal offers public documents.
+    template_path = os.path.join(root, 'application', 'single_app', 'templates', 'control_center.html')
+    with open(template_path, 'r', encoding='utf-8') as f:
+        template_content = f.read()
+
+    for snippet in (
+        'value="public_documents" id="exportPublicDocuments"',
+        'for="exportPublicDocuments"',
+        '<i class="bi bi-globe me-2" style="color: #006400;"></i>Public Documents',
+    ):
+        assert snippet in template_content, f"Export modal is missing: {snippet}"
+    print("✅ HTML template includes the public documents export option")
+
+    # Test 2: raw export data carries public records, also inside the combined list.
+    import route_backend_control_center as control_center
+
+    activity_logs = _ActivityLogs({
+        'public': [{'timestamp': '2026-01-02T10:00:00', 'user_id': 'public-uploader', 'public_workspace_id': 'ws-1'}],
+        'group': [{'timestamp': '2026-01-02T11:00:00', 'user_id': 'group-uploader', 'group_id': 'group-1'}],
+        'personal': [{'timestamp': '2026-01-02T12:00:00', 'user_id': 'personal-uploader'}],
+    })
+    original_container = control_center.cosmos_activity_logs_container
+    control_center.cosmos_activity_logs_container = activity_logs
     try:
-        # Test 1: Check HTML template includes public documents checkbox
-        print("\n🧪 Test 1: Verify HTML template includes public documents export option")
-        
-        try:
-            template_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
-                                       'application', 'single_app', 'templates', 'control_center.html')
-            
-            with open(template_path, 'r', encoding='utf-8') as f:
-                template_content = f.read()
-            
-            # Check for public documents export checkbox
-            assert 'value="public_documents"' in template_content, "Public documents checkbox value should be in template"
-            assert 'exportPublicDocuments' in template_content, "Public documents checkbox ID should be in template"
-            assert 'Public Documents' in template_content, "Public Documents label should be in template"
-            assert 'bi-globe' in template_content, "Globe icon for public documents should be in template"
-            assert '#006400' in template_content, "Dark green color for public documents should be in template"
-            
-            print("✅ HTML template properly includes public documents export option")
-            
-        except Exception as template_e:
-            print(f"❌ Template test failed: {template_e}")
-            return False
-        
-        # Test 2: Check backend raw data function supports public documents
-        print("\n🧪 Test 2: Verify backend supports public documents in raw data")
-        
-        try:
-            backend_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
-                                      'application', 'single_app', 'route_backend_control_center.py')
-            
-            with open(backend_path, 'r', encoding='utf-8') as f:
-                backend_content = f.read()
-            
-            # Check for public documents handling in raw data function
-            assert "if 'public_documents' in charts:" in backend_content, "Backend should check for public_documents in charts"
-            assert "'document_type': 'Public'" in backend_content, "Backend should set document_type to 'Public' for public docs"
-            assert "cosmos_public_documents_container" in backend_content, "Backend should query public documents container"
-            assert "'public_documents': public_document_records" in backend_content, "Backend should set public_documents result"
-            
-            print("✅ Backend properly supports public documents in raw data function")
-            
-        except Exception as backend_e:
-            print(f"❌ Backend test failed: {backend_e}")
-            return False
-        
-        # Test 3: Check CSV export logic includes public documents
-        print("\n🧪 Test 3: Verify CSV export logic supports public documents")
-        
-        try:
-            # Check document type handling in CSV export
-            assert "'documents', 'personal_documents', 'group_documents', 'public_documents'" in backend_content, "CSV export should handle public_documents type"
-            assert "'public_documents': 'Public Documents'" in backend_content, "CSV export should map public_documents to display name"
-            
-            print("✅ CSV export logic properly includes public documents")
-            
-        except Exception as csv_e:
-            print(f"❌ CSV export test failed: {csv_e}")
-            return False
-        
-        # Test 4: Check activity trends includes public documents
-        print("\n🧪 Test 4: Verify activity trends includes public documents")
-        
-        try:
-            # Check that combined documents logic includes public documents
-            assert "if 'public_documents' in result:" in backend_content, "Combined documents should include public_documents"
-            assert "combined_records.extend(result['public_documents'])" in backend_content, "Combined records should extend with public documents"
-            
-            print("✅ Activity trends properly includes public documents in combined logic")
-            
-        except Exception as trends_e:
-            print(f"❌ Activity trends test failed: {trends_e}")
-            return False
-        
-        print("\n📊 Test Summary:")
-        print("   ✅ HTML template includes public documents export checkbox")
-        print("   ✅ Backend raw data function supports public documents")  
-        print("   ✅ CSV export logic handles public documents")
-        print("   ✅ Activity trends includes public documents in combined view")
-        
-        print("\n🎯 Export Features:")
-        print("   • Public Documents checkbox with globe icon and dark green color")
-        print("   • Separate public documents data in raw export")
-        print("   • Public documents marked with 'document_type': 'Public'")
-        print("   • CSV export includes 'Public Documents' section")
-        print("   • Activity trends combine personal, group, and public documents")
-        
-        print("\n✅ All public documents export support tests passed!")
-        
-        print("\n📋 Expected Export Behavior:")
-        print("   • Export modal shows Personal, Group, and Public Documents options")
-        print("   • Public documents exported with public workspace and user information")
-        print("   • CSV format includes separate section for public document records")
-        print("   • Raw data includes public_workspace_id and related metadata")
-        
-        return True
-        
-    except Exception as e:
-        print(f"❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+        raw = control_center.get_raw_activity_trends_data(
+            datetime(2026, 1, 1),
+            datetime(2026, 1, 3),
+            ['personal_documents', 'group_documents', 'public_documents', 'documents'],
+        )
+    finally:
+        control_center.cosmos_activity_logs_container = original_container
+
+    public_records = raw.get('public_documents') or []
+    assert len(public_records) == 1, public_records
+    assert public_records[0]['document_type'] == 'Public', public_records[0]
+    assert public_records[0]['user_id'] == 'public-uploader', public_records[0]
+    assert public_records[0]['upload_date'] == '2026-01-02 10:00:00', public_records[0]
+
+    combined_types = sorted(record['document_type'] for record in raw.get('documents') or [])
+    assert combined_types == ['Group', 'Personal', 'Public'], combined_types
+    print("✅ Raw export data includes public documents, separately and combined")
+
+    # Test 3: the CSV writer handles the public section like the other document types.
+    backend_path = os.path.join(root, 'application', 'single_app', 'route_backend_control_center.py')
+    with open(backend_path, 'r', encoding='utf-8') as f:
+        backend_content = f.read()
+
+    assert "elif chart_type in ['documents', 'personal_documents', 'group_documents', 'public_documents']:" in backend_content
+    assert 'section_header = f"=== {chart_type.upper()} DATA ==="' in backend_content
+    print("✅ CSV export writes a public documents section")
+
+    print("\n✅ All public documents export support tests passed!")
+    return True
+
 
 if __name__ == "__main__":
-    success = test_public_documents_export_support()
+    try:
+        success = test_public_documents_export_support()
+    except AssertionError as exc:
+        print(f"❌ Test failed: {exc}")
+        success = False
     sys.exit(0 if success else 1)

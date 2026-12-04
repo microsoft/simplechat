@@ -13,9 +13,18 @@ from functions_action_manifest import (
     is_retired_mcp_stdio,
     resolve_action_type,
 )
+from action_credential_contracts import validate_credential_requirements
+from functions_bitbucket_operations import BitbucketError, normalize_bitbucket_manifest
 from functions_mcp_operations import normalize_mcp_transport, validate_mcp_endpoint_for_transport
+from functions_agent_delegation import (
+    AGENT_ACTION_VALIDATION_ERROR,
+    AGENT_DEFAULT_ENDPOINT,
+    AGENT_PLUGIN_TYPE,
+    validate_agent_action_manifest,
+)
 from functions_blob_storage_operations import BLOB_STORAGE_PLUGIN_TYPE, derive_blob_endpoint_from_connection_string
 from functions_chart_operations import CHART_DEFAULT_ENDPOINT
+from functions_control_center_dashboard import CONTROL_CENTER_ACTION_DEFAULT_ENDPOINT, CONTROL_CENTER_ACTION_TYPE
 from functions_databricks_operations import DATABRICKS_LEGACY_TABLE_PLUGIN_TYPE, DATABRICKS_PLUGIN_TYPE
 from functions_snowflake_operations import SNOWFLAKE_DEFAULT_ENDPOINT, SNOWFLAKE_PLUGIN_TYPE
 from functions_m365_operations import (
@@ -26,10 +35,12 @@ from functions_m365_operations import (
 
 SCHEMA_DIR = os.path.join(os.path.dirname(__file__), 'static', 'json', 'schemas')
 PLUGIN_ENDPOINT_DEFAULTS = {
+    AGENT_PLUGIN_TYPE: AGENT_DEFAULT_ENDPOINT,
     'sql_schema': 'sql://sql_schema',
     'sql_query': 'sql://sql_query',
     'chart': CHART_DEFAULT_ENDPOINT,
     'simplechat': 'simplechat://internal',
+    CONTROL_CENTER_ACTION_TYPE: CONTROL_CENTER_ACTION_DEFAULT_ENDPOINT,
     'search': 'internal://document-search',
     'document_search': 'internal://document-search',
     SNOWFLAKE_PLUGIN_TYPE: SNOWFLAKE_DEFAULT_ENDPOINT,
@@ -179,13 +190,21 @@ def load_schema(schema_name):
         schema = json.load(f)
     return schema
 
-def validate_agent(agent):
+def validate_agent(agent, *, existing_id=None):
+    """Keep creation strict while accepting an unchanged, authorized legacy ID."""
     schema = load_schema('agent.schema.json')
     if schema.get("$ref") and schema.get("definitions"):
         validator = Draft7Validator(schema, resolver=RefResolver.from_schema(schema))
     else:
         validator = Draft7Validator(schema)
-    errors = sorted(validator.iter_errors(agent), key=lambda e: e.path)
+    errors = sorted((
+        error for error in validator.iter_errors(agent)
+        if not (
+            isinstance(existing_id, str) and existing_id
+            and agent.get("id") == existing_id
+            and tuple(error.path) == ("id",) and error.validator == "pattern"
+        )
+    ), key=lambda error: error.path)
     if errors:
         return '; '.join([e.message for e in errors])
     return None
@@ -299,13 +318,21 @@ def validate_plugin(plugin):
         return MCP_STDIO_REMOVED_MESSAGE
     try:
         resolve_action_type(plugin)
+        validate_credential_requirements(plugin)
     except ValueError:
-        return 'Invalid action type.'
+        return 'Invalid action type or credential requirements.'
     try:
         plugin_copy = apply_plugin_validation_defaults(plugin)
     except ValueError:
         return "Invalid Microsoft 365 source configuration."
     plugin_type = str(plugin_copy.get('type', '') or '').strip().lower()
+    if plugin_type == "bitbucket":
+        try:
+            normalize_bitbucket_manifest(plugin_copy, allow_empty=True)
+        except BitbucketError as error:
+            return error.public_message
+        except ValueError:
+            return "Invalid Bitbucket destination or repository configuration."
     if plugin_type == 'mcp':
         fields = plugin_copy.get('additionalFields')
         fields = fields if isinstance(fields, dict) else {}
@@ -331,6 +358,12 @@ def validate_plugin(plugin):
         return auth_error
     
     # Additional business logic validation
+    if plugin_type == AGENT_PLUGIN_TYPE:
+        try:
+            validate_agent_action_manifest(plugin_copy)
+        except ValueError:
+            return AGENT_ACTION_VALIDATION_ERROR
+
     # For non-SQL plugins, endpoint must not be empty
     if plugin_type not in ['sql_schema', 'sql_query', 'msgraph', *M365_PLUGIN_TYPES]:
         endpoint = plugin_copy.get('endpoint', '')

@@ -4,9 +4,13 @@ import { showToast } from "./chat/chat-toast.js";
 import * as agentsCommon from "./agents_common.js";
 import { getModelSupportedLevels } from "./chat/chat-reasoning.js";
 import { AgentInstructionMentions, buildActionToken, buildKnowledgeToken } from "./agent_instruction_mentions.js";
+import { SharedCredentialEditor } from "./shared-credential-editor.js";
 
 const ACTION_CAPABILITIES_KEY = 'action_capabilities';
 const M365_ACTION_TYPES = ['m365_calendar', 'm365_email', 'm365_onedrive', 'm365_sharepoint'];
+// Call agent actions attach by reference only; the runtime remains the authoritative
+// cycle guard even though the classic Actions step also warns about direct self-calls.
+const AGENT_DELEGATION_ACTION_TYPE = 'agent';
 const ASSIGNED_KNOWLEDGE_KEY = 'assigned_knowledge';
 // Ordered step keys for the agent modal. The index in this array is the step
 // number rendered in the DOM (`#agent-step-1` ... `#agent-step-7`) and the
@@ -137,7 +141,7 @@ const MSGRAPH_CAPABILITY_DEFINITIONS = [
   {
     key: 'get_my_events',
     label: 'Read my calendar events',
-    description: 'Allow the agent to read upcoming calendar events for the signed-in user.'
+    description: 'Allow the agent to read and search calendar events in any past or future time range for the signed-in user.'
   },
   {
     key: 'create_calendar_invite',
@@ -147,7 +151,7 @@ const MSGRAPH_CAPABILITY_DEFINITIONS = [
   {
     key: 'get_my_messages',
     label: 'Read my mail',
-    description: 'Allow the agent to read recent mail messages for the signed-in user.'
+    description: 'Allow the agent to read and search mail of any age for the signed-in user.'
   },
   {
     key: 'mark_message_as_read',
@@ -255,7 +259,11 @@ export class AgentModalStepper {
     this.assignedKnowledgeCatalog = { sources: [], documents: [], tags: [] };
     this.assignedKnowledgeCatalogLoaded = false;
     this.pendingAssignedKnowledge = this.cloneAssignedKnowledge(EMPTY_ASSIGNED_KNOWLEDGE);
-    
+    // Call agent actions: cache of authorized targets per scope, used only to show a
+    // friendly label and to block attaching an action that would call this same agent.
+    this.agentDelegationTargetCache = {};
+    this.agentDelegationTargetCacheLoading = {};
+
     this.bindEvents();
 
     if (this.templateSubmitButton) {
@@ -2123,6 +2131,7 @@ export class AgentModalStepper {
     
     // Store original state for change detection
     this.originalAgent = agent ? JSON.parse(JSON.stringify(agent)) : null;
+    this.sharedCredentials = new SharedCredentialEditor(agent);
     
     // Reset modal state
     this.currentStep = 1;
@@ -2163,6 +2172,8 @@ export class AgentModalStepper {
     this.syncAgentTypeSelector();
     this.applyAgentTypeVisibility();
     this.updateAgentTypeLock();
+    this.sharedCredentials.render(document.querySelector('#agentModal .modal-body'));
+    this.showCredentialReentryNotice(agent);
     
     // Load models for the modal
     this.loadModelsForModal();
@@ -2603,6 +2614,53 @@ export class AgentModalStepper {
     if (descriptionInput && !descriptionInput.value.trim()) {
       descriptionInput.value = selected.description || '';
     }
+  }
+
+  showCredentialReentryNotice(agent) {
+      const notice = document.getElementById('agent-credential-reentry-notice');
+      this.credentialReentryInputs = new Map();
+      if (!notice) return;
+      notice.replaceChildren();
+      const fields = Array.isArray(agent?.credential_reentry_required) ? agent.credential_reentry_required : [];
+      notice.classList.toggle('d-none', fields.length === 0);
+      if (!fields.length) return;
+      const heading = document.createElement('strong');
+      const agentName = typeof agent?.display_name === 'string' ? agent.display_name
+        : typeof agent?.name === 'string' ? agent.name : '';
+      heading.textContent = agentName ? `Agent credentials need updating: ${agentName}` : 'Agent credentials need updating';
+      const explanation = document.createElement('p');
+      explanation.className = 'mb-2 mt-1';
+      explanation.textContent = 'A security update requires re-entry before these custom-connection credentials can be used. Approved saved model connections are unaffected. If you cannot edit this agent, contact its owner or an administrator.';
+      notice.append(heading, explanation);
+      const list = document.createElement('ul');
+      for (const field of fields) {
+        if (typeof field.path !== 'string' || typeof field.label !== 'string') continue;
+        const item = document.createElement('li');
+        item.textContent = field.label;
+        list.appendChild(item);
+        const id = field.path === '/azure_openai_gpt_key' ? 'agent-gpt-key'
+          : field.path === '/azure_agent_apim_gpt_subscription_key' ? 'agent-apim-subscription-key' : '';
+        const input = id ? document.getElementById(id) : null;
+        if (input) {
+          input.value = '';
+          input.type = 'password';
+          input.placeholder = 'Re-enter required credential';
+        }
+        if (/^\/other_settings\/(azure_ai_foundry|new_foundry|foundry_workflow)\/client_secret$/.test(field.path)) {
+          const label = document.createElement('label');
+          const replacement = document.createElement('input');
+          replacement.id = `agent-reentry-secret-${this.credentialReentryInputs.size}`;
+          replacement.type = 'password';
+          replacement.autocomplete = 'new-password';
+          replacement.className = 'form-control';
+          label.htmlFor = replacement.id;
+          label.className = 'form-label';
+          label.textContent = `Re-enter ${field.label}`;
+          notice.append(label, replacement);
+          this.credentialReentryInputs.set(field.path, replacement);
+        }
+      }
+      notice.appendChild(list);
   }
 
   populateFields(agent) {
@@ -3103,6 +3161,129 @@ export class AgentModalStepper {
     }
   }
 
+  // --- Call agent attachment helpers ----------------------------------------------
+  // These only affect the classic Actions step display; the runtime is the
+  // authoritative guard against cycles and unauthorized targets.
+
+  getAgentEditorScopeType() {
+    if (this.isAdmin) {
+      return 'global';
+    }
+    if (this.workspaceScope === 'group') {
+      return 'group';
+    }
+    return 'personal';
+  }
+
+  isSelfDelegationAction(action) {
+    if (!this.isEditMode || !this.originalAgent) {
+      return false;
+    }
+    const targetAgent = action?.additionalFields?.target_agent || action?.additional_fields?.target_agent;
+    if (!targetAgent || !targetAgent.id) {
+      return false;
+    }
+    const editedId = String(this.originalAgent.id || this.originalAgent.name || '').trim();
+    if (!editedId || String(targetAgent.id) !== editedId) {
+      return false;
+    }
+    const editedScopeType = this.getAgentEditorScopeType();
+    if (String(targetAgent.scope_type || '') !== editedScopeType) {
+      return false;
+    }
+    if (editedScopeType === 'group') {
+      const editedGroupId = this.originalAgent.group_id || this.originalAgent.scope_id;
+      if (editedGroupId && targetAgent.scope_id && String(editedGroupId) !== String(targetAgent.scope_id)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  getAgentDelegationTargetLabel(action) {
+    const targetAgent = action?.additionalFields?.target_agent || action?.additional_fields?.target_agent;
+    if (!targetAgent || !targetAgent.id) {
+      return 'Target: not configured';
+    }
+
+    const cachedTargets = this.agentDelegationTargetCache[targetAgent.scope_type];
+    if (!cachedTargets) {
+      return 'Target: resolving...';
+    }
+
+    const match = cachedTargets.find(target => (
+      target.id === targetAgent.id && target.scope_type === targetAgent.scope_type
+    ));
+    if (match) {
+      return `Target: ${match.display_name || match.name || match.id}`;
+    }
+    return `Target: unavailable (ID: ${targetAgent.id})`;
+  }
+
+  async fetchAgentDelegationTargets(scopeType) {
+    if (this.agentDelegationTargetCache[scopeType]) {
+      return this.agentDelegationTargetCache[scopeType];
+    }
+    if (this.agentDelegationTargetCacheLoading[scopeType]) {
+      return this.agentDelegationTargetCacheLoading[scopeType];
+    }
+
+    const params = new URLSearchParams({ scope: scopeType });
+    const request = fetch(`/api/plugins/agent-targets?${params.toString()}`)
+      .then(response => response.json().catch(() => ({})).then(payload => ({ response, payload })))
+      .then(({ response, payload }) => {
+        if (!response.ok) {
+          throw new Error(payload?.error || 'Unable to load available agents.');
+        }
+        const targets = Array.isArray(payload.targets) ? payload.targets : [];
+        this.agentDelegationTargetCache[scopeType] = targets;
+        return targets;
+      })
+      .catch(error => {
+        console.error('Error loading Call agent targets:', error);
+        return [];
+      })
+      .finally(() => {
+        delete this.agentDelegationTargetCacheLoading[scopeType];
+      });
+
+    this.agentDelegationTargetCacheLoading[scopeType] = request;
+    return request;
+  }
+
+  async enrichAgentDelegationLabels(actions) {
+    const agentActions = (actions || []).filter(action => (
+      String(action.type || '').toLowerCase() === AGENT_DELEGATION_ACTION_TYPE
+    ));
+    if (!agentActions.length) {
+      return;
+    }
+
+    const scopeTypes = new Set();
+    agentActions.forEach(action => {
+      const targetAgent = action?.additionalFields?.target_agent || action?.additional_fields?.target_agent;
+      if (targetAgent?.scope_type) {
+        scopeTypes.add(targetAgent.scope_type);
+      }
+    });
+
+    await Promise.all(Array.from(scopeTypes).map(scopeType => this.fetchAgentDelegationTargets(scopeType)));
+
+    document.querySelectorAll('.agent-delegation-target-label').forEach(labelEl => {
+      const targetId = labelEl.getAttribute('data-target-id');
+      if (!targetId) {
+        return;
+      }
+      const action = agentActions.find(candidate => {
+        const targetAgent = candidate?.additionalFields?.target_agent || candidate?.additional_fields?.target_agent;
+        return targetAgent && String(targetAgent.id) === String(targetId);
+      });
+      if (action) {
+        labelEl.textContent = this.getAgentDelegationTargetLabel(action);
+      }
+    });
+  }
+
   async loadAvailableActions() {
     const container = document.getElementById('agent-actions-container');
     const noActionsMsg = document.getElementById('agent-no-actions-message');
@@ -3162,6 +3343,9 @@ export class AgentModalStepper {
       
       // Initialize search and filter functionality
       this.initializeActionSearch(actions);
+
+      // Resolve friendly target labels for any Call agent actions shown above.
+      this.enrichAgentDelegationLabels(filteredActions);
       
       // Pre-select actions if editing an existing agent
       if (this.actionsToSelect && Array.isArray(this.actionsToSelect)) {
@@ -3400,14 +3584,21 @@ export class AgentModalStepper {
     const col = document.createElement('div');
     col.className = 'col-md-6 col-lg-4';
     
+    const isAgentDelegationAction = String(action.type || '').toLowerCase() === AGENT_DELEGATION_ACTION_TYPE;
+    const isSelfDelegation = isAgentDelegationAction && this.isSelfDelegationAction(action);
+
     const card = document.createElement('div');
     card.className = 'card h-100 action-card';
-    card.style.cursor = 'pointer';
+    card.style.cursor = isSelfDelegation ? 'not-allowed' : 'pointer';
     card.setAttribute('data-action-id', action.id || action.name);
     card.setAttribute('data-action-type', action.type || 'custom');
     card.setAttribute('data-action-name', action.name || action.display_name || '');
     card.setAttribute('data-action-description', action.description || '');
     card.setAttribute('data-action-is-global', action.is_global ? 'true' : 'false');
+    if (isSelfDelegation) {
+      card.classList.add('opacity-75');
+      card.setAttribute('aria-disabled', 'true');
+    }
     
     const cardBody = document.createElement('div');
     cardBody.className = 'card-body d-flex flex-column';
@@ -3487,6 +3678,26 @@ export class AgentModalStepper {
     }
     
     descriptionContainer.appendChild(description);
+
+    let targetLabelEl = null;
+    if (isAgentDelegationAction) {
+      const targetAgent = action?.additionalFields?.target_agent || action?.additional_fields?.target_agent || null;
+      targetLabelEl = document.createElement('div');
+      targetLabelEl.className = 'small text-muted mt-1 agent-delegation-target-label';
+      if (targetAgent && targetAgent.id) {
+        targetLabelEl.setAttribute('data-target-id', targetAgent.id);
+        targetLabelEl.setAttribute('data-target-scope-type', targetAgent.scope_type || '');
+      }
+      targetLabelEl.textContent = this.getAgentDelegationTargetLabel(action);
+      descriptionContainer.appendChild(targetLabelEl);
+
+      if (isSelfDelegation) {
+        const selfWarning = document.createElement('div');
+        selfWarning.className = 'badge bg-warning text-dark mt-2';
+        selfWarning.textContent = 'Would call this same agent; cannot attach';
+        descriptionContainer.appendChild(selfWarning);
+      }
+    }
     
     const checkIcon = document.createElement('div');
     checkIcon.className = 'action-check-icon d-none';
@@ -3502,6 +3713,10 @@ export class AgentModalStepper {
     
     // Add click handler
     card.addEventListener('click', () => {
+      if (isSelfDelegation) {
+        showToast('This action calls the agent you are currently editing. Attaching it here would create a direct self-call, which is always blocked.', 'warning');
+        return;
+      }
       this.toggleActionSelection(card);
     });
     
@@ -4531,6 +4746,15 @@ export class AgentModalStepper {
         agentData.other_settings = JSON.parse(agentData.other_settings) || {};
       }
       agentData.other_settings[ASSIGNED_KNOWLEDGE_KEY] = this.getAssignedKnowledgeConfig();
+      for (const [path, input] of this.credentialReentryInputs || []) {
+        const section = path.split('/')[2];
+        const configured = agentData.other_settings[section];
+        if (!agentData.model_endpoint_id && configured?.authentication_type === 'service_principal' && input.value) {
+          agentData.other_settings[section] = {
+            ...configured, client_secret: input.value,
+          };
+        }
+      }
       
       // Clean up empty reasoning_effort (inherit from model default)
       if (!agentData.reasoning_effort || agentData.reasoning_effort === '') {
@@ -4544,6 +4768,7 @@ export class AgentModalStepper {
           delete agentData[field];
         }
       });
+      this.sharedCredentials?.apply(agentData);
       
       // Use appropriate endpoint and save method based on context
       let saveBtn = document.getElementById('agent-modal-save-btn');
@@ -4658,7 +4883,22 @@ export class AgentModalStepper {
     const modelEndpointId = modelEndpointInput?.value || selectedModelOption?.dataset?.endpointId || '';
     const modelId = modelIdInput?.value || selectedModelOption?.value || '';
     const modelProvider = modelProviderInput?.value || selectedModelOption?.dataset?.provider || '';
-    const foundryAuthenticationType = 'delegated_user';
+    const settingsText = document.getElementById('agent-additional-settings')?.value || '{}';
+    let configuredSettings;
+    try {
+      configuredSettings = JSON.parse(settingsText);
+    } catch (error) {
+      throw new Error('Additional settings must contain valid JSON.');
+    }
+    if (!configuredSettings || typeof configuredSettings !== 'object' || Array.isArray(configuredSettings)) {
+      throw new Error('Additional settings must contain a JSON object.');
+    }
+    const settingsKey = {
+      aifoundry: 'azure_ai_foundry', new_foundry: 'new_foundry', foundry_workflow: 'foundry_workflow'
+    }[selectedAgentType];
+    const configuredAuthentication = configuredSettings[settingsKey]?.authentication_type;
+    const foundryAuthenticationType = ['service_principal', 'managed_identity'].includes(configuredAuthentication)
+      ? configuredAuthentication : 'delegated_user';
 
     const formData = {
       display_name: document.getElementById('agent-display-name')?.value || '',
@@ -4673,7 +4913,7 @@ export class AgentModalStepper {
       model: modelSelect?.value || '',
       instructions: this.getInstructionsValue() || '',
       custom_connection: document.getElementById('agent-custom-connection')?.checked || false,
-      other_settings: document.getElementById('agent-additional-settings')?.value || '{}',
+      other_settings: settingsText,
       max_completion_tokens: parseInt(document.getElementById('agent-max-completion-tokens')?.value.trim()) || null,
       reasoning_effort: document.getElementById('agent-reasoning-effort')?.value || '',
       agent_type: selectedAgentType,
@@ -4924,16 +5164,24 @@ export class AgentModalStepper {
   async savePersonalAgent(agentData) {
     // For personal agents, use the user API endpoints
     const res = await fetch('/api/user/agents');
-    let agents = [];
-    if (res.ok) {
-      agents = await res.json();
-    }
+    if (!res.ok) throw new Error('Unable to load the current agents. Nothing was saved. Reload and try again.');
+    const agents = await res.json();
+    if (!Array.isArray(agents)) throw new Error('The current agent list is unavailable. Nothing was saved.');
     
     // If editing, replace; else, add
     const idx = this.isEditMode && this.originalAgent ? 
       agents.findIndex(a => a.id === this.originalAgent.id) : -1;
     
     if (idx >= 0) {
+      const required = new Set((Array.isArray(agents[idx].credential_reentry_required)
+        ? agents[idx].credential_reentry_required : [])
+        .filter(field => typeof field?.path === 'string').map(field => field.path));
+      const cleared = new Set(Array.isArray(agentData.clear_secret_paths) ? agentData.clear_secret_paths : []);
+      for (const field of ['azure_openai_gpt_key', 'azure_agent_apim_gpt_subscription_key']) {
+        if (required.has(`/${field}`) && !cleared.has(`/${field}`) && !Object.prototype.hasOwnProperty.call(agentData, field)) {
+          agentData[field] = 'Stored_In_KeyVault';
+        }
+      }
       agents[idx] = agentData;
     } else {
       agents.push(agentData);

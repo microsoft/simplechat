@@ -2,7 +2,7 @@
 # test_azurecli_aoai_model_deployments.py
 """
 Functional test for Azure CLI Azure OpenAI model deployment support.
-Version: 0.237.048
+Version: 0.261.550
 Implemented in: 0.237.048
 
 This test ensures that the Azure CLI deployer and its documentation include
@@ -45,10 +45,16 @@ def test_azurecli_aoai_model_deployment_support() -> bool:
         "function Ensure-OpenAiModelDeployment",
         "Azure OpenAI model deployment helper",
     )
+    # #912 builds the az arguments as an array and splats them.
     require_contains(
         script_content,
-        "az cognitiveservices account deployment create",
+        "'cognitiveservices', 'account', 'deployment', 'create',",
         "Azure CLI model deployment create command",
+    )
+    require_contains(
+        script_content,
+        "& az @createDeploymentArgs",
+        "Azure CLI model deployment create invocation",
     )
     require_contains(
         script_content,

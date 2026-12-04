@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for SimpleChat Markdown workspace uploads.
-Version: 0.241.029
+Version: 0.261.512
 Implemented in: 0.241.029
 
 This test ensures SimpleChat can queue Markdown documents into personal and
@@ -91,7 +91,7 @@ def test_upload_markdown_document_to_personal_workspace():
             )
 
     try:
-        assert result['document']['workspace_scope'] == 'personal'
+        assert result['workspace_scope'] == 'personal'
         assert result['document']['file_name'] == 'Quarterly Summary.md'
         assert len(create_calls) == 1
         assert create_calls[0]['file_name'] == 'Quarterly Summary.md'
@@ -176,8 +176,8 @@ def test_upload_markdown_document_to_group_workspace_uses_group_permissions():
             )
 
     try:
-        assert result['document']['workspace_scope'] == 'group'
-        assert result['document']['group_id'] == 'group-123'
+        assert result['workspace_scope'] == 'group'
+        assert result['group_id'] == 'group-123'
         assert result['document']['file_name'] == 'Planning Notes.md'
         assert len(create_calls) == 1
         assert create_calls[0]['group_id'] == 'group-123'

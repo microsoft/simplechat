@@ -2,7 +2,7 @@
 # test_admin_release_notifications_registration.py
 """
 Functional test for admin release notifications registration.
-Version: 0.240.011
+Version: 0.261.550
 Implemented in: 0.240.011
 
 This test ensures that Admin Settings exposes the release notifications
@@ -23,7 +23,7 @@ BACKEND_SETTINGS = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_b
 FRONTEND_SETTINGS = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_frontend_admin_settings.py')
 ACTIVITY_LOGGING = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_activity_logging.py')
 SETTINGS_FUNCTIONS = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_settings.py')
-FEATURE_DOC = os.path.join(REPO_ROOT, 'docs', 'explanation', 'features', 'RELEASE_NOTIFICATIONS_REGISTRATION.md')
+FEATURE_DOC = os.path.join(REPO_ROOT, 'docs', 'explanation', 'features', 'v0.241.001', 'RELEASE_NOTIFICATIONS_REGISTRATION.md')
 
 
 def read_text(path):
@@ -146,7 +146,7 @@ def test_release_notifications_javascript_markers():
         raise AssertionError(f'Missing release notifications JavaScript markers: {missing_js}')
 
     assert 'Release notifications registration prepared.' in js_content, 'Success toast message should be present'
-    assert 'Please register this admin settings instance' in js_content, 'Mailto body should explain the registration intent'
+    assert 'Registration submission to receive the latest release updates' in js_content, 'Mailto body should explain the registration intent'
 
     print('✅ Release notifications JavaScript markers are present')
     return True

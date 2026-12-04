@@ -1,8 +1,8 @@
 # test_custom_favicon_persistence.py
 """
 Browser regression for versioned custom favicon delivery after instance recovery.
-Version: 0.261.063
-Implemented in: 0.261.062
+Version: 0.261.441
+Implemented in: 0.261.440
 
 Uses the real base-template head and app favicon hook in an offline temporary
 instance, without changing any deployed branding settings. Refs #1932.
@@ -54,8 +54,9 @@ def favicon_server(tmp_path):
 
 
 @pytest.mark.ui
-def test_versioned_favicon_survives_instance_file_loss(page, favicon_server):
-    response = page.goto(favicon_server, wait_until="domcontentloaded")
+@pytest.mark.parametrize("surface", ("", "/v2"))
+def test_versioned_favicon_survives_instance_file_loss(page, favicon_server, surface):
+    response = page.goto(favicon_server + surface, wait_until="domcontentloaded")
     assert response is not None and response.ok
     link = page.locator('link[rel="icon"]')
     initial_url = link.get_attribute("href")

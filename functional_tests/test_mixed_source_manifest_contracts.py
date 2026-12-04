@@ -2,9 +2,10 @@
 # test_mixed_source_manifest_contracts.py
 """
 Functional test for authorized mixed-source manifest and evidence contracts.
-Version: 0.261.023
+Version: 0.261.517
 Implemented in: 0.250.062; Phase 2 request/evidence coverage added in 0.250.064;
 XSD source partition coverage added in 0.261.023
+OneNote narrative coverage ported in 0.261.142
 
 This test ensures Phase 1 of #1056 resolves requested sources once through
 current authorization boundaries, preserves ordering, partitions mixed source
@@ -30,14 +31,25 @@ sys.path.insert(0, str(APP_ROOT))
 import functions_mixed_source_orchestration as orchestration
 
 ORIGINAL_ORCHESTRATION_LOG_EVENT = orchestration.log_event
+ORIGINAL_ASSERT_DOCUMENT_AVAILABLE = orchestration.assert_document_available
+
+
+def _document_available(document_item, **kwargs):
+    # The content-screening gate (816d1448b) re-reads each workspace document from Cosmos
+    # before it enters a manifest. These tests pin manifest resolution, not screening, so
+    # the gate returns the authorized record as a plain dict, as it does for an available,
+    # unscreened document; the gate itself is covered by the content-screening tests.
+    return dict(document_item)
 
 
 def setup_module(module=None):
     orchestration.log_event = lambda *args, **kwargs: None
+    orchestration.assert_document_available = _document_available
 
 
 def teardown_module(module=None):
     orchestration.log_event = ORIGINAL_ORCHESTRATION_LOG_EVENT
+    orchestration.assert_document_available = ORIGINAL_ASSERT_DOCUMENT_AVAILABLE
 
 
 class FakeItemContainer:
@@ -145,6 +157,8 @@ def load_isolated_search_service():
         "functions_search": search_stub,
         "functions_settings": settings_stub,
     }
+    # Each stub sits over its real module, so names the service adds later still import.
+    module_stubs = importlib.import_module("test_support.app_stubs").overlay_real_modules(module_stubs)
     previous_modules = {
         module_name: sys.modules.get(module_name)
         for module_name in module_stubs
@@ -258,6 +272,8 @@ def build_authorized_resolver_fixture():
         return None
 
     search_service.get_document_record = get_document_record
+    # The search service applies the same content-screening gate to each resolved document.
+    search_service.assert_document_available = _document_available
     def get_user_groups(user_id):
         state["group_authorization_count"] += 1
         return (
@@ -275,8 +291,10 @@ def build_authorized_resolver_fixture():
         )
 
     search_service.get_user_groups = get_user_groups
-    search_service.get_user_visible_public_workspace_ids_from_settings = (
-        get_visible_public_workspace_ids
+    # Since 785b14b7d the service reads visible public workspaces through
+    # public_source_access.get_public_source_workspace_ids.
+    search_service.get_public_source_workspace_ids = (
+        lambda user_id, **kwargs: get_visible_public_workspace_ids(user_id)
     )
     search_service.get_user_settings = lambda user_id: {"settings": {}}
     search_service.cosmos_conversations_container = FakeItemContainer({
@@ -358,6 +376,12 @@ def test_mixed_classification_order_and_partition():
         ]
 
 
+def test_onenote_sources_use_narrative_processing():
+    for filename in ("notes.one", "notebook.onepkg", "NOTES.ONE", "NOTEBOOK.ONEPKG"):
+        source_kind = orchestration.classify_source_kind(filename)
+        assert source_kind == orchestration.SOURCE_KIND_NARRATIVE
+
+
 def test_xsd_summary_evidence_preserves_schema_source_kind():
     schema_source = {
         "document_id": "personal-xsd",
@@ -380,11 +404,20 @@ def test_xsd_summary_evidence_preserves_schema_source_kind():
     assert len(envelopes) == 1
     assert envelopes[0]["source_kind"] == "xml_schema"
     assert envelopes[0]["status"] == "completed"
-    handoff = orchestration.build_mixed_source_evidence_handoff(
-        [schema_source],
-        envelopes,
-        "selected",
-    )
+    # The handoff re-checks each authorized source through content screening (816d1448b),
+    # which reads the signed-in user and the stored document. Screening has its own tests;
+    # this manifest is already authorized, so the check is switched off here.
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = orchestration.build_mixed_source_evidence_handoff(
+            [schema_source],
+            envelopes,
+            "selected",
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
     assert handoff["mixed_source_coverage"]["completed_source_count"] == 1
     assert handoff["mixed_source_coverage"]["failed_source_count"] == 0
 
@@ -649,22 +682,32 @@ def test_phase_2_evidence_execution_and_partial_coverage():
         }],
         "selected",
     )
-    executor_calls = []
-    tabular_envelopes = orchestration.execute_tabular_evidence_sources(
-        [manifest[1]],
-        lambda source: executor_calls.append(source["document_id"]) or {
-            "summary": "Computed total: 42",
-            "evidence": [{"total": 42}],
-            "citations": [{"tool_name": "count_rows"}],
-            "coverage": {"tool_call_count": 1},
-        },
-        "selected",
-    )
-    handoff = orchestration.build_mixed_source_evidence_handoff(
-        manifest,
-        narrative_envelopes + tabular_envelopes,
-        "selected",
-    )
+    # Tabular execution and the handoff re-check each authorized source through content
+    # screening (816d1448b), which reads the signed-in user and the stored document.
+    # Screening has its own tests; this manifest is already authorized, so the check is
+    # switched off here.
+    handoff_globals = orchestration.build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        executor_calls = []
+        tabular_envelopes = orchestration.execute_tabular_evidence_sources(
+            [manifest[1]],
+            lambda source: executor_calls.append(source["document_id"]) or {
+                "summary": "Computed total: 42",
+                "evidence": [{"total": 42}],
+                "citations": [{"tool_name": "count_rows"}],
+                "coverage": {"tool_call_count": 1},
+            },
+            "selected",
+        )
+        handoff = orchestration.build_mixed_source_evidence_handoff(
+            manifest,
+            narrative_envelopes + tabular_envelopes,
+            "selected",
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
 
     assert executor_calls == ["personal-xlsx"]
     assert narrative_envelopes[0]["status"] == "completed"
@@ -998,6 +1041,7 @@ def test_manifest_diagnostics_are_aggregate_only():
 def run_tests():
     tests = [
         test_mixed_classification_order_and_partition,
+        test_onenote_sources_use_narrative_processing,
         test_duplicates_and_cross_scope_filename_identity,
         test_unresolved_and_unsupported_do_not_erase_valid_sources,
         test_personal_group_public_and_chat_authorization,

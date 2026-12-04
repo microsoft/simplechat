@@ -6,6 +6,7 @@ import pickle
 import json
 import os
 import sys
+from model_catalog_runtime import catalog_scope, pin_catalog_stream
 
 # Fix Windows encoding issue with Unicode characters (emojis, IPA symbols, etc.)
 # Must be done before any print statements that might contain Unicode
@@ -21,6 +22,7 @@ if sys.platform == 'win32':
         sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
 
 import app_settings_cache
+from chat_link_contract import chat_link_reference_from_path
 from config import *
 from semantic_kernel import Kernel
 from semantic_kernel_loader import initialize_semantic_kernel
@@ -31,19 +33,33 @@ from functions_authentication import *
 from functions_content import *
 from functions_documents import *
 from functions_latest_features_nav import should_hide_latest_features_nav
+from functions_landing_layout import render_landing_layout
 from admin_settings_nav import ADMIN_NAV, get_landing_tab_id
+from content_screening.contracts import CONTENT_SCREENING_AVAILABLE
 from functions_search import *
 from functions_settings import *
 from functions_mcp_server_config import is_mcp_ui_enabled
 from functions_rate_limit import build_rate_limit_error_payload
+from functions_ui_pages import V2_HOME_PATH, has_app_user_role, is_modern_ui_available, render_page
+from functions_ui_redirect import has_classic_escape, redirect_classic_page_to_modern_ui
+from functions_ui_redirect import has_modern_request, with_modern_request
+from functions_ui_pages import is_v2_bundle_ready
 from functions_appinsights import *
 from functions_activity_logging import *
+from functions_session_store import install_merging_session_interface
+# The idle-timeout rules live in a module the V2 bootstrap route can import too: route
+# modules are imported by this file, so they cannot import from it.
+from functions_idle_timeout import (
+    get_idle_timeout_settings as resolve_idle_timeout_settings,
+    is_idle_timeout_enabled as resolve_idle_timeout_enabled,
+)
 
+from concurrent.futures import ThreadPoolExecutor
 import threading
 import time
 from datetime import datetime
-from flask import Blueprint, g, make_response
-from urllib.parse import urlparse
+from flask import Blueprint, g, has_request_context, make_response
+from urllib.parse import urlencode, urlparse
 
 from route_frontend_authentication import *
 from route_frontend_profile import *
@@ -61,22 +77,53 @@ from route_frontend_feedback import *
 from route_frontend_support import *
 from route_frontend_notifications import *
 from route_frontend_terms_of_use import register_route_frontend_terms_of_use
+from route_frontend_v2 import register_route_frontend_v2
+from route_access_restriction import register_route_access_restriction
 from route_custom_pages import register_route_custom_pages
 
 from route_backend_chats import *
+from route_backend_analysis_results import register_route_backend_analysis_results
+from route_backend_support_exports import (
+    register_route_backend_support_exports,
+    register_route_backend_support_export_consents,
+)
+from route_backend_v2 import (
+    register_route_backend_v2,
+    register_route_backend_v2_admin,
+)
+from route_backend_orchestration import register_route_backend_orchestration
+from route_backend_action_credentials import register_route_backend_action_credentials
+from route_backend_user_input import register_route_backend_user_input
+from functions_action_credential_state import configure_action_credential_state
+from functions_action_credential_runtime import configure_action_credential_runtime
+from config import cosmos_action_credential_state_container
 from route_backend_search import *
 from route_backend_conversations import *
+from route_backend_conversation_handoffs import register_route_backend_conversation_handoffs
+from route_chat_links import register_route_chat_links
 from route_backend_documents import *
 from route_backend_groups import *
 from route_backend_users import *
 from route_backend_group_documents import *
 from route_backend_models import *
+from route_backend_model_ca_bundles import register_route_backend_model_ca_bundles
 from route_backend_workflows import *
 from route_backend_safety import *
 from route_backend_feedback import *
 from route_backend_settings import *
 from route_backend_prompts import *
 from route_backend_group_prompts import *
+from route_backend_group_prompts_scoped import *
+from route_backend_group_actions_scoped import *
+from route_backend_group_agents_scoped import *
+from route_backend_v2_admin_agents_actions import register_route_backend_v2_admin_agents_actions
+from route_backend_group_identities_scoped import *
+from route_backend_personal_identities_scoped import register_route_backend_personal_identities_scoped
+from route_backend_group_endpoints_scoped import *
+from route_backend_group_file_sources_scoped import *
+from route_backend_group_directory import register_route_backend_group_directory
+from route_backend_group_membership import register_route_backend_group_membership
+from route_backend_group_settings import register_route_backend_group_settings
 from route_backend_control_center import *
 from route_backend_notifications import *
 from route_backend_retention_policy import *
@@ -85,10 +132,20 @@ from route_backend_plugins import bpap as admin_plugins_bp, bpdp as dynamic_plug
 from route_backend_agents import bpa as admin_agents_bp
 from route_backend_agent_templates import bp_agent_templates
 from route_backend_public_workspaces import *
+from route_backend_public_directory import register_route_backend_public_directory
+from route_backend_public_settings import register_route_backend_public_settings
 from route_backend_public_documents import *
+from route_backend_public_document_reads import register_route_backend_public_document_reads
+from route_backend_public_document_management import register_route_backend_public_document_management
+from route_backend_public_document_collaboration import register_route_backend_public_document_collaboration
+from route_backend_public_membership import register_route_backend_public_membership
 from route_backend_public_prompts import *
+from route_backend_public_prompts_scoped import register_route_backend_public_prompts_scoped
+from route_backend_public_identities_scoped import register_route_backend_public_identities_scoped
+from route_backend_public_file_sources_scoped import register_route_backend_public_file_sources_scoped
 from route_backend_file_sync import register_route_backend_file_sync
 from route_backend_workspace_identities import register_route_backend_workspace_identities
+from route_backend_enterprise_connections import register_route_backend_enterprise_connections
 from route_backend_user_agreement import register_route_backend_user_agreement
 from route_backend_conversation_export import register_route_backend_conversation_export
 from route_backend_thoughts import register_route_backend_thoughts
@@ -96,8 +153,11 @@ from route_backend_speech import register_route_backend_speech
 from route_backend_tts import register_route_backend_tts
 from route_backend_collaboration import register_route_backend_collaboration
 from route_backend_data_management import register_route_backend_data_management
+from route_backend_content_screening import register_route_backend_content_screening
+from route_frontend_content_screening import register_route_frontend_content_screening
 from route_backend_msgraph_pending_actions import register_route_backend_msgraph_pending_actions
 from route_backend_m365 import configure_m365_routes, register_route_backend_m365
+from route_backend_bitbucket import register_route_backend_bitbucket
 from functions_m365_approvals import configure_m365_approvals
 from functions_m365_connections import configure_m365_connection_authorization
 from functions_m365_execution import configure_m365_execution, validate_m365_workflow_context
@@ -121,9 +181,11 @@ from plugin_validation_endpoint import plugin_validation_admin_bp, plugin_valida
 from route_openapi import register_openapi_routes
 from route_migration import bp_migration
 from route_plugin_logging import bpl as plugin_logging_bp
-from functions_custom_pages import get_custom_pages_nav
+from functions_custom_pages import get_custom_pages_nav, is_same_origin_framing_allowed
 from functions_debug import debug_print
 from functions_model_endpoint_providers import get_model_endpoint_provider_ui_options
+from functions_model_capabilities import get_model_endpoint_library_options
+from model_endpoint_profiles import get_custom_endpoint_profile_options
 from functions_terms_of_use import has_terms_of_use_acceptance
 from functions_mcp_server_auth import inbound_mcp_required_blueprint
 
@@ -137,8 +199,14 @@ if not (disable_flask_instrumentation == "1" or disable_flask_instrumentation.lo
 
 app.config['EXECUTOR_TYPE'] = EXECUTOR_TYPE
 app.config['EXECUTOR_MAX_WORKERS'] = EXECUTOR_MAX_WORKERS
+app.config['CHAT_STREAM_EXECUTOR_MAX_WORKERS'] = CHAT_STREAM_EXECUTOR_MAX_WORKERS
 executor = Executor()
 executor.init_app(app)
+chat_stream_executor = ThreadPoolExecutor(
+    max_workers=CHAT_STREAM_EXECUTOR_MAX_WORKERS,
+    thread_name_prefix='chat-stream',
+)
+app.extensions['chat_stream_executor'] = chat_stream_executor
 app.config['SESSION_TYPE'] = SESSION_TYPE
 app.config['VERSION'] = VERSION
 app.config['IS_DEVELOPMENT'] = IS_DEVELOPMENT
@@ -157,6 +225,7 @@ if SESSION_TYPE == 'filesystem':
         log_event(f"Unable to create session directory {app.config.get('SESSION_FILE_DIR')}: {e}", level=logging.ERROR)
 
 Session(app)
+install_merging_session_interface(app)
 
 
 def register_route_blueprint(name, registrar, auth_guard=None):
@@ -197,6 +266,7 @@ register_swagger_routes(app)
 from flask_session import Session
 import functions_redis_client
 from functions_settings import get_settings
+from functions_ai_connection_migration import initialize_ai_connections
 from functions_authentication import get_current_user_id
 from functions_global_agents import ensure_default_global_agent_exists
 from background_tasks import start_background_task_threads
@@ -272,8 +342,10 @@ def configure_sessions(settings):
         log_event(f"Session configuration error; falling back to filesystem: {e}", level=logging.ERROR)
         app.config['SESSION_TYPE'] = 'filesystem'
 
-    # Initialize session interface
+    # Initialize session interface. Saves merge into the latest stored session so a slow
+    # request cannot overwrite what a concurrent request saved meanwhile.
     Session(app)
+    install_merging_session_interface(app)
 
 # =================== Helper Functions ===================
 def start_background_tasks():
@@ -308,6 +380,8 @@ def initialize_application(force=False):
             get_redis_cache_infrastructure_endpoint(redis_hostname),
             redis_client_factory=functions_redis_client.create_redis_client,
         )
+        configure_model_catalog_runtime()
+        settings = initialize_ai_connections(settings)
         sanitized_settings = sanitize_settings_for_logging(settings)
         debug_print(f"DEBUG:Application settings: {sanitized_settings}")
         sanitized_settings_cache = sanitize_settings_for_logging(app_settings_cache.get_settings_cache())
@@ -319,6 +393,8 @@ def initialize_application(force=False):
         print("Setting up Application Insights logging...")
         setup_appinsights_logging(settings)
         logging.basicConfig(level=logging.DEBUG)
+        for model_http_logger in ('httpx', 'httpcore', 'openai', 'anthropic'):
+            logging.getLogger(model_http_logger).setLevel(logging.INFO)
         # basicConfig above is a no-op once Azure Monitor owns the root logger,
         # and that same root handler stops Flask attaching its stderr handler,
         # so unhandled tracebacks would otherwise never reach the container log.
@@ -343,6 +419,35 @@ def ensure_application_initialized():
     initialize_application()
     if request.endpoint == 'static' and (request.view_args or {}).get('filename') == 'images/favicon.ico':
         ensure_custom_favicon_file_exists(app, get_request_settings())
+    g.model_catalog_scope = catalog_scope()
+    g.model_catalog_scope.__enter__()
+
+
+@app.teardown_request
+def release_model_catalog_scope(_error):
+    scope = g.pop("model_catalog_scope", None)
+    if scope is not None:
+        scope.__exit__(None, None, None)
+
+
+@app.after_request
+def preserve_stream_catalog_revision(response):
+    if response.is_streamed:
+        response.response = pin_catalog_stream(response.response)
+    return response
+
+
+def _support_request_diagnostics():
+    if not has_request_context():
+        return {}
+    authorized = getattr(g, 'authorized_chat_context', None)
+    return {
+        'user_id': get_current_user_id_or_none(),
+        'conversation_id': authorized.get('conversation_id') if isinstance(authorized, dict) else None,
+    }
+
+
+configure_diagnostic_context_provider(_support_request_diagnostics)
 
 
 def get_idle_timeout_settings(settings=None):
@@ -362,77 +467,7 @@ def get_idle_timeout_settings(settings=None):
     if settings is None:
         settings = get_request_settings()
 
-    timeout_raw = settings.get('idle_timeout_minutes', 30)
-    warning_raw = settings.get('idle_warning_minutes', 28)
-
-    try:
-        timeout_minutes = int(timeout_raw)
-    except (TypeError, ValueError):
-        timeout_minutes = 30
-        log_event(
-            "Invalid idle timeout value detected; using default.",
-            extra={
-                "setting": "idle_timeout_minutes",
-                "raw_value": str(timeout_raw),
-                "fallback_value": 30
-            },
-            level=logging.WARNING
-        )
-
-    try:
-        warning_minutes = int(warning_raw)
-    except (TypeError, ValueError):
-        warning_minutes = 28
-        log_event(
-            "Invalid idle warning value detected; using default.",
-            extra={
-                "setting": "idle_warning_minutes",
-                "raw_value": str(warning_raw),
-                "fallback_value": 28
-            },
-            level=logging.WARNING
-        )
-
-    normalized_timeout = max(10, timeout_minutes)
-    if normalized_timeout != timeout_minutes:
-        log_event(
-            "Idle timeout value normalized to minimum allowed value.",
-            extra={
-                "setting": "idle_timeout_minutes",
-                "original_value": timeout_minutes,
-                "normalized_value": normalized_timeout
-            },
-            level=logging.WARNING
-        )
-    timeout_minutes = normalized_timeout
-
-    normalized_warning = max(0, warning_minutes)
-    if normalized_warning != warning_minutes:
-        log_event(
-            "Idle warning value normalized to minimum allowed value.",
-            extra={
-                "setting": "idle_warning_minutes",
-                "original_value": warning_minutes,
-                "normalized_value": normalized_warning
-            },
-            level=logging.WARNING
-        )
-    warning_minutes = normalized_warning
-
-    if warning_minutes > timeout_minutes:
-        previous_warning_minutes = warning_minutes
-        warning_minutes = timeout_minutes
-        log_event(
-            "Idle warning value adjusted to not exceed idle timeout.",
-            extra={
-                "idle_timeout_minutes": timeout_minutes,
-                "original_idle_warning_minutes": previous_warning_minutes,
-                "adjusted_idle_warning_minutes": warning_minutes
-            },
-            level=logging.WARNING
-        )
-
-    return timeout_minutes, warning_minutes
+    return resolve_idle_timeout_settings(settings)
 
 
 def is_idle_timeout_enabled(settings=None):
@@ -451,12 +486,7 @@ def is_idle_timeout_enabled(settings=None):
     if settings is None:
         settings = get_request_settings()
 
-    enabled_raw = settings.get('enable_idle_timeout', False)
-
-    if isinstance(enabled_raw, str):
-        return enabled_raw.strip().lower() in ('1', 'true', 'yes', 'on')
-
-    return bool(enabled_raw)
+    return resolve_idle_timeout_enabled(settings)
 
 
 settings_source_counters = {}
@@ -572,6 +602,9 @@ def get_request_settings():
 
 @app.context_processor
 def inject_settings():
+    from functions_ui_mode import get_ui_policy
+    from ui_routing import resolve_v2_target
+
     settings = get_request_settings()
     public_settings = sanitize_settings_for_user(settings)
     idle_timeout_enabled = is_idle_timeout_enabled(settings)
@@ -599,11 +632,16 @@ def inject_settings():
         log_event(f"Error injecting user settings: {e}", level=logging.ERROR)
         user_settings = {}
         latest_features_nav_hidden = IS_DEVELOPMENT
+    ui_policy = get_ui_policy(settings, user_settings)
+    ui_target = resolve_v2_target(request.path, request.query_string)
     return dict(
+        ui_policy=ui_policy,
+        modern_ui_switch_path=ui_target["path"] if ui_target else "/v2",
         app_settings=public_settings,
         user_settings=user_settings,
         custom_pages_nav=custom_pages_nav,
         admin_nav=ADMIN_NAV,
+        content_screening_available=CONTENT_SCREENING_AVAILABLE,
         admin_landing_tab=get_landing_tab_id(),
         latest_features_current_version=VERSION,
         latest_features_nav_hidden=latest_features_nav_hidden,
@@ -612,6 +650,9 @@ def inject_settings():
         idle_timeout_minutes=idle_timeout_minutes,
         idle_warning_minutes=idle_warning_minutes,
         model_endpoint_api_types=get_model_endpoint_provider_ui_options(),
+        model_endpoint_routing_api_types=get_model_endpoint_provider_ui_options(routing_schema_version=2),
+        model_endpoint_library=get_model_endpoint_library_options(),
+        model_endpoint_profiles=get_custom_endpoint_profile_options(),
         mcp_ui_enabled=is_mcp_ui_enabled()
     )
 
@@ -757,6 +798,17 @@ def _state_changing_request_has_same_origin_boundary():
     referer_header = request.headers.get('Referer', '').strip()
 
     if fetch_site == 'cross-site':
+        # A genuinely cross-site request is rejected unless its Origin is explicitly
+        # trusted. This is what allows a deliberately separate front-end origin (the
+        # standalone V2 UI app service, declared via V2_UI_ALLOWED_ORIGIN) to mutate
+        # state, while an arbitrary attacker origin still cannot: the browser sets
+        # Origin itself and it must match the configured allowlist exactly.
+        if origin_header:
+            request_origin = _normalize_origin_from_url(origin_header)
+            if request_origin and _origin_matches_any_allowed_origin(
+                request_origin, _build_allowed_request_origins()
+            ):
+                return True, 'cross-site origin explicitly trusted'
         return False, 'cross-site fetch metadata'
     if fetch_site == 'same-origin':
         return True, 'same-origin fetch metadata'
@@ -787,6 +839,40 @@ def _requires_same_origin_state_change_boundary():
     if request.method == 'GET':
         return any(request.path.startswith(prefix) for prefix in GET_STATE_CHANGING_PATH_PREFIXES)
     return False
+
+
+@app.before_request
+def answer_cors_preflight_for_allowed_origins():
+    """Answer CORS preflight requests before the authentication guards run.
+
+    A cross-origin JSON request triggers an OPTIONS preflight, and preflights deliberately
+    carry no cookies. Blueprint auth guards run after app-level before_request handlers, so
+    without this a preflight would be rejected with 401 and every state-changing call from
+    a separately hosted V2 UI would fail before it was ever sent.
+
+    This is inert unless V2_UI_ALLOWED_ORIGIN is configured, and it only ever answers for an
+    Origin that exactly matches the allowlist.
+    """
+    if not V2_UI_ALLOWED_ORIGINS or request.method != 'OPTIONS':
+        return None
+
+    # Access-Control-Request-Method is only present on a real preflight, which keeps this
+    # from intercepting an ordinary OPTIONS request.
+    if not request.headers.get('Access-Control-Request-Method'):
+        return None
+
+    request_origin = request.headers.get('Origin', '').strip()
+    if not request_origin or request_origin not in V2_UI_ALLOWED_ORIGINS:
+        return None
+
+    response = make_response('', 204)
+    response.headers['Access-Control-Allow-Origin'] = request_origin
+    response.headers['Access-Control-Allow-Credentials'] = 'true'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Accept'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+    response.headers['Access-Control-Max-Age'] = '600'
+    response.headers['Vary'] = 'Origin'
+    return response
 
 
 @app.before_request
@@ -851,6 +937,15 @@ TERMS_OF_USE_EXEMPT_PATHS = {
     '/terms-of-use',
     '/terms-of-use/accept',
     '/terms-of-use/decline',
+    '/v2/terms-of-use',
+    '/api/v2/terms-of-use',
+    '/api/v2/terms-of-use/accept',
+    '/api/v2/terms-of-use/decline',
+    # The Access restricted screen. The Terms of Use pages require an unrestricted account,
+    # so gating this screen on the terms would bounce a restricted user between the two.
+    '/access-restricted',
+    '/v2/access-restricted',
+    '/api/v2/access-restriction',
     '/robots933456.txt',
     '/favicon.ico',
     '/acceptable_use_policy.html',
@@ -871,6 +966,44 @@ def _is_terms_of_use_exempt(path):
     return any(path.startswith(prefix) for prefix in TERMS_OF_USE_EXEMPT_PREFIXES)
 
 
+V2_TERMS_OF_USE_PATH = '/v2/terms-of-use'
+
+
+def _is_v2_request_path(path):
+    """True for V2 SPA pages and V2 API calls, which get the V2 Terms of Use page."""
+    return path in ('/v2', '/api/v2') or path.startswith('/v2/') or path.startswith('/api/v2/')
+
+
+def build_terms_of_use_url(path, query_string):
+    """Return the Terms of Use page for a blocked request.
+
+    V2 pages and V2 API calls are sent to the V2 page so a V2 user never lands on the
+    classic interstitial. An API path is not a page to return to, so a blocked V2 API call
+    gets the bare V2 page and the SPA supplies its own location as ``next``.
+    """
+    if _is_v2_request_path(path):
+        if path.startswith('/api/'):
+            return V2_TERMS_OF_USE_PATH
+        return f"{V2_TERMS_OF_USE_PATH}?{urlencode({'next': normalize_path_with_query(path, query_string)})}"
+    return url_for(
+        'frontend_terms_of_use.terms_of_use',
+        next=normalize_path_with_query(path, query_string),
+    )
+
+
+# Registered ahead of the Terms of Use and idle-timeout hooks on purpose. Flask runs app-level
+# hooks in registration order, so a classic URL is sent to its V2 counterpart before the terms
+# gate can answer it: a user who still has to accept the terms then meets the V2 terms page (the
+# gate sends /v2 requests there) and not the classic interstitial, and an expired session is
+# handled by the idle-timeout hook on the V2 request that follows. It sits after the CORS and
+# same-origin hooks, which only ever answer OPTIONS and state-changing requests, and it never
+# touches a method other than GET or HEAD. Inert until get_ui_mode() answers modern.
+@app.before_request
+def redirect_classic_pages_to_modern_ui():
+    """Send classic page URLs to their V2 counterparts when the modern interface is selected."""
+    return redirect_classic_page_to_modern_ui(get_request_settings)
+
+
 @app.before_request
 def enforce_terms_of_use():
     """Block authenticated app usage until the current terms of use is accepted."""
@@ -884,10 +1017,7 @@ def enforce_terms_of_use():
     if has_terms_of_use_acceptance(request_settings, user_id=user_id):
         return None
 
-    terms_url = url_for(
-        'frontend_terms_of_use.terms_of_use',
-        next=normalize_path_with_query(request.path, request.query_string),
-    )
+    terms_url = build_terms_of_use_url(request.path, request.query_string)
     is_api_request = (
         request.accept_mimetypes.accept_json
         and not request.accept_mimetypes.accept_html
@@ -994,20 +1124,28 @@ def enforce_idle_session_timeout():
             idle_seconds = now_epoch - parsed_last_activity_epoch
             if idle_seconds >= (idle_timeout_minutes * 60):
                 user_id = session.get('user', {}).get('oid') or session.get('user', {}).get('sub')
+                pending_chat_link_reference = chat_link_reference_from_path(request.path)
                 session.clear()
+                if pending_chat_link_reference:
+                    remember_pending_chat_link_path(request.path, now=now_epoch)
 
                 log_event(
                     f"Session expired due to {idle_timeout_minutes} minute inactivity timeout for user {user_id or 'unknown'}.",
                     level=logging.INFO
                 )
 
-                if request.path.startswith('/api/'):
+                if (
+                    request.accept_mimetypes.accept_json
+                    and not request.accept_mimetypes.accept_html
+                ) or request.path.startswith('/api/'):
                     return jsonify({
                         'error': 'Session expired',
                         'message': 'Your session expired due to inactivity. Please sign in again.',
                         'requires_reauth': True
                     }), 401
 
+                if pending_chat_link_reference:
+                    return redirect(url_for('frontend_authentication.login'))
                 return redirect(url_for('frontend_authentication.local_logout'))
         except Exception as e:
             log_event(f"Idle timeout evaluation failed: {e}", level=logging.WARNING)
@@ -1029,11 +1167,19 @@ def add_security_headers(response):
     Add comprehensive security headers to all responses to protect against
     various web vulnerabilities including MIME sniffing attacks.
     """
-    from config import SECURITY_HEADERS, ENABLE_STRICT_TRANSPORT_SECURITY, HSTS_MAX_AGE
+    from config import SECURITY_HEADERS, ENABLE_STRICT_TRANSPORT_SECURITY, HSTS_MAX_AGE, V2_UI_ALLOWED_ORIGINS
     
     # Apply all configured security headers
     for header_name, header_value in SECURITY_HEADERS.items():
         response.headers[header_name] = header_value
+
+    # The chrome-less custom page that the V2 interface shows in a frame may be framed by this
+    # same origin, and by nothing else. Only X-Frame-Options is relaxed for that one response:
+    # the Content-Security-Policy above already limits frame-ancestors to 'self' (plus the Teams
+    # origins when configured) and is left exactly as configured. Deployments that enable Teams
+    # SSO send no X-Frame-Options at all, so there is nothing to relax and none is added.
+    if is_same_origin_framing_allowed() and 'X-Frame-Options' in response.headers:
+        response.headers['X-Frame-Options'] = 'SAMEORIGIN'
     
     # Add HSTS header only if HTTPS is enabled and configured
     if ENABLE_STRICT_TRANSPORT_SECURITY and request.is_secure:
@@ -1043,16 +1189,36 @@ def add_security_headers(response):
     # This provides extra protection against MIME sniffing attacks
     if response.content_type and any(ct in response.content_type.lower() for ct in ['text/', 'application/json', 'application/javascript', 'application/octet-stream']):
         response.headers['X-Content-Type-Options'] = 'nosniff'
-    
+
+    # Cross-origin support for a separately hosted V2 UI.
+    #
+    # Only the exact configured origin is ever echoed back, never a wildcard, because
+    # Allow-Credentials is required to carry the session cookie and the two are mutually
+    # exclusive with '*'. This block does nothing unless V2_UI_ALLOWED_ORIGIN is set, so
+    # the default same-origin deployment emits no CORS headers at all.
+    if V2_UI_ALLOWED_ORIGINS:
+        request_origin = request.headers.get('Origin')
+        if request_origin and request_origin in V2_UI_ALLOWED_ORIGINS:
+            response.headers['Access-Control-Allow-Origin'] = request_origin
+            response.headers['Access-Control-Allow-Credentials'] = 'true'
+            response.headers['Access-Control-Expose-Headers'] = 'Content-Disposition'
+            response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Accept'
+            response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+            response.headers['Access-Control-Max-Age'] = '600'
+            # Responses vary by Origin, so caches must not serve one origin's response
+            # to another.
+            existing_vary = response.headers.get('Vary')
+            response.headers['Vary'] = f'{existing_vary}, Origin' if existing_vary else 'Origin'
+
     return response
 
 # Register a custom Jinja filter for Markdown
-def markdown_filter(text):
+def markdown_filter(text, extras=None, safe_mode=None):
     if not text:
         text = ""
 
     # Convert Markdown to HTML
-    html = markdown2.markdown(text)
+    html = markdown2.markdown(text, extras=extras, safe_mode=safe_mode)
 
     # Add target="_blank" to all <a> links
     html = re.sub(r'(<a\s+href=["\'](https?://.*?)["\'])', r'\1 target="_blank" rel="noopener noreferrer"', html)
@@ -1067,6 +1233,7 @@ def markdown_filter(text):
         'h5',
         'h6',
         'br',
+        'hr',
         'table',
         'thead',
         'tbody',
@@ -1130,8 +1297,10 @@ def handle_rate_limited_request(error):
     else:
         message = get_rate_limit_message(settings)
         try:
-            response = make_response(render_template(
+            response = make_response(render_page(
                 'errors/429.html',
+                'modern/errors/429.html',
+                settings=settings,
                 rate_limit_message_html=markdown_filter(message),
             ))
         except Exception as render_error:
@@ -1159,6 +1328,8 @@ public_app_bp = Blueprint('public_app', __name__)
 @public_app_bp.route('/')
 @swagger_route(security=get_auth_security())
 def index():
+    from functions_ui_mode import allows_classic_escape, allows_modern_request
+
     if ENABLE_AUTO_LOGIN_ON_INDEX and "user" not in session:
         return redirect(url_for('frontend_authentication.login'))
 
@@ -1168,16 +1339,36 @@ def index():
     # Ensure landing_page_text is always a valid string
     landing_text = settings.get("landing_page_text", "Click the button below to start chatting with the AI assistant. You agree to our [acceptable user policy by using this service](acceptable_use_policy.html).")
 
-    # Convert Markdown to HTML safely
-    landing_html = markdown_filter(landing_text)
+    # Convert Markdown to HTML safely. Layout blocks (:::center, :::columns) become fixed
+    # wrappers; each passage inside them goes through markdown_filter, with tables enabled.
+    landing_html = render_landing_layout(
+        landing_text,
+        lambda passage: markdown_filter(passage, extras=["tables"]),
+    )
     signed_in_account = get_signed_in_account_display(session.get("user"))
-
-    return render_template(
-        'index.html',
+    page_context = dict(
         app_settings=public_settings,
         landing_html=landing_html,
         signed_in_account=signed_in_account,
     )
+
+    if has_app_user_role(session.get("user")):
+        # In the modern interface a signed-in application user belongs in V2, but only when
+        # the bundle was built: /v2 answers 503 without it, so the classic page stays. The
+        # classic to V2 redirect hook asks the same question and normally answers first, so
+        # this only matters when that hook did not run; it honours ui=classic ("Open this page
+        # in classic") and ui=modern ("Switch to modern UI") exactly as the hook does.
+        classic_escape = has_classic_escape(request.query_string) and allows_classic_escape(settings)
+        modern_request = has_modern_request(request.query_string) and allows_modern_request(settings)
+        if modern_request and is_v2_bundle_ready():
+            return redirect(with_modern_request(V2_HOME_PATH))
+        if not classic_escape and is_modern_ui_available(settings):
+            return redirect(V2_HOME_PATH)
+        return render_template('index.html', **page_context)
+
+    # A visitor V2 cannot serve (signed out, or signed in without a role) gets the modern
+    # landing page in the modern interface and the classic page otherwise.
+    return render_page('index.html', 'modern/landing.html', settings=settings, **page_context)
 
 @public_app_bp.route('/robots933456.txt')
 @swagger_route(security=get_auth_security())
@@ -1205,7 +1396,7 @@ def serve_js_modules(filename):
 @public_app_bp.route('/acceptable_use_policy.html')
 @swagger_route(security=get_auth_security())
 def acceptable_use_policy():
-    return render_template('acceptable_use_policy.html')
+    return render_page('acceptable_use_policy.html', 'modern/acceptable_use_policy.html')
 
 session_api_bp = Blueprint('session_api', __name__)
 session_api_bp.before_request(login_required_blueprint())
@@ -1266,6 +1457,11 @@ register_route_blueprint('frontend_authentication', register_route_frontend_auth
 # ------------------- Terms of Use Routes --
 register_route_blueprint('frontend_terms_of_use', register_route_frontend_terms_of_use)
 
+# ------------------- Access Restricted Routes -----------
+# Login-only on purpose: user_required sends a suspended or blocked user here, so these
+# pages must not require an unrestricted account themselves.
+register_route_blueprint('access_restriction', register_route_access_restriction, login_required_blueprint)
+
 # ------------------- User Profile Routes ----------------
 register_route_blueprint('frontend_profile', register_route_frontend_profile, login_required_blueprint)
 
@@ -1296,6 +1492,7 @@ register_route_blueprint('frontend_public_workspaces', register_route_frontend_p
 
 # ------------------- Safety Routes ----------------------
 register_route_blueprint('frontend_safety', register_route_frontend_safety, login_required_blueprint)
+register_route_blueprint('frontend_content_screening', register_route_frontend_content_screening, user_required_blueprint)
 
 # ------------------- Feedback Routes -------------------
 register_route_blueprint('frontend_feedback', register_route_frontend_feedback, login_required_blueprint)
@@ -1309,14 +1506,29 @@ register_route_blueprint('frontend_notifications', register_route_frontend_notif
 # ------------------- Custom Pages Routes ---------------
 register_route_blueprint('custom_pages', register_route_custom_pages, login_required_blueprint)
 
+# ------------------- V2 React UI Routes ----------------
+register_route_blueprint('frontend_v2', register_route_frontend_v2, user_required_blueprint)
+
 # ------------------- API Chat Routes --------------------
 register_route_blueprint('backend_chats', register_route_backend_chats, user_required_blueprint)
+register_route_blueprint('backend_analysis_results', register_route_backend_analysis_results, user_required_blueprint)
+
+# ------------------- API V2 UI Routes -------------------
+register_route_blueprint('backend_v2', register_route_backend_v2, user_required_blueprint)
+register_route_blueprint('backend_v2_admin', register_route_backend_v2_admin, admin_required_blueprint)
+register_route_blueprint('backend_v2_admin_agents_actions', register_route_backend_v2_admin_agents_actions, admin_required_blueprint)
+
+# ------------------- API Orchestration Routes ----------
+register_route_blueprint('backend_orchestration', register_route_backend_orchestration, user_required_blueprint)
 
 # ------------------- API Search Routes ------------------
 register_route_blueprint('backend_search', register_route_backend_search, user_required_blueprint)
+register_route_blueprint('backend_content_screening', register_route_backend_content_screening, user_required_blueprint)
 
 # ------------------- API Conversation Routes ------------
 register_route_blueprint('backend_conversations', register_route_backend_conversations, user_required_blueprint)
+register_route_blueprint('backend_conversation_handoffs', register_route_backend_conversation_handoffs, user_required_blueprint)
+register_route_blueprint('chat_links', register_route_chat_links, user_required_blueprint)
 
 # ------------------- API Collaboration Routes -----------
 register_route_blueprint('backend_collaboration', register_route_backend_collaboration, user_required_blueprint)
@@ -1340,10 +1552,14 @@ configure_m365_history_runtime()
 configure_m365_file_runtime()
 configure_m365_pending_delivery_runtime(app.test_request_context)
 register_route_blueprint('backend_m365', register_route_backend_m365, user_required_blueprint)
+register_route_blueprint('backend_bitbucket', register_route_backend_bitbucket, user_required_blueprint)
 
 
 @app.after_request
 def finalize_m365_json_request(response):
+    # File delivery and streams must not be consumed by JSON request finalization.
+    if response.direct_passthrough or response.is_streamed:
+        return response
     if response.is_json:
         payload = response.get_json()
         success = response.status_code < 400 and isinstance(payload, dict) and not (
@@ -1366,6 +1582,7 @@ register_route_blueprint('backend_group_documents', register_route_backend_group
 
 # ------------------- API Model Routes -------------------
 register_route_blueprint('backend_models', register_route_backend_models, user_required_blueprint)
+register_route_blueprint('backend_model_ca_bundles', register_route_backend_model_ca_bundles, user_required_blueprint)
 
 # ------------------- API Workflow Routes ----------------
 register_route_blueprint('backend_workflows', register_route_backend_workflows, user_required_blueprint)
@@ -1387,9 +1604,37 @@ register_route_blueprint('backend_prompts', register_route_backend_prompts, user
 
 # ------------------- API Group Prompts Routes ----------
 register_route_blueprint('backend_group_prompts', register_route_backend_group_prompts, user_required_blueprint)
+register_route_blueprint('backend_group_prompts_scoped', register_route_backend_group_prompts_scoped, user_required_blueprint)
+
+# ------------------- API Group Actions Routes ----------
+register_route_blueprint('backend_group_actions_scoped', register_route_backend_group_actions_scoped, user_required_blueprint)
+
+# ------------------- API Group Agents Routes -----------
+register_route_blueprint('backend_group_agents_scoped', register_route_backend_group_agents_scoped, user_required_blueprint)
+
+# ------------------- API Group Identities Routes -------
+register_route_blueprint('backend_group_identities_scoped', register_route_backend_group_identities_scoped, user_required_blueprint)
+register_route_blueprint('backend_personal_identities_scoped', register_route_backend_personal_identities_scoped, user_required_blueprint)
+
+# ------------------- API Group Model Endpoints Routes --
+register_route_blueprint('backend_group_endpoints_scoped', register_route_backend_group_endpoints_scoped, user_required_blueprint)
+
+# ------------------- API Group File Sources Routes -----
+register_route_blueprint('backend_group_file_sources_scoped', register_route_backend_group_file_sources_scoped, user_required_blueprint)
+
+# ------------------- API Group Directory Routes --------
+register_route_blueprint('backend_group_directory', register_route_backend_group_directory, user_required_blueprint)
+
+# ------------------- API Group Membership Routes -------
+register_route_blueprint('backend_group_membership', register_route_backend_group_membership, user_required_blueprint)
+
+# ------------------- API Group Settings Routes ---------
+register_route_blueprint('backend_group_settings', register_route_backend_group_settings, user_required_blueprint)
 
 # ------------------- API Control Center Routes ---------
 register_route_blueprint('backend_control_center', register_route_backend_control_center, login_required_blueprint)
+register_route_blueprint('backend_support_exports', register_route_backend_support_exports, admin_required_blueprint)
+register_route_blueprint('backend_support_export_consents', register_route_backend_support_export_consents, user_required_blueprint)
 
 # ------------------- API Notifications Routes ----------
 register_route_blueprint('backend_notifications', register_route_backend_notifications, user_required_blueprint)
@@ -1403,20 +1648,52 @@ register_route_blueprint('backend_governance', register_route_backend_governance
 # ------------------- API Public Workspaces Routes -------
 register_route_blueprint('backend_public_workspaces', register_route_backend_public_workspaces, user_required_blueprint)
 
+# ------------------- API Public Directory Routes -------
+register_route_blueprint('backend_public_directory', register_route_backend_public_directory, user_required_blueprint)
+
+# ------------------- API Public Settings Routes --------
+register_route_blueprint('backend_public_settings', register_route_backend_public_settings, user_required_blueprint)
+
 # ------------------- API Conversation Export Routes -----
 register_route_blueprint('backend_conversation_export', register_route_backend_conversation_export, user_required_blueprint)
 
 # ------------------- API Public Documents Routes --------
 register_route_blueprint('backend_public_documents', register_route_backend_public_documents, user_required_blueprint)
 
+# ------------------- API Public Document Reads (immutable-target) ---
+register_route_blueprint('backend_public_document_reads', register_route_backend_public_document_reads, user_required_blueprint)
+
+# ------------------- API Public Document Management (immutable-target) ---
+register_route_blueprint('backend_public_document_management', register_route_backend_public_document_management, user_required_blueprint)
+
+# ------------------- API Public Document Collaboration (immutable-target) ---
+register_route_blueprint('backend_public_document_collaboration', register_route_backend_public_document_collaboration, user_required_blueprint)
+
+# ------------------- API Public Membership Routes (immutable-target) ---
+register_route_blueprint('backend_public_membership', register_route_backend_public_membership, user_required_blueprint)
+
 # ------------------- API Public Prompts Routes ----------
 register_route_blueprint('backend_public_prompts', register_route_backend_public_prompts, user_required_blueprint)
+
+# ------------------- API Public Prompts Routes (immutable-target) ---
+register_route_blueprint('backend_public_prompts_scoped', register_route_backend_public_prompts_scoped, user_required_blueprint)
+
+# ------------------- API Public Identities Routes (immutable-target) ---
+register_route_blueprint('backend_public_identities_scoped', register_route_backend_public_identities_scoped, user_required_blueprint)
+
+# ------------------- API Public File Sources Routes (immutable-target) ---
+register_route_blueprint('backend_public_file_sources_scoped', register_route_backend_public_file_sources_scoped, user_required_blueprint)
 
 # ------------------- API File Sync Routes ---------------
 register_route_blueprint('backend_file_sync', register_route_backend_file_sync, login_required_blueprint)
 
 # ------------------- API Workspace Identity Routes ------
 register_route_blueprint('backend_workspace_identities', register_route_backend_workspace_identities, login_required_blueprint)
+register_route_blueprint('backend_enterprise_connections', register_route_backend_enterprise_connections, admin_required_blueprint)
+configure_action_credential_state(cosmos_action_credential_state_container)
+configure_action_credential_runtime()
+register_route_blueprint('backend_action_credentials', register_route_backend_action_credentials, user_required_blueprint)
+register_route_blueprint('backend_user_input', register_route_backend_user_input, user_required_blueprint)
 
 # ------------------- API User Agreement Routes ----------
 register_route_blueprint('backend_user_agreement', register_route_backend_user_agreement, user_required_blueprint)

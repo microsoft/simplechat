@@ -2,17 +2,18 @@
 #!/usr/bin/env python3
 """
 Functional tests for the Yamcs action's TLS verification setting.
-Version: 0.261.064
-Implemented in: 0.261.064
+Version: 0.261.442
+Implemented in: 0.261.442
 
 Runs real plugin and connection-test bodies with the pinned Yamcs/Requests
-libraries and intercepted HTTP transport. Selected definitions avoid Azure
-bootstrap; route_tests separately verifies the real route security policy.
-This is request-behavior coverage, not an import-lifecycle test.
+libraries, credential/destination helpers, and intercepted HTTP transport.
+Selected definitions avoid Azure bootstrap; route_tests separately verifies the
+real route security policy. This is not an import-lifecycle test.
 """
 
 import ast
 from contextlib import contextmanager
+from copy import deepcopy
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 import itertools
@@ -37,11 +38,21 @@ from yamcs.protobuf.server import server_service_pb2
 
 
 APP_DIR = Path(__file__).resolve().parents[1] / "application" / "single_app"
-# Import the dependency-light app helpers with a temporary search path.
+# Import bootstrap-free app helpers with a temporary search path.
 original_sys_path = list(sys.path)
 sys.path.insert(0, str(APP_DIR))
 try:
     import functions_yamcs_operations as operations
+    from action_credential_contracts import (
+        ADAPTERS, ActionCredentialError, credential_slots, validate_credential_requirements,
+    )
+    from functions_outbound_destinations import OutboundDestinationError, normalize_outbound_url
+    from functions_outbound_http import (
+        GuardedHTTPAdapter, guard_login_credentials, guard_requests_session,
+    )
+    from functions_workspace_authoring import (
+        WorkspaceAuthoringValidation, validate_action_connection_update,
+    )
 finally:
     sys.path[:] = original_sys_path
 
@@ -62,38 +73,42 @@ def noop_decorator(*args, **kwargs):
     return decorate
 
 
-def load_definitions(path, definition_name, namespace):
-    """Execute the real definition and its actual shared-operations imports."""
+def load_definitions(path, definition_names, namespace):
+    """Execute real definitions and their actual shared-operations imports."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     definitions = []
-    found = False
+    found = set()
     for node in tree.body:
         if isinstance(node, ast.ImportFrom) and node.module == "functions_yamcs_operations":
             definitions.append(node)
-        elif isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name == definition_name:
+        elif isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name in definition_names:
             node.decorator_list = []
             definitions.append(node)
-            found = True
-    if not found:
-        raise RuntimeError(f"Missing Yamcs definition: {definition_name}")
+            found.add(node.name)
+    if found != definition_names:
+        raise RuntimeError(f"Missing Yamcs definitions: {definition_names - found}")
     module = ast.Module(body=definitions, type_ignores=[])
     exec(compile(ast.fix_missing_locations(module), str(path), "exec"), namespace)
 
 
 class OfflineTransport:
-    def __init__(self, *, expire_login_token=False, reject_verified_requests=False):
+    def __init__(
+        self, *, expire_login_token=False, reject_verified_requests=False, response_status=200,
+    ):
         self.calls = []
         self.closed_sessions = []
         self.expire_login_token = expire_login_token
         self.reject_verified_requests = reject_verified_requests
+        self.response_status = response_status
 
-    def send(self, prepared_request, **kwargs):
+    def send(self, adapter, prepared_request, **kwargs):
         path = urlsplit(prepared_request.url).path
         self.calls.append({
             "path": path,
             "verify": kwargs["verify"],
             "timeout": kwargs.get("timeout"),
             "proxies": kwargs.get("proxies"),
+            "guarded": isinstance(adapter, GuardedHTTPAdapter),
             "headers": dict(prepared_request.headers),
             "body": prepared_request.body,
         })
@@ -101,9 +116,12 @@ class OfflineTransport:
             raise requests.exceptions.SSLError("Untrusted offline fixture certificate")
 
         response = requests.Response()
-        response.status_code = 200
+        response.status_code = self.response_status
         response.url = prepared_request.url
         response.request = prepared_request
+        if self.response_status != 200:
+            response._content = b"Offline fixture authentication rejection"
+            return response
         if path == "/yamcs/auth/token":
             grant_type = parse_qs(prepared_request.body)["grant_type"][0]
             refreshed = grant_type == "refresh_token"
@@ -130,7 +148,7 @@ def offline_requests(environment, **transport_options):
     original_close = requests.Session.close
 
     def send(adapter, prepared_request, **kwargs):
-        return transport.send(prepared_request, **kwargs)
+        return transport.send(adapter, prepared_request, **kwargs)
 
     def close(session):
         transport.closed_sessions.append(session)
@@ -143,6 +161,7 @@ def offline_requests(environment, **transport_options):
         patch.object(requests.Session, "close", close),
         patch("requests.sessions.get_netrc_auth", return_value=None),
         patch("yamcs.client.core.context.FixedDelay"),
+        patch.object(socket, "getaddrinfo", side_effect=AssertionError("Unexpected DNS access")),
         patch.object(socket.socket, "connect", side_effect=AssertionError("Unexpected network access")),
     ):
         yield transport
@@ -160,7 +179,7 @@ class YamcsTlsVerifyTests(unittest.TestCase):
         }
         load_definitions(
             APP_DIR / "semantic_kernel_plugins" / "yamcs_plugin.py",
-            "YamcsPlugin",
+            {"YamcsPlugin"},
             plugin_namespace,
         )
         self.plugin_class = plugin_namespace["YamcsPlugin"]
@@ -168,8 +187,9 @@ class YamcsTlsVerifyTests(unittest.TestCase):
             **globals(),
             "get_current_user_id": lambda: "offline-user",
             "_load_existing_plugin_for_test": Mock(return_value=None),
+            "_authorize_action_test_scope": Mock(return_value=("personal", "offline-user")),
             "_resolve_plugin_secret_context": Mock(return_value=("offline-user", "user")),
-            "_resolve_secret_value_for_action_test": lambda value, *args: value,
+            "_resolve_secret_value_for_action_test": lambda value, *args, **kwargs: value,
             "ACTION_AUTH_SECRET_SOURCES": {"action"},
             "ACTION_ADDITIONAL_SECRET_SOURCES": {"action-addset"},
             "ui_trigger_word": "Stored_In_KeyVault",
@@ -177,7 +197,11 @@ class YamcsTlsVerifyTests(unittest.TestCase):
         }
         load_definitions(
             APP_DIR / "route_backend_plugins.py",
-            "test_yamcs_connection",
+            {
+                "_is_personal_editor_test_request",
+                "_validate_flat_http_action_test",
+                "test_yamcs_connection",
+            },
             route_namespace,
         )
         self.app = Flask(__name__)
@@ -261,6 +285,7 @@ class YamcsTlsVerifyTests(unittest.TestCase):
                         for call in transport.calls:
                             self.assertEqual(call["verify"], expected)
                             self.assertEqual(call["timeout"], 17)
+                            self.assertTrue(call["guarded"])
 
     def test_constructor_login_and_token_renewal_use_the_same_tls_policy(self):
         for environment in (
@@ -282,6 +307,7 @@ class YamcsTlsVerifyTests(unittest.TestCase):
                         for call in transport.calls:
                             self.assertEqual(call["verify"], expected)
                             self.assertEqual(call["timeout"], 17)
+                            self.assertTrue(call["guarded"])
                             if call["path"].startswith("/yamcs/api"):
                                 self.assertEqual(
                                     call["headers"]["Authorization"],
@@ -305,6 +331,7 @@ class YamcsTlsVerifyTests(unittest.TestCase):
                     )
                     for call in transport.calls:
                         self.assertIs(call["verify"], False)
+                        self.assertTrue(call["guarded"])
                         if auth_method == "api_key":
                             self.assertEqual(call["headers"]["x-api-key"], "example-auth-secret")
                         if basic_auth:
@@ -363,6 +390,38 @@ class YamcsTlsVerifyTests(unittest.TestCase):
                 self.assertEqual(len(transport.closed_sessions), 1)
                 if path == "route":
                     self.assertNotIn("Untrusted offline fixture certificate", result["error"])
+
+    def test_personal_credential_status_detection_keeps_the_tls_policy(self):
+        for auth_method, basic_auth in (
+            ("username_password", False),
+            ("bearer_token", False),
+            ("api_key", True),
+            ("none", True),
+            ("none", False),
+        ):
+            for status in (401, 403, 407):
+                with self.subTest(auth_method=auth_method, basic_auth=basic_auth, status=status):
+                    with offline_requests(
+                        {"REQUESTS_CA_BUNDLE": REQUESTS_BUNDLE},
+                        response_status=status,
+                    ) as transport:
+                        plugin = self.build_plugin(False, auth_method, basic_auth)
+                        plugin._credential_status_transport = True
+                        client = None
+                        try:
+                            with self.assertRaises(ActionCredentialError) as rejected:
+                                client = plugin._connect()
+                                client.get_server_info()
+                        finally:
+                            if client is not None:
+                                client.close()
+                    self.assertEqual(rejected.exception.code, "yamcs_authentication_status")
+                    self.assertEqual(rejected.exception.status_code, status)
+                    self.assertEqual(len(transport.calls), 1)
+                    self.assertIs(transport.calls[0]["verify"], False)
+                    self.assertEqual(transport.calls[0]["timeout"], 17)
+                    self.assertTrue(transport.calls[0]["guarded"])
+                    self.assertEqual(len(transport.closed_sessions), 1)
 
 
 if __name__ == "__main__":

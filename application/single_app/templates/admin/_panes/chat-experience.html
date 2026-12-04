@@ -78,6 +78,54 @@
                         Required app role value: <code>ChatFileUploadUser</code>. Assign this role to users or groups in the Enterprise App before enabling the requirement. Existing chat attachments remain visible; this only controls new uploads.
                     </p>
                 </div>
+                <div class="card mb-3 p-3" id="context-usage-section">
+                    <h5>
+                        <i class="bi bi-pie-chart me-2"></i>Context Usage
+                    </h5>
+                    <p class="text-muted">
+                        Show users how full the selected model's context is, as a ring beside the message box and a Context tab in the conversation drawer.
+                    </p>
+                    <div class="form-group form-check form-switch mb-2">
+                        <input type="checkbox"
+                            class="form-check-input"
+                            id="enable_context_usage_display"
+                            name="enable_context_usage_display"
+                            {% if settings.enable_context_usage_display %}checked{% endif %} />
+                        <label class="form-check-label ms-2" for="enable_context_usage_display">
+                            Show Context Usage
+                        </label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Shows the context ring and Context tab in the modern chat interface."></i>
+                    </div>
+                    <p class="text-muted small mb-0">
+                        Turning this off only hides the display. Usage is still recorded with each reply and in the activity logs.
+                    </p>
+                </div>
+                <div class="card mb-3 p-3" id="chat-links-section">
+                    <h5>
+                        <i class="bi bi-link-45deg me-2"></i>Chat Links
+                    </h5>
+                    <p class="text-muted">
+                        Let people create short links that open a new chat with an agent or model, and optionally a workspace's documents, already chosen.
+                    </p>
+                    <div class="form-group form-check form-switch mb-2">
+                        <input type="checkbox"
+                            class="form-check-input"
+                            id="enable_chat_links"
+                            name="enable_chat_links"
+                            {% if settings.enable_chat_links %}checked{% endif %} />
+                        <label class="form-check-label ms-2" for="enable_chat_links">
+                            Enable Chat Links
+                        </label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Personal, group and public workspaces get a Links section in the modern interface, and administrators create global links in Control Center."></i>
+                    </div>
+                    <p class="text-muted small mb-0">
+                        A link never grants access. Turning this off hides the Links sections and stops every link from opening; links are kept and work again if it is turned back on.
+                    </p>
+                    <p class="small mb-0 mt-2{% if not settings.enable_chat_links %} d-none{% endif %}" id="chat_links_control_center_link">
+                        Create global links, and review or revoke every link people have made, in
+                        <a href="/v2/control-center/chat-links" target="_blank" rel="noopener noreferrer">Control Center → Chat Links<i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>.
+                    </p>
+                </div>
                 <div class="card mb-3 p-3" id="workspace-scope-lock-section">
                     <h5>
                         <i class="bi bi-lock me-2"></i>Workspace Scope Lock
@@ -110,6 +158,50 @@
                         </label>
                         <input type="number" class="form-control" id="conversation_history_limit"
                             name="conversation_history_limit" value="{{ settings.conversation_history_limit }}">
+                        <small class="form-text text-muted">
+                            Raising this preserves more context and costs more tokens per turn.
+                        </small>
+                    </div>
+
+                    <hr>
+                    <h6><strong>History Summarization</strong></h6>
+                    <div class="form-group form-check form-switch mb-3">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="enable_summarize_content_history_beyond_conversation_history_limit"
+                            name="enable_summarize_content_history_beyond_conversation_history_limit"
+                            {% if settings.enable_summarize_content_history_beyond_conversation_history_limit %}checked{% endif %}
+                        >
+                        <label class="form-check-label ms-2" for="enable_summarize_content_history_beyond_conversation_history_limit">
+                            Summarize Messages Beyond the History Limit
+                        </label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Replaces messages that fall outside the limit with a running summary instead of dropping them, so older context survives a long conversation."></i>
+                    </div>
+                    <div class="form-group form-check form-switch mb-3">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="enable_summarize_content_history_for_search"
+                            name="enable_summarize_content_history_for_search"
+                            {% if settings.enable_summarize_content_history_for_search %}checked{% endif %}
+                        >
+                        <label class="form-check-label ms-2" for="enable_summarize_content_history_for_search">
+                            Summarize Conversation History for Search
+                        </label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Summarizes recent turns into the query used for hybrid document search, so a follow-up question that relies on earlier context still retrieves the right sources."></i>
+                    </div>
+                    <div class="mb-0">
+                        <label for="number_of_historical_messages_to_summarize" class="form-label">
+                            Historical Messages to Summarize
+                        </label>
+                        <input type="number" class="form-control" id="number_of_historical_messages_to_summarize"
+                            name="number_of_historical_messages_to_summarize"
+                            min="1" max="100"
+                            value="{{ settings.number_of_historical_messages_to_summarize | default(10, true) }}">
+                        <small class="form-text text-muted">
+                            How many recent messages are summarized into the search query. Twice this many are read to build the summary.
+                        </small>
                     </div>
                 </div>
 

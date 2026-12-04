@@ -1,14 +1,15 @@
 # test_workflow_task_sequence.py
 """
 Functional test for ordered workflow task sequences.
-Version: 0.261.029
+Version: 0.261.497
 Implemented in: 0.250.064
 Enhanced in: 0.250.065
 Enhanced in: 0.250.129
 Enhanced in: 0.250.225
+Model binding scope coverage enhanced in: 0.261.463
 
-This test ensures workflow tasks are normalized in order, execute with bounded
-prior-task context, retry safely, and honor halt or continue error strategies.
+This test ensures workflow tasks are normalized in order, execute with durable
+prior-task results, retry safely, and honor halt or continue error strategies.
 """
 
 import ast
@@ -31,6 +32,10 @@ from functions_m365_workflow_checkpoints import (
 )
 from functions_m365_approvals import M365ApprovalRequired
 from m365_interaction import M365SignInRequired
+# Use the real import-safe capability guard in the isolated store function bodies.
+from functions_ai_connections import require_model_capability
+from test_support.workflow_results import workflow_result_helpers
+
 STORE_FILE = APP_ROOT / "functions_personal_workflows.py"
 GROUP_STORE_FILE = APP_ROOT / "functions_group_workflows.py"
 RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
@@ -85,8 +90,8 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
         "save_m365_task_checkpoint": save_m365_task_checkpoint,
         "M365ApprovalRequired": M365ApprovalRequired,
         "M365SignInRequired": M365SignInRequired,
+        **workflow_result_helpers(),
         "DOCUMENT_ACTION_TYPE_NONE": "none",
-        "WORKFLOW_TASK_CONTEXT_MAX_CHARS": 12000,
         "_add_workflow_activity_thought": lambda *args, **kwargs: None,
         "_build_response_preview": lambda value, max_length=220: str(value or "")[:max_length],
         "_execute_workflow_dispatch": dispatch,
@@ -114,7 +119,6 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
     helpers = load_functions(
         RUNNER_FILE,
         {
-            "_truncate_workflow_task_context",
             "_truncate_workflow_file_sync_context",
             "_format_workflow_file_sync_context",
             "_apply_file_sync_changed_documents_to_action",
@@ -128,6 +132,7 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
             "_save_workflow_task_run_item",
             "_merge_workflow_task_execution_results",
             "_execute_workflow_task_sequence",
+            "_check_workflow_completeness",
         },
         namespace,
     )
@@ -155,6 +160,7 @@ def load_personal_task_runner_helpers(personal_agents, global_agents, settings, 
                 "settings": {"personal_model_endpoints": list(personal_endpoints or [])}
             },
             "normalize_model_endpoints": lambda endpoints: (list(endpoints), []),
+            "require_model_capability": require_model_capability,
         },
     )
 
@@ -190,6 +196,7 @@ def load_group_task_runner_helpers(group_agents, global_agents, settings, group_
             "get_group_model_endpoints": lambda _group_id: list(group_endpoints or []),
             "get_settings": lambda: settings,
             "normalize_model_endpoints": lambda endpoints: (list(endpoints), []),
+            "require_model_capability": require_model_capability,
         },
     )
     return helpers, role_checks
@@ -406,7 +413,14 @@ def test_group_task_agent_authorization() -> None:
         "per_user_semantic_kernel": True,
         "merge_global_semantic_kernel_with_workspace": False,
         "allow_group_custom_endpoints": True,
-        "model_endpoints": [],
+        "model_endpoints": [
+            {
+                "id": "global-endpoint",
+                "name": "Global endpoint",
+                "provider": "openai",
+                "models": [{"id": "global-model", "displayName": "Global Model"}],
+            }
+        ],
     }
     helpers, role_checks = load_group_task_runner_helpers(
         group_agents=[{"id": "group-agent", "name": "group_server_name", "group_id": "group-1"}],
@@ -447,6 +461,52 @@ def test_group_task_agent_authorization() -> None:
         settings=settings,
     )
     assert model_runner["model_binding_summary"]["scope"] == "group"
+    assert model_runner["model_binding_summary"]["scope_type"] == "group"
+    assert model_runner["model_binding_summary"]["scope_id"] == "group-1"
+
+    global_model_runner = helpers["normalize_group_workflow_task_runner"](
+        "member-1",
+        "group-1",
+        {"type": "model", "model_endpoint_id": "global-endpoint", "model_id": "global-model"},
+        settings=settings,
+    )
+    assert global_model_runner["model_binding_summary"]["scope_type"] == "global"
+    assert global_model_runner["model_binding_summary"]["scope_id"] == "global"
+
+    duplicate_endpoint = {
+        "id": "global-endpoint",
+        "name": "Ambiguous endpoint",
+        "provider": "openai",
+        "models": [{"id": "global-model", "displayName": "Group duplicate"}],
+    }
+    duplicate_helpers, _ = load_group_task_runner_helpers(
+        group_agents=[],
+        global_agents=[],
+        settings=settings,
+        group_endpoints=[duplicate_endpoint],
+    )
+    ambiguous_runner = {
+        "type": "model",
+        "model_endpoint_id": "global-endpoint",
+        "model_id": "global-model",
+    }
+    try:
+        duplicate_helpers["normalize_group_workflow_task_runner"](
+            "member-1", "group-1", ambiguous_runner, settings=settings,
+        )
+    except ValueError as exc:
+        assert "scope is required" in str(exc)
+    else:
+        raise AssertionError("Ambiguous legacy task model bindings must be rejected.")
+
+    scoped_runner = duplicate_helpers["normalize_group_workflow_task_runner"](
+        "member-1",
+        "group-1",
+        {**ambiguous_runner, "model_scope_type": "global", "model_scope_id": "global"},
+        settings=settings,
+    )
+    assert scoped_runner["model_scope_type"] == "global"
+    assert scoped_runner["model_scope_id"] == "global"
 
     for invalid_agent in (
         {"id": "cross-group-agent", "is_global": False, "is_group": True, "group_id": "other-group"},
@@ -511,7 +571,7 @@ def test_ordered_tasks_chain_context_and_apply_documents_once() -> None:
 
     result = helpers["_execute_workflow_task_sequence"](
         execution_workflow,
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-1",
         "run-1",
         None,
@@ -561,7 +621,7 @@ def test_continue_strategy_retries_and_runs_later_tasks() -> None:
             ],
             "error_handling": {"strategy": "continue", "retry_count": 1},
         },
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-2",
         "run-2",
         None,
@@ -599,6 +659,8 @@ def test_alternating_task_runners_and_audit_metadata() -> None:
             "type": "model",
             "model_endpoint_id": requested_runner["model_endpoint_id"],
             "model_id": requested_runner["model_id"],
+            "model_scope_type": requested_runner.get("model_scope_type") or "global",
+            "model_scope_id": requested_runner.get("model_scope_id") or "global",
             "model_provider": "aoai",
             "model_binding_summary": {
                 "endpoint_id": requested_runner["model_endpoint_id"],
@@ -633,13 +695,19 @@ def test_alternating_task_runners_and_audit_metadata() -> None:
             "runner_type": "model",
             "model_endpoint_id": "default-endpoint",
             "model_id": "default-model",
+            "model_scope_type": "group",
+            "model_scope_id": "group-parent",
             "document_action": {"type": "none"},
             "tasks": [
                 {
                     "id": "extract",
                     "name": "Extract",
                     "instructions": "Extract.",
-                    "runner": {"type": "model", "model_endpoint_id": "fast-endpoint", "model_id": "fast-model"},
+                    "runner": {
+                        "type": "model", "model_endpoint_id": "fast-endpoint",
+                        "model_id": "fast-model", "model_scope_type": "global",
+                        "model_scope_id": "global",
+                    },
                 },
                 {
                     "id": "research",
@@ -651,12 +719,16 @@ def test_alternating_task_runners_and_audit_metadata() -> None:
                     "id": "evaluate",
                     "name": "Evaluate",
                     "instructions": "Evaluate.",
-                    "runner": {"type": "model", "model_endpoint_id": "reason-endpoint", "model_id": "reason-model"},
+                    "runner": {
+                        "type": "model", "model_endpoint_id": "reason-endpoint",
+                        "model_id": "reason-model", "model_scope_type": "global",
+                        "model_scope_id": "global",
+                    },
                 },
             ],
             "error_handling": {"strategy": "halt", "retry_count": 0},
         },
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-alternating",
         "run-alternating",
         None,
@@ -665,7 +737,11 @@ def test_alternating_task_runners_and_audit_metadata() -> None:
 
     assert [workflow["runner_type"] for workflow in dispatched_workflows] == ["model", "agent", "model"]
     assert dispatched_workflows[0]["model_id"] == "fast-model"
+    assert dispatched_workflows[0]["model_scope_type"] == "global"
+    assert dispatched_workflows[0]["model_scope_id"] == "global"
     assert dispatched_workflows[1]["selected_agent"]["name"] == "server_research"
+    assert dispatched_workflows[1]["model_scope_type"] == ""
+    assert dispatched_workflows[1]["model_scope_id"] == ""
     assert dispatched_workflows[2]["model_id"] == "reason-model"
     succeeded_items = [item for item in saved_items if item["status"] == "succeeded"]
     assert [item["runner"]["requested_mode"] for item in succeeded_items] == ["model", "agent", "model"]
@@ -720,7 +796,7 @@ def test_unavailable_task_runner_retries_and_continues() -> None:
             ],
             "error_handling": {"strategy": "continue", "retry_count": 1},
         },
-        {},
+        {"enable_workflow_completeness_check": False},
         "conversation-unavailable",
         "run-unavailable",
         None,
@@ -743,6 +819,7 @@ def test_execution_revalidation_rejects_deleted_agent_and_disabled_model() -> No
         {"id": "agent-before-delete", "name": "agent_before_delete", "display_name": "Agent"}
     ]
     settings = {
+        "enable_workflow_completeness_check": False,
         "enable_semantic_kernel": True,
         "allow_user_agents": True,
         "per_user_semantic_kernel": True,

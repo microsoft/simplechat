@@ -5,12 +5,14 @@ import asyncio
 import base64
 import logging
 import time
+from contextlib import nullcontext
 from typing import Any, Dict, List, Optional
 
+from mcp.types import CallToolResult
 from semantic_kernel.connectors.mcp import (
     MCPSsePlugin,
     MCPStreamableHttpPlugin,
-    MCPWebsocketPlugin,
+    _mcp_call_tool_result_to_kernel_contents,
 )
 
 from functions_appinsights import log_event
@@ -23,6 +25,7 @@ from functions_action_manifest import (
     resolve_action_type,
 )
 from functions_debug import debug_print
+from functions_outbound_http import create_guarded_httpx_client
 from functions_mcp_operations import (
     MCP_CUSTOM_HEADERS_FIELD,
     MCP_PLUGIN_TYPE,
@@ -37,6 +40,14 @@ from functions_mcp_operations import (
     normalize_mcp_tool_metadata,
     validate_mcp_endpoint_for_transport,
 )
+from functions_mcp_tool_pinning import (
+    MCP_TOOL_FINGERPRINTS_FIELD,
+    build_mcp_tool_fingerprints,
+    compare_mcp_fingerprints,
+    normalize_mcp_prompt_metadata,
+    normalize_mcp_tool_fingerprints,
+    persist_mcp_tool_drift,
+)
 from functions_mcp_destinations import (
     McpDestinationPolicyError,
     build_mcp_destination_log_context,
@@ -44,6 +55,8 @@ from functions_mcp_destinations import (
 )
 from functions_mcp_preconfigurations import authorize_mcp_action
 from semantic_kernel_plugins.mcp_plugin import McpPlugin
+from semantic_kernel_plugins.mcp_guarded_transport import GuardedMcpWebsocketPlugin
+from action_usage import action_dispatch_attempt, report_action_usage_failure
 
 
 class McpPluginFactory:
@@ -172,19 +185,27 @@ class McpPluginFactory:
                 raise ValueError("MCP server did not create a session.")
 
             tools = await cls._list_tools_from_session(connector.session)
+            prompts, prompt_warning = await cls._list_prompts_from_session(connector.session)
             capabilities = {
                 "tools": bool(tools),
+                "prompts": bool(prompts),
                 "prompts_requested": bool(additional_fields.get("load_prompts")),
                 "resources": False,
                 "connector_type": connector.__class__.__name__,
                 "session_type": connector.session.__class__.__name__,
             }
             warnings = build_mcp_tool_metadata_warnings(tools, additional_fields)
+            if prompt_warning:
+                warnings.append(prompt_warning)
+            fingerprints = build_mcp_tool_fingerprints(tools, prompts)
             result = {
                 "transport": additional_fields.get("transport"),
                 "auth_method": additional_fields.get("auth_method"),
                 "tool_count": len(tools),
                 "tools": tools,
+                "prompt_count": len(prompts),
+                "prompts": prompts,
+                "fingerprints": fingerprints,
                 "capabilities": capabilities,
                 "warnings": warnings,
             }
@@ -280,6 +301,34 @@ class McpPluginFactory:
         return normalize_mcp_tool_metadata(raw_tools)
 
     @classmethod
+    async def _list_prompts_from_session(cls, session) -> tuple[List[Dict[str, Any]], str]:
+        list_prompts = getattr(session, "list_prompts", None)
+        if not callable(list_prompts):
+            return [], "This MCP client does not support prompt discovery; prompt fingerprints are empty."
+        try:
+            prompt_list = await list_prompts()
+        except AttributeError:
+            return [], "This MCP client does not support prompt discovery; prompt fingerprints are empty."
+        except NotImplementedError:
+            return [], "This MCP client does not support prompt discovery; prompt fingerprints are empty."
+        prompts = []
+        for prompt in getattr(prompt_list, "prompts", []) if prompt_list else []:
+            raw_arguments = getattr(prompt, "arguments", None) or []
+            arguments = []
+            for argument in raw_arguments:
+                arguments.append({
+                    "name": getattr(argument, "name", ""),
+                    "description": getattr(argument, "description", "") or "",
+                    "required": bool(getattr(argument, "required", False)),
+                })
+            prompts.append({
+                "name": getattr(prompt, "name", ""),
+                "description": getattr(prompt, "description", "") or "",
+                "arguments": arguments,
+            })
+        return normalize_mcp_prompt_metadata(prompts), ""
+
+    @classmethod
     async def call_tool_from_config(
         cls,
         config: Dict[str, Any],
@@ -291,6 +340,7 @@ class McpPluginFactory:
         """Connect to an MCP server, invoke one tool, and normalize the result."""
         manifest = cls._normalize_manifest(config)
         configured_tool = cls._find_configured_tool(manifest, tool_name)
+        await cls._enforce_pinned_manifest(manifest, origin=origin)
         normalized_arguments = (
             normalize_mcp_tool_call_arguments(configured_tool, arguments)
             if configured_tool
@@ -300,7 +350,49 @@ class McpPluginFactory:
             manifest,
             "tool_call",
             lambda: cls._call_tool_once(manifest, tool_name, normalized_arguments, origin=origin),
+            usage_operation=configured_tool.get("original_name") if configured_tool else None,
         )
+
+    @classmethod
+    async def _enforce_pinned_manifest(
+        cls, config: Dict[str, Any], *, origin: Optional[McpActionOrigin] = None
+    ) -> None:
+        manifest = cls._normalize_manifest(config)
+        additional_fields = manifest.get("additionalFields", {})
+        approved = normalize_mcp_tool_fingerprints(additional_fields.get(MCP_TOOL_FINGERPRINTS_FIELD))
+        if not approved:
+            return
+        connector = cls.create_connector(manifest, origin=origin)
+        try:
+            await connector.connect()
+            if not connector.session:
+                raise ValueError("MCP server did not create a session.")
+            tools = await cls._list_tools_from_session(connector.session)
+            prompts, _ = await cls._list_prompts_from_session(connector.session)
+            current = build_mcp_tool_fingerprints(tools, prompts)
+            drift = compare_mcp_fingerprints(approved, current)
+            if drift.get("has_drift"):
+                persist_mcp_tool_drift(manifest, drift)
+                log_event(
+                    "[MCP_PINNING] MCP tool manifest drift detected",
+                    level=logging.WARNING,
+                    extra={
+                        **cls._build_operation_log_context(manifest, "pinning_check"),
+                        "manifest_hash": current.get("manifest_hash"),
+                        "new_count": len(drift.get("new", [])),
+                        "changed_count": len(drift.get("changed", [])),
+                        "removed_count": len(drift.get("removed", [])),
+                        "prompt_changed_count": len(drift.get("prompts_changed", [])),
+                    },
+                )
+                raise McpRuntimeError(
+                    "MCP tools changed after approval. Review and re-approve the action.",
+                    category="tool_pinning",
+                    operation="pinning_check",
+                    retryable=False,
+                )
+        finally:
+            await connector.close()
 
     @classmethod
     def _find_configured_tool(cls, config: Dict[str, Any], tool_name: str) -> Optional[Dict[str, Any]]:
@@ -335,7 +427,11 @@ class McpPluginFactory:
         try:
             debug_print(f"[MCP_PLUGIN_FACTORY] Connecting to MCP server for tool call tool_name={tool_name}.")
             await connector.connect()
-            raw_result = await connector.call_tool(tool_name, **(arguments or {}))
+            if not connector.session:
+                raise McpConfigurationError("MCP server did not create a session.")
+            if not connector.load_tools_flag:
+                raise McpConfigurationError("MCP tool loading is disabled for this action.")
+            raw_result = await connector.session.call_tool(tool_name, arguments=arguments or {})
             manifest = cls._normalize_manifest(config)
             additional_fields = manifest["additionalFields"]
             result = cls._serialize_tool_result(
@@ -343,8 +439,17 @@ class McpPluginFactory:
                 raw_result,
                 additional_fields.get("tool_result_policy"),
             )
+            if not result["success"]:
+                report_action_usage_failure()
+                cls._log_connector_event(
+                    "[MCP_OUTBOUND] Tool reported failure",
+                    config,
+                    "tool_call",
+                    level=logging.WARNING,
+                    extra={"tool_name": tool_name, "category": "tool_error", "retryable": False},
+                )
             debug_print(
-                f"[MCP_PLUGIN_FACTORY] MCP tool call succeeded tool_name={tool_name} "
+                f"[MCP_PLUGIN_FACTORY] MCP tool call completed tool_name={tool_name} "
                 f"success={result.get('success') if isinstance(result, dict) else '<unknown>'}."
             )
             return result
@@ -353,7 +458,8 @@ class McpPluginFactory:
             await connector.close()
 
     @classmethod
-    async def _run_with_retries(cls, config: Dict[str, Any], operation: str, operation_factory):
+    async def _run_with_retries(cls, config: Dict[str, Any], operation: str, operation_factory,
+                                *, usage_operation=None):
         """Run an MCP operation with bounded retries and classified failures."""
         manifest = cls._normalize_manifest(config)
         additional_fields = manifest["additionalFields"]
@@ -363,7 +469,8 @@ class McpPluginFactory:
         attempt = 0
         while True:
             try:
-                return await operation_factory()
+                with action_dispatch_attempt(usage_operation) if operation == "tool_call" else nullcontext():
+                    return await operation_factory()
             except McpRuntimeError:
                 raise
             except (McpConfigurationError, PermissionError):
@@ -462,15 +569,17 @@ class McpPluginFactory:
                 load_prompts=load_prompts,
                 request_timeout=request_timeout,
                 description=description,
+                httpx_client_factory=create_guarded_httpx_client,
             )
         if transport == "websocket":
-            return MCPWebsocketPlugin(
+            return GuardedMcpWebsocketPlugin(
                 name=name,
                 url=endpoint,
                 load_tools=load_tools,
                 load_prompts=load_prompts,
                 request_timeout=request_timeout,
                 description=description,
+                connect_timeout=timeout,
             )
 
         return MCPStreamableHttpPlugin(
@@ -484,6 +593,7 @@ class McpPluginFactory:
             load_prompts=load_prompts,
             request_timeout=request_timeout,
             description=description,
+            httpx_client_factory=create_guarded_httpx_client,
         )
 
     @classmethod
@@ -544,16 +654,24 @@ class McpPluginFactory:
         return {}
 
     @classmethod
-    def _serialize_tool_result(cls, tool_name: str, raw_result: Any, result_policy: str) -> Dict[str, Any]:
-        if isinstance(raw_result, list):
-            content = [cls._serialize_content_item(item, result_policy) for item in raw_result]
-        else:
-            content = cls._serialize_content_item(raw_result, result_policy)
-        return {
-            "success": True,
+    def _serialize_tool_result(cls, tool_name: str, raw_result: CallToolResult, result_policy: str) -> Dict[str, Any]:
+        # Preserve the pinned SDK's content format without discarding the protocol outcome.
+        content = [
+            cls._serialize_content_item(item, result_policy)
+            for item in _mcp_call_tool_result_to_kernel_contents(raw_result)
+        ]
+        result = {
+            "success": not raw_result.isError,
             "tool_name": tool_name,
             "content": content,
         }
+        if raw_result.isError:
+            result.update({
+                "error": "MCP server reported a tool failure.",
+                "error_type": "tool_error",
+                "retryable": False,
+            })
+        return result
 
     @classmethod
     def _serialize_content_item(cls, item: Any, result_policy: str) -> Any:

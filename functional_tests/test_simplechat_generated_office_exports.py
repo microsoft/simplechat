@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for SimpleChat generated Word and PowerPoint exports.
-Version: 0.241.182
+Version: 0.261.512
 Implemented in: 0.241.182
 
 This test ensures SimpleChat exposes generated Word and PowerPoint upload tools,
@@ -160,8 +160,8 @@ def test_word_and_powerpoint_upload_helpers_queue_supported_files():
     try:
         assert word_result['document']['file_name'] == 'Incident Brief.docx'
         assert ppt_result['document']['file_name'] == 'Incident Slides.pptx'
-        assert word_result['document']['workspace_scope'] == 'group'
-        assert ppt_result['document']['workspace_scope'] == 'group'
+        assert word_result['workspace_scope'] == 'group'
+        assert ppt_result['workspace_scope'] == 'group'
         assert len(create_calls) == 2
         assert create_calls[0]['file_name'] == 'Incident Brief.docx'
         assert create_calls[1]['file_name'] == 'Incident Slides.pptx'

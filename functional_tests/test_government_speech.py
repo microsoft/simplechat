@@ -1,8 +1,8 @@
 # test_government_speech.py
 """
 Offline regression coverage for Government Speech routing and chat failures.
-Version: 0.261.065
-Implemented in: 0.261.065
+Version: 0.261.450
+Implemented in: 0.261.450
 
 Real modules load in fresh processes with external bootstrap I/O blocked.
 SpeechConfig uses the installed native SDK; recognizer events are simulated.
@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -142,11 +143,12 @@ def _probe_recognition():
     from flask import Blueprint, Flask
     from test_support.offline_bootstrap import offline_app_imports
 
-    with offline_app_imports():
-        import functions_documents as documents
+    with offline_app_imports(), TemporaryDirectory() as directory:
         import route_backend_speech as speech
         from functions_appinsights import _build_logger_extra
 
+        audio_path = Path(directory) / "offline.wav"
+        audio_path.write_bytes(b"offline-audio")
         active = {}
         instances = []
         sdk = speech.speechsdk
@@ -166,7 +168,7 @@ def _probe_recognition():
                     raise RuntimeError(provider_secret)
                 if active.get("partial"):
                     self.recognized.emit(SimpleNamespace(result=SimpleNamespace(
-                        reason=sdk.ResultReason.RecognizedSpeech, text=transcript,
+                        reason=sdk.ResultReason.RecognizedSpeech, text=f" {transcript} ",
                     )))
                 if active.get("no_match"):
                     self.recognized.emit(SimpleNamespace(result=SimpleNamespace(
@@ -188,73 +190,99 @@ def _probe_recognition():
 
         logs = Mock()
         debug = Mock()
-        app = Flask("offline-speech")
-        app.config.update(TESTING=True, SECRET_KEY="offline-only")
-        bp = Blueprint("speech", __name__)
-        speech.register_route_backend_speech(bp)
-        app.register_blueprint(bp)
-        client = app.test_client()
-        with client.session_transaction() as session:
-            session["user"] = {"oid": "offline-user", "roles": ["Admin"]}
-        settings = {
-            "enable_speech_to_text_input": True,
-            "speech_service_endpoint": "https://offline.cognitiveservices.azure.us",
-        }
         with (
-            patch.object(documents, "_get_speech_config", return_value=object()),
+            patch.object(speech, "_get_speech_config", return_value=object()),
             patch.object(sdk, "AudioConfig", return_value=object()) as audio_config,
             patch.object(sdk, "SpeechRecognizer", Recognizer),
             patch.object(speech, "threading", SimpleNamespace(Event=_Completion)),
-            patch("time.sleep"),
+            patch.object(speech.time, "sleep"),
             patch.object(speech, "log_event", logs),
             patch.object(speech, "debug_print", debug),
-            patch.object(speech, "get_settings", return_value=settings),
         ):
             scenarios = (
-                ({"partial": True, "session_stopped": True}, 200, transcript),
-                ({"no_match": True, "session_stopped": True}, 200, None),
-                ({"cancel": sdk.CancellationReason.EndOfStream}, 200, None),
-                ({"partial": True, "cancel": sdk.CancellationReason.EndOfStream}, 200, transcript),
-                ({"cancel": sdk.CancellationReason.Error}, 500, None),
-                ({"partial": True, "cancel": sdk.CancellationReason.Error}, 500, None),
-                ({"partial": True, "cancel": sdk.CancellationReason.CancelledByUser}, 500, None),
-                ({}, 500, None),
-                ({"partial": True}, 500, None),
-                ({"partial": True, "session_stopped": True, "late_error": True}, 500, None),
-                ({"start_error": True}, 500, None),
+                ({"partial": True, "session_stopped": True}, None, [transcript]),
+                ({"no_match": True, "session_stopped": True}, None, []),
+                ({"cancel": sdk.CancellationReason.EndOfStream}, None, []),
+                ({"partial": True, "cancel": sdk.CancellationReason.EndOfStream}, None, [transcript]),
+                ({"cancel": sdk.CancellationReason.Error}, RuntimeError, None),
+                ({"partial": True, "cancel": sdk.CancellationReason.Error}, RuntimeError, None),
+                ({"partial": True, "cancel": sdk.CancellationReason.CancelledByUser}, RuntimeError, None),
+                ({}, TimeoutError, None),
+                ({"partial": True}, TimeoutError, None),
+                ({"partial": True, "session_stopped": True, "late_error": True}, RuntimeError, None),
+                ({"start_error": True}, RuntimeError, None),
             )
-            for scenario, status, expected in scenarios:
+            for scenario, error, expected in scenarios:
                 active.clear()
                 active.update(scenario)
-                response = client.post("/api/speech/transcribe-chat", data={
-                    "audio": (io.BytesIO(b"offline-audio"), "recording.wav"),
-                })
-                body = response.get_json()
-                assert response.status_code == status, (scenario, body)
-                assert body["success"] == bool(expected), (scenario, body)
-                if status == 500:
-                    assert body == {
-                        "success": False, "error": "Failed to transcribe audio. Please try again.",
-                    }
-                elif expected:
-                    assert body["text"] == expected
+                if error:
+                    with pytest.raises(error):
+                        speech._transcribe_wav_with_speech_sdk(str(audio_path), {}, "", "en-US")
                 else:
-                    assert body["error"] == "No speech could be recognized"
-                uploaded_path = audio_config.call_args.kwargs["filename"]
-                assert not Path(uploaded_path).exists(), scenario
+                    result = speech._transcribe_wav_with_speech_sdk(str(audio_path), {}, "", "en-US")
+                    assert result == expected, scenario
                 recognizer = instances[-1]
                 assert recognizer.stopped, scenario
                 assert all(signal.disconnected for signal in (
                     recognizer.recognized, recognizer.canceled, recognizer.session_stopped,
                 )), scenario
 
+            app = Flask("offline-speech")
+            app.config.update(TESTING=True, SECRET_KEY="offline-only")
+            bp = Blueprint("speech", __name__)
+            speech.register_route_backend_speech(bp)
+            app.register_blueprint(bp)
+            client = app.test_client()
+            with client.session_transaction() as session:
+                session["user"] = {"oid": "offline-user", "roles": ["Admin"]}
+            settings = {
+                "enable_speech_to_text_input": True,
+                "speech_service_endpoint": "https://offline.cognitiveservices.azure.us",
+            }
+            with patch.object(speech, "get_settings", return_value=settings), patch.object(
+                speech, "AZURE_ENVIRONMENT", "usgovernment",
+            ):
+                for scenario in (
+                    {"cancel": sdk.CancellationReason.Error},
+                    {"partial": True, "cancel": sdk.CancellationReason.Error},
+                    {"partial": True}, {"start_error": True},
+                    {"session_stopped": True}, {"partial": True, "session_stopped": True},
+                ):
+                    active.clear()
+                    active.update(scenario)
+                    response = client.post("/api/speech/transcribe-chat", data={
+                        "audio": (io.BytesIO(b"offline-audio"), "recording.wav"),
+                    })
+                    body = response.get_json()
+                    uploaded_path = audio_config.call_args.kwargs["filename"]
+                    assert not Path(uploaded_path).exists()
+                    if scenario.get("session_stopped"):
+                        assert response.status_code == 200, body
+                        assert body["success"] == bool(scenario.get("partial")), body
+                    else:
+                        assert response.status_code == 500, body
+                        assert body == {
+                            "success": False, "error": "Failed to transcribe audio. Please try again.",
+                        }
+
+            for cloud in ("usgovernment", "custom", "public"):
+                with (
+                    patch.object(speech, "AZURE_ENVIRONMENT", cloud),
+                    patch.object(speech, "_transcribe_audio_with_fast_api", return_value=["fast"]) as fast,
+                    patch.object(speech, "_transcribe_wav_with_speech_sdk", return_value=["sdk"]) as fallback,
+                ):
+                    result = speech._transcribe_chat_wav(str(audio_path), {}, "https://offline/", "en-US")
+                    assert result == (["fast"] if cloud == "public" else ["sdk"])
+                    assert fast.call_count == (1 if cloud == "public" else 0)
+                    assert fallback.call_count == (0 if cloud == "public" else 1)
+
         recorded = str(logs.call_args_list) + str(debug.call_args_list)
         assert provider_secret not in recorded
         assert transcript not in recorded
         codes = {
-            call.kwargs.get("extra", {}).get("reason") for call in logs.call_args_list
+            call.kwargs.get("extra", {}).get("failure_code") for call in logs.call_args_list
         }
         assert {"speech_sdk_canceled", "speech_sdk_interrupted", "speech_sdk_timeout"} <= codes
         for code in codes - {None}:
-            safe = _build_logger_extra("[SPEECH] Recognition failed.", {"reason": code})
-            assert safe["sc_reason"] == code
+            safe = _build_logger_extra("[SPEECH] Recognition failed.", {"failure_code": code})
+            assert safe["sc_failure_code"] == code

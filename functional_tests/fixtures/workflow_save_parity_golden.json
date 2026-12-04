@@ -1,0 +1,5959 @@
+{
+ "group_agents_and_overrides": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "assert_group_role",
+     "owner-1",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin",
+      "DocumentManager",
+      "User"
+     ]
+    ],
+    [
+     "get_group_agents",
+     "group-alpha"
+    ],
+    [
+     "assert_group_role",
+     "owner-1",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin",
+      "DocumentManager",
+      "User"
+     ]
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ],
+    [
+     "require_model_capability",
+     "model-team",
+     "aoai",
+     []
+    ],
+    [
+     "get_group_agents",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "f457b0b2d6e6fc75c83e0fc474e5117e6a24e3f15e283e8e9550a60d9177589c",
+   "stored_sha256": "80e3f6d9242f36d7c9e7a96438c504de11d24788410380ad59ae35729c130ce5",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team analysis",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "assert_group_role",
+     "owner-1",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin",
+      "DocumentManager",
+      "User"
+     ]
+    ],
+    [
+     "get_group_agents",
+     "group-alpha"
+    ],
+    [
+     "assert_group_role",
+     "owner-1",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin",
+      "DocumentManager",
+      "User"
+     ]
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ],
+    [
+     "require_model_capability",
+     "model-team",
+     "aoai",
+     []
+    ],
+    [
+     "get_group_agents",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "85349e38afa015fc58db41005c2cbfbf690d7f28302c6fbef2daf0443d09ecf7",
+   "stored_sha256": "2d725ce39fed2638a994681ba65a304d2e638e6d7902d55aaa85ed792c11293b",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team analysis",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "group_calendar_rules": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "ccb26753598bf823cbfea115e46d610f524a4c095d235feca55d0560df7a11e4",
+   "stored_sha256": "62f8d67b2d27e4d783411528356795696d86b5e021714baf59f6dca0154687d4",
+   "summary": {
+    "alert_mode": "rules",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team digest",
+    "next_run_at": "2026-09-30T07:00:00+00:00",
+    "schedule": {
+     "day_of_month": 31,
+     "days_of_week": [],
+     "frequency": "monthly",
+     "kind": "calendar",
+     "time_of_day": "17:00",
+     "timezone": "Australia/Sydney"
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000003"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "220c4a1cdd5020da4a76ddff24aee0c36a38248dbbf31c476026cde3533cf8f9",
+   "stored_sha256": "d948469a09fb32a703fe85c46a302bf5284cde5dc227fc1aa0c8c3e4549e2a42",
+   "summary": {
+    "alert_mode": "rules",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team digest",
+    "next_run_at": "2026-09-30T07:00:00+00:00",
+    "schedule": {
+     "day_of_month": 31,
+     "days_of_week": [],
+     "frequency": "monthly",
+     "kind": "calendar",
+     "time_of_day": "17:00",
+     "timezone": "Australia/Sydney"
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000003"
+     ]
+    ]
+   }
+  }
+ ],
+ "group_errors": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Trigger type is required.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "missing_trigger",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "assert_group_role",
+     "member-3",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin",
+      "DocumentManager",
+      "User"
+     ]
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ],
+    [
+     "require_model_capability",
+     "model-4o",
+     "aoai",
+     []
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "member_task_runner",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "39e8e68d467dca87f3758ea17d2c7414ac76c7c2856c9418e721a2f13d8df536",
+   "stored_sha256": "d5400f77bef7bdbe9b2f441764ba15fa0136f91405ae673f779d7507d7203d9f",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "member-3",
+    "name": "Member",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Schedule kind must be interval or calendar.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "unknown_kind",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "is_file_sync_enabled_for_group",
+     "group-alpha",
+     {
+      "roles": [
+       "User"
+      ]
+     }
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Group workflows can only use File Sync sources from this group.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "other_group_source",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_definition",
+    "message": "Group workflow references must belong to the workflow's group.",
+    "type": "WorkflowDefinitionError"
+   },
+   "label": "personal_reference",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "is_file_sync_enabled_for_group",
+     "group-alpha",
+     {
+      "roles": [
+       "User"
+      ]
+     }
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Group File Sync must be enabled before a group workflow can use File Sync sources.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "file_sync_disabled",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "Group agents must be enabled before creating agent-based group workflows.",
+    "type": "ValueError"
+   },
+   "label": "group_agents_disabled",
+   "writes": {}
+  }
+ ],
+ "group_file_sync_calendar": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "is_file_sync_enabled_for_group",
+     "group-alpha",
+     {
+      "groups": [
+       "group-alpha"
+      ],
+      "roles": [
+       "User"
+      ]
+     }
+    ],
+    [
+     "get_authorized_sync_source",
+     "group",
+     "group-alpha",
+     "finance-share",
+     "owner-1",
+     []
+    ],
+    [
+     "assert_group_role",
+     "owner-1",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin"
+     ]
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "ed701585d9db6062dde55f67a1af97777f3544f460b242cf682dcaef935085a3",
+   "stored_sha256": "d433a849150f81394ad3290e2e4346924f3a532f5e5e57d2ee0b331461a0c014",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Finance drops",
+    "next_run_at": "2026-09-29T06:00:00+00:00",
+    "schedule": {
+     "day_of_month": null,
+     "days_of_week": [],
+     "frequency": "weekdays",
+     "kind": "calendar",
+     "time_of_day": "06:00",
+     "timezone": "UTC"
+    },
+    "trigger_type": "file_sync"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "is_file_sync_enabled_for_group",
+     "group-alpha",
+     {
+      "roles": [
+       "User"
+      ]
+     }
+    ],
+    [
+     "get_authorized_sync_source",
+     "group",
+     "group-alpha",
+     "finance-share",
+     "admin-2",
+     []
+    ],
+    [
+     "assert_group_role",
+     "admin-2",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin"
+     ]
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "editor_resave",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "7c880be9bdb2b828bb48f4bb95b5c3ec5b503608214dab4a2c3f798751b96d10",
+   "stored_sha256": "d1dffeeea16bab51cb16ad791e4911e192187d90e8791cdbce1a5beb4070e2de",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "admin-2",
+    "name": "Finance drops",
+    "next_run_at": "2026-09-29T06:00:00+00:00",
+    "schedule": {
+     "day_of_month": null,
+     "days_of_week": [],
+     "frequency": "weekdays",
+     "kind": "calendar",
+     "time_of_day": "06:00",
+     "timezone": "UTC"
+    },
+    "trigger_type": "file_sync"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "group_interval_every_run": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "75ea6b26fdb49322ac17bada39677b084c313dbcba4078a4cc7f6f735857d895",
+   "stored_sha256": "2f4655ecb375abe081822cb2a3c7e820acc6cc36315c9705cd03c693b0148c7d",
+   "summary": {
+    "alert_mode": "every_run",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team queue",
+    "next_run_at": "2026-09-28T18:00:01+00:00",
+    "schedule": {
+     "unit": "hours",
+     "value": 6
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "disable",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "c715b6296431d54f78e24b42d770fe5c7a1b134437ea9847bd16064ac1d00a4c",
+   "stored_sha256": "007a1a81d09eab575fd65a8fb43da4861d4c2991206da8a548cbaf8e9f178861",
+   "summary": {
+    "alert_mode": "every_run",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": false,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team queue",
+    "next_run_at": null,
+    "schedule": {
+     "unit": "hours",
+     "value": 6
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "group_m365_run_as": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "d003a0457ee7cc87dad1cd4126a397cba24ec27bc001fe00994c9ce3082d763d",
+   "stored_sha256": "b550bb82d865f923b209298c67e62703684b1f534b23bb9cc965d037071900fb",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "admin-2",
+    "modified_by": "admin-2",
+    "name": "Team mail",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "describe_keeps_approval",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "0d268c76f13fde63864c368cc2cce9727c95f9b0f1bf811043726a0ccb32ae00",
+   "stored_sha256": "490d6ed90826d50b7dd7eb719c8f2108696cb48321bd5c380e5e809d23bffb4c",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": "approval-group",
+    "m365_run_as_user_id": "admin-2",
+    "modified_by": "admin-2",
+    "name": "Team mail",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "task_change_clears_approval",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "6f77179255317ee76d4012bf2ee6ced22e3081df4056b4315ca0dfda3b57f44b",
+   "stored_sha256": "6286c519a28a71950265b94485c8fdb120398ccfee04c763d4e07f3374b588c6",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "admin-2",
+    "modified_by": "admin-2",
+    "name": "Team mail",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "group_manual_v2": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "b45c10f98aba5d6b44448d256fdd15db2fbb652d9af83f81370fc1b77643b9a7",
+   "stored_sha256": "451ebf6ace26b1355e8511807e7efcf9bcc333746cbbd618cce07a849eb45969",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000002",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team planning",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000002"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "editor_describes",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "db6cfcc08e01a4bcb0752d9e2b861edc322739e1aac254a25d8d1e18d4d6652e",
+   "stored_sha256": "e6cf18dc7a1e46b3ccfeb2d2dce2a3f2b62ad0d314e8d87b80af2043954f77a3",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000002",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "admin-2",
+    "name": "Team planning",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000002"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "7d0a1e75434cd8c628c112135843a12096e606112f717943bb3b3b5bff648ad2",
+   "stored_sha256": "83177e5cf52253d06dc6fa5c5be2e188db6d61b08fc650b332d5c842cdfd47c5",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000002",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team planning",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000002"
+     ]
+    ]
+   }
+  }
+ ],
+ "group_references": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "authorize_workflow_reference",
+     {
+      "group_id": "group-alpha",
+      "user_id": "owner-1"
+     },
+     {
+      "document_id": "doc-team-policy",
+      "id": "policy",
+      "name": "policy",
+      "scope_id": "group-alpha",
+      "scope_type": "group"
+     },
+     "owner-1",
+     [
+      "actor_user_id"
+     ]
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "d98fd7a6c40235c8367c21d2b546e335d50c1136476dee0dd401658c4c4c9891",
+   "stored_sha256": "bc38cf60341af2cbaf60aace49a1d839f6f6dbd25bcca15d9d1edd9989c7d542",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team policy",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "authorize_workflow_reference",
+     {
+      "group_id": "group-alpha",
+      "user_id": "owner-1"
+     },
+     {
+      "document_id": "doc-team-policy",
+      "id": "policy",
+      "name": "policy",
+      "scope_id": "group-alpha",
+      "scope_type": "group"
+     },
+     "admin-2",
+     [
+      "actor_user_id"
+     ]
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "editor_resave",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "c826e454483683a8e69a449ea1ad7e8fd4132473b8182ede2b4c813d62b6ead7",
+   "stored_sha256": "08df0374cd7ef0d282bada6c354342c149c7c9bbab51a39488e794cb36bd32b0",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "admin-2",
+    "name": "Team policy",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "group_v1_classic": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "definition_version",
+    "results_delivery",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "577a146ada01f0d3b68bd92b48107b0cfdbea936f8b28595c6284e5fa7fb65cf",
+   "stored_sha256": "f14cf353389658af1ab62bed2f15a896f4a091f27b2570ea681cb5dbb23bbb8e",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "conv-group",
+    "definition_version": 1,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team classic",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "Add at least one workflow task.",
+    "type": "ValueError"
+   },
+   "label": "resave",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "workflow_definition_conflict",
+    "message": "This workflow uses chat execution or results settings. Open it in V2 to edit without losing its configuration.",
+    "type": "WorkflowDefinitionConflict"
+   },
+   "label": "classic_update",
+   "writes": {}
+  }
+ ],
+ "group_v3_structured": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "flow",
+    "limits",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "4daddadd9b6e43f946de38a37acc6704d01184f2794f88d3b5c0e017bad91c23",
+   "stored_sha256": "eab5db91c9267009cfd72a347bb5472ce95f0198a9a181089d9479ba4ac24e29",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 3,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "admin-2",
+    "name": "Team structured",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_group_model_endpoints",
+     "group-alpha"
+    ]
+   ],
+   "error": null,
+   "label": "owner_resave",
+   "result_keys": [
+    "id",
+    "group_id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "flow",
+    "limits",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "7831c33e9e29e12a35b6a155573a40f0ed83de7d39622f54455f9c05b8c4b59d",
+   "stored_sha256": "ae540a9506744a776a5e517b5a4be9147f4885508c29ce08b629da3779f07293",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 3,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Team structured",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "group_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "personal_agents_and_overrides": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_personal_agents",
+     "owner-1"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ],
+    [
+     "require_model_capability",
+     "model-mini",
+     "aoai",
+     []
+    ],
+    [
+     "get_personal_agents",
+     "owner-1"
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "9102c21d5a42856525b699405863242daec5a2ce6607019400007822ee2439c8",
+   "stored_sha256": "e4d02f14b8e7ca3bc54f7b6d1d863ed4bce81f1513f68b4ab336d02c577ff3b4",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Research and write",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_personal_agents",
+     "owner-1"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ],
+    [
+     "require_model_capability",
+     "model-mini",
+     "aoai",
+     []
+    ],
+    [
+     "get_personal_agents",
+     "owner-1"
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "340c44687545ac9525e199aab4313b8079312009832132a76d09e553e56b82e0",
+   "stored_sha256": "270cc5d545420998f3708d059b3de4aeb145732ef794d553fdb2928ab2120eb9",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Research and write",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_personal_agents",
+     "owner-1"
+    ],
+    [
+     "get_global_agents"
+    ]
+   ],
+   "error": null,
+   "label": "global_agent",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "295a8dce0262a3fbd0d93503b3649e2c1edfd1576f22ec1f9654e512d92a04f5",
+   "stored_sha256": "c52b01b08b5a5c2de7c7196a9a33da1a0bdc541ce3596167f4baeebb7fe09d78",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000002",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Global helper",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000002"
+     ]
+    ]
+   }
+  }
+ ],
+ "personal_calendar_rules": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "acef5699c91486273bd066deaf731fc3ccd11607f6aceb57758426167b210424",
+   "stored_sha256": "4115bc6d620ace8453df95ff87d4395144a19c8e16f33eb5d5febdd9bf4f437c",
+   "summary": {
+    "alert_mode": "rules",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Monday digest",
+    "next_run_at": "2026-10-05T12:00:00+00:00",
+    "schedule": {
+     "day_of_month": null,
+     "days_of_week": [
+      "monday"
+     ],
+     "frequency": "weekly",
+     "kind": "calendar",
+     "time_of_day": "08:00",
+     "timezone": "America/New_York"
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000003"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "retime",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "4abab6924dfd9b7a1933bac86cf364082c7e1cf83adfbb84bb45391920662822",
+   "stored_sha256": "250d66b052027b7d188f4a178cc1d4ee66ed8c316f167c9d7c5e6e4bb37e5814",
+   "summary": {
+    "alert_mode": "rules",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Monday digest",
+    "next_run_at": "2026-09-28T13:15:00+00:00",
+    "schedule": {
+     "day_of_month": null,
+     "days_of_week": [
+      "monday",
+      "thursday"
+     ],
+     "frequency": "weekly",
+     "kind": "calendar",
+     "time_of_day": "09:15",
+     "timezone": "America/New_York"
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000003"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "e822b26556e806c73f03aec61ce97950c2212fe6146e748af560a16c161f4029",
+   "stored_sha256": "194d2a6b5915fff8a2fdea3ace4246593da5dfadc0210f58f6a495ec3331db3f",
+   "summary": {
+    "alert_mode": "rules",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Monday digest",
+    "next_run_at": "2026-09-28T13:15:00+00:00",
+    "schedule": {
+     "day_of_month": null,
+     "days_of_week": [
+      "monday",
+      "thursday"
+     ],
+     "frequency": "weekly",
+     "kind": "calendar",
+     "time_of_day": "09:15",
+     "timezone": "America/New_York"
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000003"
+     ]
+    ]
+   }
+  }
+ ],
+ "personal_custom_model": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ],
+    [
+     "require_model_capability",
+     "model-4o",
+     "aoai",
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "dcb541b83db29cf6812aea9830ba93ed576c1dbd72dc94ae94ef6e607f671a31",
+   "stored_sha256": "69a87424d686e9f4acb804c82bebcc881beee24d2a54bda2c84c737f0f476c2c",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Custom model",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "The selected model endpoint is no longer available.",
+    "type": "ValueError"
+   },
+   "label": "unknown_endpoint",
+   "writes": {}
+  }
+ ],
+ "personal_errors": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Trigger type is required.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "missing_trigger",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Trigger type must be manual, interval or file_sync.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "unknown_trigger",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Monitor File Sync Changes workflows require File Sync before run.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "file_sync_without_sources",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_alerts",
+    "message": "Add at least one alert rule, or choose a different alert mode.",
+    "type": "WorkflowAlertValidationError"
+   },
+   "label": "rules_without_rules",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "This schedule runs more often than the administrator allows. Choose an interval of at least 5 minutes.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "below_minimum",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Schedule time zone must be an IANA time zone name, such as America/New_York.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "bad_timezone",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": {
+    "code": "invalid_workflow_settings",
+    "message": "Schedule kind must be interval or calendar.",
+    "type": "WorkflowPublicValidationError"
+   },
+   "label": "unknown_kind",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "Runner type is required.",
+    "type": "ValueError"
+   },
+   "label": "missing_runner",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "Workflows support up to 50 tasks.",
+    "type": "ValueError"
+   },
+   "label": "too_many_tasks",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "1a7569d1198d808a1a44922db9f655199af418bf826e0dcdebd48095fc0eea5a",
+   "stored_sha256": "76a22d1087367a7df79ecd732ac0a2df0efe616caebfad8359316843186c8e3d",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Stale",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "workflow_definition_conflict",
+    "message": "This workflow changed since it was opened. Reload it before saving.",
+    "type": "WorkflowDefinitionConflict"
+   },
+   "label": "stale_revision",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "workflow_deleted",
+    "message": "This workflow was deleted after it was opened, so your changes were not saved.",
+    "type": "WorkflowDeletedConflict"
+   },
+   "label": "deleted",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "Agents must be enabled before creating agent-based workflows.",
+    "type": "ValueError"
+   },
+   "label": "agents_disabled",
+   "writes": {}
+  }
+ ],
+ "personal_file_sync_calendar": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_authorized_sync_source",
+     "personal",
+     "owner-1",
+     "my-share",
+     "owner-1",
+     []
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "d6aefcf12eb5c6b0f3cb521d4eb632d255f9da9af56f9074f873b7bee7db7af5",
+   "stored_sha256": "214db4dcf8bbc04e087ced6347a45964392d035463e361ece202369930eb836d",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Contract watcher",
+    "next_run_at": "2026-09-29T06:30:00+00:00",
+    "schedule": {
+     "day_of_month": null,
+     "days_of_week": [],
+     "frequency": "daily",
+     "kind": "calendar",
+     "time_of_day": "07:30",
+     "timezone": "Europe/London"
+    },
+    "trigger_type": "file_sync"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "personal_file_sync_group_source_interval": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_authorized_sync_source",
+     "group",
+     "group-alpha",
+     "finance-share",
+     "owner-1",
+     []
+    ],
+    [
+     "assert_group_role",
+     "owner-1",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin"
+     ]
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "75636d9ff27dc2353c2cd6a6894984e6c53bf97d12d9cf038c530242499ab791",
+   "stored_sha256": "d267041a9bb667db3d4b90401c1a6b2a45ac20ce318558a424519b097f7dd4a8",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Finance watcher",
+    "next_run_at": "2026-09-28T12:30:01+00:00",
+    "schedule": {
+     "unit": "minutes",
+     "value": 30
+    },
+    "trigger_type": "file_sync"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_authorized_sync_source",
+     "group",
+     "group-alpha",
+     "finance-share",
+     "owner-1",
+     []
+    ],
+    [
+     "assert_group_role",
+     "owner-1",
+     "group-alpha",
+     [
+      "Owner",
+      "Admin"
+     ]
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "bd979bbe31f2e21ebe2b69262aaa6b279fe318647cddd45ad407ed242c84bef8",
+   "stored_sha256": "82fc8773a95f981257c4505a9a02e392cbae0ff809614e1d7aa40ff9816e50ce",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Finance watcher",
+    "next_run_at": "2026-09-28T12:30:01+00:00",
+    "schedule": {
+     "unit": "minutes",
+     "value": 30
+    },
+    "trigger_type": "file_sync"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "personal_interval_every_run": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "ee3ae5d379b70c7e64b147455b5bb45002c6be49c61a210306ee700c844e9d48",
+   "stored_sha256": "bfd835699523af2e99cc48318e29ab322edb8bd75cc8ee6f5cd39041ac96c443",
+   "summary": {
+    "alert_mode": "every_run",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Queue check",
+    "next_run_at": "2026-09-28T14:00:01+00:00",
+    "schedule": {
+     "unit": "hours",
+     "value": 2
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "reschedule",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "5ee5f34ad0bea1e15192e830396761aaaf7b4f4ab132b9ae651a2fc4ba0ca756",
+   "stored_sha256": "4c2f25622b4f9066eef5af49c5d476d32b126aba2d64e947ecdfcf5d3b2c46b9",
+   "summary": {
+    "alert_mode": "every_run",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Queue check",
+    "next_run_at": "2026-09-28T15:00:03+00:00",
+    "schedule": {
+     "unit": "hours",
+     "value": 3
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "disable",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "17aed7f67b5d3a821e35acffdf1eda59393bc2f6a962b5fbd6d5d749295c121f",
+   "stored_sha256": "89b01597ab0c5c060991be012e95496589ee22c8f102c2add2e30ff4e1754802",
+   "summary": {
+    "alert_mode": "every_run",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": false,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Queue check",
+    "next_run_at": null,
+    "schedule": {
+     "unit": "hours",
+     "value": 3
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "enable",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "1bab9086f50b4ac1e02ae9f396ab5d8bbda4dcd57e1ad15e8cad0132ebf13e88",
+   "stored_sha256": "e8f818535334c8cc7d2fc92a278744276e162c0ff487e8d5fbbca8f7f0fdf655",
+   "summary": {
+    "alert_mode": "every_run",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Queue check",
+    "next_run_at": "2026-09-28T15:00:06+00:00",
+    "schedule": {
+     "unit": "hours",
+     "value": 3
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create_disabled",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "f33cb823e8ed4c712bdba327977ac3c6827e3af9a29736fe752c406d5c2a8356",
+   "stored_sha256": "4aed6d1aaa0c453616803efaa23bd1c19d0f5aa9c7944774d618051d48eba7ca",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000002",
+    "is_enabled": false,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Paused check",
+    "next_run_at": null,
+    "schedule": {
+     "unit": "minutes",
+     "value": 45
+    },
+    "trigger_type": "interval"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000002"
+     ]
+    ]
+   }
+  }
+ ],
+ "personal_m365_run_as": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "4e2c2c3a12db0225d36eeef66989e59935192385c18ecf2ae9020ca9d5c50c35",
+   "stored_sha256": "0e9c3c457861cc5188e776afd3417c190b999e47a84971dcbe8beda7a7bb902c",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "owner-1",
+    "modified_by": "owner-1",
+    "name": "Mail digest",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "describe_keeps_approval",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "2374aca24a6cd72d05534dde69e8ab4e94d827850b4c057cdd94b325ced5aae3",
+   "stored_sha256": "764d3f18f815aa60bfb27b7963717ac3ec895bf3b35acfd97502e82dd9765a8d",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": "approval-1",
+    "m365_run_as_user_id": "owner-1",
+    "modified_by": "owner-1",
+    "name": "Mail digest",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "task_change_clears_approval",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "e35d45f3c4138d71abcfe5bdeb3ca7f89729dd75018843816c158c62413a8782",
+   "stored_sha256": "f7671a4e744a785014089526fb543be4cab5f20a44dcaf771b65be7391ec2b4f",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "owner-1",
+    "modified_by": "owner-1",
+    "name": "Mail digest",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ],
+ "personal_manual_file_sync_defaults": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_authorized_sync_source",
+     "personal",
+     "owner-1",
+     "my-share",
+     "owner-1",
+     []
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "4f1c89b4946f8d51c9b3d117cedf7a31671cc0c01286b199534cc358fe52b648",
+   "stored_sha256": "e82cae84349153cb18331cab4c8db6a87e5ef465099d08a9cd8069f062e73f48",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Sync then read",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_authorized_sync_source",
+     "personal",
+     "owner-1",
+     "my-share",
+     "owner-1",
+     []
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "38d3ae2bd7fcd3a305377aa342a9ba13043cb0bc4868388b25fa183a23db1199",
+   "stored_sha256": "35622a580bf632bbab2aeb27082030d7fab0f75144f99e7a0f068b6a5cbecd3d",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Sync then read",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_authorized_sync_source",
+     "personal",
+     "owner-1",
+     "deleted-share",
+     "owner-1",
+     []
+    ]
+   ],
+   "error": {
+    "code": "file_sync_source_unavailable",
+    "message": "A selected File Sync source is no longer available. Remove it and save again.",
+    "type": "WorkflowSourceUnavailableError"
+   },
+   "label": "missing_source",
+   "writes": {}
+  }
+ ],
+ "personal_manual_v2": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "8217d9adca9f28d86b5eedf39c7f410e4efc8c8ac5d47d9a6e99081ed5918c29",
+   "stored_sha256": "6ebeef4c80e522ad221a702fac9e4c4e697467210daac30653cec5947ce30a44",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Weekly planning",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000003"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "describe",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "e3aaf3033556dcbc0976c42b934a411ad1465738cabbd18d808daa0e77ce2a86",
+   "stored_sha256": "5af903ae5d7cb77b841afa2a2c813e589c01696cb5f4b79aa7282c9588d4918e",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Weekly planning",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000003"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "33d511c25631126dd96ab558560840eca0431102092f66417aad94ebb2811269",
+   "stored_sha256": "117fe36d1b64968037997bad883202cc45856e6baea858e7d26aaac1ac3fa204",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Weekly planning",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000003"
+     ]
+    ]
+   }
+  }
+ ],
+ "personal_references": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "authorize_workflow_reference",
+     {
+      "user_id": "owner-1"
+     },
+     {
+      "document_id": "doc-policy",
+      "id": "policy",
+      "name": "policy",
+      "scope_id": "owner-1",
+      "scope_type": "personal"
+     },
+     "owner-1",
+     [
+      "actor_user_id"
+     ]
+    ],
+    [
+     "authorize_workflow_reference",
+     {
+      "user_id": "owner-1"
+     },
+     {
+      "document_id": "doc-handbook",
+      "id": "handbook",
+      "name": "handbook",
+      "scope_id": "public-1",
+      "scope_type": "public"
+     },
+     "owner-1",
+     [
+      "actor_user_id"
+     ]
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "6e4c3c9290dc216f6d457daef4f27e39e9f80e8e8040e84f371a464779db348a",
+   "stored_sha256": "35e2f0cf3799f579b260f69b1311760c329e78f312030058b89ae0cf0b69639b",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Policy review",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "authorize_workflow_reference",
+     {
+      "user_id": "owner-1"
+     },
+     {
+      "document_id": "doc-policy",
+      "id": "policy",
+      "name": "policy",
+      "scope_id": "owner-1",
+      "scope_type": "personal"
+     },
+     "owner-1",
+     [
+      "actor_user_id"
+     ]
+    ],
+    [
+     "authorize_workflow_reference",
+     {
+      "user_id": "owner-1"
+     },
+     {
+      "document_id": "doc-handbook",
+      "id": "handbook",
+      "name": "handbook",
+      "scope_id": "public-1",
+      "scope_type": "public"
+     },
+     "owner-1",
+     [
+      "actor_user_id"
+     ]
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "f884a9e545197e2943df0f5cebc2fdfdccb08926c108ebef0dba7f6223b25f9f",
+   "stored_sha256": "c8fa552e04273bb896c9e472e43dc052ef031fd5c053b7da8770e89c82492bbc",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 2,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Policy review",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "authorize_workflow_reference",
+     {
+      "user_id": "owner-1"
+     },
+     {
+      "document_id": "forbidden-doc",
+      "id": "secret",
+      "name": "secret",
+      "scope_id": "owner-1",
+      "scope_type": "personal"
+     },
+     "owner-1",
+     [
+      "actor_user_id"
+     ]
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "A shared reference is not available in the selected source scope.",
+    "type": "PermissionError"
+   },
+   "label": "forbidden",
+   "writes": {}
+  }
+ ],
+ "personal_v1_classic": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "definition_version",
+    "results_delivery",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "264a659150c062d85642298b504a011bc22efb16633f34f298971b5e0018903a",
+   "stored_sha256": "74a9e1d4a5583124fa44f6b4482ad38c350eea759ee1a522a2801552b3c16537",
+   "summary": {
+    "alert_mode": "rules",
+    "conversation_id": "conv-personal",
+    "definition_version": 1,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Classic",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "Add at least one workflow task.",
+    "type": "ValueError"
+   },
+   "label": "resave",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ]
+   ],
+   "error": {
+    "code": "workflow_definition_conflict",
+    "message": "This workflow uses chat execution or results settings. Open it in V2 to edit without losing its configuration.",
+    "type": "WorkflowDefinitionConflict"
+   },
+   "label": "classic_update",
+   "writes": {}
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": {
+    "code": null,
+    "message": "Workflow conversation not found or access denied.",
+    "type": "ValueError"
+   },
+   "label": "chat_conversation",
+   "writes": {}
+  }
+ ],
+ "personal_v3_structured": [
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "create",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "flow",
+    "limits",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "10b448a898cd0523fd2421c3514d6a717e6966b45411c1c3c302db73159b3b0a",
+   "stored_sha256": "24d3d46945834e1d9383d00d5829756dd915294c287f8fb251a4cf9822cbe39f",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 3,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Structured",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "create_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  },
+  {
+   "calls": [
+    [
+     "get_settings"
+    ],
+    [
+     "get_settings"
+    ],
+    [
+     "get_user_settings",
+     "owner-1",
+     [],
+     []
+    ]
+   ],
+   "error": null,
+   "label": "resave",
+   "result_keys": [
+    "id",
+    "user_id",
+    "name",
+    "description",
+    "task_prompt",
+    "tasks",
+    "error_handling",
+    "runner_type",
+    "chat_capabilities_enabled",
+    "trigger_type",
+    "is_enabled",
+    "url_access_enabled",
+    "url_access_authorized",
+    "url_access_authorized_by",
+    "url_access_authorized_at",
+    "alert_priority",
+    "alert_mode",
+    "alert_rules",
+    "alert_evaluation",
+    "schedule",
+    "document_action",
+    "analyze",
+    "file_sync",
+    "selected_agent",
+    "model_endpoint_id",
+    "model_id",
+    "model_scope_type",
+    "model_scope_id",
+    "model_provider",
+    "model_binding_summary",
+    "conversation_id",
+    "created_at",
+    "created_by",
+    "modified_at",
+    "modified_by",
+    "updated_at",
+    "status",
+    "last_run_started_at",
+    "last_run_at",
+    "last_run_status",
+    "last_run_error",
+    "last_run_response_preview",
+    "last_run_trigger_source",
+    "run_count",
+    "active_run_id",
+    "cancellation_requested_at",
+    "cancellation_requested_by",
+    "next_run_at",
+    "results_delivery",
+    "definition_version",
+    "reference_inputs",
+    "durable_execution",
+    "flow",
+    "limits",
+    "m365_run_as_user_id",
+    "m365_revision",
+    "m365_binding_approval_id",
+    "definition_revision"
+   ],
+   "result_sha256": "a9e7fcab22f57dca34ffd08a683273247d53e9652e267f003d89e85d53d60ca6",
+   "stored_sha256": "77ff50afb9b666b86fa9d819837341e8a149f059989b3c2fd45553d56fe3e952",
+   "summary": {
+    "alert_mode": "off",
+    "conversation_id": "",
+    "definition_version": 3,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "is_enabled": true,
+    "m365_binding_approval_id": null,
+    "m365_run_as_user_id": "",
+    "modified_by": "owner-1",
+    "name": "Structured",
+    "next_run_at": null,
+    "schedule": {},
+    "trigger_type": "manual"
+   },
+   "writes": {
+    "personal_workflows": [
+     [
+      "replace_item",
+      "00000000-0000-0000-0000-000000000001"
+     ]
+    ]
+   }
+  }
+ ]
+}

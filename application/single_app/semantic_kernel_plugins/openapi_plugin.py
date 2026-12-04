@@ -1,3 +1,4 @@
+# openapi_plugin.py
 """
 OpenAPI Semantic Kernel Plugin
 
@@ -56,8 +57,13 @@ from typing import Dict, Any, List, Optional, Union
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
-from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
+from semantic_kernel_plugins.plugin_invocation_logger import (
+    plugin_function_logger,
+    report_plugin_invocation_failure,
+)
 from functions_debug import debug_print
+from functions_outbound_destinations import OutboundDestinationError
+from functions_outbound_http import guarded_request
 
 
 OPENAPI_REDACTED_VALUE = "***REDACTED***"
@@ -165,7 +171,8 @@ class OpenApiPlugin(BasePlugin):
                  auth: Optional[Dict[str, Any]] = None,
                  manifest: Optional[Dict[str, Any]] = None,
                  openapi_spec_path: Optional[str] = None,
-                 openapi_spec_content: Optional[Dict[str, Any]] = None):
+                 openapi_spec_content: Optional[Dict[str, Any]] = None,
+                 allowed_operations: Optional[List[str]] = None):
         """
         Initialize the OpenAPI plugin with user-provided configuration.
         
@@ -175,6 +182,8 @@ class OpenApiPlugin(BasePlugin):
             manifest: Additional manifest configuration
             openapi_spec_path: Path to the OpenAPI specification file (YAML or JSON) - DEPRECATED
             openapi_spec_content: OpenAPI specification content as parsed dict (preferred)
+            allowed_operations: Optional list of operation IDs/function names to expose.
+                Missing or empty lists allow every operation for backward compatibility.
         """
         import logging
         logging.info(f"[OPEN_API_PLUGIN] Initializing plugin with base_url: {base_url}")
@@ -189,6 +198,11 @@ class OpenApiPlugin(BasePlugin):
         self.base_url = base_url.rstrip('/')  # Remove trailing slash
         self.auth = auth or {}
         self.manifest = manifest or {}
+        self.allowed_operations = {
+            str(operation).strip()
+            for operation in (allowed_operations or [])
+            if str(operation).strip()
+        }
         
         # Track function calls for citations
         self.function_calls = []
@@ -209,6 +223,22 @@ class OpenApiPlugin(BasePlugin):
             import traceback
             logging.error(f"[OPEN_API_PLUGIN] Traceback: {traceback.format_exc()}")
             raise
+
+    def _operation_function_name(self, method: str, path: str, operation: Dict[str, Any]) -> str:
+        """Return the function name used for an OpenAPI operation."""
+        operation_id = operation.get("operationId")
+        if operation_id:
+            return operation_id
+        return f"{method}_{path.replace('/', '_').replace('{', '').replace('}', '')}"
+
+    def _is_operation_allowed(self, operation_id: str) -> bool:
+        """Return whether an operation is enabled for this plugin."""
+        return not self.allowed_operations or operation_id in self.allowed_operations
+
+    def _reject_disallowed_operation(self, operation_id: str) -> None:
+        """Raise a stable error when an operation is present but disabled."""
+        if not self._is_operation_allowed(operation_id):
+            raise PermissionError(f"OpenAPI operation '{operation_id}' is not enabled for this action.")
     
     def _load_openapi_spec(self) -> Dict[str, Any]:
         """Load OpenAPI specification from content or file."""
@@ -298,7 +328,11 @@ class OpenApiPlugin(BasePlugin):
         methods = []
         for path, ops in paths.items():
             for method, op in ops.items():
-                op_id = op.get("operationId", f"{method}_{path.replace('/', '_')}")
+                if not isinstance(op, dict):
+                    continue
+                op_id = self._operation_function_name(method, path, op)
+                if not self._is_operation_allowed(op_id):
+                    continue
                 description = op.get("description", "")
                 parameters = []
                 # Path/query parameters - resolve $ref references first
@@ -435,10 +469,10 @@ class OpenApiPlugin(BasePlugin):
                 if not isinstance(operation, dict):
                     continue
                     
-                operation_id = operation.get("operationId")
-                if not operation_id:
-                    # Generate operation ID if not provided
-                    operation_id = f"{method}_{path.replace('/', '_').replace('{', '').replace('}', '')}"
+                operation_id = self._operation_function_name(method, path, operation)
+                if not self._is_operation_allowed(operation_id):
+                    logging.info(f"[OPEN_API_PLUGIN] Skipping disabled operation: {operation_id}")
+                    continue
                 
                 logging.info(f"[OPEN_API_PLUGIN] Creating function: {operation_id} for {method.upper()} {path}")
                 
@@ -805,6 +839,8 @@ class OpenApiPlugin(BasePlugin):
         import logging
         import datetime
         import time
+
+        self._reject_disallowed_operation(operation_id)
         
         # Log the function call
         logging.info(f"[OPEN_API_PLUGIN] Calling operation: {operation_id} ({method.upper()} {path})")
@@ -1072,26 +1108,26 @@ class OpenApiPlugin(BasePlugin):
             logging.info(f"[OPEN_API_PLUGIN] Query params: {_redact_openapi_value(query_params)}")
             
             if method.lower() == 'get':
-                response = requests.get(full_url, headers=headers, params=query_params, timeout=30)
+                response = guarded_request("GET", full_url, headers=headers, params=query_params, timeout=30)
                 # Log the actual URL that was requested
                 debug_print(f"Actual GET request URL: {_redact_openapi_url(response.url)}")
                 debug_print(f"Response status: {response.status_code}")
                 logging.info(f"[OPEN_API_PLUGIN] Actual GET request URL: {_redact_openapi_url(response.url)}")
             elif method.lower() == 'post':
-                response = requests.post(full_url, headers=headers, params=query_params, json=kwargs, timeout=30)
+                response = guarded_request("POST", full_url, headers=headers, params=query_params, json=kwargs, timeout=30)
                 logging.info(f"[OPEN_API_PLUGIN] Actual POST request URL: {_redact_openapi_url(response.url)}")
             elif method.lower() == 'put':
-                response = requests.put(full_url, headers=headers, params=query_params, json=kwargs, timeout=30)
+                response = guarded_request("PUT", full_url, headers=headers, params=query_params, json=kwargs, timeout=30)
                 logging.info(f"[OPEN_API_PLUGIN] Actual PUT request URL: {_redact_openapi_url(response.url)}")
             elif method.lower() == 'delete':
-                response = requests.delete(full_url, headers=headers, params=query_params, timeout=30)
+                response = guarded_request("DELETE", full_url, headers=headers, params=query_params, timeout=30)
                 logging.info(f"[OPEN_API_PLUGIN] Actual DELETE request URL: {_redact_openapi_url(response.url)}")
             elif method.lower() == 'patch':
-                response = requests.patch(full_url, headers=headers, params=query_params, json=kwargs, timeout=30)
+                response = guarded_request("PATCH", full_url, headers=headers, params=query_params, json=kwargs, timeout=30)
                 logging.info(f"[OPEN_API_PLUGIN] Actual PATCH request URL: {_redact_openapi_url(response.url)}")
             else:
                 # Default to GET for unknown methods
-                response = requests.get(full_url, headers=headers, params=query_params, timeout=30)
+                response = guarded_request("GET", full_url, headers=headers, params=query_params, timeout=30)
                 logging.info(f"[OPEN_API_PLUGIN] Actual GET request URL: {_redact_openapi_url(response.url)}")
             
             debug_print(f"Response status: {response.status_code}")
@@ -1168,6 +1204,7 @@ class OpenApiPlugin(BasePlugin):
                     # Return raw text as fallback
                     raw_text = _redact_openapi_string(response.text)
                     debug_print(f"Returning raw text: {raw_text[:200]}...")
+                    report_plugin_invocation_failure("JSON parse error")
                     return {"error": "JSON parse error", "raw_response": raw_text}
             else:
                 debug_print(f"ERROR - Status {response.status_code}")
@@ -1186,9 +1223,12 @@ class OpenApiPlugin(BasePlugin):
                 
                 debug_print(f"Returning error result: {error_result}")
                 logging.error(f"[OPEN_API_PLUGIN] HTTP {response.status_code} error from {operation_id}: {error_response}")
-                
+                report_plugin_invocation_failure(f"HTTP {response.status_code}")
                 return error_result
                 
+        except OutboundDestinationError as exc:
+            report_plugin_invocation_failure("OpenAPI destination policy rejected the request.")
+            return {"error": exc.public_message, "error_type": "destination_blocked", "operation_id": operation_id}
         except requests.exceptions.RequestException as req_error:
             redacted_request_error = _redact_openapi_string(str(req_error))
             debug_print(f"Request exception: {redacted_request_error}")
@@ -1202,6 +1242,7 @@ class OpenApiPlugin(BasePlugin):
                 "base_url": _redact_openapi_url(self.base_url),
                 "url": _redact_openapi_url(full_url) if 'full_url' in locals() else "unknown",
             }
+            report_plugin_invocation_failure("OpenAPI request failed.")
             return error_result
         except Exception as e:
             redacted_error = _redact_openapi_string(str(e))
@@ -1212,6 +1253,7 @@ class OpenApiPlugin(BasePlugin):
                 "operation_id": operation_id,
                 "exception_type": type(e).__name__
             }
+            report_plugin_invocation_failure("OpenAPI operation failed.")
             return error_result
     
     def _track_function_call(self, operation_id: str, parameters: dict, result: dict, call_start: float, url: str):
@@ -1292,19 +1334,28 @@ class OpenApiPlugin(BasePlugin):
         # Try exact match first
         for path, ops in self.openapi.get("paths", {}).items():
             for method, op in ops.items():
-                if op.get("operationId") == operation_id:
+                if not isinstance(op, dict):
+                    continue
+                candidate_operation_id = self._operation_function_name(method, path, op)
+                if candidate_operation_id == operation_id:
+                    self._reject_disallowed_operation(candidate_operation_id)
                     operation_found = True
                     operation_data = op
                     operation_path = path
                     operation_method = method
+                    operation_id = candidate_operation_id
                     break
             if operation_found:
                 break
         
         # If not found, try common operation name variations
         if not operation_found:
-            available_ops = [op.get("operationId") for path_ops in self.openapi.get("paths", {}).values() 
-                           for op in path_ops.values() if op.get("operationId")]
+            available_ops = [
+                self._operation_function_name(method, path, op)
+                for path, path_ops in self.openapi.get("paths", {}).items()
+                for method, op in path_ops.items()
+                if isinstance(op, dict) and self._is_operation_allowed(self._operation_function_name(method, path, op))
+            ]
             
             # Try removing common prefixes/suffixes
             variations = [
@@ -1328,7 +1379,9 @@ class OpenApiPlugin(BasePlugin):
                         # Find the matched operation
                         for path, ops in self.openapi.get("paths", {}).items():
                             for method, op in ops.items():
-                                if op.get("operationId") == available_op:
+                                if not isinstance(op, dict):
+                                    continue
+                                if self._operation_function_name(method, path, op) == available_op:
                                     operation_found = True
                                     operation_data = op
                                     operation_path = path
@@ -1343,8 +1396,12 @@ class OpenApiPlugin(BasePlugin):
         if not operation_found:
             error_msg = f"Operation '{operation_id}' not found in OpenAPI specification"
             logging.error(f"[OPEN_API_PLUGIN] {error_msg}")
-            available_ops = [op.get("operationId") for path_ops in self.openapi.get("paths", {}).values() 
-                           for op in path_ops.values() if op.get("operationId")]
+            available_ops = [
+                self._operation_function_name(method, path, op)
+                for path, path_ops in self.openapi.get("paths", {}).items()
+                for method, op in path_ops.items()
+                if isinstance(op, dict) and self._is_operation_allowed(self._operation_function_name(method, path, op))
+            ]
             logging.error(f"[OPEN_API_PLUGIN] Available operations: {available_ops}")
             raise ValueError(error_msg)
         

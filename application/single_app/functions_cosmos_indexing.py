@@ -3,12 +3,20 @@
 
 import copy
 import logging
+from collections.abc import Mapping
 from datetime import datetime, timezone
 
 from azure.core import MatchConditions
-from azure.cosmos import PartitionKey
+from azure.core.exceptions import AzureError
+from requests import RequestException
 
+from app_settings_cache import (
+    COSMOS_REPLAY_INDEX_PATH, COSMOS_REPLAY_INDEX_SETTING, cosmos_replay_index_policy_state,
+)
+import config as app_config
 from config import (
+    cosmos_activity_logs_container,
+    cosmos_activity_logs_container_name,
     cosmos_collaboration_messages_container,
     cosmos_collaboration_messages_container_name,
     cosmos_conversations_container,
@@ -28,9 +36,16 @@ from config import (
 from functions_appinsights import log_event
 
 
-COSMOS_INDEXING_POLICY_DEFINITION_VERSION = 2
+COSMOS_INDEXING_POLICY_DEFINITION_VERSION = 3
 COSMOS_INDEXING_POLICY_APPLY_SETTING = 'app_maintenance_apply_cosmos_indexing_policies'
 COSMOS_INDEXING_POLICY_MAX_REPLACE_RETRIES = 3
+COSMOS_INDEXING_FAILURE_MESSAGES = {
+    'invalid_partition_key_definition': 'The existing partition-key definition could not be verified. No update was submitted.',
+    'partition_key_change_rejected': 'Cosmos rejected a partition-key change. Upgrade to the patched application and retry applying indexes.',
+    'indexing_access_denied': 'Cosmos denied access. Ask an administrator to verify the application identity has the required access.',
+    'indexing_conflict': 'The container changed during the update. Refresh status and retry applying indexes.',
+    'indexing_policy_failed': 'Unable to process the indexing policy. Check the server logs before retrying.',
+}
 
 
 def _utc_now_iso():
@@ -48,6 +63,19 @@ def _composite_index(*paths):
 
 
 COSMOS_INDEXING_POLICY_DEFINITIONS = [
+    {
+        'container_name': cosmos_activity_logs_container_name,
+        'container': cosmos_activity_logs_container,
+        'partition_key_path': '/user_id',
+        'description': 'Control Center activity feed keyset ordering with partition-aware ties.',
+        'expected_policy': {
+            'compositeIndexes': [
+                _composite_index(
+                    ('/timestamp', 'descending'), ('/id', 'descending'), ('/user_id', 'descending'),
+                ),
+            ],
+        },
+    },
     {
         'container_name': cosmos_conversations_container_name,
         'container': cosmos_conversations_container,
@@ -147,6 +175,25 @@ COSMOS_INDEXING_POLICY_DEFINITIONS = [
     },
 ]
 
+if getattr(app_config, "cosmos_content_screening_container", None) is not None:
+    COSMOS_INDEXING_POLICY_DEFINITIONS.append({
+        'container_name': app_config.cosmos_content_screening_container_name,
+        'container': app_config.cosmos_content_screening_container,
+        'partition_key_path': '/partition_key',
+        'description': 'Paged screening review queues and durable scan-job work items.',
+        'expected_policy': {
+            'compositeIndexes': [
+                _composite_index(('/kind', 'ascending'), ('/scope_key', 'ascending'), ('/sort_key', 'ascending')),
+                _composite_index(('/kind', 'ascending'), ('/actor_id', 'ascending'), ('/sort_key', 'ascending')),
+                _composite_index(('/kind', 'ascending'), ('/status', 'ascending'), ('/sort_key', 'ascending')),
+                _composite_index(
+                    ('/kind', 'ascending'), ('/job_id', 'ascending'),
+                    ('/status', 'ascending'), ('/sort_key', 'ascending'),
+                ),
+            ],
+        },
+    })
+
 
 def _normalize_composite_path(path_definition):
     path = str((path_definition or {}).get('path') or '').strip()
@@ -222,6 +269,20 @@ def _is_precondition_failed_error(exc):
 
 
 def _replace_container_indexing_policy(definition, container_properties, desired_policy):
+    partition_key = (container_properties or {}).get('partitionKey')
+    if (
+        not isinstance(partition_key, Mapping)
+        or partition_key.get('kind') not in ('Hash', 'MultiHash')
+        or not isinstance(partition_key.get('paths'), list)
+        or not partition_key['paths']
+        or any(not isinstance(path, str) or not path.startswith('/') or len(path) < 2 for path in partition_key['paths'])
+        or (partition_key['kind'] == 'Hash' and len(partition_key['paths']) != 1)
+        or ('version' in partition_key and (
+            type(partition_key['version']) is not int or partition_key['version'] not in (1, 2)
+        ))
+    ):
+        raise ValueError('Container partition-key metadata is missing or invalid.')
+
     replace_kwargs = {}
     etag = (container_properties or {}).get('_etag')
     if etag:
@@ -239,10 +300,44 @@ def _replace_container_indexing_policy(definition, container_properties, desired
 
     cosmos_database.replace_container(
         container=definition['container_name'],
-        partition_key=PartitionKey(path=definition['partition_key_path']),
+        # PartitionKey(path=...) defaults to version 2, changing legacy immutable keys.
+        partition_key=copy.deepcopy(dict(partition_key)),
         indexing_policy=desired_policy,
         **replace_kwargs,
     )
+
+
+def _indexing_failure_details(exc):
+    if isinstance(exc, ValueError):
+        code = 'invalid_partition_key_definition'
+    elif getattr(exc, 'status_code', None) == 400 and 'partition key cannot be changed' in str(exc).lower():
+        code = 'partition_key_change_rejected'
+    elif getattr(exc, 'status_code', None) in (401, 403):
+        code = 'indexing_access_denied'
+    elif _is_precondition_failed_error(exc):
+        code = 'indexing_conflict'
+    else:
+        code = 'indexing_policy_failed'
+    return code, COSMOS_INDEXING_FAILURE_MESSAGES[code]
+
+
+def sanitize_cosmos_indexing_result(result):
+    """Keep historical indexing errors safe when older maintenance state is returned."""
+    sanitized = copy.deepcopy(result)
+    if not isinstance(sanitized, dict):
+        return None
+    for container in sanitized.get('containers') or []:
+        if isinstance(container, dict) and container.get('status') == 'failed':
+            code = container.get('error_code')
+            if code not in COSMOS_INDEXING_FAILURE_MESSAGES:
+                code = (
+                    'partition_key_change_rejected'
+                    if 'partition key cannot be changed' in str(container.get('error', '')).lower()
+                    else 'indexing_policy_failed'
+                )
+            container['error_code'] = code
+            container['error'] = COSMOS_INDEXING_FAILURE_MESSAGES[code]
+    return sanitized
 
 
 def _evaluate_single_indexing_policy(definition, apply_changes=False):
@@ -334,6 +429,7 @@ def run_cosmos_indexing_policy_maintenance(apply_changes=False):
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
+            error_code, error_message = _indexing_failure_details(exc)
             results.append({
                 'container_name': definition.get('container_name'),
                 'partition_key_path': definition.get('partition_key_path'),
@@ -342,7 +438,8 @@ def run_cosmos_indexing_policy_maintenance(apply_changes=False):
                 'apply_requested': bool(apply_changes),
                 'applied': False,
                 'definition_version': COSMOS_INDEXING_POLICY_DEFINITION_VERSION,
-                'error': str(exc),
+                'error_code': error_code,
+                'error': error_message,
             })
 
     failed_count = sum(1 for result in results if result.get('status') == 'failed')
@@ -366,3 +463,92 @@ def run_cosmos_indexing_policy_maintenance(apply_changes=False):
 def get_cosmos_indexing_policy_status():
     """Return report-only Cosmos indexing policy status for admin diagnostics."""
     return run_cosmos_indexing_policy_maintenance(apply_changes=False)
+
+
+def _index_policy_json(value):
+    if isinstance(value, Mapping):
+        return {key: _index_policy_json(item) for key, item in value.items() if item is not None}
+    if isinstance(value, list):
+        return [_index_policy_json(item) for item in value]
+    return value
+
+
+def _read_replay_index_status(settings):
+    status = {
+        'enabled': settings.get(COSMOS_REPLAY_INDEX_SETTING) is True,
+        'redis_enabled': bool(settings.get('enable_redis_cache')),
+        'database': app_config.cosmos_database_name,
+        'container': app_config.cosmos_settings_container_name,
+        'excluded_path': COSMOS_REPLAY_INDEX_PATH,
+        'policy_state': 'unavailable',
+        'proposed_policy': None,
+    }
+    try:
+        properties = app_config.cosmos_settings_container.read()
+        policy = properties['indexingPolicy']
+        status['policy_state'] = cosmos_replay_index_policy_state(policy)
+    except (AzureError, AttributeError, KeyError, TypeError) as error:
+        log_event('[COSMOS_INDEXING] Replay index status unavailable.',
+                  extra={'error_type': type(error).__name__}, level=logging.WARNING)
+        return status, None
+    if status['policy_state'] == 'missing':
+        desired = _index_policy_json(policy)
+        desired['excludedPaths'] = [*(desired.get('excludedPaths') or []), {'path': COSMOS_REPLAY_INDEX_PATH}]
+        status['proposed_policy'] = desired
+    return status, properties
+
+
+def _apply_replay_exclusion(settings, properties, desired):
+    from functions_cosmos_throughput import (
+        CosmosThroughputError, _arm_request, build_cosmos_container_resource_ids, build_cosmos_resource_ids,
+    )
+
+    ids = build_cosmos_container_resource_ids(build_cosmos_resource_ids(settings), app_config.cosmos_settings_container_name)
+    current = _arm_request('GET', ids['container_id'])
+    resource = current.get('properties', {}).get('resource', {})
+    etag = resource.get('_etag')
+    if (
+        ids['database_name'] != app_config.cosmos_database_name
+        or resource.get('id') != app_config.cosmos_settings_container_name
+        or not etag or etag != properties.get('_etag')
+        or not resource.get('_rid') or resource['_rid'] != properties.get('_rid')
+        or resource.get('partitionKey') != properties.get('partitionKey')
+        or not isinstance(resource.get('indexingPolicy'), Mapping)
+    ):
+        raise CosmosThroughputError("The management target or current container revision could not be verified.")
+    arm_policy = _index_policy_json(resource['indexingPolicy'])
+    data_policy = _index_policy_json(properties['indexingPolicy'])
+    if arm_policy != data_policy:
+        raise CosmosThroughputError("Azure and the data endpoint disagree on the current indexing policy.")
+    updated = _index_policy_json({
+        key: value for key, value in resource.items() if not key.startswith('_') and key != 'statistics'
+    })
+    updated['indexingPolicy'] = desired
+    payload = {
+        **{key: current[key] for key in ('location', 'tags') if current.get(key) is not None},
+        'properties': {'resource': updated, 'options': {}},
+    }
+    _arm_request('PUT', ids['container_id'], payload=payload, if_match=etag)
+
+
+def get_cosmos_replay_index_status(settings, *, apply=False):
+    """Read or add only the replay text exclusion on the app's settings container."""
+    from functions_cosmos_throughput import CosmosThroughputError
+
+    status, properties = _read_replay_index_status(settings)
+    if not apply or status['redis_enabled'] or status['policy_state'] != 'missing':
+        return status
+    try:
+        _apply_replay_exclusion(settings, properties, status['proposed_policy'])
+    except (AzureError, CosmosThroughputError, RequestException) as error:
+        log_event('[COSMOS_INDEXING] Replay exclusion could not be applied automatically.',
+                  extra={'error_type': type(error).__name__, 'status_code': getattr(error, 'status_code', None)},
+                  level=logging.WARNING)
+        fresh, _ = _read_replay_index_status(settings)
+        if fresh['policy_state'] == 'missing':
+            fresh['policy_state'] = 'manual'
+        return fresh
+    verified, _ = _read_replay_index_status(settings)
+    if verified['policy_state'] == 'missing':
+        verified['policy_state'] = 'pending'
+    return verified

@@ -12,7 +12,7 @@ from datetime import datetime
 from azure.core import MatchConditions
 from azure.cosmos import exceptions
 from config import cosmos_global_actions_container
-from functions_action_manifest import McpConfigurationError, bind_action_origin
+from functions_action_manifest import McpConfigurationError, bind_action_origin, resolve_action_type
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id
 from functions_keyvault import keyvault_plugin_save_helper, keyvault_plugin_get_helper, keyvault_plugin_delete_helper, SecretReturnType
@@ -22,6 +22,7 @@ from functions_workspace_identities import (
     validate_action_identity_reference,
 )
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
+from functions_agent_delegation import validate_agent_action_for_scope
 from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload, validate_legacy_action_update
 from functions_legacy_action_management import (
     authorize_scoped_mcp_secret_read,
@@ -30,6 +31,8 @@ from functions_legacy_action_management import (
     validate_scoped_mcp_action,
 )
 from functions_settings import get_settings
+from functions_mcp_tool_pinning import validate_mcp_tool_pinning_for_save
+from functions_m365_operations import is_m365_action_type
 
 
 def _clean_action(action, return_type, action_id=None):
@@ -120,26 +123,41 @@ def get_global_action(action_id, return_type=SecretReturnType.TRIGGER):
         raise
 
 
-def save_global_action(action_data, user_id=None):
+MANAGED_M365_ACTION_MESSAGE = (
+    "Microsoft 365 sources are turned on and configured in Admin Settings > Enterprise Connections."
+)
+
+
+def save_global_action(action_data, user_id=None, managed=False):
     """
     Save or update a global action.
-    
+
     Args:
         action_data (dict): Action data to save
         user_id (str, optional): The user ID of the person performing the action
-        
+        managed (bool): True only for the Enterprise Connections switch, the one
+            writer of global Microsoft 365 actions.
+
     Returns:
         dict: Saved action data or None if failed
     """
     try:
         submitted_action = action_data
         action_data = normalize_m365_action_payload(action_data)
+        if is_m365_action_type(resolve_action_type(action_data)) and not managed:
+            raise ValueError(MANAGED_M365_ACTION_MESSAGE)
+        if not managed:
+            action_data = {key: value for key, value in action_data.items() if key != 'managed_by'}
         action_data = prepare_scoped_action(action_data, "global", "global")
         if user_id is None:
             user_id = get_current_user_id()
         actor_user_id = user_id
         if not user_id:
             user_id = "system"
+
+        action_data = validate_agent_action_for_scope(
+            action_data, user_id=user_id, scope_type="global", scope_id="global",
+        )
 
         # Ensure required fields
         if not action_data.get('id'):
@@ -160,6 +178,7 @@ def save_global_action(action_data, user_id=None):
             existing_action = None
 
         validate_legacy_action_update(submitted_action, existing_action)
+        validate_mcp_tool_pinning_for_save(action_data, existing_action)
         legacy_type = is_legacy_msgraph_type(action_data.get('type'))
         if legacy_type:
             action_data['type'] = 'msgraph'

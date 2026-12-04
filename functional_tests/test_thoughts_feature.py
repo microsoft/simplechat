@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_thoughts_feature.py
 """
 Functional test for Processing Thoughts feature.
-Version: 0.241.004
+Version: 0.261.538
 Implemented in: 0.239.003
 
 This test ensures that the Processing Thoughts feature is properly implemented
@@ -469,7 +470,8 @@ def test_thoughts_app_registration():
 
         checks = {
             'import register function': 'register_route_backend_thoughts' in content,
-            'register call': 'register_route_backend_thoughts(app)' in content,
+            # Routes register on blueprints since 094424bc0.
+            'register call': "register_route_blueprint('backend_thoughts', register_route_backend_thoughts, user_required_blueprint)" in content,
         }
 
         all_passed = True

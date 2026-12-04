@@ -15,6 +15,27 @@
                 </button>
             </div>
 
+            <section class="card p-3 mb-4" aria-labelledby="support-consent-heading" data-support-exports="consent">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h3 id="support-consent-heading" class="h5">Support data requests</h3>
+                    <button class="btn btn-outline-secondary" type="button" data-support-consent-refresh>Refresh support requests</button>
+                </div>
+                <p class="text-muted">Only requests for your own personal conversations appear here. An admin role cannot approve another person's data release.</p>
+                <div class="alert alert-danger d-none" role="alert" data-support-consent-error></div>
+                <div class="row g-3">
+                    <div class="col-lg-4"><div data-support-consent-list>Loading support-data requests...</div><button class="btn btn-sm btn-outline-secondary d-none" type="button" data-support-consent-more>Load more support requests</button></div>
+                    <div class="col-lg-8" data-support-consent-detail></div>
+                </div>
+            </section>
+
+            {% if settings.enable_content_screening %}
+            <!-- Content Screening Notice -->
+            <div class="alert alert-info" id="contentScreeningApprovalsNotice">
+                To review uploaded documents that content screening is holding, open
+                <a class="alert-link" href="/content-review">Content review</a>.
+            </div>
+            {% endif %}
+
             <!-- Approvals Controls -->
             <div class="row mb-3">
                 <div class="col-md-4">
@@ -33,6 +54,7 @@
                 <div class="col-md-3">
                     <select class="form-select" id="approvalTypeFilterSelect">
                         <option value="all">All Types</option>
+                        <option value="content_screening_review">Content Screening Review</option>
                         <option value="take_ownership">Take Ownership</option>
                         <option value="transfer_ownership">Transfer Ownership</option>
                         <option value="delete_documents">Delete Documents</option>
@@ -322,11 +344,13 @@
 {% endblock %}
 
 {% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/support-exports.js') }}?v={{ config['VERSION'] }}"></script>
 <script src="{{ url_for('static', filename='js/chat/chat-m365-approvals.js') }}"></script>
 <script src="{{ url_for('static', filename='js/chat/chat-m365-connect.js') }}"></script>
 <script src="{{ url_for('static', filename='js/m365-pending-actions.js') }}"></script>
 <script src="{{ url_for('static', filename='js/approvals/m365-approvals.js') }}"></script>
 <script src="{{ url_for('static', filename='js/approvals/m365-requests.js') }}"></script>
+<script src="{{ url_for('static', filename='js/content-screening-approvals.js') }}?v={{ config['VERSION'] }}"></script>
 <script>
 // Toast notification helper
 window.showToast = function(message, type = 'info') {
@@ -501,6 +525,9 @@ window.ApprovalManager = {
         if (window.SimpleChatM365ApprovalList.isM365Approval(approval)) {
             return window.SimpleChatM365ApprovalList.renderRow(approval, () => this.loadApprovals(this.currentPage));
         }
+        if (window.ContentScreening.isScreeningApproval(approval)) {
+            return window.ContentScreening.renderScreeningApprovalRow(approval);
+        }
         const tr = document.createElement('tr');
         
         // Status badge
@@ -589,6 +616,10 @@ window.ApprovalManager = {
                 this.loadApprovals(this.currentPage);
                 return;
             }
+            if (window.ContentScreening.isScreeningApproval(approval)) {
+                window.location.assign(window.ContentScreening.screeningApprovalLink(approval));
+                return;
+            }
             
             // Populate modal with approval details
             this.populateApprovalDetails(approval, action);
@@ -605,7 +636,12 @@ window.ApprovalManager = {
     
     // Populate approval modal with details
     populateApprovalDetails: function(approval, action) {
+        if (window.ContentScreening.isScreeningApproval(approval)) {
+            window.ContentScreening.renderScreeningApprovalDetails(approval);
+            return;
+        }
         const modal = document.getElementById('approvalActionModal');
+        delete modal.dataset.screeningReview;
         const modalTitle = modal.querySelector('.modal-title');
         const approveBtn = document.getElementById('approvalApproveBtn');
         const denyBtn = document.getElementById('approvalDenyBtn');
@@ -691,6 +727,7 @@ window.ApprovalManager = {
     // Handle approval
     handleApprove: async function() {
         const modal = document.getElementById('approvalActionModal');
+        if (modal.dataset.screeningReview === "true") return;
         const approvalId = modal.getAttribute('data-approval-id');
         const groupId = modal.getAttribute('data-group-id');
         const comment = document.getElementById('approvalActionComment').value.trim();
@@ -747,6 +784,7 @@ window.ApprovalManager = {
     // Handle denial
     handleDeny: async function() {
         const modal = document.getElementById('approvalActionModal');
+        if (modal.dataset.screeningReview === "true") return;
         const approvalId = modal.getAttribute('data-approval-id');
         const groupId = modal.getAttribute('data-group-id');
         const comment = document.getElementById('approvalActionComment').value.trim();

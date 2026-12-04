@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Cosmos throughput refresh logging.
-Version: 0.250.037
+Version: 0.261.550
 Implemented in: 0.241.149
 Read-only status refresh fixed in: 0.250.037
 
@@ -30,9 +30,10 @@ def test_refresh_route_logs_request_lifecycle():
     source = _read_file(ROUTE_FILE)
     expected_markers = [
         "refresh_id = str(uuid.uuid4())",
-        "[CosmosThroughput] Admin status refresh requested.",
-        "[CosmosThroughput] Admin status refresh completed.",
-        "[CosmosThroughput] Failed to load admin status.",
+        # #1160 (2abda5219) standardized the route log tag.
+        "[COSMOS_THROUGHPUT] Admin status refresh requested.",
+        "[COSMOS_THROUGHPUT] Admin status refresh completed.",
+        "[COSMOS_THROUGHPUT] Failed to load admin status.",
         "elapsed_ms",
     ]
 

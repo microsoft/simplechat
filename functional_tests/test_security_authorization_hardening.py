@@ -1,7 +1,7 @@
 # test_security_authorization_hardening.py
 """
 Functional test for security authorization hardening.
-Version: 0.241.022
+Version: 0.261.516
 Implemented in: 0.241.007; 0.241.010; 0.241.011; 0.241.013; 0.241.014; 0.241.022
 
 This test ensures Azure AI Search filter literals are escaped, active group
@@ -92,7 +92,7 @@ FIX_DOC = os.path.join(
     "docs",
     "explanation",
     "fixes",
-    "v0.241.020",
+    "v0.241.022",
     "PUBLIC_WORKSPACE_DETAILS_DISCLOSURE_FIX.md",
 )
 
@@ -124,6 +124,26 @@ def load_functions(file_path, function_names, namespace=None):
     exec_namespace = dict(namespace or {})
     exec(compile(module, file_path, "exec"), exec_namespace)
     return exec_namespace, source
+
+
+def load_workspace_branding():
+    """The workspace summary's branding helpers and their constants, from their own module."""
+    path = os.path.join(ROOT_DIR, "application", "single_app", "functions_workspace_branding.py")
+    wanted = {
+        "DEFAULT_WORKSPACE_HERO_COLOR", "WORKSPACE_HERO_COLOR_PATTERN",
+        "normalize_workspace_hero_color", "get_workspace_logo_metadata",
+    }
+    nodes = [
+        node for node in ast.parse(read_file_text(path), filename=path).body
+        if (isinstance(node, ast.FunctionDef) and node.name in wanted) or (
+            isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id in wanted for target in node.targets)
+        )
+    ]
+    assert len(nodes) == len(wanted)
+    namespace = {"re": sys.modules["re"]}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), path, "exec"), namespace)
+    return namespace
 
 
 def extract_function_source(source_text, function_name):
@@ -220,6 +240,7 @@ def test_public_workspace_details_route_limits_non_member_payloads():
             "build_public_workspace_public_summary",
             "build_public_workspace_member_payload",
         },
+        load_workspace_branding(),
     )
     build_public_summary = namespace["build_public_workspace_public_summary"]
     build_member_payload = namespace["build_public_workspace_member_payload"]
@@ -302,12 +323,21 @@ def test_approval_access_helper_enforces_visibility_and_eligibility():
 
     namespace, _ = load_functions(
         APPROVALS_FILE,
-        {"_can_user_view", "_can_user_approve", "get_authorized_approval"},
+        {
+            "_can_user_view", "_can_user_approve", "_can_user_deny", "get_authorized_approval",
+            "_normalize_user_roles", "_get_approval_metadata", "get_approval_roles_for_request_type",
+        },
         {
             "Dict": Dict,
             "Any": Any,
             "List": List,
+            "Optional": sys.modules["typing"].Optional,
             "TYPE_DELETE_USER_DOCUMENTS": "delete_user_documents",
+            "TYPE_CONTENT_SCREENING_REVIEW": "content_screening_review",
+            # These are group approval requests; none is an M365 approval.
+            "is_m365_approval": lambda approval: False,
+            "is_m365_approval_subject": lambda approval, user_id: False,
+            "SAFETY_USER_APPROVAL_TYPES": {"warn_user", "suspend_user", "block_user"},
         },
     )
     approval_doc = {
@@ -357,9 +387,9 @@ def test_history_fallback_revalidation_filters_revoked_scope():
         if user_id == "user-1" and group_doc.get("id") == "group-allowed"
         else None
     )
-    namespace["get_user_visible_public_workspace_ids_from_settings"] = (
-        lambda user_id: ["workspace-allowed"]
-    )
+    namespace["get_public_source_workspace_ids"] = lambda user_id, **kwargs: ["workspace-allowed"]
+    # No public chat scope was admitted for this turn, so there is no narrower public set.
+    namespace["aggregate_public_workspace_ids"] = lambda user_id: None
 
     build_params = namespace["build_prior_grounded_document_search_parameters"]
     revalidate = namespace["revalidate_prior_grounded_document_search_parameters"]
@@ -412,10 +442,21 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
             "_normalize_requested_scope_ids",
             "_get_authorized_chat_scope_context",
             "_authorize_personal_conversation_access",
+            "_resolve_authorized_conversation_context",
         },
         {
             "CosmosResourceNotFoundError": DummyNotFoundError,
             "cosmos_conversations_container": DummyConversationContainer({"id": "conv-1", "user_id": "user-1"}),
+            # Plain personal conversations: not a shared conversation's record, not linked to one.
+            "is_shared_conversation_backing": lambda conversation_item: False,
+            "build_conversation_participation_context": load_functions(
+                os.path.join(ROOT_DIR, "application", "single_app", "functions_collaboration.py"),
+                {"build_conversation_participation_context"},
+                {
+                    "is_collaboration_source_conversation": lambda conversation_item: False,
+                    "get_collaboration_conversation_for_source": lambda conversation_item: None,
+                },
+            )[0]["build_conversation_participation_context"],
         },
     )
     namespace["find_group_by_id"] = lambda group_id: {"id": group_id}
@@ -424,7 +465,9 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
         if user_id == "user-1" and group_doc.get("id") == "group-allowed"
         else None
     )
-    namespace["get_user_visible_public_workspace_ids_from_settings"] = lambda user_id: ["workspace-allowed"]
+    namespace["get_public_source_workspace_ids"] = lambda user_id, **kwargs: ["workspace-allowed"]
+    # No public chat scope was admitted for this turn, so there is no narrower public set.
+    namespace["aggregate_public_workspace_ids"] = lambda user_id: None
 
     scope_context = namespace["_get_authorized_chat_scope_context"](
         "user-1",
@@ -460,9 +503,9 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
 
     assert "active_group_ids[0] if active_group_ids else data.get('active_group_id')" not in source
     assert "active_public_workspace_ids = [active_public_workspace_id]" not in extract_function_source(source, "chat_api")
-    assert source.find("_authorize_personal_conversation_access(user_id, requested_conversation_id)") < source.find(
-        "CHAT_STREAM_REGISTRY.start_session(user_id, finalized_conversation_id)"
-    )
+    stream_route = extract_function_source(source, "chat_stream_api")
+    authorized_at = stream_route.find("_authorize_personal_conversation_access(user_id, requested_conversation_id)")
+    assert 0 <= authorized_at < stream_route.find("CHAT_STREAM_REGISTRY.start_session(")
 
     print("✅ Chat conversation ownership and scope canonicalization passed")
 
@@ -478,7 +521,7 @@ def test_tabular_plugin_binds_request_scopes_before_blob_access():
         "def _resolve_authorized_scope_arguments(",
         "authorized_context = self._resolve_authorized_scope_arguments(",
         "override and self._is_authorized_blob_location(",
-        "return json.dumps({\"error\": str(exc)})",
+        "return json.dumps(self._tabular_error_payload(exc))",
     ]
     missing = [snippet for snippet in required_snippets if snippet not in source]
     assert not missing, f"Missing tabular authorization snippets: {missing}"
@@ -503,7 +546,7 @@ def test_fact_memory_plugin_uses_authorized_request_scope():
         "scope_type=authorized_scope['scope_type']",
         "scope_id=authorized_scope['scope_id']",
         "conversation_id=authorized_scope['conversation_id']",
-        "[FactMemoryPlugin] Overriding mismatched fact-memory scope in tool call.",
+        "[FACT_MEMORY_PLUGIN] Overriding mismatched fact-memory scope in tool call.",
     ]
     missing = [snippet for snippet in required_snippets if snippet not in source]
     assert not missing, f"Missing fact-memory authorization snippets: {missing}"

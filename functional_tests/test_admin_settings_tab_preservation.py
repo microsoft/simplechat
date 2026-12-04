@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
+# test_admin_settings_tab_preservation.py
 """
 Functional test for admin settings tab preservation fix.
-Version: 0.229.032
+Version: 0.261.538
 Implemented in: 0.229.032
 
 This test ensures that when saving admin settings from any tab, 
 the user stays on the same tab after the page reload instead of 
 being redirected to the general tab.
+
+Since c1bfca2a8 the tab strip renders from ``admin_settings_nav.ADMIN_NAV``;
+the pre-rework tab ids (general, ai-models, safety, ...) resolve through
+``LEGACY_TAB_REDIRECTS`` so a saved tab still lands on a live pane.
 """
 
 import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.templates import compose_if_admin_settings  # noqa: E402
+from test_support.nav import get_tab_ids  # noqa: E402
+from admin_settings_nav import resolve_admin_tab_id  # noqa: E402
 
 def test_admin_settings_tab_preservation_javascript():
     """Test the JavaScript logic for tab preservation."""
@@ -94,7 +102,7 @@ def test_admin_settings_html_structure():
             return False
             
         with open(admin_settings_html_path, 'r', encoding='utf-8') as f:
-            html_content = f.read()
+            html_content = compose_if_admin_settings(admin_settings_html_path, f.read())
             
         # Check for required HTML elements
         required_elements = [
@@ -115,26 +123,30 @@ def test_admin_settings_html_structure():
             print(f"❌ Missing required HTML elements: {missing_elements}")
             return False
             
-        # Check for specific tabs that should have data-bs-target attributes
-        required_tabs = [
-            'data-bs-target="#general"',
-            'data-bs-target="#ai-models"',
-            'data-bs-target="#agents"',
-            'data-bs-target="#safety"'
-        ]
-        
-        found_tabs = []
-        for tab in required_tabs:
-            if tab in html_content:
-                found_tabs.append(tab)
-                
-        if len(found_tabs) < 3:  # At least 3 tabs should be present
-            print(f"❌ Insufficient tab targets found. Found: {found_tabs}")
+        # Every tab button targets its own pane, rendered from the navigation map.
+        if 'data-bs-target="#{{ admin_tab.id }}"' not in html_content:
+            print("❌ Tab buttons are not rendered from the navigation map")
             return False
-            
-        print(f"✅ HTML structure supports tab preservation. Found {len(found_tabs)} tabs")
+
+        tab_ids = get_tab_ids()
+        missing_panes = [
+            tab_id for tab_id in tab_ids
+            if f'id="{tab_id}" role="tabpanel"' not in html_content
+        ]
+        if missing_panes:
+            print(f"❌ Navigation tabs without a pane: {missing_panes}")
+            return False
+
+        # Tabs saved before the rework still restore to a live pane.
+        legacy_tabs = ['general', 'ai-models', 'agents', 'safety', 'search-extract']
+        unresolved = [tab for tab in legacy_tabs if resolve_admin_tab_id(tab) not in tab_ids]
+        if unresolved:
+            print(f"❌ Saved tabs that no longer resolve: {unresolved}")
+            return False
+
+        print(f"✅ HTML structure supports tab preservation. Found {len(tab_ids)} tabs")
         return True
-        
+
     except Exception as e:
         print(f"❌ Error testing HTML structure: {e}")
         import traceback

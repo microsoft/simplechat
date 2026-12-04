@@ -1,0 +1,239 @@
+# functions_workflow_policy_errors.py
+"""Bootstrap-free, non-retryable workflow policy failures shared by the runner and journal."""
+
+import re
+from collections.abc import Mapping
+
+from functions_model_capabilities import ModelTokenBudgetError
+
+
+# A request's sizes, in the units of its estimator, under the names telemetry keeps. The
+# telemetry filter replaces the value of any key containing "token" with a present flag, as
+# it would a credential, so the audit's own names never reach the log.
+_CONTEXT_BUDGET_LOG_COUNTS = (
+    ("input_tokens", "input_size"), ("input_budget_tokens", "input_budget"),
+    ("context_window_tokens", "context_window"),
+    ("effective_context_window_tokens", "effective_context_window"),
+    ("max_input_tokens", "max_input"), ("max_output_tokens", "max_output"),
+    ("output_reserve_tokens", "output_reserve"), ("safety_tokens", "safety_margin"),
+)
+# Closed codes. The estimator says whether the sizes are tokens or a byte upper bound.
+_CONTEXT_BUDGET_LOG_CODES = (
+    ("limit_source", "limit_source"), ("limit_status", "limit_status"),
+    ("output_reservation", "output_reservation"), ("decision", "budget_decision"),
+    ("token_estimator", "size_estimator"), ("token_estimator_source", "size_estimator_source"),
+)
+_CONTEXT_BUDGET_CODE_RE = re.compile(r"[a-z][a-z0-9_]{0,39}(?:\+[a-z][a-z0-9_]{0,39})?")
+_MODEL_BUDGET_MESSAGES = {
+    "model_context_invalid": "The selected model's token configuration is invalid. Review its token limits and response length.",
+    "model_context_unavailable": "Configure verified token limits and a response length for the selected text-generation model.",
+    "model_generation_unbounded": "The selected model needs a verified total-generation token allowance, including reasoning.",
+}
+
+_DEFINITIVE_PROVIDER_STATUS_CODES = {400, 401, 403, 404, 405, 415, 422}
+WORKFLOW_FAILURE_FIELDS = (
+    "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
+    "correlation_reference", "provider_status", "provider_error_type",
+    "model_protocol", "request_stage", "missing_capability", "request_outcome",
+)
+
+
+def safe_workflow_failure_summary(value):
+    """Public history accepts a typed allowlist, not exception objects or arbitrary details."""
+    if not isinstance(value, Mapping):
+        return {}
+    summary = {}
+    for key in WORKFLOW_FAILURE_FIELDS:
+        item = value.get(key)
+        if key == "error" and isinstance(item, str):
+            summary[key] = item[:2000]
+        elif key == "provider_status" and type(item) is int and 100 <= item <= 599:
+            summary[key] = item
+        elif key == "terminal_failure" and type(item) is bool:
+            summary[key] = item
+        elif key == "effect_certainty" and item in ("none", "possible", "committed"):
+            summary[key] = item
+        elif key not in ("error", "provider_status", "terminal_failure", "effect_certainty") and (
+            isinstance(item, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,120}", item)
+        ):
+            summary[key] = item
+    return summary
+
+
+def workflow_result_availability(record, *, legacy=False):
+    """Absence of a committed artifact never proves absence of generated content."""
+    summary = record.get("workflow_result") or {}
+    if isinstance(summary.get("result_ref"), Mapping):
+        return {"available": True, "reason": "committed"}
+    completeness = summary.get("task_completeness") or {}
+    if completeness.get("status") in ("incomplete", "invalid", "checking", "correcting"):
+        return {"available": False, "reason": "candidate_unverified"}
+    if legacy and "workflow_result" not in record and "workflow_validation" not in record:
+        return {"available": False, "reason": "legacy_preview_only"}
+    return {"available": False, "reason": "not_committed"}
+
+
+class WorkflowPolicyError(ValueError):
+    """An application refusal that must finish the attempt, not replay its operations."""
+
+    def __init__(self, code, public_message):
+        self.code = code
+        self.public_message = public_message
+        super().__init__(public_message)
+
+
+class WorkflowTaskPolicyError(RuntimeError):
+    """Keep the task runner's RuntimeError contract while preserving a reviewed policy reason."""
+
+    def __init__(self, code, public_message, **details):
+        self.code = code
+        self.public_message = public_message
+        self.details = dict(details)
+        super().__init__(public_message)
+
+
+class WorkflowContextBudgetError(WorkflowPolicyError):
+    """Required input remains durable but cannot fit the selected request."""
+
+    def __init__(self, audit):
+        self.audit = audit
+        budget_name = (
+            "the compatibility input budget (model limits are unverified)"
+            if audit.get("limit_source") == "compatibility_policy"
+            else "the selected model's input budget"
+        )
+        super().__init__(
+            "workflow_context_budget_exceeded",
+            f"The complete workflow input exceeds {budget_name} "
+            f"({audit['input_tokens']} estimated tokens; {audit['input_budget_tokens']} available). "
+            "The upstream result is retained without truncation. Configure verified model limits, "
+            "select a larger context window, or process the input in explicit batches.",
+        )
+
+
+def context_budget_log_fields(audit):
+    """What a budget audit may say in telemetry: counts and closed codes, never content.
+
+    A limit drawn from two origins is joined with "+" in the audit and with "_and_" here,
+    because telemetry keeps a code only when it is one lowercase word.
+    """
+    if not isinstance(audit, dict):
+        return {}
+    fields = {name: audit[key] for key, name in _CONTEXT_BUDGET_LOG_COUNTS if type(audit.get(key)) is int}
+    for key, name in _CONTEXT_BUDGET_LOG_CODES:
+        value = audit.get(key)
+        if type(value) is str and _CONTEXT_BUDGET_CODE_RE.fullmatch(value):
+            fields[name] = value.replace("+", "_and_")
+    return fields
+
+
+def _workflow_policy_failure(error):
+    """Project only application-owned policy failures, never arbitrary provider exception text."""
+    if isinstance(error, (WorkflowPolicyError, WorkflowTaskPolicyError)):
+        failure = {
+            "error_code": error.code,
+            "error": error.public_message,
+            "effect_certainty": "none",
+            "terminal_failure": True,
+        }
+        if isinstance(error, WorkflowTaskPolicyError):
+            failure.update(safe_workflow_failure_summary(error.details))
+        return failure
+    if isinstance(error, ModelTokenBudgetError):
+        code = error.code if error.code in _MODEL_BUDGET_MESSAGES else "model_context_invalid"
+        return {
+            "error_code": code,
+            "error": _MODEL_BUDGET_MESSAGES[code],
+            "effect_certainty": "none",
+            "terminal_failure": True,
+        }
+
+    from functions_ai_connections import AIConnectionError
+    from functions_model_endpoint_diagnostics import SanitizedModelEndpointError
+    from functions_model_endpoint_validation import ModelEndpointValidationError
+    from model_endpoint_profiles import GenAIMilRequestError
+
+    if isinstance(error, AIConnectionError):
+        return {
+            "error_code": error.code or "invalid_model_selection",
+            "error": error.public_message,
+            "failure_phase": "request",
+            "effect_certainty": "none",
+            "terminal_failure": True,
+        }
+    if isinstance(error, ModelEndpointValidationError):
+        return {
+            "error_code": "model_endpoint_configuration_invalid",
+            "error": error.public_message,
+            "failure_phase": "request",
+            "effect_certainty": "none",
+            "terminal_failure": True,
+        }
+    if isinstance(error, GenAIMilRequestError):
+        definitive = error.status_code in _DEFINITIVE_PROVIDER_STATUS_CODES
+        failure = {
+            "error_code": error.code,
+            "error": error.public_message,
+            "failure_phase": "provider",
+            "effect_certainty": "none",
+            "terminal_failure": definitive,
+        }
+        if error.reference:
+            failure["correlation_reference"] = error.reference
+        return failure
+    if isinstance(error, SanitizedModelEndpointError) and isinstance(error.status_code, int):
+        definitive = error.status_code in _DEFINITIVE_PROVIDER_STATUS_CODES
+        failure = {
+            "error_code": "model_provider_request_failed",
+            "error": error.public_message,
+            "failure_phase": "provider",
+            "effect_certainty": "none",
+            "terminal_failure": definitive,
+        }
+        if error.correlation_reference:
+            failure["correlation_reference"] = error.correlation_reference
+        return failure
+    return None
+
+
+def workflow_policy_failure(error):
+    failure = _workflow_policy_failure(error)
+    if failure is None:
+        return None
+    failure.update(workflow_failure_diagnostics(error))
+    if getattr(error, "operation_effect_certainty", None) in ("possible", "committed"):
+        failure.update(effect_certainty=error.operation_effect_certainty, terminal_failure=False)
+    return safe_workflow_failure_summary(failure)
+
+
+def workflow_failure_diagnostics(error):
+    """Return safe failure facts without turning an ambiguous effect into policy success."""
+    from functions_model_endpoint_diagnostics import SanitizedModelEndpointError
+    from functions_model_endpoint_validation import ModelEndpointValidationError
+    from model_endpoint_profiles import GenAIMilRequestError
+
+    if isinstance(error, ModelEndpointValidationError):
+        return safe_workflow_failure_summary({
+            "missing_capability": error.missing_capability, "request_stage": error.request_stage,
+        })
+    if isinstance(error, GenAIMilRequestError):
+        return safe_workflow_failure_summary({
+            "provider_status": error.status_code, "provider_error_type": type(error).__name__,
+            "effect_certainty": "none" if type(error.status_code) is int else "possible",
+            "error": error.public_message, "error_code": error.code, "failure_phase": "provider",
+            "correlation_reference": error.reference,
+        })
+
+    if not isinstance(error, SanitizedModelEndpointError):
+        return {}
+    diagnostics = {
+        "failure_phase": "provider",
+        "effect_certainty": error.operation_effect_certainty,
+        "error": error.public_message, "error_code": "model_provider_request_failed",
+        "provider_status": error.status_code, "provider_error_type": error.error_type,
+        "model_protocol": error.protocol, "request_stage": error.request_stage,
+        "request_outcome": "rejected" if error.status_code is not None else "unconfirmed",
+    }
+    if error.correlation_reference:
+        diagnostics["correlation_reference"] = error.correlation_reference
+    return safe_workflow_failure_summary(diagnostics)

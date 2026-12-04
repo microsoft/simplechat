@@ -2,7 +2,7 @@
 # test_azd_managed_identity_preflight.py
 """
 Functional test for AZD managed identity RBAC preflight.
-Version: 0.250.001
+Version: 0.261.550
 Implemented in: 0.242.057
 
 This test ensures managed identity deployments fail before provisioning when
@@ -73,10 +73,13 @@ def test_azd_managed_identity_preflight() -> bool:
         "managed_identity",
         "README managed identity guidance",
     )
+    # 5f987300b dropped the README's key fallback: with
+    # configureApplicationPermissions=true, key authentication still needs the
+    # same role-assignment rights, and the README now says so.
     require_contains(
         readme_content,
-        "azd env set AUTHENTICATION_TYPE key",
-        "README key fallback guidance",
+        "Switching to key-based authentication does not remove the Key Vault or other shared application-permission requirements",
+        "README key authentication permission guidance",
     )
     require_contains(
         fix_doc_content,

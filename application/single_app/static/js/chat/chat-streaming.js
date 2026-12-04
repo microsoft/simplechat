@@ -15,14 +15,53 @@ import { showToast } from './chat-toast.js';
 import { applyScopeLock } from './chat-documents.js';
 import { beginStreamingThoughtSession, clearStreamingThoughtSession, handleStreamingThought, markStreamingThoughtContentStarted, stopThoughtPolling } from './chat-thoughts.js';
 import { destroyInlineCharts, hydrateInlineCharts } from './chat-inline-charts.js';
+import { destroyInlineDiagrams, hydrateInlineDiagrams } from './chat-inline-diagrams.js';
 import { hydrateInlineImageProposals } from './chat-inline-image-proposals.js';
+import { hydrateMath } from './chat-math.js';
 import { escapeHtml } from './chat-utils.js';
 import { requestDesktopNotificationPermissionIfNeeded, showDesktopConversationNotification } from './chat-desktop-notifications.js';
+import { getMessageReasoningAdjustments, renderMessageReasoningAdjustments } from './chat-reasoning.js';
+import { getAnalysisContextRevision, offerSavedAnalysis, readSavedAnalyses } from './chat-analysis-results.js';
+import {
+    actionRecoveryHeaders, getActionRecoveryRevision, prepareActionRequest, setActionRecoveryResume, showActionRecovery,
+} from './chat-action-recovery.js';
 
 let currentStreamController = null;
 let currentStreamContext = null;
 const MAX_STREAM_CLIENT_ERROR_LENGTH = 500;
 const USER_MESSAGE_PERSISTED_EVENT_TYPE = 'user_message_persisted';
+
+window.SimpleChatActionCredentials?.setContinuationConsumer(continueActionCredentialStream);
+setActionRecoveryResume(body => {
+    const { action_recovery: previousDecision, ...pending } = body;
+    sendMessageWithStreaming(
+        { ...pending, action_recovery_nonce: crypto.randomUUID() }, null, pending.conversation_id,
+    );
+});
+
+export function continueActionCredentialStream(requestFactory, conversationId) {
+    if (!isConversationCurrentlyActive(conversationId)) {
+        return Promise.reject(new Error('The active conversation changed.'));
+    }
+    return new Promise((resolve, reject) => {
+        let completed = false;
+        consumeStreamingResponse(requestFactory, createStreamingPlaceholder('Continuing'), null, {
+            allowRecovery: false,
+            recoveryConversationId: conversationId,
+            onDone: data => {
+                completed = true;
+                resolve(data);
+            },
+            onError: () => {
+                completed = true;
+                reject(new Error('Unable to continue the blocked action.'));
+            },
+            onFinally: () => {
+                if (!completed) reject(new Error('The continuation was interrupted.'));
+            },
+        });
+    });
+}
 
 window.addEventListener('m365-chat-resumed', event => {
     const conversationId = event.detail?.conversationId;
@@ -249,7 +288,10 @@ function normalizeStreamHttpUrl(value) {
     }
 
     try {
-        const parsedUrl = new URL(rawUrl);
+        const localBase = rawUrl.startsWith('/') && !rawUrl.startsWith('//')
+            ? window.location.origin
+            : undefined;
+        const parsedUrl = new URL(rawUrl, localBase);
         if (!['http:', 'https:'].includes(parsedUrl.protocol) || !parsedUrl.hostname) {
             return '';
         }
@@ -274,6 +316,32 @@ function getStreamErrorPayload(errorDetails) {
 function getStreamAuthUrl(errorDetails) {
     const errorPayload = getStreamErrorPayload(errorDetails);
     return normalizeStreamHttpUrl(errorPayload.auth_url || errorPayload.consent_url || '');
+}
+
+function normalizeAgentCredentialEditUrl(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)
+        || value.can_edit !== true || typeof value.edit_url !== 'string') {
+        return null;
+    }
+    const patterns = {
+        personal: /^\/v2\/workspace\/agents\/([A-Za-z0-9._~%-]+)\?section=model$/,
+        group: /^\/v2\/groups\/([A-Za-z0-9._~%-]+)\/agents\/([A-Za-z0-9._~%-]+)\?section=model$/,
+        global: /^\/v2\/admin\/agents\/([A-Za-z0-9._~%-]+)\?section=model$/
+    };
+    if (!Object.hasOwn(patterns, value.scope)) return null;
+    const match = patterns[value.scope].exec(value.edit_url);
+    if (!match) return null;
+    try {
+        for (const segment of match.slice(1)) {
+            const id = decodeURIComponent(segment);
+            if (!id || id.length > 512 || id !== id.trim() || id === '.' || id === '..'
+                || /[/\\?#,\x00-\x1f\x7f]/.test(id)) return null;
+        }
+    } catch {
+        // Invalid encoded identifiers must not become navigation targets.
+        return null;
+    }
+    return value.edit_url;
 }
 
 function isM365SignInRequired(errorDetails) {
@@ -318,7 +386,87 @@ function appendRateLimitMessage(errorBanner, markdownText) {
     errorBanner.appendChild(messageContainer);
 }
 
-function appendStreamErrorBanner(contentElement, errorMessage, errorDetails = {}) {
+function getStreamErrorPersistenceNote(errorPayload, hasPartialContent) {
+    // Only a persisted assistant reply carries message_id; approval payloads
+    // use message_persisted for the user message alone.
+    if (errorPayload.message_persisted === true && errorPayload.message_id) {
+        return 'The partial content above has been saved.';
+    }
+    if (hasPartialContent) {
+        return 'The partial content above was not saved and will not appear after a reload.';
+    }
+    return '';
+}
+
+function appendAgentCredentialRecoveryNotice(contentElement, message, safeAgentUrl, persistenceNote) {
+    const prefix = /^(Agent (?:credentials|connection settings) need updating)\.\s*/.exec(message);
+    const heading = prefix ? prefix[1] : 'Agent connection needs attention';
+    const detail = prefix ? message.slice(prefix[0].length) : message;
+    const notice = document.createElement('section');
+    notice.className = 'border rounded-3 bg-body text-body p-3 p-md-4 mt-2';
+    notice.style.maxWidth = '45rem';
+    notice.setAttribute('role', 'alert');
+    notice.setAttribute('data-agent-credential-recovery', '');
+    const title = document.createElement('h3');
+    title.className = 'h6 fw-semibold mb-0';
+    title.textContent = heading;
+    notice.appendChild(title);
+    if (safeAgentUrl && detail) {
+        const description = document.createElement('p');
+        description.className = 'text-body-secondary mt-2 mb-0';
+        description.textContent = detail;
+        notice.appendChild(description);
+    }
+    const steps = document.createElement('ol');
+    steps.className = 'list-unstyled row g-4 mt-1 mb-0';
+    steps.setAttribute('aria-label', 'Agent credential recovery');
+    steps.setAttribute('role', 'list');
+    for (const [index, label] of [safeAgentUrl ? 'Update the connection' : 'Request an update', 'Return to this chat'].entries()) {
+        const step = document.createElement('li');
+        step.className = 'col-12 col-md-6 d-flex align-items-start gap-2';
+        const number = document.createElement('span');
+        number.className = 'border rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 text-body-secondary';
+        number.style.width = '24px';
+        number.style.height = '24px';
+        number.setAttribute('aria-hidden', 'true');
+        number.textContent = String(index + 1);
+        const copy = document.createElement('div');
+        const caption = document.createElement('p');
+        caption.className = 'fw-semibold mb-2';
+        caption.textContent = label;
+        copy.appendChild(caption);
+        if (index === 0 && safeAgentUrl) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-primary d-inline-flex align-items-center gap-2 px-3 py-2';
+            button.style.minHeight = '44px';
+            button.setAttribute('aria-label', 'Update agent credentials (opens in a new tab)');
+            button.setAttribute('aria-description', 'The agent editor opens in a new tab. After saving, select Retry on your message, or start a new conversation.');
+            button.textContent = 'Update agent credentials';
+            button.addEventListener('click', () => window.open(safeAgentUrl, '_blank', 'noopener,noreferrer'));
+            const icon = document.createElement('i');
+            icon.className = 'bi bi-box-arrow-up-right';
+            icon.setAttribute('aria-hidden', 'true');
+            button.appendChild(icon);
+            copy.appendChild(button);
+        }
+        const help = document.createElement('p');
+        help.className = 'text-body-secondary mt-2 mb-0';
+        help.textContent = index === 0
+            ? safeAgentUrl ? 'The agent editor opens in a new tab.' : detail || message
+            : `${safeAgentUrl ? 'After saving' : 'After the agent is updated'}, select Retry on your message, or start a new conversation.`;
+        copy.appendChild(help);
+        step.append(number, copy);
+        steps.appendChild(step);
+    }
+    const footer = document.createElement('p');
+    footer.className = 'border-top pt-3 mt-4 mb-0 text-body-secondary';
+    footer.textContent = ['Nothing retries automatically.', persistenceNote].filter(Boolean).join(' ');
+    notice.append(steps, footer);
+    contentElement.appendChild(notice);
+}
+
+function appendStreamErrorBanner(contentElement, errorMessage, errorDetails = {}, hasPartialContent = false) {
     const errorPayload = getStreamErrorPayload(errorDetails);
     const m365SignInRequired = isM365SignInRequired(errorPayload);
     if (m365SignInRequired && window.SimpleChatM365Connect) {
@@ -328,12 +476,22 @@ function appendStreamErrorBanner(contentElement, errorMessage, errorDetails = {}
     const authRequired = errorPayload.auth_required === true;
     const rateLimited = errorPayload.rate_limited === true;
     const authUrl = getStreamAuthUrl(errorPayload);
+    const agentEditUrl = normalizeAgentCredentialEditUrl(errorPayload.agent_credential_recovery);
     const displayMessage = String(
         errorMessage || errorPayload.error || errorPayload.message || 'An unknown streaming error occurred.'
     ).trim();
+    const recovery = errorPayload.agent_credential_recovery;
+    const recoveryReadOnly = recovery?.can_edit === false && ['personal', 'group', 'global'].includes(recovery.scope);
+    if (!authRequired && !rateLimited && (agentEditUrl || recoveryReadOnly)) {
+        appendAgentCredentialRecoveryNotice(
+            contentElement, displayMessage, agentEditUrl, getStreamErrorPersistenceNote(errorPayload, hasPartialContent),
+        );
+        return;
+    }
 
     const errorBanner = document.createElement('div');
     errorBanner.className = 'alert alert-warning mt-2 mb-0';
+    errorBanner.setAttribute('role', 'alert');
 
     const icon = document.createElement('i');
     icon.className = rateLimited
@@ -381,18 +539,28 @@ function appendStreamErrorBanner(contentElement, errorMessage, errorDetails = {}
     detailRow.className = 'mt-1';
 
     const detailText = document.createElement('small');
+    const persistenceNote = getStreamErrorPersistenceNote(errorPayload, hasPartialContent);
     if (rateLimited) {
-        detailText.textContent = 'Wait a moment before sending the message again. Any partial content above has been saved.';
+        detailText.textContent = ['Wait a moment before sending the message again.', persistenceNote].filter(Boolean).join(' ');
     } else if (m365SignInRequired) {
         detailText.textContent = 'Refresh the page to restore Microsoft 365 connection controls.';
     } else if (authRequired) {
         detailText.textContent = 'After access is granted, send the message again.';
+    } else if (errorPayload.type === 'm365_approval_required') {
+        detailText.textContent = 'The request continues after the approval is decided.';
+    } else if (errorPayload.agent_credential_recovery) {
+        detailText.textContent = [
+            'After the agent is updated, return to this chat and retry your message. It will not retry automatically.',
+            persistenceNote
+        ].filter(Boolean).join(' ');
     } else {
-        detailText.textContent = 'Response may be incomplete. The partial content above has been saved.';
+        detailText.textContent = ['Response may be incomplete.', persistenceNote].filter(Boolean).join(' ');
     }
 
-    detailRow.appendChild(detailText);
-    errorBanner.appendChild(detailRow);
+    if (detailText.textContent) {
+        detailRow.appendChild(detailText);
+        errorBanner.appendChild(detailRow);
+    }
     contentElement.appendChild(errorBanner);
 }
 
@@ -492,12 +660,19 @@ async function requestStreamCancellation(streamContext = currentStreamContext) {
                 'Content-Type': 'application/json',
             },
             credentials: 'same-origin',
-            body: JSON.stringify({ reason: 'user_requested' }),
+            body: JSON.stringify({ reason: 'user_requested', submission_id: streamContext.submissionId }),
         });
 
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
             throw new Error(errorData.error || `Failed to stop stream (${response.status})`);
+        }
+        const result = await response.json();
+        if (streamContext.submissionId && !['accepted', 'already_completed'].includes(result.outcome)) {
+            throw new Error('Stopping could not be confirmed. Refresh to check saved work.');
+        }
+        if (result.outcome === 'already_completed') {
+            showToast('This response already completed. Refresh to see the saved answer.', 'info');
         }
 
         return true;
@@ -580,12 +755,12 @@ export function applyStreamingUserMessagePersistence(data = {}, tempUserMessageI
     return persistedUserMessageId;
 }
 
-async function getStreamingStatus(conversationId) {
+async function getStreamingStatus(conversationId, submissionId = null) {
     if (!conversationId) {
         return null;
     }
 
-    const statusResponse = await fetch(`/api/chat/stream/status/${conversationId}`, {
+    const statusResponse = await fetch(`/api/chat/stream/status/${encodeURIComponent(conversationId)}${submissionId ? `?submission_id=${encodeURIComponent(submissionId)}` : ''}`, {
         credentials: 'same-origin',
     });
     const statusData = await statusResponse.json().catch(() => ({}));
@@ -604,6 +779,8 @@ async function attemptStreamingRecovery(conversationId, failedMessageId, tempUse
         onFinally = null,
         reconnectStatusLabel = 'Reconnecting...',
         persistedUserMessageId = null,
+        analysisContextRevision = getAnalysisContextRevision(),
+        submissionId = null,
     } = options;
 
     if (!conversationId) {
@@ -611,7 +788,7 @@ async function attemptStreamingRecovery(conversationId, failedMessageId, tempUse
     }
 
     try {
-        const statusData = await getStreamingStatus(conversationId);
+        const statusData = await getStreamingStatus(conversationId, submissionId);
         if (!statusData?.pending) {
             void reportClientStreamEvent('stream_recovery_unavailable', {
                 conversation_id: conversationId,
@@ -619,6 +796,9 @@ async function attemptStreamingRecovery(conversationId, failedMessageId, tempUse
                 reattachable: Boolean(statusData?.reattachable),
                 status: statusData?.status || null,
             });
+            return false;
+        }
+        if (!isConversationCurrentlyActive(conversationId)) {
             return false;
         }
 
@@ -640,7 +820,7 @@ async function attemptStreamingRecovery(conversationId, failedMessageId, tempUse
             status: statusData?.status || null,
         });
         return consumeStreamingResponse(
-            signal => fetch(`/api/chat/stream/reattach/${conversationId}`, {
+            signal => fetch(`/api/chat/stream/reattach/${encodeURIComponent(conversationId)}${submissionId ? `?submission_id=${encodeURIComponent(submissionId)}` : ''}`, {
                 method: 'GET',
                 credentials: 'same-origin',
                 signal,
@@ -655,6 +835,8 @@ async function attemptStreamingRecovery(conversationId, failedMessageId, tempUse
                 recoveryConversationId: conversationId,
                 reconnectStatusLabel,
                 initialPersistedUserMessageId: persistedUserMessageId,
+                analysisContextRevision,
+                submissionId,
             },
         );
     } catch (error) {
@@ -675,6 +857,10 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
         fallbackAgentInfo = null,
         initialPersistedUserMessageId = null,
         onM365Resume = null,
+        actionRecoveryBody = null,
+        actionRecoveryRevision = getActionRecoveryRevision(),
+        analysisContextRevision = getAnalysisContextRevision(),
+        submissionId = null,
     } = options;
 
     if (currentStreamController) {
@@ -692,11 +878,13 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
         explicitCancelEndpoint: Boolean(cancelEndpoint),
         cancelEndpoint: resolveCancelEndpoint(recoveryConversationId, cancelEndpoint),
         cancellationRequested: false,
+        submissionId,
     };
     currentStreamContext = streamContext;
     attachStreamingStopButton(tempAiMessageId, streamContext);
     const streamStartedAt = Date.now();
     let accumulatedContent = '';
+    let reasoningAdjustments = [];
     let hasStreamedContent = false;
     let streamError = false;
     let streamCompleted = false;
@@ -759,6 +947,40 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
         );
     }
 
+    function pauseForActionRecovery(data) {
+        if (data?.type !== 'action_recovery_required' || !actionRecoveryBody) return false;
+        streamCompleted = true;
+        stopThoughtPolling();
+        clearStreamingThoughtSession(tempAiMessageId);
+        removeStreamingStopButton(tempAiMessageId);
+        getStreamingMessageElement(tempAiMessageId)?.remove();
+        clearCurrentStreamController(abortController);
+        showActionRecovery(data, actionRecoveryBody, actionRecoveryRevision);
+        if (typeof onFinally === 'function') onFinally();
+        return true;
+    }
+
+    function pauseForActionCredentials(data) {
+        if (data?.type !== 'action_credentials_required') return false;
+        streamCompleted = true;
+        stopThoughtPolling();
+        clearStreamingThoughtSession(tempAiMessageId);
+        removeStreamingStopButton(tempAiMessageId);
+        clearCurrentStreamController(abortController);
+        finalizePendingUserMessageMetadata();
+        enablePersistedUserMessageActions();
+        if (accumulatedContent) {
+            updateStreamingMessage(tempAiMessageId, accumulatedContent);
+            getStreamingMessageElement(tempAiMessageId)?.querySelector('.streaming-cursor')?.remove();
+        } else {
+            removeStreamingPlaceholder(tempAiMessageId);
+        }
+        window.SimpleChatActionCredentials?.handleEvent(data);
+        if (typeof onDone === 'function') onDone({ status: 'waiting_for_credentials' });
+        if (typeof onFinally === 'function') onFinally();
+        return true;
+    }
+
     function pauseForMicrosoft365SignIn(data) {
         if (!isM365SignInRequired(data)) {
             return false;
@@ -795,6 +1017,8 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
         if (response.headers?.get('Content-Type')?.includes('application/json')) {
             return response.json().then(data => {
                 capturePendingActions(data);
+                if (pauseForActionRecovery(data)) return;
+                if (pauseForActionCredentials(data)) return;
                 if (pauseForMicrosoft365SignIn(data)) {
                     recoverPendingActions();
                     return;
@@ -842,6 +1066,18 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
         function processStreamData(data) {
             eventCount += 1;
             lastChunkAt = Date.now();
+            if (pauseForActionRecovery(data)) return true;
+            if (pauseForActionCredentials(data)) return true;
+            if (Array.isArray(data.reasoning_adjustments) || Array.isArray(data.metadata?.reasoning_adjustments)) {
+                reasoningAdjustments = getMessageReasoningAdjustments(data, reasoningAdjustments);
+                renderMessageReasoningAdjustments(getStreamingMessageElement(tempAiMessageId), reasoningAdjustments);
+            }
+            if (data.done && reasoningAdjustments.length) {
+                data = {
+                    ...data,
+                    metadata: { ...(data.metadata || {}), reasoning_adjustments: reasoningAdjustments },
+                };
+            }
 
             if (data.type === 'm365_pending_action') {
                 updateStreamContextConversation(streamContext, data.conversation_id);
@@ -913,7 +1149,7 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
                     event_count: eventCount,
                     error_message: data.error,
                 });
-                handleStreamError(tempAiMessageId, data.partial_content || accumulatedContent, data.error, data);
+                handleStreamError(tempAiMessageId, resolveStreamContent(data, accumulatedContent), data.error, data);
                 if (
                     data.message_persisted
                     && data.message_id
@@ -983,7 +1219,11 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
                 updateStreamContextConversation(streamContext, data.conversation_id || data.conversationId);
             }
 
-            if (data.content) {
+            if (data.replace_content === true) {
+                accumulatedContent = resolveStreamContent(data, '');
+                hasStreamedContent = Boolean(accumulatedContent);
+                updateStreamingMessage(tempAiMessageId, accumulatedContent);
+            } else if (data.content) {
                 accumulatedContent += data.content;
                 hasStreamedContent = true;
                 updateStreamingMessage(tempAiMessageId, accumulatedContent);
@@ -1000,7 +1240,7 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
                 finalizePendingUserMessageMetadata();
                 enablePersistedUserMessageActions();
 
-                if (data.cancelled || data.canceled || data.type === 'cancelled' || data.type === 'canceled') {
+                if (!data.blocked && (data.cancelled || data.canceled || data.type === 'cancelled' || data.type === 'canceled')) {
                     finalizeCancelledStreamingMessage(
                         tempAiMessageId,
                         tempUserMessageId,
@@ -1024,7 +1264,9 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
                     tempAiMessageId,
                     tempUserMessageId,
                     data,
-                    fallbackAgentInfo
+                    fallbackAgentInfo,
+                    accumulatedContent,
+                    analysisContextRevision,
                 );
                 showDesktopConversationNotification(data);
 
@@ -1051,6 +1293,10 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
 
             try {
                 const data = JSON.parse(jsonStr);
+                const eventName = eventBlock.split('\n').find(line => line.startsWith('event:'))?.slice(6).trim();
+                if (eventName === 'action_credentials_required' && !data.type) {
+                    data.type = eventName;
+                }
                 return processStreamData(data);
             } catch (error) {
                 console.error('Error parsing SSE data:', error);
@@ -1116,6 +1362,8 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
                                     onFinally,
                                     reconnectStatusLabel,
                                     persistedUserMessageId,
+                                    analysisContextRevision,
+                                    submissionId,
                                 },
                             );
                             if (recovered) {
@@ -1195,6 +1443,8 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
                             onFinally,
                             reconnectStatusLabel,
                             persistedUserMessageId,
+                            submissionId,
+                            analysisContextRevision,
                         },
                     );
                     if (recovered) {
@@ -1217,6 +1467,16 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
         readStream();
         
     }).catch(async error => {
+        if (error.actionRecoveryStopped) {
+            stopThoughtPolling();
+            clearStreamingThoughtSession(tempAiMessageId);
+            removeStreamingStopButton(tempAiMessageId);
+            getStreamingMessageElement(tempAiMessageId)?.remove();
+            clearCurrentStreamController(abortController);
+            if (!error.actionRecoveryCancelled && !abortController.signal.aborted && typeof onError === 'function') onError(error.message, error);
+            if (typeof onFinally === 'function') onFinally();
+            return;
+        }
         capturePendingActions(getStreamErrorPayload(error));
         recoverPendingActions();
         if (abortController.signal.aborted) {
@@ -1237,9 +1497,11 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
             return;
         }
 
+        if (pauseForActionRecovery(getStreamErrorPayload(error))) return;
         if (pauseForMicrosoft365SignIn(getStreamErrorPayload(error))) {
             return;
         }
+        if (pauseForActionCredentials(getStreamErrorPayload(error))) return;
 
         stopThoughtPolling();
         console.error('Streaming request error:', error);
@@ -1289,24 +1551,42 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
 
 export function sendMessageWithStreaming(messageData, tempUserMessageId, currentConversationId, options = {}) {
     const { endpoint = '/api/chat/stream' } = options;
+    if (!messageData.image_generation && !messageData.analysis_result_context && !messageData.workflow_result_context) {
+        messageData = { ...messageData, submission_id: messageData.submission_id || crypto.randomUUID() };
+    }
     void requestDesktopNotificationPermissionIfNeeded();
     const tempAiMessageId = createStreamingPlaceholder();
     const recoveryConversationId = currentConversationId || messageData?.conversation_id || window.currentConversationId || null;
 
     return consumeStreamingResponse(
-        signal => fetch(endpoint, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify(messageData),
-            signal,
-        }),
+        async signal => {
+            let prepared;
+            try {
+                prepared = await prepareActionRequest(messageData, signal);
+                if (!prepared || signal.aborted) {
+                    const cancelled = new Error('Request cancelled before sending. Your message is preserved.');
+                    cancelled.actionRecoveryCancelled = true;
+                    throw cancelled;
+                }
+            } catch (error) {
+                error.actionRecoveryStopped = true;
+                throw error;
+            }
+            return fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...actionRecoveryHeaders() },
+                credentials: 'same-origin',
+                body: JSON.stringify(prepared),
+                signal,
+            });
+        },
         tempAiMessageId,
         tempUserMessageId,
         {
             ...options,
+            submissionId: messageData.submission_id,
+            actionRecoveryBody: messageData,
+            actionRecoveryRevision: getActionRecoveryRevision(),
             recoveryConversationId,
             onM365Resume: approvalData => {
                 const resumedPayload = {
@@ -1334,6 +1614,7 @@ export function sendMessageWithStreaming(messageData, tempUserMessageId, current
 
 export async function reattachStreamingConversation(conversationId, options = {}) {
     const { statusLabel = 'Reconnecting...' } = options;
+    const analysisContextRevision = options.analysisContextRevision ?? getAnalysisContextRevision();
 
     if (!conversationId) {
         return false;
@@ -1344,10 +1625,14 @@ export async function reattachStreamingConversation(conversationId, options = {}
         if (!statusData?.pending) {
             return false;
         }
+        if (!isConversationCurrentlyActive(conversationId)) {
+            return false;
+        }
 
+        const submissionId = statusData.submission_id || null;
         const tempAiMessageId = createStreamingPlaceholder(statusLabel);
         return consumeStreamingResponse(
-            signal => fetch(`/api/chat/stream/reattach/${conversationId}`, {
+            signal => fetch(`/api/chat/stream/reattach/${encodeURIComponent(conversationId)}${submissionId ? `?submission_id=${encodeURIComponent(submissionId)}` : ''}`, {
                 method: 'GET',
                 credentials: 'same-origin',
                 signal,
@@ -1358,6 +1643,8 @@ export async function reattachStreamingConversation(conversationId, options = {}
                 allowRecovery: false,
                 recoveryConversationId: conversationId,
                 reconnectStatusLabel: statusLabel,
+                analysisContextRevision,
+                submissionId,
             },
         );
     } catch (error) {
@@ -1380,7 +1667,9 @@ export function updateStreamingMessage(messageId, content) {
             const renderedContent = renderAiMessageContent(content);
             contentElement.innerHTML = renderedContent.htmlContent;
             restoreStableStreamingChartNodes(contentElement, stableChartNodes);
+            void hydrateMath(contentElement);
             hydrateInlineCharts(messageElement);
+            hydrateInlineDiagrams(messageElement);
             hydrateInlineImageProposals(messageElement);
         } else {
             contentElement.textContent = content;
@@ -1451,12 +1740,13 @@ function restoreStableStreamingChartNodes(contentElement, stableChartNodes) {
         chartNodes.forEach(chartNode => {
             if (!reusedChartNodes.has(chartNode)) {
                 destroyInlineCharts(chartNode);
+                destroyInlineDiagrams(chartNode);
             }
         });
     });
 }
 
-function appendStoppedResponseBanner(messageElement, hasPartialContent) {
+function appendStoppedResponseBanner(messageElement, hasPartialContent, reason = 'provider_interrupted') {
     const contentElement = messageElement?.querySelector('.message-text');
     if (!contentElement || contentElement.querySelector('.stream-stopped-banner')) {
         return;
@@ -1471,7 +1761,7 @@ function appendStoppedResponseBanner(messageElement, hasPartialContent) {
     banner.appendChild(icon);
 
     const strong = document.createElement('strong');
-    strong.textContent = 'Stopped by you.';
+    strong.textContent = reason === 'user_requested' ? 'Stopped by you.' : 'Response interrupted.';
     banner.appendChild(strong);
 
     banner.appendChild(document.createTextNode(
@@ -1481,7 +1771,7 @@ function appendStoppedResponseBanner(messageElement, hasPartialContent) {
     contentElement.appendChild(banner);
 }
 
-function renderStoppedContent(messageElement, partialContent) {
+function renderStoppedContent(messageElement, partialContent, reason) {
     const contentElement = messageElement?.querySelector('.message-text');
     if (!contentElement) {
         return;
@@ -1497,7 +1787,9 @@ function renderStoppedContent(messageElement, partialContent) {
         if (typeof marked !== 'undefined' && typeof DOMPurify !== 'undefined') {
             const renderedContent = renderAiMessageContent(normalizedContent);
             contentElement.innerHTML = renderedContent.htmlContent;
+            void hydrateMath(contentElement);
             hydrateInlineCharts(messageElement);
+            hydrateInlineDiagrams(messageElement);
         } else {
             contentElement.textContent = normalizedContent;
         }
@@ -1505,12 +1797,21 @@ function renderStoppedContent(messageElement, partialContent) {
         contentElement.textContent = 'Response stopped before any content was received.';
     }
 
-    appendStoppedResponseBanner(messageElement, Boolean(normalizedContent));
+    appendStoppedResponseBanner(messageElement, Boolean(normalizedContent), reason);
+}
+
+export function resolveStreamContent(data, fallbackContent = '') {
+    if (typeof data.full_content === 'string') return data.full_content;
+    if (data.replace_content === true) {
+        return typeof data.content === 'string' ? data.content
+            : typeof data.partial_content === 'string' ? data.partial_content : '';
+    }
+    return typeof data.partial_content === 'string' ? data.partial_content : fallbackContent;
 }
 
 function finalizeCancelledStreamingMessage(messageId, userMessageId, finalData, fallbackContent = '') {
     const messageElement = getStreamingMessageElement(messageId);
-    const partialContent = finalData.full_content || finalData.partial_content || fallbackContent || '';
+    const partialContent = resolveStreamContent(finalData, fallbackContent);
 
     removeStreamingStopButton(messageId);
 
@@ -1519,7 +1820,11 @@ function finalizeCancelledStreamingMessage(messageId, userMessageId, finalData, 
             messageElement.remove();
         }
 
-        const existingFinalMessage = document.querySelector(`[data-message-id="${finalData.message_id}"]`);
+        let existingFinalMessage = document.querySelector(`[data-message-id="${finalData.message_id}"]`);
+        if (existingFinalMessage && finalData.replace_content) {
+            existingFinalMessage.remove();
+            existingFinalMessage = null;
+        }
         if (!existingFinalMessage) {
             const finalMessageObject = {
                 ...finalData,
@@ -1550,14 +1855,30 @@ function finalizeCancelledStreamingMessage(messageId, userMessageId, finalData, 
 
         appendStoppedResponseBanner(
             document.querySelector(`[data-message-id="${finalData.message_id}"]`),
-            Boolean(String(partialContent || '').trim())
+            Boolean(String(partialContent || '').trim()),
+            finalData.cancel_reason
+        );
+        renderMessageReasoningAdjustments(
+            getStreamingMessageElement(finalData.message_id),
+            getMessageReasoningAdjustments(finalData),
         );
         notifyConversationDocumentsMayHaveChanged(
             finalData.conversation_id,
             false
         );
+    } else if (messageElement && String(partialContent || '').trim()) {
+        renderStoppedContent(messageElement, partialContent, finalData.cancel_reason);
     } else if (messageElement) {
-        renderStoppedContent(messageElement, partialContent);
+        messageElement.remove();
+        const userElement = getStreamingMessageElement(finalData.user_message_id || userMessageId);
+        if (userElement && !userElement.querySelector('.message-interruption-status')) {
+            const notice = document.createElement('p');
+            notice.className = 'message-interruption-status small text-muted';
+            notice.setAttribute('role', 'status');
+            notice.textContent = finalData.cancel_reason === 'user_requested'
+                ? 'Stopped by you before any response content was received.' : 'This response was interrupted.';
+            userElement.appendChild(notice);
+        }
     }
 
     markStreamingConversationReadIfActive(finalData.conversation_id, 'stream cancellation');
@@ -1626,12 +1947,14 @@ function handleStreamError(messageId, partialContent, errorMessage, errorDetails
         // Parse markdown for partial content
         if (typeof marked !== 'undefined' && typeof DOMPurify !== 'undefined') {
             contentElement.innerHTML = renderAiMessageContent(finalContent).htmlContent;
+            void hydrateMath(contentElement);
         } else {
             contentElement.textContent = finalContent;
         }
         hydrateInlineCharts(messageElement);
+        hydrateInlineDiagrams(messageElement);
 
-        appendStreamErrorBanner(contentElement, displayMessage, errorPayload);
+        appendStreamErrorBanner(contentElement, displayMessage, errorPayload, Boolean(String(partialContent || '').trim()));
     }
 
     if (m365SignInRequired) {
@@ -1646,11 +1969,15 @@ function handleStreamError(messageId, partialContent, errorMessage, errorDetails
     }
 }
 
-function finalizeStreamingMessage(messageId, userMessageId, finalData, fallbackAgentInfo = null) {
+function finalizeStreamingMessage(messageId, userMessageId, finalData, fallbackAgentInfo = null, fallbackContent = '', analysisContextRevision = getAnalysisContextRevision()) {
     finalData = applyFallbackAgentIcon(finalData, fallbackAgentInfo);
     notifySuccessfulStreamingCompletion(finalData);
     const messageElement = document.querySelector(`[data-message-id="${messageId}"]`);
     if (!messageElement) return;
+    if (finalData.conversation_id && !isConversationCurrentlyActive(finalData.conversation_id)) {
+        removeStreamingPlaceholder(messageId);
+        return;
+    }
 
     removeStreamingStopButton(messageId);
     
@@ -1665,7 +1992,8 @@ function finalizeStreamingMessage(messageId, userMessageId, finalData, fallbackA
         showToast(finalData.kernel_fallback_notice, 'warning');
     }
 
-    if (existingFinalMessage) {
+    if (existingFinalMessage && !readSavedAnalyses(finalData.metadata).length && !finalData.replace_content && !finalData.blocked) {
+        renderMessageReasoningAdjustments(existingFinalMessage, getMessageReasoningAdjustments(finalData));
         markStreamingConversationReadIfActive(finalData.conversation_id, 'live streaming completion');
         notifyConversationDocumentsMayHaveChanged(
             finalData.conversation_id,
@@ -1673,10 +2001,11 @@ function finalizeStreamingMessage(messageId, userMessageId, finalData, fallbackA
         );
         return;
     }
+    existingFinalMessage?.remove();
 
     const finalMessageObject = {
         ...finalData,
-        content: finalData.full_content || finalData.content || '',
+        content: resolveStreamContent(finalData, typeof finalData.content === 'string' ? finalData.content : fallbackContent),
         role: finalData.role || 'assistant',
     };
 
@@ -1711,7 +2040,7 @@ function finalizeStreamingMessage(messageId, userMessageId, finalData, fallbackA
     // Create proper message with all metadata using appendMessage
     appendMessage(
         sender,
-        finalData.full_content || '',
+        finalMessageObject.content,
         finalData.model_deployment_name,
         finalData.message_id,
         finalData.augmented,
@@ -1728,6 +2057,7 @@ function finalizeStreamingMessage(messageId, userMessageId, finalData, fallbackA
     if (finalData.conversation_id && !window.currentConversationId) {
         window.currentConversationId = finalData.conversation_id;
     }
+    offerSavedAnalysis(finalMessageObject, analysisContextRevision);
     
     const metadataUpdates = {};
     if (finalData.conversation_title !== undefined) {
