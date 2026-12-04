@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.555)**
+
+#### New Features
+
+*   **Gather Again When The Answer States A Gap**
+    *   An answer that could only say that something asked for was not in what was gathered used to end the turn. The turn can now go back once: the answer is held, and the planner is asked for a plan that gathers more. Two answers in the tenth test run wrote from one web search with one query.
+    *   The answer check says how each requirement was met. Nothing is read from the wording of the answer or the request.
+    *   If the planner writes a plan, the next attempt keeps the completed steps, gathers and answers again. The plan may use only the capabilities and sources of the plan it follows. If the planner has no plan, the held answer is delivered as it stands, without another model call.
+    *   An answer is held only on the turn's first attempt, only when the plan has a step that gathers, and never when a step acts outside the conversation.
+    *   Off by default. **Gather again when the answer states a gap** in Admin Settings, Chat Orchestration turns it on. It adds planner calls and time to those turns, and it has not been measured by a test run yet. If the second attempt fails, the turn can end without the answer the first attempt prepared.
+    *   (Ref: `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_progress.py`, `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `test_orchestration_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
+#### Bug Fixes
+
+*   **Research Selection Tests Load The Planner's Names**
+    *   The test double that loads the planner from source now loads the action and boundary names the planner uses. Every test that reached planning had ended on a missing name.
+    *   (Ref: `test_support/orchestration_research.py`, `test_orchestration_research_selection.py`)
+
 ### **(v0.261.554)**
 
 #### Bug Fixes

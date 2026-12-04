@@ -64,7 +64,7 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
-from functions_orchestration_progress import ProgressLedger
+from functions_orchestration_progress import ProgressLedger, gather_again_admitted
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
@@ -1615,6 +1615,11 @@ def _execute_dependency_plan(
     context.completeness_store = getattr(checkpoints, 'store', None)
     context.completeness_binding = getattr(checkpoints, 'binding', None)
     context.completeness_final_step = (plan.get('final_response') or {}).get('step_id')
+    # Whether an answer that states a gap in what was gathered is held for another gather.
+    context.gather_again_admitted = gather_again_admitted(
+        settings, steps, attempt_index=getattr(context, 'attempt_index', 1),
+        followed=getattr(context, 'failure_followed', False),
+    )
     context.completeness_final_output = (plan.get('final_response') or {}).get('output_name')
     context.completeness_context_only_step_ids = context_only_review_step_ids(steps)
     context.completeness_plan_scope = [

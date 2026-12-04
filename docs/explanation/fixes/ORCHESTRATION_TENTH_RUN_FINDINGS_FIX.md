@@ -129,7 +129,7 @@ sign-in that had gone stale. They were not: the page's sign-in held for the whol
 - New `functional_tests/test_orchestration_run14_findings.py` (3 tests): the reads one file
   render makes, a write conflict on a file, the scheduler's rule.
 - New `functional_tests/test_orchestration_run14_turn_end.py` (4 tests).
-- New `functional_tests/test_orchestration_run14_engine.py` (4 tests).
+- New `functional_tests/test_orchestration_run14_engine.py` (6 tests).
 - New `functional_tests/test_orchestration_run14_answer_check.py` (2 tests).
 - The planner golden fixtures were recaptured for the one changed sentence of the column rules.
 
@@ -165,6 +165,7 @@ sign-in that had gone stale. They were not: the page's sign-in held for the whol
   - A web answer that left out equipment and certificate requirements, and a chart built on
     projections for years that have ended. Each plan made one web search with one query and
     wrote from its three results; the second answer said itself that the results lacked
-    final figures. Nothing sends a turn back to gather after its answer states a gap. That
-    is item 81 of the loop proposal (whether gathered evidence is enough), which is not built.
+    final figures. Nothing sent a turn back to gather after its answer stated a gap. That
+    is item 81 of the loop proposal. It is built in 0.261.555 behind a setting that is off
+    by default: `docs/explanation/features/ORCHESTRATION_GATHER_AGAIN.md`.
 - None of this is measured until the next run.

@@ -50,6 +50,11 @@
                     </div>
                     <p class="form-text" id="orchestration-plan-revision-help">When a step fails and running the same plan again would not help, the planner is given how each step ended and writes the plan that follows. Completed steps are kept and not run again. The revised plan may use only the sources and capabilities of the plan it follows. Has no effect unless Recover from step failures is on.</p>
                     <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_gather_again" name="enable_chat_orchestration_gather_again" aria-describedby="orchestration-gather-again-help" {% if settings.get('enable_chat_orchestration_gather_again', false) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_gather_again">Gather again when the answer states a gap</label>
+                    </div>
+                    <p class="form-text" id="orchestration-gather-again-help">When the check of an answer reports that the answer could only say that something asked for was not in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands. Adds planner calls and time to those turns. Has no effect unless Recover from step failures and Revise the plan after a failed step are on.</p>
+                    <div class="form-check form-switch mb-2">
                         <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_sources_by_name" name="enable_chat_orchestration_sources_by_name" aria-describedby="orchestration-sources-by-name-help" {% if settings.get('enable_chat_orchestration_sources_by_name', false) %}checked{% endif %} />
                         <label class="form-check-label" for="enable_chat_orchestration_sources_by_name">Refer to sources by short names</label>
                     </div>

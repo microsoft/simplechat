@@ -60,6 +60,8 @@ from functions_orchestration_result_runtime import (
 )
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, ResultUnavailableError
 from functions_orchestration_usage import ANSWER_COMPOSE_STAGE
+from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_is_held
+from functions_orchestration_turn_ledger import ledger_of
 from functions_orchestration_schema import (
     STEP_STATUS_COMPLETED, STEP_STATUS_FAILED, STEP_STATUS_PARTIAL, access_failure, build_failure,
     build_step_result, failure_from_exception, safe_failure, step_input_specs, validate_inline_output_schema,
@@ -71,6 +73,7 @@ from functions_orchestration_visuals import (
 from functions_orchestration_workflow_context import resolve_turn_time_zone, workflow_answer_time_line
 from functions_task_completeness import (
     ANSWER_CHECK_LIMITATION, answer_deliverable_with_gaps, check_and_correct, completeness_policy,
+    stated_gap_requirements,
     public_completeness_report,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
@@ -1327,6 +1330,38 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 )
                 result['task_completeness'] = completeness_report
                 # What the progress ledger needs to decide a recovery; a server status only.
+                result['observation'] = {'preparation_status': completeness_report.get('preparation_status')}
+                return result
+            stated_gaps = stated_gap_requirements(completeness_state)
+            if stated_gaps and answer_is_held(context, step):
+                # The answer passed its check, and the check says it met a requirement only by
+                # stating that what was gathered does not hold it (from 0.261.555). The answer
+                # is kept with its check and the attempt ends here, so the planner can be asked
+                # for a plan that gathers more. If none follows, the next attempt delivers this
+                # answer as it stands, from the saved check, without another model call.
+                failure = build_failure(ANSWER_STATES_GAP_CODE)
+                ledger_of(context).append(
+                    'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
+                    capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
+                )
+                log_event(
+                    '[ORCHESTRATION_EXECUTOR] Answer held: its check says it states a gap in what was gathered.',
+                    extra={
+                        **workflow_log_context(
+                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                            turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+                        ),
+                        'stage': 'gather_again', 'failure_code': failure['code'],
+                        'stated_gap_requirement_count': len(stated_gaps),
+                        'requirement_count': len(completeness_report.get('requirements') or ()),
+                        'corrections': completeness_state.get('corrections'),
+                        'checks': completeness_state.get('checks'),
+                    },
+                )
+                result = build_step_result(
+                    status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
+                )
+                result['task_completeness'] = completeness_report
                 result['observation'] = {'preparation_status': completeness_report.get('preparation_status')}
                 return result
             values = prepared_values(response)

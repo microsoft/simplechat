@@ -46,6 +46,7 @@ from functions_orchestration_checkpoints import (
     restore_context, step_input_fingerprint,
 )
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
+from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_held
 from functions_orchestration_plan_successor import (
     PLAN_REVISION_ACCEPTED, PLAN_REVISION_NOT_ACCEPTED, WRITTEN_BY_PLANNER, check_successor_plan,
 )
@@ -859,6 +860,10 @@ def recovery_projection(record):
         reason in (None, 'retry_would_repeat')
         and _checked_successor(record, _completed_work_continuation_plan(record)) is not None
     )
+    if answer_held(record):
+        # A held answer is delivered by the same plan again, or replaced by the planner's
+        # plan that gathers more. The server writes no other answer in its place.
+        can_use_available = False
     # The planner's revision of this attempt's plan (from 0.261.552). It may be asked for
     # where the attempt's saved steps can be trusted and reused, a step failed for a cause
     # of its own, and the server has no plan of its own to follow with. Once it is saved
@@ -880,7 +885,9 @@ def recovery_projection(record):
         step['step_id'] for step in steps
         if step['step_id'] in retry and step.get('capability_id') == 'compose'
         and step.get('status') == 'failed'
-        and (step.get('failure') or {}).get('code') in ('completeness_unavailable', 'completeness_incomplete')
+        and (step.get('failure') or {}).get('code') in (
+            'completeness_unavailable', 'completeness_incomplete', ANSWER_STATES_GAP_CODE,
+        )
         and (step.get('task_completeness') or {}).get('preparation_status') == 'prepared'
     }
     runtime_steps = {step['step_id']: step for step in steps}
@@ -1714,7 +1721,11 @@ def validate_resume(record, context, settings, authorize, *, source_run_id=None,
                 step.get('enabled') and step['capability_id'] == 'compose'
                 and upstream <= set(payloads)
                 and saved.get('status') == 'failed'
-                and (saved.get('failure') or {}).get('code') in ('completeness_unavailable', 'completeness_incomplete')
+                and (saved.get('failure') or {}).get('code') in (
+                    'completeness_unavailable', 'completeness_incomplete',
+                    # A held answer: its check passed, and the next attempt delivers it.
+                    ANSWER_STATES_GAP_CODE,
+                )
             ):
                 assessment = source_store.load_completeness(step['step_id'], binding=source_binding)
                 if assessment is not None:

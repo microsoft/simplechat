@@ -644,6 +644,9 @@ def test_the_request_continues_its_own_paused_run_until_it_is_no_longer_paused(r
             events.append("lease_closed")
 
     class Execution:
+        # The request tells the attempt that it follows it when it ends (0.261.555).
+        context = SimpleNamespace()
+
         def execute(self, emit=None):
             events.append("executed")
             yield "data: {}\n\n"

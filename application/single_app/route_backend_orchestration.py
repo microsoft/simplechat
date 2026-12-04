@@ -221,8 +221,8 @@ from functions_orchestration_planner import (
 )
 from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
-    automatic_continuation, log_automatic_continuation, log_continuation_offer, one_turn_enabled,
-    reactive_loop_enabled,
+    ANSWER_STATES_GAP_CODE, answer_held, automatic_continuation, log_automatic_continuation,
+    log_continuation_offer, one_turn_enabled, reactive_loop_enabled,
 )
 from functions_orchestration_turn_ledger import (
     open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
@@ -898,6 +898,9 @@ def _prepare_execution_stream(
             'error': 'Execution could not start. Reload the run to check its saved status.',
             'code': 'recovery_unavailable',
         }), 503
+    # This attempt is followed by the server when it ends: ``after`` runs on its worker. An
+    # answer step may then hold an answer that states a gap (from 0.261.555).
+    execution.context.failure_followed = after is not None and reactive_loop_enabled(settings)
     return _stream_execution(
         execution, run_id=run_id, conversation_id=conversation_id, settings=settings, after=after,
         terminal=terminal,
@@ -2318,6 +2321,12 @@ def _automatic_continuation(record, recovery, user_id, settings):
             parent = None
     decision, reason = automatic_continuation(record, recovery, settings, parent=parent)
     if decision is not None and _turn_calls_used(record, user_id, settings) >= turn_call_budget(settings):
+        if answer_held(record):
+            # The attempt holds a prepared answer. Delivering it makes no model call, so the
+            # spent budget does not stop it; asking the planner for more would.
+            return automatic_continuation(
+                record, {**recovery, 'can_revise_plan': False}, settings, parent=parent,
+            )
         # The turn's budget of model calls is spent (from 0.261.514): no attempt follows.
         return None, 'turn_call_budget'
     return decision, reason
@@ -2489,6 +2498,18 @@ def _step_findings(record, steps, turn_ledger, authorize):
         authoring = _calculation_authoring_row(record, row, authorize)
         if isinstance(authoring, dict) and isinstance(authoring.get('last_finding'), dict):
             finding['detail'] = authoring['last_finding']
+        if (row.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE:
+            # What the answer's check said the answer could only state as not found. The
+            # requirement and the check's reason, as the run saved them.
+            stated = [
+                {'requirement': item.get('requirement'), 'what_the_check_found': item.get('reason')}
+                for item in (row.get('task_completeness') or {}).get('requirements') or ()
+                if isinstance(item, dict) and item.get('met_by') == 'stated_gap'
+            ]
+            finding = {
+                **finding, 'author': 'planner', 'code': ANSWER_STATES_GAP_CODE,
+                'detail': {'the_answer_met_these_only_by_stating_what_was_not_found': stated},
+            }
         if finding:
             findings[row['step_id']] = finding
     return findings
@@ -2743,6 +2764,8 @@ def _continue_waiting_run(run_id, conversation_id, user_id):
         except BaseException:
             lease.close()
             raise
+        # Continued on the request's worker, which follows the attempt when it ends.
+        execution.context.failure_followed = reactive_loop_enabled(settings)
         log_event(
             '[ORCHESTRATION_RUNS] A paused run is continued by the request that started it.',
             extra={**correlation, 'stage': 'session_continuation', 'attempt': tries, 'continued_by': 'request'},
@@ -2800,12 +2823,33 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
         if decision['kind'] == 'revise_plan':
             # No plan follows this attempt yet: the planner is asked for one. Once it is
             # accepted and saved it is prepared below exactly like a server-written one.
-            if not _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
+            revised = _revise_failed_plan(record, decision, user_id, settings, turn_ledger)
+            if not revised and not answer_held(record):
                 return False
             record = reconcile_for_reading(
                 get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True), authorize,
             )
             recovery = recovery_projection(record)
+            if not revised:
+                # The attempt holds a prepared answer and no plan that gathers more was
+                # accepted. The same plan again delivers that answer from its saved check.
+                decision, reason = _automatic_continuation(record, recovery, user_id, settings)
+                log_event(
+                    '[ORCHESTRATION_RUNS] No plan gathers more; the held answer is delivered as it stands.',
+                    level=logging.INFO if decision is not None else logging.WARNING, extra={
+                        **workflow_log_context(
+                            run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
+                        ),
+                        'stage': 'gather_again', 'continuation_kind': (decision or {}).get('kind'),
+                        'validation_code': reason,
+                    },
+                )
+                if decision is None or decision['kind'] != 'retry':
+                    turn_ledger.append(
+                        'attempt', 'server', 'recovery', run_id=run_id, outcome=reason or 'not_eligible',
+                        code=failure.get('code'), attempt=record.get('attempt_index') or 1,
+                    )
+                    return False
         use_available = decision['kind'] in ('available_information', 'revise_plan')
         expected_kind = 'available_information' if use_available else decision['kind']
 
