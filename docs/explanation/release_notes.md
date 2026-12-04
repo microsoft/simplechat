@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.0)**
+
+#### New Features
+
+*   **SimpleChat 1.0**
+    *   SimpleChat moves from the 0.261 line to version 1.0.0, its first major release.
+    *   The version shown in the application and used for update checks is now 1.0.0. Both version comparisons in the application read it as newer than every 0.x release.
+    *   (Ref: `config.py`)
+
 ### **(v0.261.559)**
 
 #### New Features
