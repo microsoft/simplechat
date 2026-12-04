@@ -13,6 +13,8 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A turn the server decided to continue and then could not is recorded as ended. A new request is no longer refused for ten minutes, and the page stops waiting.
     *   The latest or earliest time of a group is the cell that holds it, so it can be matched back to its row. One answer reported that no shelter qualified because a rewritten time matched nothing. A join that pairs no row says so to the author who reviews the result.
     *   A calculation's author can say that no program can compute a step, with its reason, which the planner is given when it revises the plan.
+    *   A calculation can split a cell that lists several values into one row for each, so aliases, tags or codes kept in one cell can be joined, filtered and counted value by value.
+    *   An answer that read none of the selected sources says so in one sentence instead of listing every selected file.
     *   A document analysis step that is given spreadsheets says so and the planner is asked for another plan. It ended as "This operation could not complete" three times.
     *   The answer check's requirement to explain information limits yields to an instruction that rules it out. Two Word files were held back for it.
     *   A retried answer carries its own time, not the first failed attempt's.

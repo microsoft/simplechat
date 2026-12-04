@@ -170,9 +170,86 @@ def test_a_text_reading_step_given_spreadsheets_says_so_and_is_not_run_again_unc
     print("Test passed!")
 
 
+VENDORS = (
+    b"vendor_id,name,documented_aliases\n"
+    b"V1,Northwind,NW Traders | Northwind Ltd|NWT\n"
+    b"V2,Contoso,Contoso Inc\n"
+    b"V3,Fabrikam,\n"
+)
+LEDGER = b"entry,vendor_ref,amount\nL1,Northwind Ltd,100\nL2,NWT,50\nL3,Contoso Inc,25\nL4,Unknown Co,10\n"
+
+
+def _alias_spec():
+    return {
+        "datasets": [{"alias": "vendors", "document_id": "vendors"}, {"alias": "ledger", "document_id": "ledger"}],
+        "steps": [{
+            "id": "alias", "op": "split", "input": "vendors",
+            "column": "vendors.documented_aliases", "delimiter": "|", "name": "value",
+        }, {
+            "id": "named", "op": "join", "left": "ledger", "right": "alias", "how": "left",
+            "cardinality": "many_to_one", "on": [{"left": "ledger.vendor_ref", "right": "alias.value"}],
+        }],
+        "result": "named",
+        "output": transform(
+            field("entry", "ledger.entry"), field("vendor", "vendors.vendor_id", nullable=True),
+        ),
+    }
+
+
+def test_a_cell_that_lists_several_values_is_split_into_one_row_for_each():
+    print("Testing the split operation...")
+    from functions_tabular_relational import (
+        V2_OPERATIONS, RELATIONAL_VERSION_V2, relational_spec_schema, with_operation_version,
+    )
+
+    assert "split" in V2_OPERATIONS and "A split step outputs" in RELATIONAL_COLUMN_RULES
+    operations = [
+        item["properties"]["op"]["const"] for item in relational_spec_schema()["properties"]["steps"]["items"]["oneOf"]
+    ]
+    assert "split" in operations
+    spec, _ = with_operation_version(_alias_spec())
+    assert spec["version"] == RELATIONAL_VERSION_V2
+
+    # In run 14 no program could map a ledger entry to a vendor through one of its aliases.
+    calculated = run(spec, {"vendors": VENDORS, "ledger": LEDGER})
+    assert {row["entry"]: row["vendor"] for row in calculated["records"]} == {
+        "L1": "V1", "L2": "V1", "L3": "V2", "L4": None,
+    }
+    said = next(item for item in calculated["coverage"]["steps"] if "rows_out" in item)
+    # Three vendors become five rows: three aliases, one alias, and the vendor that has none.
+    assert (said["rows_in"], said["rows_out"]) == (3, 5)
+    assert said["rows_with_no_value_to_split"] == 1 and said["most_values_in_one_cell"] == 3
+
+    # Each part is trimmed, an empty part is left out, and a row without a value is kept once.
+    only = {"datasets": [_alias_spec()["datasets"][0]], "steps": [_alias_spec()["steps"][0]], "result": "alias", "output": transform(
+        field("vendor", "vendors.vendor_id"), field("alias", "alias.value", nullable=True),
+    )}
+    only, _ = with_operation_version(only)
+    rows = run(only, {"vendors": VENDORS, "ledger": LEDGER})["records"]
+    assert [(row["vendor"], row["alias"]) for row in rows] == [
+        ("V1", "NW Traders"), ("V1", "Northwind Ltd"), ("V1", "NWT"), ("V2", "Contoso Inc"), ("V3", None),
+    ]
+    print("Test passed!")
+
+
+def test_a_split_of_a_column_the_table_does_not_have_is_a_finding():
+    print("Testing a split of an unknown column is returned to its author...")
+    import pytest
+    from functions_tabular_relational import TabularRelationalError, with_operation_version
+
+    spec = _alias_spec()
+    spec["steps"][0]["column"] = "vendors.aliases"
+    spec, _ = with_operation_version(spec)
+    with pytest.raises(TabularRelationalError) as error:
+        run(spec, {"vendors": VENDORS, "ledger": LEDGER})
+    assert error.value.code == "relational_column_missing"
+    print("Test passed!")
+
+
 if __name__ == "__main__":
     test_the_latest_time_of_a_group_equals_the_cell_it_came_from()
     test_a_join_that_pairs_no_row_is_described_to_the_author()
     test_an_author_that_cannot_write_the_program_says_why_and_is_not_asked_again()
     test_a_text_reading_step_given_spreadsheets_says_so_and_is_not_run_again_unchanged()
+    test_a_cell_that_lists_several_values_is_split_into_one_row_for_each()
     sys.exit(0)

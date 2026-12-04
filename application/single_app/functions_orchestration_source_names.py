@@ -248,6 +248,11 @@ def source_coverage_note(plan):
     names, count = _unused_names(coverage)
     if not count:
         return ''
+    selected = coverage.get('selected_count')
+    if type(selected) is int and count == selected and count > 1:
+        # The answer read none of them (from 0.261.554): one sentence says so. A turn that only
+        # confirmed something listed every selected file by name as a source it did not use.
+        return f'This answer did not read any of the {count} selected sources.'
     if len(names) == count:
         return f'{SOURCE_COVERAGE_HEADING} ' + ', '.join(_inline(name) for name in names) + '.'
     return f'{count} of the selected sources were not used in this answer.'

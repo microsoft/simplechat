@@ -1248,7 +1248,7 @@ def test_a_step_that_does_not_name_a_known_operation_is_located_by_how_close_it_
     location = located(spec)
     assert "argument_branch" not in location and location["argument_keyword"] == "const"
     assert location["allowed_values"] == [
-        "join", "filter", "derive", "project", "aggregate", "allocate", "cumulative_sum",
+        "join", "filter", "derive", "project", "aggregate", "allocate", "cumulative_sum", "split",
     ]
     del spec["steps"][2]["op"]
     location = located(spec)

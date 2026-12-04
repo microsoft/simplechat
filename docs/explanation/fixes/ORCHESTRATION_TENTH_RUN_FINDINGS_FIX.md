@@ -68,6 +68,12 @@ sign-in that had gone stale. They were not: the page's sign-in held for the whol
   result: the key columns, why the left rows had no match, and the kinds and text lengths of
   each side's key cells. No cell is repeated.
 
+- A `split` step gives one row for each value of a cell that lists several, cut at the
+  step's delimiter and trimmed. A row whose cell is empty is kept once with no value, so no
+  row is dropped. The output keeps the input's columns and adds `stepid.name`. A table that
+  keeps aliases, tags or codes in one cell can now be joined, filtered and counted value by
+  value. It is an operation of the second program format.
+
 ### The calculation's author
 
 - The author may reply `{"cannot_be_written": {"reason": …}}`. The reply is not handed back
@@ -89,6 +95,8 @@ sign-in that had gone stale. They were not: the page's sign-in held for the whol
 ### Records
 
 - A next attempt no longer inherits the time of the attempt before it.
+- An answer that read none of the selected sources says so in one sentence. A turn that only
+  confirmed something listed every selected file by name as a source it did not use.
 
 ### Logging
 
@@ -136,8 +144,6 @@ sign-in that had gone stale. They were not: the page's sign-in held for the whol
 
 ## Not changed, and not established
 
-- The engine still cannot split a cell that holds several values. The author can now say so
-  and the planner is told; an operation that splits a cell is not built.
 - A text-reading step that is given spreadsheets is refused. Reading the documents it can
   read and reporting the others is not built.
 - A data management backup started at 03:00 UTC during the run. One instance read and wrote
@@ -148,8 +154,17 @@ sign-in that had gone stale. They were not: the page's sign-in held for the whol
   judgment; nothing was withheld from them.
 - Server-started attempts are recorded with approval mode `manual`. A prepared retry has
   always been saved as the person's to start; the server starts it. Not changed.
-- Not read in this pass: an answer that would not conclude which handbook applies, a web
-  answer that left out equipment requirements, a chart built on projections for years that
-  have ended, an answer without the drain rate it was asked for, and a "sources this answer
-  did not use" footer that listed every selected file.
+- Four answers were read from their saved runs and nothing was changed for them:
+  - An answer that would not conclude which handbook applies. The composer had both
+    handbooks and the configuration record. One handbook says applicability is decided only
+    by the configuration register, and the composer would not infer the mapping. The answer
+    check accepted it. Model judgment.
+  - A reply that held a chart and a deck and not the drain rate it was asked to work out. The
+    plan declared one deliverable, the deck, and no answer in chat. The deck's content step
+    passed its check on every slide. Planner judgment about what the request delivers.
+  - A web answer that left out equipment and certificate requirements, and a chart built on
+    projections for years that have ended. Each plan made one web search with one query and
+    wrote from its three results; the second answer said itself that the results lacked
+    final figures. Nothing sends a turn back to gather after its answer states a gap. That
+    is item 81 of the loop proposal (whether gathered evidence is enough), which is not built.
 - None of this is measured until the next run.
