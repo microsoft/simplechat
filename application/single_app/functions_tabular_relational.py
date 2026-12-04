@@ -60,8 +60,13 @@ RELATIONAL_COLUMN_RULES = (
     "is then no value. cumulative_status holds complete, excluded, unknown_partition, unknown_order "
     "or unknown_amount. Shared-ancestor branches may rejoin only after their output column namespaces are "
     "provably disjoint, usually through project or aggregate. Aggregated sum/min/max values are "
-    "decimal strings. A min or max measure with value_type date or datetime reads its column as "
-    "dates and its value is ISO 8601 text; a measure without value_type reads numbers."
+    "decimal strings. A min or max measure with value_type date reads its column as dates and its "
+    "value is the ISO 8601 day. With value_type datetime it orders whole instants and its value "
+    "is the cell that holds the earliest or latest one, as the table writes it, so it equals "
+    "that row's cell; a measure without value_type reads numbers. A split step outputs its input "
+    "columns and stepid.name: one row for each value of the cell at column, cut at delimiter "
+    "and trimmed, so a cell that lists several values can be joined, filtered and counted value "
+    "by value. A row whose cell is empty is kept once with no value."
 )
 RELATIONAL_EXPRESSION_GRAMMAR = (
     "Expressions (filter predicate, transform and output fields) are deterministic "
@@ -217,12 +222,17 @@ def relational_spec_schema():
         "include_when": {"description": RELATIONAL_EXPRESSION_POINTER},
         "frame": {"const": "unbounded_preceding_through_date_peers"},
     }, ["id", "op", "input", "partition_by", "order_by", "value", "include_when", "frame"])
+    splitting = _object({
+        "id": _NAME, "op": {"const": "split"}, "input": _NAME, "column": _COLUMN,
+        "delimiter": {"type": "string", "minLength": 1, "maxLength": MAX_SPLIT_DELIMITER_CHARS},
+        "name": _NAME,
+    }, ["id", "op", "input", "column", "delimiter", "name"])
     schema = _object({
         "version": {"enum": [RELATIONAL_VERSION, RELATIONAL_VERSION_V2]},
         "datasets": {"type": "array", "minItems": 1, "maxItems": MAX_RELATIONAL_SOURCES, "items": selector},
         "steps": {
             "type": "array", "minItems": 1, "maxItems": MAX_RELATIONAL_STEPS,
-            "items": {"oneOf": [join, filtering, deriving, projecting, aggregate, allocate, cumulative]},
+            "items": {"oneOf": [join, filtering, deriving, projecting, aggregate, allocate, cumulative, splitting]},
         },
         "result": _NAME, "output": _TRANSFORM,
     }, ["version", "datasets", "steps", "result", "output"])
@@ -339,7 +349,10 @@ def _precise_spec(value, columns=None, **detail):
     return normalized
 
 
-V2_OPERATIONS = ("allocate", "cumulative_sum")
+V2_OPERATIONS = ("allocate", "cumulative_sum", "split")
+# A cell that holds several values is cut at this text. Longer than a few characters is not a
+# separator between values.
+MAX_SPLIT_DELIMITER_CHARS = 8
 
 
 def with_operation_version(value):
@@ -526,6 +539,8 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False, f
                 )
                 if step["op"] == "cumulative_sum":
                     _checked_spec(_predicate_spec(step["include_when"]), check="include_when", **where)
+            elif step["op"] == "split":
+                next_namespaces = namespaces[inputs[0]] | {name}
             elif step["op"] in ("derive", "project"):
                 _checked_spec(step["transform"], check="transform", **where)
                 next_namespaces = ({name} if step["op"] == "project"
@@ -1099,10 +1114,35 @@ def _join(step, left, right, budget):
             if position not in used:
                 budget.append(rows, RelationalRow({**dict.fromkeys(left.columns), **row.values}, row.lineage))
     columns = left.columns if step["how"] == "anti" else left.columns + right.columns
-    return budget.table(columns, rows), {
+
+    def key_text_lengths(table, columns):
+        """The shortest and longest text of each key column: two ways of writing one value show here."""
+        lengths = {}
+        for column in columns:
+            sizes = [len(row.values[column]) for row in table.rows if type(row.values[column]) is str]
+            if sizes:
+                lengths[column] = {"shortest": min(sizes), "longest": max(sizes)}
+        return lengths
+
+    details = {
         "matched_left_rows": matched, "unmatched_left_rows": unmatched, "unmatched_right_rows": unmatched_right,
         **({"left_rows_with_an_empty_effective_date": points_empty} if points_empty else {}),
     }
+    if not matched and left.rows and right.rows and step["how"] != "anti":
+        # A join that pairs no row at all is allowed, and it is said to the author who reviews
+        # the result (from 0.261.554): both sides had rows, so the keys did not agree. In run 14
+        # a join of a time written two ways matched nothing and every shelter was reported
+        # without an occupancy record. Kinds and lengths only, never a cell.
+        details["matched_no_rows"] = {
+            "left_rows": len(left.rows), "right_rows": len(right.rows), "normalization": normalization,
+            "left_key_columns": list(left_keys), "right_key_columns": list(right_keys),
+            "left_rows_without_a_match_because": {name: count for name, count in unmatched_why.items() if count},
+            "kinds_of_the_left_key_cells": key_kinds(left, left_keys),
+            "kinds_of_the_right_key_cells": key_kinds(right, right_keys),
+            "length_of_the_left_key_text": key_text_lengths(left, left_keys),
+            "length_of_the_right_key_text": key_text_lengths(right, right_keys),
+        }
+    return budget.table(columns, rows), details
 
 
 def _aggregate(step, table, budget):
@@ -1284,6 +1324,41 @@ def _allocate(step, left, right, budget):
             }
             budget.append(result, RelationalRow(values, all_lineage))
     return budget.table(output_columns, result)
+
+
+def _split(step, table, budget):
+    """One row for each value of a cell that holds several, cut at the step's delimiter.
+
+    A table can keep a list in one cell: aliases, tags, codes. No join, filter or aggregate
+    could read one value of it, so a question about the values could not be computed (run 14:
+    vendor aliases separated by "|"; the program's author said so on every call). Each part
+    is trimmed and an empty part is left out. A row whose cell is empty, or holds only
+    separators, is kept once with no value, so no row of the input is dropped. A cell that is
+    not text is one value. Every output row keeps its input row's columns and lineage.
+    """
+    _require_columns(table.columns, [step["column"]], "split_input", budget, step)
+    output = f'{step["id"]}.{step["name"]}'
+    rows, without_a_value, most_parts = [], 0, 0
+    for row in table.rows:
+        budget.check()
+        value = row.values[step["column"]]
+        if is_no_value(value):
+            parts = []
+        elif type(value) is str:
+            parts = [part.strip() for part in value.split(step["delimiter"])]
+            parts = [part for part in parts if part]
+        else:
+            parts = [value]
+        if not parts:
+            without_a_value += 1
+        most_parts = max(most_parts, len(parts))
+        for part in parts or [None]:
+            budget.append(rows, RelationalRow({**row.values, output: part}, row.lineage))
+            _require(len(rows) <= budget.limits.max_total_rows, "relational_row_limit")
+    return budget.table(table.columns + (output,), rows), {
+        "rows_in": len(table.rows), "rows_out": len(rows),
+        "rows_with_no_value_to_split": without_a_value, "most_values_in_one_cell": most_parts,
+    }
 
 
 def _cumulative_sum(step, table, budget):
@@ -1585,6 +1660,10 @@ def check_relational_columns(spec, headers, *, findings=None):
             )
             tables[step["id"]] = tuple(f'{step["id"]}.{item["name"]}' for item in step["by"] + step["measures"])
             return
+        if operation == "split":
+            require(table, [step["column"]], "split_input", where)
+            tables[step["id"]] = table + (f'{step["id"]}.{step["name"]}',)
+            return
         if operation == "cumulative_sum":
             require(table, [
                 *step["partition_by"], step["order_by"], step["value"],
@@ -1675,6 +1754,8 @@ def _evaluate_step_table(step, tables, budget, limits):
     elif step["op"] == "cumulative_sum":
         result = _cumulative_sum(step, tables[step["input"]], budget)
         details = {}
+    elif step["op"] == "split":
+        result, details = _split(step, tables[step["input"]], budget)
     else:
         table = tables[step["input"]]
         details = {}

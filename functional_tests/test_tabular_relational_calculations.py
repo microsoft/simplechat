@@ -778,7 +778,8 @@ def test_a_min_or_max_measure_reads_a_date_column_when_its_value_type_says_so():
     }]
     assert "value_type" in relational_spec_schema()["properties"]["steps"]["items"]["oneOf"][4][
         "properties"]["measures"]["items"]["properties"]
-    assert "value_type date or datetime" in RELATIONAL_COLUMN_RULES
+    assert "value_type date reads its column as dates" in RELATIONAL_COLUMN_RULES
+    assert "With value_type datetime it orders whole instants" in RELATIONAL_COLUMN_RULES
 
 
 def test_a_date_measure_without_its_value_type_is_a_finding_that_names_the_kind():
@@ -1247,7 +1248,7 @@ def test_a_step_that_does_not_name_a_known_operation_is_located_by_how_close_it_
     location = located(spec)
     assert "argument_branch" not in location and location["argument_keyword"] == "const"
     assert location["allowed_values"] == [
-        "join", "filter", "derive", "project", "aggregate", "allocate", "cumulative_sum",
+        "join", "filter", "derive", "project", "aggregate", "allocate", "cumulative_sum", "split",
     ]
     del spec["steps"][2]["op"]
     location = located(spec)

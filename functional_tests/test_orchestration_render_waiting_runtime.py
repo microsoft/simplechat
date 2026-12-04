@@ -191,6 +191,11 @@ def test_saved_render_dispatches_once_to_shared_resumer(render_runtime, monkeypa
         assert kwargs['build_failure'] is executor.build_failure
         assert context.rendering_service is case.lifecycle.service
         assert kwargs['settings'] == case.settings and kwargs['user_id'] == 'owner'
+        # A waiting file's own run makes its next attempt (0.261.554); a saved file is only read.
+        assert kwargs['continue_attempt'] is (saved_status == 'waiting')
+        if saved_status == 'waiting':
+            policy.require_generated_file_publication_allowed()
+            return resume(step, context, pending_result, **kwargs)
         with pytest.raises(policy.OrchestrationFilePolicyError):
             policy.require_generated_file_publication_allowed()
         before = _render_effects(case)

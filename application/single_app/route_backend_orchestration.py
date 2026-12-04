@@ -221,8 +221,8 @@ from functions_orchestration_planner import (
 )
 from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
-    automatic_continuation, log_automatic_continuation, log_continuation_offer, one_turn_enabled,
-    reactive_loop_enabled,
+    ANSWER_STATES_GAP_CODE, answer_held, automatic_continuation, log_automatic_continuation,
+    log_continuation_offer, one_turn_enabled, reactive_loop_enabled,
 )
 from functions_orchestration_turn_ledger import (
     open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
@@ -898,6 +898,9 @@ def _prepare_execution_stream(
             'error': 'Execution could not start. Reload the run to check its saved status.',
             'code': 'recovery_unavailable',
         }), 503
+    # This attempt is followed by the server when it ends: ``after`` runs on its worker. An
+    # answer step may then hold an answer that states a gap (from 0.261.555).
+    execution.context.failure_followed = after is not None and reactive_loop_enabled(settings)
     return _stream_execution(
         execution, run_id=run_id, conversation_id=conversation_id, settings=settings, after=after,
         terminal=terminal,
@@ -2318,6 +2321,12 @@ def _automatic_continuation(record, recovery, user_id, settings):
             parent = None
     decision, reason = automatic_continuation(record, recovery, settings, parent=parent)
     if decision is not None and _turn_calls_used(record, user_id, settings) >= turn_call_budget(settings):
+        if answer_held(record):
+            # The attempt holds a prepared answer. Delivering it makes no model call, so the
+            # spent budget does not stop it; asking the planner for more would.
+            return automatic_continuation(
+                record, {**recovery, 'can_revise_plan': False}, settings, parent=parent,
+            )
         # The turn's budget of model calls is spent (from 0.261.514): no attempt follows.
         return None, 'turn_call_budget'
     return decision, reason
@@ -2363,7 +2372,8 @@ def _turn_continuation(record, decision, user_id, settings):
         ):
             return {'run_id': latest}
         return None
-    if decision is not None:
+    if decision is not None and not record.get('server_continuation_ended_at'):
+        # A decision the server has since given up on is not a turn that goes on (0.261.554).
         return {'round': decision['round'], 'round_limit': decision['round_limit']}
     return None
 
@@ -2421,6 +2431,7 @@ def _turn_in_progress(conversation_id, user_id, settings, turn_id):
                 return 'attempt_prepared'
             elif (
                 run.get('status') == PLAN_STATUS_FAILED and not run.get('latest_attempt_run_id')
+                and not run.get('server_continuation_ended_at')
                 and _within_start_grace(run.get('completed_at'))
                 and _automatic_continuation(run, recovery_projection(run), user_id, settings)[0] is not None
             ):
@@ -2487,6 +2498,18 @@ def _step_findings(record, steps, turn_ledger, authorize):
         authoring = _calculation_authoring_row(record, row, authorize)
         if isinstance(authoring, dict) and isinstance(authoring.get('last_finding'), dict):
             finding['detail'] = authoring['last_finding']
+        if (row.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE:
+            # What the answer's check said the answer could only state as not found. The
+            # requirement and the check's reason, as the run saved them.
+            stated = [
+                {'requirement': item.get('requirement'), 'what_the_check_found': item.get('reason')}
+                for item in (row.get('task_completeness') or {}).get('requirements') or ()
+                if isinstance(item, dict) and item.get('met_by') == 'stated_gap'
+            ]
+            finding = {
+                **finding, 'author': 'planner', 'code': ANSWER_STATES_GAP_CODE,
+                'detail': {'the_answer_met_these_only_by_stating_what_was_not_found': stated},
+            }
         if finding:
             findings[row['step_id']] = finding
     return findings
@@ -2646,6 +2669,9 @@ def _mark_attempt_replaced(conversation_id, run_id, successor_run_id):
 
 
 _CONTINUATION_RELEASE_CHECKS = 10
+# How often the server prepares the next attempt again when the failed one was written meanwhile.
+_PREPARE_NEXT_TRIES = 3
+_PREPARE_NEXT_PAUSE_SECONDS = 1.0
 _CONTINUATION_RELEASE_PAUSE_SECONDS = 1.0
 # How long the request's worker waits between tries to continue its own paused run. The pause
 # grows with each try so pending work that takes long is not asked about every few seconds.
@@ -2738,9 +2764,11 @@ def _continue_waiting_run(run_id, conversation_id, user_id):
         except BaseException:
             lease.close()
             raise
+        # Continued on the request's worker, which follows the attempt when it ends.
+        execution.context.failure_followed = reactive_loop_enabled(settings)
         log_event(
             '[ORCHESTRATION_RUNS] A paused run is continued by the request that started it.',
-            extra={**correlation, 'stage': 'session_continuation', 'attempt': tries},
+            extra={**correlation, 'stage': 'session_continuation', 'attempt': tries, 'continued_by': 'request'},
         )
         try:
             # Reading the execution to its end is what runs it; nobody is listening.
@@ -2795,12 +2823,33 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
         if decision['kind'] == 'revise_plan':
             # No plan follows this attempt yet: the planner is asked for one. Once it is
             # accepted and saved it is prepared below exactly like a server-written one.
-            if not _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
+            revised = _revise_failed_plan(record, decision, user_id, settings, turn_ledger)
+            if not revised and not answer_held(record):
                 return False
             record = reconcile_for_reading(
                 get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True), authorize,
             )
             recovery = recovery_projection(record)
+            if not revised:
+                # The attempt holds a prepared answer and no plan that gathers more was
+                # accepted. The same plan again delivers that answer from its saved check.
+                decision, reason = _automatic_continuation(record, recovery, user_id, settings)
+                log_event(
+                    '[ORCHESTRATION_RUNS] No plan gathers more; the held answer is delivered as it stands.',
+                    level=logging.INFO if decision is not None else logging.WARNING, extra={
+                        **workflow_log_context(
+                            run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
+                        ),
+                        'stage': 'gather_again', 'continuation_kind': (decision or {}).get('kind'),
+                        'validation_code': reason,
+                    },
+                )
+                if decision is None or decision['kind'] != 'retry':
+                    turn_ledger.append(
+                        'attempt', 'server', 'recovery', run_id=run_id, outcome=reason or 'not_eligible',
+                        code=failure.get('code'), attempt=record.get('attempt_index') or 1,
+                    )
+                    return False
         use_available = decision['kind'] in ('available_information', 'revise_plan')
         expected_kind = 'available_information' if use_available else decision['kind']
 
@@ -2817,15 +2866,32 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 )
             return _validate_retry_context(current, user_id, settings, preparing=True)
 
-        child = prepare_retry(
-            run_id, user_id, {
-                'conversation_id': conversation_id, 'submission_id': uuid.uuid4().hex,
-                'expected_version': recovery.get('expected_version'),
-                **({'use_available_information': True} if use_available else {}),
-            },
-            authorize=authorize, validate=validate_retry, message_container=cosmos_messages_container,
-            server_continuation=True,
-        )
+        submission_id = uuid.uuid4().hex
+        for prepare_try in range(1, _PREPARE_NEXT_TRIES + 1):
+            try:
+                child = prepare_retry(
+                    run_id, user_id, {
+                        'conversation_id': conversation_id, 'submission_id': submission_id,
+                        'expected_version': recovery.get('expected_version'),
+                        **({'use_available_information': True} if use_available else {}),
+                    },
+                    authorize=authorize, validate=validate_retry, message_container=cosmos_messages_container,
+                    server_continuation=True,
+                )
+                break
+            except RecoveryError as exc:
+                # The failed attempt's record was written between the read and the claim: a
+                # status read reconciling its files, a progress note. Its recovery is read
+                # again and the same preparation is tried again. In run 14 one such write ended
+                # a turn that the server had decided to continue.
+                if exc.code != 'recovery_changed' or prepare_try == _PREPARE_NEXT_TRIES:
+                    raise
+                time.sleep(_PREPARE_NEXT_PAUSE_SECONDS * prepare_try)
+                record = reconcile_for_reading(
+                    get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True),
+                    authorize,
+                )
+                recovery = recovery_projection(record)
         prepared_at = time.monotonic()
         log_automatic_continuation(decision, None, record, successor_run_id=child['id'])
         turn_ledger.append(
@@ -2899,7 +2965,40 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 **_refusal_detail(exc),
             },
         )
+    finally:
+        if not started_next:
+            _mark_turn_not_continued(run_id, user_id, conversation_id)
     return started_next
+
+
+def _mark_turn_not_continued(run_id, user_id, conversation_id):
+    """Record on a failed attempt that the server is not going on from it.
+
+    A new request is held while the server has decided to follow a failed attempt and has not
+    yet prepared the next one. That decision is read from the failed attempt, so an attempt
+    the server then could not prepare, or chose not to follow, kept every new request waiting
+    for the whole start grace. Once this is recorded the turn is over for every reader. A
+    failure to record it changes nothing else: the hold lapses by itself.
+    """
+    try:
+        current = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+        if (
+            not isinstance(current, dict) or current.get('status') != PLAN_STATUS_FAILED
+            or current.get('latest_attempt_run_id') or current.get('server_continuation_ended_at')
+        ):
+            return
+        update_orchestration_run(
+            run_id, user_id, {'server_continuation_ended_at': datetime.now(timezone.utc).isoformat()},
+            conversation_id=conversation_id,
+        )
+    except Exception as exc:
+        log_event(
+            '[ORCHESTRATION_RUNS] The end of a turn could not be recorded on its failed attempt.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                'stage': 'automatic_continuation', 'error_type': type(exc).__name__,
+            },
+        )
 
 
 def _log_turn_summary(run_id, conversation_id, user_id, settings):
@@ -5440,7 +5539,7 @@ def register_route_backend_orchestration(bp):
                 record, public.get('recovery'), user_id, get_settings(),
             )
             log_continuation_offer(decision, reason, record, public.get('recovery'))
-            if decision is not None:
+            if decision is not None and not record.get('server_continuation_ended_at'):
                 public['recovery'] = {**public['recovery'], 'auto_continue': {'kind': decision['kind']}}
             continuation = _turn_continuation(record, decision, user_id, get_settings())
             timed('continuation', mark)

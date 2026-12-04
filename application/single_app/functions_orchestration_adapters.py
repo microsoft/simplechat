@@ -1073,7 +1073,34 @@ def _require_internal_narrative_sources(manifest, document_ids):
         raise PermissionError('The complete analysis source selection is unavailable.')
     partitions = partition_source_manifest(manifest)
     if any(partitions[key] for key in ('tabular_sources', 'unsupported_sources', 'unresolved_sources')):
-        raise ResultContractError('result_native_compute_required')
+        error = ResultContractError('result_native_compute_required')
+        # How many of the sources this step was given it cannot read as text, by kind.
+        error.source_counts = {
+            'source_count': len(manifest),
+            **{f'{key[:-len("_sources")]}_source_count': len(partitions[key])
+               for key in ('tabular_sources', 'unsupported_sources', 'unresolved_sources', 'narrative_sources')},
+        }
+        raise error
+
+
+def _narrative_sources_failure(error):
+    """The failed result of a text-reading step that was given sources it cannot read, or None.
+
+    The sources of such a step can come from an earlier step's result, so the plan's own check
+    of source kinds does not see them. The step used to end as an unexplained failure, the same
+    plan was run again, and the revised plan repeated the mistake (run 14, three attempts). It
+    now states what was wrong and that the same plan fails the same way, so what follows is
+    the planner's revision, which is told this.
+    """
+    if getattr(error, 'code', None) != 'result_native_compute_required':
+        return None
+    result = _failed_result('A text-reading step was given sources it cannot read as text.', error)
+    failure = build_failure('narrative_sources_required', repeats_on_retry=True)
+    result.update(failure=failure, summary=failure['message'], error=failure['message'])
+    counts = getattr(error, 'source_counts', None)
+    if isinstance(counts, dict):
+        result['failure_cause'].update(counts)
+    return result
 
 
 def _fence_internal_analysis(checkpoints, reason):
@@ -1195,7 +1222,9 @@ def run_document_analyze(step, context, *, settings, user_id, emit, cancel_reque
             extra={'user_id': user_id, 'step_id': (step or {}).get('step_id'), 'error_type': type(exc).__name__},
             level=logging.ERROR, exceptionTraceback=True,
         )
-        return _failed_result('The internal analysis result could not be completed.', exc)
+        return _narrative_sources_failure(exc) or _failed_result(
+            'The internal analysis result could not be completed.', exc,
+        )
     count = task_result.output('findings').item_count
     qualifier = 'complete' if task_result.status == 'complete' else 'partial; unresolved work remains'
     return build_step_result(
@@ -1260,7 +1289,9 @@ def run_document_compare(step, context, *, settings, user_id, emit, cancel_reque
             extra={'user_id': user_id, 'step_id': (step or {}).get('step_id'), 'error_type': type(exc).__name__},
             level=logging.ERROR, exceptionTraceback=True,
         )
-        return _failed_result('The internal comparison result could not be completed.', exc)
+        return _narrative_sources_failure(exc) or _failed_result(
+            'The internal comparison result could not be completed.', exc,
+        )
     count = task_result.output('comparison').item_count
     failed = task_result.status == 'failed'
     return build_step_result(

@@ -1541,7 +1541,7 @@ def _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail, n
     instants. An empty cell is no value and is left out, as it is in a sum.
     """
     reader = _parse_date_value if value_type == "date" else _parse_moment_value
-    result = None
+    result = result_cell = None
     remaining = enumerate(values)
     for value_index, raw in remaining:
         if is_no_value(raw):
@@ -1551,7 +1551,7 @@ def _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail, n
         try:
             value = reader(raw)
             if result is None or (value < result if operation == "min" else value > result):
-                result = value
+                result, result_cell = value, raw
         except (TabularTransformationEvaluationError, TypeError) as exc:
             # Counted as a numeric measure counts them: one stray cell and a whole column that
             # holds no dates are different faults.
@@ -1581,7 +1581,13 @@ def _aggregate_ordered_dates(values, operation, value_type, diagnostic_detail, n
             ) from exc
     if result is None:
         return None
-    return result.isoformat() if value_type == "date" else _moment_text(result)
+    if value_type == "date":
+        return result.isoformat()
+    # The cell itself, as the table writes it (from 0.261.554). The instant rewritten in one
+    # form ("...Z" became "...+00:00") no longer equalled the cell it came from, so a join of
+    # the latest time back to its rows matched nothing (run 14: every shelter was reported
+    # without an occupancy record).
+    return result_cell if type(result_cell) is str else _moment_text(result)
 
 
 def aggregate_precise_tabular_values(

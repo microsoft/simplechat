@@ -312,6 +312,13 @@ def _legacy_tabular_capability_inputs(schema):
             'stepid.allocation_status; cumulative_sum preserves its input and adds '
             'stepid.cumulative_value and stepid.cumulative_status. ',
             '',
+        ).replace(
+            # The split operation is of the second format too (from 0.261.554).
+            ' A split step outputs its input columns and stepid.name: one row for each value of '
+            'the cell at column, cut at delimiter and trimmed, so a cell that lists several '
+            'values can be joined, filtered and counted value by value. A row whose cell is '
+            'empty is kept once with no value.',
+            '',
         )
     version = (relational.get('properties') or {}).get('version')
     if isinstance(version, dict):
@@ -322,7 +329,7 @@ def _legacy_tabular_capability_inputs(schema):
             item for item in steps['oneOf']
             if (
                 (item.get('properties') or {}).get('op') or {}
-            ).get('const') not in {'allocate', 'cumulative_sum'}
+            ).get('const') not in {'allocate', 'cumulative_sum', 'split'}
         ]
     variants = projected.get('oneOf')
     if type(variants) is list:

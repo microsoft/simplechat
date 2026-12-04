@@ -295,6 +295,27 @@ class _Tick:
             **selector, "action": action, "state": state if state in _STATES else "unconfirmed",
             "message_saved": saved,
         })
+        # Who worked on a paused run, and how it stood afterwards (from 0.261.554). A turn that
+        # paused has its turn record written while it waits; this record says how it ended
+        # when the scheduler, not the request that started it, finished it.
+        try:
+            from functions_appinsights import workflow_log_context
+
+            self.resources.log(
+                "[ORCHESTRATION_RUNS] The scheduler worked on a paused run.",
+                extra={
+                    **workflow_log_context(
+                        run_id=selector.get("run_id"), conversation_id=selector.get("conversation_id"),
+                        turn_id=record.get("turn_id"),
+                    ),
+                    "stage": "scheduler", "continued_by": "scheduler", "continuation_mode": action,
+                    "status": state if state in _STATES else "unconfirmed",
+                    "attempt_index": record.get("attempt_index"), "message_saved": saved,
+                },
+            )
+        except Exception:
+            # A record that cannot be written changes nothing the scheduler does.
+            pass
         if not saved:
             # A nonempty final-frame list is not a durable publication receipt.
             from functions_orchestration_execution import HarnessExecutionError
@@ -411,6 +432,12 @@ class _Tick:
                     self.failure("output_read", exc, selected)
             if not active:
                 return False
+            if current_run.get("continuation_requires_session") is True:
+                # These files are built from results that are authorized against the user's
+                # session, which this scheduler does not have: an attempt made here could only
+                # fail the file for want of a sign-in. The run that owns them makes the attempt.
+                self.result["runs"].append({**selector, "action": "deferred", "state": "session_required"})
+                return True
             owned = self.claim(selector, "outputs")
             if owned is None:
                 self.result["runs"].append({**selector, "action": "deferred", "state": "owned_or_not_due"})
@@ -482,12 +509,13 @@ class _Tick:
                 self.result["runs"].append({**selector, "action": "deferred", "state": "waiting_outputs"})
                 return
             if (
-                record["status"] == "waiting" and execution_work and terminal is None
+                record["status"] == "waiting" and terminal is None
                 and record.get("continuation_requires_session") is True
             ):
                 # Its retained results are authorized against the user's session, which this
-                # scheduler does not have: claiming it could only fail it. The request that
-                # started it continues it. Its deadline is still enforced here (terminal).
+                # scheduler does not have: claiming it could only fail it, and that holds for
+                # a run with only files left as much as for one with steps left. The request
+                # that started it continues it. Its deadline is still enforced here (terminal).
                 self.result["runs"].append({**selector, "action": "deferred", "state": "session_required"})
                 return
             publication_only = record["status"] in {"completed", "failed", "cancelled"}
