@@ -1272,7 +1272,10 @@ def _prepared_program_prompt(
         "source, preserve exact identifiers and signed decimal values, and declare complete records, "
         "lineage and coverage through the relational result/output contract. Classify the complete "
         "relevant population before filtering: retain explicit unknown and excluded dispositions "
-        "instead of turning an excluded record into a missing one or dropping it."
+        "instead of turning an excluded record into a missing one or dropping it. If no program "
+        "in the supplied schema can compute what the question asks from this preparation, return "
+        'exactly {"cannot_be_written": {"reason": "<the operation or input that is missing>"}} '
+        "and no program."
     )
     if (correction or {}).get("category") == RESULT_REVIEW:
         instructions += (
@@ -1447,7 +1450,32 @@ def _saved_correction_admissible(correction):
 # below. What the reference data holds (overlapping intervals, an allocation the data cannot
 # support) is told to the author too: it chose the tables, the keys and the filters, and the
 # finding says what the data answered.
-_NOT_RETURNED_CODES = frozenset({"relational_cancelled", "relational_schema_changed"})
+# The author's own statement that no program in the schema can compute the step (from
+# 0.261.554). It is not a fault in a program, so it is not handed back to the author: it is
+# kept as the step's last finding, which the planner is given when it revises the plan.
+PROGRAM_NOT_EXPRESSIBLE = "relational_not_expressible"
+AUTHOR_REASON_CHARS = 800
+_NOT_RETURNED_CODES = frozenset({
+    "relational_cancelled", "relational_schema_changed", PROGRAM_NOT_EXPRESSIBLE,
+})
+
+
+def _author_statement(program):
+    """The reason an author gave for writing no program, or None when the reply is not one."""
+    if not isinstance(program, dict) or set(program) != {"cannot_be_written"}:
+        return None
+    said = program["cannot_be_written"]
+    reason = said.get("reason") if isinstance(said, dict) else said
+    reason = " ".join(reason.split()) if isinstance(reason, str) else ""
+    return reason[:AUTHOR_REASON_CHARS]
+
+
+def _unreturned_failure(error):
+    """What is kept of a failure its author is not given again."""
+    kept = {"category": error.code}
+    if error.code == PROGRAM_NOT_EXPRESSIBLE:
+        kept.update({"check": "author_statement", "feedback": deepcopy(getattr(error, "feedback", None) or {})})
+    return kept
 # No program was read, or the fault is the server's own.
 _NOT_RETURNED_CHECKS = frozenset({
     "json_parse", "json_object", "unexpected", "saved_program_normalization", "saved_program_selection",
@@ -2119,6 +2147,28 @@ def _execute_prepared_relational(
                                 "review_outcome": "accepted" if kept else "revised",
                             },
                         )
+                    statement = _author_statement(program)
+                    if statement is not None:
+                        exchange.ledger.append(
+                            "step", "program_author", "observation", code=PROGRAM_NOT_EXPRESSIBLE,
+                            outcome="stated", attempt=state["calls_used"], **exchange.where,
+                        )
+                        log_event(
+                            "[ORCHESTRATION_NATIVE] Calculation author said no program can compute the step.",
+                            extra={
+                                **workflow_log_context(
+                                    run_id=getattr(context, "run_id", None),
+                                    conversation_id=getattr(context, "conversation_id", None),
+                                    step_id=step["step_id"],
+                                ),
+                                "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
+                                "reason_length": len(statement),
+                            },
+                        )
+                        raise TabularRelationalError(
+                            PROGRAM_NOT_EXPRESSIBLE, detail={"check": "author_statement"},
+                            feedback={"author_reason": statement},
+                        )
                     if not isinstance(program, dict):
                         raise TabularRelationalError("relational_spec_invalid", detail={"check": "json_object"})
                     # This path admits both operation sets, so the version follows from the
@@ -2307,7 +2357,7 @@ def _execute_prepared_relational(
                             failed["program_sha256"] = hashlib.sha256(canonical_bytes(candidate)).hexdigest()
                         failed.update({
                             "phase": "failure_saved",
-                            "last_failure": correction or {"category": exc.code},
+                            "last_failure": correction or _unreturned_failure(exc),
                             "completion_confirmed": correction is not None,
                             "findings": list(seen), "finding_repeated": correction is not None and not new,
                             "told": deepcopy(told),
@@ -2362,7 +2412,7 @@ def _execute_prepared_relational(
                     failed.pop("program_sha256", None)
                 failed.update({
                     "phase": "failure_saved",
-                    "last_failure": correction or {"category": exc.code},
+                    "last_failure": correction or _unreturned_failure(exc),
                     "completion_confirmed": correction is not None,
                     "findings": list(seen), "finding_repeated": correction is not None and not new,
                     "told": deepcopy(told),

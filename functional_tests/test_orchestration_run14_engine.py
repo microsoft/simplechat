@@ -92,7 +92,49 @@ def test_a_join_that_pairs_no_row_is_described_to_the_author():
     print("Test passed!")
 
 
+def test_an_author_that_cannot_write_the_program_says_why_and_is_not_asked_again():
+    print("Testing the author's statement that no program can compute the step...")
+    import functions_orchestration_native_results as native
+    from functions_orchestration_schema import failure_repeats_on_retry
+    from functions_tabular_relational import TabularRelationalError
+
+    reason = "The schema has no way to split a cell that holds several values."
+    assert native._author_statement({"cannot_be_written": {"reason": "  " + reason + "\n"}}) == reason
+    assert native._author_statement({"cannot_be_written": reason}) == reason
+    assert native._author_statement({"cannot_be_written": {"reason": "x" * 5000}}) == "x" * native.AUTHOR_REASON_CHARS
+    # A program, a result review and a reply with anything else beside it are not statements.
+    for reply in ({"version": "tabular-relate-v1"}, {"result_accepted": True}, [],
+                  {"cannot_be_written": {"reason": reason}, "steps": []}):
+        assert native._author_statement(reply) is None
+
+    error = TabularRelationalError(
+        native.PROGRAM_NOT_EXPRESSIBLE, detail={"check": "author_statement"},
+        feedback={"author_reason": reason},
+    )
+    # It is not a fault in a program: the author is not given it back.
+    assert native._safe_program_correction(error) is None
+    # It is kept as the step's last finding, which the planner is given with the failed step.
+    assert native._unreturned_failure(error) == {
+        "category": native.PROGRAM_NOT_EXPRESSIBLE, "check": "author_statement",
+        "feedback": {"author_reason": reason},
+    }
+    other = TabularRelationalError("relational_schema_changed")
+    assert native._unreturned_failure(other) == {"category": "relational_schema_changed"}
+
+    result = native._failure({"step_id": "calculate"}, error, "tabular_program_lowering")
+    assert result["status"] == "failed"
+    assert result["failure"]["calculation_cause"] == "calculation_program_invalid"
+    assert result["failure"].get("calculation_revisable") is not True
+    # The same plan fails the same way, so what follows is the planner's revision of it.
+    assert failure_repeats_on_retry(result["failure"]) is True
+
+    prompt = native._prepared_program_prompt("question", {}, {})
+    assert "cannot_be_written" in prompt and "the operation or input that is missing" in prompt
+    print("Test passed!")
+
+
 if __name__ == "__main__":
     test_the_latest_time_of_a_group_equals_the_cell_it_came_from()
     test_a_join_that_pairs_no_row_is_described_to_the_author()
+    test_an_author_that_cannot_write_the_program_says_why_and_is_not_asked_again()
     sys.exit(0)
