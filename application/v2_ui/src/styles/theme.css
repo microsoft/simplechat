@@ -519,6 +519,26 @@ html[data-font-size='xl'] {
     }
 }
 
+/*
+ * The glass surface made solid, for a panel that lies over the page instead of beside it.
+ *
+ * The conversation drawer sits beside the chat from the xl breakpoint, with only the page
+ * backdrop behind its glass. Below xl it lies over the chat, where translucent glass shows the
+ * messages and their buttons through whatever the panel holds: the default glass is 62% white
+ * in light mode and 5.5% in dark, and a blur does not hide a bright bubble behind a film that
+ * thin. This paints the page backdrop into the panel, under its usual glass surface, so the
+ * panel keeps the color it has beside the chat and nothing behind it shows. Both layers are
+ * theme tokens, so every color scheme gets its own solid version, and the cards and hairlines
+ * inside the panel sit on the same color as on desktop.
+ *
+ * A utility rather than a component class, so a breakpoint variant can apply it:
+ * ConversationDrawer.tsx uses `max-xl:glass-solid`, the breakpoint of its `xl:static`.
+ */
+@utility glass-solid {
+    background-color: var(--backdrop-base);
+    background-image: linear-gradient(var(--surface-1), var(--surface-1));
+}
+
 @layer utilities {
     .chat-assistant-bubble:has(.chat-markdown-table) {
         width: 100%;
