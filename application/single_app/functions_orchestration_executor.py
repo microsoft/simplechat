@@ -1352,14 +1352,20 @@ def _render_dependency_step(
         'build_step_result': build_step_result, 'build_failure': build_failure,
         'settings': settings, 'user_id': user_id, 'cancel_requested': cancel_requested,
     }
-    with orchestration_file_policy(allow_generated_files=saved_result is None):
+    # The run that owns a file step makes every attempt at its file, the first and the ones
+    # after an interrupted attempt (from 0.261.554). It holds the identity the file's results
+    # are authorized with; the scheduler does not. A file that is already saved is only read.
+    pending = saved_result is None or (
+        type(saved_result) is dict and saved_result.get('status') == STEP_STATUS_WAITING
+    )
+    with orchestration_file_policy(allow_generated_files=pending):
+        observe = lambda facts: _log_render_attempt(context, step, facts)
         if saved_result is None:
-            result = rendering.execute_render_file(
-                step, context, **arguments,
-                observe_render=lambda facts: _log_render_attempt(context, step, facts),
-            )
+            result = rendering.execute_render_file(step, context, **arguments, observe_render=observe)
         else:
-            result = rendering.resume_render_file(step, context, saved_result, **arguments)
+            result = rendering.resume_render_file(
+                step, context, saved_result, **arguments, observe_render=observe, continue_attempt=pending,
+            )
     diagnostic = result.pop('render_diagnostic', None) if type(result) is dict else None
     if type(result) is dict and result.get('status') == STEP_STATUS_FAILED:
         _log_render_step_failure(context, step, result, diagnostic, resumed=saved_result is not None)

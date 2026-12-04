@@ -141,6 +141,19 @@ _SOURCE_READ_FAILURES = (
 )
 
 
+class RenderInterruptedError(TimeoutError):
+    """The worker that held a file's attempt stopped before the file was saved.
+
+    Its claim ran out: the worker was slow, was restarted, or lost its turn. Nothing in the
+    network failed, so this is not reported as a transport problem. The file is tried again.
+    """
+
+    code = "output_render_interrupted"
+
+    def __init__(self):
+        super().__init__("The prior render worker did not finish.")
+
+
 class OutputStepTimeLimitError(RuntimeError):
     """The owning step's time budget ended this attempt before its file was staged.
 
@@ -290,6 +303,8 @@ def output_failure(exc):
     """Classify once without persisting or exposing provider exception messages."""
     if isinstance(exc, OutputStepTimeLimitError):
         return exc.code, False
+    if isinstance(exc, RenderInterruptedError):
+        return exc.code, True
     authority = external_authority_failure(exc)
     if authority is not None:
         return authority[1], authority[2]
@@ -472,6 +487,11 @@ class _RenderAttempt:
         self.stop_observed = False
         self.phases = {}
         self.started = service.monotonic()
+        # The source result's checks made and spared so far, to report this attempt's share.
+        results = getattr(service, "results", None)
+        self._checks_before = (
+            getattr(results, "checks_made", 0), getattr(results, "checks_paced", 0),
+        )
         self._last_full = None
         self._last_recheck = None
         self._due_at = None
@@ -578,6 +598,13 @@ class _RenderAttempt:
             "paced_source_rechecks": self.paced_source_rechecks,
             "stop_observed": self.stop_observed,
         })
+        results = getattr(self.service, "results", None)
+        if results is not None:
+            # Each check reads the conversation once and every run in the result's lineage once.
+            facts["result_checks"] = max(0, getattr(results, "checks_made", 0) - self._checks_before[0])
+            facts["result_checks_paced"] = max(
+                0, getattr(results, "checks_paced", 0) - self._checks_before[1],
+            )
         if type(outcome) is dict:
             facts.update({
                 "status": outcome.get("state"),
@@ -857,6 +884,12 @@ class OrchestrationRenderingService:
             raise OutputStorageError() from exc
 
     def _authorize(self, record, operation):
+        """Check the output's run, its capability and its source result, now.
+
+        The reader returned was opened by this call, which checked the result and everything it
+        was prepared from. Callers used to check it a second time at once; nothing can have
+        changed between the two that the second would see and the first would not.
+        """
         live = operation in {"admit", "render", "prepare", "commit", "retry"}
         self._read_metadata(self.store.current_run, record, live=live)
         if record.get("deleted_at") or record["state"] == "cancelled":
@@ -906,7 +939,7 @@ class OrchestrationRenderingService:
 
     def _check_claim(self, claim, operation="render"):
         record = self.store.owned(claim)
-        self._authorize(record, operation).recheck()
+        self._authorize(record, operation)
         remaining = (parse_time(record["lease"]["expires_at"]) - self.store.clock()).total_seconds()
         if remaining < self.store.lease_seconds / 2:
             record = self.store.renew(claim)
@@ -916,7 +949,7 @@ class OrchestrationRenderingService:
         return self._read_record_state(self._read_metadata(self.store.get, output_id))
 
     def _authorize_read_record(self, record):
-        self._authorize(record, "read").recheck()
+        self._authorize(record, "read")
         if record["state"] == "completed" and self._read_metadata(
             self.transport.message, record, committed=True,
         ) is None:
@@ -1007,7 +1040,7 @@ class OrchestrationRenderingService:
             return None
         return self.store.claim_due(
             output_id, worker_id=worker_id or f"render-{uuid.uuid4().hex}",
-            check=lambda current: self._authorize(current, "render").recheck(),
+            check=lambda current: self._authorize(current, "render"),
         )
 
     def _retry_delay(self, record, exc):
@@ -1039,9 +1072,9 @@ class OrchestrationRenderingService:
         record = self.store.renew(claim)
         committed = self.store.commit(
             claim, intent_id=record["intent"]["intent_id"],
-            check=lambda current: self._authorize(current, "commit").recheck(),
+            check=lambda current: self._authorize(current, "commit"),
         )
-        self._authorize(committed, "read").recheck()
+        self._authorize(committed, "read")
         return public_output(committed)
 
     def _verify_rendered(self, rendered, source, record, check):
@@ -1255,7 +1288,7 @@ class OrchestrationRenderingService:
                 skip_commit_reconciliation = True
                 if record.get("intent"):
                     self.transport.reconcile(record, check=check)
-                interrupted = TimeoutError("The prior render worker did not finish.")
+                interrupted = RenderInterruptedError()
                 return self._record_failure(
                     output_id, interrupted, claim, skip_commit_reconciliation=True,
                 )
@@ -1307,7 +1340,7 @@ class OrchestrationRenderingService:
                 # The last stop consultation and full claim check before anything is staged.
                 attempt.full()
                 prepared = self.store.prepare_intent(
-                    claim, descriptor, check=lambda current: self._authorize(current, "prepare").recheck(),
+                    claim, descriptor, check=lambda current: self._authorize(current, "prepare"),
                     **(
                         {"renderer_metadata": rendered.metadata}
                         if request.profile == DOCUMENT_TRANSFORM_PROFILE else {}
@@ -1343,7 +1376,7 @@ class OrchestrationRenderingService:
         if record["state"] == "cancelled" or cleaning_failure:
             return public_output(record)
         try:
-            self._authorize(record, "read").recheck()
+            self._authorize(record, "read")
         except Exception as exc:
             # A file left rendering whose inputs can no longer be authorized here is closed
             # with that reason (from 0.261.546). Before, the refusal was raised before the
@@ -1355,7 +1388,7 @@ class OrchestrationRenderingService:
         if record["state"] == "completed":
             ready = self.transport.reconcile(
                 record, committed=True,
-                check=lambda: self._authorize(self.store.get(output_id), "read").recheck(),
+                check=lambda: self._authorize(self.store.get(output_id), "read"),
             )
             if not ready:
                 raise OutputUnavailableError("output_artifact_missing")
@@ -1389,11 +1422,11 @@ class OrchestrationRenderingService:
         # manual attempt. It never resets or restarts the automatic cycle.
         self.reconcile(output_id)
         record = self.store.get(output_id)
-        self._authorize(record, "retry" if record["state"] != "completed" else "read").recheck()
+        self._authorize(record, "retry" if record["state"] != "completed" else "read")
         if record["state"] == "completed":
             return public_output(record)
         saved = self.store.manual_retry(
-            output_id, request_id, check=lambda current: self._authorize(current, "retry").recheck(),
+            output_id, request_id, check=lambda current: self._authorize(current, "retry"),
         )
         return public_output(saved)
 
@@ -1428,7 +1461,6 @@ class OrchestrationRenderingService:
         reader = self._authorize(
             record, "prepare" if not require_ready else "publication" if for_publication else "read",
         )
-        reader.recheck()
         return {
             "binding": binding, "descriptor": deepcopy(descriptor), "source": reader,
             "idempotency_key": descriptor["idempotency_key"],
@@ -1478,7 +1510,7 @@ class OrchestrationRenderingService:
         record = self.store.get(output_id)
         if record["state"] != "completed":
             raise OutputUnavailableError("output_not_committed")
-        self._authorize(record, "read").recheck()
+        self._authorize(record, "read")
         artifact = self.transport.message(record, committed=True)
         if artifact is None:
             raise OutputUnavailableError("output_artifact_missing")
@@ -1570,9 +1602,18 @@ def _saved_render_output_id(saved_result):
 
 def resume_render_file(
     step, context, pending_result, *, service_factory, resolve_inputs, build_step_result,
-    build_failure, settings, user_id, cancel_requested=None,
+    build_failure, settings, user_id, cancel_requested=None, observe_render=None,
+    continue_attempt=False,
 ):
-    """Observe a pinned output without effects; operational read failures raise."""
+    """Observe a pinned output; operational read failures raise.
+
+    With ``continue_attempt`` the run that owns the step also makes the next attempt at a
+    file whose results name an action, the web or an agent, when one is due, with its own
+    identity. A file waiting to be tried again was only ever tried by the scheduler, which
+    has no signed-in session, so such a file could never be finished after a first attempt
+    was interrupted. The scheduler still makes the attempt for every other file. An attempt that is not due, or that another worker holds, is
+    only observed.
+    """
     output_id = None
     record = None
     binding_verified = False
@@ -1641,6 +1682,13 @@ def resume_render_file(
         record = service._authorize_read_record(record)
         if service._pending_deadline_exceeded(record):
             raise OutputError("output_deadline_exceeded")
+        if (
+            continue_attempt and record["state"] not in {"completed", "failed", "cancelled"}
+            and service.results.lineage_names_external_source([reader.reference])
+        ):
+            # Only this run can make the attempt: the scheduler makes it for every other file.
+            service.render_attempt(output_id, stop=cancel_requested, observe=observe_render)
+            record = service._authorize_read_record(service._read_metadata(service.store.get, output_id))
         return _render_step_result(
             public_output(record), record, build_step_result=build_step_result, build_failure=build_failure,
         )
