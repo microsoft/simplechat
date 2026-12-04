@@ -723,7 +723,10 @@ def test_the_request_hook_continues_a_paused_run_before_following_a_failed_one()
     assert hook.index("except Exception as exc:") < hook.index("if reactive_loop_enabled(settings):")
     assert "after=after," in source[source.index(hook[:60]):]
     scheduler_source = (APP / "functions_orchestration_scheduler.py").read_text(encoding="utf-8")
-    deferral = scheduler_source.index('"state": "session_required"')
+    # The run's own deferral is the last one: from 0.261.554 the scheduler's pass over a run's
+    # files defers the same way, earlier in the file.
+    deferral = scheduler_source.rindex('"state": "session_required"')
+    assert scheduler_source.count('"state": "session_required"') == 2
     assert scheduler_source.index("terminal = self.terminal_condition(record)") < deferral < scheduler_source.index(
         "owned = self.claim(selector, mode)"
     )
