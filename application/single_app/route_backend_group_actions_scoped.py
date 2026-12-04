@@ -142,6 +142,7 @@ def register_route_backend_group_actions_scoped(bp):
             allowed_type_filter=lambda action_type: is_action_type_access_allowed(
                 'governance_group_actions', user_id, action_type, 'group',
             ),
+            m365_scope='workspace',
         )
         response = jsonify({"types": build_action_editor_types(discovered.get_json())})
         response.headers['Cache-Control'] = 'no-store'

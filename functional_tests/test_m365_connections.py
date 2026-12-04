@@ -1,7 +1,7 @@
 # test_m365_connections.py
 """
 Functional tests for encrypted Microsoft 365 workflow connections.
-Version: 0.261.355
+Version: 0.261.557
 Implemented in: 0.261.029
 
 Uses real MSAL authorization-code/cache logic with a scoped HTTP fake, real
@@ -653,8 +653,10 @@ class M365ConnectionTests(unittest.TestCase):
             session[connections.CHAT_CACHE_SESSION_KEY] = cache.serialize()
             without_refresh = self.service.read_chat_connection("user-a", "tenant-a")
         self.assertEqual(status["status"], "available")
-        self.assertEqual(status["sources"], ["email", "onedrive", "spo"])
-        self.assertNotIn("calendar", status["sources"])
+        # Calendar reads work with the read scopes; inviting needs one more, so the
+        # session is connected to Calendar and asked to reconnect for the rest.
+        self.assertEqual(status["sources"], ["calendar", "email", "onedrive", "spo"])
+        self.assertEqual(status["missing_permissions"], {"calendar": ["Calendars.ReadWrite"]})
         self.assertEqual(without_refresh["sources"], [])
 
     def test_profile_chat_reconnect_reports_popup_completion(self):
@@ -954,7 +956,9 @@ class M365ConnectionTests(unittest.TestCase):
     def test_chat_preflight_prompts_for_selected_remote_sources_before_model_execution(self):
         context = execution.M365ExecutionContext("user-a", "user-a", "tenant-a", request_id="request")
         manifests = [
-            {"id": "calendar", "type": "m365_calendar"},
+            {"id": "calendar", "type": "m365_calendar", "additionalFields": {"m365_capabilities": {
+                "get_my_events": True, "create_calendar_invite": True,
+            }}},
             {"id": "files", "type": "m365_sharepoint"},
             {"id": "native", "type": "custom"},
         ]
@@ -968,6 +972,17 @@ class M365ConnectionTests(unittest.TestCase):
         self.assertIn("Files.Read.All", pending.exception.payload["scopes"])
         self.assertNotIn("Mail.Send", pending.exception.payload["scopes"])
         self.assertIs(acquire.call_args.kwargs["context"], context)
+        # A manifest that only reads asks for no write permission.
+        with patch.object(connections, "get_m365_access_token", return_value={
+            "error": "interactive_auth_required", "message": "Connect first.",
+        }):
+            with self.assertRaises(connections.M365SignInRequired) as reading:
+                connections.preflight_m365_chat_authentication([
+                    {"id": "calendar", "type": "m365_calendar", "additionalFields": {"m365_capabilities": {
+                        "get_my_events": True, "create_calendar_invite": False,
+                    }}},
+                ], context)
+        self.assertNotIn("Calendars.ReadWrite", reading.exception.payload["scopes"])
         self.assertFalse(acquire.call_args.kwargs["include_auth_url"])
 
     def test_snapshot_only_preflight_does_not_force_a_remote_connection(self):

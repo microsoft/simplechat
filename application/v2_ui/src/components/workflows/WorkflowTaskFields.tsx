@@ -43,6 +43,7 @@ import {
     workflowMergeValidationErrors,
     workflowFileSyncProvidesAnalyzeTargets,
     workflowInputProcessingErrors,
+    workflowTaskRunsOnModel,
     WORKFLOW_MERGE_KIND_INPUTS,
     WORKFLOW_MERGE_KIND_LABELS,
     WORKFLOW_MERGE_KINDS_AVAILABLE,
@@ -626,6 +627,55 @@ function TaskRunnerFields({
             ) : null}
             {localOnly ? <p className="text-xs text-text-3">Loops and saved-record reports require locally metered models or eligible local agents. Hosted agents are unavailable; model context limits are checked per task, not a total-run token cap.</p> : null}
         </div>
+    );
+}
+
+/**
+ * The Microsoft 365 sources a task on the model reads. The organization's Enterprise Connection
+ * actions serve them, so the task needs no agent; the workflow runs them as its Run as account.
+ * A source turned off since it was chosen stays listed so it can be removed.
+ */
+function TaskM365SourceFields({ task, options, onChange }: {
+    task: WorkflowTask;
+    options: WorkflowEditorOptions;
+    onChange: (task: WorkflowTask) => void;
+}) {
+    const chosen = task.m365_sources ?? [];
+    const offered = options.m365_sources ?? [];
+    const unavailable = chosen.filter((source) => !offered.some((option) => option.source === source));
+    if (!offered.length && !chosen.length) {
+        return null;
+    }
+    const toggle = (source: string, checked: boolean) => {
+        const next = checked ? [...chosen, source] : chosen.filter((item) => item !== source);
+        const ordered = [...offered.map((option) => option.source), ...unavailable].filter((item) => next.includes(item));
+        const { m365_sources: _previous, ...rest } = task;
+        onChange(ordered.length ? { ...rest, m365_sources: ordered } : rest);
+    };
+    return (
+        <fieldset className="space-y-2 rounded-xl border border-edge p-3">
+            <legend className="px-1 text-sm text-text-2">Microsoft 365 this task reads</legend>
+            <p className="text-xs text-text-3">
+                Your organization's Microsoft 365 connection serves these sources, so the task needs no agent.
+                The workflow reads them as its Microsoft 365 Run as account.
+            </p>
+            {offered.map((option) => (
+                <label key={option.source} className="flex items-center gap-2 text-sm text-text-1">
+                    <input
+                        type="checkbox"
+                        checked={chosen.includes(option.source)}
+                        onChange={(event) => toggle(option.source, event.target.checked)}
+                    />
+                    {option.label}
+                </label>
+            ))}
+            {unavailable.map((source) => (
+                <label key={source} className="flex items-center gap-2 text-sm text-text-1">
+                    <input type="checkbox" checked onChange={() => toggle(source, false)} />
+                    <span>{source} <span className="text-xs text-danger">(turned off by your administrator; remove it to save)</span></span>
+                </label>
+            ))}
+        </fieldset>
     );
 }
 
@@ -1896,7 +1946,15 @@ export function WorkflowTaskFields({
                         <TaskRunnerFields runner={task.runner} options={options}
                         localOnly={task.input_processing === 'saved_record_report' ||
                             Boolean(structuredNode && enclosingFlowLoopControls(workflow, structuredNode.id).length)}
-                        onChange={(runner) => onChange({ ...task, runner })} /></WorkflowChangedField> : null}
+                        onChange={(runner) => {
+                            const next = { ...task, runner };
+                            if (!workflowTaskRunsOnModel(next, workflow)) delete next.m365_sources;
+                            onChange(next);
+                        }} /></WorkflowChangedField> : null}
+                    {!task.publication && task.document_action?.type !== 'merge' && workflowTaskRunsOnModel(task, workflow)
+                        ? <WorkflowChangedField changeKey={workflowTaskKey(task.id, 'm365_sources')}>
+                            <TaskM365SourceFields task={task} options={options} onChange={onChange} />
+                        </WorkflowChangedField> : null}
                     <WorkflowChangedField changeKey={workflowTaskKey(task.id, 'approval')}>
                     <TaskApprovalFields
                         task={task}

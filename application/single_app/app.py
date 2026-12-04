@@ -145,6 +145,7 @@ from route_backend_public_identities_scoped import register_route_backend_public
 from route_backend_public_file_sources_scoped import register_route_backend_public_file_sources_scoped
 from route_backend_file_sync import register_route_backend_file_sync
 from route_backend_workspace_identities import register_route_backend_workspace_identities
+from route_backend_enterprise_connections import register_route_backend_enterprise_connections
 from route_backend_user_agreement import register_route_backend_user_agreement
 from route_backend_conversation_export import register_route_backend_conversation_export
 from route_backend_thoughts import register_route_backend_thoughts
@@ -1688,6 +1689,7 @@ register_route_blueprint('backend_file_sync', register_route_backend_file_sync, 
 
 # ------------------- API Workspace Identity Routes ------
 register_route_blueprint('backend_workspace_identities', register_route_backend_workspace_identities, login_required_blueprint)
+register_route_blueprint('backend_enterprise_connections', register_route_backend_enterprise_connections, admin_required_blueprint)
 configure_action_credential_state(cosmos_action_credential_state_container)
 configure_action_credential_runtime()
 register_route_blueprint('backend_action_credentials', register_route_backend_action_credentials, user_required_blueprint)
