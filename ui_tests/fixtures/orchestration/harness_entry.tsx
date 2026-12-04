@@ -23,6 +23,7 @@ import * as userSettingsStore from '../../../application/v2_ui/src/stores/userSe
 import * as uiStore from '../../../application/v2_ui/src/stores/uiStore';
 import { useColorSchemeRuntime } from '../../../application/v2_ui/src/lib/useColorSchemeRuntime';
 import { ColorModeCard } from '../../../application/v2_ui/src/components/settings/ColorModeCard';
+import { GlassOpacityPreview } from '../../../application/v2_ui/src/components/admin/GlassOpacityPreview';
 import * as assistThreadStore from '../../../application/v2_ui/src/stores/assistThreadStore';
 import * as m365PendingActionsStore from '../../../application/v2_ui/src/stores/m365PendingActionsStore';
 import * as appSessionStore from '../../../application/v2_ui/src/stores/appSessionStore';
@@ -272,7 +273,8 @@ type ComponentName =
     | 'M365Cards'
     | 'EnhancedCitationViewer'
     | 'ChatLinksManager'
-    | 'Toaster';
+    | 'Toaster'
+    | 'GlassOpacityPreview';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const components: Record<ComponentName, (props: any) => ReactElement | null> = {
@@ -310,6 +312,7 @@ const components: Record<ComponentName, (props: any) => ReactElement | null> = {
     M365Cards,
     ChatLinksManager,
     Toaster,
+    GlassOpacityPreview,
 };
 
 const roots = new Map<string, Root>();

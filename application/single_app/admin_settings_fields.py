@@ -346,6 +346,15 @@ LOGO_SCALE_MIN_PERCENT = 50
 LOGO_SCALE_MAX_PERCENT = 500
 LOGO_SCALE_DEFAULT_PERCENT = 100
 
+# Glass opacity in the modern interface, on the scale its Appearance slider shows: 50 is the
+# standard frosted glass, 100 is fully solid, and lower values let more of the backdrop show
+# through. It stops at 25, half the standard tint, so text on a panel that lies over other
+# content (a drawer over the chat, the composer over messages) keeps some backing. Mirrored in
+# application/v2_ui/src/lib/glassOpacity.ts.
+GLASS_OPACITY_MIN_PERCENT = 25
+GLASS_OPACITY_MAX_PERCENT = 100
+GLASS_OPACITY_DEFAULT_PERCENT = 50
+
 # Advisory, not enforced. The server-rendered form warns and saves anyway, so
 # rejecting the value here would lock an administrator out of editing a section
 # that already holds a longer agreement.
@@ -818,6 +827,29 @@ ADMIN_SETTINGS_FIELDS = {
             "help": "A custom color mode can't be saved if its text falls below 4.5:1 against its background.",
             "default": True,
             "depends_on": {"key": "allow_user_custom_color_modes", "equals": True},
+        },
+        {
+            # Read by useColorSchemeRuntime from the V2 bootstrap settings and applied to every
+            # glass surface by theme.css; glassOpacity.ts maps the value.
+            "key": "v2_glass_opacity_percent",
+            "type": "range",
+            "label": "Glass opacity",
+            "help": (
+                "How solid panels look in the modern interface, for everyone and in every "
+                "color mode. 50% is the standard frosted glass and 100% is fully solid; lower "
+                "values let more of the background show through. Dialogs and menus never "
+                "get clearer than standard."
+            ),
+            "default": GLASS_OPACITY_DEFAULT_PERCENT,
+            "min": GLASS_OPACITY_MIN_PERCENT,
+            "max": GLASS_OPACITY_MAX_PERCENT,
+            "step": 5,
+            "suffix": "%",
+        },
+        {
+            "type": "component",
+            "component": "glass-opacity-preview",
+            "label": "Glass opacity preview",
         },
     ],
     "classification-banner-section": [
