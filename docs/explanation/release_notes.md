@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.559)**
+
+#### New Features
+
+*   **Admins Set How Solid The Glass Is In The Modern Interface**
+    *   **Glass opacity** in Admin Settings, Appearance (Branding tab, Appearance card) sets how solid the rail, the header, the composer, cards, drawers, menus and dialogs look. 50% is the standard frosted glass and the default, so nothing changes until an administrator moves it. 100% makes every surface solid, and values down to 25% let more of the page background show through.
+    *   It applies to everyone, in light and dark mode, with the shipped colors, an administrator's color scheme or a user's own color mode. Dialogs and menus only ever get more solid, so text behind them never shows through.
+    *   While the slider moves, the admin page shows the new opacity, and a preview puts a panel and a menu over busy text. Users see nothing until Save, and leaving the section without saving puts the page back.
+    *   A saved value is kept within 25% to 100% and applies before the page first paints. A browser without CSS `color-mix()` keeps the standard glass.
+    *   Modern interface only. The classic interface has no glass surfaces.
+    *   (Ref: `admin_settings_fields.py`, `functions_settings.py`, `glassOpacity.ts`, `colorScheme.ts`, `useColorSchemeRuntime.ts`, `theme.css`, `GlassOpacityPreview.tsx`, `AdminSettingsPage.tsx`, `test_v2_glass_opacity_setting.py`, `test_v2_glass_opacity.py`, `V2_GLASS_OPACITY.md`)
+
 ### **(v0.261.556)**
 
 #### Bug Fixes
