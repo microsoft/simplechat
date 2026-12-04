@@ -1,7 +1,7 @@
 # test_m365_catalog_budget_integration.py
 """
 Real-catalog, real-loader and real-Semantic-Kernel M365 budget integration.
-Version: 0.261.035
+Version: 0.261.557
 Implemented in: 0.261.035
 
 Fresh normal/optimized processes bootstrap real application modules with only
@@ -59,6 +59,12 @@ def run_offline_scenarios():
         from test_conversation_working_memory import MemoryHarness
         from test_m365_agent_continuation import Memory
         from test_support.m365 import CosmosContainer
+        import functions_m365_enterprise as enterprise
+        from test_support.m365_enterprise import all_m365_operations_policy
+
+        # A fresh process has no pytest fixture: every Enterprise Connection source on.
+        organization_policy = all_m365_operations_policy()
+        enterprise._read_source_policy = lambda: organization_policy
 
         class OfflineModel(OpenAIChatCompletion):
             requests: list = Field(default_factory=list)

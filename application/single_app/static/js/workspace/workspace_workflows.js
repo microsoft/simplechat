@@ -4372,6 +4372,10 @@ function workflowNativeEditorReason(workflow) {
     if (tasks.some((task) => task?.type === "plan_replay")) {
         return "a saved chat plan";
     }
+    // The classic form has no Microsoft 365 source picker, so saving here would drop a task's sources.
+    if (tasks.some((task) => Array.isArray(task?.m365_sources) && task.m365_sources.length)) {
+        return "Microsoft 365 sources on a task";
+    }
     if ((workflow.definition_version !== undefined && workflow.definition_version !== 1) || workflow.flow !== undefined) {
         return "advanced data flow";
     }

@@ -58,6 +58,7 @@ from config import cosmos_personal_actions_container, cosmos_user_settings_conta
 from functions_governance import ensure_action_type_access, filter_actions_by_action_type_access
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_user_cache_version
 from functions_agent_delegation import validate_agent_action_for_scope
+from functions_m365_enterprise import require_m365_action_source_enabled
 from json_schema_validation import (
     ACTION_MIGRATION_ID_PREFIX,
     is_legacy_msgraph_type,
@@ -251,6 +252,9 @@ def _save_personal_action(user_id, action_data, enforce_governance=True, migrati
         if action_data.get('id'):
             existing_action = _read_personal_action_record(user_id, action_data['id'])
         validate_legacy_action_update(submitted_action, existing_action, 'user_id', user_id)
+        if migration_snapshot is None:
+            # A migrated legacy record keeps its place; a new or edited one needs its source on.
+            require_m365_action_source_enabled(action_data)
         validate_mcp_tool_pinning_for_save(action_data, existing_action)
         if legacy_type:
             action_data['type'] = 'msgraph'
@@ -795,6 +799,7 @@ def _prepare_personal_action_configuration(user_id, incoming):
         if is_legacy_msgraph_type(payload.get("type")) and payload.get("id") else None
     )
     validate_legacy_action_update(incoming, existing, "user_id", user_id)
+    require_m365_action_source_enabled(payload)
     payload.setdefault("displayName", payload.get("name", ""))
     payload.setdefault("description", "")
     payload.setdefault("endpoint", "")

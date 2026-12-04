@@ -53,6 +53,7 @@ from functions_plugins import get_merged_plugin_settings
 from semantic_kernel_plugins.base_plugin import BasePlugin
 
 from functions_global_actions import *
+from functions_global_actions import MANAGED_M365_ACTION_MESSAGE
 from functions_personal_actions import *
 from functions_group import (
     require_active_group,
@@ -197,6 +198,7 @@ from functions_msgraph_operations import (
     normalize_msgraph_mail_send_options,
 )
 from functions_m365_operations import M365_PLUGIN_TYPES, get_m365_action_definition, get_m365_default_config
+from functions_m365_enterprise import get_m365_source_policy
 from functions_simplechat_operations import SIMPLECHAT_DEFAULT_ENDPOINT, SIMPLECHAT_PLUGIN_TYPE
 from functions_control_center_dashboard import (
     CONTROL_CENTER_ACTION_DEFAULT_DESCRIPTION,
@@ -511,7 +513,14 @@ def _catalog_entry(plugin_type, class_name, display, description, **extra):
     return entry
 
 
-def get_plugin_types(allowed_type_filter=None):
+def get_plugin_types(allowed_type_filter=None, m365_scope=None):
+    """List the action types an editor may create.
+
+    ``m365_scope`` applies Admin Settings > Enterprise Connections: ``"global"`` drops the
+    Microsoft 365 types (their global actions belong to the switches), and
+    ``"workspace"`` keeps only the sources the organization turned on, offering only
+    the operations it allows.
+    """
     # Path to the plugin types directory (semantic_kernel_plugins)
     plugintypes_dir = os.path.join(current_app.root_path, 'semantic_kernel_plugins')
     type_entries = {}
@@ -801,6 +810,26 @@ def get_plugin_types(allowed_type_filter=None):
     types = list(type_entries.values())
     if callable(allowed_type_filter):
         types = [plugin_type for plugin_type in types if allowed_type_filter(plugin_type.get('type'))]
+    if m365_scope == 'global':
+        types = [plugin_type for plugin_type in types if plugin_type.get('type') not in M365_PLUGIN_TYPES]
+    elif m365_scope == 'workspace':
+        policy = get_m365_source_policy()
+        bounded = []
+        for plugin_type in types:
+            if plugin_type.get('type') not in M365_PLUGIN_TYPES:
+                bounded.append(plugin_type)
+                continue
+            allowed = policy.get(plugin_type.get('source'), frozenset())
+            if not allowed:
+                continue
+            bounded.append({
+                **plugin_type,
+                'capabilities': [
+                    capability for capability in plugin_type.get('capabilities') or []
+                    if capability.get('function_name') in allowed
+                ],
+            })
+        types = bounded
 
     print("[PLUGIN_DISCOVERY_DEBUG]", *debug_log, sep="\n")
     return jsonify(types)
@@ -1702,6 +1731,8 @@ def _prepare_global_action_payload(user_id, plugin, settings, existing):
     allowed_types = discover_plugin_types(include_legacy=existing is not None)
     if allowed_types is not None and plugin_type not in allowed_types:
         return None, (jsonify({'error': 'This action type is not available.'}), 400)
+    if plugin_type in M365_PLUGIN_TYPES:
+        return None, (jsonify({'error': MANAGED_M365_ACTION_MESSAGE}), 400)
     try:
         _validate_action_identity_for_scope(
             plugin_to_save,
@@ -2354,6 +2385,7 @@ def get_user_plugin_types():
                 allowed_type_filter=lambda action_type: is_action_type_access_allowed(
                     'governance_user_actions', user_id, action_type, 'personal',
                 ),
+                m365_scope='workspace',
             )
             response = jsonify(build_action_editor_types(discovered.get_json()))
             response.headers['Cache-Control'] = 'no-store'
@@ -2366,7 +2398,8 @@ def get_user_plugin_types():
             user_id,
             action_type,
             'personal',
-        )
+        ),
+        m365_scope='workspace',
     )
 
 
@@ -2395,7 +2428,8 @@ def get_group_plugin_types():
             user_id,
             action_type,
             'group',
-        )
+        ),
+        m365_scope='workspace',
     )
 
 
@@ -2565,6 +2599,8 @@ def add_plugin():
         
         if allowed_types is not None and new_plugin.get('type') not in allowed_types:
             return jsonify({'error': f"Invalid plugin type: {new_plugin.get('type')}"}), 400
+        if new_plugin.get('type') in M365_PLUGIN_TYPES:
+            return jsonify({'error': MANAGED_M365_ACTION_MESSAGE}), 400
         
         # Enhanced manifest validation using health checker
         plugin_type = new_plugin.get('type', '')
@@ -2681,6 +2717,8 @@ def edit_plugin(plugin_name):
         
         if allowed_types is not None and updated_plugin.get('type') not in allowed_types:
             return jsonify({'error': f"Invalid plugin type: {updated_plugin.get('type')}"}), 400
+        if updated_plugin.get('type') in M365_PLUGIN_TYPES:
+            return jsonify({'error': MANAGED_M365_ACTION_MESSAGE}), 400
         
         # Enhanced manifest validation using health checker
         plugin_type = updated_plugin.get('type', '')
@@ -2781,7 +2819,7 @@ def edit_plugin(plugin_name):
 @login_required
 @admin_required
 def get_admin_plugin_types():
-    return get_plugin_types()
+    return get_plugin_types(m365_scope='global')
 
 @bpap.route('/api/admin/plugins/<plugin_name>', methods=['DELETE'])
 @swagger_route(security=get_auth_security())

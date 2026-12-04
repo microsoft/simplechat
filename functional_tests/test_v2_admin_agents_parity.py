@@ -2,9 +2,10 @@
 # test_v2_admin_agents_parity.py
 """
 Functional test pinning V1/V2 parity for the Admin Settings Agents & Actions group.
-Version: 0.261.271
+Version: 0.261.557
 Implemented in: 0.261.074
 Global Agents and Global Actions sections: 0.261.271
+Enterprise Connections tab: 0.261.557
 
 The V2 React admin surface renders from ``admin_settings_fields.py``. A setting
 present in a V1 pane but absent from that schema does not fail anything: it
@@ -57,6 +58,7 @@ DECLARED_PANES = {
         "core-plugin-toggles",
         "actions-config",
     ),
+    "enterprise-connections": ("m365-enterprise-connection", "m365-retrieval-configuration"),
     "inbound-mcp": ("inbound-mcp-configuration",),
 }
 

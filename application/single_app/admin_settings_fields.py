@@ -5872,37 +5872,6 @@ ADMIN_SETTINGS_FIELDS = {
     ],
     "core-plugin-toggles": [
         {
-            "key": "m365_retrieval_provider",
-            "type": "select",
-            "label": "Retrieval provider",
-            "help": (
-                "Auto uses Copilot Retrieval for verified licensed users in supported "
-                "clouds and delegated Microsoft Graph otherwise. Microsoft Graph "
-                "always uses the ordinary file-search and read path. No pay-as-you-go."
-            ),
-            "default": "auto",
-            "options": [
-                {"value": "auto", "label": "Auto"},
-                {"value": "graph", "label": "Microsoft Graph"},
-            ],
-            "group": "Microsoft 365 retrieval",
-        },
-        {
-            "key": "m365_trusted_download_hosts",
-            # Preserve complete host names for transport validation, without client truncation.
-            "type": "textarea",
-            "label": "Additional trusted file-download hosts",
-            "help": (
-                "For custom clouds, enter up to 30 deployment-approved DNS host names "
-                "on separate lines or separated by commas. These are needed "
-                "for file-download redirects, not sites or folders users may search. "
-                "Do not add arbitrary Internet hosts."
-            ),
-            "default": [],
-            "rows": 3,
-            "group": "Microsoft 365 retrieval",
-        },
-        {
             "key": "enable_time_plugin",
             "type": "switch",
             "label": "Time",
@@ -5998,6 +5967,55 @@ ADMIN_SETTINGS_FIELDS = {
             "readonly": True,
             "managed_by": "Chat \u203a Citations \u203a Enhanced",
             "group": "Managed elsewhere",
+        },
+    ],
+    # --- Enterprise Connections -------------------------------------------
+    #
+    # One switch per Microsoft 365 source. The component reads and writes the global
+    # action behind each switch through /api/admin/enterprise-connections/m365, never
+    # the settings draft, the way the Global Actions manager uses its own routes.
+    "m365-enterprise-connection": [
+        {
+            "type": "component",
+            "component": "m365-enterprise-connection",
+            "label": "Microsoft 365",
+            "help": (
+                "Turn on a source to let people connect it from their Profile and use it in "
+                "chat and workflows. The operations you allow are the most anyone's own or "
+                "group action can do, and they decide which permissions Microsoft asks people "
+                "to grant when they sign in."
+            ),
+        },
+    ],
+    "m365-retrieval-configuration": [
+        {
+            "key": "m365_retrieval_provider",
+            "type": "select",
+            "label": "Retrieval provider",
+            "help": (
+                "Auto uses Copilot Retrieval for verified licensed users in supported "
+                "clouds and delegated Microsoft Graph otherwise. Microsoft Graph "
+                "always uses the ordinary file-search and read path. No pay-as-you-go."
+            ),
+            "default": "auto",
+            "options": [
+                {"value": "auto", "label": "Auto"},
+                {"value": "graph", "label": "Microsoft Graph"},
+            ],
+        },
+        {
+            "key": "m365_trusted_download_hosts",
+            # Preserve complete host names for transport validation, without client truncation.
+            "type": "textarea",
+            "label": "Additional trusted file-download hosts",
+            "help": (
+                "For custom clouds, enter up to 30 deployment-approved DNS host names "
+                "on separate lines or separated by commas. These are needed "
+                "for file-download redirects, not sites or folders users may search. "
+                "Do not add arbitrary Internet hosts."
+            ),
+            "default": [],
+            "rows": 3,
         },
     ],
     # The organisation's actions themselves. The built-in toggles that used to sit

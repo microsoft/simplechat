@@ -2,7 +2,7 @@
 """
 Shared pytest configuration for this test directory.
 
-Version: 0.261.203
+Version: 0.261.557
 Implemented in: 0.261.203 (issue #1572)
 
 The code between the "pytest return-False guard (#1572)" markers below fails a
@@ -148,6 +148,15 @@ else:
 # listed test that passes fails the run so it comes off the list. See
 # test_support/known_failures.py; set SIMPLECHAT_IGNORE_KNOWN_FAILURES=1 to disable.
 def pytest_configure(config):
+    # Every Microsoft 365 source on, unless a test reads the real Enterprise Connections
+    # bound. See test_support/m365_enterprise.py.
+    try:
+        from test_support.m365_enterprise import register as register_m365_enterprise_policy
+    except ModuleNotFoundError as error:
+        if error.name not in ("test_support", "test_support.m365_enterprise"):
+            raise
+    else:
+        register_m365_enterprise_policy(config)
     try:
         from test_support.known_failures import register
     except ModuleNotFoundError as error:

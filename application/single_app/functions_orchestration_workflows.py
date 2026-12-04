@@ -11,8 +11,9 @@ context (``functions_orchestration_workflow_context``). This module
 
 * checks a proposal while a plan is validated: the step takes no dependencies or inputs, the
   blueprint passes every draft rule that reads nothing and names only offered handles, each
-  task that needs actions runs on an agent that has them, and Microsoft 365 agents run as the
-  user;
+  task that needs actions runs on an agent that has them or on the default model when the
+  organization's Enterprise Connections offer them (the server then writes the task's
+  ``m365_sources``), and a workflow that reads Microsoft 365 runs as the user;
 * runs the step: a write-free dry run of the blueprint through the workflow draft service, a
   small retained ``proposal`` result for the run, and a server-only sidecar on the step record
   that the proposal card and the accept route read. Nothing is created until the user approves
@@ -33,6 +34,7 @@ from datetime import datetime, timedelta, timezone
 
 from functions_appinsights import log_event
 from functions_document_actions import MERGE_KIND_OUTPUT_FORMATS, MERGE_KIND_TABULAR
+from functions_m365_enterprise import M365_SOURCE_ORDER, M365_WORKFLOW_KIND_SOURCES
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_registry import CAPABILITY_WORKFLOW_PROPOSE
 from functions_orchestration_result_contracts import (
@@ -211,6 +213,35 @@ def _agent_kinds(capabilities, agent_ref):
     return set((entry or {}).get('action_kinds') or ()) if isinstance(entry, dict) else set()
 
 
+def _model_capabilities(planning):
+    model = planning.get('model_capabilities')
+    return model if isinstance(model, dict) else {}
+
+
+def _runner_kinds(planning, task):
+    """The action kinds a task's runner has: its agent's, or the default model's Microsoft 365.
+
+    A task on the default model reads the Microsoft 365 sources the organization turned on in
+    Enterprise Connections, with no agent. A merge task runs code and has no actions.
+    """
+    task = task if isinstance(task, dict) else {}
+    agent_ref = _runner_agent(task)
+    if agent_ref:
+        capabilities = planning.get('agent_capabilities')
+        return _agent_kinds(capabilities if isinstance(capabilities, dict) else {}, agent_ref)
+    if task.get('merge'):
+        return set()
+    return set(_model_capabilities(planning).get('action_kinds') or ())
+
+
+def _model_task_sources(task, kinds):
+    """The Microsoft 365 sources a task on the default model reads, from its task_actions."""
+    if not isinstance(task, dict) or _runner_agent(task) or task.get('merge'):
+        return []
+    sources = {M365_WORKFLOW_KIND_SOURCES[kind] for kind in kinds if kind in M365_WORKFLOW_KIND_SOURCES}
+    return [source for source in M365_SOURCE_ORDER if source in sources]
+
+
 def _catalog_handles(planning, kind):
     catalog = planning.get('catalog') if isinstance(planning.get('catalog'), dict) else {}
     return [
@@ -223,33 +254,38 @@ def _capability_errors(blueprint, task_actions, planning):
     """Tasks whose actions another offered agent has, and Microsoft 365 agents not run as the user."""
     capabilities = planning.get('agent_capabilities')
     capabilities = capabilities if isinstance(capabilities, dict) else {}
+    model_kinds = set(_model_capabilities(planning).get('action_kinds') or ())
     agents = _catalog_handles(planning, 'agents')
     errors = []
     used_agents = []
+    model_reads_m365 = False
     for index, task in enumerate(blueprint['tasks']):
         agent_ref = _runner_agent(task)
         if agent_ref and agent_ref not in used_agents:
             used_agents.append(agent_ref)
         needed = set(task_actions[index])
-        if not needed or needed <= _agent_kinds(capabilities, agent_ref):
+        model_reads_m365 = model_reads_m365 or bool(_model_task_sources(task, needed))
+        if not needed or needed <= _runner_kinds(planning, task):
             continue
         covering = [handle for handle in agents if needed <= _agent_kinds(capabilities, handle)]
+        if not task.get('merge') and needed <= model_kinds:
+            covering.insert(0, 'the default model ({"type":"model"})')
         if covering:
-            # No offered agent has these actions otherwise: the card reports that instead.
+            # No offered runner has these actions otherwise: the card reports that instead.
             named = ', '.join(covering[:MAX_COVERING_AGENTS_NAMED])
             errors.append(_plan_error(
                 RULE_CAPABILITY_MISMATCH, f'/tasks/{index}/runner',
-                f'This task needs actions its runner does not have. Run it on an agent whose '
+                f'This task needs actions its runner does not have. Run it on a runner whose '
                 f'action_kinds include every kind task_actions lists for it, such as {named}.',
             ))
-    needs_run_as = any(
+    needs_run_as = model_reads_m365 or any(
         isinstance(capabilities.get(agent_ref), dict) and capabilities[agent_ref].get('needs_run_as') is True
         for agent_ref in used_agents
     )
     if needs_run_as and blueprint.get('run_as') != 'self':
         errors.append(_plan_error(
             RULE_RUN_AS_REQUIRED, '/run_as',
-            'An agent in this workflow uses Microsoft 365 actions, which run with the user\'s access. '
+            'A task in this workflow uses Microsoft 365 actions, which run with the user\'s access. '
             'Set run_as to "self".',
         ))
     return errors
@@ -288,6 +324,10 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
         raise _context_unavailable()
     candidate = deepcopy(blueprint)
     _fill_time_zone(candidate, workflow_planning.get('time_zone') or WORKFLOW_DEFAULT_TIME_ZONE)
+    # The server derives each model task's Microsoft 365 sources from task_actions below.
+    for task in candidate.get('tasks') or () if isinstance(candidate, dict) else ():
+        if isinstance(task, dict):
+            task.pop('m365_sources', None)
     handles = workflow_draft_handles(workflow_planning)
     try:
         prepared, errors = check_workflow_blueprint(
@@ -306,6 +346,10 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
     errors = _capability_errors(prepared, task_actions, workflow_planning)
     if errors:
         raise _blueprint_error(errors)
+    for index, task in enumerate(prepared['tasks']):
+        sources = _model_task_sources(task, task_actions[index])
+        if sources:
+            task['m365_sources'] = sources
     return {**arguments, 'blueprint': prepared}
 
 
@@ -475,16 +519,26 @@ def _proposal_summary(blueprint, task_actions, planning, used, request_time_zone
     normalized = _normalized_schedule(schedule)
     zone = (normalized or {}).get('timezone') if (normalized or {}).get('kind') == 'calendar' else None
 
+    model = _model_capabilities(planning)
+    model_sources = set()
     tasks = []
     for index, task in enumerate(blueprint.get('tasks') or ()):
         task = task if isinstance(task, dict) else {}
         agent_ref = _runner_agent(task)
         entry = capabilities.get(agent_ref) if agent_ref else None
+        task_sources = set(task.get('m365_sources') or ()) if not agent_ref else set()
+        model_sources.update(task_sources)
+        model_kinds = [
+            kind for kind in model.get('action_kinds') or ()
+            if M365_WORKFLOW_KIND_SOURCES.get(kind) in task_sources
+        ]
         tasks.append({
             'title': clean_catalog_text(task.get('title'), BLUEPRINT_TASK_TITLE_MAX_LENGTH),
             'runner': 'agent' if agent_ref else 'model',
             'agent_name': agent_names.get(agent_ref, '') if agent_ref else '',
-            'action_kinds': list((entry or {}).get('action_kinds') or []) if isinstance(entry, dict) else [],
+            'action_kinds': (
+                list((entry or {}).get('action_kinds') or []) if isinstance(entry, dict) else model_kinds
+            ),
             'requested_actions': list(task_actions[index]) if index < len(task_actions) else [],
             'inputs': [
                 document_names.get(handle) or 'Document'
@@ -501,6 +555,13 @@ def _proposal_summary(blueprint, task_actions, planning, used, request_time_zone
         m365_sources.update(entry.get('m365_sources') or ())
         can_send = can_send or entry.get('can_send') is True
         required = required or entry.get('needs_run_as') is True
+    if model_sources:
+        # Tasks on the default model read the organization's Enterprise Connection sources.
+        m365_sources.update(
+            kind for kind, source in M365_WORKFLOW_KIND_SOURCES.items() if source in model_sources
+        )
+        can_send = can_send or model.get('can_send') is True
+        required = True
     return {
         'name': clean_catalog_text(blueprint.get('name'), NAME_MAX_LENGTH * 2),
         'description': clean_catalog_text(blueprint.get('description'), 1000),
@@ -522,10 +583,9 @@ def _proposal_summary(blueprint, task_actions, planning, used, request_time_zone
 
 
 def _uncovered_task(blueprint, task_actions, planning):
-    capabilities = planning.get('agent_capabilities') if isinstance(planning.get('agent_capabilities'), dict) else {}
     for index, task in enumerate(blueprint.get('tasks') or ()):
         needed = set(task_actions[index]) if index < len(task_actions) else set()
-        if needed and not needed <= _agent_kinds(capabilities, _runner_agent(task if isinstance(task, dict) else {})):
+        if needed and not needed <= _runner_kinds(planning, task):
             return True
     return False
 
