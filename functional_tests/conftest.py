@@ -2,7 +2,7 @@
 """
 Shared pytest configuration for this test directory.
 
-Version: 0.261.556
+Version: 0.261.557
 Implemented in: 0.261.203 (issue #1572)
 
 The code between the "pytest return-False guard (#1572)" markers below fails a

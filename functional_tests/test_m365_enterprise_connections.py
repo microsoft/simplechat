@@ -2,8 +2,8 @@
 # test_m365_enterprise_connections.py
 """
 Functional test for the Microsoft 365 Enterprise Connection switches.
-Version: 0.261.556
-Implemented in: 0.261.556
+Version: 0.261.557
+Implemented in: 0.261.557
 
 This test ensures that Admin Settings > Enterprise Connections is the one bound on
 Microsoft 365: a source is on only while an enabled global action allows it, a switch

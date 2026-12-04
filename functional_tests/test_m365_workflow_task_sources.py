@@ -2,8 +2,8 @@
 # test_m365_workflow_task_sources.py
 """
 Functional test for workflow tasks that read Microsoft 365 without an agent.
-Version: 0.261.556
-Implemented in: 0.261.556
+Version: 0.261.557
+Implemented in: 0.261.557
 
 This test ensures that a workflow task running on the model can name the Microsoft 365
 sources it reads, and that the organization's Enterprise Connection actions serve them:

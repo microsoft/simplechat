@@ -11,7 +11,7 @@ Admin Settings has a new **Enterprise Connections** tab. Its first entry is **Mi
 
 Before this change, Profile settings had no relationship to whether an administrator had created any Microsoft 365 action, so people could connect sources that nothing could use. Separately, a workflow could reach Microsoft 365 only through an agent that loaded a Microsoft 365 action, so a proposed workflow that read email was shown as "Unavailable: None of your agents can do everything this workflow needs."
 
-**Version:** 0.261.556
+**Version:** 0.261.557
 
 **Dependencies:** the typed Microsoft 365 actions (`m365_calendar`, `m365_email`, `m365_onedrive`, `m365_sharepoint`), the legacy `msgraph` action, global actions, the Microsoft 365 connection and execution runtime, and the workflow runner and workflow proposal planner.
 

@@ -2,7 +2,7 @@
 # test_workflow_handoff_builder.py
 """
 Functional test for the workflow hand-off builder and hand-off drafts.
-Version: 0.261.556
+Version: 0.261.557
 Implemented in: 0.261.250
 
 This test ensures that a one-time workflow handed off from chat orchestration:
@@ -155,7 +155,7 @@ RECORDS_SCHEMA = {"type": "array", "items": {"type": "object"}}
 # and nothing else: 112be3b95 added the alert "rules" mode to the blueprint schema, 7a9e44742
 # shortened the merge_options description, and e7c179a0f added model_scope_type/model_scope_id
 # to the dry-run workflow (dry_review). The payload and validation digests are unchanged.
-# Schema recaptured in 0.261.556 for one deliberate change: the optional task m365_sources list
+# Schema recaptured in 0.261.557 for one deliberate change: the optional task m365_sources list
 # (workflow tasks read Microsoft 365 without an agent). With that property removed the schema
 # digest is the previous value; the payload, validation and dry-run digests are unchanged.
 PHASE4_DIGESTS = {

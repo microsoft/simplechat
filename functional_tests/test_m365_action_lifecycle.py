@@ -1,7 +1,7 @@
 # test_m365_action_lifecycle.py
 """
 Functional regressions for Microsoft 365 action lifecycle and capability ceilings.
-Version: 0.261.556
+Version: 0.261.557
 Implemented in: 0.261.029
 
 Real action persistence modules run against scoped in-memory Cosmos/Key Vault
