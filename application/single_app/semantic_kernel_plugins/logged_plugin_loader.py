@@ -11,7 +11,6 @@ from datetime import datetime
 from typing import Dict, Any, List, Optional, Type
 from semantic_kernel import Kernel
 from semantic_kernel.functions import kernel_function
-from semantic_kernel.functions.kernel_plugin import KernelPlugin
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger, plugin_function_logger, auto_wrap_plugin_functions
 from semantic_kernel_plugins.plugin_loader import discover_plugins
@@ -29,6 +28,7 @@ from functions_mcp_operations import MCP_PLUGIN_TYPE
 from functions_snowflake_operations import SNOWFLAKE_PLUGIN_TYPE
 from functions_tableau_operations import TABLEAU_PLUGIN_TYPE
 from functions_yamcs_operations import YAMCS_PLUGIN_TYPE
+from functions_microsoft_decision_operations import MICROSOFT_DECISION_PLUGIN_TYPE
 from semantic_kernel_plugins.databricks_plugin_factory import DatabricksPluginFactory
 from semantic_kernel_plugins.mcp_plugin_factory import McpPluginFactory
 from semantic_kernel_plugins.openapi_plugin_factory import OpenApiPluginFactory
@@ -37,7 +37,11 @@ from semantic_kernel_plugins.sql_schema_plugin import SQLSchemaPlugin
 from semantic_kernel_plugins.sql_query_plugin import SQLQueryPlugin
 from semantic_kernel_plugins.tableau_plugin_factory import TableauPluginFactory
 from semantic_kernel_plugins.yamcs_plugin_factory import YamcsPluginFactory
+from semantic_kernel_plugins.microsoft_decision_plugin_factory import MicrosoftDecisionPluginFactory
 from app_settings_cache import get_settings_cache
+from action_runtime_contracts import register_action_plugin, runtime_plugin_name, runtime_plugin_names
+from action_credential_contracts import ActionCredentialsRequired
+from functions_m365_approvals import M365PolicyError
 
 class LoggedPluginLoader:
     """Enhanced plugin loader that automatically adds invocation logging."""
@@ -46,6 +50,7 @@ class LoggedPluginLoader:
         self.kernel = kernel
         self.logger = logging.getLogger(__name__)
         self.plugin_logger = get_plugin_logger()
+        self.plugin_instances = []
     
     def load_plugin_from_manifest(self, manifest: Dict[str, Any], 
                                  user_id: Optional[str] = None) -> bool:
@@ -60,6 +65,8 @@ class LoggedPluginLoader:
             bool: True if plugin loaded successfully, False otherwise
         """
         plugin_name = manifest.get('name')
+        if manifest.get("_simplechat_load_failure"):
+            return False
         plugin_type = resolve_action_type(manifest)
         execution_status = get_action_execution_status(manifest)
         if execution_status:
@@ -85,6 +92,7 @@ class LoggedPluginLoader:
             if not plugin_instance:
                 debug_print(f"[LOGGED_PLUGIN_LOADER] Failed to create plugin instance for {plugin_name} of type {plugin_type}")
                 return False
+            self.plugin_instances.append(plugin_instance)
             
             # Enable logging if the plugin supports it
             if hasattr(plugin_instance, 'enable_invocation_logging'):
@@ -95,7 +103,7 @@ class LoggedPluginLoader:
             self._wrap_plugin_functions(plugin_instance, plugin_name)
             
             # Register the plugin with the kernel
-            self._register_plugin_with_kernel(plugin_instance, plugin_name)
+            register_action_plugin(self.kernel, plugin_instance, manifest)
             
             # Auto-create companion SQL Schema plugin when loading a SQL Query plugin
             if plugin_type == 'sql_query':
@@ -114,6 +122,8 @@ class LoggedPluginLoader:
             
             return True
             
+        except (ActionCredentialsRequired, M365PolicyError):
+            raise
         except Exception as e:
             log_event(
                 f"[LOGGED_PLUGIN_LOADER] Failed to load plugin: {plugin_name}",
@@ -146,6 +156,8 @@ class LoggedPluginLoader:
             return self._create_tableau_plugin(manifest)
         elif plugin_type == YAMCS_PLUGIN_TYPE:
             return self._create_yamcs_plugin(manifest)
+        elif plugin_type == MICROSOFT_DECISION_PLUGIN_TYPE:
+            return self._create_microsoft_decision_plugin(manifest)
         elif plugin_type == MCP_PLUGIN_TYPE:
             return self._create_mcp_plugin(manifest)
         elif plugin_type == 'python':
@@ -307,6 +319,27 @@ class LoggedPluginLoader:
             self.logger.error(f"Failed to create Yamcs plugin: {e}")
             return None
 
+    def _create_microsoft_decision_plugin(self, manifest: Dict[str, Any]):
+        """Create a Microsoft Decision-1 plugin instance."""
+        plugin_name = manifest.get('name')
+        try:
+            plugin_instance = MicrosoftDecisionPluginFactory.create_from_config(manifest)
+            log_event(
+                "[LOGGED_PLUGIN_LOADER] Successfully created Microsoft Decision plugin instance using factory",
+                extra={"plugin_name": plugin_name},
+                level=logging.INFO,
+            )
+            return plugin_instance
+        except Exception as e:
+            log_event(
+                "[LOGGED_PLUGIN_LOADER] General error creating Microsoft Decision plugin",
+                extra={"plugin_name": plugin_name, "error": str(e)},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+            self.logger.error(f"Failed to create Microsoft Decision plugin: {e}")
+            return None
+
     def _create_mcp_plugin(self, manifest: Dict[str, Any]):
         """Create an MCP plugin instance."""
         plugin_name = manifest.get('name')
@@ -389,12 +422,13 @@ class LoggedPluginLoader:
                 return
             
             # Create schema manifest from query manifest (same connection details)
-            schema_manifest = dict(query_manifest)
+            schema_manifest = copy_action_manifest(query_manifest)
             schema_manifest['type'] = 'sql_schema'
             schema_manifest['name'] = schema_plugin_name
             
             # Create the schema plugin instance
             schema_instance = SQLSchemaPlugin(schema_manifest)
+            self.plugin_instances.append(schema_instance)
             
             # Enable logging if supported
             if hasattr(schema_instance, 'enable_invocation_logging'):
@@ -405,7 +439,10 @@ class LoggedPluginLoader:
                 self._wrap_plugin_functions(schema_instance, schema_plugin_name)
             
             # Register with kernel
-            self._register_plugin_with_kernel(schema_instance, schema_plugin_name)
+            register_action_plugin(
+                self.kernel, schema_instance, schema_manifest,
+                runtime_role="sql_schema", usage_manifest=query_manifest,
+            )
             
             log_event(
                 f"[LOGGED_PLUGIN_LOADER] Auto-created companion SQL Schema plugin: {schema_plugin_name}",
@@ -413,6 +450,8 @@ class LoggedPluginLoader:
                 level=logging.INFO
             )
             
+        except (ActionCredentialsRequired, M365PolicyError):
+            raise
         except Exception as e:
             log_event(
                 f"[LOGGED_PLUGIN_LOADER] Warning: Failed to auto-create companion schema plugin",
@@ -468,49 +507,20 @@ class LoggedPluginLoader:
         # Return the original method unchanged since logging is handled by decorators
         return original_method
     
-    def _register_plugin_with_kernel(self, plugin_instance, plugin_name: str):
-        """Register the plugin with the Semantic Kernel."""
-        try:
-            if hasattr(plugin_instance, 'get_kernel_plugin'):
-                kernel_plugin = plugin_instance.get_kernel_plugin(plugin_name)
-                if hasattr(self.kernel, 'add_plugin'):
-                    self.kernel.add_plugin(kernel_plugin)
-                else:
-                    self.kernel.plugins.add(kernel_plugin)
-                self.logger.info(f"Registered plugin {plugin_name} with kernel")
-                return
-
-            # Try different registration methods based on SK version
-            if hasattr(self.kernel, 'add_plugin'):
-                # Newer SK versions
-                self.kernel.add_plugin(plugin_instance, plugin_name=plugin_name)
-            elif hasattr(self.kernel, 'import_plugin_from_object'):
-                # Older SK versions
-                self.kernel.import_plugin_from_object(plugin_instance, plugin_name)
-            else:
-                # Fallback method
-                plugin = KernelPlugin.from_object(plugin_instance, plugin_name)
-                self.kernel.plugins.add(plugin)
-            
-            self.logger.info(f"Registered plugin {plugin_name} with kernel")
-            
-        except Exception as e:
-            self.logger.error(f"Failed to register plugin {plugin_name} with kernel: {e}")
-            raise
-    
     def load_multiple_plugins(self, manifests: List[Dict[str, Any]], 
                             user_id: Optional[str] = None) -> Dict[str, bool]:
         """
         Load multiple plugins from manifests.
         
         Returns:
-            Dict[str, bool]: Plugin name -> success status
+            Dict[str, bool]: Unique runtime plugin name -> success status
         """
         results = {}
+        runtime_plugin_names(self.kernel, manifests)
         
         for manifest in manifests:
-            plugin_name = manifest.get('name', 'unknown')
-            results[plugin_name] = self.load_plugin_from_manifest(manifest, user_id)
+            success = self.load_plugin_from_manifest(manifest, user_id)
+            results[runtime_plugin_name(self.kernel, manifest)] = success
         
         successful_count = sum(1 for success in results.values() if success)
         total_count = len(results)

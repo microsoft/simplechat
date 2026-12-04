@@ -67,6 +67,11 @@
           <a class="list-group-item list-group-item-action" href="{{ url_for('frontend_chats.chats') }}">
             <i class="bi bi-chat-dots me-2"></i>Chat
           </a>
+          {% if app_settings.enable_content_screening %}
+          <a class="list-group-item list-group-item-action" href="/content-review">
+            <i class="bi bi-shield-check me-2" aria-hidden="true"></i>Content Review
+          </a>
+          {% endif %}
           {% if sidebar_settings.enable_semantic_kernel %}
           <a class="list-group-item list-group-item-action" href="{{ url_for('frontend_agents.agents') }}">
             <i class="bi bi-robot me-2"></i>Agents
@@ -103,6 +108,13 @@
           </a>
           {% endif %}
         </li>
+        {% if app_settings.enable_content_screening %}
+        <li class="nav-item">
+          <a class="nav-link" href="/content-review">
+            <i class="bi bi-shield-check me-2" aria-hidden="true"></i><span class="nav-text">Content Review</span>
+          </a>
+        </li>
+        {% endif %}
         {% if sidebar_settings.enable_semantic_kernel %}
         <li class="nav-item">
           <a class="nav-link d-flex align-items-center" href="{{ url_for('frontend_agents.agents') }}">
@@ -261,6 +273,7 @@
           </div>
         </a>
         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="sidebarUserDropdown">
+          <li>{% include "_ui_switch.html" %}</li>
           <li>
             <a class="dropdown-item" href="{{ url_for('frontend_profile.profile') }}">
               <i class="bi bi-person-circle me-2"></i> {{ session['user'].get('name') }}

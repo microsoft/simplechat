@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_bing_web_search_removal.py
 """
 Functional test for Bing Web Search removal.
-Version: 0.227.007
+Version: 0.261.544
 Implemented in: 0.227.007
 
 This test ensures that Bing Web Search functionality has been completely removed
@@ -14,6 +15,8 @@ import importlib.util
 
 # Add the parent directory to the system path to import application modules
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from test_support.templates import compose_if_admin_settings  # noqa: E402
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 def test_bing_functions_file_removed():
     """Test that functions_bing_search.py file has been removed."""
@@ -23,6 +26,7 @@ def test_bing_functions_file_removed():
         # Check if the functions_bing_search.py file exists
         functions_bing_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'application', 'single_app',
             'functions_bing_search.py'
         )
         
@@ -55,6 +59,7 @@ def test_config_bing_removal():
         # Read config.py file
         config_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'application', 'single_app',
             'config.py'
         )
         
@@ -87,6 +92,7 @@ def test_settings_bing_removal():
         # Read functions_settings.py file
         settings_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'application', 'single_app',
             'functions_settings.py'
         )
         
@@ -94,8 +100,9 @@ def test_settings_bing_removal():
             settings_content = f.read()
         
         # Check for Bing-related settings
+        # enable_web_search returned in #624 (ebe25ce38) for Foundry-grounded web
+        # search; only the Bing-specific settings must stay gone.
         bing_settings = [
-            'enable_web_search',
             'bing_search_key',
             'enable_web_search_apim',
             'azure_apim_web_search_endpoint',
@@ -124,6 +131,7 @@ def test_route_backend_bing_removal():
         # Read route_backend_chats.py file
         route_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'application', 'single_app',
             'route_backend_chats.py'
         )
         
@@ -162,41 +170,22 @@ def test_template_bing_removal():
         # Check admin_settings.html
         admin_settings_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'application', 'single_app',
             'templates',
             'admin_settings.html'
         )
         
         with open(admin_settings_path, 'r', encoding='utf-8') as f:
-            admin_content = f.read()
+            admin_content = compose_if_admin_settings(admin_settings_path, f.read())
         
         # Check for Bing-related UI elements
         if 'Bing Web Search' in admin_content:
             print("❌ Test failed: 'Bing Web Search' text still found in admin_settings.html")
             return False
         
-        if 'enable_web_search' in admin_content:
-            print("❌ Test failed: enable_web_search control still found in admin_settings.html")
-            return False
-        
-        # Check chats.html
-        chats_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            'templates',
-            'chats.html'
-        )
-        
-        with open(chats_path, 'r', encoding='utf-8') as f:
-            chats_content = f.read()
-        
-        # Check for web search button
-        if 'search-web-btn' in chats_content:
-            print("❌ Test failed: search-web-btn still found in chats.html")
-            return False
-        
-        if 'Search the web using Bing' in chats_content:
-            print("❌ Test failed: Bing search tooltip still found in chats.html")
-            return False
-        
+        # chats.html is not checked: #624 (ebe25ce38) brought back its Web button
+        # (search-web-btn) for Foundry's Grounding with Bing Search.
+
         print("✅ Bing template removal test passed!")
         return True
         
@@ -214,6 +203,7 @@ def test_version_updated():
         # Read config.py file
         config_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'application', 'single_app',
             'config.py'
         )
         
@@ -221,7 +211,7 @@ def test_version_updated():
             config_content = f.read()
         
         # Check for correct version
-        if "app.config['VERSION'] = \"0.227.007\"" not in config_content:
+        if not app_version_is_at_least("0.227.007"):
             print("❌ Test failed: Version not updated to 0.227.007 in config.py")
             return False
         

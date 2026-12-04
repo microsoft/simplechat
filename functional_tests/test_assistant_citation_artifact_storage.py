@@ -1,7 +1,7 @@
 # test_assistant_citation_artifact_storage.py
 """
 Functional test for assistant citation artifact storage.
-Version: 0.240.013
+Version: 0.261.550
 Implemented in: 0.240.013
 
 This test ensures assistant messages keep compact agent citation summaries while
@@ -146,7 +146,8 @@ def test_config_and_route_reference_phase_one_storage_fix():
 
     assert_app_version_at_least("0.240.013")
     assert 'persist_agent_citation_artifacts(' in route_content, 'Expected chat routes to persist citation artifacts.'
-    assert 'filter_assistant_artifact_items(all_messages)' in route_content, 'Expected chat history assembly to exclude assistant artifact docs.'
+    # #821 made the history filter tolerate a missing message list.
+    assert 'filtered_messages = filter_assistant_artifact_items(all_messages or [])' in route_content, 'Expected chat history assembly to exclude assistant artifact docs.'
 
 
 if __name__ == '__main__':

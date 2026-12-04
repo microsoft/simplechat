@@ -2,7 +2,7 @@
 # test_chat_backend_inline_chart_handoff.py
 """
 Functional test for chat backend inline chart handoff.
-Version: 0.241.134
+Version: 0.261.526
 Implemented in: 0.241.124
 
 This test ensures normal chat requests can receive inline chart guidance, explicit
@@ -15,6 +15,7 @@ import re
 import sys
 import traceback
 from pathlib import Path
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,14 +25,10 @@ CONFIG_FILE = APP_ROOT / 'config.py'
 EXPECTED_VERSION = '0.241.134'
 
 TARGET_FUNCTIONS = {
-    '_append_inline_chart_blocks_to_message',
-    '_collect_inline_chart_blocks',
     '_get_appended_inline_chart_content_delta',
-    '_normalize_inline_chart_markdown',
     'build_chart_tool_usage_system_message',
     'insert_system_message_after_existing_system_messages',
     'maybe_append_chart_tool_system_message',
-    'user_requested_chart_visualization',
 }
 
 
@@ -62,18 +59,28 @@ def load_route_chart_helpers():
     if str(APP_ROOT) not in sys.path:
         sys.path.insert(0, str(APP_ROOT))
 
+    # The chart block and intent helpers moved to functions_chart_operations in 0.261.132 so
+    # orchestration can share them; the route imports them under the same names.
     from functions_chart_operations import (  # pylint: disable=import-error,import-outside-toplevel
         INLINE_CHART_BLOCK_LANGUAGE,
+        append_inline_chart_blocks_to_message,
         build_proactive_chart_guidance_message,
+        collect_inline_chart_blocks,
+        normalize_inline_chart_markdown,
         user_request_supports_proactive_charts,
+        user_requested_chart_visualization,
     )
 
     namespace = {
         'INLINE_CHART_BLOCK_LANGUAGE': INLINE_CHART_BLOCK_LANGUAGE,
         'INLINE_CHART_ID_PATTERN_TEMPLATE': '"chartId":"{}"',
+        '_append_inline_chart_blocks_to_message': append_inline_chart_blocks_to_message,
+        '_collect_inline_chart_blocks': collect_inline_chart_blocks,
+        '_normalize_inline_chart_markdown': normalize_inline_chart_markdown,
         'build_proactive_chart_guidance_message': build_proactive_chart_guidance_message,
         're': re,
         'user_request_supports_proactive_charts': user_request_supports_proactive_charts,
+        'user_requested_chart_visualization': user_requested_chart_visualization,
     }
     exec(compile(ast.Module(body=selected_nodes, type_ignores=[]), str(ROUTE_FILE), 'exec'), namespace)
     return namespace, route_content
@@ -82,7 +89,7 @@ def load_route_chart_helpers():
 def test_version_matches_feature_header():
     """Validate the feature test header tracks the current app version."""
     print('Testing version header...')
-    assert read_current_version() == EXPECTED_VERSION
+    assert app_version_is_at_least(EXPECTED_VERSION)
     print('PASS: version header')
 
 
@@ -96,10 +103,16 @@ def test_standard_chat_fallback_receives_chart_guidance():
         '                conversation_history_for_api,\n'
         '                user_message,\n'
         '                selected_agent,\n'
-        '            )\n\n'
-        '            thought_tracker.add_thought(\'generation\''
+        '            )\n'
     )
     assert expected_block in route_content
+    # Image-proposal and request-intent guidance are appended after it (#912 and later), all
+    # before the request is sent.
+    chart_index = route_content.index(expected_block)
+    generation_index = route_content.index("            thought_tracker.add_thought('generation'", chart_index)
+    between = route_content[chart_index + len(expected_block):generation_index]
+    assert 'maybe_append_chart_tool_system_message(' not in between
+    assert 'gpt_client.' not in between and 'client.chat.completions' not in between
     print('PASS: standard chat chart guidance fallback')
 
 

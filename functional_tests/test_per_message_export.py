@@ -2,7 +2,7 @@
 # test_per_message_export.py
 """
 Functional tests for the per-message export feature and export route regressions.
-Version: 0.250.215
+Version: 0.261.545
 Implemented in: 0.241.019; Updated in: 0.250.215
 
 Covers:
@@ -30,6 +30,26 @@ from typing import Any, Dict, List, Optional, Tuple
 sys.path.insert(
     0,
     os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app')
+)
+
+from functions_evidence_status import append_export_evidence_notice  # noqa: E402
+from functions_message_block_revisions import resolve_block_sources_in_content  # noqa: E402
+from functions_markdown_task_lists import (  # noqa: E402
+    TASK_CHECKED_GLYPH,
+    TASK_UNCHECKED_GLYPH,
+    render_task_list_markers_as_glyphs,
+    split_task_glyph,
+)
+from functions_export_visuals import (  # noqa: E402
+    EXPORT_VISUAL_KIND_CHART,
+    EXPORT_VISUAL_KIND_DIAGRAM,
+    EXPORT_VISUAL_KIND_IMAGE,
+    EXPORT_VISUAL_KIND_MATH,
+    EXPORT_VISUAL_WRAPPER_CLASSES,
+    find_export_visual_caption_node,
+    find_export_visual_wrapper,
+    get_export_visual_kind,
+    is_export_visual_caption_class,
 )
 
 
@@ -96,6 +116,8 @@ def _load_word_formatter_helpers():
         import markdown2
         from bs4 import BeautifulSoup, NavigableString, Tag
         from docx import Document as DocxDocument
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
         from docx.shared import Inches, Pt
     except ImportError as exc:
         return None, exc
@@ -116,6 +138,8 @@ def _load_word_formatter_helpers():
         '_add_markdown_content_to_doc',
         '_append_html_block_to_doc',
         '_append_list_items_to_doc',
+        '_take_task_glyph_from_list_item',
+        '_append_docx_checkbox',
         '_add_code_block_to_doc',
         '_add_html_table_to_doc',
         '_populate_table_cell',
@@ -144,7 +168,14 @@ def _load_word_formatter_helpers():
         'Tag': Tag,
         'DocxDocument': DocxDocument,
         'Inches': Inches,
+        'OxmlElement': OxmlElement,
         'Pt': Pt,
+        'qn': qn,
+        'TASK_CHECKED_GLYPH': TASK_CHECKED_GLYPH,
+        'TASK_UNCHECKED_GLYPH': TASK_UNCHECKED_GLYPH,
+        'split_task_glyph': split_task_glyph,
+        'append_export_evidence_notice': append_export_evidence_notice,
+        'resolve_block_sources_in_content': resolve_block_sources_in_content,
         'DOCX_MARKDOWN_EXTRAS': ['fenced-code-blocks', 'tables', 'break-on-newline', 'cuddled-lists', 'strike'],
     }
 
@@ -233,9 +264,32 @@ def _load_email_export_helpers():
         'NavigableString': NavigableString,
         'Tag': Tag,
         'Image': Image,
+        'append_export_evidence_notice': append_export_evidence_notice,
+        'resolve_block_sources_in_content': resolve_block_sources_in_content,
         'DOCX_MARKDOWN_EXTRAS': ['fenced-code-blocks', 'tables', 'break-on-newline', 'cuddled-lists', 'strike'],
         'EMAIL_CHART_ATTACHMENT_FILENAME_PREFIX': 'message_chart',
         'EMAIL_IMAGE_ATTACHMENT_FILENAME_PREFIX': 'message_image',
+        'EMAIL_VISUAL_ATTACHMENT_FILENAME_PREFIX_BY_KIND': {
+            EXPORT_VISUAL_KIND_CHART: 'message_chart',
+            EXPORT_VISUAL_KIND_IMAGE: 'message_image',
+            EXPORT_VISUAL_KIND_DIAGRAM: 'message_diagram',
+            EXPORT_VISUAL_KIND_MATH: 'message_formula',
+        },
+        'EMAIL_VISUAL_ATTACHMENT_LABELS': {
+            EXPORT_VISUAL_KIND_CHART: 'Chart',
+            EXPORT_VISUAL_KIND_IMAGE: 'Image',
+            EXPORT_VISUAL_KIND_DIAGRAM: 'Diagram',
+            EXPORT_VISUAL_KIND_MATH: 'Formula',
+        },
+        'EXPORT_VISUAL_KIND_CHART': EXPORT_VISUAL_KIND_CHART,
+        'EXPORT_VISUAL_KIND_DIAGRAM': EXPORT_VISUAL_KIND_DIAGRAM,
+        'EXPORT_VISUAL_KIND_IMAGE': EXPORT_VISUAL_KIND_IMAGE,
+        'EXPORT_VISUAL_KIND_MATH': EXPORT_VISUAL_KIND_MATH,
+        'EXPORT_VISUAL_WRAPPER_CLASSES': EXPORT_VISUAL_WRAPPER_CLASSES,
+        'find_export_visual_caption_node': find_export_visual_caption_node,
+        'find_export_visual_wrapper': find_export_visual_wrapper,
+        'get_export_visual_kind': get_export_visual_kind,
+        'is_export_visual_caption_class': is_export_visual_caption_class,
         'EMAIL_SUBJECT_CHAR_LIMIT': 120,
         'EMAIL_SUBJECT_SOURCE_CHAR_LIMIT': 12000,
         'INLINE_IMAGE_PROPOSAL_EXPORT_REGEX': re.compile(
@@ -243,7 +297,10 @@ def _load_email_export_helpers():
             re.IGNORECASE,
         ),
         '_normalize_content': _normalize_content,
+        'render_task_list_markers_as_glyphs': render_task_list_markers_as_glyphs,
         'replace_inline_chart_blocks_with_export_html': lambda content: content,
+        'replace_inline_visual_blocks_with_export_html': lambda content, visual_assets=None: content,
+        'normalize_visual_assets': lambda raw_assets, max_count=None: [],
         'decode_base64_image_data_uri': _decode_base64_image_data_uri,
         '_role_to_label': lambda role: {
             'assistant': 'Assistant',
@@ -546,7 +603,7 @@ def test_email_export_converts_inline_charts_to_png_download_payload():
     )
     chart_block = '```simplechart\n{"kind":"bar"}\n```'
 
-    def fake_chart_export(content):
+    def fake_visual_export(content, visual_assets=None):
         return str(content or '').replace(
             chart_block,
             (
@@ -557,7 +614,7 @@ def test_email_export_converts_inline_charts_to_png_download_payload():
             )
         )
 
-    helpers['replace_inline_chart_blocks_with_export_html'] = fake_chart_export
+    helpers['replace_inline_visual_blocks_with_export_html'] = fake_visual_export
 
     draft = helpers['_message_to_email_draft_payload'](
         message={
@@ -879,7 +936,7 @@ def test_per_message_export_uses_content_override_contract():
 
     assert 'function buildMessageExportRequestBody(messageDiv, messageId, conversationId, role, extraFields = {})' in frontend_source
     assert 'requestBody.message_content_override = messageContentOverride;' in frontend_source
-    assert "body: JSON.stringify(buildMessageExportRequestBody(messageDiv, messageId, conversationId, role))" in frontend_source
+    assert "body: JSON.stringify(\n                await buildMessageExportRequestBody(messageDiv, messageId, conversationId, role)\n            )" in frontend_source
     assert 'delete requestBody.message_content_override;' in frontend_source
 
     print("✅ test_per_message_export_uses_content_override_contract passed!")

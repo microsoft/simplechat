@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for collaborative chat upload workspace sharing.
-Version: 0.241.176
+Version: 0.261.550
 Implemented in: 0.241.175
 
 This test ensures personal multi-user collaborative chat uploads resolve the
@@ -14,6 +14,7 @@ and reload the collaborative timeline in the browser.
 import sys
 import traceback
 from pathlib import Path
+from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -112,7 +113,8 @@ def test_collaboration_file_rendering_contract():
         (chat_collaboration_js, "const messageContent = senderType === 'File'", 'file message object rendering'),
         (chat_input_actions_js, 'const isCollaborationUpload = Boolean(', 'collaboration upload detection'),
         (chat_input_actions_js, 'window.chatCollaboration.activateConversation(uploadedConversationId)', 'collaboration timeline reload'),
-        (chat_input_actions_js, 'watchChatWorkspaceUploadDocument(data.workspace_document_id, { autoSelect: true })', 'workspace progress watcher'),
+        # #912 passes the workspace scope and group target to the watcher.
+        (chat_input_actions_js, 'watchChatWorkspaceUploadDocument(data.workspace_document_id, {\n            autoSelect: true,\n            workspaceScope: data.workspace_scope,', 'workspace progress watcher'),
     ]
 
     for source_text, expected_text, description in required_snippets:
@@ -126,7 +128,7 @@ def test_version_bump_contract():
     """Validate the feature version is recorded in config.py."""
     print("🔍 Testing version bump contract...")
     config_source = read_repo_file('application/single_app/config.py')
-    assert_contains(config_source, 'VERSION = "0.241.176"', '0.241.176 version bump')
+    assert_app_version_at_least("0.241.176")
     print("✅ Version bump contract is present")
     return True
 

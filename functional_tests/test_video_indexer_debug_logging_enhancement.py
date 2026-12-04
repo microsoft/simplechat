@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_video_indexer_debug_logging_enhancement.py
 """
 Functional test for Video Indexer debug logging enhancement.
-Version: 0.229.041
+Version: 0.261.525
 Implemented in: 0.229.041
 
 This test ensures that comprehensive debug logging has been added to video indexer
@@ -20,7 +21,7 @@ def test_video_indexer_debug_logging():
     try:
         # Test 1: Check functions_authentication.py for debug logging
         auth_file_path = os.path.join(
-            '..', 'application', 'single_app', 'functions_authentication.py'
+            os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app', 'functions_authentication.py'
         )
         
         if not os.path.exists(auth_file_path):
@@ -33,16 +34,16 @@ def test_video_indexer_debug_logging():
         # Check for debug_print imports and usage in video indexer auth function
         required_debug_patterns = [
             'from functions_debug import debug_print',
-            '[VIDEO INDEXER AUTH] Starting token acquisition',
-            '[VIDEO INDEXER AUTH] Azure environment',
-            '[VIDEO INDEXER AUTH] Using ARM scope',
-            '[VIDEO INDEXER AUTH] DefaultAzureCredential initialized',
-            '[VIDEO INDEXER AUTH] ARM token acquired successfully',
-            '[VIDEO INDEXER AUTH] Settings extracted',
-            '[VIDEO INDEXER AUTH] ARM API URL',
-            '[VIDEO INDEXER AUTH] Request body',
-            '[VIDEO INDEXER AUTH] ARM API response status',
-            '[VIDEO INDEXER AUTH] Account token acquired successfully'
+            '[VIDEO_INDEXER_AUTH] Starting token acquisition',
+            '[VIDEO_INDEXER_AUTH] Azure environment',
+            '[VIDEO_INDEXER_AUTH] Using ARM scope',
+            '[VIDEO_INDEXER_AUTH] DefaultAzureCredential initialized',
+            '[VIDEO_INDEXER_AUTH] ARM token acquired successfully',
+            '[VIDEO_INDEXER_AUTH] Settings extracted',
+            '[VIDEO_INDEXER_AUTH] ARM API URL',
+            '[VIDEO_INDEXER_AUTH] Request body',
+            '[VIDEO_INDEXER_AUTH] ARM API response status',
+            '[VIDEO_INDEXER_AUTH] Account token acquired successfully'
         ]
         
         missing_patterns = []
@@ -58,7 +59,7 @@ def test_video_indexer_debug_logging():
         
         # Test 2: Check functions_documents.py for debug logging
         docs_file_path = os.path.join(
-            '..', 'application', 'single_app', 'functions_documents.py'
+            os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app', 'functions_documents.py'
         )
         
         if not os.path.exists(docs_file_path):
@@ -70,22 +71,22 @@ def test_video_indexer_debug_logging():
             
         # Check for debug logging in video processing functions
         required_video_debug_patterns = [
-            '[VIDEO INDEXER] Starting video processing',
-            '[VIDEO INDEXER] Document ID',
-            '[VIDEO INDEXER] Video file support is disabled',
-            '[VIDEO INDEXER] Video file support is enabled',
-            '[VIDEO INDEXER] Configuration - Endpoint',
-            '[VIDEO INDEXER] All required settings are present',
-            '[VIDEO INDEXER] Attempting to acquire authentication token',
-            '[VIDEO INDEXER] Upload URL',
-            '[VIDEO INDEXER] Upload response status',
-            '[VIDEO INDEXER] Upload successful, video ID',
-            '[VIDEO INDEXER] Index polling URL',
-            '[VIDEO INDEXER] Starting processing polling',
-            '[VIDEO INDEXER] Processing progress',
-            '[VIDEO INDEXER] Starting insights extraction',
-            '[VIDEO INDEXER] Transcript segments found',
-            '[VIDEO INDEXER] OCR blocks found'
+            '[VIDEO_INDEXER] Starting video processing',
+            '[VIDEO_INDEXER] Document ID',
+            '[VIDEO_INDEXER] Video file support is disabled',
+            '[VIDEO_INDEXER] Video file support is enabled',
+            '[VIDEO_INDEXER] Configuration - Endpoint',
+            '[VIDEO_INDEXER] All required settings are present',
+            '[VIDEO_INDEXER] Attempting to acquire authentication token',
+            '[VIDEO_INDEXER] Upload URL',
+            '[VIDEO_INDEXER] Upload response status',
+            '[VIDEO_INDEXER] Upload successful, video ID',
+            '[VIDEO_INDEXER] Index polling URL',
+            '[VIDEO_INDEXER] Starting processing polling',
+            '[VIDEO_INDEXER] Processing progress',
+            '[VIDEO_INDEXER] Starting insights extraction',
+            '[VIDEO_INDEXER] Transcript segments found',
+            '[VIDEO_INDEXER] OCR blocks found'
         ]
         
         missing_video_patterns = []
@@ -101,16 +102,16 @@ def test_video_indexer_debug_logging():
         
         # Test 3: Check for debug logging in video chunk processing
         required_chunk_debug_patterns = [
-            '[VIDEO CHUNK] Saving video chunk',
-            '[VIDEO CHUNK] Transcript length',
-            '[VIDEO CHUNK] Converted start_time',
-            '[VIDEO CHUNK] Generating embedding',
-            '[VIDEO CHUNK] Embedding generated successfully',
-            '[VIDEO CHUNK] Retrieving document metadata',
-            '[VIDEO CHUNK] Generated chunk ID',
-            '[VIDEO CHUNK] Built chunk document',
-            '[VIDEO CHUNK] Uploading chunk to search index',
-            '[VIDEO CHUNK] Upload successful'
+            '[VIDEO_CHUNK] Saving video chunk',
+            '[VIDEO_CHUNK] Transcript length',
+            '[VIDEO_CHUNK] Converted start_time',
+            '[VIDEO_CHUNK] Generating embedding',
+            '[VIDEO_CHUNK] Embedding generated successfully',
+            '[VIDEO_CHUNK] Retrieving document metadata',
+            '[VIDEO_CHUNK] Generated chunk ID',
+            '[VIDEO_CHUNK] Built chunk document',
+            '[VIDEO_CHUNK] Uploading chunk to search index',
+            '[VIDEO_CHUNK] Upload successful'
         ]
         
         missing_chunk_patterns = []
@@ -126,13 +127,13 @@ def test_video_indexer_debug_logging():
         
         # Test 4: Check for debug logging in video deletion
         required_delete_debug_patterns = [
-            '[VIDEO INDEXER DELETE] Video file detected',
-            '[VIDEO INDEXER DELETE] Configuration - Endpoint',
-            '[VIDEO INDEXER DELETE] Acquiring authentication token',
-            '[VIDEO INDEXER DELETE] Video ID from document metadata',
-            '[VIDEO INDEXER DELETE] Delete URL',
-            '[VIDEO INDEXER DELETE] Delete response status',
-            '[VIDEO INDEXER DELETE] Successfully deleted video ID'
+            '[VIDEO_INDEXER_DELETE] Video file detected',
+            '[VIDEO_INDEXER_DELETE] Configuration - Endpoint',
+            '[VIDEO_INDEXER_DELETE] Acquiring authentication token',
+            '[VIDEO_INDEXER_DELETE] Video ID from document metadata',
+            '[VIDEO_INDEXER_DELETE] Delete URL',
+            '[VIDEO_INDEXER_DELETE] Delete response status',
+            '[VIDEO_INDEXER_DELETE] Successfully deleted video ID'
         ]
         
         missing_delete_patterns = []
@@ -164,11 +165,11 @@ def test_video_indexer_debug_logging():
         
         # Test 6: Check error handling with debug logging
         error_debug_patterns = [
-            '[VIDEO INDEXER AUTH] ERROR acquiring ARM token',
-            '[VIDEO INDEXER] Authentication failed',
-            '[VIDEO INDEXER] Upload request failed',
-            '[VIDEO INDEXER] Poll request failed',
-            '[VIDEO INDEXER DELETE] Request error'
+            '[VIDEO_INDEXER_AUTH] ERROR acquiring ARM token',
+            '[VIDEO_INDEXER] Authentication failed',
+            '[VIDEO_INDEXER] Upload request failed',
+            '[VIDEO_INDEXER] Poll request failed',
+            '[VIDEO_INDEXER_DELETE] Request error'
         ]
         
         found_error_patterns = 0

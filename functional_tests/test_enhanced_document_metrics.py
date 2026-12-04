@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
+# test_enhanced_document_metrics.py
 """
 Functional test for enhanced Control Center document metrics.
-Version: 0.230.024
+Version: 0.261.538
 Implemented in: 0.230.024
 
 This test ensures that the enhanced document metrics work correctly and
 prevents regression of the document column functionality.
+
+fe75d094c moved ``enhanced_citation_enabled`` out of the user's metrics (the
+frontend reads it from app settings), and 9eca4741c retired the last day upload
+metric, so neither is part of ``document_metrics`` any more.
 """
 
 import sys
 import os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'application', 'single_app'))
 
 def test_enhanced_document_metrics():
     """Test the enhanced document metrics functionality."""
@@ -17,7 +23,7 @@ def test_enhanced_document_metrics():
     
     try:
         # Import the actual function from the route
-        from application.single_app.route_backend_control_center import enhance_user_with_activity
+        from route_backend_control_center import enhance_user_with_activity
         
         # Test user data structure
         test_user = {
@@ -40,10 +46,10 @@ def test_enhanced_document_metrics():
         # Test 1: Check required fields exist
         print("📊 Test 1: Checking required document metric fields...")
         required_fields = [
-            'last_day_upload',
-            'total_documents', 
+            'personal_workspace_enabled',
+            'total_documents',
             'ai_search_size',
-            'enhanced_citation_enabled'
+            'storage_account_size'
         ]
         
         for field in required_fields:
@@ -52,17 +58,6 @@ def test_enhanced_document_metrics():
         
         # Test 2: Validate data types and formats
         print("🔍 Test 2: Validating data types and formats...")
-        
-        # Check last_day_upload format (should be MM/DD/YYYY or 'Never')
-        last_day = doc_metrics['last_day_upload']
-        if last_day != 'Never':
-            # Should match MM/DD/YYYY format
-            import re
-            date_pattern = r'^\d{2}/\d{2}/\d{4}$'
-            assert re.match(date_pattern, last_day), f"Invalid date format: {last_day}"
-            print(f"   ✅ Last day upload format: {last_day}")
-        else:
-            print(f"   ✅ Last day upload: {last_day}")
         
         # Check numeric fields
         assert isinstance(doc_metrics['total_documents'], int), "total_documents should be int"
@@ -73,21 +68,13 @@ def test_enhanced_document_metrics():
         assert doc_metrics['ai_search_size'] >= 0, "ai_search_size should be non-negative"
         print(f"   ✅ AI search size: {doc_metrics['ai_search_size']} bytes")
         
-        # Check boolean field
-        assert isinstance(doc_metrics['enhanced_citation_enabled'], bool), "enhanced_citation_enabled should be bool"
-        print(f"   ✅ Enhanced citation enabled: {doc_metrics['enhanced_citation_enabled']}")
-        
-        # Test 3: Enhanced citations storage size
-        print("💾 Test 3: Checking enhanced citations storage size...")
-        if doc_metrics['enhanced_citation_enabled']:
-            assert 'storage_account_size' in doc_metrics, "Missing storage_account_size when enhanced citations enabled"
-            storage_size = doc_metrics['storage_account_size']
-            assert isinstance(storage_size, int), "storage_account_size should be int"
-            assert storage_size >= 0, "storage_account_size should be non-negative"
-            print(f"   ✅ Storage account size: {storage_size} bytes")
-        else:
-            print(f"   ✅ Enhanced citations disabled - no storage size required")
-        
+        assert isinstance(doc_metrics['storage_account_size'], int), "storage_account_size should be int"
+        assert doc_metrics['storage_account_size'] >= 0, "storage_account_size should be non-negative"
+        print(f"   ✅ Storage account size: {doc_metrics['storage_account_size']} bytes")
+
+        # Enhanced citations come from app settings, not from the user's metrics.
+        assert 'enhanced_citation_enabled' not in doc_metrics, "enhanced_citation_enabled belongs to app settings"
+
         # Test 4: Validate calculated values make sense
         print("🧮 Test 4: Validating calculated values...")
         
@@ -113,12 +100,9 @@ def test_enhanced_document_metrics():
         
         # Summary
         print(f"\n📋 SUMMARY - Document Metrics Test Results:")
-        print(f"   📅 Last Day Upload: {doc_metrics['last_day_upload']}")
         print(f"   📊 Total Documents: {doc_metrics['total_documents']}")
         print(f"   🔍 AI Search Size: {doc_metrics['ai_search_size']:,} bytes")
-        if doc_metrics['enhanced_citation_enabled']:
-            print(f"   💾 Storage Size: {doc_metrics.get('storage_account_size', 0):,} bytes")
-        print(f"   🔧 Enhanced Citations: {doc_metrics['enhanced_citation_enabled']}")
+        print(f"   💾 Storage Size: {doc_metrics.get('storage_account_size', 0):,} bytes")
         
         print("✅ All document metrics tests passed!")
         return True

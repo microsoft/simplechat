@@ -2,7 +2,7 @@
 # test_mixed_source_deferred_composition_phase5.py
 """
 Functional test for Phase 5 mixed-source deferred composition.
-Version: 0.250.167
+Version: 0.261.516
 Implemented in: 0.250.161; review hardening in 0.250.167
 
 This test ensures pending durable tabular work remains nonterminal evidence,
@@ -83,13 +83,22 @@ def test_pending_tabular_evidence_blocks_mixed_analyze_reduction():
         ),
     ]
 
-    handoff = build_mixed_source_evidence_handoff(
-        manifest,
-        envelopes,
-        'selected',
-        mode='analyze',
-        telemetry_settings={},
-    )
+    # The handoff re-checks each authorized source through content screening (816d1448b),
+    # which reads the signed-in user and the stored document. Screening has its own tests;
+    # this manifest is already authorized, so the check is switched off here.
+    handoff_globals = build_mixed_source_evidence_handoff.__globals__
+    original_evidence_check = handoff_globals["assert_evidence_available"]
+    handoff_globals["assert_evidence_available"] = lambda evidence, user_id=None, **kwargs: None
+    try:
+        handoff = build_mixed_source_evidence_handoff(
+            manifest,
+            envelopes,
+            'selected',
+            mode='analyze',
+            telemetry_settings={},
+        )
+    finally:
+        handoff_globals["assert_evidence_available"] = original_evidence_check
     coverage = handoff['mixed_source_coverage']
     assert coverage['completed_source_count'] == 1
     assert coverage['pending_source_count'] == 1

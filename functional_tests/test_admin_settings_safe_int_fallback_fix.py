@@ -2,7 +2,7 @@
 # test_admin_settings_safe_int_fallback_fix.py
 """
 Functional test for admin safe_int fallback hardening.
-Version: v0.240.002
+Version: 0.261.543
 Implemented in: v0.240.002
 
 This test ensures admin settings integer parsing always returns ints,
@@ -21,6 +21,7 @@ if APP_DIR not in sys.path:
     sys.path.append(APP_DIR)
 
 from admin_settings_int_utils import safe_int, safe_int_with_source
+from test_support.versioning import assert_app_version_at_least
 
 
 def _read_file(*path_parts):
@@ -144,14 +145,7 @@ def test_version_alignment_for_safe_int_fix():
     """Validate config version aligns with safe_int fix release."""
     print("🔍 Testing version alignment for safe_int fallback fix...")
 
-    config_content = _read_file("application", "single_app", "config.py")
-
-    required_markers = [
-        "VERSION = \"0.240.002\""
-    ]
-
-    missing_markers = [marker for marker in required_markers if marker not in config_content]
-    assert not missing_markers, f"Missing config markers: {missing_markers}"
+    assert_app_version_at_least("0.240.002")
 
     print("✅ Safe_int fix release version markers are aligned")
 

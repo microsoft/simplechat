@@ -1,20 +1,29 @@
 # functions_appinsights.py
 
+import hashlib
 import logging
 import os
 import re
 import sys
 import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime
 from typing import Any, Dict, Optional, Tuple
 
 from azure.monitor.opentelemetry import configure_azure_monitor
 import app_settings_cache
+from functions_assist_diagnostics import ASSIST_DIAGNOSTIC_TEXT, safe_assist_diagnostics
+from semantic_kernel_plugins.sql_connection_diagnostics import (
+    SQL_CONTEXT_KEYS, SQL_ENGINES, valid_native_error, valid_sql_context_property, valid_sqlstate,
+)
 
 # Singleton for the logger and Azure Monitor configuration
 _appinsights_logger = None
 _azure_monitor_configured = False
 _logging_settings_load_state = threading.local()
+_diagnostic_context = ContextVar("simplechat_diagnostic_context", default=None)
+_diagnostic_context_provider = None
 CONSOLE_ERROR_HANDLER_ATTRIBUTE = "_simplechat_console_error_handler"
 CONSOLE_ERROR_LOG_FORMAT = "[%(asctime)s] %(levelname)s in %(name)s: %(message)s"
 REDACTED_LOG_VALUE = "***REDACTED***"
@@ -100,6 +109,10 @@ LOGGER_FALLBACK_MESSAGE = "[SIMPLE_CHAT_LOG_FALLBACK]"
 LOGGER_EXTERNAL_EVENT_MESSAGE = "[SIMPLE_CHAT_EXTERNAL_EVENT]"
 MAX_EXTERNAL_EVENT_STRING_LENGTH = 256
 LOGGER_SAFE_TEXT_MAX_LENGTH = 1024
+LOGGER_APPLICATION_VERSION_MAX_LENGTH = 64
+EXCEPTION_TYPE_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
+EXCEPTION_SITE_MAX_FRAMES = 6
+_APPLICATION_ROOT = os.path.dirname(os.path.abspath(__file__))
 # Diagnostic keys whose sanitized text may be retained; everything else stays a length.
 LOGGER_SAFE_TEXT_KEYS = frozenset({
     "attempt",
@@ -108,6 +121,7 @@ LOGGER_SAFE_TEXT_KEYS = frozenset({
     "diagnosticrunid",
     "endpointfingerprint",
     "error",
+    "errorsite",
     "errortype",
     "failurereasons",
     "failuresummary",
@@ -119,12 +133,202 @@ LOGGER_SAFE_TEXT_KEYS = frozenset({
     "reason",
     "resource",
     "resourcename",
+    "responsetype",
     "service",
     "stage",
     "status",
     "step",
     "taskname",
 })
+LOGGER_WORKFLOW_HASH_KEYS = frozenset({
+    "useridhash", "conversationidhash", "turnidhash", "runidhash", "stepidhash", "producerstepidhash",
+    "documentidhash", "plannerbindinghash", "documentsethash",
+    "consumerrunidhash",
+    "nativecursorhash", "nextnativecursorhash",
+    "resultaliashash",
+})
+# Application-owned snake_case codes; any other text under these keys is dropped.
+LOGGER_WORKFLOW_CODE_KEYS = frozenset({
+    "validationcode", "validationrule", "responsefailure", "responsefinishreason",
+    "executioncode", "outputcode", "durablestatus",
+    "failurecode", "authorityreason", "capabilityid", "outputformat", "producercapabilityid",
+    "executionpath", "outcome",
+    "schemakeyword", "argumentfield", "resultkind", "sourceformat",
+    # Where a rejected or failed native calculation went wrong; closed code tokens only.
+    "argumentkeyword", "argumentpath", "argumentbranch", "expectedtype",
+    "nativecheck", "nativerole", "nativecategory", "nativestepop", "nativetransformcode",
+    "nativeleftcategory", "nativerightcategory",
+    # Planning shape diagnostics and the progress ledger: registry and server codes only.
+    "bindingproblem", "misplacedargument", "recovery", "progressoutcome",
+    # Whether a run's binding was saved or found changed, what a calculation's author was
+    # told, and a step's status when its outputs did not match the plan.
+    "bindingoutcome", "correctioncategory", "correctionorigin", "taskstatus",
+    # The named check behind a returned calculation, and why a document analysis is partial.
+    "correctioncheck", "validationstatus", "executionstatus", "presentationstatus", "coveragestatus",
+    # The check that stopped an action or a model call, a refused selection's code, the cause a
+    # calculation ended on, and where a model's input limit came from.
+    "failurerule", "executionrule", "errorcode", "calculationcause", "limitsource", "limitstatus",
+    # Server codes added with 0.261.514 whose values were dropped here (found in the next test
+    # run): whether a refused reply was a content filter or the model's own refusal and which
+    # filter categories, whether a calculation's author kept or revised its result, what was
+    # done with an attempt the server could not start, which checkpoint stage refused a run,
+    # and whose message a plan's saved conversation no longer matched.
+    "refusalkind", "filteredcategories", "reviewoutcome", "releaseoutcome", "checkpointstage",
+    "messagerole",
+    # How a request that did not fit was sized and refused: whether its response length was
+    # requested or automatic, the budget's decision, and the estimator behind the counts.
+    "outputreservation", "budgetdecision", "sizeestimator",
+    # Where the estimator's encoding came from (catalog, library or none), and the schema
+    # keyword a calculation program failed.
+    "sizeestimatorsource", "nativeschemakeyword",
+    # The saved state of the file a failed file step was producing.
+    "outputstate",
+    # What a cell held, by the calculation's own reading, where a number was expected.
+    "nativevaluekind",
+    # What the first and the previous corrected planning attempts were refused for.
+    "firstvalidationrule", "previousvalidationrule",
+    # The kind of run an agent's question to the user belongs to (chat or orchestration).
+    "continuationmode", "continuedby",
+    # What a question's specification was instead of a JSON object, and the first rule its
+    # requested schema departed from.
+    "specificationkind", "firstschemaproblemrule",
+    # The turn ledger: how a turn and its last attempt ended, and where an entry that lost a
+    # fact was recorded. Closed vocabulary and server codes only.
+    "turnoutcome", "lastattemptoutcome", "lastattemptcode",
+    "ledgerphase", "ledgerauthor", "ledgerkind",
+    # Server codes whose values were dropped here (found in the sixth test run, 0.261.540):
+    # how an answer check ended and which format rule the answer broke, and the array of
+    # a calculation program that broke its schema.
+    "checkstatus", "reasoncode", "checkkind", "deterministicstatus", "candidatevalidationcode",
+    "nativeschemapath",
+    # Which ownership check a file attempt lost, what the scheduler was doing when an item
+    # could not be confirmed, and which rule refused an action (0.261.546).
+    "ownershipreason", "scope",
+    # The code and rule of a finding that was returned with nothing to act on (0.261.549).
+    "findingcode", "findingrule",
+    # How one run of a calculation program ended, and which function an action step called,
+    # of which kind of action, with what outcome and error type (0.261.553). Code-owned
+    # names only: the caller drops any other text before it reaches here.
+    "evaluationoutcome", "functionname", "plugintype", "functionoutcome", "actionerrortype",
+    "revisionoutcome",
+})
+# Comma-separated output names from a capability contract; any other text is dropped.
+LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
+    "declaredoutputs", "producedoutputs", "outputsnotproduced", "outputsofanotherkind",
+    "outputsnotallowed", "validationissuecodes", "validationchecksnotpassed",
+})
+LOGGER_WORKFLOW_CODE_LIST_RE = re.compile(r"(?:[a-z][a-z0-9_]{0,79}(?:,[a-z][a-z0-9_]{0,79}){0,31})?")
+# One short hash per part of a run's execution binding (binding_part_*, binding_input_*).
+LOGGER_BINDING_PART_KEY_PREFIXES = ("bindingpart", "bindinginput")
+LOGGER_BINDING_PART_RE = re.compile(r"[0-9a-f]{12}")
+
+
+def configure_diagnostic_context_provider(provider):
+    """The web owner supplies request context without importing Flask/bootstrap here."""
+    global _diagnostic_context_provider
+    if not callable(provider):
+        raise TypeError("A diagnostic context provider must be callable.")
+    _diagnostic_context_provider = provider
+
+
+@contextmanager
+def diagnostic_log_context(*, user_id=None, conversation_id=None):
+    """Explicit, isolated correlation for non-request and background work."""
+    context = dict(_diagnostic_context.get() or {})
+    context.update({key: value for key, value in (
+        ("user_id", user_id), ("conversation_id", conversation_id),
+    ) if value})
+    token = _diagnostic_context.set(context)
+    try:
+        yield
+    finally:
+        _diagnostic_context.reset(token)
+
+
+def _diagnostic_hashes(extra):
+    context = dict(_diagnostic_context.get() or {})
+    if _diagnostic_context_provider is not None:
+        context.update(_diagnostic_context_provider())
+    fields = {}
+    extra = extra if isinstance(extra, dict) else {}
+    for key in ("user_id", "conversation_id"):
+        value = context.get(key) or (extra or {}).get(key)
+        if isinstance(value, str) and 0 < len(value) <= 128:
+            fields[f"sc_{key}_hash"] = hashlib.sha256(value.encode("utf-8", errors="replace")).hexdigest()
+    return fields
+
+
+def exception_log_fields(exc, *, frames=EXCEPTION_SITE_MAX_FRAMES):
+    """Identify an unexpected failure by class and application code location only.
+
+    The exception message, arguments and local values are never read: they can carry
+    request content. ``error_site`` lists the innermost application frames first as
+    ``file.py:function:line``, which is enough to find the failing statement.
+    """
+    site = []
+    traceback = getattr(exc, "__traceback__", None)
+    while traceback is not None:
+        code = traceback.tb_frame.f_code
+        path = os.path.abspath(code.co_filename)
+        if path.startswith(_APPLICATION_ROOT + os.sep):
+            site.append(f"{os.path.basename(path)}:{code.co_name}:{traceback.tb_lineno}")
+        traceback = traceback.tb_next
+    fields = {"error_type": type(exc).__name__}
+    if site:
+        fields["error_site"] = " < ".join(reversed(site[-max(1, int(frames)):]))
+    return fields
+
+
+def workflow_log_context(*, conversation_id=None, turn_id=None, run_id=None, step_id=None):
+    """Correlate workflow requests without recording their raw identifiers."""
+    return {
+        f"{name}_hash": hashlib.sha256(value.encode("utf-8", errors="replace")).hexdigest()
+        for name, value in (
+            ("conversation_id", conversation_id), ("turn_id", turn_id), ("run_id", run_id),
+            ("step_id", step_id),
+        )
+        if isinstance(value, str) and value
+    }
+
+
+def _is_application_version(value: Any) -> bool:
+    """Accept bounded three-part decimal versions without regex backtracking."""
+    if not isinstance(value, str) or len(value) > LOGGER_APPLICATION_VERSION_MAX_LENGTH:
+        return False
+    parts = value.split(".", 2)
+    return len(parts) == 3 and all(part.isdecimal() for part in parts)
+
+
+def log_chat_execution_outcome(
+    *, execution_path, status, outcome, conversation_id, turn_id=None, run_id=None,
+    failure=None, application_version=None, attempt_index=None, message_saved=None,
+):
+    """Record business outcomes independently of a successful SSE/HTTP transport."""
+    if execution_path not in {"direct", "orchestration"}:
+        raise ValueError("Invalid chat execution path.")
+    outcomes = {"completed", "partial", "failed", "waiting", "cancelled"}
+    if outcome not in outcomes or status not in outcomes:
+        raise ValueError("Invalid chat execution outcome.")
+    failure = failure if isinstance(failure, dict) else {}
+    fields = {
+        **workflow_log_context(
+            conversation_id=conversation_id, turn_id=turn_id, run_id=run_id,
+            step_id=failure.get("step_id"),
+        ),
+        "execution_path": execution_path, "status": status, "outcome": outcome,
+        "failure_code": failure.get("code"), "capability_id": failure.get("capability_id"),
+    }
+    if _is_application_version(application_version):
+        fields["application_version"] = application_version
+    if type(attempt_index) is int and attempt_index > 0:
+        fields["attempt_index"] = attempt_index
+    if type(message_saved) is bool:
+        fields["message_saved"] = message_saved
+    log_event(
+        "[CHAT_EXECUTION] Execution outcome recorded.",
+        extra=fields,
+        level=logging.WARNING if outcome in {"failed", "partial"} else logging.INFO,
+    )
 
 
 def _format_message(message: Any, message_args: Optional[Tuple[Any, ...]] = None) -> str:
@@ -181,6 +385,8 @@ def sanitize_log_message(message: Any) -> str:
         message_text,
     )
     message_text = LOG_CONTROL_CHAR_RE.sub(" ", message_text)
+    # No-ops after the regex above; they make its line-break removal visible to static analysis.
+    message_text = message_text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
     if len(message_text) > MAX_LOG_STRING_LENGTH:
         return f"{message_text[:MAX_LOG_STRING_LENGTH]}... [truncated]"
     return message_text
@@ -201,6 +407,10 @@ def sanitize_log_properties(value: Any, _depth: int = 0) -> Any:
         sanitized = {}
         for key, item in value.items():
             key_text = str(key)
+            if key_text in SQL_CONTEXT_KEYS:
+                if valid_sql_context_property(key_text, item):
+                    sanitized[key_text] = item
+                continue
             if _is_sensitive_log_key(key_text):
                 sanitized[key_text] = REDACTED_LOG_VALUE
             else:
@@ -241,8 +451,21 @@ def _build_logger_extra(
     if isinstance(extra, dict):
         for key, value in extra.items():
             normalized_key = _normalize_extra_key(key)
+            if key in SQL_CONTEXT_KEYS:
+                if valid_sql_context_property(key, value):
+                    logger_extra[normalized_key] = value
+                continue
             if _is_sensitive_log_key(key):
                 logger_extra[f"{normalized_key}_present"] = value is not None
+                continue
+            diagnostic_key = _normalize_log_key(key)
+            if diagnostic_key in {"sqlstate", "sqlengine", "sqlnativeerror"}:
+                if (
+                    (diagnostic_key == "sqlstate" and valid_sqlstate(value))
+                    or (diagnostic_key == "sqlengine" and type(value) is str and value in SQL_ENGINES)
+                    or (diagnostic_key == "sqlnativeerror" and valid_native_error(value))
+                ):
+                    logger_extra[normalized_key] = value
                 continue
             if isinstance(value, dict):
                 logger_extra[f"{normalized_key}_count"] = len(value)
@@ -250,13 +473,37 @@ def _build_logger_extra(
                 logger_extra[f"{normalized_key}_count"] = len(value)
             elif isinstance(value, str):
                 logger_extra[f"{normalized_key}_length"] = len(value)
-                if _is_safe_log_text_key(key):
+                diagnostic_key = _normalize_log_key(key)
+                if diagnostic_key in LOGGER_WORKFLOW_HASH_KEYS:
+                    if re.fullmatch(r"[0-9a-f]{64}", value):
+                        logger_extra[normalized_key] = value
+                elif key in ASSIST_DIAGNOSTIC_TEXT:
+                    if value in ASSIST_DIAGNOSTIC_TEXT[key]:
+                        logger_extra[normalized_key] = value
+                elif diagnostic_key in LOGGER_WORKFLOW_CODE_KEYS:
+                    if re.fullmatch(r"[a-z][a-z0-9_]{0,79}", value):
+                        logger_extra[normalized_key] = value
+                elif diagnostic_key in LOGGER_WORKFLOW_CODE_LIST_KEYS:
+                    if LOGGER_WORKFLOW_CODE_LIST_RE.fullmatch(value):
+                        logger_extra[normalized_key] = value
+                elif diagnostic_key.startswith(LOGGER_BINDING_PART_KEY_PREFIXES):
+                    if LOGGER_BINDING_PART_RE.fullmatch(value):
+                        logger_extra[normalized_key] = value
+                elif diagnostic_key == "applicationversion":
+                    if _is_application_version(value):
+                        logger_extra[normalized_key] = value
+                elif diagnostic_key == "exceptiontype":
+                    # A class name identifies code, not content; anything else stays a length.
+                    if EXCEPTION_TYPE_NAME_RE.fullmatch(value):
+                        logger_extra[normalized_key] = value
+                elif _is_safe_log_text_key(key):
                     logger_extra[normalized_key] = (
                         sanitize_log_message(value)[:LOGGER_SAFE_TEXT_MAX_LENGTH]
                     )
             else:
                 logger_extra[normalized_key] = _logger_safe_scalar(value)
 
+    logger_extra.update(_diagnostic_hashes(extra))
     return logger_extra
 
 
@@ -350,10 +597,78 @@ def _emit_debug_message(
         print(debug_msg, flush=flush)
 
 
+# --- Orchestration Harness Telemetry Logging (from 0.261.514) ---------------------------
+#
+# The orchestration harness writes two kinds of record. A summary record is one per turn,
+# per attempt or per decision, and every failure or refusal is written as a warning: those
+# are always sent. A detail record is one per model call, per step or per plan binding;
+# in a test run of 100 turns they were about a third of everything the application sent
+# to Application Insights. They are sent only while the administrator has this setting on,
+# which has the same turnoff timer as debug logging.
+#
+# The rule is applied here, where every record passes, so no call site decides it:
+# a record of the harness below WARNING is a detail record unless it is named a summary.
+#
+# A record is held back only on a saved setting. The application's settings always hold
+# the switch (its default is off), so a snapshot without it means the settings could not
+# be read, or belong to a caller that supplies its own: then nothing is held back.
+HARNESS_TELEMETRY_SETTING = 'enable_orchestration_harness_telemetry'
+HARNESS_RECORD_PREFIX = '[ORCHESTRATION'
+HARNESS_SUMMARY_RECORDS = (
+    '[ORCHESTRATION] Initial planning question saved.',
+    '[ORCHESTRATION_PLANNER] Resolved request with saved memory context.',
+    '[ORCHESTRATION_PROGRESS] Progress recorded.',
+    '[ORCHESTRATION_LEDGER] Turn recorded.',
+)
+
+
+def is_harness_detail_record(message: Any, level: int) -> bool:
+    """Whether a record is one of the harness's detail records."""
+    return (
+        isinstance(message, str) and type(level) is int and level < logging.WARNING
+        and message.startswith(HARNESS_RECORD_PREFIX)
+        and not message.startswith(HARNESS_SUMMARY_RECORDS)
+    )
+
+
+def is_harness_telemetry_enabled() -> bool:
+    """Whether the harness's detail records are sent, in the current settings snapshot."""
+    return bool(_load_logging_settings().get(HARNESS_TELEMETRY_SETTING, True))
+
+
+# --- Cosmos Throughput Telemetry Logging (from 0.261.514) --------------------------------
+#
+# The Cosmos throughput check runs in the background all day and wrote three records for
+# every request it made to Azure Resource Manager: about a third of everything the
+# application sent in one three-hour test run. Those per-request records are sent only
+# while the administrator has this setting on. Each refresh, each throughput change and
+# each failure is always written. The check's own log helper applies the rule. As for the
+# harness switch, a settings snapshot that does not hold this one holds nothing back.
+COSMOS_THROUGHPUT_TELEMETRY_SETTING = 'enable_cosmos_throughput_telemetry'
+
+
+def is_cosmos_throughput_telemetry_enabled() -> bool:
+    """Whether the throughput check's per-request records are sent, in the current settings snapshot."""
+    return bool(_load_logging_settings().get(COSMOS_THROUGHPUT_TELEMETRY_SETTING, True))
+
+
 def is_debug_enabled() -> bool:
     """Check if debug logging is enabled in the current settings snapshot."""
     settings = _load_logging_settings()
     return bool(settings.get('enable_debug_logging', False))
+
+
+def log_assist_debug(properties):
+    """Send content-free Ask AI diagnostics to both sinks only while debug logging is enabled."""
+    if not is_debug_enabled():
+        return
+    safe = safe_assist_diagnostics(properties)
+    if 'assist_surface' not in safe or 'assist_event' not in safe:
+        return
+    if safe['assist_surface'] == 'workflow':
+        log_event('[WORKFLOW_ASSIST] Ask AI diagnostic', extra=safe)
+    else:
+        log_event('[EDITOR_ASSIST] Ask AI diagnostic', extra=safe)
 
 
 def _get_appinsights_debug_logger() -> Optional[logging.Logger]:
@@ -424,6 +739,24 @@ def get_appinsights_logger():
     
     return None
 
+
+def get_appinsights_runtime_state() -> Dict[str, bool]:
+    """Report how Application Insights was wired when this process started.
+
+    The settings document records what an administrator asked for; this reports
+    what the running process is doing. The two differ until the App Service
+    restarts, because ``setup_appinsights_logging`` configures the exporter and the
+    global logger once, at startup. Only booleans are returned, so the connection
+    string itself never leaves the server.
+    """
+    return {
+        'connection_configured': bool(os.environ.get('APPLICATIONINSIGHTS_CONNECTION_STRING')),
+        'exporter_configured': bool(_azure_monitor_configured),
+        'global_logging_active': (
+            _appinsights_logger is not None and _appinsights_logger is logging.getLogger()
+        ),
+    }
+
 # --- Logging function for Application Insights ---
 def log_event(
     message: Any,
@@ -447,7 +780,8 @@ def log_event(
         includeStack (bool, optional): If True, includes the current stack trace in the log.
         stacklevel (int, optional): How many levels up the stack to report as the source.
         exceptionTraceback (Any, optional): If set to True, includes exception traceback.
-        debug_only (bool, optional): If True, emit only debug-gated console output.
+        debug_only (bool, optional): If True, emit debug-gated console output and a
+            tagged Application Insights debug trace when the exporter is configured.
         category (str, optional): Category label used for debug-only console output.
         flush (bool, optional): Flush console output immediately for debug-only output.
         message_args (tuple, optional): Optional printf-style formatting arguments.
@@ -457,8 +791,17 @@ def log_event(
         safe_extra = sanitize_log_properties(extra) if extra else None
         cache = _load_logging_settings()
 
+        if (
+            not debug_only and is_harness_detail_record(formatted_message, level)
+            and not cache.get(HARNESS_TELEMETRY_SETTING, True)
+        ):
+            # A harness detail record while Orchestration Harness Telemetry Logging is off.
+            return
+
         if debug_only:
             _emit_debug_message(cache, formatted_message, category, flush, safe_extra)
+            if cache.get('enable_debug_logging', False):
+                _emit_appinsights_debug_trace(formatted_message, category, safe_extra)
             return
 
         try:

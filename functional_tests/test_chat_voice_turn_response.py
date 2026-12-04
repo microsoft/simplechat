@@ -2,7 +2,7 @@
 # test_chat_voice_turn_response.py
 """
 Functional test for microphone-originated chat response playback.
-Version: 0.250.203
+Version: 0.261.543
 Implemented in: 0.250.203
 
 This test ensures a transcribed microphone turn retains voice modality through
@@ -50,7 +50,8 @@ def test_chat_request_and_completion_preserve_voice_response_contract():
         'function buildVoiceResponseCompletionHandler(responseModality) {',
         'if (isTTSAutoplayEnabled()) {',
         'void playTTS(messageId, responseText);',
-        'onDone: onVoiceResponseDone,',
+        # 87b74bd4d wraps the stream's onDone to commit a chat link first; it still ends the voice turn.
+        'onVoiceResponseDone?.(data);',
         'sendBtn.addEventListener("click", () => sendMessage());',
     ]
 

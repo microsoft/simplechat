@@ -2,7 +2,7 @@
 # test_generated_markdown_artifact_extension.py
 """
 Functional test for generated Markdown artifact extension handling.
-Version: 0.241.081
+Version: 0.261.526
 Implemented in: 0.241.081
 
 This test ensures generated Markdown artifacts keep their .md extension when
@@ -95,7 +95,11 @@ def test_promotion_file_name_repairs_legacy_markdown_artifact_extension():
 def test_download_and_promotion_routes_use_resolved_artifact_name():
     """Validate download and workspace promotion both use corrected artifact filenames."""
     route_content = ENHANCED_CITATIONS_ROUTE_FILE.read_text(encoding="utf-8")
-    assert "'file_name': _resolve_generated_artifact_file_name(message_item)" in route_content
+    # Since cf0caae17 the download names a workspace-backed artifact by its document, and any
+    # other artifact by the resolved name of the message it re-reads after the content.
+    assert (
+        "file_name = (active_document or {}).get('file_name') or _resolve_generated_artifact_file_name(current)"
+    ) in route_content
     assert "file_name = _resolve_generated_artifact_file_name(message_item)" in route_content
     return True
 

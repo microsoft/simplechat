@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for chat error response sanitization.
-Version: 0.250.113
+Version: 0.261.550
 Implemented in: 0.250.113
 
 This test ensures that unexpected chat exceptions are logged server-side and
@@ -11,6 +11,8 @@ traceback details, provider class names, local paths, or internal descriptors.
 """
 
 from pathlib import Path
+
+from functions_image_generation import image_generation_error_response
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,10 +87,14 @@ def test_stream_partial_content_keeps_sanitized_error_metadata():
     """Validate partial SSE content can flow without raw exception metadata."""
     content = read_chat_route()
     expected_patterns = [
-        "'error': 'stream_interrupted',",
-        "'error_message': CLIENT_SAFE_STREAM_ERROR_MESSAGE,",
+        # d0f896d79: a throttled stream is marked rate_limited and carries the
+        # admin-configured rate-limit message; anything else stays generic.
+        "'error': 'rate_limited' if stream_rate_limited else 'stream_interrupted',",
+        "'error_message': stream_failure_message,",
+        "get_rate_limit_message() if stream_rate_limited\n                        else CLIENT_SAFE_STREAM_ERROR_MESSAGE",
         "yield build_stream_error_event(",
-        "partial_content=accumulated_content,",
+        # 535556cc9 withholds a streamed generated-file payload from the partial content.
+        "partial_content=safe_partial_content,",
     ]
     for expected_pattern in expected_patterns:
         assert_contains(content, expected_pattern)
@@ -109,13 +115,22 @@ def test_intentional_user_facing_contracts_are_preserved():
         "return jsonify({'error': 'Conversation not found'}), 404",
         "return jsonify({'error': 'Forbidden'}), 403",
         "return jsonify({'error': 'User not authenticated'}), 401",
-        "Image generation was blocked by content safety policies",
         "if isinstance(stream_error, FoundryAgentUserAuthenticationRequired):",
         "'auth_required': True",
         "'scopes': auth_response.get('scopes') or [],",
     ]
     for expected_pattern in expected_patterns:
         assert_contains(content, expected_pattern)
+
+    # The image refusal moved into functions_image_generation (864bfe8eb); the
+    # route returns image_generation_error_response's payload.
+    assert_contains(content, "error_payload, status_code = image_generation_error_response(exc)")
+    payload, status_code = image_generation_error_response(
+        RuntimeError("Error code: 400 content_filter triggered")
+    )
+    assert status_code == 400
+    assert payload["error_code"] == "image_content_refused"
+    assert payload["error"].startswith("Image generation was blocked by content safety policies")
 
 
 def main():

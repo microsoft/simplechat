@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_backend_agents_swagger_integration.py
 """
 Functional test for route_backend_agents.py swagger integration.
-Version: 0.241.177
+Version: 0.261.525
 Implemented in: 0.239.146
 
 This test ensures that all endpoints in route_backend_agents.py are properly decorated 
@@ -16,19 +17,8 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '
 sys.modules.setdefault('olefile', types.SimpleNamespace())
 
 
-class _DummyMcpConnector:
-    """Minimal stand-in for optional Semantic Kernel MCP connectors."""
-
-    def __init__(self, *args, **kwargs):
-        pass
-
-
-semantic_kernel_mcp = types.ModuleType('semantic_kernel.connectors.mcp')
-semantic_kernel_mcp.MCPSsePlugin = _DummyMcpConnector
-semantic_kernel_mcp.MCPStdioPlugin = _DummyMcpConnector
-semantic_kernel_mcp.MCPStreamableHttpPlugin = _DummyMcpConnector
-semantic_kernel_mcp.MCPWebsocketPlugin = _DummyMcpConnector
-sys.modules.setdefault('semantic_kernel.connectors.mcp', semantic_kernel_mcp)
+# The real semantic_kernel.connectors.mcp is used: mcp_plugin_factory imports
+# _mcp_call_tool_result_to_kernel_contents from it, which a stub module would lack.
 
 def test_backend_agents_swagger_integration():
     """Test that all backend agents endpoints have swagger decorators."""

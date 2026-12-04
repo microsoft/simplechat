@@ -3,14 +3,16 @@
 import logging
 import math
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import requests
 from azure.identity import DefaultAzureCredential
 
+import functions_appinsights
 from functions_appinsights import log_event
 
 
@@ -57,6 +59,14 @@ COSMOS_THROUGHPUT_SETTING_KEYS = (
     'cosmos_throughput_container_policies',
 )
 
+# Fields in a container policy that the automation writes, never the administrator.
+# They record when a container last scaled or converted, which the cooldowns read.
+COSMOS_THROUGHPUT_POLICY_RUNTIME_FIELDS = (
+    'last_scale_up_at',
+    'last_scale_down_at',
+    'last_mode_conversion_at',
+)
+
 
 class CosmosThroughputError(Exception):
     """Raised when Cosmos throughput management cannot complete."""
@@ -77,9 +87,9 @@ def get_default_cosmos_throughput_settings():
         'cosmos_throughput_account_name': os.getenv('AZURE_COSMOS_ACCOUNT_NAME', ''),
         'cosmos_throughput_database_name': os.getenv('AZURE_COSMOS_DATABASE_NAME', DEFAULT_COSMOS_DATABASE_NAME),
         'cosmos_throughput_metrics_window_minutes': 5,
-        'cosmos_throughput_scale_up_threshold_percent': 90,
-        'cosmos_throughput_scale_down_threshold_percent': 70,
-        'cosmos_throughput_scale_up_step_ru': 1000,
+        'cosmos_throughput_scale_up_threshold_percent': 65,
+        'cosmos_throughput_scale_down_threshold_percent': 30,
+        'cosmos_throughput_scale_up_step_ru': 3000,
         'cosmos_throughput_scale_down_step_ru': 1000,
         'cosmos_throughput_scale_up_cooldown_minutes': 5,
         'cosmos_throughput_scale_down_cooldown_minutes': 20,
@@ -246,13 +256,13 @@ def normalize_cosmos_throughput_settings(settings, repair_policy_relationships=T
     )
     normalized['cosmos_throughput_scale_up_threshold_percent'] = _coerce_int(
         normalized.get('cosmos_throughput_scale_up_threshold_percent'),
-        90,
+        65,
         minimum=1,
         maximum=100,
     )
     normalized['cosmos_throughput_scale_down_threshold_percent'] = _coerce_int(
         normalized.get('cosmos_throughput_scale_down_threshold_percent'),
-        70,
+        30,
         minimum=0,
         maximum=99,
     )
@@ -267,7 +277,7 @@ def normalize_cosmos_throughput_settings(settings, repair_policy_relationships=T
         )
 
     normalized['cosmos_throughput_scale_up_step_ru'] = normalize_ru(
-        normalized.get('cosmos_throughput_scale_up_step_ru'),
+        normalized.get('cosmos_throughput_scale_up_step_ru', 3000),
         mode='autoscale',
         direction='up',
     )
@@ -320,28 +330,64 @@ def normalize_cosmos_throughput_settings(settings, repair_policy_relationships=T
     return normalized
 
 
-def _append_policy_validation_errors(errors, policy_label, policy, metrics_window_minutes):
-    scale_up_threshold = policy.get('scale_up_threshold_percent')
-    scale_down_threshold = policy.get('scale_down_threshold_percent')
-    scale_up_interval = policy.get('scale_up_cooldown_minutes')
-    scale_down_interval = policy.get('scale_down_cooldown_minutes')
-
-    if scale_up_threshold <= scale_down_threshold:
-        errors.append(f'{policy_label}: Scale Up At must be higher than Scale Down At.')
-    if scale_up_interval < metrics_window_minutes:
-        errors.append(
-            f'{policy_label}: Scale Up Interval must be greater than or equal to the Metrics Window '
-            f'({metrics_window_minutes} minutes).'
-        )
-    if scale_down_interval < metrics_window_minutes:
-        errors.append(
-            f'{policy_label}: Scale Down Interval must be greater than or equal to the Metrics Window '
-            f'({metrics_window_minutes} minutes).'
-        )
+# The global policy is stored as top-level settings, while a container policy uses
+# the bare field names. A rule reports the policy fields it judged, and this maps
+# them to the settings keys an admin edits, so each error can sit beside its control.
+COSMOS_THROUGHPUT_GLOBAL_POLICY_FIELD_KEYS = {
+    'scale_up_threshold_percent': 'cosmos_throughput_scale_up_threshold_percent',
+    'scale_down_threshold_percent': 'cosmos_throughput_scale_down_threshold_percent',
+    'scale_up_cooldown_minutes': 'cosmos_throughput_scale_up_cooldown_minutes',
+    'scale_down_cooldown_minutes': 'cosmos_throughput_scale_down_cooldown_minutes',
+}
 
 
-def validate_cosmos_throughput_policy_settings(settings, include_container_policies=True):
-    """Return save-blocking validation errors for Cosmos throughput policy settings."""
+def _collect_policy_problems(policy, metrics_window_minutes):
+    """Return ``(rule, policy_fields, message)`` for each rule a policy breaks.
+
+    ``policy_fields`` names the policy values involved. An interval rule also
+    involves the metrics window, which callers add because it is a global value
+    rather than part of the policy.
+    """
+    problems = []
+    if policy.get('scale_up_threshold_percent') <= policy.get('scale_down_threshold_percent'):
+        problems.append((
+            'threshold_order',
+            ('scale_up_threshold_percent', 'scale_down_threshold_percent'),
+            'Scale Up At must be higher than Scale Down At.',
+        ))
+    if policy.get('scale_up_cooldown_minutes') < metrics_window_minutes:
+        problems.append((
+            'scale_up_interval',
+            ('scale_up_cooldown_minutes',),
+            'Scale Up Interval must be greater than or equal to the Metrics Window '
+            f'({metrics_window_minutes} minutes).',
+        ))
+    if policy.get('scale_down_cooldown_minutes') < metrics_window_minutes:
+        problems.append((
+            'scale_down_interval',
+            ('scale_down_cooldown_minutes',),
+            'Scale Down Interval must be greater than or equal to the Metrics Window '
+            f'({metrics_window_minutes} minutes).',
+        ))
+    return problems
+
+
+def collect_cosmos_throughput_policy_errors(settings, include_container_policies=True):
+    """Return each save-blocking throughput policy error with what it applies to.
+
+    Each entry is a dict with:
+
+    ``scope``           ``'global'`` or ``'container'``
+    ``container_name``  the container for a container policy, otherwise ``''``
+    ``rule``            ``threshold_order``, ``scale_up_interval`` or ``scale_down_interval``
+    ``fields``          the policy field names the rule judged
+    ``setting_keys``    the admin settings keys to report the error against
+    ``message``         the same text ``validate_cosmos_throughput_policy_settings`` returns
+
+    Both admin interfaces read these rules from here. The server-rendered form shows
+    the messages; the V2 surface uses ``setting_keys`` to place each one beside the
+    control that caused it.
+    """
     normalized = normalize_cosmos_throughput_settings(
         settings,
         repair_policy_relationships=False,
@@ -352,30 +398,49 @@ def validate_cosmos_throughput_policy_settings(settings, include_container_polic
 
     errors = []
     metrics_window_minutes = normalized['cosmos_throughput_metrics_window_minutes']
-    _append_policy_validation_errors(
-        errors,
-        'Cosmos throughput policy',
-        {
-            'scale_up_threshold_percent': normalized['cosmos_throughput_scale_up_threshold_percent'],
-            'scale_down_threshold_percent': normalized['cosmos_throughput_scale_down_threshold_percent'],
-            'scale_up_cooldown_minutes': normalized['cosmos_throughput_scale_up_cooldown_minutes'],
-            'scale_down_cooldown_minutes': normalized['cosmos_throughput_scale_down_cooldown_minutes'],
-        },
-        metrics_window_minutes,
-    )
+    global_policy = {
+        field_name: normalized[setting_key]
+        for field_name, setting_key in COSMOS_THROUGHPUT_GLOBAL_POLICY_FIELD_KEYS.items()
+    }
+    for rule, fields, message in _collect_policy_problems(global_policy, metrics_window_minutes):
+        setting_keys = [COSMOS_THROUGHPUT_GLOBAL_POLICY_FIELD_KEYS[field] for field in fields]
+        if rule != 'threshold_order':
+            setting_keys.append('cosmos_throughput_metrics_window_minutes')
+        errors.append({
+            'scope': 'global',
+            'container_name': '',
+            'rule': rule,
+            'fields': list(fields),
+            'setting_keys': setting_keys,
+            'message': f'Cosmos throughput policy: {message}',
+        })
 
     if include_container_policies and not normalized.get('cosmos_throughput_enforce_container_defaults'):
         for container_name, policy in normalized.get('cosmos_throughput_container_policies', {}).items():
             if policy.get('enabled') is False:
                 continue
-            _append_policy_validation_errors(
-                errors,
-                f"Container '{container_name}' policy",
-                policy,
-                metrics_window_minutes,
-            )
+            for rule, fields, message in _collect_policy_problems(policy, metrics_window_minutes):
+                errors.append({
+                    'scope': 'container',
+                    'container_name': container_name,
+                    'rule': rule,
+                    'fields': list(fields),
+                    'setting_keys': ['cosmos_throughput_container_policies'],
+                    'message': f"Container '{container_name}' policy: {message}",
+                })
 
     return errors
+
+
+def validate_cosmos_throughput_policy_settings(settings, include_container_policies=True):
+    """Return save-blocking validation errors for Cosmos throughput policy settings."""
+    return [
+        error['message']
+        for error in collect_cosmos_throughput_policy_errors(
+            settings,
+            include_container_policies=include_container_policies,
+        )
+    ]
 
 
 def build_cosmos_throughput_access_validation(status):
@@ -515,18 +580,18 @@ def normalize_container_policy(container_name, policy=None, settings=None, repai
         ),
         'scale_up_threshold_percent': _coerce_int(
             source_policy.get('scale_up_threshold_percent'),
-            settings.get('cosmos_throughput_scale_up_threshold_percent', 90),
+            settings.get('cosmos_throughput_scale_up_threshold_percent', 65),
             minimum=1,
             maximum=100,
         ),
         'scale_down_threshold_percent': _coerce_int(
             source_policy.get('scale_down_threshold_percent'),
-            settings.get('cosmos_throughput_scale_down_threshold_percent', 70),
+            settings.get('cosmos_throughput_scale_down_threshold_percent', 30),
             minimum=0,
             maximum=99,
         ),
         'scale_up_step_ru': normalize_ru(
-            source_policy.get('scale_up_step_ru', settings.get('cosmos_throughput_scale_up_step_ru', 1000)),
+            source_policy.get('scale_up_step_ru', settings.get('cosmos_throughput_scale_up_step_ru', 3000)),
             mode='autoscale',
             direction='up',
         ),
@@ -750,7 +815,10 @@ def get_cosmos_resource_config(settings=None):
 
 
 def _quote_part(value):
-    return quote(str(value or '').strip(), safe='')
+    part = str(value or '').strip()
+    if part in {'.', '..'}:
+        raise CosmosThroughputError('Cosmos resource names cannot be URL dot segments.')
+    return quote(part, safe='')
 
 
 def build_cosmos_resource_ids(settings=None):
@@ -821,7 +889,20 @@ def _get_credential_scope():
     return f"{_get_resource_manager_endpoint()}/.default"
 
 
-def _log_refresh_event(message, refresh_id='', extra=None, level=logging.INFO):
+def _log_refresh_event(message, refresh_id='', extra=None, level=logging.INFO, detail=False):
+    """Write one record of a throughput refresh.
+
+    ``detail`` marks a record written for every request the check makes. It is sent only
+    while Cosmos Throughput Telemetry Logging is on (from 0.261.514). A warning or an error
+    is always sent.
+    """
+    if detail and level < logging.WARNING:
+        # Read through the module at call time: the setting can change while the process
+        # runs. A caller that supplies only ``log_event`` has no setting, so nothing is
+        # held back for it.
+        enabled = getattr(functions_appinsights, 'is_cosmos_throughput_telemetry_enabled', None)
+        if callable(enabled) and not enabled():
+            return
     log_extra = dict(extra or {})
     if refresh_id:
         log_extra['refresh_id'] = refresh_id
@@ -833,6 +914,8 @@ def _get_arm_resource_kind(resource_path):
         return 'container_throughput'
     if resource_path.endswith('/containers'):
         return 'container_list'
+    if '/containers/' in resource_path:
+        return 'container'
     if '/throughputSettings/' in resource_path:
         return 'database_throughput'
     return 'unknown'
@@ -843,6 +926,7 @@ def _build_arm_request_context(refresh_id='', resource_kind='unknown'):
     _log_refresh_event(
         '[CosmosThroughput] ARM credential acquisition starting.',
         refresh_id=refresh_id,
+        detail=True,
         extra={'resource_kind': resource_kind},
     )
     credential = _build_credential()
@@ -851,6 +935,7 @@ def _build_arm_request_context(refresh_id='', resource_kind='unknown'):
     _log_refresh_event(
         '[CosmosThroughput] ARM credential acquired.',
         refresh_id=refresh_id,
+        detail=True,
         extra={'resource_kind': resource_kind, 'credential_elapsed_ms': credential_elapsed_ms},
     )
     return {
@@ -860,39 +945,59 @@ def _build_arm_request_context(refresh_id='', resource_kind='unknown'):
     }
 
 
-def _arm_request(method, resource_path, payload=None, refresh_id='', request_context=None):
+def _arm_request(method, resource_path, payload=None, refresh_id='', request_context=None, *, if_match=None):
+    if not isinstance(resource_path, str) or not re.fullmatch(
+        r'/subscriptions/[^/]+/resourceGroups/[^/]+'
+        r'/providers/Microsoft\.DocumentDB/databaseAccounts/[^/]+/sqlDatabases/[^/]+'
+        r'(?:/throughputSettings/default(?:/migrateToAutoscale)?'
+        r'|/containers(?:/[^/]+(?:/throughputSettings/default(?:/migrateToAutoscale)?)?)?)',
+        resource_path,
+    ):
+        raise CosmosThroughputError('Invalid Cosmos ARM resource path.')
+    for part in resource_path.split('/')[1:]:
+        decoded_part = unquote(part)
+        if (
+            not re.fullmatch(r'(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})+', part)
+            or decoded_part in {'.', '..'}
+            or any(character in decoded_part for character in '/\\?#')
+            or any(ord(character) < 32 or ord(character) == 127 for character in decoded_part)
+        ):
+            raise CosmosThroughputError('Invalid Cosmos ARM resource path component.')
+
     request_start = time.perf_counter()
     resource_kind = _get_arm_resource_kind(resource_path)
 
     _log_refresh_event(
         '[CosmosThroughput] ARM request starting.',
         refresh_id=refresh_id,
+        detail=True,
         extra={'method': method, 'resource_kind': resource_kind},
     )
 
     request_context = request_context or _build_arm_request_context(refresh_id=refresh_id, resource_kind=resource_kind)
     credential_elapsed_ms = request_context.get('credential_elapsed_ms', 0)
 
-    separator = '&' if '?' in resource_path else '?'
-    request_url = (
-        f"{request_context['resource_manager_endpoint']}{resource_path}"
-        f"{separator}api-version={COSMOS_THROUGHPUT_ARM_API_VERSION}"
-    )
+    request_url = f"{request_context['resource_manager_endpoint']}{resource_path}"
+    headers = {
+        'Authorization': f"Bearer {request_context['token']}",
+        'Content-Type': 'application/json',
+    }
+    if if_match:
+        headers['If-Match'] = if_match
 
     _log_refresh_event(
         '[CosmosThroughput] ARM HTTP request sending.',
         refresh_id=refresh_id,
+        detail=True,
         extra={'method': method, 'resource_kind': resource_kind},
     )
     try:
         response = requests.request(
             method,
             request_url,
-            headers={
-                'Authorization': f"Bearer {request_context['token']}",
-                'Content-Type': 'application/json',
-            },
+            headers=headers,
             json=payload,
+            params={'api-version': COSMOS_THROUGHPUT_ARM_API_VERSION},
             timeout=30,
         )
     except Exception as exc:
@@ -914,6 +1019,7 @@ def _arm_request(method, resource_path, payload=None, refresh_id='', request_con
     _log_refresh_event(
         '[CosmosThroughput] ARM request completed.',
         refresh_id=refresh_id,
+        detail=response.status_code < 400,
         extra={
             'method': method,
             'resource_kind': resource_kind,
@@ -1027,6 +1133,7 @@ def list_database_containers(settings=None, resource_ids=None, refresh_id=''):
     _log_refresh_event(
         '[CosmosThroughput] Container list resolved.',
         refresh_id=refresh_id,
+        detail=True,
         extra={
             'container_count': len(container_names),
             'elapsed_ms': int((time.perf_counter() - list_start) * 1000),
@@ -1497,6 +1604,7 @@ def query_cosmos_metrics(settings=None, refresh_id=''):
     _log_refresh_event(
         '[CosmosThroughput] Azure Monitor metrics query starting.',
         refresh_id=refresh_id,
+        detail=True,
         extra={
             'window_minutes': normalized['cosmos_throughput_metrics_window_minutes'],
             'container_metric_filter': build_cosmos_container_metric_filter(resource_ids.get('database_name')),
@@ -1684,6 +1792,7 @@ def get_cosmos_throughput_status(settings=None, include_metrics=True, refresh_id
     _log_refresh_event(
         '[CosmosThroughput] Throughput status refresh starting.',
         refresh_id=refresh_id,
+        detail=True,
         extra={
             'account_name': resource_ids.get('account_name'),
             'database_name': resource_ids.get('database_name'),

@@ -2,7 +2,7 @@
 # test_tabular_multi_file_distinct_url_union.py
 """
 Functional test for deterministic multi-file tabular distinct URL unions.
-Version: 0.240.052
+Version: 0.261.544
 Implemented in: 0.240.052
 
 This test ensures multi-file SharePoint/site questions can bypass the LLM
@@ -195,7 +195,13 @@ def test_route_uses_multi_file_tabular_wrapper_and_version_bump():
     ]
     missing = [snippet for snippet in required_snippets if snippet not in source]
     assert not missing, f'Missing multi-file tabular snippets: {missing}'
-    assert source.count('asyncio.run(run_tabular_analysis_with_multi_file_support(') == 4, source
+    # #912 (3fab884e5) runs the four route sites through the thought-tracking
+    # wrapper, which awaits the multi-file-aware wrapper.
+    assert source.count('asyncio.run(run_tabular_analysis_with_thought_tracking(') == 4
+    tracking_start = source.index('async def run_tabular_analysis_with_thought_tracking(')
+    tracking_end = source.find('\nasync def ', tracking_start + 1)
+    tracking = source[tracking_start:tracking_end if tracking_end != -1 else len(source)]
+    assert 'await run_tabular_analysis_with_multi_file_support(' in tracking
     assert_app_version_at_least("0.240.052")
 
     print('✅ Multi-file wrapper route wiring passed')

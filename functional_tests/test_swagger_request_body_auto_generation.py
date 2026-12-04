@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_swagger_request_body_auto_generation.py
 """
 Functional test for automatic request body schema generation in swagger_wrapper.
-Version: 0.230.038
+Version: 0.261.544
 Implemented in: 0.230.038
 
 This test ensures that the swagger wrapper automatically detects and generates
@@ -15,6 +16,12 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 # Add the application directory to Python path
 app_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app')
 sys.path.insert(0, app_dir)
+
+
+def _json_body_schema(request_body):
+    """Return the JSON schema of an OpenAPI request body (content -> media type -> schema)."""
+    return (request_body or {}).get('content', {}).get('application/json', {}).get('schema', {})
+
 
 def test_auto_request_body_generation():
     """Test automatic request body schema generation from function analysis."""
@@ -37,7 +44,7 @@ def test_auto_request_body_generation():
         
         # Test the analysis function directly
         print("   📊 Testing _analyze_function_request_body...")
-        result = _analyze_function_request_body(sample_post_function)
+        result = _json_body_schema(_analyze_function_request_body(sample_post_function))
         
         if not result:
             print("   ❌ Analysis returned None - expected request body schema")
@@ -57,7 +64,7 @@ def test_auto_request_body_generation():
         expected_fields = {
             'name': 'string',
             'email': 'string', 
-            'user_id': 'integer',
+            'user_id': 'string',  # ids are strings since 17e6fed78 (inline property generation)
             'enabled': 'boolean',
             'created_date': 'string'
         }
@@ -101,7 +108,7 @@ def test_auto_request_body_generation():
             print("   ❌ No swagger documentation attached to decorated function")
             return False
         
-        request_body = swagger_doc.get('request_body')
+        request_body = _json_body_schema(swagger_doc.get('request_body'))
         if not request_body:
             print("   ❌ No request body in swagger documentation")
             return False
@@ -190,12 +197,12 @@ def test_request_body_spec_generation():
         )
         def test_post_endpoint():
             """Test POST endpoint with auto request body."""
-            from flask import request
+            from flask import jsonify, request
             data = request.get_json()
             name = data.get('name')
             age = data['age']
             active = data.get('active', True)
-            return {"success": True, "name": name}
+            return jsonify({"success": True, "name": name})
         
         # Generate OpenAPI spec
         with app.app_context():

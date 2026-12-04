@@ -10,9 +10,48 @@ import time
 import uuid
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any
+from azure.cosmos.exceptions import CosmosResourceExistsError
 from functions_appinsights import log_event
 from functions_debug import debug_print
 from config import cosmos_activity_logs_container
+from runtime_usage import UsageTarget, build_usage_record
+
+
+def log_runtime_usage(target, **fields):
+    """Persist only the explicit metadata contract; never log a tool invocation object."""
+    try:
+        record = build_usage_record(target, **fields)
+        _create_activity_record(record, idempotency_key=f"runtime:{fields['attempt_id']}")
+    except Exception as error:
+        log_event(
+            "[ACTIVITY_LOGGING] Runtime usage could not be recorded.",
+            extra={"error_type": type(error).__name__, "outcome": "usage_write_failed"},
+            level=logging.ERROR,
+        )
+
+
+def build_activity_log_id(activity_type, user_id, idempotency_key):
+    """Build the stable activity record ID used for idempotent writes."""
+    if not isinstance(idempotency_key, str) or not idempotency_key or len(idempotency_key) > 512:
+        raise ValueError("The activity idempotency key is invalid.")
+    return str(uuid.uuid5(
+        uuid.NAMESPACE_URL,
+        f"simplechat:{activity_type}:{user_id}:{idempotency_key}",
+    ))
+
+
+def _create_activity_record(record, idempotency_key=None):
+    if idempotency_key is not None:
+        record["id"] = build_activity_log_id(
+            record['activity_type'], record['user_id'], idempotency_key
+        )
+    try:
+        cosmos_activity_logs_container.create_item(body=record)
+    except CosmosResourceExistsError:
+        if idempotency_key is None:
+            raise
+        return cosmos_activity_logs_container.read_item(item=record["id"], partition_key=record["user_id"])
+    return record
 
 
 def coerce_activity_log_user_id(user_id: Any) -> str:
@@ -779,8 +818,10 @@ def log_document_creation_transaction(
     abstract: Optional[str] = None,
     group_id: Optional[str] = None,
     public_workspace_id: Optional[str] = None,
-    additional_metadata: Optional[dict] = None
-) -> None:
+    additional_metadata: Optional[dict] = None,
+    *,
+    idempotency_key: Optional[str] = None,
+) -> Optional[dict]:
     """
     Log comprehensive document creation transaction to activity_logs container.
     This creates a permanent record of the document creation that persists even if the document is deleted.
@@ -808,8 +849,6 @@ def log_document_creation_transaction(
     """
     
     try:
-        import uuid
-        
         # Create comprehensive activity log record
         activity_record = {
             'id': str(uuid.uuid4()),
@@ -852,30 +891,31 @@ def log_document_creation_transaction(
             activity_record['additional_metadata'] = additional_metadata
             
         # Save to activity_logs container for permanent record
-        cosmos_activity_logs_container.create_item(body=activity_record)
+        activity_record = _create_activity_record(activity_record, idempotency_key)
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"Document creation transaction logged: {file_name} ({file_type}) for user {user_id}",
-            extra=activity_record,
+            message="[ACTIVITY_LOGGING] Document creation transaction recorded.",
+            extra={"document_id": document_id, "workspace_type": workspace_type},
             level=logging.INFO
         )
         debug_print(f"Logged document creation transaction: {document_id} for user {user_id}")
+        return activity_record
 
         
     except Exception as e:
         # Log error but don't break the document creation flow
         log_event(
-            message=f"Error logging document creation transaction: {str(e)}",
+            message="[ACTIVITY_LOGGING] Document creation transaction could not be recorded.",
             extra={
                 'user_id': user_id,
                 'document_id': document_id,
                 'workspace_type': workspace_type,
-                'error': str(e)
+                'error_type': type(e).__name__
             },
             level=logging.ERROR
         )
-        debug_print(f"Error logging document creation transaction for user {user_id}: {str(e)}")
+        return None
 
 
 def log_document_deletion_transaction(
@@ -1063,8 +1103,10 @@ def log_token_usage(
     message_id: Optional[str] = None,
     group_id: Optional[str] = None,
     public_workspace_id: Optional[str] = None,
-    additional_context: Optional[dict] = None
-) -> None:
+    additional_context: Optional[dict] = None,
+    *,
+    idempotency_key: Optional[str] = None,
+) -> Optional[dict]:
     """
     Log token usage to activity_logs container for easy reporting and analytics.
     Supports both embedding tokens (document processing) and chat tokens (conversations).
@@ -1087,8 +1129,6 @@ def log_token_usage(
     """
     
     try:
-        import uuid
-        
         # Create token usage activity log record
         activity_record = {
             'id': str(uuid.uuid4()),
@@ -1130,29 +1170,30 @@ def log_token_usage(
             activity_record['additional_context'] = additional_context
             
         # Save to activity_logs container
-        cosmos_activity_logs_container.create_item(body=activity_record)
+        activity_record = _create_activity_record(activity_record, idempotency_key)
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"Token usage logged: {token_type} - {total_tokens} tokens ({model})",
+            message=f"[ACTIVITY_LOGGING] Token usage recorded: {token_type} - {total_tokens} tokens.",
             extra=activity_record,
             level=logging.INFO
         )
         debug_print(f"Logged token usage: {token_type} - {total_tokens} tokens for user {user_id}")
+        return activity_record
         
     except Exception as e:
         # Log error but don't break the flow
         log_event(
-            message=f"Error logging token usage: {str(e)}",
+            message="[ACTIVITY_LOGGING] Token usage could not be recorded.",
             extra={
                 'user_id': user_id,
                 'token_type': token_type,
                 'total_tokens': total_tokens,
-                'error': str(e)
+                'error_type': type(e).__name__
             },
             level=logging.ERROR
         )
-        debug_print(f"Error logging token usage for user {user_id}: {str(e)}")
+        return None
 
 
 def log_conversation_creation(
@@ -1759,6 +1800,7 @@ def log_terms_of_use_accepted(
     source: str,
     accepted_date: str,
     auth_state: Optional[str] = None,
+    terms_version: Optional[int] = None,
 ) -> None:
     """Log when a user accepts the terms of use."""
     try:
@@ -1770,6 +1812,7 @@ def log_terms_of_use_accepted(
             'created_at': datetime.utcnow().isoformat(),
             'accepted_date': accepted_date,
             'terms_hash': terms_hash,
+            'terms_version': terms_version,
             'frequency': frequency,
             'source': source,
             'auth_state': auth_state or 'authenticated',
@@ -1803,6 +1846,7 @@ def log_terms_of_use_declined(
     source: str,
     redirect_url: str,
     auth_state: Optional[str] = None,
+    terms_version: Optional[int] = None,
 ) -> None:
     """Log when a signed-in user declines the terms of use."""
     try:
@@ -1814,6 +1858,7 @@ def log_terms_of_use_declined(
             'created_at': datetime.utcnow().isoformat(),
             'declined_date': datetime.utcnow().strftime('%Y-%m-%d'),
             'terms_hash': terms_hash,
+            'terms_version': terms_version,
             'frequency': frequency,
             'source': source,
             'redirect_url': redirect_url,
@@ -2344,54 +2389,59 @@ def log_agent_run(
     conversation_id: Optional[str] = None,
     message_id: Optional[str] = None,
     model: Optional[str] = None,
-    agent_catalog_key: Optional[str] = None
+    agent_catalog_key: Optional[str] = None,
+    *,
+    attempt_id: Optional[str] = None,
+    outcome: str = 'unknown',
+    duration_ms: Optional[float] = None,
+    agent_type: str = 'unknown',
+    scope_id: Optional[str] = None,
+    workflow_id: str = '',
+    run_id: str = '',
+    trigger_type: str = '',
+    workspace_type: str = '',
+    workspace_group_id: Optional[str] = None,
+    workspace_public_workspace_id: Optional[str] = None,
 ) -> None:
     """Log an agent runtime invocation for analytics and popularity ranking."""
     try:
-        workspace_context = {}
-        if scope == 'group' and group_id:
-            workspace_context['group_id'] = group_id
-
-        activity_record = {
-            'id': str(uuid.uuid4()),
-            'user_id': user_id,
-            'activity_type': 'agent_run',
-            'timestamp': datetime.utcnow().isoformat(),
-            'created_at': datetime.utcnow().isoformat(),
-            'entity_type': 'agent',
-            'operation': 'run',
+        attempt_id = attempt_id or str(uuid.uuid4())
+        activity_record = build_usage_record(
+            UsageTarget(
+                'agent', agent_id or '', agent_display_name or agent_name,
+                scope_type=scope,
+                scope_id=scope_id or group_id or ('global' if scope == 'global' else user_id),
+                entity_type=agent_type,
+            ),
+            user_id=user_id, attempt_id=attempt_id, outcome=outcome,
+            duration_ms=duration_ms, workspace_type=workspace_type,
+            group_id=workspace_group_id or '', public_workspace_id=workspace_public_workspace_id or '',
+            conversation_id=conversation_id or '',
+            workflow_id=workflow_id, run_id=run_id, trigger_type=trigger_type,
+        )
+        activity_record.update({
             'agent_catalog_key': agent_catalog_key,
             'agent': {
                 'id': agent_id,
                 'name': agent_name,
                 'display_name': agent_display_name or agent_name,
             },
-            'workspace_type': scope,
-            'workspace_context': workspace_context,
             'conversation_id': conversation_id,
             'message_id': message_id,
             'model_deployment_name': model,
-        }
-        cosmos_activity_logs_container.create_item(body=activity_record)
-        log_event(
-            message=f"[AgentRun] Agent used: {agent_name} ({scope}) by user {user_id}",
-            extra=activity_record,
-            level=logging.INFO,
-        )
-        debug_print(f"Agent run logged: {agent_name} ({scope})")
+        })
+        _create_activity_record(activity_record, idempotency_key=f"runtime:{attempt_id}")
     except Exception as e:
         log_event(
-            message=f"[AgentRun] Error logging agent run: {str(e)}",
+            message="[ACTIVITY_LOGGING] Agent usage could not be recorded.",
             extra={
                 'user_id': user_id,
                 'agent_id': agent_id,
-                'agent_name': agent_name,
                 'scope': scope,
-                'error': str(e),
+                'error_type': type(e).__name__,
             },
             level=logging.ERROR,
         )
-        debug_print(f"Warning: Failed to log agent run: {str(e)}")
 
 
 def log_action_creation(
@@ -2712,6 +2762,11 @@ def log_workflow_run(
     workspace_type: str = 'personal',
     group_id: Optional[str] = None,
     public_workspace_id: Optional[str] = None,
+    started_at: Optional[str] = None,
+    completed_at: Optional[str] = None,
+    duration_ms: Optional[float] = None,
+    outcome: Optional[str] = None,
+    scope_id: Optional[str] = None,
 ) -> None:
     """Log a workflow run activity."""
     try:
@@ -2720,14 +2775,32 @@ def log_workflow_run(
             workspace_context['group_id'] = group_id
         if public_workspace_id:
             workspace_context['public_workspace_id'] = public_workspace_id
-        activity_record = {
-            'id': str(uuid.uuid4()),
-            'user_id': user_id,
-            'activity_type': 'workflow_run',
-            'timestamp': datetime.utcnow().isoformat(),
-            'created_at': datetime.utcnow().isoformat(),
-            'entity_type': 'workflow',
-            'operation': 'run',
+        if duration_ms is None and started_at and completed_at:
+            try:
+                start = datetime.fromisoformat(started_at.replace('Z', '+00:00'))
+                end = datetime.fromisoformat(completed_at.replace('Z', '+00:00'))
+                duration_ms = (end - start).total_seconds() * 1000
+            except (AttributeError, TypeError, ValueError, OverflowError):
+                duration_ms = None
+        outcome = outcome or {
+            'completed_partial': 'partial', 'incomplete': 'partial',
+            'invalid': 'failed', 'skipped': 'succeeded',
+        }.get(status, status)
+        attempt_id = f"workflow:{workflow_id}:{run_id}" if run_id else str(uuid.uuid4())
+        activity_record = build_usage_record(
+            UsageTarget(
+                'workflow', workflow_id, workflow_name,
+                scope_type=workspace_type or 'personal',
+                scope_id=scope_id or group_id or public_workspace_id or user_id,
+                entity_type=runner_type or 'unknown',
+            ),
+            user_id=user_id, attempt_id=attempt_id, outcome=outcome,
+            duration_ms=duration_ms, workspace_type=workspace_type or 'personal',
+            group_id=group_id or '', public_workspace_id=public_workspace_id or '',
+            workflow_id=workflow_id, run_id=run_id or '',
+            conversation_id=conversation_id or '', trigger_type=trigger_source,
+        )
+        activity_record.update({
             'entity': {
                 'id': workflow_id,
                 'name': workflow_name,
@@ -2740,19 +2813,14 @@ def log_workflow_run(
                 'status': status,
                 'trigger_source': trigger_source,
                 'conversation_id': conversation_id,
-                'error': error,
+                'error': None,
             },
-        }
-        cosmos_activity_logs_container.create_item(body=activity_record)
-        log_event(
-            message=f"[WorkflowActivity] Workflow run {status}: {workflow_name} by user {user_id}",
-            extra=activity_record,
-            level=logging.INFO if status == 'completed' else logging.WARNING,
-        )
+        })
+        _create_activity_record(activity_record, idempotency_key=f"runtime:{attempt_id}")
     except Exception as e:
         log_event(
-            message=f"[WorkflowActivity] Error logging workflow run: {str(e)}",
-            extra={'user_id': user_id, 'workflow_id': workflow_id, 'error': str(e)},
+            message="[ACTIVITY_LOGGING] Workflow usage could not be recorded.",
+            extra={'user_id': user_id, 'workflow_id': workflow_id, 'error_type': type(e).__name__},
             level=logging.ERROR,
         )
 

@@ -6,14 +6,19 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional
 
 from config import cosmos_activity_logs_container
+from functions_action_catalog import resolve_current_user_groups
 from functions_appinsights import log_event
 from functions_assigned_knowledge import get_agent_assigned_knowledge
 from functions_global_actions import get_global_actions
 from functions_global_agents import get_global_agents
-from functions_group import get_group_model_endpoints, get_user_groups
+from functions_group import get_group_model_endpoints
 from functions_group_actions import get_group_actions
 from functions_group_agents import get_group_agents
-from functions_governance import filter_actions_by_action_type_access, filter_governed_global_actions_for_user
+from functions_governance import (
+    ensure_governance_access,
+    filter_actions_by_action_type_access,
+    filter_governed_global_actions_for_user,
+)
 from functions_keyvault import SecretReturnType
 from functions_personal_actions import get_governed_personal_actions
 from functions_personal_agents import ensure_migration_complete, get_personal_agents
@@ -56,6 +61,30 @@ def build_agent_catalog_key(agent: Dict[str, Any]) -> str:
     if not agent_id:
         return ""
     return f"{scope_type}:{scope_id}:{agent_id}"
+
+
+def is_chat_agent_allowed_by_governance(
+    user_id: str,
+    agent: Dict[str, Any],
+    scope_type: Optional[str] = None,
+) -> bool:
+    """Return whether the current user may invoke this catalog agent in chat."""
+    resolved_scope_type = str(scope_type or agent.get("scope_type") or "personal").strip().lower()
+    try:
+        if resolved_scope_type == "global":
+            ensure_governance_access(
+                "governance_global_agents_usage",
+                user_id,
+                item_entity_type="global_agent",
+                item_id=str(agent.get("id") or agent.get("name") or ""),
+            )
+        elif resolved_scope_type == "group":
+            ensure_governance_access("governance_group_agents", user_id)
+        else:
+            ensure_governance_access("governance_user_agents", user_id)
+        return True
+    except PermissionError:
+        return False
 
 
 def _normalize_agent_tags(agent: Dict[str, Any]) -> List[str]:
@@ -276,12 +305,15 @@ def build_accessible_agent_catalog(
     user_id: str,
     *,
     settings: Optional[Dict[str, Any]] = None,
-    user_groups: Optional[Iterable[Dict[str, Any]]] = None,
+    user_groups: Optional[Iterable[Dict[str, Any] | str]] = None,
 ) -> List[Dict[str, Any]]:
     """Return safe catalog records for agents the user can select in chat."""
     resolved_settings = settings or get_settings()
     catalog: List[Dict[str, Any]] = []
-    resolved_groups = list(user_groups) if user_groups is not None else get_user_groups(user_id)
+    resolved_groups = (
+        resolve_current_user_groups(user_id, user_groups)
+        if resolved_settings.get("enable_group_workspaces", False) else []
+    )
     model_labels = _build_model_label_map(user_id, resolved_settings, resolved_groups)
     action_labels = _build_action_label_map(user_id, resolved_settings, resolved_groups)
 
@@ -338,6 +370,13 @@ def _resolve_usage_catalog_key(record: Dict[str, Any]) -> str:
     if key:
         return key
 
+    usage = record.get("runtime_usage")
+    if isinstance(usage, dict):
+        return build_agent_catalog_key({
+            "id": usage.get("entity_id"), "name": usage.get("name"),
+            "scope_type": usage.get("scope_type"), "scope_id": usage.get("scope_id"),
+        })
+
     agent = record.get("agent") if isinstance(record.get("agent"), dict) else {}
     workspace_context = record.get("workspace_context") if isinstance(record.get("workspace_context"), dict) else {}
     return build_agent_catalog_key({
@@ -362,7 +401,7 @@ def _load_agent_usage_counts(
     counts: Dict[str, int] = {}
     try:
         query = """
-            SELECT c.agent_catalog_key, c.agent, c.workspace_type, c.workspace_context, c.user_id
+            SELECT c.agent_catalog_key, c.agent, c.workspace_type, c.workspace_context, c.user_id, c.runtime_usage
             FROM c
             WHERE c.activity_type = 'agent_run'
         """
@@ -377,6 +416,9 @@ def _load_agent_usage_counts(
             enable_cross_partition_query=True,
         )
         for record in records:
+            usage = record.get("runtime_usage")
+            if isinstance(usage, dict) and usage.get("outcome") != "succeeded":
+                continue
             key = _resolve_usage_catalog_key(record)
             if key in resolved_keys:
                 counts[key] = counts.get(key, 0) + 1

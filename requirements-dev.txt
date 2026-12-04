@@ -1,4 +1,5 @@
 # requirements-dev.txt
+-c application/single_app/requirements.lock.txt
 # Development and test-only Python packages not already pinned by
 # application/single_app/requirements.txt.
 #
@@ -8,6 +9,6 @@
 pytest==9.0.3
 pytest-playwright==0.7.2
 azure-mgmt-playwright==1.0.0
-mcp==1.28.1
+mcp==1.30.0
 starlette==1.3.1
 uvicorn==0.50.2

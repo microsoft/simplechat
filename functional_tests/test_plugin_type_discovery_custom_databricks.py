@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for custom Databricks-prefixed plugin type discovery.
-Version: 0.250.103
+Version: 0.261.511
 Implemented in: 0.250.103
 
 This test ensures custom plugin types such as databricks_table_dscmo do not
@@ -28,18 +28,23 @@ VIEW_UTILS_FILE = REPO_ROOT / "application" / "single_app" / "static" / "js" / "
 from functions_plugins import get_merged_plugin_settings  # noqa: E402
 from functions_databricks_operations import is_builtin_databricks_discovery_type  # noqa: E402
 from semantic_kernel_plugins.base_plugin import BasePlugin  # noqa: E402
+from test_support.module_imports import load_module_imports  # noqa: E402
 
 
 def load_get_plugin_types_for_test():
-    """Load get_plugin_types without importing the full route module and app config."""
+    """Load get_plugin_types without importing the full route module and app config.
+
+    The catalog helpers and the module-level names they read come from the route
+    module's own definitions and imports, so the catalog stays in step with the route.
+    """
     source = ROUTE_BACKEND_PLUGINS_FILE.read_text(encoding="utf-8")
     tree = ast.parse(source, filename=str(ROUTE_BACKEND_PLUGINS_FILE))
-    function_node = next(
+    wanted = {"get_plugin_types", "_catalog_entry", "_catalog_graph_endpoint"}
+    function_nodes = [
         node for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "get_plugin_types"
-    )
-    test_module = ast.Module(body=[function_node], type_ignores=[])
-    ast.fix_missing_locations(test_module)
+        if isinstance(node, ast.FunctionDef) and node.name in wanted
+    ]
+    assert {node.name for node in function_nodes} == wanted
 
     namespace = {
         "os": __import__("os"),
@@ -50,6 +55,9 @@ def load_get_plugin_types_for_test():
         "debug_print": lambda *args, **kwargs: None,
         "is_builtin_databricks_discovery_type": is_builtin_databricks_discovery_type,
     }
+    load_module_imports("route_backend_plugins.py", function_nodes, namespace, assignments=True)
+    test_module = ast.Module(body=function_nodes, type_ignores=[])
+    ast.fix_missing_locations(test_module)
     exec(compile(test_module, str(ROUTE_BACKEND_PLUGINS_FILE), "exec"), namespace)
     return namespace["get_plugin_types"]
 

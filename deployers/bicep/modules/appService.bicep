@@ -100,6 +100,9 @@ resource webApp 'Microsoft.Web/sites@2022-03-01' = {
       acrUseManagedIdentityCreds: true
       acrUserManagedIdentityID: '' // managedIdentityId
       alwaysOn: true
+      // HTTP/2 lets one browser carry many requests on one connection. Over HTTP/1.1 a browser
+      // opens six per site, and a few open chat streams left every other request waiting.
+      http20Enabled: true
       ftpsState: 'Disabled'
       healthCheckPath: '/external/healthcheck'
       appSettings: [
@@ -186,6 +189,7 @@ resource webApp 'Microsoft.Web/sites@2022-03-01' = {
           : [])
         { name: 'APPINSIGHTS_INSTRUMENTATIONKEY', value: appInsights.properties.InstrumentationKey }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
+        { name: 'APPLICATIONINSIGHTS_RESOURCE_ID', value: appInsights.id }
         { name: 'APPINSIGHTS_PROFILERFEATURE_VERSION', value: '1.0.0' }
         { name: 'APPINSIGHTS_SNAPSHOTFEATURE_VERSION', value: '1.0.0' }
         { name: 'APPLICATIONINSIGHTS_CONFIGURATION_CONTENT', value: '' }

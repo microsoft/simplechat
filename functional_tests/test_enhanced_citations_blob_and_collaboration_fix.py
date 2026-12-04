@@ -1,7 +1,7 @@
 # test_enhanced_citations_blob_and_collaboration_fix.py
 """
 Functional test for enhanced citations blob resolution and collaboration artifact hydration.
-Version: 0.241.048
+Version: 0.261.550
 Implemented in: 0.241.048
 
 This test ensures enhanced citations resolve persisted blob references for
@@ -11,6 +11,7 @@ inside collaborative conversations after the inline visualization changes.
 
 import os
 import re
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,7 +44,9 @@ def test_enhanced_citations_use_persisted_blob_references_for_preview_and_render
     required_snippets = [
         'from functions_documents import get_document_blob_storage_info',
         'def _resolve_document_blob_reference(raw_doc):',
-        'container_name, blob_name = get_document_blob_storage_info(raw_doc)',
+        # 816d1448b resolves the reference through the content-screening
+        # availability check before serving it.
+        '_, container_name, blob_name = get_available_blob_reference(raw_doc, purpose="citation")',
         'container_name, blob_name = _resolve_document_blob_reference(raw_doc)',
         'Blob reference is incomplete for this document',
     ]
@@ -100,7 +103,7 @@ def test_version_and_fix_documentation_alignment():
     version = read_config_version()
     fix_doc_source = read_text(FIX_DOC)
 
-    assert version == '0.241.048', version
+    assert app_version_is_at_least('0.241.048'), version
     assert 'Fixed/Implemented in version: **0.241.048**' in fix_doc_source
     assert 'persisted blob references' in fix_doc_source.lower()
     assert 'collaborative conversations' in fix_doc_source.lower()

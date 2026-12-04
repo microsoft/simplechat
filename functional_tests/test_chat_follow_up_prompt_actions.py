@@ -1,7 +1,7 @@
 # test_chat_follow_up_prompt_actions.py
 """
 Functional test for chat follow-up prompt actions.
-Version: 0.241.051
+Version: 0.261.550
 Implemented in: 0.241.050
 
 This test ensures assistant next-step suggestions are rendered as prompt actions
@@ -9,7 +9,6 @@ that stage text in the chat input with a cancelable send countdown, without
 duplicating the source suggestion text in the rendered assistant message.
 """
 
-import re
 import sys
 from pathlib import Path
 
@@ -63,12 +62,15 @@ def test_chat_follow_up_prompt_buttons_render_after_message_text():
     print("Testing chat follow-up prompt action rendering hook...")
 
     source = CHAT_MESSAGES_JS.read_text(encoding="utf-8")
-    render_call_pattern = re.compile(
-        r"chatbox\.appendChild\(messageDiv\);\s*// Append AI message\s*\n\s*renderSuggestedFollowUpButtons\(messageDiv, renderedAiContent\.followUpSuggestions\);",
-        re.MULTILINE,
-    )
-
-    assert render_call_pattern.search(source)
+    # The buttons are rendered once the AI message is in the chatbox. Later
+    # commits render more message parts in between (reasoning adjustments
+    # cd708b4a2, M365 pending actions 8c681de51, interruption status 55168baef),
+    # so require only that order, with no other message appended in between.
+    append_call = "chatbox.appendChild(messageDiv); // Append AI message"
+    render_call = "renderSuggestedFollowUpButtons(messageDiv, renderedAiContent.followUpSuggestions);"
+    assert append_call in source and render_call in source
+    between = source[source.index(append_call) + len(append_call):source.index(render_call)]
+    assert "appendChild(messageDiv)" not in between and "function " not in between, between
 
 
 def test_chat_inline_export_prompt_variants_are_recognized():

@@ -1,7 +1,7 @@
 # test_stored_xss_chat_modal_filename_fix.py
 """
 Functional test for chat modal filename XSS hardening.
-Version: 0.241.018
+Version: 0.261.516
 Implemented in: 0.241.018
 
 This test ensures chat citation and uploaded-file modal titles render
@@ -38,7 +38,7 @@ FIX_DOC = os.path.join(
     "docs",
     "explanation",
     "fixes",
-    "v0.241.018",
+    "v0.241.022",
     "CITATION_AND_FILE_MODAL_FILENAME_XSS_FIX.md",
 )
 
@@ -63,7 +63,7 @@ def test_citation_modal_title_uses_text_content_for_filename():
 
     required_snippets = [
         '            <h5 class="modal-title"></h5>',
-        '    modalTitle.textContent = `Source: ${fileName}, Page: ${pageNumber}`;',
+        '    modalTitle.textContent = options.title || `Source: ${fileName}, Page: ${pageNumber}`;',
     ]
     missing = [snippet for snippet in required_snippets if snippet not in source]
     assert not missing, f"Missing citation modal hardening snippets: {missing}"

@@ -1,7 +1,7 @@
 # test_custom_pages_wiring.py
 """
 Functional test for Custom Pages wiring.
-Version: 0.250.106
+Version: 0.261.516
 Implemented in: 0.242.023
 Updated in: 0.250.106
 
@@ -13,6 +13,7 @@ requiring live Cosmos DB connectivity.
 from pathlib import Path
 import sys
 from test_support.templates import compose_if_admin_settings
+from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +45,7 @@ def test_custom_pages_configuration():
     config = read_text("application/single_app/config.py")
     settings = read_text("application/single_app/functions_settings.py")
 
-    assert_contains(config, 'VERSION = "0.250.106"', "version bump")
+    assert_app_version_at_least("0.250.106")
     assert_contains(config, 'cosmos_custom_pages_container_name = "custom_pages"', "custom pages container name")
     assert_contains(config, 'cosmos_custom_pages_container = cosmos_database.create_container_if_not_exists', "custom pages container creation")
     assert_contains(settings, "'enable_custom_pages': False", "custom pages disabled default")
@@ -251,7 +252,12 @@ def test_custom_pages_examples_and_request_access_page():
     assert_contains(static_js, "addEventListener", "static example JavaScript behavior")
     assert_contains(python_extension, '"slug": "example-python-dashboard"', "Python example slug metadata")
     assert_contains(python_extension, "def handle_api", "Python example backend API handler")
-    assert_contains(python_template, "{% extends \"base.html\" %}", "Python example Jinja template")
+    assert_contains(python_extension, "supports_embed = True", "Python example opt-in to the V2 embed")
+    assert_contains(
+        python_template,
+        "{% extends \"custom_page_embed_base.html\" if embed else \"base.html\" %}",
+        "Python example Jinja template that follows V2 embed mode",
+    )
     assert_contains(request_access_html, "accessrequest@example.com", "request access mail recipient")
     assert_contains(request_access_html, "SimpleChat%20Access%20Request", "request access mail subject")
 
@@ -260,8 +266,8 @@ def test_custom_pages_developer_guide_single_source():
     """Validate the Custom Pages how-to is the source for the in-app guide."""
     dockerfile = read_text("application/single_app/Dockerfile")
     app_guide = read_text("application/single_app/docs/how-to/custom_pages.md")
-    docs_guide = read_text("docs/how-to/custom_pages.md")
-    index = read_text("docs/how-to/index.md")
+    docs_guide = read_text("docs/guides/create-custom-pages.md")
+    index = read_text("docs/guides/index.md")
 
     if "docs/how-to/custom_pages.md" in dockerfile:
         raise AssertionError("Dockerfile should not depend on repository-level docs for Custom Pages guide content.")
@@ -271,7 +277,7 @@ def test_custom_pages_developer_guide_single_source():
     assert_contains(app_guide, "Pattern 3: Python-Backed Jinja Page with Backend API", "Python-backed page guide section")
     assert_contains(docs_guide, "application/single_app/docs/how-to/custom_pages.md", "docs how-to pointer to in-app guide")
     assert_contains(docs_guide, "Do not duplicate the full guide", "docs how-to duplication warning")
-    assert_contains(index, "/how-to/custom_pages/", "how-to index custom pages link")
+    assert_contains(index, "/guides/create-custom-pages/", "guides index custom pages link")
 
 
 def run_tests():

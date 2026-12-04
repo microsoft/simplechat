@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_inline_schema_generation_clean.py
 """
 Inline Schema Generation Test
-Version: 0.230.041
+Version: 0.261.544
 Implemented in: 0.230.041
 
 This test validates that OpenAPI schemas are now generated inline directly 
@@ -9,6 +10,7 @@ from actual route implementations, eliminating hardcoded and outdated parameters
 like 'bing_search', and ensuring accuracy with the real route code.
 """
 
+import inspect
 import sys
 import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app'))
@@ -32,8 +34,8 @@ def test_inline_schema_generation():
         # Get the actual chat_api function
         chat_func = None
         for rule in test_app.url_map.iter_rules():
-            if '/api/chat' in rule.rule and 'POST' in rule.methods:
-                chat_func = test_app.view_functions.get(rule.endpoint)
+            if rule.rule == '/api/chat' and 'POST' in rule.methods:
+                chat_func = inspect.unwrap(test_app.view_functions.get(rule.endpoint))
                 break
         
         if not chat_func:
@@ -48,6 +50,9 @@ def test_inline_schema_generation():
         if not schema:
             print("❌ No schema generated from chat_api function")
             return False
+
+        # The analyzer returns an OpenAPI request body: content -> media type -> schema.
+        schema = schema.get('content', {}).get('application/json', {}).get('schema', {})
             
         print(f"✅ Generated schema from actual route: {len(schema.get('properties', {}))} properties")
         

@@ -179,12 +179,13 @@ function getConversationTaskDocumentMap(conversationId, createIfMissing = false)
 }
 
 function isConversationTaskDocumentReady(taskDocument = {}) {
+  if (window.ContentScreening?.isHeld(taskDocument)) return false;
   const statusText = String(taskDocument.status || '').trim().toLowerCase();
   const percentageComplete = Number(taskDocument.percentage_complete || taskDocument.percentageComplete || 0);
-  if (statusText.includes('error') || statusText.includes('failed')) {
+  if (window.DocumentStatus.isFailure(statusText)) {
     return false;
   }
-  return percentageComplete >= 100 || statusText.includes('processing complete') || statusText.includes('complete');
+  return percentageComplete >= 100 || window.DocumentStatus.isComplete(statusText);
 }
 
 function normalizeConversationTaskDocument(documentInfo = {}, fallbackConversationId = null) {
@@ -208,8 +209,10 @@ function normalizeConversationTaskDocument(documentInfo = {}, fallbackConversati
     status: attachment.status || documentInfo.status || '',
     percentage_complete: attachment.percentage_complete ?? documentInfo.percentage_complete ?? 0,
     link_state: attachment.link_state || documentInfo.link_state || 'linked',
+    content_screening: attachment.content_screening || documentInfo.content_screening || null,
   };
-  taskDocument.ready = documentInfo.ready === true || isConversationTaskDocumentReady(taskDocument);
+  taskDocument.ready = !window.ContentScreening?.isHeld(taskDocument)
+    && (documentInfo.ready === true || isConversationTaskDocumentReady(taskDocument));
   return taskDocument;
 }
 
@@ -854,6 +857,93 @@ export function getEffectiveScopes() {
   };
 }
 
+export function buildChatLinkDocumentSourceSelection() {
+  const scopes = getEffectiveScopes();
+  const scopeCount = Number(scopes.personal)
+    + scopes.groupIds.length
+    + scopes.publicWorkspaceIds.length;
+  if (scopeCount !== 1 || !docSelectEl || getSelectedTags().length > 0) {
+    return null;
+  }
+
+  const selectedDocumentIds = Array.from(docSelectEl.options)
+    .filter(option => option.value && option.selected && !option.disabled)
+    .map(option => option.value);
+
+  let scope = { kind: 'personal' };
+  if (scopes.groupIds.length === 1) {
+    scope = { kind: 'group', id: scopes.groupIds[0] };
+  } else if (scopes.publicWorkspaceIds.length === 1) {
+    scope = { kind: 'public', id: scopes.publicWorkspaceIds[0] };
+  }
+
+  return {
+    version: 1,
+    mode: 'selected',
+    sources: selectedDocumentIds.length > 0
+      ? selectedDocumentIds.map(id => ({
+          kind: 'document',
+          id,
+          scope: { ...scope },
+        }))
+      : [{ kind: 'workspace', scope: { ...scope } }],
+  };
+}
+
+export async function applyChatLinkDocumentSourceSelection(selection) {
+  if (
+    !selection
+    || selection.version !== 1
+    || selection.mode !== 'selected'
+    || !Array.isArray(selection.sources)
+    || !selection.sources.length
+    || selection.sources.some(source => !['document', 'workspace'].includes(source?.kind))
+  ) {
+    throw new Error('The linked document selection is invalid.');
+  }
+  const hasWorkspaceSource = selection.sources.some(source => source.kind === 'workspace');
+  if (
+    (hasWorkspaceSource && selection.sources.length !== 1)
+    || selection.sources.some(source =>
+      !hasWorkspaceSource && source.kind !== 'document')
+  ) {
+    throw new Error('The linked document selection is invalid.');
+  }
+
+  const scopes = selection.sources.map(source => source.scope);
+  const firstScope = scopes[0];
+  if (scopes.some(scope => JSON.stringify(scope) !== JSON.stringify(firstScope))) {
+    throw new Error('The linked documents must belong to one workspace.');
+  }
+
+  const nextScopes = {
+    personal: firstScope.kind === 'personal',
+    groupIds: firstScope.kind === 'group' ? [firstScope.id] : [],
+    publicWorkspaceIds: firstScope.kind === 'public' ? [firstScope.id] : [],
+  };
+  await setEffectiveScopes(nextScopes, {
+    force: true,
+    source: 'chat-link',
+  });
+  await ensureDocumentPickerReady({ reload: true, showLoading: true });
+  populateDocumentSelectScope();
+
+  const documentIds = hasWorkspaceSource
+    ? []
+    : selection.sources.map(source => source.id);
+  applyDocumentSelectionForIds(documentIds, { replaceSelection: true });
+  handleDocumentSelectChange();
+
+  const selected = new Set(Array.from(docSelectEl?.options || [])
+    .filter(option => option.value && option.selected && !option.disabled)
+    .map(option => option.value));
+  const missing = documentIds.filter(id => !selected.has(id));
+  if (missing.length > 0) {
+    throw new Error('One or more linked documents are no longer available.');
+  }
+  return true;
+}
+
 /* ---------------------------------------------------------------------------
    Scope Lock — exported functions
 --------------------------------------------------------------------------- */
@@ -1481,9 +1571,12 @@ function appendDocumentSection(sectionLabel, documents, sectionIndex) {
 
   documents.forEach(documentItem => {
     const doc = buildDocumentDescriptor(documentItem, sectionLabel);
+    const screeningHeld = window.ContentScreening?.isHeld(documentItem) === true;
+    window.ContentScreening?.rememberDocument(documentItem);
 
     const opt = document.createElement('option');
     opt.value = doc.id;
+    opt.disabled = screeningHeld;
     opt.textContent = doc.label;
     opt.dataset.tags = JSON.stringify(doc.tags || []);
     opt.dataset.classification = doc.classification || '';
@@ -1491,6 +1584,8 @@ function appendDocumentSection(sectionLabel, documents, sectionIndex) {
 
     const dropdownItem = document.createElement('button');
     dropdownItem.type = 'button';
+    dropdownItem.disabled = screeningHeld;
+    if (screeningHeld) dropdownItem.setAttribute('aria-disabled', 'true');
     dropdownItem.classList.add('dropdown-item', 'd-flex', 'align-items-center');
     dropdownItem.setAttribute('data-document-id', doc.id);
     dropdownItem.setAttribute('data-search-role', 'item');
@@ -1504,6 +1599,7 @@ function appendDocumentSection(sectionLabel, documents, sectionIndex) {
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
+    checkbox.disabled = screeningHeld;
     checkbox.classList.add('form-check-input', 'me-2', 'doc-checkbox');
     checkbox.style.pointerEvents = 'none';
     checkbox.style.minWidth = '16px';
@@ -1515,6 +1611,8 @@ function appendDocumentSection(sectionLabel, documents, sectionIndex) {
     primaryLabel.classList.add('chat-document-option-title');
     primaryLabel.textContent = doc.label;
     labelWrapper.appendChild(primaryLabel);
+    const screeningStatus = window.ContentScreening?.statusBadge(documentItem);
+    if (screeningStatus) labelWrapper.appendChild(screeningStatus);
 
     if (doc.secondaryLabel) {
       const secondaryLabel = document.createElement('span');
@@ -1699,7 +1797,7 @@ function applyDocumentSelectionForIds(documentIds, { clearMatchingDocuments = fa
   }
 
   Array.from(docSelectEl.options).forEach(option => {
-    if (!option.value) {
+    if (!option.value || option.disabled) {
       option.selected = false;
       return;
     }
@@ -2620,7 +2718,7 @@ export function filterDocumentsBySelectedTags() {
 function syncDropdownButtonText() {
   if (!docDropdownButton || !docSelectEl) return;
 
-  const selectedDocumentOptions = Array.from(docSelectEl.selectedOptions).filter(option => option.value);
+  const selectedDocumentOptions = Array.from(docSelectEl.selectedOptions).filter(option => option.value && !option.disabled);
   const count = selectedDocumentOptions.length;
   const textEl = docDropdownButton.querySelector(".selected-document-text");
   if (!textEl) return;
@@ -2903,7 +3001,7 @@ if (docDropdownItems) {
         const id = di.getAttribute('data-document-id');
         if (cb && cb.checked && id) {
           const matchingOpt = Array.from(docSelectEl.options).find(o => o.value === id);
-          if (matchingOpt) matchingOpt.selected = true;
+          if (matchingOpt && !matchingOpt.disabled) matchingOpt.selected = true;
         }
       });
     }
@@ -2924,11 +3022,17 @@ export function handleDocumentSelectChange() {
       return;
   }
 
+  const heldSelections = Array.from(docSelectEl.selectedOptions).filter(option => option.disabled);
+  if (heldSelections.length) {
+    heldSelections.forEach(option => { option.selected = false; });
+    showToast('A selected document is held for Content review and cannot be used in chat or analysis.', 'warning');
+  }
+
   // Sync button text from current hidden select state
   syncDropdownButtonText();
   window.dispatchEvent(new CustomEvent('chat:document-selection-changed', {
     detail: {
-      documentIds: Array.from(docSelectEl.selectedOptions).map(option => option.value).filter(Boolean),
+      documentIds: Array.from(docSelectEl.selectedOptions).filter(option => !option.disabled).map(option => option.value).filter(Boolean),
     },
   }));
 }

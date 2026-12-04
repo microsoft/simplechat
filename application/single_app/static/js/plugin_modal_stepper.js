@@ -2,9 +2,12 @@
 // Multi-step modal functionality for action/plugin creation
 import { showToast } from "./chat/chat-toast.js";
 import { getTypeIcon, getMcpRetirementStatus, isMcpActionType } from "./workspace/view-utils.js";
+import { SharedCredentialEditor, isStoredCredentialValue } from "./shared-credential-editor.js";
+import { BitbucketActionEditor } from "./bitbucket-action-editor.js";
 
-// Action types hidden from the creation UI (backend plugins remain intact)
-const HIDDEN_ACTION_TYPES = ['sql_schema', 'ui_test', 'queue_storage', 'embedding_model', 'databricks_table'];
+// Action types hidden from the creation UI (backend plugins remain intact).
+// control_center is created in the V2 admin action editor, the one surface that configures it.
+const HIDDEN_ACTION_TYPES = ['sql_schema', 'ui_test', 'queue_storage', 'embedding_model', 'databricks_table', 'control_center'];
 const M365_ACTION_TYPES = ['m365_calendar', 'm365_email', 'm365_onedrive', 'm365_sharepoint'];
 const ACTION_IDENTITY_AUTH_TYPES = ['api_key', 'bearer_token', 'client_secret', 'connection_string', 'managed_identity', 'username_password'];
 const SQL_ACTION_IDENTITY_AUTH_TYPES = ['connection_string', 'managed_identity', 'username_password'];
@@ -34,6 +37,8 @@ const TABLEAU_PLUGIN_TYPE = 'tableau';
 const TABLEAU_AUTH_METHOD_PAT = 'personal_access_token';
 const TABLEAU_AUTH_METHOD_USERNAME_PASSWORD = 'username_password';
 const YAMCS_PLUGIN_TYPE = 'yamcs';
+const MICROSOFT_DECISION_PLUGIN_TYPE = 'microsoft_decision';
+const MICROSOFT_DECISION_DEFAULT_API_KEY_HEADER = 'api-key';
 const YAMCS_DEFAULT_PROCESSOR = 'realtime';
 const YAMCS_AUTH_METHOD_USERNAME_PASSWORD = 'username_password';
 const YAMCS_AUTH_METHOD_API_KEY = 'api_key';
@@ -47,6 +52,7 @@ const ACTION_IDENTITY_SELECT_IDS = {
   snowflake: 'snowflake-identity-select',
   tableau: 'tableau-identity-select',
   yamcs: 'yamcs-identity-select',
+  microsoftDecision: 'microsoft-decision-identity-select',
   yamcsBasicAuth: 'yamcs-basic-auth-identity-select',
   logAnalytics: 'log-analytics-identity-select',
   generic: 'plugin-auth-identity-select-generic',
@@ -95,10 +101,25 @@ const ACTION_CONNECTION_TEST_CONFIG = {
   logAnalytics: { idPrefix: 'log-analytics', url: '/api/plugins/test-log-analytics-connection', label: 'Log Analytics' },
   mcp: { idPrefix: 'mcp', url: '/api/plugins/test-mcp-connection', label: 'MCP' },
   snowflake: { idPrefix: 'snowflake', url: '/api/plugins/test-snowflake-connection', label: 'Snowflake' },
-  tableau: { idPrefix: 'tableau', url: '/api/plugins/test-tableau-connection', label: 'Tableau' }
+  tableau: { idPrefix: 'tableau', url: '/api/plugins/test-tableau-connection', label: 'Tableau' },
+  microsoftDecision: { idPrefix: 'microsoft-decision', url: '/api/plugins/test-microsoft-decision-connection', label: 'Microsoft Decision' }
 };
 const CHART_DEFAULT_ENDPOINT = 'chart://internal';
 const INTERNAL_DOCUMENT_SEARCH_ENDPOINT = 'internal://document-search';
+// Call agent action: one explicitly selected target, never a discoverable/dynamic endpoint.
+const AGENT_PLUGIN_TYPE = 'agent';
+const AGENT_DEFAULT_ENDPOINT = 'internal://agent';
+const AGENT_TYPE_LABELS = {
+  local: 'Local (Semantic Kernel)',
+  aifoundry: 'Foundry (classic)',
+  new_foundry: 'New Foundry',
+  foundry_workflow: 'Foundry Workflow'
+};
+const AGENT_SCOPE_LABELS = {
+  personal: 'Personal',
+  group: 'Group',
+  global: 'Global'
+};
 const MSGRAPH_MAIL_SEND_MODE_DRAFT_MANUAL = 'draft_manual';
 const MSGRAPH_MAIL_SEND_MODE_DRAFT_DELAYED = 'draft_delayed';
 const MSGRAPH_MAIL_SEND_MODE_AUTO_SEND = 'auto_send';
@@ -252,7 +273,7 @@ const MSGRAPH_CAPABILITY_DEFINITIONS = [
   {
     key: 'get_my_events',
     label: 'Read my calendar events',
-    description: 'Allow this action to read upcoming calendar events for the signed-in user.'
+    description: 'Allow this action to read and search calendar events in any past or future time range for the signed-in user.'
   },
   {
     key: 'create_calendar_invite',
@@ -262,7 +283,7 @@ const MSGRAPH_CAPABILITY_DEFINITIONS = [
   {
     key: 'get_my_messages',
     label: 'Read my mail',
-    description: 'Allow this action to read recent mail messages for the signed-in user.'
+    description: 'Allow this action to read and search mail of any age for the signed-in user.'
   },
   {
     key: 'mark_message_as_read',
@@ -379,6 +400,12 @@ export class PluginModalStepper {
     this.blobStorageCapabilityState = this.getDefaultBlobStorageCapabilities();
     this.blobStorageReadFileTypeState = this.getDefaultBlobStorageReadFileTypes();
     this.blobStorageUploadFileTypeState = this.getDefaultBlobStorageUploadFileTypes();
+    // Call agent target picker state: cached catalogue per scope plus the single selected reference.
+    this.selectedAgentTarget = null;
+    this.agentTargetsCache = {};
+    this.agentTargetsLoaded = {};
+    this._agentTargetsRaw = [];
+    this._agentTargetEventsBound = false;
     this.mcpServerPresets = MCP_FALLBACK_SERVER_PRESETS;
     this.mcpServerPresetMap = {};
     this.mcpDefaultServerPreset = MCP_DEFAULT_SERVER_PROFILE;
@@ -558,6 +585,9 @@ export class PluginModalStepper {
     if (kind === 'yamcs') {
       return this.actionIdentities.filter(identity => YAMCS_ACTION_IDENTITY_AUTH_TYPES.includes(this.getIdentityAuthType(identity)));
     }
+    if (kind === 'microsoftDecision') {
+      return this.actionIdentities.filter(identity => ['api_key', 'managed_identity'].includes(this.getIdentityAuthType(identity)));
+    }
     if (kind === 'yamcsBasicAuth') {
       return this.actionIdentities.filter(identity => YAMCS_BASIC_AUTH_IDENTITY_AUTH_TYPES.includes(this.getIdentityAuthType(identity)));
     }
@@ -574,6 +604,7 @@ export class PluginModalStepper {
     this.populateActionIdentitySelector('snowflake', 'snowflake-identity-select', 'snowflake-action-identity-group', 'snowflake-identity-status');
     this.populateActionIdentitySelector('tableau', 'tableau-identity-select', 'tableau-action-identity-group', 'tableau-identity-status');
     this.populateActionIdentitySelector('yamcs', 'yamcs-identity-select', 'yamcs-action-identity-group', 'yamcs-identity-status');
+    this.populateActionIdentitySelector('microsoftDecision', 'microsoft-decision-identity-select', 'microsoft-decision-action-identity-group', 'microsoft-decision-identity-status');
     this.populateActionIdentitySelector('yamcsBasicAuth', 'yamcs-basic-auth-identity-select', 'yamcs-basic-auth-identity-group', 'yamcs-basic-auth-identity-status');
     this.populateActionIdentitySelector('logAnalytics', 'log-analytics-identity-select', 'log-analytics-action-identity-group', 'log-analytics-identity-status');
     this.populateActionIdentitySelector('generic', 'plugin-auth-identity-select-generic', 'generic-action-identity-group', 'plugin-auth-identity-status-generic');
@@ -691,6 +722,7 @@ export class PluginModalStepper {
       snowflake: 'snowflake-auth-method',
       tableau: 'tableau-auth-method',
       yamcs: 'yamcs-auth-method',
+      microsoftDecision: 'microsoft-decision-auth-method',
       logAnalytics: 'log-analytics-auth-method'
     };
     const authSelect = document.getElementById(authSelectIds[kind] || 'plugin-auth-type-generic');
@@ -709,6 +741,8 @@ export class PluginModalStepper {
       this.toggleTableauAuthFields();
     } else if (kind === 'yamcs') {
       this.toggleYamcsAuthFields();
+    } else if (kind === 'microsoftDecision') {
+      this.toggleMicrosoftDecisionAuthFields();
     } else if (kind === 'logAnalytics') {
       this.toggleLogAnalyticsAuthFields();
     } else {
@@ -742,6 +776,11 @@ export class PluginModalStepper {
     document.getElementById('tableau-auth-method').addEventListener('change', () => this.toggleTableauAuthFields());
     document.getElementById('tableau-identity-select').addEventListener('change', () => this.handleActionIdentityChange('tableau'));
     document.getElementById('yamcs-auth-method').addEventListener('change', () => this.toggleYamcsAuthFields());
+    ['service', 'proxy'].forEach(slot => {
+        document.getElementById(`yamcs-${slot}-credential-source`)?.addEventListener('change', () => {
+            this.applyYamcsCredentialSources(true);
+        });
+    });
     document.getElementById('yamcs-identity-select').addEventListener('change', () => this.handleActionIdentityChange('yamcs'));
     document.getElementById('yamcs-enable-basic-auth').addEventListener('change', () => this.toggleYamcsBasicAuthFields());
     document.getElementById('yamcs-basic-auth-identity-select').addEventListener('change', () => this.handleActionIdentityChange('yamcsBasicAuth'));
@@ -817,6 +856,10 @@ export class PluginModalStepper {
     if (testYamcsBtn) {
       testYamcsBtn.addEventListener('click', () => this.testYamcsConnection());
     }
+
+    document.getElementById('microsoft-decision-auth-method')?.addEventListener('change', () => this.toggleMicrosoftDecisionAuthFields());
+    document.getElementById('microsoft-decision-url-mode')?.addEventListener('change', () => this.updateMicrosoftDecisionEndpointHelp());
+    document.getElementById('microsoft-decision-identity-select')?.addEventListener('change', () => this.handleActionIdentityChange('microsoftDecision'));
 
     // Test connection buttons for the remaining configurable action types
     Object.keys(ACTION_CONNECTION_TEST_CONFIG).forEach(testKey => {
@@ -994,6 +1037,7 @@ export class PluginModalStepper {
 
     // Store original plugin state for change tracking
     this.originalPlugin = plugin ? JSON.parse(JSON.stringify(plugin)) : null;
+    this.sharedCredentials = new SharedCredentialEditor(plugin);
     const retirementStatus = getMcpRetirementStatus(plugin);
     const retirementNotice = document.getElementById('mcp-retirement-notice');
     if (retirementNotice) {
@@ -1037,6 +1081,8 @@ export class PluginModalStepper {
       this.clearForm();
       this.populateActionTypeCards();
     }
+
+    this.sharedCredentials.render(document.querySelector('#plugin-modal .modal-body'));
 
     // Show the modal
     const modal = new bootstrap.Modal(document.getElementById('plugin-modal'));
@@ -1414,6 +1460,10 @@ export class PluginModalStepper {
     return !!(type && type.toLowerCase() === YAMCS_PLUGIN_TYPE);
   }
 
+  isMicrosoftDecisionType(type = this.selectedType) {
+    return !!(type && type.toLowerCase() === MICROSOFT_DECISION_PLUGIN_TYPE);
+  }
+
   isMcpType(type = this.selectedType) {
     return isMcpActionType(type);
   }
@@ -1466,6 +1516,10 @@ export class PluginModalStepper {
 
   isChartType(type = this.selectedType) {
     return !!(type && type.toLowerCase() === 'chart');
+  }
+
+  isAgentType(type = this.selectedType) {
+    return !!(type && type.toLowerCase() === AGENT_PLUGIN_TYPE);
   }
 
   getDefaultSimpleChatCapabilities() {
@@ -1949,6 +2003,300 @@ export class PluginModalStepper {
 
   getSelectedChartCapabilities() {
     return this.normalizeChartCapabilities(this.chartCapabilityState);
+  }
+
+  // --- Call agent target picker -------------------------------------------------
+  // The picker never accepts a free-form endpoint, credential, or identity. It only
+  // lets the user choose one target from the server-authorized catalogue, and the
+  // runtime re-validates that reference again immediately before invocation.
+
+  formatAgentTypeLabel(agentType) {
+    return AGENT_TYPE_LABELS[agentType] || 'Local (Semantic Kernel)';
+  }
+
+  formatAgentScopeLabel(scopeType) {
+    return AGENT_SCOPE_LABELS[scopeType] || 'Personal';
+  }
+
+  getAgentTargetScope() {
+    const scope = this.actionIdentityScope?.scope || 'personal';
+    if (scope === 'global' || window.location.pathname.includes('admin')) {
+      return 'global';
+    }
+    if (scope === 'group') {
+      return 'group';
+    }
+    return 'personal';
+  }
+
+  getAgentTargetsEndpoint() {
+    const params = new URLSearchParams({ scope: this.getAgentTargetScope() });
+    return `/api/plugins/agent-targets?${params.toString()}`;
+  }
+
+  renderAgentConfiguration() {
+    this.bindAgentTargetEvents();
+    this.fetchAgentTargets();
+  }
+
+  bindAgentTargetEvents() {
+    if (this._agentTargetEventsBound) {
+      return;
+    }
+    this._agentTargetEventsBound = true;
+
+    const searchInput = document.getElementById('agent-target-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        this.renderAgentTargetList(this._agentTargetsRaw || []);
+      });
+    }
+
+    const changeBtn = document.getElementById('agent-target-change-btn');
+    if (changeBtn) {
+      changeBtn.addEventListener('click', () => {
+        this.selectedAgentTarget = null;
+        this.applyAgentTargetSelectionState();
+        searchInput?.focus();
+      });
+    }
+  }
+
+  setAgentTargetLoading(isLoading) {
+    const loadingEl = document.getElementById('agent-target-loading');
+    if (loadingEl) {
+      loadingEl.classList.toggle('d-none', !isLoading);
+    }
+  }
+
+  setAgentTargetError(message) {
+    const errorEl = document.getElementById('agent-target-error');
+    if (!errorEl) {
+      return;
+    }
+    if (message) {
+      errorEl.textContent = message;
+      errorEl.classList.remove('d-none');
+    } else {
+      errorEl.textContent = '';
+      errorEl.classList.add('d-none');
+    }
+  }
+
+  async fetchAgentTargets(forceReload = false) {
+    const scope = this.getAgentTargetScope();
+
+    if (!forceReload && this.agentTargetsLoaded[scope]) {
+      this.renderAgentTargetList(this.agentTargetsCache[scope] || []);
+      return;
+    }
+
+    this.setAgentTargetLoading(true);
+    this.setAgentTargetError('');
+
+    try {
+      const response = await fetch(this.getAgentTargetsEndpoint());
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload?.error || 'Unable to load available agents.');
+      }
+
+      const targets = Array.isArray(payload.targets) ? payload.targets : [];
+      this.agentTargetsCache[scope] = targets;
+      this.agentTargetsLoaded[scope] = true;
+      this.renderAgentTargetList(targets);
+    } catch (error) {
+      console.error('Error loading agent targets:', error);
+      this.setAgentTargetError(error.message || 'Unable to load available agents.');
+      this.renderAgentTargetList([]);
+    } finally {
+      this.setAgentTargetLoading(false);
+    }
+  }
+
+  renderAgentTargetList(targets) {
+    this._agentTargetsRaw = Array.isArray(targets) ? targets : [];
+
+    const listEl = document.getElementById('agent-target-list');
+    const emptyEl = document.getElementById('agent-target-empty');
+    if (!listEl || !emptyEl) {
+      return;
+    }
+
+    const searchTerm = (document.getElementById('agent-target-search')?.value || '').trim().toLowerCase();
+    const filtered = searchTerm
+      ? this._agentTargetsRaw.filter(target => {
+        const name = String(target.display_name || target.name || '').toLowerCase();
+        const description = String(target.description || '').toLowerCase();
+        return name.includes(searchTerm) || description.includes(searchTerm);
+      })
+      : this._agentTargetsRaw;
+
+    listEl.innerHTML = '';
+
+    if (!this._agentTargetsRaw.length) {
+      listEl.classList.add('d-none');
+      emptyEl.textContent = 'No eligible agents are available to call from this workspace.';
+      emptyEl.classList.remove('d-none');
+      this.applyAgentTargetSelectionState();
+      return;
+    }
+
+    if (!filtered.length) {
+      listEl.classList.add('d-none');
+      emptyEl.textContent = 'No agents match your search.';
+      emptyEl.classList.remove('d-none');
+      this.applyAgentTargetSelectionState();
+      return;
+    }
+
+    emptyEl.classList.add('d-none');
+    listEl.classList.remove('d-none');
+
+    filtered.forEach(target => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'list-group-item list-group-item-action';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
+      item.dataset.targetId = target.id || '';
+      item.dataset.scopeType = target.scope_type || '';
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'fw-semibold';
+      nameEl.textContent = target.display_name || target.name || target.id || 'Untitled agent';
+      item.appendChild(nameEl);
+
+      if (target.description) {
+        const descEl = document.createElement('div');
+        descEl.className = 'text-muted small';
+        descEl.textContent = target.description;
+        item.appendChild(descEl);
+      }
+
+      const badgeRow = document.createElement('div');
+      badgeRow.className = 'mt-1';
+
+      const typeBadge = document.createElement('span');
+      typeBadge.className = 'badge bg-secondary me-1';
+      typeBadge.textContent = this.formatAgentTypeLabel(target.agent_type);
+      badgeRow.appendChild(typeBadge);
+
+      const scopeBadge = document.createElement('span');
+      scopeBadge.className = 'badge bg-info text-dark';
+      scopeBadge.textContent = this.formatAgentScopeLabel(target.scope_type);
+      badgeRow.appendChild(scopeBadge);
+
+      item.appendChild(badgeRow);
+
+      item.addEventListener('click', () => this.selectAgentTarget(target));
+      listEl.appendChild(item);
+    });
+
+    this.applyAgentTargetSelectionState();
+  }
+
+  selectAgentTarget(target) {
+    if (!target || !target.id) {
+      return;
+    }
+    this.selectedAgentTarget = {
+      id: target.id,
+      scope_type: target.scope_type,
+      scope_id: target.scope_id
+    };
+    this.applyAgentTargetSelectionState();
+  }
+
+  applyAgentTargetSelectionState() {
+    const listEl = document.getElementById('agent-target-list');
+    const selected = this.selectedAgentTarget;
+
+    if (listEl) {
+      Array.from(listEl.children).forEach(item => {
+        const matches = !!selected
+          && item.dataset.targetId === selected.id
+          && item.dataset.scopeType === selected.scope_type;
+        item.classList.toggle('active', matches);
+        item.setAttribute('aria-selected', matches ? 'true' : 'false');
+      });
+    }
+
+    const summaryEl = document.getElementById('agent-target-selected-summary');
+    const unavailableEl = document.getElementById('agent-target-unavailable');
+
+    if (!selected) {
+      if (summaryEl) {
+        summaryEl.classList.add('d-none');
+      }
+      if (unavailableEl) {
+        unavailableEl.classList.add('d-none');
+      }
+      return;
+    }
+
+    const match = (this._agentTargetsRaw || []).find(target => (
+      target.id === selected.id && target.scope_type === selected.scope_type
+    ));
+
+    if (match) {
+      if (unavailableEl) {
+        unavailableEl.classList.add('d-none');
+      }
+      this.showAgentTargetSummary(match);
+      return;
+    }
+
+    // The stored reference is preserved (never cleared) so an existing binding is
+    // not silently dropped while the catalogue is loading or the target is denied.
+    if (summaryEl) {
+      summaryEl.classList.add('d-none');
+    }
+    if (unavailableEl) {
+      const scope = this.getAgentTargetScope();
+      unavailableEl.textContent = this.agentTargetsLoaded[scope]
+        ? `The previously selected agent (ID: ${selected.id}) is unavailable, disabled, or you are no longer permitted to call it. Select a different agent, or leave this action unchanged to keep the existing reference.`
+        : 'Checking the previously selected agent...';
+      unavailableEl.classList.remove('d-none');
+    }
+  }
+
+  showAgentTargetSummary(target) {
+    const summaryEl = document.getElementById('agent-target-selected-summary');
+    if (!summaryEl) {
+      return;
+    }
+
+    const nameEl = document.getElementById('agent-target-selected-name');
+    const descriptionEl = document.getElementById('agent-target-selected-description');
+    const typeBadgeEl = document.getElementById('agent-target-selected-type-badge');
+    const scopeBadgeEl = document.getElementById('agent-target-selected-scope-badge');
+
+    if (nameEl) {
+      nameEl.textContent = target.display_name || target.name || target.id;
+    }
+    if (descriptionEl) {
+      descriptionEl.textContent = target.description || '';
+    }
+    if (typeBadgeEl) {
+      typeBadgeEl.textContent = this.formatAgentTypeLabel(target.agent_type);
+    }
+    if (scopeBadgeEl) {
+      scopeBadgeEl.textContent = this.formatAgentScopeLabel(target.scope_type);
+    }
+
+    summaryEl.classList.remove('d-none');
+  }
+
+  getSelectedAgentTargetPayload() {
+    if (!this.selectedAgentTarget || !this.selectedAgentTarget.id) {
+      throw new Error('Select an agent to call before saving this action.');
+    }
+    return {
+      id: this.selectedAgentTarget.id,
+      scope_type: this.selectedAgentTarget.scope_type,
+      scope_id: this.selectedAgentTarget.scope_id
+    };
   }
 
   getDefaultBlobStorageCapabilities() {
@@ -2656,9 +3004,11 @@ export class PluginModalStepper {
     const apiKeyGroup = document.getElementById('yamcs-api-key-group');
     const bearerTokenGroup = document.getElementById('yamcs-bearer-token-group');
 
+    const personalService = this.isYamcsPersonalSource('service');
+    document.getElementById('yamcs-action-identity-group')?.classList.toggle('d-none', personalService || !this.getActionIdentitiesForKind('yamcs').length);
     if (authMethodSelect) {
-      authMethodSelect.disabled = Boolean(selectedIdentity);
-      if (selectedIdentity) {
+      authMethodSelect.disabled = Boolean(selectedIdentity) && !personalService;
+      if (selectedIdentity && !personalService) {
         authMethodSelect.value = this.getYamcsIdentityAuthMethod(selectedIdentity);
       }
     }
@@ -2671,7 +3021,7 @@ export class PluginModalStepper {
 
     this.toggleYamcsBasicAuthFields();
 
-    if (selectedIdentity) {
+    if (selectedIdentity || personalService) {
       return;
     }
 
@@ -2687,7 +3037,7 @@ export class PluginModalStepper {
 
   getYamcsAuthMethodForConflictCheck() {
     const selectedIdentity = this.getSelectedActionIdentity('yamcs');
-    if (selectedIdentity) {
+    if (selectedIdentity && !this.isYamcsPersonalSource('service')) {
       return this.getYamcsIdentityAuthMethod(selectedIdentity);
     }
     return document.getElementById('yamcs-auth-method')?.value || YAMCS_AUTH_METHOD_USERNAME_PASSWORD;
@@ -2701,27 +3051,65 @@ export class PluginModalStepper {
     return document.getElementById('yamcs-enable-basic-auth')?.checked === true;
   }
 
+  isYamcsPersonalSource(slot) {
+    return document.getElementById(`yamcs-${slot}-credential-source`)?.value === 'personal';
+  }
+
+  applyYamcsCredentialSources(clearCompeting = false) {
+    if (clearCompeting && this.isYamcsPersonalSource('service')) {
+        this.setSelectedActionIdentity('yamcs', '');
+        ['yamcs-username', 'yamcs-password', 'yamcs-api-key', 'yamcs-bearer-token'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+    }
+    if (clearCompeting && this.isYamcsPersonalSource('proxy')) {
+        this.setSelectedActionIdentity('yamcsBasicAuth', '');
+        ['yamcs-basic-auth-username', 'yamcs-basic-auth-password'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+    }
+    this.toggleYamcsAuthFields();
+  }
+
+  getYamcsCredentialRequirements() {
+    const slots = {};
+    if (this.isYamcsPersonalSource('service')) {
+        slots.service = { source: 'personal', auth_type: this.getYamcsAuthMethodForConflictCheck() };
+    }
+    if (this.isYamcsBasicAuthEnabled() && this.isYamcsPersonalSource('proxy')) {
+        slots.proxy = { source: 'personal', auth_type: 'username_password' };
+    }
+    return { version: 1, slots };
+  }
+
   toggleYamcsBasicAuthFields() {
     const fields = document.getElementById('yamcs-basic-auth-fields');
     const conflictAlert = document.getElementById('yamcs-basic-auth-conflict');
     const usernameInput = document.getElementById('yamcs-basic-auth-username');
     const passwordInput = document.getElementById('yamcs-basic-auth-password');
     const enabled = this.isYamcsBasicAuthEnabled();
+    const personalProxy = this.isYamcsPersonalSource('proxy');
+    const hasPersonalCredentials = this.isYamcsPersonalSource('service') || (enabled && personalProxy);
+    const testButton = document.getElementById('yamcs-test-connection-btn');
+    if (testButton) testButton.disabled = hasPersonalCredentials;
+    document.getElementById('yamcs-personal-test-note')?.classList.toggle('d-none', !hasPersonalCredentials);
 
     fields?.classList.toggle('d-none', !enabled);
     conflictAlert?.classList.toggle('d-none', !(enabled && this.yamcsBasicAuthConflicts()));
+    document.getElementById('yamcs-basic-auth-identity-group')?.classList.toggle('d-none', personalProxy || !this.getActionIdentitiesForKind('yamcsBasicAuth').length);
+    usernameInput?.closest('.row')?.classList.toggle('d-none', personalProxy);
 
     // A reusable identity supplies both values, so the inline inputs become read-only
     // mirrors of the stored credential rather than a second place to edit it.
     const selectedIdentity = this.getSelectedActionIdentity('yamcsBasicAuth');
     if (usernameInput) {
-      usernameInput.disabled = Boolean(selectedIdentity);
-      if (selectedIdentity) {
+      usernameInput.disabled = Boolean(selectedIdentity) || personalProxy;
+      if (selectedIdentity && !personalProxy) {
         usernameInput.value = selectedIdentity.credentials?.username || '';
       }
     }
     if (passwordInput) {
-      passwordInput.disabled = Boolean(selectedIdentity);
+      passwordInput.disabled = Boolean(selectedIdentity) || personalProxy;
       if (selectedIdentity) {
         passwordInput.value = '';
       }
@@ -2729,8 +3117,14 @@ export class PluginModalStepper {
   }
 
   populateYamcsForm(plugin) {
+    ['yamcs-username', 'yamcs-password', 'yamcs-api-key', 'yamcs-bearer-token'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
     const additionalFields = plugin.additionalFields || plugin.additional_fields || {};
     const auth = plugin.auth || {};
+    const slots = plugin.credential_requirements?.slots || {};
+    document.getElementById('yamcs-service-credential-source').value = slots.service?.source === 'personal' ? 'personal' : 'shared';
+    document.getElementById('yamcs-proxy-credential-source').value = slots.proxy?.source === 'personal' ? 'personal' : 'shared';
     const serverUrl = this.normalizeYamcsServerUrl(plugin.endpoint || additionalFields.server_url || '');
 
     document.getElementById('yamcs-server-url').value = serverUrl;
@@ -2740,7 +3134,7 @@ export class PluginModalStepper {
     document.getElementById('yamcs-timeout').value = additionalFields.timeout || 30;
     document.getElementById('yamcs-tls-verify').checked = additionalFields.tls_verify !== false;
     document.getElementById('yamcs-enable-archive-sql').checked = additionalFields.enable_archive_sql === true;
-    document.getElementById('yamcs-enable-basic-auth').checked = additionalFields.enable_basic_auth === true;
+    document.getElementById('yamcs-enable-basic-auth').checked = additionalFields.enable_basic_auth === true || slots.proxy?.source === 'personal';
     document.getElementById('yamcs-basic-auth-username').value = additionalFields.basic_auth_username || '';
     document.getElementById('yamcs-basic-auth-password').value = additionalFields.basic_auth_password || '';
 
@@ -2760,17 +3154,20 @@ export class PluginModalStepper {
       }
     }
 
-    document.getElementById('yamcs-auth-method').value = authMethod;
+    document.getElementById('yamcs-auth-method').value = slots.service?.auth_type || authMethod;
     this.setSelectedActionIdentity('yamcs', plugin.identity_id || '');
     this.setSelectedActionIdentity('yamcsBasicAuth', additionalFields.basic_auth_identity_id || '');
     this.handleActionIdentityChange('yamcs');
     this.handleActionIdentityChange('yamcsBasicAuth');
+    this.applyYamcsCredentialSources(true);
   }
 
   getYamcsConfiguration() {
     const serverUrl = this.normalizeYamcsServerUrl(document.getElementById('yamcs-server-url')?.value || '');
-    const selectedIdentity = this.getSelectedActionIdentity('yamcs');
-    const basicAuthIdentity = this.getSelectedActionIdentity('yamcsBasicAuth');
+    const personalService = this.isYamcsPersonalSource('service');
+    const personalProxy = this.isYamcsPersonalSource('proxy');
+    const selectedIdentity = personalService ? null : this.getSelectedActionIdentity('yamcs');
+    const basicAuthIdentity = personalProxy ? null : this.getSelectedActionIdentity('yamcsBasicAuth');
     const enableBasicAuth = this.isYamcsBasicAuthEnabled();
     const authMethod = selectedIdentity
       ? this.getYamcsIdentityAuthMethod(selectedIdentity)
@@ -2784,18 +3181,18 @@ export class PluginModalStepper {
       read_only: true,
       enable_archive_sql: document.getElementById('yamcs-enable-archive-sql')?.checked === true,
       enable_basic_auth: enableBasicAuth,
-      // Only an identity selection blanks the inline credential. Turning the toggle off
+      // Identity selection or personal source explicitly clears inline credentials. Turning the toggle off
       // must keep the stored values, otherwise saving would drop the Key Vault reference
       // and leave its secret orphaned. Runtime and validation already ignore these fields
       // while the toggle is off. An untouched password field still holds the Key Vault
       // placeholder, which the save helper resolves back to the existing reference.
-      basic_auth_identity_id: basicAuthIdentity
+      basic_auth_identity_id: basicAuthIdentity && !personalProxy
         ? (basicAuthIdentity.id || basicAuthIdentity.identity_id || '')
         : '',
-      basic_auth_username: basicAuthIdentity
+      basic_auth_username: basicAuthIdentity || personalProxy
         ? ''
         : (document.getElementById('yamcs-basic-auth-username')?.value.trim() || ''),
-      basic_auth_password: basicAuthIdentity
+      basic_auth_password: basicAuthIdentity || personalProxy
         ? ''
         : (document.getElementById('yamcs-basic-auth-password')?.value || ''),
       max_rows: parseInt(document.getElementById('yamcs-max-rows')?.value, 10) || 500,
@@ -2804,7 +3201,10 @@ export class PluginModalStepper {
     const auth = {};
     let identityId = '';
 
-    if (selectedIdentity) {
+    if (personalService) {
+      Object.assign(auth, { type: 'NoAuth', key: '', identity: '' });
+      additionalFields.identity_auth_type = '';
+    } else if (selectedIdentity) {
       identityId = selectedIdentity.id || selectedIdentity.identity_id || '';
       auth.type = 'identity';
       auth.identity = identityId;
@@ -2827,6 +3227,88 @@ export class PluginModalStepper {
       endpoint: serverUrl,
       auth,
       additionalFields,
+      identityId
+    };
+  }
+
+  updateMicrosoftDecisionEndpointHelp() {
+    const urlMode = document.getElementById('microsoft-decision-url-mode')?.value || 'foundry';
+    const endpoint = document.getElementById('microsoft-decision-endpoint');
+    const help = document.getElementById('microsoft-decision-endpoint-help');
+    if (urlMode === 'exact') {
+      endpoint?.setAttribute('placeholder', 'https://gateway.example.com/providers/microsoft/v1/systemone');
+      if (help) {
+        help.textContent = 'Provide the complete path ending in /providers/microsoft/v1/systemone.';
+      }
+      return;
+    }
+    endpoint?.setAttribute('placeholder', 'https://resource.services.ai.azure.com');
+    if (help) {
+      help.textContent = 'The Decision API path is appended automatically.';
+    }
+  }
+
+  toggleMicrosoftDecisionAuthFields() {
+    const selectedIdentity = this.getSelectedActionIdentity('microsoftDecision');
+    const authMethod = document.getElementById('microsoft-decision-auth-method');
+    const apiKeyFields = document.getElementById('microsoft-decision-api-key-fields');
+    if (authMethod) {
+      authMethod.disabled = Boolean(selectedIdentity);
+    }
+    apiKeyFields?.classList.toggle(
+      'd-none',
+      Boolean(selectedIdentity) || (authMethod?.value || 'key') !== 'key'
+    );
+  }
+
+  populateMicrosoftDecisionForm(plugin) {
+    const additionalFields = plugin.additionalFields || plugin.additional_fields || {};
+    const auth = plugin.auth || {};
+    document.getElementById('microsoft-decision-url-mode').value = additionalFields.url_mode || 'foundry';
+    document.getElementById('microsoft-decision-endpoint').value = plugin.endpoint || '';
+    document.getElementById('microsoft-decision-deployment-name').value = additionalFields.deployment_name || '';
+    document.getElementById('microsoft-decision-api-key-header').value = additionalFields.api_key_header || MICROSOFT_DECISION_DEFAULT_API_KEY_HEADER;
+    document.getElementById('microsoft-decision-api-key').value = auth.key || '';
+    document.getElementById('microsoft-decision-timeout').value = additionalFields.timeout_seconds || 60;
+    document.getElementById('microsoft-decision-minimum-confidence').value = additionalFields.minimum_confidence ?? 0.75;
+    document.getElementById('microsoft-decision-auth-method').value = auth.type === 'identity' ? 'identity' : 'key';
+    this.setSelectedActionIdentity('microsoftDecision', plugin.identity_id || '');
+    this.updateMicrosoftDecisionEndpointHelp();
+    this.handleActionIdentityChange('microsoftDecision');
+  }
+
+  getMicrosoftDecisionConfiguration() {
+    const selectedIdentity = this.getSelectedActionIdentity('microsoftDecision');
+    const authMethod = selectedIdentity
+      ? this.getIdentityAuthType(selectedIdentity)
+      : (document.getElementById('microsoft-decision-auth-method')?.value || 'key');
+    const auth = {};
+    let identityId = '';
+    if (selectedIdentity) {
+      identityId = selectedIdentity.id || selectedIdentity.identity_id || '';
+      auth.type = 'identity';
+      auth.identity = identityId;
+    } else if (authMethod === 'identity') {
+      auth.type = 'identity';
+      auth.identity = 'managed_identity';
+    } else {
+      auth.type = 'key';
+      auth.key = document.getElementById('microsoft-decision-api-key')?.value.trim() || '';
+    }
+    return {
+      endpoint: document.getElementById('microsoft-decision-endpoint')?.value.trim() || '',
+      auth,
+      additionalFields: {
+        url_mode: document.getElementById('microsoft-decision-url-mode')?.value || 'foundry',
+        deployment_name: document.getElementById('microsoft-decision-deployment-name')?.value.trim() || '',
+        api_key_header: document.getElementById('microsoft-decision-api-key-header')?.value.trim() || MICROSOFT_DECISION_DEFAULT_API_KEY_HEADER,
+        timeout_seconds: parseInt(document.getElementById('microsoft-decision-timeout')?.value, 10) || 60,
+        minimum_confidence: (() => {
+          const value = Number.parseFloat(document.getElementById('microsoft-decision-minimum-confidence')?.value);
+          return Number.isFinite(value) ? value : 0.75;
+        })(),
+        identity_auth_type: selectedIdentity ? this.getIdentityAuthType(selectedIdentity) : undefined
+      },
       identityId
     };
   }
@@ -3716,13 +4198,31 @@ export class PluginModalStepper {
   }
 
   isStructuredConfigType(type = this.selectedType) {
-    return this.isSqlType(type) || this.isCosmosType(type) || this.isRocksDbType(type) || this.isDocumentSearchType(type) || this.isBlobStorageType(type) || this.isDatabricksType(type) || this.isSnowflakeType(type) || this.isTableauType(type) || this.isYamcsType(type) || this.isMcpType(type) || this.isSimpleChatType(type) || this.isMsGraphType(type) || this.isAzureMapsType(type) || this.isChartType(type) || this.isLogAnalyticsType(type);
+    return type === 'bitbucket'
+        || this.isSqlType(type)
+        || this.isCosmosType(type)
+        || this.isRocksDbType(type)
+        || this.isDocumentSearchType(type)
+        || this.isBlobStorageType(type)
+        || this.isDatabricksType(type)
+        || this.isSnowflakeType(type)
+        || this.isTableauType(type)
+        || this.isYamcsType(type)
+        || this.isMicrosoftDecisionType(type)
+        || this.isMcpType(type)
+        || this.isSimpleChatType(type)
+        || this.isMsGraphType(type)
+        || this.isAzureMapsType(type)
+        || this.isChartType(type)
+        || this.isLogAnalyticsType(type)
+        || this.isAgentType(type);
   }
 
   showConfigSectionForType() {
     const sections = {
       openapi: document.getElementById('openapi-config-section'),
       generic: document.getElementById('generic-config-section'),
+      bitbucket: document.getElementById('bitbucket-config-section'),
       sql: document.getElementById('sql-config-section'),
       cosmos: document.getElementById('cosmos-config-section'),
       rocksdb: document.getElementById('rocksdb-config-section'),
@@ -3732,12 +4232,14 @@ export class PluginModalStepper {
       snowflake: document.getElementById('snowflake-config-section'),
       tableau: document.getElementById('tableau-config-section'),
       yamcs: document.getElementById('yamcs-config-section'),
+      microsoftDecision: document.getElementById('microsoft-decision-config-section'),
       simpleChat: document.getElementById('simplechat-config-section'),
       msGraph: document.getElementById('msgraph-config-section'),
       mcp: document.getElementById('mcp-config-section'),
       azureMaps: document.getElementById('azure-maps-config-section'),
       logAnalytics: document.getElementById('log-analytics-config-section'),
-      chart: document.getElementById('chart-config-section')
+      chart: document.getElementById('chart-config-section'),
+      agent: document.getElementById('agent-config-section')
     };
 
     const showOnly = (sectionKey) => {
@@ -3749,7 +4251,15 @@ export class PluginModalStepper {
       });
     };
 
-    if (this.isOpenApiType()) {
+    if (this.selectedType === 'bitbucket') {
+      showOnly('bitbucket');
+      if (!this.bitbucketEditor) {
+        this.bitbucketEditor = new BitbucketActionEditor(this);
+        this.bitbucketEditor.populate(this.originalPlugin?.type === 'bitbucket' ? this.originalPlugin : {});
+      }
+      this.loadActionIdentities().then(() => this.bitbucketEditor.refresh()).catch(() => this.showError('Unable to load Bitbucket identities.'));
+      this.bitbucketEditor.refresh();
+    } else if (this.isOpenApiType()) {
       showOnly('openapi');
     } else if (this.isSqlType()) {
       showOnly('sql');
@@ -3778,6 +4288,10 @@ export class PluginModalStepper {
     } else if (this.isYamcsType()) {
       showOnly('yamcs');
       this.toggleYamcsAuthFields();
+    } else if (this.isMicrosoftDecisionType()) {
+      showOnly('microsoftDecision');
+      this.updateMicrosoftDecisionEndpointHelp();
+      this.toggleMicrosoftDecisionAuthFields();
     } else if (this.isMcpType()) {
       showOnly('mcp');
       this.initializeMcpConfiguration();
@@ -3797,6 +4311,9 @@ export class PluginModalStepper {
     } else if (this.isChartType()) {
       showOnly('chart');
       this.renderChartConfiguration();
+    } else if (this.isAgentType()) {
+      showOnly('agent');
+      this.renderAgentConfiguration();
     } else {
       showOnly('generic');
     }
@@ -3866,6 +4383,8 @@ export class PluginModalStepper {
           titleEl.textContent = 'Log Analytics Configuration';
         } else if (isChartType) {
           titleEl.textContent = 'Chart Configuration';
+        } else if (this.isAgentType()) {
+          titleEl.textContent = 'Call Agent Configuration';
         } else {
           titleEl.textContent = 'Configuration';
         }
@@ -4058,6 +4577,7 @@ export class PluginModalStepper {
         const azureMapsSection = document.getElementById('azure-maps-config-section');
         const chartSection = document.getElementById('chart-config-section');
         const logAnalyticsSection = document.getElementById('log-analytics-config-section');
+        const agentSection = document.getElementById('agent-config-section');
         const isOpenApiVisible = !openApiSection.classList.contains('d-none');
         const isSqlVisible = !sqlSection.classList.contains('d-none');
         const isCosmosVisible = !cosmosSection.classList.contains('d-none');
@@ -4074,6 +4594,7 @@ export class PluginModalStepper {
         const isAzureMapsVisible = !azureMapsSection.classList.contains('d-none');
         const isChartVisible = !chartSection.classList.contains('d-none');
         const isLogAnalyticsVisible = !!logAnalyticsSection && !logAnalyticsSection.classList.contains('d-none');
+        const isAgentVisible = !!agentSection && !agentSection.classList.contains('d-none');
 
         if (isOpenApiVisible) {
           // Validate OpenAPI fields
@@ -4433,15 +4954,20 @@ export class PluginModalStepper {
             this.showError('Select a supported Yamcs authentication method.');
             return false;
           }
-          if (!selectedIdentity && authMethod === YAMCS_AUTH_METHOD_USERNAME_PASSWORD && (!username || !password)) {
+          const personalService = this.isYamcsPersonalSource('service');
+          if (personalService && authMethod === YAMCS_AUTH_METHOD_NONE) {
+            this.showError('Personal Yamcs credentials require an authenticated service method. Use shared configuration for No Authentication.');
+            return false;
+          }
+          if (!personalService && !selectedIdentity && authMethod === YAMCS_AUTH_METHOD_USERNAME_PASSWORD && (!username || !password)) {
             this.showError('Yamcs username and password are required for username/password authentication.');
             return false;
           }
-          if (!selectedIdentity && authMethod === YAMCS_AUTH_METHOD_API_KEY && !apiKey) {
+          if (!personalService && !selectedIdentity && authMethod === YAMCS_AUTH_METHOD_API_KEY && !apiKey) {
             this.showError('Yamcs API key is required for API key authentication.');
             return false;
           }
-          if (!selectedIdentity && authMethod === YAMCS_AUTH_METHOD_BEARER_TOKEN && !bearerToken) {
+          if (!personalService && !selectedIdentity && authMethod === YAMCS_AUTH_METHOD_BEARER_TOKEN && !bearerToken) {
             this.showError('Yamcs bearer token is required for bearer token authentication.');
             return false;
           }
@@ -4453,7 +4979,7 @@ export class PluginModalStepper {
               this.showError('HTTP Basic authentication cannot be combined with username/password or access token authentication. Choose "No Authentication" or "API Key".');
               return false;
             }
-            if (!basicAuthIdentity && (!basicAuthUsername || !basicAuthPassword)) {
+            if (!this.isYamcsPersonalSource('proxy') && !basicAuthIdentity && (!basicAuthUsername || !basicAuthPassword)) {
               this.showError('A proxy username and password are required for HTTP Basic authentication.');
               return false;
             }
@@ -4605,6 +5131,11 @@ export class PluginModalStepper {
           const capabilityValues = Object.values(this.getSelectedChartCapabilities());
           if (!capabilityValues.some(Boolean)) {
             this.showError('Enable at least one chart type before continuing.');
+            return false;
+          }
+        } else if (isAgentVisible) {
+          if (!this.selectedAgentTarget || !this.selectedAgentTarget.id) {
+            this.showError('Select an agent to call before continuing.');
             return false;
           }
         } else if (isDocumentSearchVisible) {
@@ -5323,6 +5854,13 @@ export class PluginModalStepper {
     const alertDiv = document.getElementById('yamcs-test-connection-alert');
     if (!btn || !resultDiv || !alertDiv) return;
 
+    if (Object.keys(this.getYamcsCredentialRequirements().slots).length) {
+        resultDiv.classList.remove('d-none');
+        alertDiv.className = 'alert alert-info mb-0 py-2 px-3 small';
+        alertDiv.textContent = 'Personal credentials are checked when each user connects in chat. Save this action without shared credentials; this test does not acquire or replace a user identity.';
+        return;
+    }
+
     const serverUrl = this.normalizeYamcsServerUrl(document.getElementById('yamcs-server-url')?.value || '');
     const instance = document.getElementById('yamcs-instance')?.value?.trim() || '';
     const selectedIdentity = this.getSelectedActionIdentity('yamcs');
@@ -5470,7 +6008,7 @@ export class PluginModalStepper {
       auth.type = 'key';
       const username = document.getElementById('plugin-auth-basic-username')?.value.trim() || '';
       const password = document.getElementById('plugin-auth-basic-password')?.value.trim() || '';
-      auth.key = `${username}:${password}`;
+      auth.key = this.sharedCredentials?.basicAuth(username, password) ?? `${username}:${password}`;
       additionalFields.auth_method = 'basic';
     } else if (authType === 'oauth2') {
       auth.type = 'key';
@@ -5885,6 +6423,20 @@ export class PluginModalStepper {
         throw new Error('Enter the Tableau server URL before testing the connection.');
       }
       return tableauConfig;
+    }
+
+    if (testKey === 'microsoftDecision') {
+      const microsoftDecisionConfig = this.getMicrosoftDecisionConfiguration();
+      if (!microsoftDecisionConfig.endpoint) {
+        throw new Error('Enter the Microsoft Decision endpoint before testing the connection.');
+      }
+      if (!microsoftDecisionConfig.additionalFields.deployment_name) {
+        throw new Error('Enter the Microsoft Decision deployment name before testing the connection.');
+      }
+      if (microsoftDecisionConfig.auth.type === 'key' && !microsoftDecisionConfig.auth.key && !this.isEditMode) {
+        throw new Error('Enter an API key before testing API-key authentication.');
+      }
+      return microsoftDecisionConfig;
     }
 
     throw new Error('This action type does not support connection testing.');
@@ -6357,6 +6909,10 @@ export class PluginModalStepper {
   }
 
   populateFormFromPlugin(plugin) {
+    if (plugin.type === 'bitbucket') {
+      this.bitbucketEditor ||= new BitbucketActionEditor(this);
+      this.bitbucketEditor.populate(plugin);
+    }
     // Step 2 fields
     document.getElementById('plugin-name').value = plugin.name || '';
     document.getElementById('plugin-display-name').value = plugin.displayName || plugin.display_name || '';
@@ -6433,7 +6989,8 @@ export class PluginModalStepper {
         } else if (authMethod === 'basic') {
           authType = 'basic';
           // Split the combined username:password format
-          const credentials = auth.key ? auth.key.split(':') : ['', ''];
+          const credentials = this.sharedCredentials?.has('/auth/key') && isStoredCredentialValue(auth.key)
+              ? [auth.key, auth.key] : (auth.key ? auth.key.split(':') : ['', '']);
           document.getElementById('plugin-auth-basic-username').value = credentials[0] || '';
           document.getElementById('plugin-auth-basic-password').value = credentials[1] || '';
         } else if (authMethod === 'oauth2') {
@@ -6579,6 +7136,8 @@ export class PluginModalStepper {
       this.populateTableauForm(plugin);
     } else if (this.isYamcsType(plugin.type)) {
       this.populateYamcsForm(plugin);
+    } else if (this.isMicrosoftDecisionType(plugin.type)) {
+      this.populateMicrosoftDecisionForm(plugin);
     } else if (this.isMcpType()) {
       this.populateMcpForm(plugin);
     } else if (this.isSimpleChatType(plugin.type)) {
@@ -6598,6 +7157,13 @@ export class PluginModalStepper {
     } else if (this.isChartType(plugin.type)) {
       const additionalFields = plugin.additionalFields || plugin.additional_fields || {};
       this.setChartCapabilities(additionalFields.chart_capabilities || plugin.chart_capabilities || null);
+    } else if (this.isAgentType(plugin.type)) {
+      const additionalFields = plugin.additionalFields || plugin.additional_fields || {};
+      const targetAgent = additionalFields.target_agent || null;
+      this.selectedAgentTarget = (targetAgent && targetAgent.id && targetAgent.scope_type && targetAgent.scope_id)
+        ? { id: targetAgent.id, scope_type: targetAgent.scope_type, scope_id: targetAgent.scope_id }
+        : null;
+      this.applyAgentTargetSelectionState();
     } else {
       // Populate generic fields
       document.getElementById('plugin-endpoint-generic').value = plugin.endpoint || '';
@@ -6650,6 +7216,7 @@ export class PluginModalStepper {
     const snowflakeSection = document.getElementById('snowflake-config-section');
     const tableauSection = document.getElementById('tableau-config-section');
     const yamcsSection = document.getElementById('yamcs-config-section');
+    const microsoftDecisionSection = document.getElementById('microsoft-decision-config-section');
     const mcpSection = document.getElementById('mcp-config-section');
     const azureMapsSection = document.getElementById('azure-maps-config-section');
     const logAnalyticsSection = document.getElementById('log-analytics-config-section');
@@ -6663,6 +7230,7 @@ export class PluginModalStepper {
     const isSnowflakeVisible = !snowflakeSection.classList.contains('d-none');
     const isTableauVisible = !tableauSection.classList.contains('d-none');
     const isYamcsVisible = !yamcsSection.classList.contains('d-none');
+    const isMicrosoftDecisionVisible = !!microsoftDecisionSection && !microsoftDecisionSection.classList.contains('d-none');
     const isMcpVisible = !mcpSection.classList.contains('d-none');
     const isAzureMapsVisible = !azureMapsSection.classList.contains('d-none');
     const isLogAnalyticsVisible = !!logAnalyticsSection && !logAnalyticsSection.classList.contains('d-none');
@@ -6897,6 +7465,12 @@ export class PluginModalStepper {
       auth = yamcsConfig.auth;
       additionalFields = yamcsConfig.additionalFields;
       identityId = yamcsConfig.identityId;
+    } else if (isMicrosoftDecisionVisible) {
+      const microsoftDecisionConfig = this.getMicrosoftDecisionConfiguration();
+      endpoint = microsoftDecisionConfig.endpoint;
+      auth = microsoftDecisionConfig.auth;
+      additionalFields = microsoftDecisionConfig.additionalFields;
+      identityId = microsoftDecisionConfig.identityId;
     } else if (isMcpVisible) {
       const mcpConfig = this.getMcpConfiguration();
       endpoint = mcpConfig.endpoint;
@@ -6925,6 +7499,10 @@ export class PluginModalStepper {
       endpoint = CHART_DEFAULT_ENDPOINT;
       auth.type = 'user';
       additionalFields.chart_capabilities = this.getSelectedChartCapabilities();
+    } else if (this.isAgentType()) {
+      endpoint = AGENT_DEFAULT_ENDPOINT;
+      auth.type = 'user';
+      additionalFields.target_agent = this.getSelectedAgentTargetPayload();
     } else {
       // Collect generic plugin data
       console.log("Collecting generic plugin data");
@@ -6989,11 +7567,19 @@ export class PluginModalStepper {
     if (identityId) {
       formData.identity_id = identityId;
     }
+    if (this.selectedType === 'bitbucket') {
+      Object.assign(formData, this.bitbucketEditor.collect());
+    }
+    if (isYamcsVisible) {
+        // Empty references are intentional clears, not requests to preserve old secrets.
+        formData.identity_id = identityId || '';
+        formData.credential_requirements = this.getYamcsCredentialRequirements();
+    }
     if (this.isEditMode && this.originalPlugin?.id) {
         formData.id = this.originalPlugin.id;
     }
 
-    return formData;
+    return this.sharedCredentials?.apply(formData) || formData;
   }
 
   generateActionName(displayName) {
@@ -7038,6 +7624,7 @@ export class PluginModalStepper {
     const endpointRow = document.getElementById('summary-plugin-endpoint-row');
     const databaseTypeRow = document.getElementById('summary-plugin-database-type-row');
     const isRocksDbType = this.isRocksDbType();
+    const isAgentType = this.isAgentType();
 
     if (isSqlType) {
       // Hide endpoint for SQL plugins since they don't use endpoints
@@ -7112,6 +7699,10 @@ export class PluginModalStepper {
       endpointRow.style.display = 'none';
       document.getElementById('summary-plugin-database-type').textContent = 'Built-in chart action';
       databaseTypeRow.style.display = '';
+    } else if (isAgentType) {
+      endpointRow.style.display = 'none';
+      document.getElementById('summary-plugin-database-type').textContent = 'Call agent action';
+      databaseTypeRow.style.display = '';
     } else {
       // Show endpoint for non-SQL plugins (OpenAPI, generic, etc.)
       const endpoint = this.getEndpointValue();
@@ -7134,10 +7725,10 @@ export class PluginModalStepper {
     }
 
     const databaseType = this.getSqlDatabaseType();
-    if (!isSqlType && !isCosmosType && !isRocksDbType && !isDocumentSearchType && !isBlobStorageType && !isDatabricksType && !isSnowflakeType && !isTableauType && !isYamcsType && !isMcpType && !isSimpleChatType && !isMsGraphType && !isAzureMapsType && !isChartType && !isLogAnalyticsType && databaseType) {
+    if (!isSqlType && !isCosmosType && !isRocksDbType && !isDocumentSearchType && !isBlobStorageType && !isDatabricksType && !isSnowflakeType && !isTableauType && !isYamcsType && !isMcpType && !isSimpleChatType && !isMsGraphType && !isAzureMapsType && !isChartType && !isLogAnalyticsType && !isAgentType && databaseType) {
       document.getElementById('summary-plugin-database-type').textContent = databaseType;
       databaseTypeRow.style.display = '';
-    } else if (!isSqlType && !isCosmosType && !isRocksDbType && !isDocumentSearchType && !isBlobStorageType && !isDatabricksType && !isSnowflakeType && !isTableauType && !isYamcsType && !isMcpType && !isSimpleChatType && !isMsGraphType && !isAzureMapsType && !isChartType && !isLogAnalyticsType) {
+    } else if (!isSqlType && !isCosmosType && !isRocksDbType && !isDocumentSearchType && !isBlobStorageType && !isDatabricksType && !isSnowflakeType && !isTableauType && !isYamcsType && !isMcpType && !isSimpleChatType && !isMsGraphType && !isAzureMapsType && !isChartType && !isLogAnalyticsType && !isAgentType) {
       databaseTypeRow.style.display = 'none';
     }
 
@@ -7156,11 +7747,13 @@ export class PluginModalStepper {
     this.populateSimpleChatSummary();
     this.populateMsGraphSummary();
     this.populateChartSummary();
+    this.populateAgentSummary();
     this.populateAdvancedSummary();
     this.populateChangesSummary();
   }
 
   getEndpointValue() {
+    if (this.selectedType === 'bitbucket') return this.bitbucketEditor.value('endpoint').value.trim();
     // Check different endpoint fields based on plugin type
     const isOpenApiType = this.isOpenApiType();
     const isSqlType = this.isSqlType();
@@ -7201,6 +7794,8 @@ export class PluginModalStepper {
       return this.normalizeTableauServerUrl(document.getElementById('tableau-server-url')?.value || '');
     } else if (this.isYamcsType()) {
       return this.normalizeYamcsServerUrl(document.getElementById('yamcs-server-url')?.value || '');
+    } else if (this.isMicrosoftDecisionType()) {
+      return document.getElementById('microsoft-decision-endpoint')?.value.trim() || '';
     } else if (isMcpType) {
       return document.getElementById('mcp-endpoint').value.trim();
     } else if (isAzureMapsType) {
@@ -7211,12 +7806,15 @@ export class PluginModalStepper {
       return this.isM365Type() ? '' : (this.originalPlugin?.endpoint || '');
     } else if (isChartType) {
       return CHART_DEFAULT_ENDPOINT;
+    } else if (this.isAgentType()) {
+      return AGENT_DEFAULT_ENDPOINT;
     } else {
       return document.getElementById('plugin-endpoint-generic').value.trim();
     }
   }
 
   getAuthTypeValue() {
+    if (this.selectedType === 'bitbucket') return this.bitbucketEditor.value('method').value;
     // Check different auth fields based on plugin type
     const isOpenApiType = this.isOpenApiType();
     const isSqlType = this.isSqlType();
@@ -7264,10 +7862,18 @@ export class PluginModalStepper {
       }
       return this.formatTableauAuthMethod(document.getElementById('tableau-auth-method')?.value || TABLEAU_AUTH_METHOD_PAT);
     } else if (this.isYamcsType()) {
+      if (this.isYamcsPersonalSource('service')) {
+        return `Personal identity for each user (${this.formatYamcsAuthMethod(this.getYamcsAuthMethodForConflictCheck())})`;
+      }
       if (this.getSelectedActionIdentity('yamcs')) {
         return 'Reusable Identity';
       }
       return this.formatYamcsAuthMethod(document.getElementById('yamcs-auth-method')?.value || YAMCS_AUTH_METHOD_USERNAME_PASSWORD);
+    } else if (this.isMicrosoftDecisionType()) {
+      if (this.getSelectedActionIdentity('microsoftDecision')) {
+        return 'Reusable Identity';
+      }
+      return this.formatAuthType(document.getElementById('microsoft-decision-auth-method')?.value || 'key');
     } else if (isMcpType) {
       if (this.getSelectedActionIdentity('mcp')) {
         return 'Reusable Identity';
@@ -7285,6 +7891,8 @@ export class PluginModalStepper {
       }
       return this.formatAuthType(document.getElementById('log-analytics-auth-method')?.value || 'identity');
     } else if (isChartType) {
+      return 'User';
+    } else if (this.isAgentType()) {
       return 'User';
     } else {
       const authType = document.getElementById('plugin-auth-type-generic').value;
@@ -7587,7 +8195,9 @@ export class PluginModalStepper {
 
     document.getElementById('summary-yamcs-instance').textContent = document.getElementById('yamcs-instance')?.value.trim() || '-';
     document.getElementById('summary-yamcs-processor').textContent = document.getElementById('yamcs-processor')?.value.trim() || YAMCS_DEFAULT_PROCESSOR;
-    document.getElementById('summary-yamcs-auth-method').textContent = selectedIdentity
+    document.getElementById('summary-yamcs-auth-method').textContent = this.isYamcsPersonalSource('service')
+      ? `Personal identity for each user (${this.formatYamcsAuthMethod(authMethod)})`
+      : selectedIdentity
       ? `Reusable Identity (${this.formatYamcsAuthMethod(authMethod)})`
       : this.formatYamcsAuthMethod(authMethod);
     document.getElementById('summary-yamcs-tls-verify').textContent = document.getElementById('yamcs-tls-verify')?.checked === false ? 'Disabled' : 'Enabled';
@@ -7601,6 +8211,9 @@ export class PluginModalStepper {
   formatYamcsBasicAuthSummary() {
     if (!this.isYamcsBasicAuthEnabled()) {
       return 'Disabled';
+    }
+    if (this.isYamcsPersonalSource('proxy')) {
+        return 'Personal proxy sign-in for each user';
     }
     const basicAuthIdentity = this.getSelectedActionIdentity('yamcsBasicAuth');
     if (basicAuthIdentity) {
@@ -7801,6 +8414,42 @@ export class PluginModalStepper {
     enabledList.textContent = enabledLabels.length ? enabledLabels.join(', ') : 'None';
     disabledList.textContent = disabledLabels.length ? disabledLabels.join(', ') : 'None';
     chartSection.style.display = '';
+  }
+
+  populateAgentSummary() {
+    const agentSection = document.getElementById('summary-agent-section');
+    const nameEl = document.getElementById('summary-agent-target-name');
+    const typeEl = document.getElementById('summary-agent-target-type');
+    const scopeEl = document.getElementById('summary-agent-target-scope');
+    if (!agentSection || !nameEl || !typeEl || !scopeEl) {
+      return;
+    }
+
+    if (!this.isAgentType()) {
+      agentSection.style.display = 'none';
+      return;
+    }
+
+    const selected = this.selectedAgentTarget;
+    const match = selected
+      ? (this._agentTargetsRaw || []).find(target => target.id === selected.id && target.scope_type === selected.scope_type)
+      : null;
+
+    if (!selected) {
+      nameEl.textContent = 'No agent selected';
+      typeEl.textContent = '-';
+      scopeEl.textContent = '-';
+    } else if (match) {
+      nameEl.textContent = match.display_name || match.name || match.id;
+      typeEl.textContent = this.formatAgentTypeLabel(match.agent_type);
+      scopeEl.textContent = this.formatAgentScopeLabel(match.scope_type);
+    } else {
+      nameEl.textContent = `Unavailable agent (ID: ${selected.id})`;
+      typeEl.textContent = '-';
+      scopeEl.textContent = this.formatAgentScopeLabel(selected.scope_type);
+    }
+
+    agentSection.style.display = '';
   }
 
   populateSqlOptionalSetting(inputId, summaryId, rowId) {
@@ -8250,6 +8899,10 @@ export class PluginModalStepper {
         element.dataset[key] = value;
       }
     };
+    safeSetValue('yamcs-service-credential-source', 'shared');
+    this.bitbucketEditor?.populate();
+    safeSetValue('yamcs-proxy-credential-source', 'shared');
+    this.populateYamcsForm({ endpoint: '', auth: { type: 'username_password' }, additionalFields: {} });
 
     // Step 2 fields - Basic Info
     safeSetValue('plugin-name');
@@ -8371,6 +9024,17 @@ export class PluginModalStepper {
       tableauUseServerVersion.checked = true;
     }
 
+    // Step 3 fields - Microsoft Decision-1 Plugin
+    safeSetValue('microsoft-decision-url-mode', 'foundry');
+    safeSetValue('microsoft-decision-endpoint');
+    safeSetValue('microsoft-decision-deployment-name');
+    safeSetValue('microsoft-decision-identity-select');
+    safeSetValue('microsoft-decision-auth-method', 'key');
+    safeSetValue('microsoft-decision-api-key-header', MICROSOFT_DECISION_DEFAULT_API_KEY_HEADER);
+    safeSetValue('microsoft-decision-api-key');
+    safeSetValue('microsoft-decision-timeout', '60');
+    safeSetValue('microsoft-decision-minimum-confidence', '0.75');
+
     // Step 3 fields - SQL Plugin
     safeSetValue('sql-connection-method', 'connection_string');
     safeSetValue('sql-connection-string');
@@ -8382,7 +9046,7 @@ export class PluginModalStepper {
     safeSetValue('sql-identity-select');
     safeSetValue('sql-database-type', 'sql_server');
 
-    ['plugin-auth-type', 'plugin-auth-type-generic', 'mcp-auth-method', 'databricks-auth-method', 'tableau-auth-method', 'sql-auth-type'].forEach(id => {
+    ['plugin-auth-type', 'plugin-auth-type-generic', 'mcp-auth-method', 'databricks-auth-method', 'tableau-auth-method', 'microsoft-decision-auth-method', 'sql-auth-type'].forEach(id => {
       const element = document.getElementById(id);
       if (element) {
         element.disabled = false;
@@ -8428,6 +9092,8 @@ export class PluginModalStepper {
     this.blobStorageReadFileTypeState = this.getDefaultBlobStorageReadFileTypes();
     this.blobStorageUploadFileTypeState = this.getDefaultBlobStorageUploadFileTypes();
     this.renderBlobStorageConfiguration();
+    this.selectedAgentTarget = null;
+    this.applyAgentTargetSelectionState();
     this.clearKeyVaultReminderForm();
 
     // Clear any type selection
@@ -8441,6 +9107,7 @@ export class PluginModalStepper {
       this.toggleMcpAuthFields();
       this.toggleDatabricksAuthFields();
       this.toggleTableauAuthFields();
+      this.toggleMicrosoftDecisionAuthFields();
       this.toggleGenericAuthFields();
       this.handleSqlAuthTypeChange();
       this.handleCosmosAuthTypeChange();
@@ -8583,6 +9250,11 @@ export class PluginModalStepper {
   // Private deep merge utility
   deepMerge(target, source) {
     for (const key in source) {
+      // Merge only the source's own fields; never follow prototype keys from parsed JSON.
+      if (!Object.prototype.hasOwnProperty.call(source, key)
+        || key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        continue;
+      }
       if (source[key] && typeof source[key] === 'object' &&
         !Array.isArray(source[key]) && target[key] && typeof target[key] === 'object' &&
         !Array.isArray(target[key])

@@ -495,6 +495,7 @@ body.chat-shell-page.sidebar-nav-enabled .chat-page-shell {
 .chat-searchable-select-items {
   max-height: 40vh;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 0;
 }
 
@@ -518,6 +519,30 @@ body.chat-shell-page.sidebar-nav-enabled .chat-page-shell {
   object-fit: cover;
   overflow: hidden;
   width: 1.25rem;
+}
+
+.chat-model-persona-indicator {
+    align-items: center;
+    display: inline-flex;
+    flex: 0 0 auto;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.chat-searchable-select-item .chat-model-persona-indicator:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 1px;
+}
+
+.chat-model-persona-inspector {
+    background: var(--bs-body-bg);
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.chat-model-persona-inspector-content {
+    overflow-wrap: anywhere;
 }
 
 img.chat-searchable-select-item-icon {
@@ -2338,6 +2363,30 @@ a.citation-link:hover {
   margin-bottom: 10px; /* Add some space before the footer or citation box */
 }
 
+.sc-math {
+    color: inherit;
+}
+
+.sc-math-display {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 0.25rem 0;
+    text-align: center;
+}
+
+.sc-math:not([data-math-state="ready"]) {
+    font-family: monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.sc-math .katex-display {
+    margin: 0.5em 0;
+    min-width: 100%;
+    width: max-content;
+}
+
 /* Optional: Style links within messages */
 .message-text a {
   color: #0d6efd;
@@ -2449,6 +2498,25 @@ a.citation-link:hover {
 .message-text li {
   margin-top: 0;
   margin-bottom: 0.25em; /* Adjust as needed */
+}
+
+/* Checklist items (markdown task lists) show their checkbox in place of the bullet. */
+.message-text li.chat-task-item {
+  list-style: none;
+}
+
+.message-text .chat-task-checkbox {
+  float: none;
+  margin: 0 0.4em 0 -1.4em;
+  vertical-align: -0.125em;
+}
+
+.message-text .chat-task-checkbox:not(:disabled) {
+  cursor: pointer;
+}
+
+.message-text .chat-task-checkbox[aria-busy="true"] {
+  opacity: 0.6;
 }
 
 .message-content {
@@ -3162,6 +3230,44 @@ ol {
 
 [data-bs-theme="dark"] .sc-inline-chart-palette-swatch {
   border-color: rgba(248, 250, 252, 0.24);
+}
+
+.sc-inline-diagram {
+  background: rgba(var(--bs-secondary-bg-rgb), 0.5);
+  border: 1px solid rgba(100, 116, 139, 0.18);
+  border-radius: 0.5rem;
+  margin-inline: 0;
+  overflow-x: auto;
+  padding: 0.75rem;
+}
+
+.sc-inline-diagram-stage {
+  display: flex;
+  justify-content: center;
+  min-height: 2rem;
+}
+
+.sc-inline-diagram-stage svg {
+  height: auto;
+  max-width: 100%;
+}
+
+.sc-inline-diagram-fallback {
+  width: 100%;
+}
+
+.sc-inline-diagram-fallback pre {
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.sc-inline-diagram-pending .sc-inline-diagram-stage {
+  align-items: center;
+}
+
+[data-bs-theme="dark"] .sc-inline-diagram {
+  background: rgba(17, 24, 39, 0.72);
+  border-color: rgba(148, 163, 184, 0.26);
 }
 
 .sc-inline-image-proposal-title {

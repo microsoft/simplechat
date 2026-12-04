@@ -2,7 +2,7 @@
 # test_document_search_api_and_plugin.py
 """
 Functional test for document search API and core Semantic Kernel plugin.
-Version: 0.241.007
+Version: 0.261.544
 Implemented in: 0.241.007
 
 This test ensures that the shared search service, backend API, and always-loaded
@@ -53,6 +53,11 @@ def test_functions_search_contract():
     print('🔍 Validating shared search helper contract...')
     source, module_ast = parse_module('application', 'single_app', 'functions_search.py')
     function_names = get_function_names(module_ast)
+    # b5370b2d3 moved the scope and id-list helpers to search_scope_utils.py, which
+    # functions_search imports them from.
+    if 'from search_scope_utils import (' in source:
+        _, scope_utils_ast = parse_module('application', 'single_app', 'search_scope_utils.py')
+        function_names |= get_function_names(scope_utils_ast)
 
     required_functions = {
         'normalize_search_top_n',
@@ -66,12 +71,13 @@ def test_functions_search_contract():
         return False
 
     required_snippets = [
-        'SEARCH_DEFAULT_TOP_N = 50',
+        # #912 (3fab884e5) lowered the default to 12; the per-scope select lists are
+        # chosen by scope name since #1855 (45a9c0c89).
+        'SEARCH_DEFAULT_TOP_N = 12',
         'SEARCH_MAX_TOP_N = 500',
         '"document_id": r.get("document_id")',
-        'select=get_search_select_fields("personal")',
-        'select=get_search_select_fields("group")',
-        'select=get_search_select_fields("public")',
+        '"select": get_search_select_fields(scope_name)',
+        '"select": get_search_select_fields(scope_type)',
     ]
     missing_snippets = [snippet for snippet in required_snippets if snippet not in source]
     if missing_snippets:
@@ -187,7 +193,8 @@ def test_loader_and_app_registration():
         print('❌ Flask app does not import route_backend_search')
         return False
 
-    if 'register_route_backend_search(app)' not in app_source:
+    # 094424bc0 registers each route module on its own blueprint.
+    if "register_route_blueprint('backend_search', register_route_backend_search," not in app_source:
         print('❌ Flask app does not register route_backend_search')
         return False
 

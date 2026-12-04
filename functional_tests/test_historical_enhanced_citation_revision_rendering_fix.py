@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_historical_enhanced_citation_revision_rendering_fix.py
 """
 Functional test for historical enhanced citation revision rendering fix.
-Version: 0.240.025
+Version: 0.261.526
 Implemented in: 0.240.025
 
 This test ensures older chat citations can fetch exact document metadata on
@@ -10,6 +11,7 @@ revision becomes the current workspace document.
 """
 
 import os
+from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +19,7 @@ CONFIG_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'config.py')
 CHAT_DOCUMENTS_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'static', 'js', 'chat', 'chat-documents.js')
 CHAT_ENHANCED_CITATIONS_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'static', 'js', 'chat', 'chat-enhanced-citations.js')
 ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_enhanced_citations.py')
-FIX_DOC = os.path.join(ROOT_DIR, 'docs', 'explanation', 'fixes', 'HISTORICAL_ENHANCED_CITATION_REVISION_RENDERING_FIX.md')
+FIX_DOC = os.path.join(ROOT_DIR, 'docs', 'explanation', 'fixes', 'v0.241.001', 'HISTORICAL_ENHANCED_CITATION_REVISION_RENDERING_FIX.md')
 
 
 def read_text(file_path):
@@ -59,7 +61,9 @@ def test_enhanced_citations_route_exposes_exact_document_metadata_lookup():
     assert 'doc_response, status_code = get_document(user_id, doc_id)' in route_source
     assert 'get_document_blob_storage_info(raw_doc)' in route_source
     assert '"file_name": raw_doc.get("file_name")' in route_source
-    assert '"enhanced_citations": bool(blob_path)' in route_source
+    # #855 (5969ac143) reports the document's stored enhanced-citations flag, so media files
+    # without a page blob path are not misreported.
+    assert '"enhanced_citations": bool(raw_doc.get("enhanced_citations", False)),' in route_source
 
     print('✅ Enhanced citation metadata route passed')
     return True
@@ -71,7 +75,7 @@ def test_version_and_fix_documentation_alignment():
     version = read_config_version()
     fix_doc_content = read_text(FIX_DOC)
 
-    assert version == '0.240.025', version
+    assert app_version_is_at_least('0.240.025'), version
     assert 'Fixed/Implemented in version: **0.240.025**' in fix_doc_content
     assert 'older chat citations' in fix_doc_content.lower()
     assert 'archived PDF and tabular content' in fix_doc_content

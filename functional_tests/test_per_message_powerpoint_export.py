@@ -2,7 +2,7 @@
 # test_per_message_powerpoint_export.py
 """
 Functional test for per-message PowerPoint export.
-Version: 0.250.215
+Version: 0.261.545
 Implemented in: 0.241.033; Updated in: 0.250.215
 
 This test ensures the message export flow exposes a PowerPoint route,
@@ -22,6 +22,7 @@ import io
 import json
 import os
 import re
+import sys
 import traceback
 import zipfile
 from html import escape as _escape_html
@@ -29,9 +30,24 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
+sys.path.insert(
+    0,
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app')
+)
+
 import markdown2
 from bs4 import BeautifulSoup, NavigableString, Tag
 from PIL import Image
+
+from functions_evidence_status import append_export_evidence_notice  # noqa: E402
+from functions_message_block_revisions import resolve_block_sources_in_content  # noqa: E402
+from functions_markdown_task_lists import render_task_list_markers_as_glyphs  # noqa: E402
+from functions_export_visuals import (  # noqa: E402
+    EXPORT_VISUAL_WRAPPER_CLASSES,
+    find_export_visual_caption_node,
+    find_export_visual_wrapper,
+    get_export_visual_kind,
+)
 try:
     from pptx import Presentation
     from pptx.dml.color import RGBColor
@@ -293,6 +309,8 @@ def _load_powerpoint_helpers():
         'json': json,
         're': re,
         '_escape_html': _escape_html,
+        'append_export_evidence_notice': append_export_evidence_notice,
+        'resolve_block_sources_in_content': resolve_block_sources_in_content,
         'markdown2': markdown2,
         'BeautifulSoup': BeautifulSoup,
         'NavigableString': NavigableString,
@@ -336,6 +354,7 @@ def _load_powerpoint_helpers():
             re.IGNORECASE,
         ),
         '_normalize_content': _normalize_content,
+        'render_task_list_markers_as_glyphs': render_task_list_markers_as_glyphs,
         '_load_export_message_for_user': _fake_load_export_message_for_user,
         'download_blob_content': _fake_download_blob_content,
         '_role_to_label': lambda role: {
@@ -348,6 +367,11 @@ def _load_powerpoint_helpers():
             for citation in message.get('citations', [])
         ],
         'replace_inline_chart_blocks_with_export_html': lambda content: content,
+        'replace_inline_visual_blocks_with_export_html': lambda content, visual_assets=None: content,
+        'find_export_visual_caption_node': find_export_visual_caption_node,
+        'find_export_visual_wrapper': find_export_visual_wrapper,
+        'get_export_visual_kind': get_export_visual_kind,
+        'EXPORT_VISUAL_WRAPPER_CLASSES': EXPORT_VISUAL_WRAPPER_CLASSES,
         'decode_base64_image_data_uri': _decode_base64_image_data_uri,
         'decode_image_content': lambda image_content: ('image/png', _decode_base64_image_data_uri(image_content) or b''),
         'get_complete_image_content': lambda *_args, **_kwargs: ({}, ''),

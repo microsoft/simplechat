@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_inline_schema_generation.py
 """
 Inline Schema Generation Test
-Version: 0.239.149
+Version: 0.261.544
 Implemented in: 0.239.149
 
 This test validates that OpenAPI schemas are now generated inline directly 
@@ -33,7 +34,7 @@ def test_inline_schema_generation():
         # Get the actual chat_api function
         chat_func = None
         for rule in test_app.url_map.iter_rules():
-            if '/api/chat' in rule.rule and 'POST' in rule.methods:
+            if rule.rule == '/api/chat' and 'POST' in rule.methods:
                 chat_func = inspect.unwrap(test_app.view_functions.get(rule.endpoint))
                 break
         

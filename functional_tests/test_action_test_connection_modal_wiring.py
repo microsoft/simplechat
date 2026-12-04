@@ -2,7 +2,7 @@
 # test_action_test_connection_modal_wiring.py
 """
 Functional test for the action modal Test Connection wiring.
-Version: 0.250.217
+Version: 0.261.544
 Implemented in: 0.250.217
 
 This test ensures the action modal renders a Test Connection control for all
@@ -39,6 +39,8 @@ TEST_CONNECTION_PREFIXES = [
     "mcp",
     "snowflake",
     "tableau",
+    # Added with the Microsoft Decision action (a3f9df384).
+    "microsoft-decision",
 ]
 
 LOG_ANALYTICS_FIELD_IDS = [

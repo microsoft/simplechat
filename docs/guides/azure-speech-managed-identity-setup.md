@@ -28,6 +28,22 @@ redirect_from:
 
 Speech is the place where managed identity setup becomes very specific. The most important rule is simple: the regional endpoint that works with keys is not enough for managed identity. You need the resource-specific custom-subdomain endpoint so Azure can evaluate RBAC against the correct Speech resource.
 
+## Azure Government
+
+For Government resources, use the resource-specific endpoint from the Government
+portal, such as `https://<resource-name>.cognitiveservices.azure.us`, and set the
+deployment's `AZURE_ENVIRONMENT=usgovernment`. The configured Speech location must
+match the resource, for example `usgovvirginia`. The public-cloud `.azure.com`
+examples below are not Government endpoint examples.
+
+Version **0.261.450** preserves this endpoint for managed-identity voice discovery
+and text-to-speech synthesis rather than inferring a public-cloud endpoint from
+the region. Government/custom chat dictation continues to use the Speech SDK,
+not Fast Transcription. Service failures and incomplete recognition timeouts
+return an error rather than accepting partial text as a successful transcription.
+See the [Government Speech fix](../explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md)
+for the offline verification scope and deployment limitations.
+
 <section class="latest-release-card-grid">
     <article class="latest-release-card">
         <div class="latest-release-card-icon"><i class="bi bi-globe2"></i></div>
@@ -247,6 +263,14 @@ az role assignment list \
 ```
 
 ### Step 3: Configure Admin Settings
+
+In V2, open **Knowledge > AI Voice Conversations > Speech resource**. Enter the
+Subscription ID, Resource Group, and Resource Name, then use **Build**, or paste
+the full **Speech Resource ID**. Starting with **0.261.397**, **Save changes**
+persists that ID with the rest of the main settings draft. A rejected save keeps
+the draft on screen; resolve the reported error and retry rather than discarding
+other unsaved settings. Saving the ID does not verify Azure permissions or prove
+that synthesis succeeds.
 
 In the Admin Settings → Search & Extract → Multimedia Support section:
 

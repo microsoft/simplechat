@@ -2,8 +2,9 @@
 # test_mixed_source_chat_search_consistency.py
 """
 Functional test for mixed-source Chat and Search consistency.
-Version: 0.260.025
-Implemented in: 0.250.064; additive tabular evidence gating updated in 0.260.025
+Version: 0.261.517
+Implemented in: 0.250.064; additive tabular evidence gating updated in 0.260.025;
+derived from Enhanced Citations in 0.261.266
 
 This test ensures Phase 2 of #1057 consumes the Phase 1 #1056 contracts for
 standard and streaming Chat plus workflow Search without implementing later
@@ -34,6 +35,25 @@ SETTINGS_PATH = APP_ROOT / "functions_settings.py"
 sys.path.insert(0, str(APP_ROOT))
 
 import functions_mixed_source_orchestration as orchestration  # pyright: ignore[reportMissingImports]
+from functions_excel_accessibility import (
+    has_excel_native_inspection_intent,
+    is_excel_native_inspection_question,
+    merge_excel_native_evidence,
+)
+
+
+ORIGINAL_ASSERT_EVIDENCE_AVAILABLE = orchestration.assert_evidence_available
+
+
+def setup_module(module=None):
+    # Tabular execution and the evidence handoff recheck each authorized source through the
+    # content-screening gate (816d1448b), which reads Cosmos. These tests pin mixed-source
+    # chat and workflow search contracts, not screening; the gate has its own tests.
+    orchestration.assert_evidence_available = lambda evidence, user_id=None, **kwargs: None
+
+
+def teardown_module(module=None):
+    orchestration.assert_evidence_available = ORIGINAL_ASSERT_EVIDENCE_AVAILABLE
 
 
 def _read(path):
@@ -118,6 +138,9 @@ def _load_shared_tabular_executor(failing_file_name=None, emit_tool_invocation=T
 
     namespace = {
         "asyncio": asyncio,
+        "is_excel_native_inspection_question": is_excel_native_inspection_question,
+        "has_excel_native_inspection_intent": has_excel_native_inspection_intent,
+        "merge_excel_native_evidence": merge_excel_native_evidence,
         "has_request_context": lambda: False,
         "build_tabular_file_contexts_from_manifest": orchestration.build_tabular_file_contexts_from_manifest,
         "is_tabular_processing_enabled": lambda settings: settings.get("tabular", True),
@@ -136,6 +159,8 @@ def _load_shared_tabular_executor(failing_file_name=None, emit_tool_invocation=T
         "get_tabular_tool_thought_payloads": lambda invocations: [],
         "get_tabular_status_thought_payloads": lambda invocations, analysis_succeeded: [],
         "maybe_create_tabular_generated_output": no_generated_output,
+        # Search's durable generated-output preflight (30ad80ade) queues nothing for these questions.
+        "maybe_queue_search_tabular_generated_output": lambda **kwargs: None,
         "_build_tabular_sk_citations_from_invocations": lambda invocations: [
             {
                 "tool_name": "Tabular count",
@@ -727,6 +752,8 @@ def test_replay_collaboration_foundry_and_chat_path_contracts():
             "selection_mode": "selected",
             "document_context_requested": True,
             "selected_document_ids": ["doc-1"],
+            "model_scope_type": "group",
+            "model_scope_id": "group-1",
         },
         "conversation-1",
         "Question",
@@ -734,6 +761,8 @@ def test_replay_collaboration_foundry_and_chat_path_contracts():
     assert forwarded["selection_mode"] == "selected"
     assert forwarded["document_context_requested"] is True
     assert forwarded["selected_document_ids"] == ["doc-1"]
+    assert forwarded["model_scope_type"] == "group"
+    assert forwarded["model_scope_id"] == "group-1"
 
     chat_source = _read(ROUTE_PATH)
     template_source = _read(APP_ROOT / "templates" / "chats.html")
@@ -772,14 +801,29 @@ def test_replay_collaboration_foundry_and_chat_path_contracts():
     assert "if hybrid_search_enabled or history_grounded_search_used" not in route_source
 
 
-def test_flag_defaults_off_and_diagnostics_are_privacy_safe():
+def _derived_mixed_source_keys(settings_source):
+    """Read MIXED_SOURCE_DERIVED_SETTING_KEYS without importing configuration."""
+    for node in ast.parse(settings_source).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "MIXED_SOURCE_DERIVED_SETTING_KEYS"
+            for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError("MIXED_SOURCE_DERIVED_SETTING_KEYS is missing from functions_settings.py")
+
+
+def test_flag_follows_enhanced_citations_and_diagnostics_are_privacy_safe():
     settings_source = _read(SETTINGS_PATH)
-    assert "'enable_mixed_source_chat_search': False" in settings_source
-    assert "'enable_mixed_source_relevance_candidates': False" in settings_source
-    assert "enable_mixed_source_manifest" not in _read(ROUTE_PATH)[
-        _read(ROUTE_PATH).find("def _normalize_chat_document_context_contract"):
-        _read(ROUTE_PATH).find("def _resolve_chat_mixed_source_manifest")
-    ]
+    route_source = _read(ROUTE_PATH)
+    # Chat and Search behavior follows Enhanced Citations on every load and save rather
+    # than being a stored rollout switch; relevance candidates are an admin choice, on.
+    assert "enable_mixed_source_chat_search" in _derived_mixed_source_keys(settings_source)
+    assert "normalize_mixed_source_derived_settings(merged)" in settings_source
+    assert "normalize_mixed_source_derived_settings(settings_item)" in settings_source
+    assert "'enable_mixed_source_relevance_candidates': True" in settings_source
+    # The Phase 1 shadow manifest is retired; Chat resolves its manifest for real.
+    assert "enable_mixed_source_manifest" not in route_source
+    assert "_maybe_resolve_chat_source_manifest" not in route_source
 
     captured_events = []
     original_log_event = orchestration.log_event

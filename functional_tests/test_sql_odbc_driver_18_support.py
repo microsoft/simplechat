@@ -2,7 +2,7 @@
 # test_sql_odbc_driver_18_support.py
 """
 Functional test for SQL Server ODBC Driver 18 support.
-Version: 0.241.018
+Version: 0.261.518
 Implemented in: 0.241.009
 
 This test ensures that the application container installs the Microsoft ODBC
@@ -35,11 +35,17 @@ def test_dockerfile_installs_driver_18_runtime():
     try:
         dockerfile = read_repo_file('application', 'single_app', 'Dockerfile')
 
+        # The image installs pinned RPMs listed in docker-customization/azurelinux-packages.lock.json
+        # (through install_locked_rpms.py) instead of registering feeds and running tdnf install.
+        package_lock = read_repo_file('docker-customization', 'azurelinux-packages.lock.json')
+
         assert 'ACCEPT_EULA=Y' in dockerfile, 'Docker build should accept the Microsoft ODBC driver EULA'
-        assert 'packages.microsoft.com/azurelinux/3.0/prod/ms-non-oss' in dockerfile, \
-            'Docker build should register the Microsoft Azure Linux ms-non-oss feed'
-        assert 'msodbcsql18' in dockerfile, 'Docker build should install Microsoft ODBC Driver 18'
-        assert 'unixODBC' in dockerfile, 'Docker build should install unixODBC runtime support'
+        assert 'install_locked_rpms.py --profile common' in dockerfile, \
+            'Docker build should install the locked Azure Linux packages'
+        assert 'packages.microsoft.com/azurelinux/3.0/prod/ms-non-oss/' in package_lock, \
+            'Locked packages should come from the Microsoft Azure Linux ms-non-oss feed'
+        assert '/msodbcsql18-18.' in package_lock, 'Docker build should install Microsoft ODBC Driver 18'
+        assert '/unixODBC-2.' in package_lock, 'Docker build should install unixODBC runtime support'
         assert "find /opt/microsoft/msodbcsql18/lib64 -name 'libmsodbcsql-*.so*'" in dockerfile, \
             'Docker build should resolve the installed Driver 18 shared library path'
         assert "UsageCount=1" in dockerfile, 'Docker build should create a deterministic odbcinst.ini registration'

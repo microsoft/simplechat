@@ -2,7 +2,7 @@
 # test_global_action_user_audit_fallback.py
 """
 Functional test for global action audit user fallback.
-Version: 0.239.103
+Version: 0.261.499
 Implemented in: 0.239.103
 
 This test ensures that save_global_action() resolves a missing user ID from
@@ -49,18 +49,21 @@ def _load_functions_global_actions(fake_container, current_user_id):
         TRIGGER = 'trigger'
 
     keyvault_stub.SecretReturnType = SecretReturnType
-    keyvault_stub.keyvault_plugin_save_helper = lambda action_data, scope_value, scope: action_data
+    keyvault_stub.keyvault_plugin_save_helper = (
+        lambda action_data, scope_value, scope, existing_plugin=None: action_data
+    )
     keyvault_stub.keyvault_plugin_get_helper = (
         lambda action_data, scope_value, scope, return_type: action_data
     )
     keyvault_stub.keyvault_plugin_delete_helper = lambda action, scope_value, scope: None
 
     original_modules = {}
-    for module_name, module_stub in {
+    # Each stub lies over its real module, so names the app imports later still exist.
+    for module_name, module_stub in importlib.import_module("test_support.app_stubs").overlay_real_modules({
         'config': config_stub,
         'functions_authentication': auth_stub,
         'functions_keyvault': keyvault_stub,
-    }.items():
+    }).items():
         original_modules[module_name] = sys.modules.get(module_name)
         sys.modules[module_name] = module_stub
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+# test_vision_model_parameter_fix.py
 """
 Functional test for Multi-Modal Vision Analysis parameter fix.
-Version: 0.233.201
+Version: 0.261.518
 Implemented in: 0.233.201
 
 This test ensures that vision analysis correctly uses max_completion_tokens 
@@ -32,7 +33,11 @@ def test_vision_test_parameter_handling():
             '"model": vision_model,',  # Model parameter
             'api_params["max_completion_tokens"] = 50',  # o-series/gpt-5 parameter
             'api_params["max_tokens"] = 50',  # Other models parameter
-            "if ('o1' in vision_model_lower or 'o3' in vision_model_lower or 'gpt-5' in vision_model_lower):",  # Model detection
+            # Model detection now checks the deployment and the model name.
+            "'o1' in vision_model_lower or",
+            "'gpt-5' in vision_model_lower or",
+            "'o1' in vision_model_name_lower or",
+            "'gpt-5' in vision_model_name_lower",
             'gpt_client.chat.completions.create(**api_params)'  # Dynamic parameter usage
         ]
         

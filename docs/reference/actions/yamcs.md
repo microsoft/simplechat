@@ -4,6 +4,7 @@ title: "Yamcs"
 description: "Reference for the Yamcs SimpleChat action."
 section: "Reference"
 audience: user
+version: "0.261.442"
 ---
 
 <!-- action-slug: yamcs -->
@@ -24,11 +25,30 @@ Use it for mission-control visibility. Do not use it for commanding; the plugin 
 - If the server sits behind a reverse proxy that challenges callers, the username and password that proxy expects.
 - Users also need access to the action through workspace or governance policy where applicable.
 
+
 ## Configuration overview
 
-Set Server URL, Instance, Processor, Authentication Method, credentials, Max Rows, Timeout, Verify TLS, and optional read-only archive SQL.
+Set Server URL, Instance, Processor, primary Yamcs Authentication Method, credentials, Max Rows, Timeout, Verify TLS, and optional read-only archive SQL.
+
+Reverse proxy credentials now live in **Authentication** under **Reverse proxy authentication**, not in Configuration. Turn that switch on only when a proxy in front of Yamcs challenges SimpleChat before the request reaches Yamcs. The proxy username, password, or reusable identity fields appear there when needed.
+
+Connection testing appears in **Authentication**, after both Yamcs and optional proxy credentials. The V2 editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
 
 Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
+
+## TLS verification
+
+**Verify TLS** is enabled by default so the action checks the HTTPS server's
+identity against its trusted CA bundle. As of Development **0.261.442**, the
+selected setting is honored during connection testing, initial login, action
+requests, and token renewal, including when an environment CA bundle is configured.
+
+Disabling verification is an explicit diagnostic choice that weakens server
+identity checks; a failed verified connection is never retried without
+verification. For organization-issued certificates, use the
+[existing container CA workflow](../../guides/docker-customization.md#custom-certificate-authorities)
+with verification enabled. That certificate mechanism and the destination checks
+below are unchanged.
 
 ## Reaching a Yamcs server behind an authenticating proxy
 
@@ -42,6 +62,30 @@ even though the Yamcs configuration is correct.
 HTTP Basic `Authorization` header on every request, which satisfies the proxy and is then
 consumed before Yamcs sees it. Leave it off when you reach Yamcs directly, such as a local
 simulator, so no unnecessary credential is sent.
+
+### Destination checks and existing proxy configurations
+
+Implemented in version: **0.261.435** (`application/single_app/config.py`).
+
+The action still connects to the configured Yamcs/proxy Server URL; enabling
+reverse-proxy authentication adds credentials, not a localhost routing hop.
+A reachable private proxy FQDN remains valid. Apache forwarding to localhost on
+its own machine is not the same as SimpleChat requesting localhost.
+
+The destination guard refuses loopback, link-local and cloud infrastructure
+targets, even when DNS or a redirect hides the address. In Azure App Service,
+a localhost Server URL points to the SimpleChat worker/container, not a remote
+Yamcs server or simulator. Expose a simulator through an appropriate reachable
+service endpoint rather than treating an operator's localhost as a server URL.
+
+Unchanged connections retain their credentials, supported Verify TLS behavior,
+timeouts and reusable/personal identity sources. No Authentication plus proxy
+Basic auth and API Key plus proxy Basic auth remain supported. Changing the
+connection origin requires explicit credential replacement or clearing; rotating
+credentials at the same origin does not.
+
+See [connection destinations and compatibility]({{ '/guides/workspace-agents-and-actions/' | relative_url }}#connection-destinations-and-compatibility)
+for redirect and deployment-wide forward-proxy upgrade considerations.
 
 ### Which authentication methods it can be combined with
 
@@ -57,7 +101,7 @@ unsupported:
 | Access Token | No | The bearer token also needs `Authorization`. |
 
 Choosing a blocked combination is reported when you save the action and when you use
-**Test Yamcs Connection**, so the conflict surfaces before an agent depends on it.
+the Authentication connection check, so the conflict surfaces before an agent depends on it.
 
 ### Supplying the proxy credential
 
@@ -71,8 +115,37 @@ it there updates every action that points at it, so a new password does not requ
 the action. Only username and password identities appear in this list, because HTTP Basic
 authentication is always a username and password pair.
 
-An identity resolves within the workspace that owns the action. A personal action paired
-with a personal identity therefore uses that person's own credential.
+An ordinary reusable identity resolves within the workspace that owns the action.
+A personal action paired with a personal identity therefore uses that person's own
+credential; a group/global reference remains a group/global credential.
+
+### Each user's personal identity
+
+Fixed/Implemented in version: **0.261.333** (`application/single_app/config.py`).
+
+For a shared global or group action, choose **Each user's personal identity** as
+the credential source when every operator must sign in independently. Service
+and proxy sources are separate. A proxy-only deployment can keep Yamcs
+**No Authentication** and request only the user's proxy username/password.
+A directly authenticated Yamcs deployment can instead request its service
+username/password, API key, or bearer token.
+
+Chat requests the missing identity when the action is actually used. The user
+selects an existing compatible personal identity or saves a new one in the
+credential card, then chooses **Save and continue**. The shared action and agent
+are unchanged, and completed work is not replayed. This works with direct action
+orchestration as well as an agent assigned to the action.
+
+Personal credentials use configured Key Vault storage when enabled, otherwise
+existing Cosmos identity storage. They are not conversation messages. Users can
+complete this setup for an authorized shared action even when personal workspace
+authoring is disabled.
+
+Personal sources retain the proxy/service header restrictions above. Save the
+action and use it in chat to check a personal identity; ordinary draft connection
+testing cannot substitute a shared credential for it.
+
+See [Use your own credentials with a shared action]({{ '/guides/personal-action-credentials/' | relative_url }}).
 
 ## Related
 

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
+# test_azure_di_parameter_fix.py
 """
 Azure Document Intelligence Parameter Fix Test
 
 This test validates that the Azure Document Intelligence API parameters
 are correctly formatted to prevent the "urlSource or base64Source is required" error
 when processing PDF files through the document upload functionality.
+Version: 0.261.544
+Implemented in: 0.229.001
 """
 
 import sys
@@ -81,15 +84,20 @@ def test_api_consistency_with_settings_route():
         content_source = inspect.getsource(extract_content_with_azure_di)
         
         # Read settings route source
-        with open(os.path.join(os.path.dirname(__file__), '..', 'route_backend_settings.py'), 'r') as f:
+        with open(os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'route_backend_settings.py'), 'r', encoding='utf-8') as f:
             settings_source = f.read()
         
         # Check that both use the same parameter patterns
         content_has_base64 = '{"base64Source": base64_source}' in content_source
         settings_has_base64 = '{"base64Source": base64_source}' in settings_source
         
-        content_has_document = 'model_id="prebuilt-read"' in content_source and 'document=f' in content_source
-        settings_has_document = 'model_id="prebuilt-read"' in settings_source and 'document=f' in settings_source
+        # The stable SDK takes the request as body= with the chosen model id
+        # (prebuilt-read, or prebuilt-layout in layout mode); document= is gone.
+        def _uses_body_request(source):
+            return '"prebuilt-read"' in source and 'model_id=model_id' in source and 'body=' in source
+
+        content_has_document = _uses_body_request(content_source)
+        settings_has_document = _uses_body_request(settings_source)
         
         if content_has_base64 and settings_has_base64:
             print("✅ Both modules use consistent base64Source parameter format")

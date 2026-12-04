@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for workspace endpoint disabled-state suppression.
-Version: 0.240.005
+Version: 0.261.551
 Implemented in: 0.240.005
 
 This test ensures the workspace endpoint module only loads when the endpoints
@@ -44,8 +44,9 @@ def test_workspace_endpoint_disabled_state_quiet():
     assert 'console.info("[WorkspaceEndpoints] Endpoint management is disabled; skipping endpoint load.");' in js_content, (
         "Expected disabled endpoint loads to be logged quietly instead of shown as a toast."
     )
+    # #904 (c1a0637c4) also gates the module on the user's endpoint governance.
     assert (
-        "{% if settings.per_user_semantic_kernel and settings.enable_semantic_kernel and settings.allow_user_custom_endpoints and settings.enable_multi_model_endpoints %}"
+        "{% if settings.per_user_semantic_kernel and settings.enable_semantic_kernel and settings.allow_user_custom_endpoints and settings.enable_multi_model_endpoints and workspace_governance.user_endpoints %}"
         in workspace_template
     ), "Expected workspace.html to gate the endpoint module behind the same conditions as the endpoints tab."
     assert (
