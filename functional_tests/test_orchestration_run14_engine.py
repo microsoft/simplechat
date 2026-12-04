@@ -133,8 +133,46 @@ def test_an_author_that_cannot_write_the_program_says_why_and_is_not_asked_again
     print("Test passed!")
 
 
+def test_a_text_reading_step_given_spreadsheets_says_so_and_is_not_run_again_unchanged():
+    print("Testing a document analysis step that was given spreadsheets...")
+    import functions_orchestration_adapters as adapters
+    from functions_orchestration_result_contracts import ResultContractError
+    from functions_orchestration_schema import FAILURE_MESSAGES, safe_failure
+
+    authorized = adapters.AUTHORIZATION_STATUS_AUTHORIZED
+    manifest = [
+        {"document_id": "a", "authorization_status": authorized, "source_kind": "narrative"},
+        {"document_id": "b", "authorization_status": authorized, "source_kind": "tabular"},
+        {"document_id": "c", "authorization_status": authorized, "source_kind": "tabular"},
+    ]
+    try:
+        adapters._require_internal_narrative_sources(manifest, ["a", "b", "c"])
+        raise AssertionError("A spreadsheet was accepted by a text-reading step.")
+    except ResultContractError as error:
+        refused = error
+    assert refused.code == "result_native_compute_required"
+    assert refused.source_counts["source_count"] == 3 and refused.source_counts["tabular_source_count"] == 2
+    assert refused.source_counts["narrative_source_count"] == 1
+
+    result = adapters._narrative_sources_failure(refused)
+    assert result["status"] == "failed" and result["failure"]["code"] == "narrative_sources_required"
+    assert result["summary"] == FAILURE_MESSAGES["narrative_sources_required"]
+    assert "spreadsheets" in result["summary"] and "could not complete" not in result["summary"]
+    # The step says the same plan fails the same way: the server asks for another plan.
+    assert result["failure"]["repeats_on_retry"] is True
+    assert result["failure_cause"]["tabular_source_count"] == 2
+    # The saved failure keeps its code and that the same plan repeats it.
+    saved = safe_failure(result["failure"], step_id="analyze", capability_id="document_analyze")
+    assert saved["code"] == "narrative_sources_required" and saved["repeats_on_retry"] is True
+    # Any other failure of the step is reported as before.
+    assert adapters._narrative_sources_failure(ResultContractError("result_runtime_unavailable")) is None
+    assert adapters._narrative_sources_failure(ValueError("x")) is None
+    print("Test passed!")
+
+
 if __name__ == "__main__":
     test_the_latest_time_of_a_group_equals_the_cell_it_came_from()
     test_a_join_that_pairs_no_row_is_described_to_the_author()
     test_an_author_that_cannot_write_the_program_says_why_and_is_not_asked_again()
+    test_a_text_reading_step_given_spreadsheets_says_so_and_is_not_run_again_unchanged()
     sys.exit(0)
