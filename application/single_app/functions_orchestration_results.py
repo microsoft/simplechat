@@ -7,6 +7,7 @@ settings owner, model, artifact publisher, or global result catalog is imported.
 
 import hashlib
 import json
+import time
 from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -59,6 +60,7 @@ MAX_PREVIEW_BYTES = 16 * 1024
 MAX_PREVIEW_ITEMS = 20
 MAX_UPSTREAM_RESULTS = 64
 MAX_LINEAGE_RESULTS = 256
+RESULT_SECTION_CHECK_SECONDS = 5.0
 _COLLECTION_KINDS = frozenset({"records-v1", "evidence-set-v1", "source-set-v1"})
 _TEXT_KINDS = frozenset({"text-v1", "markdown-v1"})
 # Single JSON values streamed as encoded fragments.
@@ -501,6 +503,12 @@ class OrchestrationResults:
         self.max_result_bytes = store.max_size_bytes if max_result_bytes is None else max_result_bytes
         integer(self.max_result_bytes, minimum=1)
         self._read_operation = ContextVar("orchestration_result_read", default=None)
+        # Seconds between two checks made while one result is being read, section by section.
+        self.section_check_interval = RESULT_SECTION_CHECK_SECONDS
+        self.monotonic = time.monotonic
+        # How many checks this service made and how many a read in progress did not need.
+        self.checks_made = 0
+        self.checks_paced = 0
 
     @contextmanager
     def read_operation(self):
@@ -534,6 +542,31 @@ class OrchestrationResults:
             operation.active = False
             if fresh is not None:
                 fresh.active = False
+            self.access._read_operation.reset(authority_token)
+            self._read_operation.reset(token)
+
+    @contextmanager
+    def single_check(self):
+        """One check of a result and everything it was prepared from, read once each.
+
+        A result's check authorizes its producer, then every result in its lineage, and
+        each of those read the conversation and its run again: four reads a result, though
+        the conversation is one document and a turn's results share a few runs. Inside this
+        boundary each document and manifest is read once, now. Nothing is kept when it
+        ends, so the next check reads everything again: this removes repeats within one
+        check, never a check. It spans no write and no wait, and nests inside a bounded
+        read without changing it.
+        """
+        if _current_read_operation(self._read_operation) is not None:
+            yield
+            return
+        operation = _ResultReadOperation()
+        token = self._read_operation.set(operation)
+        authority_token = self.access._read_operation.set(operation)
+        try:
+            yield
+        finally:
+            operation.active = False
             self.access._read_operation.reset(authority_token)
             self._read_operation.reset(token)
 
@@ -812,8 +845,11 @@ class OrchestrationResults:
         if type(reference) is not ResultRef or type(require_current_sources) is not bool:
             raise ResultContractError("result_reference_untrusted")
         reference.completeness.require_readable(allow_partial=allow_partial)
-        manifest = self._load_manifest(reference)
-        self._authorize_lineage(reference.producer, manifest["lineage"], force_current=require_current_sources)
+        with self.single_check():
+            manifest = self._load_manifest(reference)
+            self._authorize_lineage(
+                reference.producer, manifest["lineage"], force_current=require_current_sources,
+            )
         return OrchestrationResultReader(
             self, reference, manifest, allow_partial=allow_partial, require_current_sources=require_current_sources,
         )
@@ -873,13 +909,33 @@ class OrchestrationResultReader:
         self._source_snapshots = {}
         self._external_sources = set()
         self._changed = False
+        self._last_check = None
 
     def recheck(self):
         self.reference.completeness.require_readable(allow_partial=self._allow_partial)
-        self._service._load_manifest(self.reference)
-        self._changed, self._source_snapshots, self._external_sources = self._service._authorize_lineage(
-            self.reference.producer, self._manifest["lineage"], force_current=self._require_current_sources,
-        )
+        with self._service.single_check():
+            self._service._load_manifest(self.reference)
+            self._changed, self._source_snapshots, self._external_sources = self._service._authorize_lineage(
+                self.reference.producer, self._manifest["lineage"],
+                force_current=self._require_current_sources,
+            )
+        self._service.checks_made += 1
+        self._last_check = self._service.monotonic()
+
+    def _recheck_while_reading(self):
+        """The check between two stored sections of one read, at most once an interval.
+
+        A read is checked when it starts and again before its receipt is given, so nothing
+        is handed on from a result whose access went away meanwhile. Checking before every
+        section as well made a result stored in many sections spend its read authorizing.
+        """
+        if (
+            self._last_check is None
+            or self._service.monotonic() - self._last_check >= self._service.section_check_interval
+        ):
+            self.recheck()
+        else:
+            self._service.checks_paced += 1
 
     def metadata(self):
         self.recheck()
@@ -915,7 +971,7 @@ class OrchestrationResultReader:
         return _collection_manifest(self.reference.producer, self.reference.output_name, output["storage"])
 
     def _load_section(self, reference):
-        self.recheck()
+        self._recheck_while_reading()
         if type(reference) is not dict or type(reference.get("size_bytes")) is not int:
             raise ResultContractError("result_reference_untrusted")
         if reference["size_bytes"] > MAX_VALUE_BYTES:

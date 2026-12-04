@@ -261,7 +261,14 @@ other work before it merged, so it was renumbered.
 | 78 | What each earlier result is, and its documents, are not given to a plan that is revised or edited. | 0.261.552 run (1 revision refused `producer_not_found`; 1 reply listed a used file as not used) | Changed in 0.261.553: worked out again from the conversation's runs for the results the turn holds. |
 | 79 | The answer check holds one step to another step's deliverable, and to where an internal image token was written. Its reason is quoted in the reply. | 0.261.552 run (1 turn, both attempts; 2 replies) | Changed in 0.261.553: the check is given the plan's division of the work and what the answer holds in place of a token; the reply states what was asked for. The check by claims (section 6) is still not built. |
 | 80 | An action call that returns an error is a completed step with no finding, and an action is chosen by an opaque reference. | 0.261.552 run (2 turns) | Partly changed in 0.261.553: actions are named `act:N` to the planner, a refused argument is a finding the action may correct, and every call is logged. Decided 3 December 2026 and built in 0.261.553: a step whose every call failed now fails, and a step of an action whose functions only read (`READ_ONLY_ACTION_TYPES`, the action's stored type) runs again without confirmation. One type is listed; others are added as their plugins are read. |
-| 81 | Nothing judges whether what a gather step returned is enough before the answer is written. | 0.261.552 run (1 web research step: one search, one source) | Open. Not built. Section 3.2. |
+| 81 | Nothing judges whether what a gather step returned is enough before the answer is written. | 0.261.552 run (1 web research step: one search, one source) | Built in 0.261.555 behind `enable_chat_orchestration_gather_again`, off by default, as a judgment after the answer: the answer check says which requirements the answer met only by stating a gap, the answer is held, and the planner is asked once for a plan that gathers more. Not measured. A judgment before the answer is written is still not built. See `ORCHESTRATION_GATHER_AGAIN.md`. |
+| 82 | One check of a retained result reads the conversation and the run four times for every result it was prepared from, and a file render makes each check twice. | 0.261.553 run (14.2 million database calls in four hours; one conversation document read 702,839 times; median file render 115 seconds) | Changed in 0.261.554: a check reads each document once, the second check is gone, and a read in progress checks between sections at most once in five seconds. Open until a rerun shows the checks each render makes, which is now logged. |
+| 83 | The next attempt at a file is made by the scheduler, which has no signed-in session, and a paused run with only files left is not deferred to its request. | 0.261.553 run (4 turns lost every file to `output_sign_in_required`) | Changed in 0.261.554: the run that owns the step makes the attempt for a file whose results need the session; the scheduler leaves those files and those runs alone; an interrupted attempt is reported as interrupted. |
+| 84 | A failed attempt the server decided to follow, and then could not prepare, holds new requests and the page for the start grace. | 0.261.553 run (1 request refused, 2 pages left on Stop) | Changed in 0.261.554: the preparation is tried again after a concurrent write, and the end of the turn is recorded on the attempt. |
+| 85 | A datetime minimum or maximum is rewritten in one text form and no longer equals its cell; a join that pairs no row is not said to the author. | 0.261.553 run (1 wrong answer) | Changed in 0.261.554. |
+| 86 | The calculation's author has no reply for "no program can compute this", and the engine cannot split a cell that holds several values. | 0.261.553 run (1 turn, 3 attempts) | Changed in 0.261.554: the author can say so and the planner is told, and a `split` step gives one row for each value of a cell. |
+| 87 | A text-reading step that takes its sources from an earlier result is refused at run time when they hold spreadsheets, with no reason given. | 0.261.553 run (1 turn, 3 attempts) | Partly changed in 0.261.554: the failure states it and the planner is asked for another plan. Reading what it can and reporting the rest (principle 5) is not built. |
+| 88 | A requirement the answer check adds itself can be reported as conflicting with the instruction, and then holds the content back. | 0.261.553 run (2 files) | Changed in 0.261.554 for the requirement about information limits. |
 
 ### 5.1.1 After the next run
 
@@ -347,6 +354,12 @@ The run on 0.261.552 was made on 3 December 2026 (86 cases: 68 passed, 15 partia
 two revisions were accepted and both turns completed; one was refused (item 78). Its findings
 are items 77 to 81, built in 0.261.553 except where an item says otherwise. The fix document is
 `ORCHESTRATION_NINTH_RUN_FINDINGS_FIX.md`.
+
+The run on 0.261.553 was made on 4 December 2026 (120 cases: 96 passed, 20 partial, 4 failed;
+the 86 repeated cases 65, 18 and 3; 227 turns, 239 runs, 20 failed). Plan revision was asked
+for four times and accepted four times: two turns then completed and two failed the same way
+again (items 86 and 87). Its findings are items 82 to 88, built in 0.261.554 except where an
+item says otherwise. The fix document is `ORCHESTRATION_TENTH_RUN_FINDINGS_FIX.md`.
 
 None of it is measured until the next run.
 

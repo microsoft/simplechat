@@ -64,7 +64,7 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
-from functions_orchestration_progress import ProgressLedger
+from functions_orchestration_progress import ProgressLedger, gather_again_admitted
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
@@ -1352,14 +1352,20 @@ def _render_dependency_step(
         'build_step_result': build_step_result, 'build_failure': build_failure,
         'settings': settings, 'user_id': user_id, 'cancel_requested': cancel_requested,
     }
-    with orchestration_file_policy(allow_generated_files=saved_result is None):
+    # The run that owns a file step makes every attempt at its file, the first and the ones
+    # after an interrupted attempt (from 0.261.554). It holds the identity the file's results
+    # are authorized with; the scheduler does not. A file that is already saved is only read.
+    pending = saved_result is None or (
+        type(saved_result) is dict and saved_result.get('status') == STEP_STATUS_WAITING
+    )
+    with orchestration_file_policy(allow_generated_files=pending):
+        observe = lambda facts: _log_render_attempt(context, step, facts)
         if saved_result is None:
-            result = rendering.execute_render_file(
-                step, context, **arguments,
-                observe_render=lambda facts: _log_render_attempt(context, step, facts),
-            )
+            result = rendering.execute_render_file(step, context, **arguments, observe_render=observe)
         else:
-            result = rendering.resume_render_file(step, context, saved_result, **arguments)
+            result = rendering.resume_render_file(
+                step, context, saved_result, **arguments, observe_render=observe, continue_attempt=pending,
+            )
     diagnostic = result.pop('render_diagnostic', None) if type(result) is dict else None
     if type(result) is dict and result.get('status') == STEP_STATUS_FAILED:
         _log_render_step_failure(context, step, result, diagnostic, resumed=saved_result is not None)
@@ -1609,6 +1615,11 @@ def _execute_dependency_plan(
     context.completeness_store = getattr(checkpoints, 'store', None)
     context.completeness_binding = getattr(checkpoints, 'binding', None)
     context.completeness_final_step = (plan.get('final_response') or {}).get('step_id')
+    # Whether an answer that states a gap in what was gathered is held for another gather.
+    context.gather_again_admitted = gather_again_admitted(
+        settings, steps, attempt_index=getattr(context, 'attempt_index', 1),
+        followed=getattr(context, 'failure_followed', False),
+    )
     context.completeness_final_output = (plan.get('final_response') or {}).get('output_name')
     context.completeness_context_only_step_ids = context_only_review_step_ids(steps)
     context.completeness_plan_scope = [

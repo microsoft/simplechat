@@ -217,7 +217,10 @@ def test_saved_run_publishes_without_model_replay(harness):
     assert current["task_results"] == original["task_results"]
     assert current["started_at"] == original["started_at"]
     assert current["execution_deadline_at"] == original["execution_deadline_at"]
-    assert len(harness.model_calls) == 1 and logs == []
+    # The scheduler says which paused run it worked on and how it stood afterwards (0.261.554).
+    assert len(harness.model_calls) == 1
+    assert [message for message, _ in logs] == ["[ORCHESTRATION_RUNS] The scheduler worked on a paused run."]
+    assert logs[0][1]["extra"]["continued_by"] == "scheduler" and logs[0][1]["extra"]["status"] == "completed"
     assert [value[0] for value in queries.calls] == ["cleanup_runs", "runs", "outputs"]
     assert [value[3]["max_item_count"] for value in queries.calls] == [4, 4, 8]
 

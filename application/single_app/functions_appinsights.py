@@ -188,7 +188,7 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # What the first and the previous corrected planning attempts were refused for.
     "firstvalidationrule", "previousvalidationrule",
     # The kind of run an agent's question to the user belongs to (chat or orchestration).
-    "continuationmode",
+    "continuationmode", "continuedby",
     # What a question's specification was instead of a JSON object, and the first rule its
     # requested schema departed from.
     "specificationkind", "firstschemaproblemrule",
