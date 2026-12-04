@@ -370,7 +370,7 @@ export function WorkspaceEditorFrame({
                                 <legend className="sr-only">{readOnly ? 'Configuration details' : 'Configuration'}</legend>
                                 {sections.map((section) => section.id === 'advanced' ? (
                                     <details key={section.id} id={`${prefix}-${section.id}`} tabIndex={-1}
-                                        className="glass glass-edge group/editor-section admin-settings-distinct editor-section scroll-mt-2 rounded-2xl border-edge-strong">
+                                        className="glass-card glass-edge group/editor-section admin-settings-distinct editor-section scroll-mt-2 rounded-2xl border-edge-strong">
                                         <summary className={clsx(
                                             'flex cursor-pointer list-none items-start gap-3 rounded-2xl bg-surface-2 p-4 sm:px-5',
                                             'group-open/editor-section:rounded-b-none group-open/editor-section:border-b group-open/editor-section:border-edge-strong',

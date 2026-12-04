@@ -62,7 +62,7 @@ export function SectionCard({
             aria-label={ariaLabel}
             aria-labelledby={ariaLabel ? undefined : titleId}
             className={clsx(
-                'glass glass-edge rounded-2xl',
+                'glass-card glass-edge rounded-2xl',
                 'admin-settings-distinct scroll-mt-4 border-edge-strong',
                 className,
             )}

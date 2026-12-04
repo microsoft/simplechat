@@ -460,7 +460,8 @@ html[data-font-size='xl'] {
     /*
      * The single glass primitive. backdrop-filter is genuinely expensive, so this is
      * applied to a bounded set of persistent chrome surfaces (rail, header, composer,
-     * drawers) and never to repeated list items such as message bubbles.
+     * drawers) and never to repeated list items such as message bubbles, or to the cards in
+     * a page (.glass-card below).
      *
      * In every backdrop-filter pair in this file the -webkit- declaration comes first and
      * the standard one last. The production build's optimizer (Lightning CSS, run by
@@ -480,6 +481,21 @@ html[data-font-size='xl'] {
     .glass-flat {
         background-color: var(--surface-1);
         border: 1px solid var(--edge);
+    }
+
+    /*
+     * In-page card: the .glass surface, edge and shadow without the blur. A card sits in the
+     * page flow with only the page backdrop behind it, whose wide, soft gradients look the
+     * same blurred or not, so a blur there would cost a backdrop pass per card for nothing.
+     * It would also make each card the containing block for its fixed-position descendants
+     * and a stacking context: a dialog a card renders in place (AdminModal does) would be
+     * confined to the card, and a menu hanging past a card's edge would be drawn under the
+     * next card. GlassPanel's default elevation, SectionCard and the editor sections use it.
+     */
+    .glass-card {
+        background-color: var(--surface-1);
+        border: 1px solid var(--edge);
+        box-shadow: var(--shadow-glass);
     }
 
     .glass-raised {
@@ -539,10 +555,15 @@ html[data-font-size='xl'] {
  *
  * A utility rather than a component class, so a breakpoint variant can apply it:
  * ConversationDrawer.tsx uses `max-xl:glass-solid`, the breakpoint of its `xl:static`.
+ *
+ * Nothing shows through an opaque panel, so it drops the glass blur as well: on a phone the
+ * drawer covers nine tenths of the screen, and a blur there would be paid for and never seen.
  */
 @utility glass-solid {
     background-color: var(--backdrop-base);
     background-image: linear-gradient(var(--surface-1), var(--surface-1));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 
 @layer utilities {
@@ -895,6 +916,7 @@ html[data-font-size='xl'] {
     @media (prefers-reduced-transparency: reduce) {
         .glass,
         .glass-flat,
+        .glass-card,
         .glass-raised,
         .glass-modal {
             background-color: var(--surface-solid);
