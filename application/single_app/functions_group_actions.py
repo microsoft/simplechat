@@ -27,6 +27,7 @@ from functions_workspace_identities import (
 )
 from functions_governance import ensure_action_type_access, filter_actions_by_action_type_access
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
+from functions_m365_enterprise import require_m365_action_source_enabled
 from json_schema_validation import is_legacy_msgraph_type, normalize_m365_action_payload, validate_legacy_action_update
 from functions_legacy_action_management import (
     authorize_scoped_mcp_secret_read,
@@ -155,6 +156,7 @@ def save_group_action(group_id: str, action_data: Dict[str, Any], user_id: Optio
     except exceptions.CosmosResourceNotFoundError:
         pass
     validate_legacy_action_update(submitted_action, existing_action, 'group_id', group_id)
+    require_m365_action_source_enabled(payload)
     validate_mcp_tool_pinning_for_save(payload, existing_action)
     legacy_type = is_legacy_msgraph_type(payload.get('type'))
     if legacy_type:

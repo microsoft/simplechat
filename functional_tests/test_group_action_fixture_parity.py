@@ -1,7 +1,7 @@
 # test_group_action_fixture_parity.py
 """
 Per-route shape parity between the M4 group action UI fixture and the real routes.
-Version: 0.261.161
+Version: 0.261.556
 Implemented in: 0.261.161
 
 The V2 group Actions workbench and its editor mock the network with the closed HTTP fixture
@@ -246,7 +246,7 @@ def modelled(environment, monkeypatch):  # noqa: F811 - the imported harness fix
         {"type": entry["type"], "display": entry["display"], "description": entry["description"]}
         for entry in new_fixture().types
     ]
-    environment.routes["get_plugin_types"] = lambda allowed_type_filter=None: jsonify(discovered)
+    environment.routes["get_plugin_types"] = lambda allowed_type_filter=None, m365_scope=None: jsonify(discovered)
     environment.routes["build_action_editor_types"] = sys.modules["functions_workspace_authoring"].build_action_editor_types
     return environment
 

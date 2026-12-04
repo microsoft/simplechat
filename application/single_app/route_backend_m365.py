@@ -30,9 +30,15 @@ from functions_m365_connections import (
     COMPLETION_MODES,
     CONNECTION_CALLBACK_PATH,
     get_m365_connection_service,
+    m365_missing_source_scopes,
     workflow_connection_readiness,
 )
 from functions_m365_context import _identifier
+from functions_m365_enterprise import (
+    get_m365_source_policy,
+    m365_enabled_sources,
+    require_m365_sources_enabled,
+)
 from functions_ui_pages import render_page
 from swagger_wrapper import swagger_route, get_auth_security
 
@@ -175,6 +181,15 @@ def _visible_workflow_bindings(page, user_id, tenant_id):
         if workflows[key] is not None:
             items.append({**approval, "workflow": workflows[key]})
     return {**page, "items": items}
+
+
+def _requested_sources(value):
+    """Source names in a request body; validation of their shape stays with the service."""
+    if isinstance(value, dict):
+        return [source for source in value if isinstance(source, str)]
+    if isinstance(value, list):
+        return [source for source in value if isinstance(source, str)]
+    return []
 
 
 def _error_details(exc):
@@ -509,6 +524,7 @@ def register_route_backend_m365(bp):
         return jsonify({
             "success": True,
             "connection": get_m365_connection_service().read_chat_connection(user_id, tenant_id),
+            "available_sources": m365_enabled_sources(),
             "csrf_token": get_m365_csrf_token(),
         })
 
@@ -522,6 +538,7 @@ def register_route_backend_m365(bp):
         data = _body()
         if "sources" not in data or set(data) - {"sources", "completion"}:
             raise ValueError("Select only the Microsoft 365 sources to reconnect.")
+        require_m365_sources_enabled(_requested_sources(data["sources"]))
         result = get_m365_connection_service().start_profile_chat_connection(
             user_id, tenant_id, data["sources"], _callback_uri(CHAT_CALLBACK_PATH),
             completion=_completion_mode(data),
@@ -549,6 +566,7 @@ def register_route_backend_m365(bp):
         return jsonify({
             "success": True,
             "preferences": get_m365_approval_service().get_preferences(user_id),
+            "available_sources": m365_enabled_sources(),
             "csrf_token": get_m365_csrf_token(),
         })
 
@@ -559,7 +577,13 @@ def register_route_backend_m365(bp):
     def save_m365_profile_preferences():
         user_id, _tenant_id = _subject()
         validate_m365_csrf()
-        preferences = get_m365_approval_service().update_preferences(user_id, _body())
+        changes = _body()
+        # No preference for a source the organization has not turned on.
+        require_m365_sources_enabled([
+            *_requested_sources(changes.get("sources")),
+            *_requested_sources(changes.get("extended_analysis")),
+        ])
+        preferences = get_m365_approval_service().update_preferences(user_id, changes)
         return jsonify({"success": True, "preferences": preferences})
 
     @bp.route("/api/m365/sources/<source>/revoke", methods=["POST"])
@@ -639,9 +663,18 @@ def register_route_backend_m365(bp):
         # Settings are initialized before an authenticated profile request.
         from functions_settings import get_settings
         user_id, tenant_id = _subject()
+        connection = get_m365_connection_service().current_connection(user_id, tenant_id)
+        policy = get_m365_source_policy()
+        missing = {}
+        if connection and connection.get("status") not in (None, "disconnected"):
+            missing = m365_missing_source_scopes(
+                connection.get("sources") or [], connection.get("authorized_scopes"), policy,
+            )
         return jsonify({
             "success": True,
-            "connection": get_m365_connection_service().current_connection(user_id, tenant_id),
+            "connection": connection,
+            "available_sources": m365_enabled_sources(policy),
+            "missing_permissions": missing,
             "workflow_connections": workflow_connection_readiness(get_settings()),
             "csrf_token": get_m365_csrf_token(),
         })
@@ -656,6 +689,7 @@ def register_route_backend_m365(bp):
         data = _body()
         if set(data) - {"sources", "scopes", "completion"}:
             raise ValueError("Invalid connection fields.")
+        require_m365_sources_enabled(_requested_sources(data.get("sources")))
         completion = _completion_mode(data)
         session_binding = secrets.token_urlsafe(32)
         session["m365_workflow_oauth_binding"] = session_binding

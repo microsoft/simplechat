@@ -114,7 +114,7 @@ export function describeChatConnection(status: string, sources: M365Source[], pe
 }
 
 const SOURCE_PERMISSIONS_HELP =
-    'Each source includes the permissions for all of its supported operations. Calendar includes reading events, creating invitations, mailbox timezone and recipient lookup. Email includes reading messages, managing drafts and read state, sending mail and recipient lookup. OneDrive and SPO include file discovery and reading. Microsoft shows the permissions before you consent.';
+    'Each source asks only for the permissions of the operations your administrator turned on: reading is always included, and sending mail, managing drafts and read state, creating invitations and recipient lookup only when they are allowed. When your administrator allows more, reconnect to grant it. Microsoft shows the permissions before you consent.';
 
 const SELECT_CLASS =
     'mt-1.5 w-full rounded-lg border border-edge bg-surface-solid px-2.5 py-2 text-sm text-text-1';
@@ -263,12 +263,14 @@ function StatusNote({ tone = 'info', children }: { tone?: 'info' | 'ok' | 'warn'
 
 function SourceCheckboxes({
     legend,
+    sources,
     value,
     onChange,
     disabled,
     idPrefix,
 }: {
     legend: string;
+    sources: readonly M365Source[];
     value: M365Source[];
     onChange: (next: M365Source[]) => void;
     disabled?: boolean;
@@ -278,7 +280,7 @@ function SourceCheckboxes({
         <fieldset disabled={disabled}>
             <legend className="text-sm font-medium text-text-1">{legend}</legend>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-                {M365_SOURCES.map((source) => (
+                {sources.map((source) => (
                     <label key={source} htmlFor={`${idPrefix}-${source}`} className="inline-flex items-center gap-2 text-sm text-text-1">
                         <input
                             id={`${idPrefix}-${source}`}
@@ -328,6 +330,40 @@ export function readM365Preferences(value: unknown): Preferences {
     return { sources, extended_analysis: analysis };
 }
 
+/** The sources the administrator turned on in Enterprise Connections; anything unexpected is refused. */
+export function readAvailableSources(value: unknown): M365Source[] {
+    if (
+        !Array.isArray(value)
+        || !value.every((source) => typeof source === 'string' && (M365_SOURCES as readonly string[]).includes(source))
+    ) {
+        throw new Error('The Microsoft 365 sources your administrator turned on could not be verified. Refresh before trying again.');
+    }
+    return M365_SOURCES.filter((source) => value.includes(source));
+}
+
+/** Per connected source, the permissions an administrator allowed after the person signed in. */
+export function readMissingPermissions(value: unknown, available: readonly M365Source[]): Partial<Record<M365Source, string[]>> {
+    const missing: Partial<Record<M365Source, string[]>> = {};
+    if (!isRecord(value)) return missing;
+    for (const source of available) {
+        const scopes = value[source];
+        if (Array.isArray(scopes)) {
+            const names = scopes.filter((scope): scope is string => typeof scope === 'string' && Boolean(scope));
+            if (names.length) missing[source] = names;
+        }
+    }
+    return missing;
+}
+
+export function describeMissingPermissions(missing: Partial<Record<M365Source, string[]>>): string {
+    const details = (Object.entries(missing) as [M365Source, string[]][])
+        .map(([source, scopes]) => `${M365_SOURCE_LABELS[source]} (${scopes.join(', ')})`)
+        .join('; ');
+    return details
+        ? `Your administrator turned on more for ${details}. Reconnect those sources to grant the new permissions.`
+        : '';
+}
+
 function samePreferences(left: Preferences | null, right: Preferences | null): boolean {
     return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -335,9 +371,13 @@ function samePreferences(left: Preferences | null, right: Preferences | null): b
 function SharingCard({
     refreshKey,
     onRevoke,
+    available,
+    onAvailable,
 }: {
     refreshKey: number;
     onRevoke: (pending: PendingRevocation) => void;
+    available: readonly M365Source[];
+    onAvailable: (sources: M365Source[]) => void;
 }) {
     const [stored, setStored] = useState<Preferences | null>(null);
     const [draft, setDraft] = useState<Preferences | null>(null);
@@ -347,8 +387,9 @@ function SharingCard({
 
     useEffect(() => {
         const controller = new AbortController();
-        m365Request<{ preferences?: unknown }>('/api/m365/preferences', { signal: controller.signal })
+        m365Request<{ preferences?: unknown; available_sources?: unknown }>('/api/m365/preferences', { signal: controller.signal })
             .then((response) => {
+                onAvailable(readAvailableSources(response.available_sources));
                 const preferences = readM365Preferences(response.preferences);
                 setStored(preferences);
                 setDraft(preferences);
@@ -358,15 +399,21 @@ function SharingCard({
                 if (!controller.signal.aborted) setLoadError(errorText(error, 'Microsoft 365 preferences could not be loaded.'));
             });
         return () => controller.abort();
-    }, [refreshKey]);
+    }, [refreshKey, onAvailable]);
 
     const save = async () => {
         if (!draft) return;
         setSaving(true);
         try {
+            // Only sources that are turned on: the server refuses a preference for any other.
             const response = await m365Request<{ preferences?: unknown }>('/api/m365/preferences', {
                 method: 'PATCH',
-                body: draft,
+                body: {
+                    sources: Object.fromEntries(available.map((source) => [source, draft.sources[source]])),
+                    extended_analysis: Object.fromEntries(ANALYSIS_SOURCES
+                        .filter((source) => available.includes(source))
+                        .map((source) => [source, draft.extended_analysis[source]])),
+                },
             });
             const preferences = readM365Preferences(response.preferences);
             setStored(preferences);
@@ -403,7 +450,7 @@ function SharingCard({
             ) : (
                 <div className="space-y-4">
                     <div className="grid gap-3 lg:grid-cols-2">
-                        {M365_SOURCES.map((source) => (
+                        {available.map((source) => (
                             <div key={source} className="flex flex-col rounded-xl border border-edge p-3">
                                 <label className="block">
                                     <span className="block text-sm font-medium text-text-1">{M365_SOURCE_LABELS[source]}</span>
@@ -483,14 +530,17 @@ function SharingCard({
 interface ChatConnection {
     status?: string;
     sources?: unknown;
+    missing_permissions?: unknown;
     persistence?: string;
     persistence_message?: string;
 }
 
-function ChatConnectionCard({ refreshKey, onRevoke }: {
+function ChatConnectionCard({ refreshKey, onRevoke, available }: {
     refreshKey: number;
     onRevoke: (pending: PendingRevocation) => void;
+    available: readonly M365Source[];
 }) {
+    const [missing, setMissing] = useState<Partial<Record<M365Source, string[]>>>({});
     const [connection, setConnection] = useState<{
         status: string; sources: M365Source[]; persistence: string; persistenceMessage: string;
     } | null>(null);
@@ -522,14 +572,16 @@ function ChatConnectionCard({ refreshKey, onRevoke }: {
                     status, sources, persistence,
                     persistenceMessage: response.connection?.persistence_message ?? '',
                 });
-                setSelected(sources);
+                const added = readMissingPermissions(response.connection?.missing_permissions, available);
+                setMissing(added);
+                setSelected(m365Sources([...sources, ...Object.keys(added)]).filter((source) => available.includes(source)));
                 setLoadError(null);
             })
             .catch((error) => {
                 if (!controller.signal.aborted) setLoadError(errorText(error, 'The chat sign-in status could not be loaded.'));
             });
         return () => controller.abort();
-    }, [refreshKey, reload]);
+    }, [refreshKey, reload, available]);
 
     const connect = async () => {
         if (!selected.length) {
@@ -568,8 +620,12 @@ function ChatConnectionCard({ refreshKey, onRevoke }: {
                 {connection?.persistenceMessage && (
                     <p className="text-xs text-text-2">{connection.persistenceMessage}</p>
                 )}
+                {describeMissingPermissions(missing) && (
+                    <StatusNote tone="warn">{describeMissingPermissions(missing)}</StatusNote>
+                )}
                 <SourceCheckboxes
                     legend="Sources to connect for chat"
+                    sources={available}
                     value={selected}
                     onChange={setSelected}
                     disabled={!connection || Boolean(loadError) || connecting}
@@ -640,11 +696,14 @@ function WorkflowConnectionCard({
     refreshKey,
     onRevoke,
     onConnected,
+    available,
 }: {
     refreshKey: number;
     onRevoke: (pending: PendingRevocation) => void;
     onConnected: () => void;
+    available: readonly M365Source[];
 }) {
+    const [missing, setMissing] = useState<Partial<Record<M365Source, string[]>>>({});
     const [connection, setConnection] = useState<WorkflowConnection | null | undefined>(undefined);
     const [availability, setAvailability] = useState<WorkflowAvailability>({ available: true, message: '' });
     const [selected, setSelected] = useState<M365Source[]>([]);
@@ -653,7 +712,7 @@ function WorkflowConnectionCard({
 
     useEffect(() => {
         const controller = new AbortController();
-        m365Request<{ connection?: WorkflowConnection | null; workflow_connections?: unknown }>(
+        m365Request<{ connection?: WorkflowConnection | null; workflow_connections?: unknown; missing_permissions?: unknown }>(
             '/api/m365/connections',
             { signal: controller.signal },
         )
@@ -663,14 +722,17 @@ function WorkflowConnectionCard({
                 }
                 setConnection(response.connection ?? null);
                 setAvailability(readWorkflowAvailability(response.workflow_connections));
-                setSelected(m365Sources(response.connection?.sources));
+                const added = readMissingPermissions(response.missing_permissions, available);
+                setMissing(added);
+                setSelected(m365Sources([...m365Sources(response.connection?.sources), ...Object.keys(added)])
+                    .filter((source) => available.includes(source)));
                 setLoadError(null);
             })
             .catch((error) => {
                 if (!controller.signal.aborted) setLoadError(errorText(error, 'The workflow connection could not be loaded.'));
             });
         return () => controller.abort();
-    }, [refreshKey]);
+    }, [refreshKey, available]);
 
     const connect = async () => {
         if (!selected.length) {
@@ -731,8 +793,12 @@ function WorkflowConnectionCard({
                         </dl>
                     </>
                 )}
+                {describeMissingPermissions(missing) && (
+                    <StatusNote tone="warn">{describeMissingPermissions(missing)}</StatusNote>
+                )}
                 <SourceCheckboxes
                     legend="Sources to connect for workflows"
+                    sources={available}
                     value={selected}
                     onChange={setSelected}
                     disabled={connection === undefined || connecting || blocked}
@@ -928,6 +994,13 @@ export function M365Cards() {
     const [pending, setPending] = useState<PendingRevocation | null>(null);
     const [busy, setBusy] = useState(false);
     const [revokeError, setRevokeError] = useState<string | null>(null);
+    // Sources the administrator turned on; null until the preferences have loaded.
+    const [available, setAvailable] = useState<M365Source[] | null>(null);
+    const rememberAvailable = useCallback((sources: M365Source[]) => {
+        setAvailable((previous) => (
+            previous && previous.join(',') === sources.join(',') ? previous : sources
+        ));
+    }, []);
 
     const confirm = async () => {
         if (!pending || busy) return;
@@ -962,14 +1035,32 @@ export function M365Cards() {
                     Refresh Microsoft 365 status
                 </button>
             </div>
-            <SharingCard refreshKey={refreshKey} onRevoke={openRevocation} />
-            <ChatConnectionCard refreshKey={refreshKey} onRevoke={openRevocation} />
-            <WorkflowConnectionCard
-                refreshKey={refreshKey}
-                onRevoke={openRevocation}
-                onConnected={() => setRefreshKey((value) => value + 1)}
-            />
-            <WorkflowAuthorizationsCard refreshKey={refreshKey} onRevoke={openRevocation} />
+            {available && available.length === 0 ? (
+                <StatusNote>
+                    Your administrator has not turned on any Microsoft 365 source, so there is nothing to connect yet.
+                    Sources appear here once they are turned on.
+                </StatusNote>
+            ) : null}
+            <div className={clsx(available && available.length === 0 && 'hidden')}>
+                <SharingCard
+                    refreshKey={refreshKey}
+                    onRevoke={openRevocation}
+                    available={available ?? []}
+                    onAvailable={rememberAvailable}
+                />
+            </div>
+            {available && available.length > 0 ? (
+                <>
+                    <ChatConnectionCard refreshKey={refreshKey} onRevoke={openRevocation} available={available} />
+                    <WorkflowConnectionCard
+                        refreshKey={refreshKey}
+                        onRevoke={openRevocation}
+                        onConnected={() => setRefreshKey((value) => value + 1)}
+                        available={available}
+                    />
+                    <WorkflowAuthorizationsCard refreshKey={refreshKey} onRevoke={openRevocation} />
+                </>
+            ) : null}
 
             {pending && (
                 <ConfirmDialog

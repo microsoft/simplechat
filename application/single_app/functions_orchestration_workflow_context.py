@@ -32,6 +32,13 @@ from datetime import datetime, timezone
 from functions_action_catalog import _eligible_record, _private_values, _safe_text, _stored_actions
 from functions_action_manifest import resolve_action_type
 from functions_appinsights import log_event
+from functions_m365_enterprise import (
+    M365_SOURCE_ORDER,
+    M365_SOURCE_WORKFLOW_KINDS,
+    get_m365_source_policy,
+    m365_source_action,
+    restrict_m365_functions,
+)
 from functions_m365_operations import (
     M365_ACTION_DEFINITIONS,
     M365_LEGACY_OPERATION_SOURCES,
@@ -434,6 +441,20 @@ def _govern_actions(user_id, scope_type, actions):
     )
 
 
+def _read_organization_m365(user_id, policy):
+    """The global action behind each Enterprise Connection switch that is on and this user may use."""
+    if not any(policy.get(source) for source in M365_SOURCE_ORDER):
+        return []
+    stored = [action for action in _read_actions('global', 'global') if isinstance(action, dict)]
+    actions = [
+        action for action in (
+            m365_source_action(source, stored) for source in M365_SOURCE_ORDER if policy.get(source)
+        )
+        if action is not None and _eligible_record(action, 'global', 'global')
+    ]
+    return list(_govern_actions(user_id, 'global', actions) or ()) if actions else []
+
+
 def _read_sources(user_id, settings, user_info):
     from functions_settings import read_user_settings_snapshot
     from functions_workflow_file_sync_sources import (
@@ -529,6 +550,7 @@ _DEFAULT_READERS = {
     'global_agents': _read_global_agents,
     'actions': _read_actions,
     'govern': _govern_actions,
+    'organization_m365': _read_organization_m365,
     'sources': _read_sources,
     'workflows': _read_workflows,
     'wait_workflows': _read_wait_workflows,
@@ -668,6 +690,28 @@ def _agent_profile(agent, runtime_pool, governed_keys):
         'can_send': can_send,
         'needs_run_as': needs_run_as,
     }
+
+
+def _model_capabilities(user_id, readers):
+    """What a task that runs on the default model can use: the organization's Microsoft 365.
+
+    Each source an administrator turned on in Enterprise Connections serves a model task
+    through the global action behind its switch, when this user may use that action. Returns
+    None when there is none, so the planning context is then exactly what it was before.
+    """
+    policy = get_m365_source_policy()
+    kinds, can_send = set(), False
+    for action in readers['organization_m365'](user_id, policy) or ():
+        functions = restrict_m365_functions(
+            action['type'], get_m365_enabled_function_names(action['type'], action), policy,
+        )
+        if functions:
+            kinds.add(M365_SOURCE_WORKFLOW_KINDS[M365_ACTION_DEFINITIONS[action['type']]['source']])
+            can_send = can_send or bool(WORKFLOW_SEND_FUNCTIONS.intersection(functions))
+    if not kinds:
+        return None
+    ordered = _ordered_kinds(kinds)
+    return {'action_kinds': ordered, 'm365_sources': ordered, 'can_send': can_send, 'needs_run_as': True}
 
 
 def _agent_entries(user_id, settings, readers, taken, *, request_text=None):
@@ -1194,6 +1238,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
             'quota_limit': quota_limit,
         }
         default_model_valid = bool(readers['default_model'](settings))
+        model_capabilities = _model_capabilities(user_id, readers)
         groups = {
             'agents': _agent_entries(user_id, settings, readers, taken, request_text=request_text),
             'sources': _source_entries(
@@ -1227,6 +1272,8 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
         'workflow_snapshots': {item['entry']['handle']: item['snapshot'] for item in groups['workflows']},
         'source_keys': {item['entry']['handle']: item['key'] for item in groups['sources']},
     })
+    if model_capabilities:
+        context['model_capabilities'] = model_capabilities
     _log_context(
         'Workflow planning context built.', logging.INFO,
         agent_count=len(catalog['agents']), source_count=len(catalog['sources']),
@@ -1461,12 +1508,17 @@ def workflow_planner_projection(context):
     """The part of the planning context the planner may see: catalogs, limits and the time."""
     if not workflow_planning_ready(context):
         return None
-    return deepcopy({
+    projection = {
         'time_zone': context.get('time_zone') or WORKFLOW_DEFAULT_TIME_ZONE,
         'request_local_time': context.get('request_local_time') or '',
         'limits': context.get('limits') or {},
         'catalog': context.get('catalog') or {},
-    })
+    }
+    model_kinds = (context.get('model_capabilities') or {}).get('action_kinds')
+    if model_kinds:
+        # The Microsoft 365 a task on the default model can read, from Enterprise Connections.
+        projection['default_model'] = {'action_kinds': list(model_kinds)}
+    return deepcopy(projection)
 
 
 def workflow_run_ready(context):

@@ -28,6 +28,7 @@ from functions_m365_operations import (
     is_m365_action_type,
 )
 from functions_msgraph_operations import get_msgraph_enabled_function_names
+from functions_m365_enterprise import restrict_m365_functions
 from functions_m365_workflow_binding import (
     M365_REVISION_AUTHORSHIP_FIELD,
     workflow_execution_fingerprint,
@@ -286,6 +287,11 @@ def authorize_m365_operation(source, action_id, action_policy=None, *, operation
 
 
 def _manifest_functions(manifest):
+    """The action's own enabled operations, inside what the organization allows."""
+    return restrict_m365_functions(manifest["type"], _saved_manifest_functions(manifest))
+
+
+def _saved_manifest_functions(manifest):
     additional = manifest.get("additionalFields", {})
     if not isinstance(additional, Mapping):
         raise ValueError("Invalid Microsoft 365 additional fields.")

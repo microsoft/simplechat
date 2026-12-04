@@ -182,6 +182,18 @@ ADMIN_NAV = [
                 ],
             },
             {
+                # Organization systems people connect to with their own accounts. Each
+                # switch here creates and edits the global action behind it, so the
+                # Actions tab no longer offers those types.
+                "id": "enterprise-connections",
+                "label": "Enterprise Connections",
+                "icon": "bi-building",
+                "sections": [
+                    {"id": "m365-enterprise-connection", "label": "Microsoft 365", "icon": "bi-microsoft"},
+                    {"id": "m365-retrieval-configuration", "label": "Microsoft 365 Retrieval", "icon": "bi-search"},
+                ],
+            },
+            {
                 # Keep the tab visible when the preview UI gate is off so admins
                 # can see how to enable the required App Service setting.
                 "id": "inbound-mcp",

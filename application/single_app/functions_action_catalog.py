@@ -17,7 +17,11 @@ from importlib import import_module
 from functions_action_manifest import bind_action_origin, is_retired_mcp_stdio
 from functions_agent_delegation import AGENT_PLUGIN_TYPE, _identifier
 from functions_control_center_dashboard import CONTROL_CENTER_ACTION_TYPE
-from functions_m365_operations import orchestration_m365_capabilities
+from functions_m365_operations import (
+    M365_ACTION_DEFINITIONS,
+    orchestration_m365_capabilities,
+    orchestration_m365_manifest,
+)
 
 
 _SCOPES = frozenset({"personal", "group", "global"})
@@ -218,9 +222,27 @@ def _owns_record(action, scope_type, scope_id):
     return True
 
 
+def _m365_allowed_functions(action, function_names):
+    """A Microsoft 365 action's operations inside the organization's Enterprise Connection."""
+    # Reads the enabled global actions; deferred like the module's other storage reads.
+    enterprise = import_module("functions_m365_enterprise")
+    return set(enterprise.restrict_m365_functions(action.get("type"), function_names))
+
+
+def _is_m365_action(action):
+    return action.get("type") == "msgraph" or action.get("type") in M365_ACTION_DEFINITIONS
+
+
 def _eligible_record(action, scope_type, scope_id):
     if not isinstance(action, dict) or not _owns_record(action, scope_type, scope_id):
         return False
+    if _is_m365_action(action):
+        try:
+            saved_functions = orchestration_m365_manifest(action)["enabled_functions"]
+        except ValueError:
+            return False
+        if not _m365_allowed_functions(action, saved_functions):
+            return False
     action_type = action.get("type")
     if (
         not isinstance(action_type, str)
@@ -293,6 +315,9 @@ def _descriptor(action, scope_type, scope_id, scope_label):
         "scope_label": _safe_text(scope_label, 200, private_values) or scope_type.title(),
     }
     capabilities = orchestration_m365_capabilities(action)
+    if capabilities:
+        allowed = _m365_allowed_functions(action, [entry["function_name"] for entry in capabilities])
+        capabilities = [entry for entry in capabilities if entry["function_name"] in allowed]
     if capabilities:
         descriptor["operation_capabilities"] = capabilities
     return descriptor

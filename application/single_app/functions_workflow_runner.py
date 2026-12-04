@@ -371,6 +371,7 @@ from functions_thoughts import ThoughtTracker
 from functions_tabular_generated_exports import cancel_tabular_generated_output_run
 from semantic_kernel_loader import (
     get_max_auto_invoke_attempts,
+    load_agent_specific_plugins,
     load_core_plugins_only,
     load_user_semantic_kernel,
 )
@@ -9751,6 +9752,9 @@ def _execute_raw_model_workflow(workflow, settings, run_id=None, thought_tracker
 def _workflow_model_chat_capabilities_enabled(workflow):
     if (workflow or {}).get('chat_execution') is not None:
         return False
+    if (workflow or {}).get('task_m365_sources'):
+        # Reading Microsoft 365 needs the kernel that calls functions.
+        return True
     value = (workflow or {}).get('chat_capabilities_enabled', False)
     if isinstance(value, bool):
         return value
@@ -9861,6 +9865,27 @@ def _workflow_model_core_execution_context(workflow, conversation_id, run_id):
                     delattr(g, name)
 
 
+def _load_workflow_task_m365_actions(kernel, workflow, settings, user_id):
+    """Load the organization's Microsoft 365 actions for the sources a model task names.
+
+    They are the global actions behind the Admin Settings > Enterprise Connections switches,
+    loaded the way an agent loads its actions, so the run's Microsoft 365 context (Run as,
+    approvals and the organization's bound) governs every call. No agent is involved.
+    """
+    sources = (workflow or {}).get('task_m365_sources') or []
+    if not sources:
+        return
+    from functions_global_actions import get_global_actions
+    from functions_keyvault import SecretReturnType
+    from functions_m365_enterprise import m365_task_source_actions
+
+    actions = m365_task_source_actions(sources, get_global_actions(return_type=SecretReturnType.NAME))
+    load_agent_specific_plugins(
+        kernel, [str(action.get('id') or action.get('name')) for action in actions], settings,
+        mode_label='global', user_id=user_id,
+    )
+
+
 def _execute_model_workflow_with_core_capabilities(
     workflow,
     settings,
@@ -9918,6 +9943,8 @@ def _execute_model_workflow_with_core_capabilities(
         try:
             kernel = Kernel()
             load_core_plugins_only(kernel, workflow_kernel_settings)
+            if workflow.get('task_m365_sources'):
+                _load_workflow_task_m365_actions(kernel, workflow, workflow_kernel_settings, user_id)
             chat_service, _ = build_semantic_kernel_chat_service_for_model(
                 deployment_name,
                 settings,
@@ -11682,6 +11709,8 @@ def _build_workflow_task_execution_workflow(
     prepared_workflow['analyze'] = build_analyze_config(prepared_workflow['document_action'])
     if 'chat_execution' in task:
         prepared_workflow['chat_execution'] = dict(task['chat_execution'])
+    # The Microsoft 365 sources this task reads through the organization's Enterprise Connections.
+    prepared_workflow['task_m365_sources'] = list(task.get('m365_sources') or [])
     return prepared_workflow
 
 
@@ -12644,6 +12673,7 @@ def _execute_workflow_task_sequence(
                 replay_safe = (
                     attempt_workflow.get('runner_type') == 'model'
                     and not attempt_workflow.get('chat_capabilities_enabled')
+                    and not attempt_workflow.get('task_m365_sources')
                     and (attempt_workflow.get('document_action') or {}).get('type') in {None, 'none'}
                 ) or (attempt_workflow.get('document_action') or {}).get('type') in {'merge', 'choose'}
                 if (
