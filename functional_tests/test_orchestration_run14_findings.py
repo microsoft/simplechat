@@ -54,3 +54,4 @@ def test_one_file_render_reads_its_authority_a_bounded_number_of_times(lifecycle
     for key, count in sorted(calls["callers"].items(), key=lambda item: -item[1]):
         print(count, key)
     assert calls["reads"] <= 60, calls["reads"]
+
