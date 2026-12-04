@@ -59,6 +59,8 @@ V2_ONLY_APPEARANCE_FIELDS = {
     "allow_user_custom_color_modes",
     "allow_user_theme_cards",
     "require_readable_custom_colors",
+    # Read by useColorSchemeRuntime from the V2 bootstrap settings; glass is V2's look.
+    "v2_glass_opacity_percent",
 }
 
 FIELD_NAME_RE = re.compile(r'\sname="([^"]+)"')
