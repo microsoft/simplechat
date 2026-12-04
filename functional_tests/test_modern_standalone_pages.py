@@ -2,7 +2,7 @@
 # test_modern_standalone_pages.py
 """
 Functional test for the modern standalone pages.
-Version: 0.261.507
+Version: 0.261.559
 Implemented in: 0.261.448
 
 The Acceptable Use Policy, the rate-limit (429) page, the landing page for signed-out and
@@ -893,6 +893,16 @@ def css_block(source, selector):
     return source[start:end - 1]
 
 
+def v2_palette(block):
+    # V2 keeps each glass surface's palette value in --surface-*-base and mixes it with the
+    # administrator's glass opacity in a rule of its own. The standalone pages carry that
+    # palette value, the standard glass, under the surface's own name.
+    tokens = css_declarations(block)
+    for name in [name for name in tokens if name.startswith("--surface-") and name.endswith("-base")]:
+        tokens[name.removesuffix("-base")] = tokens.pop(name)
+    return tokens
+
+
 def test_dark_tokens_match_between_the_class_and_the_os_preference():
     source = MODERN_CSS.read_text(encoding="utf-8")
     light = css_declarations(css_block(source, ":root"))
@@ -908,10 +918,10 @@ def test_stylesheet_is_the_one_the_templates_and_the_v2_tokens_agree_on():
     source = MODERN_CSS.read_text(encoding="utf-8")
     v2 = (APP_ROOT.parents[1] / "application" / "v2_ui" / "src" / "styles" / "theme.css").read_text(encoding="utf-8")
     light = css_declarations(css_block(source, ":root"))
-    v2_light = css_declarations(css_block(v2, ":root"))
-    v2_dark = css_declarations(css_block(v2, ".dark"))
+    v2_light = v2_palette(css_block(v2, ":root"))
+    v2_dark = v2_palette(css_block(v2, ".dark"))
     dark = css_declarations(css_block(source, ":root.dark"))
-    # Every token the standalone pages repeat from V2 keeps V2's value; only the --ms-* tokens differ on purpose.
+    # Every token the standalone pages repeat from V2 keeps V2's palette value; only the --ms-* tokens differ on purpose.
     for name, value in light.items():
         if not name.startswith("--ms-") and name in v2_light:
             assert v2_light[name] == value, name

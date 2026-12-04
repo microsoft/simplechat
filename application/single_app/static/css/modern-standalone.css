@@ -8,7 +8,9 @@
  *
  * The design tokens below repeat the ones in application/v2_ui/src/styles/theme.css, with
  * the same names and values, so the two stay recognisable as one system. Only the tokens these
- * pages use are carried over. V2's --text-3 is left out on purpose: it measures 3.4:1 in dark
+ * pages use are carried over. The glass surfaces repeat the standard glass, which V2 keeps in
+ * --surface-*-base: these pages follow neither the administrator's glass opacity setting nor
+ * an administrator's color scheme. V2's --text-3 is left out on purpose: it measures 3.4:1 in dark
  * mode over the strongest part of the background mesh, under the 4.5:1 WCAG AA minimum for
  * text. Where V2's accent would put text or a control under AA, the --ms-* tokens at the end
  * of each block use the next shade instead; the standalone pages are public and their

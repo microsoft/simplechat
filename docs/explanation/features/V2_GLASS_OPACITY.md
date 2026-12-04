@@ -5,7 +5,7 @@
 Administrators can set how solid the modern (V2) interface's glass surfaces look: the navigation rail, the header, the composer, cards, drawers, menus and dialogs. The setting is one slider under **Admin Settings > Appearance > Branding > Appearance**. It applies to everyone, in light mode and dark mode, with the shipped colors, an administrator's color scheme or a user's own color mode.
 
 - **Version:** 0.261.559 (`application/single_app/config.py`)
-- **Scope:** V2 interface only. The classic interface has no glass surfaces and is unchanged.
+- **Scope:** V2 interface only. The classic interface has no glass surfaces and is unchanged. The public standalone pages (`modern-standalone.css`: the signed-out landing page, the rate-limit page and the like) keep the standard glass, as they keep the shipped colors.
 - **Dependencies:**
   - Builds on [V2 Custom Color Schemes](V2_CUSTOM_COLOR_SCHEMES.md): the value travels in the same generated stylesheet and first-paint cache.
   - CSS `color-mix()`, which every browser the V2 interface supports has. No new npm or Python packages.
