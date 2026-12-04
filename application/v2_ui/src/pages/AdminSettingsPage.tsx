@@ -44,6 +44,7 @@ import { CapabilityModelPicker } from '../components/admin/CapabilityModelPicker
 import { ChatModeNotice } from '../components/admin/ChatModeNotice';
 import { ClassificationCategoriesEditor } from '../components/admin/ClassificationCategoriesEditor';
 import { ColorSchemeEditor } from '../components/admin/ColorSchemeEditor';
+import { GlassOpacityPreview } from '../components/admin/GlassOpacityPreview';
 import { ConnectionTest } from '../components/admin/ConnectionTest';
 import { ControlCenterAccessMatrix } from '../components/admin/ControlCenterAccessMatrix';
 import { ConversationCacheMetrics } from '../components/admin/ConversationCacheMetrics';
@@ -2031,6 +2032,8 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                             onChange={(next) => field.key && setValue(field.key, next)}
                         />
                     );
+                case 'glass-opacity-preview':
+                    return <GlassOpacityPreview key={key} value={readSibling('v2_glass_opacity_percent')} />;
                 case 'document-classification-categories':
                     return (
                         <ClassificationCategoriesEditor

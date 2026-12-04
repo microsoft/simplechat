@@ -3,9 +3,10 @@
 //
 // Two sources combine: the administrator's light and dark scheme, which arrives in the
 // bootstrap settings, and the user's own custom color mode, which is used instead when they
-// picked it and an administrator still allows custom modes. The result is one generated
-// stylesheet in <style id="sc-color-scheme">, plus the light or dark class the mode resolves
-// to.
+// picked it and an administrator still allows custom modes. The administrator's glass
+// opacity, also from the bootstrap settings, applies on top of either. The result is one
+// generated stylesheet in <style id="sc-color-scheme">, plus the light or dark class the mode
+// resolves to.
 //
 // The stylesheet is cached in localStorage so the inline script in index.html can apply it
 // before the first paint, the same way the theme class is applied. Without that, someone with
@@ -29,7 +30,8 @@ function writeStylesheet(css: string) {
             element.id = COLOR_SCHEME_STYLE_ID;
             document.head.appendChild(element);
         }
-        // textContent, never innerHTML: the CSS is generated from validated #RRGGBB values only.
+        // textContent, never innerHTML: the CSS is generated from validated #RRGGBB values and
+        // percentages computed from a clamped number only.
         if (element.textContent !== css) {
             element.textContent = css;
         }
@@ -62,6 +64,9 @@ export function useCustomColorModesAllowed(): { customAllowed: boolean; cardsAll
 export function useColorSchemeRuntime() {
     const bootstrapLoaded = useBootstrapStore((state) => Boolean(state.data));
     const rawScheme = useBootstrapStore((state) => (state.data?.settings as Record<string, unknown> | undefined)?.v2_color_scheme);
+    const glassOpacity = useBootstrapStore(
+        (state) => (state.data?.settings as Record<string, unknown> | undefined)?.v2_glass_opacity_percent,
+    );
     const { customAllowed } = useCustomColorModesAllowed();
     const colorMode = useUiStore((state) => state.colorMode);
     const customColorMode = useUiStore((state) => state.customColorMode);
@@ -77,10 +82,11 @@ export function useColorSchemeRuntime() {
             buildColorSchemeCss({
                 scheme: normalizeColorScheme(rawScheme),
                 custom: useCustom ? customColorMode : null,
+                glassOpacity,
             }),
         );
         applyResolvedTheme(customAllowed);
-    }, [bootstrapLoaded, rawScheme, customAllowed, colorMode, customColorMode, applyResolvedTheme]);
+    }, [bootstrapLoaded, rawScheme, glassOpacity, customAllowed, colorMode, customColorMode, applyResolvedTheme]);
 
     useEffect(() => {
         if (colorMode !== 'system' || !window.matchMedia) {
