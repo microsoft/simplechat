@@ -11710,7 +11710,9 @@ def _build_workflow_task_execution_workflow(
     if 'chat_execution' in task:
         prepared_workflow['chat_execution'] = dict(task['chat_execution'])
     # The Microsoft 365 sources this task reads through the organization's Enterprise Connections.
-    prepared_workflow['task_m365_sources'] = list(task.get('m365_sources') or [])
+    # Set only when the task names some, so a task without them prepares as it did before.
+    if task.get('m365_sources'):
+        prepared_workflow['task_m365_sources'] = list(task['m365_sources'])
     return prepared_workflow
 
 

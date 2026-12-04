@@ -88,21 +88,26 @@ class _PolicyOnImport(importlib.abc.MetaPathFinder):
 
 class M365EnterprisePolicyPlugin:
     @pytest.fixture(autouse=True)
-    def _m365_enterprise_sources_on(self, request, monkeypatch):
+    def _m365_enterprise_sources_on(self, request):
+        # Its own MonkeyPatch, not the test's ``monkeypatch`` fixture: requesting that here
+        # would set it up before the test file's own autouse fixtures, so the test's patches
+        # would be undone only after those fixtures' teardown ran against them.
         if request.node.get_closest_marker("m365_enterprise_policy"):
             yield
             return
-        if MODULE in sys.modules:
-            set_m365_source_policy(monkeypatch, all_m365_operations_policy())
-            yield
-            return
-        finder = _PolicyOnImport(monkeypatch)
-        sys.meta_path.insert(0, finder)
+        patch = pytest.MonkeyPatch()
+        finder = None
         try:
+            if MODULE in sys.modules:
+                set_m365_source_policy(patch, all_m365_operations_policy())
+            else:
+                finder = _PolicyOnImport(patch)
+                sys.meta_path.insert(0, finder)
             yield
         finally:
-            if finder in sys.meta_path:
+            if finder is not None and finder in sys.meta_path:
                 sys.meta_path.remove(finder)
+            patch.undo()
 
 
 def register(config):
