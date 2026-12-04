@@ -32,6 +32,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The card now sits under a sidebar section on the Enterprise Connections tab, and its test comes off `functional_tests/known_failures.txt`.
     *   (Ref: `admin_settings_nav.py`, `test_admin_settings_sidebar_card_parity.py`)
 
+### **(v0.261.556)**
+
+#### Bug Fixes
+
+*   **The Plan Panel Is Solid On Phones**
+    *   Below 1280 px the conversation drawer, which holds the Orchestrate plan panel, lies over the chat. It kept the see-through glass it has beside the chat on desktop, so the chat, a plan card and its Approve button showed through the plan text. Dark mode was worse than light.
+    *   The drawer now has a solid surface there: the page background with its usual glass on top, which is the color it has beside the chat. Light, dark and custom color schemes each get their own version, and the drawer's other modes (Contents, Documents, Context) are solid too.
+    *   Desktop is unchanged.
+    *   (Ref: `theme.css`, `ConversationDrawer.tsx`, `test_v2_conversation_drawer_phone_surface.py`, `PLAN_PANEL_SEE_THROUGH_ON_PHONES_FIX.md`)
+
 ### **(v0.261.555)**
 
 #### New Features

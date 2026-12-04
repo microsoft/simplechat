@@ -397,10 +397,13 @@ export function ConversationDrawer() {
     // label; the others stay named for assistive technology and on hover.
     const compactTabs = tabs.length > 3;
 
+    // Beside the chat from the xl breakpoint and over it below that. Over the chat, glass would
+    // let the messages show through the panel, so `max-xl:glass-solid` (theme.css) gives it
+    // the solid surface it has beside the chat.
     return (
         <aside
             aria-label="Conversation details"
-            className="glass glass-edge absolute inset-y-0 right-0 z-30 flex w-[22rem] max-w-full shrink-0 flex-col rounded-none border-t-0 border-r-0 border-b-0 xl:static xl:z-auto"
+            className="glass glass-edge absolute inset-y-0 right-0 z-30 flex w-[22rem] max-w-full shrink-0 flex-col rounded-none border-t-0 border-r-0 border-b-0 max-xl:glass-solid xl:static xl:z-auto"
         >
             <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-edge px-3 py-2">
                 <div
