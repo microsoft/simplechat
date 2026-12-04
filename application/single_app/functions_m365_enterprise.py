@@ -51,6 +51,28 @@ ENTERPRISE_CONNECTION_MANAGER = "enterprise_connections"
 _POLICY_CACHE_ATTRIBUTE = "_m365_enterprise_source_policy"
 
 
+# Why a switch change was refused, by code. Routes answer with these fixed texts, never
+# with an exception's own text.
+M365_ENTERPRISE_CHANGE_MESSAGES = {
+    "unexpected_fields": "Send only enabled, capabilities, maximum_sharing_acknowledgement and delivery.",
+    "enabled_invalid": "Say whether the source is on with true or false.",
+    "capabilities_invalid": "Capabilities must be this source's operations, each true or false.",
+    "sharing_invalid": "The longest sharing acknowledgement must be request, today or always.",
+    "delivery_not_offered": "Only Calendar and Email have delivery options.",
+    "delivery_fields_invalid": "Delivery takes only mode and delay_seconds.",
+    "delivery_mode_invalid": "Delivery mode must be draft_manual, draft_delayed or auto_send.",
+    "delivery_delay_invalid": "Delivery delay must be a whole number of seconds from 5 to 600.",
+}
+
+
+class M365EnterpriseChangeRefused(ValueError):
+    """An Enterprise Connections switch change that fails validation; ``code`` names why."""
+
+    def __init__(self, code):
+        self.code = code
+        super().__init__(M365_ENTERPRISE_CHANGE_MESSAGES[code])
+
+
 class M365SourceNotEnabled(M365PolicyError, ValueError):
     """A request named a Microsoft 365 source the organization has not turned on.
 
@@ -274,9 +296,9 @@ def _validated_change(source, change):
     if not isinstance(change, dict) or set(change) - {
         "enabled", "capabilities", "maximum_sharing_acknowledgement", "delivery",
     }:
-        raise ValueError("Send only enabled, capabilities, maximum_sharing_acknowledgement and delivery.")
+        raise M365EnterpriseChangeRefused("unexpected_fields")
     if not isinstance(change.get("enabled"), bool):
-        raise ValueError("Say whether the source is on with true or false.")
+        raise M365EnterpriseChangeRefused("enabled_invalid")
     action_type = M365_SOURCE_ACTION_TYPES[source]
     keys = [item["key"] for item in M365_ACTION_DEFINITIONS[action_type]["capabilities"]]
     capabilities = change.get("capabilities")
@@ -284,21 +306,21 @@ def _validated_change(source, change):
         not isinstance(capabilities, dict) or set(capabilities) - set(keys)
         or any(not isinstance(value, bool) for value in capabilities.values())
     ):
-        raise ValueError("Capabilities must be this source's operations, each true or false.")
+        raise M365EnterpriseChangeRefused("capabilities_invalid")
     duration = change.get("maximum_sharing_acknowledgement")
     if duration is not None and duration not in M365_SHARING_DURATIONS:
-        raise ValueError("The longest sharing acknowledgement must be request, today or always.")
+        raise M365EnterpriseChangeRefused("sharing_invalid")
     delivery = change.get("delivery")
     if delivery is not None:
         if source not in ("calendar", "email"):
-            raise ValueError("Only Calendar and Email have delivery options.")
+            raise M365EnterpriseChangeRefused("delivery_not_offered")
         if not isinstance(delivery, dict) or set(delivery) - {"mode", "delay_seconds"}:
-            raise ValueError("Delivery takes only mode and delay_seconds.")
+            raise M365EnterpriseChangeRefused("delivery_fields_invalid")
         if "mode" in delivery and delivery["mode"] not in M365_DELIVERY_MODES:
-            raise ValueError("Delivery mode must be draft_manual, draft_delayed or auto_send.")
+            raise M365EnterpriseChangeRefused("delivery_mode_invalid")
         delay = delivery.get("delay_seconds")
         if delay is not None and (type(delay) is not int or not 5 <= delay <= 600):
-            raise ValueError("Delivery delay must be a whole number of seconds from 5 to 600.")
+            raise M365EnterpriseChangeRefused("delivery_delay_invalid")
     return change
 
 

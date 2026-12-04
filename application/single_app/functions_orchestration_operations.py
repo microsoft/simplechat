@@ -17,13 +17,16 @@ from hashlib import sha256
 from threading import RLock
 
 from cosmos_document_utils import normalize_cosmos_document
+from functions_operation_journal_context import OPERATION_JOURNAL, current_operation_journal  # noqa: F401
 from functions_orchestration_result_contracts import ResultContractError, canonical_bytes
 
 
 MAX_INTEGRATION_INPUT_BYTES = 64000
 MAX_OPERATION_RECEIPT_BYTES = 512000
 MAX_OPERATION_CALLS = 64
-_journal = ContextVar('orchestration_operation_journal', default=None)
+# The journal lives in its own module so Microsoft 365 operations can read it without
+# importing this one (functions_operation_journal_context.py).
+_journal = OPERATION_JOURNAL
 _complete_inputs = ContextVar('orchestration_complete_inputs', default=False)
 _NO_RECEIPT = object()
 INTEGRATION_INPUT_POLICY = (
@@ -95,10 +98,6 @@ def require_integration_model_budget(budget, messages, tools):
             raise ModelTokenBudgetError('model_context_invalid', 'The complete integration input exceeds the model budget.')
     except ModelTokenBudgetError as error:
         raise IntegrationInputError() from error
-
-
-def current_operation_journal():
-    return _journal.get()
 
 
 def integration_inputs_require_budget():

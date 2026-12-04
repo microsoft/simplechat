@@ -6,6 +6,7 @@ from functools import wraps
 from inspect import signature
 from typing import Any, Dict, List, Optional
 
+from functions_operation_journal_context import current_operation_journal
 from functions_msgraph_operations import (
     MSGRAPH_CAPABILITY_DEFINITIONS,
     get_msgraph_enabled_function_names,
@@ -520,8 +521,6 @@ def guarded_m365_operation(function):
             return denial
         with self._operation_context(function.__name__):
             # A journal exists only inside an explicit orchestration operation step.
-            from functions_orchestration_operations import current_operation_journal
-
             journal = current_operation_journal()
             if journal is not None and function.__name__ in M365_WRITE_FUNCTIONS:
                 parameters = {key: value for key, value in arguments.items() if key != "self"}

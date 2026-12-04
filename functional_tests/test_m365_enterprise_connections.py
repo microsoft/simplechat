@@ -190,20 +190,34 @@ def test_switch_adopts_an_existing_global_action_and_turns_every_one_off(store):
 
 def test_switch_options_are_validated_before_anything_is_written(store):
     fake = store()
-    for change in (
-        {"enabled": "yes"},
-        {"enabled": True, "capabilities": {"delete_everything": True}},
-        {"enabled": True, "maximum_sharing_acknowledgement": "forever"},
-        {"enabled": True, "delivery": {"mode": "auto_send"}},
-        {"enabled": True, "unexpected": 1},
+    for change, code in (
+        ({"enabled": "yes"}, "enabled_invalid"),
+        ({"enabled": True, "capabilities": {"delete_everything": True}}, "capabilities_invalid"),
+        ({"enabled": True, "maximum_sharing_acknowledgement": "forever"}, "sharing_invalid"),
+        ({"enabled": True, "delivery": {"mode": "auto_send"}}, "delivery_not_offered"),
+        ({"enabled": True, "unexpected": 1}, "unexpected_fields"),
     ):
-        with pytest.raises(ValueError):
+        with pytest.raises(enterprise.M365EnterpriseChangeRefused) as raised:
             enterprise.save_m365_enterprise_source("onedrive", change, "admin")
-    with pytest.raises(ValueError):
+        assert raised.value.code == code
+        assert str(raised.value) == enterprise.M365_ENTERPRISE_CHANGE_MESSAGES[code]
+    with pytest.raises(enterprise.M365EnterpriseChangeRefused) as raised:
         enterprise.save_m365_enterprise_source("email", {"enabled": True, "delivery": {"delay_seconds": 3}}, "admin")
+    assert raised.value.code == "delivery_delay_invalid"
     with pytest.raises(LookupError):
         enterprise.save_m365_enterprise_source("teams", {"enabled": True}, "admin")
     assert fake.saved == []
+
+
+def test_the_admin_routes_never_answer_with_exception_text():
+    import ast
+
+    source = (APP_DIR / "route_backend_enterprise_connections.py").read_text(encoding="utf-8")
+    calls = [
+        node for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "str"
+    ]
+    assert calls == [], "A refusal is answered with M365_ENTERPRISE_CHANGE_MESSAGES by code."
 
 
 def test_delivery_options_reach_the_saved_action(store):
