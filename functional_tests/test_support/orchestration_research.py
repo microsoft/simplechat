@@ -206,7 +206,10 @@ def _definitions(filename, seed=None, names=None):
             # Sources by name: the label mapping at the planner's boundary, loaded real.
             **{
                 name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
-                if name in ("SOURCE_COVERAGE_OBSERVATION", "SourceNames", "sources_by_name_enabled")
+                if name in (
+                    "SOURCE_COVERAGE_OBSERVATION", "ActionNames", "BoundaryNames", "SourceNames",
+                    "sources_by_name_enabled",
+                )
             },
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.

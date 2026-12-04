@@ -413,6 +413,11 @@ class TurnLedger:
                 **workflow_log_context(conversation_id=self.conversation_id, turn_id=self.turn_id),
                 'stage': 'turn_ledger', **self.summary(),
                 **({'turn_outcome': outcome} if isinstance(outcome, str) and _CODE.fullmatch(outcome) else {}),
+                # Whether the turn had ended when this was written (from 0.261.554). A turn that
+                # paused for a file is recorded while it waits; the scheduler's record of the run
+                # says how it ended.
+                **({'turn_final': outcome not in ('waiting', 'running', 'pending')}
+                   if isinstance(outcome, str) else {}),
             },
         )
 

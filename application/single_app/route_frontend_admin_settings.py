@@ -517,6 +517,9 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         'enable_chat_orchestration_plan_revision': (
             form_data.get('enable_chat_orchestration_plan_revision') == 'on'
         ),
+        'enable_chat_orchestration_gather_again': (
+            form_data.get('enable_chat_orchestration_gather_again') == 'on'
+        ),
         'enable_chat_orchestration_turn_ledger': form_data.get('enable_chat_orchestration_turn_ledger') == 'on',
         'enable_chat_orchestration_sources_by_name': (
             form_data.get('enable_chat_orchestration_sources_by_name') == 'on'

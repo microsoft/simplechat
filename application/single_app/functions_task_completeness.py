@@ -27,6 +27,42 @@ NARRATIVE_OBLIGATIONS = (
         "naturally in the requested content, without claiming exhaustive knowledge or execution failure."
     )),
 )
+# The check's own requirement about how limits are described yields to the person's
+# instruction (from 0.261.554). The checker reports "conflicting" when the scoped instruction
+# rules out what a requirement asks. For this one the instruction is the person's choice of
+# what the content holds, and no rewrite of the content can satisfy both: in run 14 a person
+# asked for a document without working notes, the requirement to explain information limits
+# was reported as conflicting with that, and the document was held back. Claims still need
+# support and every obligation of the request still has to be addressed.
+REQUIREMENTS_THAT_YIELD_TO_THE_INSTRUCTION = frozenset({"information_limits"})
+
+
+# How a satisfied requirement was met, when the check is asked to say (from 0.261.555). An
+# answer that honestly states that the gathered information does not hold something still
+# satisfies its requirement; this is the check's own statement that it did so. The server
+# reads it to decide whether the turn goes back to gather. It is never read from the answer.
+MET_BY_ANSWER = "answer"
+MET_BY_STATED_GAP = "stated_gap"
+MET_BY_NOT_MET = "not_met"
+MET_BY_VALUES = (MET_BY_ANSWER, MET_BY_STATED_GAP, MET_BY_NOT_MET)
+STATED_GAPS_POLICY_KEY = "report_stated_gaps"
+STATED_GAPS_SETTING = "enable_chat_orchestration_gather_again"
+STATED_GAPS_CHECK_POLICY = """Each value also has met_by, one of answer, stated_gap, not_met.
+For a satisfied requirement, use stated_gap when the candidate satisfies it, in whole or in part,
+only by stating that the supplied evidence does not contain information the request asks for,
+and answer when the candidate provides everything the requirement asks for. For every other
+status use not_met.
+"""
+
+
+def requirement_set_aside(item):
+    """Whether this assessed requirement is set aside because the instruction rules it out."""
+    return (
+        isinstance(item, dict) and item.get("status") == "conflicting"
+        and item.get("id") in REQUIREMENTS_THAT_YIELD_TO_THE_INSTRUCTION
+    )
+
+
 _REPAIRABLE_REPORT_CODES = frozenset({
     "completeness_report_invalid", "completeness_candidate_reference_invalid",
     "completeness_evidence_invalid", "completeness_requirements_changed",
@@ -165,6 +201,9 @@ def completeness_policy(settings, scope, *, semantic_review="auto", allow_semant
     if type(allow_semantic_error_skip) is not bool or (allow_semantic_error_skip and scope != "chat_orchestration"):
         raise CompletenessError("completeness_policy_invalid")
     policy = {"enabled": enabled, "max_corrections": limit}
+    if scope == "chat_orchestration" and settings.get(STATED_GAPS_SETTING) is True:
+        # Present only while the setting is on, so every other check is exactly as it was.
+        policy[STATED_GAPS_POLICY_KEY] = True
     if semantic_review == "off":
         policy["semantic_enabled"] = False
     elif semantic_review == "auto" and allow_semantic_error_skip:
@@ -192,7 +231,7 @@ def context_only_review_step_ids(steps):
     return frozenset((step["step_id"],))
 
 
-def assessment_response_format(previous=(), *, evidence=None):
+def assessment_response_format(previous=(), *, evidence=None, stated_gaps=False):
     """Close obligation identities and supplied evidence labels in the transport."""
     refs = {"type": "array", "items": {"type": "string"}}
     if evidence is not None:
@@ -213,6 +252,9 @@ def assessment_response_format(previous=(), *, evidence=None):
         "required": ["status", "reason", "evidence_refs", "answer_quote"],
         "additionalProperties": False,
     }
+    if stated_gaps:
+        judgment["properties"]["met_by"] = {"type": "string", "enum": list(MET_BY_VALUES)}
+        judgment["required"].append("met_by")
     if previous:
         requirements = {
             "type": "object",
@@ -405,7 +447,7 @@ def _resolve_evidence_refs(refs, evidence, aliases):
     return resolved
 
 
-def normalize_assessment(payload, *, candidate, evidence, previous=()):
+def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_gaps=False):
     if type(payload) is not str or len(payload.encode("utf-8")) > 65536:
         raise CompletenessError("completeness_report_invalid")
 
@@ -434,7 +476,7 @@ def normalize_assessment(payload, *, candidate, evidence, previous=()):
         for identifier, description in canonical.items():
             judgment = requirements[identifier]
             if type(judgment) is not dict or set(judgment) != {
-                "status", "reason", "evidence_refs", "answer_quote",
+                "status", "reason", "evidence_refs", "answer_quote", *(("met_by",) if stated_gaps else ()),
             }:
                 raise CompletenessError("completeness_report_invalid")
             normalized.append({"id": identifier, "requirement": description, **judgment})
@@ -446,8 +488,17 @@ def normalize_assessment(payload, *, candidate, evidence, previous=()):
     for position, item in enumerate(requirements):
         if type(item) is not dict or set(item) != {
             "id", "requirement", "status", "reason", "evidence_refs", "answer_quote",
+            *(("met_by",) if stated_gaps else ()),
         }:
             raise CompletenessError("completeness_report_invalid")
+        if stated_gaps:
+            if type(item["met_by"]) is not str or item["met_by"] not in MET_BY_VALUES:
+                raise CompletenessError("completeness_report_invalid")
+            if item.get("status") != "satisfied":
+                item["met_by"] = MET_BY_NOT_MET
+            elif item["met_by"] == MET_BY_NOT_MET:
+                # Satisfied and not met at once: the report contradicts itself.
+                raise CompletenessError("completeness_report_invalid")
         if item.get("status") != "satisfied" and item.get("answer_quote") is None:
             item["answer_quote"] = ""
         for field, maximum in (("id", 80), ("requirement", 1000), ("reason", 1000), ("answer_quote", 2000)):
@@ -492,6 +543,22 @@ UNMET_NOTE_LINES = {
     "supported_claims": "Some statements could not be confirmed against the sources.",
     "information_limits": "It may not say clearly what the sources did not cover.",
 }
+
+
+def stated_gap_requirements(state):
+    """The requirements a passed check says the answer met only by stating a gap.
+
+    Empty unless the check passed and was asked to say how each requirement was met. Each
+    entry is the requirement and the check's reason, which is what the planner is given.
+    """
+    if not isinstance(state, dict) or state.get("status") != "complete":
+        return []
+    return [
+        {"id": item["id"], "requirement": item.get("requirement"), "reason": item.get("reason")}
+        for item in state.get("requirements") or ()
+        if isinstance(item, dict) and item.get("status") == "satisfied"
+        and item.get("met_by") == MET_BY_STATED_GAP and isinstance(item.get("id"), str)
+    ]
 
 
 def answer_deliverable_with_gaps(state):
@@ -576,7 +643,7 @@ def public_completeness_report(state):
              "candidate_revision": state.get("candidate_revision", 0)},
         ],
         "requirements": [
-            {key: item[key] for key in ("id", "requirement", "status", "reason") if key in item}
+            {key: item[key] for key in ("id", "requirement", "status", "reason", "met_by") if key in item}
             for item in state.get("requirements", [])
         ],
     }
@@ -759,7 +826,10 @@ def check_and_correct(
                 return skipped
             state["semantic_status"] = "running"
             save()
-            response_format = assessment_response_format(state["requirements"], evidence=evidence)
+            report_gaps = policy.get(STATED_GAPS_POLICY_KEY) is True
+            response_format = assessment_response_format(
+                state["requirements"], evidence=evidence, stated_gaps=report_gaps,
+            )
             payload = {
                 **request, "candidate": current,
                 "evidence_reference_rule": (
@@ -777,11 +847,12 @@ def check_and_correct(
                 if len(content.encode("utf-8")) > MAX_PAYLOAD_BYTES:
                     raise CompletenessError("completeness_context_limit")
                 reply = invoke([
-                    {"role": "system", "content": CHECK_POLICY},
+                    {"role": "system", "content": CHECK_POLICY + (STATED_GAPS_CHECK_POLICY if report_gaps else "")},
                     {"role": "user", "content": content},
                 ], "completeness_check", response_format=response_format)
                 return normalize_assessment(
                     reply, candidate=current, evidence=evidence, previous=state["requirements"],
+                    stated_gaps=report_gaps,
                 )
 
             try:
@@ -810,7 +881,13 @@ def check_and_correct(
                         else "completeness_verification_unavailable"
                     )
             state["requirements"] = requirements
-            deficiencies = [item for item in requirements if item["status"] != "satisfied"]
+            state["requirements_set_aside"] = [
+                item["id"] for item in requirements if requirement_set_aside(item)
+            ]
+            deficiencies = [
+                item for item in requirements
+                if item["status"] != "satisfied" and not requirement_set_aside(item)
+            ]
             state["semantic_status"] = "failed" if deficiencies else "completed"
         elif not policy.get("semantic_enabled", True):
             state["semantic_status"] = "skipped"

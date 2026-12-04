@@ -693,7 +693,7 @@ def test_a_relational_schema_rejection_names_the_step_and_what_is_allowed(planni
     elif fault == "unknown_operation":
         assert (
             '"allowed_values": ["join", "filter", "derive", "project", "aggregate", '
-            '"allocate", "cumulative_sum"]'
+            '"allocate", "cumulative_sum", "split"]'
         ) in repair
     elif fault == "derive_with_several_faults":
         marker = "Content-free diagnostics: "

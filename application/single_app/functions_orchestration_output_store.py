@@ -64,6 +64,9 @@ OUTPUT_UNAVAILABLE_MESSAGES = {
 OUTPUT_FAILURE_MESSAGES = {
     "output_step_time_limit": "This file was stopped because its step reached the time limit.",
     "output_deadline_exceeded": "This file was stopped because the run reached its time limit.",
+    "output_render_interrupted": (
+        "This file was not finished: the work on it stopped before the file was saved."
+    ),
     "output_sign_in_required": (
         "This file could not be created because the results it uses can only be checked with your "
         "sign-in, which wasn't available where the file was prepared. Retry from this chat to create it."

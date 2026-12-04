@@ -2,6 +2,42 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.555)**
+
+#### New Features
+
+*   **Gather Again When The Answer States A Gap**
+    *   An answer that could only say that something asked for was not in what was gathered used to end the turn. The turn can now go back once: the answer is held, and the planner is asked for a plan that gathers more. Two answers in the tenth test run wrote from one web search with one query.
+    *   The answer check says how each requirement was met. Nothing is read from the wording of the answer or the request.
+    *   If the planner writes a plan, the next attempt keeps the completed steps, gathers and answers again. The plan may use only the capabilities and sources of the plan it follows. If the planner has no plan, the held answer is delivered as it stands, without another model call.
+    *   An answer is held only on the turn's first attempt, only when the plan has a step that gathers, and never when a step acts outside the conversation.
+    *   Off by default. **Gather again when the answer states a gap** in Admin Settings, Chat Orchestration turns it on. It adds planner calls and time to those turns, and it has not been measured by a test run yet. If the second attempt fails, the turn can end without the answer the first attempt prepared.
+    *   (Ref: `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_progress.py`, `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `test_orchestration_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
+#### Bug Fixes
+
+*   **Research Selection Tests Load The Planner's Names**
+    *   The test double that loads the planner from source now loads the action and boundary names the planner uses. Every test that reached planning had ended on a missing name.
+    *   (Ref: `test_support/orchestration_research.py`, `test_orchestration_research_selection.py`)
+
+### **(v0.261.554)**
+
+#### Bug Fixes
+
+*   **Findings Of The Tenth Orchestration Test Run**
+    *   A check of a retained result reads the conversation once and each run once, where it read both four times for every result the result was prepared from. The rendering service no longer makes each check twice. One small file reads its run and conversation 40 times instead of 128; the test run made about 1,000 database calls a second.
+    *   A file whose results come from an action, the web or an agent is tried again by the run that owns it, with its own sign-in. It was only ever tried again by the scheduler, which has none, and failed asking for a sign-in.
+    *   A file attempt whose worker stopped is reported as interrupted, not as a network fault, and a file step whose record was written meanwhile reads it again instead of ending.
+    *   A turn the server decided to continue and then could not is recorded as ended. A new request is no longer refused for ten minutes, and the page stops waiting.
+    *   The latest or earliest time of a group is the cell that holds it, so it can be matched back to its row. One answer reported that no shelter qualified because a rewritten time matched nothing. A join that pairs no row says so to the author who reviews the result.
+    *   A calculation's author can say that no program can compute a step, with its reason, which the planner is given when it revises the plan.
+    *   A calculation can split a cell that lists several values into one row for each, so aliases, tags or codes kept in one cell can be joined, filtered and counted value by value.
+    *   An answer that read none of the selected sources says so in one sentence instead of listing every selected file.
+    *   A document analysis step that is given spreadsheets says so and the planner is asked for another plan. It ended as "This operation could not complete" three times.
+    *   The answer check's requirement to explain information limits yields to an instruction that rules it out. Two Word files were held back for it.
+    *   A retried answer carries its own time, not the first failed attempt's.
+    *   (Ref: `functions_orchestration_results.py`, `functions_orchestration_rendering.py`, `functions_orchestration_scheduler.py`, `route_backend_orchestration.py`, `functions_tabular_transformations.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_adapters.py`, `functions_task_completeness.py`, `ORCHESTRATION_TENTH_RUN_FINDINGS_FIX.md`)
+
 ### **(v0.261.553)**
 
 #### Bug Fixes
