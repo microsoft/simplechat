@@ -2,8 +2,8 @@
 # test_v2_conversation_drawer_phone_surface.py
 """
 Functional test for the conversation drawer's solid surface on phones.
-Version: 0.261.554
-Implemented in: 0.261.554
+Version: 0.261.556
+Implemented in: 0.261.556
 
 This test ensures that the V2 conversation drawer, which holds the Orchestrate plan panel,
 has a solid surface wherever it lies over the chat. From the xl breakpoint the drawer sits

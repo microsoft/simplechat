@@ -145,11 +145,23 @@ def test_the_selected_sources_a_plan_does_not_read_are_stated_by_name():
     assert source_coverage_note({"source_coverage": coverage}) == (
         "2 of the selected sources were not used in this answer."
     )
-    named = source_coverage([FIRST, SECOND], [], {FIRST: "in`voices\n[x](y).xlsx", SECOND: "payments.xlsx"})
+    named = source_coverage(
+        [FIRST, SECOND, THIRD], [THIRD], {FIRST: "in`voices\n[x](y).xlsx", SECOND: "payments.xlsx"},
+    )
     assert source_coverage_review(named).startswith("The plan does not read these selected sources: ")
     # In the reply a name is inline code on one line, so it cannot add a link, formatting or a line.
     assert source_coverage_note({"source_coverage": named}) == (
         "Selected sources this answer did not use: `in'voices [x](y).xlsx`, `payments.xlsx`."
+    )
+    # An answer that read none of the selected sources says so once (from 0.261.554). A turn
+    # that only confirmed something listed every selected file as a source it did not use.
+    none_read = source_coverage([FIRST, SECOND], [], NAMES)
+    assert source_coverage_note({"source_coverage": none_read}) == (
+        "This answer did not read any of the 2 selected sources."
+    )
+    # One selected source that was not read is still named.
+    assert source_coverage_note({"source_coverage": source_coverage([FIRST], [], NAMES)}) == (
+        "Selected sources this answer did not use: `invoices.xlsx`."
     )
     for plan in ({}, None, {"source_coverage": None}, {"source_coverage": {"unused": []}}, {"source_coverage": "x"}):
         assert source_coverage_note(plan) == "" and source_coverage_review((plan or {}).get("source_coverage")) == ""

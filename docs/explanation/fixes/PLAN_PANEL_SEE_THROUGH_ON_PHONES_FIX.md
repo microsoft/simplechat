@@ -1,6 +1,6 @@
 # Plan Panel See-Through on Phones Fix
 
-**Version:** 0.261.554
+**Version:** 0.261.556
 
 ## Issue
 
@@ -22,7 +22,7 @@ The fault was confirmed with the panel settled, not partway through opening: no 
 
 - `application/v2_ui/src/styles/theme.css`: new `glass-solid` utility, declared with `@utility` so a breakpoint variant can apply it. It paints the page backdrop (`--backdrop-base`) under the glass surface (`--surface-1`, as a one-color gradient layer).
 - `application/v2_ui/src/components/chat/ConversationDrawer.tsx`: the drawer takes `max-xl:glass-solid`, the breakpoint below which it lies over the chat (`xl:static` above it).
-- `application/single_app/config.py`: version 0.261.554.
+- `application/single_app/config.py`: version 0.261.556.
 - `functional_tests/test_v2_conversation_drawer_phone_surface.py`: new test.
 
 ### Why this surface

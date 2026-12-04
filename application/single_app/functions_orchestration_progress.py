@@ -30,7 +30,8 @@ import logging
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_registry import (
-    DEPENDENCY_PLAN_CONTRACT_VERSION, external_effect_capability_ids, get_capability,
+    DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
+    external_effect_capability_ids, get_capability,
 )
 from functions_orchestration_schema import failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
@@ -49,6 +50,10 @@ RECOVERY_CONTINUE_AVAILABLE = 'continue_available_information'
 RECOVERY_REVISE_PLAN = 'revise_plan'
 # The planner may be asked for the plan that follows a failed attempt (from 0.261.552).
 PLAN_REVISION_SETTING = 'enable_chat_orchestration_plan_revision'
+# An answer that states a gap in what was gathered is held, and the planner is asked for a
+# plan that gathers more (from 0.261.555). Off unless an administrator turns it on.
+GATHER_AGAIN_SETTING = 'enable_chat_orchestration_gather_again'
+ANSWER_STATES_GAP_CODE = 'answer_states_gap'
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -127,6 +132,56 @@ def plan_revision_enabled(settings):
     return (settings or {}).get(PLAN_REVISION_SETTING) is True
 
 
+def gather_again_enabled(settings):
+    """Whether a turn may go back to gather. It needs the loop and the planner's revision."""
+    return (
+        reactive_loop_enabled(settings) and plan_revision_enabled(settings)
+        and (settings or {}).get(GATHER_AGAIN_SETTING) is True
+    )
+
+
+def gather_again_admitted(settings, steps, *, attempt_index, followed):
+    """Whether this attempt may hold an answer that states a gap, so the turn can gather again.
+
+    Every condition is a fact the server holds before the answer step runs:
+
+    - The setting is on, and at least one more attempt is allowed.
+    - This is the turn's first attempt. The planner is asked once per turn.
+    - The server follows this attempt when it ends (``followed``). An attempt nothing
+      follows, such as one the scheduler resumed, delivers its answer as it always did.
+    - The plan has a step that gathers, so a revised plan has something it may gather with.
+    - No step of the plan acts outside the conversation or needs the person to start it. The
+      server never starts such a step again by itself, and an attempt it could not follow
+      would leave the held answer undelivered.
+    """
+    if not gather_again_enabled(settings) or followed is not True:
+        return False
+    if attempt_index != 1 or round_limit(settings) < 1:
+        return False
+    enabled = [step for step in steps or () if isinstance(step, dict) and step.get('enabled', True)]
+    acting = external_effect_capability_ids() | approval_floor_capability_ids()
+    if any(step.get('capability_id') in acting for step in enabled):
+        return False
+    return any(step.get('role') == ROLE_GATHER for step in enabled)
+
+
+def answer_is_held(context, step):
+    """Whether this answer step holds an answer whose check says it states a gap."""
+    return (
+        getattr(context, 'gather_again_admitted', False) is True
+        and step.get('step_id') == getattr(context, 'completeness_final_step', None)
+    )
+
+
+def answer_held(record):
+    """Whether this attempt ended holding a prepared answer that states a gap."""
+    return any(
+        isinstance(step, dict) and step.get('status') == 'failed'
+        and (step.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE
+        for step in (record or {}).get('execution_steps') or []
+    )
+
+
 def round_limit(settings):
     raw = (settings or {}).get(ROUND_LIMIT_SETTING)
     if isinstance(raw, bool):
@@ -201,6 +256,12 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
     may_revise = plan_revision_enabled(settings) and recovery.get('can_revise_plan') is True
     if revised:
         kind, recovery_id = 'available_information', RECOVERY_REVISE_PLAN
+    elif may_revise and answer_held(record):
+        # The attempt holds an answer that states a gap in what was gathered (from
+        # 0.261.555). The planner is asked first for a plan that gathers more. Once it has
+        # been asked, with or without a plan accepted, this is no longer chosen: the same
+        # plan again then delivers the held answer.
+        kind, recovery_id = 'revise_plan', RECOVERY_REVISE_PLAN
     elif recovery.get('eligible') is True:
         kind, recovery_id = 'retry', RECOVERY_CONTINUE_ATTEMPT
     elif recovery.get('can_use_available_information') is True:

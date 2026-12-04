@@ -3307,6 +3307,14 @@ FAILURE_MESSAGES = {
         'The declared relationship did not match the complete source grains. Valid split or '
         'multi-line records were not treated as duplicate or fraudulent activity.'
     ),
+    'answer_states_gap': (
+        'The answer was prepared, and it says that part of what was asked is not in what was '
+        'gathered. Another search or read may find it. Retry delivers the answer as it stands.'
+    ),
+    'narrative_sources_required': (
+        'This step reads documents as text, and some of the sources it was given are spreadsheets '
+        'or files it cannot read as text, so it did not run. A calculation step reads spreadsheets.'
+    ),
     'visual_not_delivered': (
         'A chart or diagram you asked for could not be created or shown. Retry runs the steps that '
         'make it again.'
