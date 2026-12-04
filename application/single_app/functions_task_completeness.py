@@ -27,6 +27,24 @@ NARRATIVE_OBLIGATIONS = (
         "naturally in the requested content, without claiming exhaustive knowledge or execution failure."
     )),
 )
+# The check's own requirement about how limits are described yields to the person's
+# instruction (from 0.261.554). The checker reports "conflicting" when the scoped instruction
+# rules out what a requirement asks. For this one the instruction is the person's choice of
+# what the content holds, and no rewrite of the content can satisfy both: in run 14 a person
+# asked for a document without working notes, the requirement to explain information limits
+# was reported as conflicting with that, and the document was held back. Claims still need
+# support and every obligation of the request still has to be addressed.
+REQUIREMENTS_THAT_YIELD_TO_THE_INSTRUCTION = frozenset({"information_limits"})
+
+
+def requirement_set_aside(item):
+    """Whether this assessed requirement is set aside because the instruction rules it out."""
+    return (
+        isinstance(item, dict) and item.get("status") == "conflicting"
+        and item.get("id") in REQUIREMENTS_THAT_YIELD_TO_THE_INSTRUCTION
+    )
+
+
 _REPAIRABLE_REPORT_CODES = frozenset({
     "completeness_report_invalid", "completeness_candidate_reference_invalid",
     "completeness_evidence_invalid", "completeness_requirements_changed",
@@ -810,7 +828,13 @@ def check_and_correct(
                         else "completeness_verification_unavailable"
                     )
             state["requirements"] = requirements
-            deficiencies = [item for item in requirements if item["status"] != "satisfied"]
+            state["requirements_set_aside"] = [
+                item["id"] for item in requirements if requirement_set_aside(item)
+            ]
+            deficiencies = [
+                item for item in requirements
+                if item["status"] != "satisfied" and not requirement_set_aside(item)
+            ]
             state["semantic_status"] = "failed" if deficiencies else "completed"
         elif not policy.get("semantic_enabled", True):
             state["semantic_status"] = "skipped"
