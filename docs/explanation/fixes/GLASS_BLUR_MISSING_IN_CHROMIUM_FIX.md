@@ -12,7 +12,7 @@
 
 With `-webkit-backdrop-filter` listed first and the standard property last, the optimizer keeps both.
 
-**Version:** 0.261.557
+**Version:** 0.261.561
 
 ## Technical Details
 
@@ -49,7 +49,7 @@ A `backdrop-filter` other than `none` makes an element the containing block for 
 | `application/v2_ui/src/components/chat/MermaidDiagram.tsx` | Viewers through `MarkdownOverlay` |
 | `application/v2_ui/src/components/chat/InlineImageProposal.tsx` | Viewers through `MarkdownOverlay` |
 | `functional_tests/test_v2_glass_backdrop_filter_build.py` | New functional test |
-| `application/single_app/config.py` | Version 0.261.557 |
+| `application/single_app/config.py` | Version 0.261.561 |
 
 ### Cost on phones
 

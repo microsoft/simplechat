@@ -2,8 +2,8 @@
 # test_v2_glass_backdrop_filter_build.py
 """
 Functional test for the V2 glass blur in Chromium browsers.
-Version: 0.261.557
-Implemented in: 0.261.557
+Version: 0.261.561
+Implemented in: 0.261.561
 
 This test ensures that the CSS the V2 build ships keeps the standard backdrop-filter on the
 glass surfaces, so they blur in Chrome, Edge and Android Chrome as they do in Safari, and that
