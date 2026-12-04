@@ -141,6 +141,13 @@ _SOURCE_READ_FAILURES = (
 )
 
 
+# How often a file step reads its file's record again after someone else wrote it.
+OUTPUT_CONFLICT_TRIES = 3
+OUTPUT_CONFLICT_PAUSE_SECONDS = 0.5
+# The run's own claim, not the file's: the run stops, as before.
+_RUN_CLAIM_LOST = frozenset({"run_claim_expired", "run_claim_replaced"})
+
+
 class RenderInterruptedError(TimeoutError):
     """The worker that held a file's attempt stopped before the file was saved.
 
@@ -305,6 +312,10 @@ def output_failure(exc):
         return exc.code, False
     if isinstance(exc, RenderInterruptedError):
         return exc.code, True
+    if isinstance(exc, OutputConflictError) and exc.reason not in _RUN_CLAIM_LOST:
+        # Another worker holds this file's attempt or wrote its record. The file is not lost:
+        # it is observed, and tried again when its attempt is due.
+        return RenderInterruptedError.code, True
     authority = external_authority_failure(exc)
     if authority is not None:
         return authority[1], authority[2]
@@ -1753,16 +1764,27 @@ def execute_render_file(
         file_name, export_request = _render_request(step)
         service = service_factory(context, settings=settings, user_id=user_id)
         producer = context.result_producer(step)
-        output = service.ensure_output(
-            producer=producer, source_ref=source_ref,
-            export_request=export_request,
-            file_name=file_name,
-            approved_work_id=getattr(context, "approved_work_id", None) or producer.run_id,
-            deadline_at=execution_deadline(context).isoformat(),
-        )
-        output = service.render_attempt(
-            output["output_id"], stop=cancel_requested, observe=observe_render,
-        )
+        for conflict_try in range(1, OUTPUT_CONFLICT_TRIES + 1):
+            try:
+                output = service.ensure_output(
+                    producer=producer, source_ref=source_ref,
+                    export_request=export_request,
+                    file_name=file_name,
+                    approved_work_id=getattr(context, "approved_work_id", None) or producer.run_id,
+                    deadline_at=execution_deadline(context).isoformat(),
+                )
+                output = service.render_attempt(
+                    output["output_id"], stop=cancel_requested, observe=observe_render,
+                )
+                break
+            except OutputConflictError as exc:
+                # The file's record was written by someone else between this step's read and
+                # its write: a status read, the scheduler, another worker. That is read again
+                # and tried again (from 0.261.554). In run 14 one such write ended a file step
+                # for good before any rendering had begun. A run that lost its own claim stops.
+                if exc.reason in _RUN_CLAIM_LOST or conflict_try == OUTPUT_CONFLICT_TRIES:
+                    raise
+                time.sleep(OUTPUT_CONFLICT_PAUSE_SECONDS * conflict_try)
         record = service.store.get(output["output_id"]) if output["state"] == "completed" else None
         return _render_step_result(
             output, record, build_step_result=build_step_result, build_failure=build_failure,
