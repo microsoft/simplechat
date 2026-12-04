@@ -577,6 +577,9 @@ class RunContext:
         # Which model each request ran on, kept apart from the usage totals, which are counts.
         self.model_observations = {}
         self.failures = []
+        # What became of each workflow proposal, by its step id, once that step ended
+        # (``workflow_proposal_outcome``). The answer that reports a proposal is given it.
+        self.workflow_proposal_outcomes = {}
         self.step_token_usage = {}
 
         # Documents any step produced evidence for, in first-seen order.
@@ -1642,6 +1645,7 @@ def _execute_dependency_plan(
     context.accepted_partial_inputs = set()
     # Steps that ran an action whose functions only read, added by the action adapter.
     context.read_only_action_steps = set()
+    context.workflow_proposal_outcomes = {}
     # Where this context's ledger entries belong: this run and, below, the running step.
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
@@ -1948,6 +1952,12 @@ def _execute_dependency_plan(
         if step['role'] == 'render' and status == STEP_STATUS_COMPLETED:
             context.artifacts.extend(deepcopy(result['artifacts']))
         result = _restore_workflow_proposal(step, context, status, result, settings=settings, user_id=user_id)
+        if step['capability_id'] == CAPABILITY_WORKFLOW_PROPOSE:
+            # The plan runs a proposal before every other step, so the answer that reports it
+            # is given what its card will show (from 0.261.558).
+            from functions_orchestration_workflows import workflow_proposal_outcome
+
+            context.workflow_proposal_outcomes[step_id] = workflow_proposal_outcome(step, status, result)
         result = _restore_workflow_run(step, context, status, result, user_id=user_id)
         result = _restore_workflow_results(step, context, status, result, user_id=user_id)
         result = _restore_workflow_handoff(step, context, status, result, settings=settings, user_id=user_id)

@@ -2,8 +2,9 @@
 # test_orchestration_workflow_week_preview.py
 """
 Functional test for answering a recurring request's current period while proposing its workflow.
-Version: 0.261.207
+Version: 0.261.558
 Implemented in: 0.261.207
+A compiled plan runs its workflow proposal first: 0.261.558
 
 This test ensures that a request such as "every Monday, tell me what to focus on this week" is
 planned as an answer for the current week plus a workflow proposal for the weeks to come. The
@@ -186,7 +187,8 @@ def test_a_recurring_request_is_planned_as_a_preview_and_a_proposal(modules, wf,
     system, user = record.calls[0][0]["content"], record.calls[0][1]["content"]
     assert PREVIEW_PATTERN in system
     assert '"request_local_time"' in user
-    assert [step["capability_id"] for step in plan["steps"]] == ["compose", "workflow_propose"]
+    # The proposal runs first, so the answer is told what its card shows (from 0.261.558).
+    assert [step["capability_id"] for step in plan["steps"]] == ["workflow_propose", "compose"]
     assert sorted(entry["kind"] for entry in plan["deliverables"]) == ["answer", "workflow"]
     assert all(entry["status"] == "planned" for entry in plan["deliverables"])
     assert plan["final_response"]["step_id"] == "answer"

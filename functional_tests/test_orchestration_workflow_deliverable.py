@@ -2,8 +2,9 @@
 # test_orchestration_workflow_deliverable.py
 """
 Functional test for the orchestration ``workflow`` deliverable kind.
-Version: 0.261.207
+Version: 0.261.558
 Implemented in: 0.261.207
+Answer brief names its proposal step, whose outcome the answer is given: 0.261.558
 
 This test ensures that a plan can declare a proposed workflow as a deliverable only while
 ``enable_chat_orchestration_workflows`` is on, and that the server owns its truth:
@@ -15,8 +16,9 @@ This test ensures that a plan can declare a proposed workflow as a deliverable o
   the same request is declared unavailable with ``workflow_one_per_request``;
 - a workflow is proposed only when the user asked for it (``requested: explicit``);
 - availability and its closed, application-owned reasons, including the allowlist;
-- the answer step is told a separate card proposes the workflow, and delivery notes cover a
-  workflow that is unavailable, turned off, or could not be prepared.
+- the answer step is told a separate card proposes the workflow (its brief names the proposal
+  step, whose outcome the answer is given), and delivery notes cover a workflow that is
+  unavailable, turned off, or could not be prepared.
 
 Real modules are imported offline; the plan steps are compiled step dictionaries.
 """
@@ -350,9 +352,13 @@ def test_the_reasons_and_names_match_the_planning_context(modules):
 # The answer step and delivery notes
 # ------------------------------------------------------------------------------------------
 
-def _guidance(steps):
+# A proposal its card offers for approval, as the executor records it (from 0.261.558).
+READY_OUTCOME = {"status": "ready", "reason": None, "reason_text": None, "missing_actions": []}
+
+
+def _guidance(steps, workflow_proposals=None):
     answer = next(step for step in steps if step["step_id"] == "answer")
-    return "\n".join(_deliverables().compose_deliverable_guidance(answer, []))
+    return "\n".join(_deliverables().compose_deliverable_guidance(answer, [], workflow_proposals))
 
 
 def test_the_answer_step_is_told_a_separate_card_proposes_the_workflow(modules):
@@ -362,7 +368,9 @@ def test_the_answer_step_is_told_a_separate_card_proposes_the_workflow(modules):
     brief = next(step for step in steps if step["step_id"] == "answer")["deliverable_context"]
     assert [entry["relation"] for entry in brief] == ["delivers", "workflow_proposal"]
     assert brief[1]["enabled"] is True
-    guidance = _guidance(steps)
+    # The brief names the step whose outcome the answer is given (from 0.261.558).
+    assert brief[1]["step_id"] == "propose"
+    guidance = _guidance(steps, {"propose": READY_OUTCOME})
     assert "A card after this answer proposes a workflow" in guidance
     assert "Nothing is created or scheduled until the user approves it" in guidance
     assert "Do not say the workflow was created" in guidance

@@ -1,8 +1,9 @@
 # functions_orchestration_workflows.py
 """Workflow proposals from chat orchestration: plan checks, the proposal step and degrading.
 
-Version: 0.261.242
+Version: 0.261.558
 Implemented in: 0.261.207
+Proposal outcome for the answer that reports it, by the card's readiness rule: 0.261.558
 
 A plan proposes a personal workflow with one ``workflow_propose`` step. Its ``blueprint``
 argument is the closed workflow blueprint from ``functions_workflow_drafts``, naming agents,
@@ -18,6 +19,9 @@ context (``functions_orchestration_workflow_context``). This module
   that the proposal card and the accept route read. Nothing is created until the user approves
   the card;
 * rebuilds that sidecar when a completed step was recovered without it;
+* says what became of the proposal (``workflow_proposal_outcome``): ready, unavailable with the
+  card's reason, or not prepared, decided by the proposal card's readiness rule, so the answer
+  that reports it says what the card shows;
 * drops the proposal from a plan whose blueprint could not be repaired, so the rest of the plan
   still runs and the workflow is reported as not delivered.
 
@@ -34,6 +38,11 @@ from datetime import datetime, timedelta, timezone
 from functions_appinsights import log_event
 from functions_document_actions import MERGE_KIND_OUTPUT_FORMATS, MERGE_KIND_TABULAR
 from functions_mixed_source_orchestration import MixedSourceCancellationError
+from functions_orchestration_deliverables import (
+    PROPOSAL_OUTCOME_NOT_PREPARED,
+    PROPOSAL_OUTCOME_READY,
+    PROPOSAL_OUTCOME_UNAVAILABLE,
+)
 from functions_orchestration_registry import CAPABILITY_WORKFLOW_PROPOSE
 from functions_orchestration_result_contracts import (
     Completeness,
@@ -97,6 +106,21 @@ WORKFLOW_PROPOSAL_REASONS = (
     'cadence_below_minimum',
     'proposal_unavailable',
 )
+# The card's fixed text for each reason (WorkflowProposalCard.tsx), which the answer that reports
+# the proposal is given too, so the two say the same thing (from 0.261.558).
+WORKFLOW_PROPOSAL_REASON_TEXT = {
+    'workflows_unavailable': 'Personal workflows are not available to you right now.',
+    'quota_reached': (
+        'You have reached the limit on workflows created from chat. Delete one in Workflows to make room.'
+    ),
+    'model_unavailable': 'The default model is not available for workflows, so this proposal cannot be created.',
+    'no_suitable_agent': 'None of your agents can do everything this workflow needs.',
+    'agent_unavailable': 'The agent this workflow uses is no longer available to you.',
+    'file_sync_source_unavailable': 'A File Sync source this workflow uses is no longer available to you.',
+    'reference_unavailable': 'A document this workflow uses is no longer available to you.',
+    'cadence_below_minimum': 'This schedule runs more often than the administrator allows.',
+    'proposal_unavailable': 'This proposal cannot be created as planned.',
+}
 _REASON_FOR_CODE = {
     'workflows_unavailable': 'workflows_unavailable',
     'quota_exceeded': 'quota_reached',
@@ -660,6 +684,78 @@ def build_workflow_proposal(step, context, *, settings, user_id, producer, creat
     return sidecar, card
 
 
+def _proposal_blueprint_matches(blueprint, sidecar):
+    """Whether ``sidecar`` describes ``blueprint``: the digest of the blueprint it dry-ran.
+
+    The card's rule (``functions_orchestration_workflow_proposals._blueprint_matches``).
+    """
+    if not isinstance(blueprint, dict) or not isinstance(sidecar.get('blueprint_digest'), str):
+        return False
+    try:
+        return canonical_digest(blueprint) == sidecar['blueprint_digest']
+    except Exception:
+        return False
+
+
+def _proposal_ready(sidecar, blueprint_ok):
+    """Whether the card offers a proposal for approval: ready, dated, and made for its step's blueprint.
+
+    The card's rule (``functions_orchestration_workflow_proposals._ready``). The functional test
+    of the answer's outcome checks each outcome against the card's own assessment (0.261.558).
+    """
+    created_at = sidecar.get('created_at')
+    return bool(
+        sidecar.get('status') == WORKFLOW_PROPOSAL_STATUS_READY and blueprint_ok
+        and isinstance(created_at, str) and created_at.strip()
+    )
+
+
+def _missing_actions(sidecar):
+    """The action kinds a proposed task needs that its runner does not have, in task order."""
+    summary = sidecar.get('summary') if isinstance(sidecar.get('summary'), dict) else {}
+    missing = []
+    for task in summary.get('tasks') or ():
+        if not isinstance(task, dict):
+            continue
+        has = set(task.get('action_kinds') or ())
+        for kind in task.get('requested_actions') or ():
+            if isinstance(kind, str) and kind not in has and kind not in missing:
+                missing.append(kind)
+    return missing
+
+
+def workflow_proposal_outcome(step, status, result):
+    """What became of a workflow proposal when its step ended, for the answer that reports it.
+
+    ``status`` is the step's final status and ``result`` its result after the executor restored
+    the proposal's sidecar. That sidecar is the one the step record keeps and the proposal card
+    reads, and readiness is decided by the card's rule (``_proposal_ready``), so the answer and
+    the card describe the same proposal: before anyone decides on it, the card offers a ``ready``
+    proposal for approval and shows an ``unavailable`` one with its reason. A step that did not
+    complete leaves no card: ``not_prepared``.
+
+    Returns closed values only: ``status`` (a ``PROPOSAL_OUTCOME_*`` value), ``reason`` and the
+    card's ``reason_text`` for it, and ``missing_actions``, the action kinds a task needs that its
+    runner does not have.
+    """
+    sidecar = result.get('workflow_proposal') if isinstance(result, dict) else None
+    if status != STEP_STATUS_COMPLETED or not isinstance(sidecar, dict):
+        return {'status': PROPOSAL_OUTCOME_NOT_PREPARED, 'reason': None, 'reason_text': None, 'missing_actions': []}
+    arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+    blueprint_ok = _proposal_blueprint_matches(arguments.get('blueprint'), sidecar)
+    if _proposal_ready(sidecar, blueprint_ok):
+        return {'status': PROPOSAL_OUTCOME_READY, 'reason': None, 'reason_text': None, 'missing_actions': []}
+    # The card gives a proposal without a reason the general one. A proposal's reason is always
+    # from the closed list; anything else is given the general reason too, so it stays closed.
+    reason = sidecar.get('reason') if sidecar.get('reason') in WORKFLOW_PROPOSAL_REASON_TEXT else 'proposal_unavailable'
+    return {
+        'status': PROPOSAL_OUTCOME_UNAVAILABLE, 'reason': reason,
+        'reason_text': WORKFLOW_PROPOSAL_REASON_TEXT[reason],
+        # The card lists each task's needs only for a proposal made for its step's blueprint.
+        'missing_actions': _missing_actions(sidecar) if blueprint_ok else [],
+    }
+
+
 # ---------------------------------------------------------------------------
 # The workflow_propose step
 # ---------------------------------------------------------------------------
@@ -845,6 +941,7 @@ def drop_workflow_proposals(plan, deliverable_availability, *, reason='workflow_
 __all__ = [
     'WORKFLOW_PROPOSAL_OUTPUT',
     'WORKFLOW_PROPOSAL_REASONS',
+    'WORKFLOW_PROPOSAL_REASON_TEXT',
     'WORKFLOW_PROPOSAL_STATUS_READY',
     'WORKFLOW_PROPOSAL_STATUS_UNAVAILABLE',
     'WORKFLOW_PROPOSAL_TTL',
@@ -857,6 +954,7 @@ __all__ = [
     'stored_workflow_trigger',
     'used_workflow_handles',
     'workflow_proposal_id',
+    'workflow_proposal_outcome',
     'workflow_proposal_reason',
     'workflow_proposal_runs_per_month',
 ]
