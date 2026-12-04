@@ -2745,7 +2745,7 @@ def _continue_waiting_run(run_id, conversation_id, user_id):
             raise
         log_event(
             '[ORCHESTRATION_RUNS] A paused run is continued by the request that started it.',
-            extra={**correlation, 'stage': 'session_continuation', 'attempt': tries},
+            extra={**correlation, 'stage': 'session_continuation', 'attempt': tries, 'continued_by': 'request'},
         )
         try:
             # Reading the execution to its end is what runs it; nobody is listening.

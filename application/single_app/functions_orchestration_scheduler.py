@@ -295,6 +295,27 @@ class _Tick:
             **selector, "action": action, "state": state if state in _STATES else "unconfirmed",
             "message_saved": saved,
         })
+        # Who worked on a paused run, and how it stood afterwards (from 0.261.554). A turn that
+        # paused has its turn record written while it waits; this record says how it ended
+        # when the scheduler, not the request that started it, finished it.
+        try:
+            from functions_appinsights import workflow_log_context
+
+            self.resources.log(
+                "[ORCHESTRATION_RUNS] The scheduler worked on a paused run.",
+                extra={
+                    **workflow_log_context(
+                        run_id=selector.get("run_id"), conversation_id=selector.get("conversation_id"),
+                        turn_id=record.get("turn_id"),
+                    ),
+                    "stage": "scheduler", "continued_by": "scheduler", "continuation_mode": action,
+                    "status": state if state in _STATES else "unconfirmed",
+                    "attempt_index": record.get("attempt_index"), "message_saved": saved,
+                },
+            )
+        except Exception:
+            # A record that cannot be written changes nothing the scheduler does.
+            pass
         if not saved:
             # A nonempty final-frame list is not a durable publication receipt.
             from functions_orchestration_execution import HarnessExecutionError
