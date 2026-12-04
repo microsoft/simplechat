@@ -299,11 +299,24 @@ class _NoValue(Exception):
 
 
 class TabularTransformationSpecError(ValueError):
-    """Raised when a tabular transformation spec is unsupported or unsafe."""
+    """Raised when a tabular transformation spec is unsupported or unsafe.
+
+    ``where`` says which part of the spec broke the rule (from 0.261.553): the output field,
+    its position, and for a reference that names nothing, the names it used and the names
+    there are. It holds names the spec's author wrote or was given, so it goes back only to
+    that author and is never logged. The message stays a fixed phrase.
+    """
+
+    where = None
 
     @property
     def code(self):
         return tabular_transformation_error_code(self)
+
+
+def _field_label(raw_field):
+    name = raw_field.get("name") if isinstance(raw_field, dict) else None
+    return name[:128] if isinstance(name, str) else None
 
 
 class TabularTransformationEvaluationError(ValueError):
@@ -812,11 +825,18 @@ def normalize_tabular_transformation_spec(
     normalized_fields = []
     seen_fields = set()
     budget = _SpecValidationBudget() if version == TABULAR_TRANSFORMATION_PRECISE_SPEC_VERSION else None
-    for raw_field in raw_fields:
-        normalized_field = _normalize_field_descriptor(raw_field, version=version, budget=budget)
+    for position, raw_field in enumerate(raw_fields):
+        try:
+            normalized_field = _normalize_field_descriptor(raw_field, version=version, budget=budget)
+        except TabularTransformationSpecError as error:
+            if error.where is None:
+                error.where = {"field_position": position, "field": _field_label(raw_field)}
+            raise
         field_name = normalized_field["name"]
         if field_name in seen_fields:
-            raise TabularTransformationSpecError("Tabular transformation spec contains duplicate output fields")
+            error = TabularTransformationSpecError("Tabular transformation spec contains duplicate output fields")
+            error.where = {"field_position": position, "field": field_name[:128]}
+            raise error
         seen_fields.add(field_name)
         normalized_fields.append(normalized_field)
 
@@ -830,10 +850,22 @@ def normalize_tabular_transformation_spec(
         field_refs = set()
         _collect_expression_references(normalized_field.get("expression"), source_refs, field_refs)
         if source_schema_set and source_refs - source_schema_set:
-            raise TabularTransformationSpecError("Tabular transformation spec references an unknown source field")
+            error = TabularTransformationSpecError("Tabular transformation spec references an unknown source field")
+            error.where = {
+                "field": normalized_field["name"][:128],
+                "source_names_it_uses_that_do_not_exist": sorted(source_refs - source_schema_set)[:20],
+                "source_names_there_are": sorted(source_schema_set)[:60],
+            }
+            raise error
         unknown_field_refs = field_refs - seen_fields
         if unknown_field_refs:
-            raise TabularTransformationSpecError("Tabular transformation spec references an unknown output field")
+            error = TabularTransformationSpecError("Tabular transformation spec references an unknown output field")
+            error.where = {
+                "field": normalized_field["name"][:128],
+                "output_fields_it_uses_that_this_spec_does_not_define": sorted(unknown_field_refs)[:20],
+                "output_fields_this_spec_defines": sorted(seen_fields)[:60],
+            }
+            raise error
 
     deterministic_order = _build_deterministic_field_order(normalized_fields)
     mode_counts = {

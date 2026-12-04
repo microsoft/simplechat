@@ -95,7 +95,7 @@ from functions_orchestration_schema import (
 # A refusal of a plan that may not follow a failed attempt is known by what it carries.
 from functions_orchestration_turn_ledger import Exchange
 from functions_orchestration_source_names import (
-    SOURCE_COVERAGE_OBSERVATION, SourceNames, sources_by_name_enabled,
+    SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
     SOURCE_PLANNING_INSTRUCTIONS, SourceClarificationError,
@@ -2225,9 +2225,15 @@ def plan_request(
         for candidate in [*(context.get('candidate_documents') or []), *(context.get('selected_sources') or [])]
         if isinstance(candidate, dict) and isinstance(candidate.get('document_id'), str)
     }
-    names = SourceNames.of(
-        by_name, (seeds or {}).get('document_ids'), list(source_file_names), authorized_document_ids,
-        file_names=source_file_names,
+    names = BoundaryNames(
+        SourceNames.of(
+            by_name, (seeds or {}).get('document_ids'), list(source_file_names), authorized_document_ids,
+            file_names=source_file_names,
+        ),
+        # Actions by name, with the same setting: the planner reads and writes act:N.
+        ActionNames.of(by_name, [
+            action.get('action_ref') for action in context.get('actions') or () if isinstance(action, dict)
+        ]),
     )
     # Whether the planner has been told which selected sources its plan does not read.
     coverage_told = False

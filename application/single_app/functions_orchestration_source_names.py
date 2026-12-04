@@ -123,6 +123,81 @@ class SourceNames:
         return value
 
 
+ACTION_LABEL_PREFIX = 'act:'
+
+
+class ActionNames:
+    """The labels of one request's actions, and the mapping in both directions.
+
+    An action reference is a long opaque string, and two references of one person's actions
+    are the same for most of their length. The planner copied them. In one test run a plan
+    whose step said to read spacecraft telemetry carried the reference of a ticket lookup,
+    out of seven actions offered, and the turn was answered from a blocked lookup
+    (0.261.552). From 0.261.553 the planner reads and writes ``act:1``, ``act:2``, ... as it
+    reads ``doc:N`` for a document, and the server puts the reference back before any check.
+    A label the request does not have is left as written, so the plan's own check refuses it
+    by name.
+    """
+
+    def __init__(self, action_refs=()):
+        refs = [value for value in dict.fromkeys(action_refs or ()) if isinstance(value, str) and value]
+        self.labels = {ref: f'{ACTION_LABEL_PREFIX}{index}' for index, ref in enumerate(refs, 1)}
+        self.refs = {label: ref for ref, label in self.labels.items()}
+        ordered = sorted(self.labels, key=len, reverse=True)
+        self._refs_in_text = re.compile('|'.join(re.escape(value) for value in ordered)) if ordered else None
+
+    @classmethod
+    def of(cls, enabled, action_refs):
+        return cls(action_refs) if enabled is True else cls()
+
+    def __bool__(self):
+        return bool(self.labels)
+
+    def outbound(self, value):
+        """A copy in which every action reference is its label, in values and inside text."""
+        if not self.labels:
+            return value
+        if isinstance(value, str):
+            return self._refs_in_text.sub(lambda match: self.labels[match.group(0)], value)
+        if isinstance(value, dict):
+            return {key: self.outbound(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return type(value)(self.outbound(item) for item in value)
+        return value
+
+    def inbound(self, value):
+        """A copy in which a value that is exactly a label is its action reference."""
+        if not self.labels:
+            return value
+        if isinstance(value, str):
+            return self.refs.get(value, value)
+        if isinstance(value, dict):
+            return {key: self.inbound(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self.inbound(item) for item in value]
+        return value
+
+
+class BoundaryNames:
+    """Every naming of one request, applied together where a model is sent or replies."""
+
+    def __init__(self, *namings):
+        self.namings = [naming for naming in namings if naming is not None]
+
+    def __bool__(self):
+        return any(bool(naming) for naming in self.namings)
+
+    def outbound(self, value):
+        for naming in self.namings:
+            value = naming.outbound(value)
+        return value
+
+    def inbound(self, value):
+        for naming in reversed(self.namings):
+            value = naming.inbound(value)
+        return value
+
+
 def source_coverage(selected_document_ids, used_document_ids, file_names=None):
     """Which selected sources a plan does not read, for the plan to carry. ``None`` when it reads all."""
     used = set(used_document_ids or ())

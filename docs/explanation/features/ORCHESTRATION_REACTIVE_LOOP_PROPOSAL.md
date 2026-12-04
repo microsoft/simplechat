@@ -257,6 +257,11 @@ other work before it merged, so it was renumbered.
 | 74 | The server step that asks the planner for a revised plan after a failed attempt (`_revise_failed_plan`) has no test of its own. | 0.261.552 review | Open. The end-to-end test covers the function the step calls (`build_plan_edit_outcome` with action `revise`), the check, and the next attempt on the real services. The step itself runs for the first time in the next run through the application. |
 | 75 | A revised plan wider than the approved one, by a capability or a source, is refused. Pausing the turn for the person's approval of it is not built (section 7.5, item 6; decision 1 of section 4). | 0.261.552 review | Open. Not built. |
 | 76 | A question whose plan the person approved by hand keeps `awaiting_review` as its saved planning status after its run ends. | 0.261.552 review | Open. Left out of 0.261.552 on purpose: that status also decides whether the question may be planned again, so that rule has to be looked at first. The question's row is read from the run and is right. |
+| 77 | A step asks whether its run was stopped inside its loops, and each question reads the conversation and the run record. The calculation engine asks on every row. | 0.261.552 run (1 turn failed three times on the engine's time limit over 300 rows; about 330 reads a second for one run) | Changed in 0.261.553: inside the engine's loop over rows the check reads the run at most once a second; between pieces of work it is still asked every time. Open until a rerun shows the time of each program run, which is now logged. |
+| 78 | What each earlier result is, and its documents, are not given to a plan that is revised or edited. | 0.261.552 run (1 revision refused `producer_not_found`; 1 reply listed a used file as not used) | Changed in 0.261.553: worked out again from the conversation's runs for the results the turn holds. |
+| 79 | The answer check holds one step to another step's deliverable, and to where an internal image token was written. Its reason is quoted in the reply. | 0.261.552 run (1 turn, both attempts; 2 replies) | Changed in 0.261.553: the check is given the plan's division of the work and what the answer holds in place of a token; the reply states what was asked for. The check by claims (section 6) is still not built. |
+| 80 | An action call that returns an error is a completed step with no finding, and an action is chosen by an opaque reference. | 0.261.552 run (2 turns) | Partly changed in 0.261.553: actions are named `act:N` to the planner, a refused argument is a finding the action may correct, and every call is logged. Decided 3 December 2026 and built in 0.261.553: a step whose every call failed now fails, and a step of an action whose functions only read (`READ_ONLY_ACTION_TYPES`, the action's stored type) runs again without confirmation. One type is listed; others are added as their plugins are read. |
+| 81 | Nothing judges whether what a gather step returned is enough before the answer is written. | 0.261.552 run (1 web research step: one search, one source) | Open. Not built. Section 3.2. |
 
 ### 5.1.1 After the next run
 
@@ -336,6 +341,12 @@ Built after it in 0.261.552, from what the same run left open:
   form instead of leaving it. Described in
   [ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md](../fixes/ORCHESTRATION_RUN12_CHART_STATUS_AND_QUESTIONS_FIX.md).
 - What 0.261.552 leaves open is items 74 to 76.
+
+The run on 0.261.552 was made on 3 December 2026 (86 cases: 68 passed, 15 partial, 3 failed;
+169 turns, 160 completed, 3 failed, 1 not planned). Plan revision was asked for three times:
+two revisions were accepted and both turns completed; one was refused (item 78). Its findings
+are items 77 to 81, built in 0.261.553 except where an item says otherwise. The fix document is
+`ORCHESTRATION_NINTH_RUN_FINDINGS_FIX.md`.
 
 None of it is measured until the next run.
 

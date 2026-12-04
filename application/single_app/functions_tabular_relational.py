@@ -19,7 +19,7 @@ import time
 
 from jsonschema import Draft202012Validator
 
-from functions_schema_diagnostics import schema_error_location
+from functions_schema_diagnostics import innermost_schema_error, schema_error_location
 from functions_tabular_transformations import (
     TabularTransformationEvaluationError,
     TabularTransformationSpecError,
@@ -320,8 +320,16 @@ def _precise_spec(value, columns=None, **detail):
     except TabularTransformationSpecError as exc:
         if not detail:
             raise
+        # The rule in words and the part of the expression that broke it (from 0.261.553).
+        # The finding held the rule's code and the step, and half of the findings that came
+        # back with nothing to act on in one test run were this one.
         raise TabularRelationalError(
             "relational_spec_invalid", detail={**detail, "transform_code": exc.code},
+            feedback={
+                "rule_broken": str(exc),
+                **({"part": detail["check"]} if isinstance(detail.get("check"), str) else {}),
+                **(exc.where if isinstance(exc.where, dict) else {}),
+            },
         ) from exc
     _require(
         normalized.get("version") == "tabular-transform-v2"
@@ -356,6 +364,25 @@ def with_operation_version(value):
     return {**value, "version": derived}, authored
 
 
+def _undefined_properties(error):
+    """The properties an object holds that its schema does not define, by name.
+
+    The shared location gives their count, because it is also logged. These names are the
+    program author's own and go back only to that author (from 0.261.553): told "one extra
+    property" twice, an author that had wrapped its whole program in one returned the same
+    reply, and the step ended with 18 of its 24 calls unused.
+    """
+    try:
+        inner, _, _, _ = innermost_schema_error(error)
+        if inner.validator != "additionalProperties" or not isinstance(inner.instance, dict):
+            return {}
+        defined = set(inner.schema.get("properties") or {})
+        extra = sorted(str(name)[:128] for name in inner.instance if name not in defined)
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return {}
+    return {"properties_the_schema_does_not_define": extra[:MODEL_FEEDBACK_MAX_NAMES]} if extra else {}
+
+
 def _schema_failure(value):
     """The failure for a program that departs from its schema, or None when it conforms.
 
@@ -372,10 +399,15 @@ def _schema_failure(value):
     problems = []
     for error in errors[:MODEL_FEEDBACK_MAX_SCHEMA_PROBLEMS]:
         path = list(error.absolute_path)
-        problems.append({
+        problem = {
             **({"step_index": path[1]} if len(path) > 1 and path[0] == "steps" and type(path[1]) is int else {}),
             **schema_error_location(error),
-        })
+            **_undefined_properties(error),
+        }
+        # One problem stated once. A program wrapped in one extra property was told the
+        # same five missing properties five times.
+        if problem not in problems:
+            problems.append(problem)
     first = problems[0]
     return TabularRelationalError("relational_spec_invalid", detail={
         "check": "schema", "schema_keyword": first["argument_keyword"],
@@ -414,10 +446,10 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False, f
             raise error
         findings.append(error)
 
-    def _require(condition, code="relational_spec_invalid", **detail):
+    def _require(condition, code="relational_spec_invalid", feedback=None, **detail):
         # Shadows the module's ``_require`` for this pass: the same check, collected.
         if not condition:
-            fail(TabularRelationalError(code, detail=detail))
+            fail(TabularRelationalError(code, detail=detail, feedback=feedback))
         return bool(condition)
 
     def _checked_spec(expression, **detail):
@@ -469,6 +501,13 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False, f
                     _require(
                         not (namespaces[inputs[0]] & namespaces[inputs[1]]),
                         check="join_inputs_overlap",
+                        feedback={
+                            "step": name, "left": inputs[0], "right": inputs[1],
+                            "column_prefixes_both_sides_carry": sorted(
+                                namespaces[inputs[0]] & namespaces[inputs[1]]
+                            )[:MODEL_FEEDBACK_MAX_NAMES],
+                            "datasets_both_sides_derive_from": sorted(overlap)[:MODEL_FEEDBACK_MAX_NAMES],
+                        },
                         **where,
                     )
                 next_namespaces = namespaces[inputs[0]] if step["how"] == "anti" else (
@@ -572,10 +611,48 @@ PROGRAM_SIZE_LIMIT_CODES = frozenset({
 })
 
 
+# How long one answer to "was this run stopped?" is used inside a loop over rows. In a run
+# the question reads the conversation and the whole run record. The engine asked it on every
+# row: one program of five steps over 300 rows asked 3,921 times and spent the engine's 180
+# seconds waiting on those reads (0.261.552 test run: about 330 reads a second for one run,
+# and three attempts of one turn ended on the time limit).
+STOP_CHECK_INTERVAL_SECONDS = 1.0
+
+
+def paced_stop_check(cancel_requested, *, interval=STOP_CHECK_INTERVAL_SECONDS, monotonic=time.monotonic):
+    """``cancel_requested`` for a loop over rows: asked of the run at most once per ``interval``.
+
+    The first call asks. A stop, once seen, is returned from then on. A check that raises
+    (the lease is lost, the record cannot be read) raises every time it is made and is never
+    remembered as "not stopped". Only loops use it: between pieces of work a step asks the
+    run directly, so a stop there is seen at once. ``asked`` and ``answered`` count the
+    questions and the ones that reached the run.
+    """
+    if cancel_requested is None:
+        return None
+    state = {"at": None, "stopped": False}
+
+    def check():
+        check.asked += 1
+        if state["stopped"]:
+            return True
+        now = monotonic()
+        if state["at"] is not None and now - state["at"] < interval:
+            return False
+        stopped = bool(cancel_requested())
+        check.answered += 1
+        state["at"], state["stopped"] = now, stopped
+        return stopped
+
+    check.asked = 0
+    check.answered = 0
+    return check
+
+
 class _Budget:
     def __init__(self, limits, cancel_requested, max_seconds=None, monotonic=time.monotonic):
         self.limits = limits
-        self.cancel_requested = cancel_requested
+        self.cancel_requested = paced_stop_check(cancel_requested, monotonic=monotonic)
         self.monotonic = monotonic
         self.deadline = None if max_seconds is None else monotonic() + max_seconds
         self.work = 0

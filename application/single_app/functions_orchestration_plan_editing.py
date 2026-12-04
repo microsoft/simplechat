@@ -532,7 +532,7 @@ def build_plan_edit_outcome(
     document_transform_source_reader=None, document_transform_source_resolver=None,
     document_transform_candidate_reader=None,
     selected_source_context_reader=None,
-    successor=None, turn_ledger=None,
+    successor=None, turn_ledger=None, result_alias_facts=None,
 ):
     """Prepare a revision without changing its admitted contract or executing work.
 
@@ -751,6 +751,13 @@ def build_plan_edit_outcome(
         answered_questions=context.get('answered_questions'),
         memory_context=memory_context,
     )
+    if callable(result_alias_facts) and existing_results:
+        # What each earlier result is and the documents behind it, for the plan's rules and
+        # its source coverage (from 0.261.553). Server-supplied, like the aliases themselves.
+        facts = result_alias_facts(existing_results)
+        if isinstance(facts, dict):
+            planner_context['retained_result_details'] = facts.get('details') or {}
+            planner_context['retained_result_documents'] = facts.get('documents') or {}
     edit_context = {
         'current_plan': {
             key: deepcopy(current_plan[key])

@@ -145,7 +145,8 @@ from functions_orchestration_output_store import (
 )
 from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_services import (
-    admitted_result_aliases, composition_profiles, discover_result_aliases, result_documents_by_digest,
+    admitted_result_aliases, composition_profiles, describe_result_aliases, discover_result_aliases,
+    result_documents_by_digest,
     selected_conversation_results,
 )
 from functions_orchestration_checkpoints import (
@@ -684,6 +685,20 @@ def _admitted_export_catalog(user_id, conversation_id, *, settings=None, service
     if 'render_file' not in available:
         return []
     return export_catalog
+
+
+def _result_alias_facts(conversation_id, user_id):
+    """The reader a plan edit or revision uses to describe the earlier results it holds."""
+    def facts(aliases):
+        try:
+            return describe_result_aliases(
+                aliases, list_conversation_runs(conversation_id, user_id, limit=50, strict=True),
+            )
+        except Exception:
+            # Planning goes on with the aliases alone, as it did before 0.261.553.
+            return None
+
+    return facts
 
 
 def _plan_result_options(record, user_id, settings):
@@ -2512,6 +2527,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             conversation_context=_conversation_context_for_run(record, user_id, settings),
             conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
             successor=successor, turn_ledger=turn_ledger,
+            result_alias_facts=_result_alias_facts(conversation_id, user_id),
             **_plan_result_options(record, user_id, settings),
         )
         plan = successor.check(outcome['document'])
@@ -4820,6 +4836,7 @@ def register_route_backend_orchestration(bp):
                         ledger=_load_ledger(conversation_id, user_id, settings),
                         references=references,
                         conversation_references=conversation_references,
+                        result_alias_facts=_result_alias_facts(conversation_id, user_id),
                         **result_options,
                     )
                     _conversation_context_for_run(record, user_id, settings)

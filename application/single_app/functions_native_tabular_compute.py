@@ -261,6 +261,20 @@ def _compute_request(plan, user_question):
 
 
 def _prepare_native_source(engine, source, request, user_id):
+    """``_pin_native_source``, with an expression that names no column reported as such.
+
+    The query engine raises a ``NameError`` for a name in the expression that is not a column
+    of the table. It reached the step as an unexpected error, and the same plan was run
+    again and failed the same way (0.261.552 test run, two attempts of one turn). It is a
+    fault of the request, so it is given its own code (from 0.261.553).
+    """
+    try:
+        return _pin_native_source(engine, source, request, user_id)
+    except NameError as exc:
+        raise NativeTabularComputeError("native_compute_query_name_unknown") from exc
+
+
+def _pin_native_source(engine, source, request, user_id):
     """Use the foreground query engine to pin a replay, never its sample as output."""
     locator = source.get("storage_locator") or {}
     if not isinstance(locator, dict) or not locator.get("container") or not locator.get("blob_path"):

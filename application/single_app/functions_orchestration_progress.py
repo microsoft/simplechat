@@ -234,8 +234,17 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
 
     rerun = set(recovery.get('retry_step_ids') or ())
     effects = external_effect_capability_ids()
+    # A step that ran an action whose functions only read may run again: it changes nothing
+    # outside the conversation (from 0.261.553). The executor records it from the action's
+    # stored type. One turn ended on a telemetry read's first failed call because of this.
+    read_only = {
+        step.get('step_id') for step in record.get('execution_steps') or []
+        if isinstance(step, dict) and step.get('action_read_only') is True
+        and step.get('capability_id') == 'action_invoke'
+    }
     if any(
         step.get('step_id') in rerun and step.get('capability_id') in effects
+        and step.get('step_id') not in read_only
         for step in (record.get('plan') or {}).get('steps') or [] if isinstance(step, dict)
     ):
         return None, 'external_effect'
@@ -261,8 +270,22 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         if not isinstance(parent, dict) or parent.get('id') != record['retry_of_run_id']:
             return None, OUTCOME_STALLED
         failed = _failed_steps(record)
-        if failed and failed == _failed_steps(parent) and not _failed_transiently(record):
+        before = _failed_steps(parent)
+        if failed and failed == before and not _failed_transiently(record):
             return answer_instead(OUTCOME_STALLED)
+        if (
+            failed and {step_id for step_id, _ in failed} == {step_id for step_id, _ in before}
+            and not _failed_transiently(record)
+        ):
+            # The same steps failed again for another reason. The approved plan a third time
+            # is the same steps a third time, so another plan follows where there is one
+            # (from 0.261.553). One turn failed a calculation on its time limit, then on its
+            # program, then on its time limit: no two attempts in a row matched, the rounds
+            # ran out, and the planner was never asked. Without another plan the approved
+            # one is tried again, as before.
+            decision, _ = answer_instead(OUTCOME_STALLED)
+            if decision is not None:
+                return decision, None
     return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
 
 

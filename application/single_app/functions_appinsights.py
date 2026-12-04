@@ -206,6 +206,11 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     "ownershipreason", "scope",
     # The code and rule of a finding that was returned with nothing to act on (0.261.549).
     "findingcode", "findingrule",
+    # How one run of a calculation program ended, and which function an action step called,
+    # of which kind of action, with what outcome and error type (0.261.553). Code-owned
+    # names only: the caller drops any other text before it reaches here.
+    "evaluationoutcome", "functionname", "plugintype", "functionoutcome", "actionerrortype",
+    "revisionoutcome",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

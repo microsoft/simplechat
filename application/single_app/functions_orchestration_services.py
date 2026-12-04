@@ -283,6 +283,35 @@ def result_documents_by_digest(runs):
     return found
 
 
+def describe_result_aliases(aliases, runs):
+    """What each already admitted result is and the documents it was made from.
+
+    A first plan is given both by ``discover_result_aliases``. They are never saved with the
+    turn, so a plan that was edited, or revised after a failed attempt, was planned with the
+    aliases alone (found in the 0.261.552 test run). A rule that asks what produced an input
+    then found nothing: a revision that read the same earlier comments result as the plan
+    before it was refused twice with ``producer_not_found``. And the plan's source coverage
+    counted no document behind any earlier result, so a reply listed the file its two
+    exports were made from as not used. From 0.261.553 they are worked out again from the
+    conversation's runs, for the aliases the turn already holds: nothing new is admitted.
+    """
+    by_id = {run.get("id"): run for run in runs or () if type(run) is dict}
+    digests = result_documents_by_digest(list(by_id.values()))
+    details, documents = {}, {}
+    for alias, reference in (aliases or {}).items():
+        try:
+            run = by_id.get(reference.producer.run_id)
+            if run is None:
+                continue
+            made_from = _result_source_documents(run, reference.producer.step_id, digests)
+            details[alias] = _result_detail(run, reference, made_from)
+            documents[alias] = made_from
+        except Exception:
+            # One result that cannot be described is left as it was before: an alias alone.
+            continue
+    return {"details": _bounded_result_details(details), "documents": documents}
+
+
 def discover_result_aliases(runs, results, *, documents_by_result=None):
     """Return admitted refs, what each one is, the documents each was made from, and a
     count of inaccessible results.
