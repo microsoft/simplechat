@@ -13,7 +13,9 @@ value, whose contract refuses an item text with a space at either end
 (``result_identity_invalid``): the step failed before any report existed. The comparison now
 keeps a reply's text without the space around it where the reply becomes its text, as the
 other comparison paths and document analysis do. The contract is unchanged, so every saved
-comparison, and every reader of one, keeps its form. Every run goes through the real harness,
+comparison, and every reader of one, keeps its form. An item's target name is held to the same
+rule, and a target whose stored file name has a space at its ends is named without it by its
+analysis, so it is compared as well. Every run goes through the real harness,
 the production model call, the real comparison producer, the real result store and the real
 renderer; only source, model and storage I/O are doubled.
 """
@@ -200,6 +202,25 @@ def test_several_targets_reduce_into_a_report_without_the_space_around_each_repl
     reductions = [_content(call) for call in harness.model_calls if _content(call).startswith(REDUCTION)]
     assert len(reductions) == 1
     assert f"[target-1.txt]\n{first}\n" in reductions[0] and f"[target-2.txt]\n{second}\n" in reductions[0]
+    print("Test passed!")
+
+
+@pytest.mark.parametrize("stored_name", [
+    " target-1.txt",
+    "\ttarget-1.txt \n",
+], ids=["space_at_its_start", "tab_space_and_line_break_at_its_ends"])
+def test_a_target_whose_stored_file_name_has_spaces_at_its_ends_is_compared_under_its_trimmed_name(
+    harness, comparison_io, stored_name,
+):
+    """An upload keeps its file name as sent; the target's analysis names it without the space."""
+    print("Testing a target whose stored file name has spaces at its ends...")
+    comparison_io["target-1"]["document"]["file_name"] = stored_name
+    reader, comparison, report = _run(harness, ["target-1"], _replies(harness, [COMPARISON + "\n"]))
+
+    assert [(item["right_document_id"], item["right_document_name"]) for item in comparison["items"]] == [
+        ("target-1", "target-1.txt"),
+    ]
+    assert report == COMPARISON
     print("Test passed!")
 
 

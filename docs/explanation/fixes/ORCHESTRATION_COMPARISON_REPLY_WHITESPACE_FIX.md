@@ -74,7 +74,7 @@ No log record, setting, prompt or result contract changed.
 
 ## Testing
 
-New `functional_tests/test_orchestration_comparison_reply_whitespace.py` (6 tests). Every
+New `functional_tests/test_orchestration_comparison_reply_whitespace.py` (8 tests). Every
 run goes through the real harness (claim, executor and adapters), the production model call
 with a doubled model client, the real comparison producer, the real result store read again
 through a second service, and the real renderer and download. Only source, model and storage
@@ -87,13 +87,19 @@ I/O are doubled.
 - Two targets, with spaces and line breaks around both pairwise replies and around the
   reduction reply. Both items and the report are trimmed, and the reduction read each
   target's kept text.
+- A target whose stored file name has a space at its start, or a tab, a space and a line break
+  at its ends (2 cases). The comparison completes, and the item names the target
+  `target-1.txt`.
 - The contract is unchanged. The saved comparison passes it, and the same value with a line
   break or a space at the end of an item's text is refused with `result_identity_invalid`.
 - The version check.
 
-Against the code before the fix, all 6 fail. In the five harness cases the compare step fails
-with `step_failed` and the execution code `result_identity_invalid`, raised by `identifier`
-from `_validate_value` while `persist_comparison_result` saves the result.
+Against the code before the fix, the 6 tests of replies, the contract and the version fail. In
+the five harness cases the compare step fails with `step_failed` and the execution code
+`result_identity_invalid`, raised by `identifier` from `_validate_value` while
+`persist_comparison_result` saves the result. The 2 target-name cases pass there as well,
+because the analysis already trims a target's name. They pin that, since the comparison
+relies on it.
 
 The 30 existing test files that name the comparison producer, its adapter, its saved results
 or the `comparison-v1` contract pass unchanged, one pytest process per file. They include:
@@ -135,6 +141,8 @@ reports no review gaps.
 
 - The older comparison paths (the chat document actions and the evidence comparison) already
   trimmed their replies and are unchanged.
-- A comparison item's target name (`right_document_name`, the document's file name) is still
-  checked as an identifier, so a target whose stored file name starts with a space would still
-  fail the step the same way. Uploads keep a file's name as sent. That case was not run here.
+- A comparison item's target name (`right_document_name`) is still checked as an identifier.
+  It needs no change. Uploads keep a file's name as sent, but the comparison takes the name
+  from the target's analysis, which trims it (`_resolve_document_file_name` and
+  `_resolve_document_name` in `functions_document_analysis.py`). So a stored name with a space
+  at its ends is compared under its trimmed name, as the new test shows.
