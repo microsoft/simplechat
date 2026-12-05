@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.14)**
+
+#### New Features
+
+*   **Latest Features For SimpleChat 1.0.0, For Users And Admins**
+    *   Support > Latest Features and the Admin Latest Features section of Admin Settings gain a 1.0.0 tier that rolls up every feature shipped after v0.261.053, the modern interface included: 17 cards for users and 13 for admins. Bug fixes are left out.
+    *   Each card has a summary, why it matters, numbered steps to try it, shortcut links and 1280 x 720 screenshots. Enterprise Connections for Microsoft 365 has no screenshot yet, because the build the screenshots were taken from predates that tab; the media status page lists it.
+    *   The v0.261.001 cards move to the previous tier and the v0.250.001 cards join the archive. Saved visibility choices carry over, and the new user cards are visible by default.
+    *   The documentation site's 1.0.0 guides and images are generated from the same catalog by `scripts/build_latest_release_docs.py`, and the modern interface gets a matching icon for `bi-phone`, which the tier introduced, instead of the fallback sparkle.
+    *   (Ref: `support_menu_config.py`, `static/images/features/`, `latestFeatureIcons.ts`, `scripts/build_latest_release_docs.py`, `docs/_data/latest_release_features.yml`, `docs/latest-release/`, `docs/_data/media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `test_latest_features_v2_icon_coverage.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
+
 ### **(v1.0.7)**
 
 #### Bug Fixes
