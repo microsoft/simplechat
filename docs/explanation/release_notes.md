@@ -13,6 +13,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The documentation site's 1.0.0 guides and images are generated from the same catalog by `scripts/build_latest_release_docs.py`, and the modern interface gets a matching icon for `bi-phone`, which the tier introduced, instead of the fallback sparkle.
     *   (Ref: `support_menu_config.py`, `static/images/features/`, `latestFeatureIcons.ts`, `scripts/build_latest_release_docs.py`, `docs/_data/latest_release_features.yml`, `docs/latest-release/`, `docs/_data/media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `test_latest_features_v2_icon_coverage.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
 
+### **(v1.0.16)**
+
+#### Bug Fixes
+
+*   **A Document Comparison Completes When Its Reply Ends With A Line Break**
+    *   In Orchestrate, a document comparison step failed when a pairwise comparison reply started or ended with a space or a line break, as a model reply may. The comparison kept the reply as written, and its saved result does not accept a comparison text with a space at either end (`result_identity_invalid`), so the step failed before any report existed.
+    *   The comparison now keeps each reply's text without the spaces and line breaks around it, where the reply becomes its text, as the other comparison paths and document analysis already did. With one target the report is that text; with several it is the text of the reply that reduces them, trimmed the same way.
+    *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
+    *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
+
 ### **(v1.0.11)**
 
 #### New Features
