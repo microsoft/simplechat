@@ -903,7 +903,7 @@ def _prepare_execution_stream(
             'code': 'recovery_unavailable',
         }), 503
     # A plan the person approved by hand starts here. Its question says so from now on, so
-    # the end of the run is settled on it as for a plan the server started (from 1.0.2).
+    # the end of the run is settled on it as for a plan the server started (from 1.0.3).
     try:
         mark_planning_run_started(
             cosmos_messages_container, conversation_id, record.get('user_message_id'), record.get('turn_id'),
@@ -2518,7 +2518,7 @@ def _step_findings(record, steps, turn_ledger, authorize):
             finding['detail'] = authoring['last_finding']
         refusal = (row.get('failure') or {}).get('render_refusal')
         if isinstance(refusal, dict) and isinstance(refusal.get('rule'), str):
-            # A file refused for the content it was given (from 1.0.1). The rule is the
+            # A file refused for the content it was given (from 1.0.2). The rule is the
             # renderer's; the step that wrote the content is the one the planner changes.
             finding = {
                 **finding, 'author': 'content', 'code': RENDER_CONTENT_REFUSED,
@@ -2869,7 +2869,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             recovery = recovery_projection(record)
             if revised and recovery.get('revised_plan_needs_approval') is True:
                 # The plan adds a capability or a source to the approved plan. It is saved
-                # and offered; the server stops here and the person decides (from 1.0.2).
+                # and offered; the server stops here and the person decides (from 1.0.3).
                 log_automatic_continuation(None, OUTCOME_NEEDS_APPROVAL, record)
                 turn_ledger.append(
                     'attempt', 'server', 'recovery', run_id=run_id, outcome=OUTCOME_NEEDS_APPROVAL,

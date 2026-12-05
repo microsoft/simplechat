@@ -691,7 +691,7 @@ def revised_plan_needs_approval(record):
     """What the saved revision of a failed attempt's plan adds to the approved plan, or None.
 
     A plan that adds a capability or a source is run only when the person says so (open
-    item 75, from 1.0.2). The server never starts it.
+    item 75, from 1.0.3). The server never starts it.
     """
     revision = record.get('plan_revision') if isinstance(record, dict) else None
     if type(revision) is not dict or revision.get('status') != PLAN_REVISION_ACCEPTED:

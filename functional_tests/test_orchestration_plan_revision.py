@@ -582,7 +582,7 @@ def test_a_turn_whose_calculation_fails_is_answered_from_a_revised_plan(harness)
         ]
         assert [step["step_id"] for step in given["steps_not_run"]] == ["prepare"]
         # The planner was told once, with the capability, that such a plan waits for the
-        # person (from 1.0.2), and that was recorded in the turn's ledger. It then wrote a
+        # person (from 1.0.3), and that was recorded in the turn's ledger. It then wrote a
         # plan inside the approved one, which runs without anyone being asked.
         corrected = planner_calls[1]["messages"][-1]["content"]
         assert "plan_adds_to_the_approved_plan" in corrected and '"document_search"' in corrected

@@ -2,7 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.2)**
+### **(v1.0.4)**
+
+#### New Features
+
+*   **Answers Can Be Checked Claim By Claim**
+    *   The check of an answer sent the request, every piece of gathered evidence and the whole answer in one model call, and returned one verdict for whether every claim was supported. That call was the first to fail when the evidence was large, and one verdict gave a correction nothing to act on.
+    *   With **Check Answers Claim By Claim** on (Admin Settings, Chat Orchestration; off by default), the check lists what the request asks for and every claim the answer makes, asks the evidence about each claim in as many calls as the evidence needs, and decides by fixed rules whether each claim holds. A claim no evidence supports, a claim a source contradicts, a conclusion that does not follow and a requested item no claim addresses are returned with the sentence, and the correction is given them.
+    *   It adds at least one model call to each checked answer. Corrections and the answer step are unchanged. It has not been measured in a test run, which is why it is off.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `admin_settings_fields.py`, `test_orchestration_claim_check.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+### **(v1.0.3)**
 
 #### New Features
 
@@ -10,7 +20,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When an attempt fails, the plan may be revised. A revised plan that reached for a capability or a source outside the plan you approved was refused, and the request ended there.
     *   The planner is now told once, so it can write a plan inside what you approved, which runs without asking. A plan that still adds something is kept. The notice under the reply says what it adds, by capability and number of sources, and offers **Run the revised plan**. It runs only if you start it.
     *   A plan that adds a step which acts outside the conversation is still refused.
-    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_recovery.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `OrchestrationRecoveryNotice.tsx`, `test_orchestration_wider_plan_approval.py`, `ORCHESTRATION_PLANNED_WORK_1_0_2.md`)
+    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_recovery.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `OrchestrationRecoveryNotice.tsx`, `test_orchestration_wider_plan_approval.py`, `ORCHESTRATION_PLANNED_WORK_1_0_3.md`)
 
 *   **A Message Sent While The Last One Is Still Being Worked On Waits Its Turn**
     *   A request sent while the request before it was still being worked on in the same conversation was refused, and had to be sent again by hand.
@@ -28,7 +38,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A question whose plan was approved by hand kept "waiting for review" as its saved status after its run had ended. It now says that the run started and how it ended, as a question whose plan the server started does.
     *   (Ref: `functions_orchestration_planning.py`, `route_backend_orchestration.py`, `test_orchestration_open_items_76_87.py`)
 
-### **(v1.0.1)**
+### **(v1.0.2)**
 
 #### Bug Fixes
 
@@ -61,6 +71,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A planner that returns a step that is not an object is told what it was. One request could not be planned because the finding named only the fields a step may have.
     *   The log records what changed in a conversation under a run, what a calculation's author said was missing and which check answered it, and the rule a file was refused for.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `functions_appinsights.py`)
+
+### **(v1.0.1)**
+
+#### Bug Fixes
+
+*   **A Failed Workspace Search No Longer Gets An Answer Without Your Documents**
+    *   In the V2 chat page, when workspace search failed, the reply came back as if the chosen workspace or document held nothing on the question, and it answered from general knowledge. No error was shown and nothing was logged. This happened with a group workspace or a group document selected, and the same handler served personal and public workspaces.
+    *   The turn now stops with "Workspace search failed" and the model is not asked to answer. The failure is logged with its error type, its message, and the scope that was searched. A turn that still has table evidence carries on with it, as before.
+    *   Search results that are removed because their document cannot be read, authorized or verified are now logged, with counts and reasons, so a search that found chunks and lost them can be told apart from one that found nothing.
+    *   No reindex is needed.
+    *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `test_chat_stream_workspace_search_failure.py`, `WORKSPACE_SEARCH_FAILURE_SILENT_IN_STREAMING_CHAT_FIX.md`)
 
 ### **(v1.0.0)**
 

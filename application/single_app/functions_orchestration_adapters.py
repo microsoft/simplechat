@@ -1093,7 +1093,7 @@ def _readable_narrative_sources(manifest, document_ids, *, required=()):
     A step that was given spreadsheets or files that cannot be read as text beside documents
     it can read was refused whole (open item 87). It now reads the documents and reports the
     others, as principle 5 of the loop proposal says a source that cannot be used is reported
-    and not refused (from 1.0.2). A step with nothing it can read, or without a source it
+    and not refused (from 1.0.3). A step with nothing it can read, or without a source it
     cannot do without (``required``, such as the document a comparison starts from), is
     refused as before.
 
@@ -1669,7 +1669,7 @@ def _web_search_failure(run):
         return build_failure('provider_timeout')
     if run.get('provider_connection'):
         return build_failure('connection_failed')
-    # The provider's own code for why its run ended (from 1.0.1). A limit passes and the
+    # The provider's own code for why its run ended (from 1.0.2). A limit passes and the
     # step waits for it; a refused request is the same request the next time, so the plan
     # is revised. Any other code, or none, is a provider failure as before.
     provider_code = run.get('provider_code')

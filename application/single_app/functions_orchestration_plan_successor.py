@@ -158,7 +158,7 @@ def check_successor_plan(approved, plan, kept, *, selected_document_ids=(), wide
     the names.
 
     ``wider`` is a dict to fill, given only for a plan the person will be asked to approve
-    (from 1.0.2). A capability the approved plan does not use and a source outside the
+    (from 1.0.3). A capability the approved plan does not use and a source outside the
     approved plan and the person's selection are then recorded in it and not refused: the
     plan may run once the person says so, and never before. A step that acts outside the
     conversation is refused either way.
@@ -471,7 +471,7 @@ class PlanRevision:
             )
         final = self.finish(plan)
         # A plan that reaches for a capability or a source outside the approved plan is
-        # not refused: it is kept for the person's approval (open item 75, from 1.0.2).
+        # not refused: it is kept for the person's approval (open item 75, from 1.0.3).
         added = {}
         check_successor_plan(
             self.approved, final, self.kept, selected_document_ids=self.selected, wider=added,
@@ -505,7 +505,7 @@ class PlanRevision:
             )
         # Content a renderer refused renders the same way again. In one test run a Word file
         # and a PDF were refused on each of three attempts: every revision kept the content
-        # and gave the file step a new name (from 1.0.1).
+        # and gave the file step a new name (from 1.0.2).
         again = []
         for step in _steps(final):
             if (

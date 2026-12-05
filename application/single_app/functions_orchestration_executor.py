@@ -1387,7 +1387,7 @@ def _render_dependency_step(
             # for the same outcome.
             result['failure']['repeats_on_retry'] = True
             if refusals:
-                # The rule the renderer refused the content for (from 1.0.1). It is what the
+                # The rule the renderer refused the content for (from 1.0.2). It is what the
                 # planner is given when it revises the plan, so the content is written again
                 # to that rule and not rendered again as it stands.
                 result['failure']['render_refusal'] = refusals[-1]
