@@ -2,8 +2,8 @@
 # test_orchestration_calculation_stack_dates_readings.py
 """
 Functional test for stacking same-shaped tables, declared date formats and enforced column readings.
-Version: 1.0.7
-Implemented in: 1.0.7
+Version: 1.0.11
+Implemented in: 1.0.11
 
 This test ensures that a calculation can append tables that hold the same columns into one
 dataset and keep which input each row came from, and that inputs whose columns differ are a

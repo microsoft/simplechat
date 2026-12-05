@@ -1,9 +1,9 @@
 # test_tabular_relational_calculations.py
 """
 Functional tests for complete multi-file calculations and per-row lineage.
-Version: 1.0.7
+Version: 1.0.11
 Implemented in: 0.261.437; 0.261.446
-A measure whose reading contradicts its column's is a finding with both readings, in: 1.0.7
+A measure whose reading contradicts its column's is a finding with both readings, in: 1.0.11
 An unread dataset named, and an unmatched join counted, in: 0.261.509
 Schema departures located for the author; value kind and counts on a numeric finding, in: 0.261.495
 Planner-visible grammar, column rules and content-free failure locations added in: 0.261.443
@@ -787,7 +787,7 @@ def test_a_date_measure_without_its_value_type_is_a_finding_that_names_the_kind(
     spec = task_spec(task_aggregate(
         {"name": "last_due", "operation": "max", "column": "t.due"}, by=False,
     ), "g", field("last_due", "g.last_due"))
-    # 1.0.7: the measure's own reading (numbers, when it declares none) contradicts a column
+    # 1.0.11: the measure's own reading (numbers, when it declares none) contradicts a column
     # that reads as dates, and the finding says so with both readings before any group.
     with pytest.raises(TabularRelationalError) as error:
         run(spec, {"tasks": TASKS})
@@ -824,7 +824,7 @@ def test_a_date_measure_names_a_cell_that_is_not_a_date_and_never_guesses_a_zone
     # 0.261.524: an empty cell is left out of a date measure, as it is out of a sum.
     assert aggregate_precise_tabular_values(["", None, "2026-05-03"], "min", value_type="date") == "2026-05-03"
     assert aggregate_precise_tabular_values(["", None], "max", value_type="datetime") is None
-    # 1.0.7: a column of text read as dates contradicts how the column reads.
+    # 1.0.11: a column of text read as dates contradicts how the column reads.
     spec = task_spec(task_aggregate(
         {"name": "x", "operation": "min", "column": "t.task", "value_type": "date"}, by=False,
     ), "g", field("x", "g.x"))
@@ -1318,7 +1318,7 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
 
 AGGREGATE_VALUE_CASES = {
     # (the measure column's cells, the first unreadable one's kind, how many are unreadable,
-    # and how the whole column reads when the sum's reading contradicts it, from 1.0.7)
+    # and how the whole column reads when the sum's reading contradicts it, from 1.0.11)
     "one_stray_text_cell": (["4", "n/a", "6", "2"], "text", 1, None),
     "a_column_of_text": (["low", "high", "low", "mid"], "text", 4, "text"),
     "a_date_column": (["2026-01-05", "2026-01-06"], "date_text", 2, "date"),
@@ -1333,7 +1333,7 @@ def test_an_aggregate_that_meets_an_unreadable_value_says_what_kind_and_how_many
     carries the value's kind by the calculation's own reading and how many of the measure's
     values cannot be read. No cell value is carried.
 
-    1.0.7: a whole column that reads as something other than numbers contradicts the sum's
+    1.0.11: a whole column that reads as something other than numbers contradicts the sum's
     reading, and the finding says how the column reads; a stray cell is still the measure's.
     """
     cells, kind, unreadable, established = AGGREGATE_VALUE_CASES[name]

@@ -1,7 +1,7 @@
 # Calculations: Stacking Tables, Declared Date Formats and a Column's Reading
 
-Version: 1.0.7
-Implemented in: 1.0.7
+Version: 1.0.11
+Implemented in: 1.0.11
 
 ## Overview
 

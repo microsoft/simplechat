@@ -912,7 +912,7 @@ def _column_values(
         formats = (date_formats or {}).get(column)
         if formats and reading["reads_as"] != "date":
             # The formats of a closed list that read every filled cell of a column that does
-            # not read as ISO 8601 dates (from 1.0.7), as the decimal mark is reported. The
+            # not read as ISO 8601 dates (from 1.0.11), as the decimal mark is reported. The
             # program declares one in its dataset's date_formats; nothing here chooses.
             entry["date_formats"] = formats
         if (date_ranges or {}).get(column):

@@ -2,10 +2,10 @@
 # test_tabular_formatted_numbers_and_column_profile.py
 """
 Functional test for formatted numbers in tabular calculations and the per-column value profile.
-Version: 1.0.7
+Version: 1.0.11
 Implemented in: 0.261.470
 ISO currency codes, declared comma-decimal columns and listed text values added in: 0.261.471
-A decimal comma declared over a column a point reads is a finding with both readings, in: 1.0.7
+A decimal comma declared over a column a point reads is a finding with both readings, in: 1.0.11
 
 This test ensures that a number written with presentation marks is calculated as a number,
 that text which writes no number is still refused, that the preparation tells the author of a
@@ -138,7 +138,7 @@ def test_a_calculation_declares_a_comma_decimal_column_and_every_cell_is_read_th
     assert refused.value.feedback["missing_columns"] == ["ledger.betrag"]
     # A cell written with a decimal point contradicts the declaration. It stops the
     # calculation, whether or not that column is used, and is never read the other way.
-    # From 1.0.7 it is a finding that names the column and both readings.
+    # From 1.0.11 it is a finding that names the column and both readings.
     for contradiction in (b'"1,250.00"', b'"12.5"'):
         mixed = content.replace(b'"12,75"', contradiction)
         with pytest.raises(TabularRelationalError) as stopped:

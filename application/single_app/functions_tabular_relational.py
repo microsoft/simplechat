@@ -1267,7 +1267,7 @@ def _aggregate(step, table, budget):
         item["column"] for item in step["measures"] if "column" in item
     ], "aggregate_measure", budget, step)
     # A sum, min or max states how it reads its column: its value_type, or numbers when it has
-    # none (from 1.0.7). One that contradicts the column's own reading is a finding before any
+    # none (from 1.0.11). One that contradicts the column's own reading is a finding before any
     # group is formed.
     contradiction = _reading_contradiction(table, [
         (measure["column"], measure.get("value_type", "number"),
@@ -2453,7 +2453,7 @@ def calculate_relational_sources(
             # every program over this table. Only text cells can decide it.
             kinds = {name: dict.fromkeys(TABULAR_VALUE_KINDS, 0) for name in columns}
             point_only = dict.fromkeys(columns, 0)
-            # Each declared date column, read under its format before any step (from 1.0.7).
+            # Each declared date column, read under its format before any step (from 1.0.11).
             unread_dates = {
                 name: {"empty": 0, "unread": 0, "first": None, "kinds": defaultdict(int)} for name in date_formats
             }
@@ -2478,7 +2478,7 @@ def calculate_relational_sources(
                     alias, not_read, declared_formats, unread_dates, raw_rows, kinds, point_only,
                 )
             # A decimal comma declared over a column that some cell writes with a point only
-            # contradicts how the column reads (from 1.0.7). Before, the first such cell ended
+            # contradicts how the column reads (from 1.0.11). Before, the first such cell ended
             # the calculation with "Numeric value is invalid" and nothing else.
             contradicted = [name for name in sorted(comma_decimal) if point_only[name]]
             if contradicted:
