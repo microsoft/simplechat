@@ -42,7 +42,7 @@ import io
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass, field, fields
 from datetime import date, datetime, time, timedelta
 from html import escape
@@ -136,6 +136,8 @@ class OfficeRenderError(ValueError):
 
     ``detail`` is set where a slide layout is refused: which slide and shape broke which
     rule, in positions and measurements only, for the author of the slides to act on.
+    A refused report sets it too: the rule, where in the report (block, line or page) and
+    the measurements, never the report's text (from 1.0.9, every refusal of its content).
     """
 
     detail = None
@@ -175,11 +177,15 @@ class OfficeRenderChecks:
     PermissionError becomes access_denied; OSError/TimeoutError become retryable
     source_unavailable. Raise OfficeRenderError for a more specific classification.
     No callback, identity, or client is copied into returned metadata.
+
+    ``phase(name)``, when supplied, returns a context manager that times one named part of
+    the work: ``content_check``, ``layout``, ``layout_check`` and ``write`` (from 1.0.9).
     """
 
     source_check: Callable[[], None | bool] | None = None
     access_check: Callable[[], None | bool] | None = None
     is_cancelled: Callable[[], bool] | None = None
+    phase: Callable[[str], Any] | None = None
 
 
 @dataclass
@@ -344,13 +350,36 @@ def _require(condition: bool, code: str = "invalid_input", rule: str | None = No
         raise _refused(code, rule, **facts) if rule else OfficeRenderError(code)
 
 
+def _located(error: OfficeRenderError, **where) -> None:
+    """Add where in the report a refusal is, keeping any place the refusal already names.
+
+    Item 53 of the loop proposal: a refusal goes back to the author of the content, who can
+    act on the rule only when told where it is. A refusal without a rule is the caller's
+    contract, not the content, and is left as it is.
+    """
+    if isinstance(error.detail, dict):
+        for name, value in where.items():
+            if value is not None:
+                error.detail.setdefault(name, value)
+
+
 def _sequence(value: Any) -> bool:
     return isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray))
 
 
 def _text(value: Any) -> str:
-    _require(type(value) is str and not _XML_INVALID.search(value), rule="character_a_file_cannot_hold")
+    _require(type(value) is str, rule="character_a_file_cannot_hold")
+    invalid = _XML_INVALID.search(value)
+    if invalid is not None:
+        # The character's code point, a control or surrogate code, and never the text around it.
+        raise _refused("invalid_input", "character_a_file_cannot_hold", character_code=ord(invalid.group()))
     return value
+
+
+def _invalid_character_line(value: str) -> int | None:
+    """The line of the first character a file cannot hold, counted from 1."""
+    invalid = _XML_INVALID.search(value) if type(value) is str else None
+    return value.count("\n", 0, invalid.start()) + 1 if invalid is not None else None
 
 
 class _RenderContext:
@@ -402,13 +431,23 @@ class _RenderContext:
 
     def consume(self, size: int) -> None:
         self.input_bytes += size
-        _require(self.input_bytes <= self.limits.max_input_bytes, "limit_exceeded")
+        _require(
+            self.input_bytes <= self.limits.max_input_bytes, "limit_exceeded",
+            rule="content_over_input_limit", input_byte_limit=self.limits.max_input_bytes,
+        )
 
     def text(self, value: Any) -> str:
         _text(value)
-        _require(len(value) <= self.limits.max_input_bytes - self.input_bytes, "limit_exceeded")
+        _require(
+            len(value) <= self.limits.max_input_bytes - self.input_bytes, "limit_exceeded",
+            rule="content_over_input_limit", input_byte_limit=self.limits.max_input_bytes,
+        )
         self.consume(len(value.encode("utf-8")))
         return value
+
+    def phase(self, name: str):
+        """Time one named part of the work with the caller's timer, where it supplied one."""
+        return self.checks.phase(name) if self.checks.phase is not None else nullcontext()
 
     def buffer(self) -> _BoundedBuffer:
         stream = _BoundedBuffer(self)
@@ -421,7 +460,11 @@ class _RenderContext:
         if output_format in {"xlsx", "docx", "pptx"}:
             stream = _normalize_office_package(stream, self)
         size = stream.seek(0, io.SEEK_END)
-        _require(0 < size <= self.limits.max_output_bytes, "limit_exceeded")
+        _require(size > 0, "limit_exceeded", rule="file_is_empty")
+        _require(
+            size <= self.limits.max_output_bytes, "limit_exceeded",
+            rule="file_over_size_limit", size_bytes=size, size_limit_bytes=self.limits.max_output_bytes,
+        )
         digest = hashlib.sha256()
         stream.seek(0)
         while chunk := stream.read(65536):
@@ -467,7 +510,10 @@ class _BoundedBuffer(io.BytesIO):
             return len(data)
         try:
             if self.context is not None:
-                _require(self.tell() + len(data) <= self.context.limits.max_output_bytes, "limit_exceeded")
+                _require(
+                    self.tell() + len(data) <= self.context.limits.max_output_bytes, "limit_exceeded",
+                    rule="file_over_size_limit", size_limit_bytes=self.context.limits.max_output_bytes,
+                )
                 self.checked_bytes += len(data)
                 if self.checked_bytes >= 65536:
                     self.context.check()
@@ -701,7 +747,10 @@ class _ImageAssets:
     def __init__(self, images, resolver, context):
         _require(isinstance(images, Mapping))
         _require(resolver is None or callable(resolver))
-        _require(len(images) <= context.limits.max_images, "limit_exceeded")
+        _require(
+            len(images) <= context.limits.max_images, "limit_exceeded",
+            rule="images_over_limit", image_count=len(images), image_limit=context.limits.max_images,
+        )
         self.images = images
         self.resolver = resolver
         self.context = context
@@ -710,7 +759,11 @@ class _ImageAssets:
         for source, content in images.items():
             context.text(source)
             _require(type(content) is bytes and bool(content))
-            _require(len(content) <= context.limits.max_image_bytes, "limit_exceeded")
+            _require(
+                len(content) <= context.limits.max_image_bytes, "limit_exceeded",
+                rule="image_over_byte_limit", image_bytes=len(content),
+                image_byte_limit=context.limits.max_image_bytes,
+            )
             context.consume(len(content))
             context.tick()
 
@@ -718,16 +771,22 @@ class _ImageAssets:
         context = self.context
         context.check()
         _text(source)
-        _require(bool(source))
+        _require(bool(source), rule="image_without_a_source")
         if source in self.resolved:
             return self.resolved[source]
-        _require(len(self.resolved) < context.limits.max_images, "limit_exceeded")
+        _require(
+            len(self.resolved) < context.limits.max_images, "limit_exceeded",
+            rule="images_over_limit", image_limit=context.limits.max_images,
+        )
         if source in self.images:
             content = self.images[source]
         elif source.startswith("data:image/png;base64,"):
-            _require(len(source) <= ((context.limits.max_image_bytes + 2) // 3) * 4 + 32, "limit_exceeded")
+            _require(
+                len(source) <= ((context.limits.max_image_bytes + 2) // 3) * 4 + 32, "limit_exceeded",
+                rule="image_over_byte_limit", image_byte_limit=context.limits.max_image_bytes,
+            )
             content = decode_export_visual_png(source)
-            _require(content is not None)
+            _require(content is not None, rule="inline_image_is_not_a_png")
             context.consume(len(content))
         elif self.resolver is not None:
             try:
@@ -746,15 +805,34 @@ class _ImageAssets:
             raise _refused("unsupported_content", "image_that_was_not_supplied")
         context.check()
         _require(type(content) is bytes and bool(content))
-        _require(len(content) <= context.limits.max_image_bytes, "limit_exceeded")
+        _require(
+            len(content) <= context.limits.max_image_bytes, "limit_exceeded",
+            rule="image_over_byte_limit", image_bytes=len(content),
+            image_byte_limit=context.limits.max_image_bytes,
+        )
         try:
             with io.BytesIO(content) as stream, Image.open(stream) as image:
-                _require(image.format in {"PNG", "JPEG"}, "unsupported_content")
-                _require(getattr(image, "n_frames", 1) == 1, "unsupported_content")
+                _require(
+                    image.format in {"PNG", "JPEG"}, "unsupported_content", rule="image_format_not_supported",
+                    image_format=str(image.format or "unknown")[:20], formats=["PNG", "JPEG"],
+                )
+                _require(
+                    getattr(image, "n_frames", 1) == 1, "unsupported_content",
+                    rule="image_has_more_than_one_frame", frame_count=getattr(image, "n_frames", 1),
+                )
                 width, height = image.size
-                _require(0 < width * height <= context.limits.max_image_pixels, "limit_exceeded")
+                _require(width * height > 0, rule="image_is_not_a_picture_that_can_be_read")
+                _require(
+                    width * height <= context.limits.max_image_pixels, "limit_exceeded",
+                    rule="image_over_pixel_limit", image_pixels=width * height,
+                    image_pixel_limit=context.limits.max_image_pixels,
+                )
                 self.total_pixels += width * height
-                _require(self.total_pixels <= context.limits.max_total_image_pixels, "limit_exceeded")
+                _require(
+                    self.total_pixels <= context.limits.max_total_image_pixels, "limit_exceeded",
+                    rule="images_over_total_pixel_limit", image_pixels=self.total_pixels,
+                    image_pixel_limit=context.limits.max_total_image_pixels,
+                )
                 extension = "png" if image.format == "PNG" else "jpeg"
                 image.verify()
             with io.BytesIO(content) as stream, Image.open(stream) as image:
@@ -762,7 +840,9 @@ class _ImageAssets:
         except OfficeRenderError:
             raise
         except Image.DecompressionBombError as exc:
-            raise OfficeRenderError("limit_exceeded") from exc
+            raise _refused(
+                "limit_exceeded", "image_over_pixel_limit", image_pixel_limit=context.limits.max_image_pixels,
+            ) from exc
         except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
             raise _refused("invalid_input", "image_is_not_a_picture_that_can_be_read") from exc
         context.check()
@@ -843,7 +923,11 @@ _MARKDOWN_EXTRAS = ["fenced-code-blocks", "tables", "break-on-newline", "cuddled
 
 
 class _ReportMarkupGuard(HTMLParser):
-    """Bound allocation and reject markup repairs that could hide requested content."""
+    """Bound allocation and reject markup repairs that could hide requested content.
+
+    ``block`` counts the report's top-level blocks as they are read, so a refusal says which
+    block it is in (from 1.0.9).
+    """
 
     def __init__(self, context):
         super().__init__(convert_charrefs=True)
@@ -851,30 +935,43 @@ class _ReportMarkupGuard(HTMLParser):
         self.stack = []
         self.count = 0
         self.previous_data = False
+        self.block = 0
 
     def node(self):
         self.count += 1
-        _require(self.count <= self.context.limits.max_report_nodes, "limit_exceeded")
+        _require(
+            self.count <= self.context.limits.max_report_nodes, "limit_exceeded",
+            rule="markup_over_node_limit", node_limit=self.context.limits.max_report_nodes,
+            block_number=self.block,
+        )
         self.context.tick()
 
     def handle_starttag(self, tag, attrs):
         self.previous_data = False
+        if not self.stack:
+            self.block += 1
         self.node()
-        _require(tag in _REPORT_TAGS, "unsupported_content", rule="tag_not_supported", tag=tag[:40])
+        _require(
+            tag in _REPORT_TAGS, "unsupported_content", rule="tag_not_supported", tag=tag[:40],
+            block_number=self.block,
+        )
         _require(
             len({name for name, _ in attrs}) == len(attrs), "unsupported_content",
-            rule="attribute_repeated", tag=tag[:40],
+            rule="attribute_repeated", tag=tag[:40], block_number=self.block,
         )
         if tag not in {"br", "img", "hr"}:
             self.stack.append(tag)
-            _require(len(self.stack) <= 32, "limit_exceeded")
+            _require(
+                len(self.stack) <= 32, "limit_exceeded", rule="markup_nested_too_deeply",
+                depth_limit=32, block_number=self.block,
+            )
 
     def handle_endtag(self, tag):
         self.previous_data = False
         _require(
             bool(self.stack) and self.stack[-1] == tag, "unsupported_content",
             rule="tag_closed_out_of_order", tag=tag[:40],
-            **({"open_tag": self.stack[-1]} if self.stack else {}),
+            **({"open_tag": self.stack[-1]} if self.stack else {}), block_number=self.block,
         )
         self.stack.pop()
 
@@ -884,34 +981,49 @@ class _ReportMarkupGuard(HTMLParser):
             self.handle_endtag(tag)
 
     def handle_data(self, data):
+        if not self.stack and data.strip() and not self.previous_data:
+            self.block += 1
         if not self.previous_data and (self.stack or data.strip()):
             self.node()
         self.previous_data = True
-        _text(data)
+        try:
+            _text(data)
+        except OfficeRenderError as exc:
+            _located(exc, block_number=self.block)
+            raise
+
+    def refuse_markup(self):
+        raise _refused("unsupported_content", "comment_or_declaration_in_markup", block_number=self.block)
 
     def handle_comment(self, data):
-        raise _refused("unsupported_content", "comment_or_declaration_in_markup")
+        self.refuse_markup()
 
     def handle_decl(self, decl):
-        raise _refused("unsupported_content", "comment_or_declaration_in_markup")
+        self.refuse_markup()
 
     def unknown_decl(self, data):
-        raise _refused("unsupported_content", "comment_or_declaration_in_markup")
+        self.refuse_markup()
 
     def handle_pi(self, data):
-        raise _refused("unsupported_content", "comment_or_declaration_in_markup")
+        self.refuse_markup()
 
 
 def _safe_link(value: Any, allow_fragment: bool = True) -> str:
     text = _text(value)
-    _require(bool(text) and not re.search(r"[\x00-\x20\\]", text), "unsupported_content")
+    _require(
+        bool(text) and not re.search(r"[\x00-\x20\\]", text), "unsupported_content",
+        rule="link_target_empty_or_with_a_space_or_backslash",
+    )
     try:
         parsed = urlsplit(text)
         hostname = parsed.hostname
     except ValueError as exc:
         raise _refused("unsupported_content", "link_target_is_not_an_address") from exc
     if text.startswith("#") and allow_fragment:
-        _require(bool(re.fullmatch(r"#[A-Za-z][\w.-]*", text)), "unsupported_content")
+        _require(
+            bool(re.fullmatch(r"#[A-Za-z][\w.-]*", text)), "unsupported_content",
+            rule="link_to_a_place_is_not_a_name",
+        )
     elif parsed.scheme in {"https", "http"}:
         _require(
             bool(hostname) and parsed.username is None and parsed.password is None, "unsupported_content",
@@ -1051,9 +1163,20 @@ def _validate_report_node(node: Tag) -> None:
 def _prepare_report(report, context, image_resolver) -> _ReportData:
     _require(isinstance(report, PreparedReport))
     _require(report.complete is True, "incomplete_source")
-    content = context.text(report.content)
-    context.text(report.title)
-    _require(type(report.content_format) is str and report.content_format in {"markdown", "text"}, "unsupported_content")
+    try:
+        content = context.text(report.content)
+    except OfficeRenderError as exc:
+        _located(exc, line_number=_invalid_character_line(report.content))
+        raise
+    try:
+        context.text(report.title)
+    except OfficeRenderError as exc:
+        _located(exc, in_title=True)
+        raise
+    _require(
+        type(report.content_format) is str and report.content_format in {"markdown", "text"},
+        "unsupported_content", rule="content_format_not_supported",
+    )
     _require(isinstance(report.images, Mapping))
     markdown_content, diagram_images = content, {}
     if report.content_format == "markdown":
@@ -1068,7 +1191,10 @@ def _prepare_report(report, context, image_resolver) -> _ReportData:
         rendered = markdown2.markdown(markdown_content, extras=_MARKDOWN_EXTRAS)
     else:
         rendered = "".join(f"<p>{escape(line)}</p>" for line in content.split("\n")) if content else ""
-    _require(len(rendered.encode("utf-8")) <= context.limits.max_input_bytes, "limit_exceeded")
+    _require(
+        len(rendered.encode("utf-8")) <= context.limits.max_input_bytes, "limit_exceeded",
+        rule="content_over_input_limit", input_byte_limit=context.limits.max_input_bytes,
+    )
     context.check()
     guard = _ReportMarkupGuard(context)
     for offset in range(0, len(rendered), 65536):
@@ -1077,13 +1203,13 @@ def _prepare_report(report, context, image_resolver) -> _ReportData:
     guard.close()
     _require(
         not guard.stack, "unsupported_content", rule="tag_left_open",
-        **({"tag": guard.stack[-1]} if guard.stack else {}),
+        **({"tag": guard.stack[-1]} if guard.stack else {}), block_number=guard.block,
     )
     soup = BeautifulSoup(rendered, "html.parser")
     root = soup
     images = {}
     ids = set()
-    anchors = set()
+    anchors = {}
     node_count = 0
     table_cells = 0
     for child in list(root.children):
@@ -1094,42 +1220,67 @@ def _prepare_report(report, context, image_resolver) -> _ReportData:
                 paragraph.append(child)
             else:
                 child.extract()
-    stack = [(node, 1) for node in reversed(list(root.children))]
-    while stack:
-        node, depth = stack.pop()
-        node_count += 1
-        context.tick()
-        _require(node_count <= context.limits.max_report_nodes and depth <= 32, "limit_exceeded")
-        _require(not isinstance(node, Comment), "unsupported_content", rule="comment_or_declaration_in_markup")
-        if isinstance(node, NavigableString):
-            _text(str(node))
-            continue
-        _require(isinstance(node, Tag), "unsupported_content", rule="comment_or_declaration_in_markup")
-        _validate_report_node(node)
-        if node.has_attr("id"):
-            _require(node["id"] not in ids, "unsupported_content", rule="id_used_twice", tag=node.name)
-            ids.add(node["id"])
-        if node.name == "a" and node.get("href", "").startswith("#"):
-            anchors.add(node["href"][1:])
-        if node.name == "img":
-            _require(len(images) < context.limits.max_images, "limit_exceeded")
-            images[id(node)] = assets.resolve(node["src"])
-        if node.name == "table":
-            rows = node.find_all("tr")
-            _require(bool(rows), "unsupported_content", rule="table_without_rows")
-            widths = [len(row.find_all(["td", "th"], recursive=False)) for row in rows]
+    blocks = list(root.children)
+    # Each node carries the number of the top-level block it is in, which a refusal names.
+    stack = [(node, 1, number) for number, node in reversed(list(enumerate(blocks, start=1)))]
+    block = None
+    try:
+        while stack:
+            node, depth, block = stack.pop()
+            node_count += 1
+            context.tick()
             _require(
-                widths[0] > 0 and len(set(widths)) == 1, "unsupported_content",
-                rule="table_rows_differ_in_cell_count", row_count=len(widths),
-                cells_in_first_row=widths[0], cell_counts_found=sorted(set(widths))[:8],
+                node_count <= context.limits.max_report_nodes, "limit_exceeded",
+                rule="markup_over_node_limit", node_limit=context.limits.max_report_nodes,
             )
-            table_cells += sum(widths)
-            _require(table_cells <= context.limits.max_cells, "limit_exceeded")
-            _require(widths[0] <= context.limits.max_columns, "limit_exceeded")
-        stack.extend((child, depth + 1) for child in reversed(list(node.children)))
+            _require(depth <= 32, "limit_exceeded", rule="markup_nested_too_deeply", depth_limit=32)
+            _require(
+                not isinstance(node, Comment), "unsupported_content", rule="comment_or_declaration_in_markup",
+            )
+            if isinstance(node, NavigableString):
+                _text(str(node))
+                continue
+            _require(isinstance(node, Tag), "unsupported_content", rule="comment_or_declaration_in_markup")
+            _validate_report_node(node)
+            if node.has_attr("id"):
+                _require(node["id"] not in ids, "unsupported_content", rule="id_used_twice", tag=node.name)
+                ids.add(node["id"])
+            if node.name == "a" and node.get("href", "").startswith("#"):
+                anchors.setdefault(node["href"][1:], block)
+            if node.name == "img":
+                _require(
+                    len(images) < context.limits.max_images, "limit_exceeded",
+                    rule="images_over_limit", image_limit=context.limits.max_images,
+                )
+                images[id(node)] = assets.resolve(node["src"])
+            if node.name == "table":
+                rows = node.find_all("tr")
+                _require(bool(rows), "unsupported_content", rule="table_without_rows")
+                widths = [len(row.find_all(["td", "th"], recursive=False)) for row in rows]
+                _require(
+                    widths[0] > 0 and len(set(widths)) == 1, "unsupported_content",
+                    rule="table_rows_differ_in_cell_count", row_count=len(widths),
+                    cells_in_first_row=widths[0], cell_counts_found=sorted(set(widths))[:8],
+                )
+                table_cells += sum(widths)
+                _require(
+                    table_cells <= context.limits.max_cells, "limit_exceeded",
+                    rule="table_cells_over_limit", cell_count=table_cells, cell_limit=context.limits.max_cells,
+                )
+                _require(
+                    widths[0] <= context.limits.max_columns, "limit_exceeded",
+                    rule="table_columns_over_limit", column_count=widths[0],
+                    column_limit=context.limits.max_columns,
+                )
+            stack.extend((child, depth + 1, block) for child in reversed(list(node.children)))
+    except OfficeRenderError as exc:
+        if block is not None:
+            _located(exc, block_number=block, block_tag=str(blocks[block - 1].name or "text")[:40])
+        raise
+    missing = [name for name in anchors if name not in ids]
     _require(
-        anchors <= ids, "unsupported_content", rule="link_to_a_place_the_file_does_not_have",
-        link_count=len(anchors - ids),
+        not missing, "unsupported_content", rule="link_to_a_place_the_file_does_not_have",
+        link_count=len(missing), **({"block_number": anchors[missing[0]]} if missing else {}),
     )
     block_count = len(list(root.children))
     if report.expected_block_count is not None:
@@ -1174,8 +1325,9 @@ class _WordReportWriter:
         width = section.page_width - section.left_margin - section.right_margin
         height = section.page_height - section.top_margin - section.bottom_margin
         cell = paragraph._parent
-        if isinstance(cell, _Cell):
-            _require(cell.width is not None, "layout_overflow")
+        in_cell = isinstance(cell, _Cell)
+        if in_cell:
+            _require(cell.width is not None, "layout_overflow", rule="image_in_a_table_cell_without_a_width")
             width = min(width, cell.width)
             table = cell._parent
             margin_groups = [
@@ -1200,10 +1352,18 @@ class _WordReportWriter:
             height -= margins.get("top", 0) + margins.get("bottom", 0)
         width -= max(0, paragraph.paragraph_format.left_indent or 0)
         width -= max(0, paragraph.paragraph_format.right_indent or 0)
-        _require(width > 0 and height > 0, "layout_overflow")
+        # Room and image are measured in points (Word's lengths are EMU, 12700 to a point).
+        room = {
+            "room_width_points": int(width // 12700), "room_height_points": int(height // 12700),
+            "in_table_cell": in_cell,
+        }
+        _require(width > 0 and height > 0, "layout_overflow", rule="no_room_for_an_image", **room)
         fitted_width = int(min(width, Inches(asset.width / 96), height * asset.width / asset.height))
         fitted_height = int(fitted_width * asset.height / asset.width)
-        _require(0 < fitted_width <= width and 0 < fitted_height <= height, "layout_overflow")
+        _require(
+            0 < fitted_width <= width and 0 < fitted_height <= height, "layout_overflow",
+            rule="image_does_not_fit", image_width_pixels=asset.width, image_height_pixels=asset.height, **room,
+        )
         return fitted_width, fitted_height
 
     def inline(self, paragraph, node, formatting=None, parent=None):
@@ -1364,7 +1524,10 @@ class _WordReportWriter:
         if name == "table":
             rows = node.find_all("tr")
             column_count = len(rows[0].find_all(["th", "td"], recursive=False))
-            _require(column_count <= 63, "limit_exceeded")
+            _require(
+                column_count <= 63, "limit_exceeded", rule="table_has_more_columns_than_word_allows",
+                column_count=column_count, column_limit=63,
+            )
             table = self.document.add_table(rows=len(rows), cols=column_count)
             table.style = "Table Grid"
             table.autofit = False
@@ -1416,26 +1579,33 @@ def render_prepared_docx(
 ) -> RenderedOfficeFile:
     """Render prepared report content as Word, preserving supported rich semantics."""
     with _rendering(limits, checks) as context:
-        data = _prepare_report(report, context, image_resolver)
-        document = Document()
-        section = document.sections[0]
-        section.page_width, section.page_height = Inches(8.5), Inches(11)
-        section.left_margin = section.right_margin = Inches(1)
-        section.top_margin = section.bottom_margin = Inches(1)
-        document.styles["Normal"].font.name = "Arial"
-        document.styles["Normal"].font.size = Pt(11)
-        document.core_properties.title = report.title
-        document.core_properties.author = "SimpleChat"
-        document.core_properties.created = document.core_properties.modified = datetime(2000, 1, 1)
-        if report.title:
-            document.add_heading(report.title, level=0)
-        writer = _WordReportWriter(document, data, context)
-        for node in data.root.children:
-            writer.block(node)
-        context.check()
-        stream = context.buffer()
-        document.save(stream)
-        return context.result(stream, "docx", data.metadata)
+        with context.phase("content_check"):
+            data = _prepare_report(report, context, image_resolver)
+        with context.phase("layout"):
+            document = Document()
+            section = document.sections[0]
+            section.page_width, section.page_height = Inches(8.5), Inches(11)
+            section.left_margin = section.right_margin = Inches(1)
+            section.top_margin = section.bottom_margin = Inches(1)
+            document.styles["Normal"].font.name = "Arial"
+            document.styles["Normal"].font.size = Pt(11)
+            document.core_properties.title = report.title
+            document.core_properties.author = "SimpleChat"
+            document.core_properties.created = document.core_properties.modified = datetime(2000, 1, 1)
+            if report.title:
+                document.add_heading(report.title, level=0)
+            writer = _WordReportWriter(document, data, context)
+            for number, node in enumerate(data.root.children, start=1):
+                try:
+                    writer.block(node)
+                except OfficeRenderError as exc:
+                    _located(exc, block_number=number, block_tag=str(node.name or "text")[:40])
+                    raise
+            context.check()
+        with context.phase("write"):
+            stream = context.buffer()
+            document.save(stream)
+            return context.result(stream, "docx", data.metadata)
 
 
 _REPORT_PDF_CSS = """
@@ -1477,17 +1647,24 @@ def render_prepared_pdf(
     A report whose table or long word did not fit a portrait page failed as
     ``layout_overflow`` although the same content rendered as a Word file (run 10,
     FEMA-08). The page is now turned, then set in smaller type, before the file is refused.
-    Every layout runs the same checks, so nothing is returned clipped.
+    Every layout runs the same checks, so nothing is returned clipped. A refusal is the last
+    layout's, with its rule, place and measurements, and how many layouts were tried.
     """
     for index, (paper, css) in enumerate(REPORT_PDF_LAYOUTS):
         try:
-            return _render_prepared_pdf_layout(
+            rendered = _render_prepared_pdf_layout(
                 report, limits=limits, checks=checks, image_resolver=image_resolver,
                 paper=paper, css=css,
             )
         except OfficeRenderError as exc:
-            if exc.code != "layout_overflow" or index == len(REPORT_PDF_LAYOUTS) - 1:
+            if exc.code != "layout_overflow":
                 raise
+            if index == len(REPORT_PDF_LAYOUTS) - 1:
+                _located(exc, layouts_tried=index + 1)
+                raise
+            continue
+        rendered.metadata["layouts_tried"] = index + 1
+        return rendered
     raise OfficeRenderError("layout_overflow")
 
 
@@ -1509,111 +1686,168 @@ def _render_prepared_pdf_layout(
     lines; Markdown keeps its normal HTML whitespace semantics.
     """
     with _rendering(limits, checks) as context:
-        data = _prepare_report(report, context, image_resolver)
-        archive = fitz.Archive()
-        if report.content_format == "text":
-            for paragraph in data.root.find_all("p", recursive=False):
-                paragraph["class"] = ["office-plain-text"]
-                if not paragraph.contents:
-                    paragraph.append(data.root.new_tag("br"))
-        for ordered_list in data.root.find_all("ol"):
-            ordered_list["style"] = "list-style-type:none"
-            start = int(ordered_list.get("start", 1))
-            for index, item in enumerate(ordered_list.find_all("li", recursive=False), start=start):
-                first = next((child for child in item.children if isinstance(child, Tag) or str(child).strip()), None)
-                target = first if isinstance(first, Tag) and first.name == "p" else item
-                target.insert(0, NavigableString(f"{index}. "))
-        for index, node in enumerate(data.root.find_all("img")):
-            image = data.images[id(node)]
-            name = f"office-image-{index}.{image.extension}"
-            archive.add((image.content, name))
-            node["src"] = name
-            width = min(480, image.width * 0.75, 620 * image.width / image.height)
-            node["style"] = f"width:{width:.3f}pt;height:{width * image.height / image.width:.3f}pt"
-        html = data.root.decode_contents()
-        if report.title:
-            html = f"<h1>{escape(report.title)}</h1>{html}"
-        identity = hashlib.sha256((css + html).encode("utf-8"))
-        for image in data.images.values():
-            identity.update(image.content)
-        story = fitz.Story(html=html, user_css=css, archive=archive)
-        page_rect = fitz.paper_rect(paper)
-        bounds = page_rect + (36, 36, -36, -36)
-        initial = context.buffer()
-        writer = fitz.DocumentWriter(initial)
-        page_count = 0
-        positions = []
-        closed = False
-        try:
-            more = True
-            while more:
-                context.check()
-                _require(page_count < context.limits.max_pages, "limit_exceeded")
-                page_count += 1
-                # Story's continuation rectangle can include next-block spacing;
-                # painted text/image geometry is checked after all pages are drawn.
-                more, _ = story.place(bounds)
-
-                def collect_position(position):
-                    position.page_num = page_count
-                    positions.append(position)
-
-                story.element_positions(collect_position)
-                device = writer.begin_page(page_rect)
-                story.draw(device)
-                writer.end_page()
-                initial.raise_failure()
-                context.check()
-            writer.close()
-            closed = True
-            initial.raise_failure()
-        finally:
-            if not closed:
-                initial.discarding = True
-                with suppress(Exception):
-                    writer.close()
+        with context.phase("content_check"):
+            data = _prepare_report(report, context, image_resolver)
+        with context.phase("layout"):
+            initial, positions, identity, page_count = _lay_out_pdf(report, data, context, paper, css)
         context.check()
         with fitz.open(stream=initial.getvalue(), filetype="pdf") as document:
-            fitz.Story.add_pdf_links(document, positions)
-            document.set_metadata({"title": report.title, "author": "SimpleChat"})
-            pdf_id = identity.hexdigest()[:32]
-            document.xref_set_key(-1, "ID", f"[<{pdf_id}><{pdf_id}>]")
-            expected = iter(character for character in normalize(
-                "NFKC", report.title + data.root.get_text(),
-            ) if not character.isspace())
-            expected_character = next(expected, None)
-            painted_images = 0
-            for page in document:
+            with context.phase("write"):
+                fitz.Story.add_pdf_links(document, positions)
+                document.set_metadata({"title": report.title, "author": "SimpleChat"})
+                pdf_id = identity.hexdigest()[:32]
+                document.xref_set_key(-1, "ID", f"[<{pdf_id}><{pdf_id}>]")
+            with context.phase("layout_check"):
+                _check_pdf_layout(document, report, data, context)
+            with context.phase("write"):
+                final = context.buffer()
+                document.save(final, garbage=3, deflate=True, no_new_id=True)
+                final.raise_failure()
+        with context.phase("write"):
+            return context.result(final, "pdf", {
+                **data.metadata, "page_count": page_count, "text_coverage_verified": True,
+            })
+
+
+def _lay_out_pdf(report, data, context, paper, css):
+    """Place the prepared report on pages with PyMuPDF Story and draw each page.
+
+    Returns the drawn document's buffer, the element positions its links need, the identity
+    its ID is derived from, and its page count.
+    """
+    archive = fitz.Archive()
+    if report.content_format == "text":
+        for paragraph in data.root.find_all("p", recursive=False):
+            paragraph["class"] = ["office-plain-text"]
+            if not paragraph.contents:
+                paragraph.append(data.root.new_tag("br"))
+    for ordered_list in data.root.find_all("ol"):
+        ordered_list["style"] = "list-style-type:none"
+        start = int(ordered_list.get("start", 1))
+        for index, item in enumerate(ordered_list.find_all("li", recursive=False), start=start):
+            first = next((child for child in item.children if isinstance(child, Tag) or str(child).strip()), None)
+            target = first if isinstance(first, Tag) and first.name == "p" else item
+            target.insert(0, NavigableString(f"{index}. "))
+    for index, node in enumerate(data.root.find_all("img")):
+        image = data.images[id(node)]
+        name = f"office-image-{index}.{image.extension}"
+        archive.add((image.content, name))
+        node["src"] = name
+        width = min(480, image.width * 0.75, 620 * image.width / image.height)
+        node["style"] = f"width:{width:.3f}pt;height:{width * image.height / image.width:.3f}pt"
+    html = data.root.decode_contents()
+    if report.title:
+        html = f"<h1>{escape(report.title)}</h1>{html}"
+    identity = hashlib.sha256((css + html).encode("utf-8"))
+    for image in data.images.values():
+        identity.update(image.content)
+    story = fitz.Story(html=html, user_css=css, archive=archive)
+    page_rect = fitz.paper_rect(paper)
+    bounds = page_rect + (36, 36, -36, -36)
+    initial = context.buffer()
+    writer = fitz.DocumentWriter(initial)
+    page_count = 0
+    positions = []
+    closed = False
+    try:
+        more = True
+        while more:
+            context.check()
+            _require(
+                page_count < context.limits.max_pages, "limit_exceeded",
+                rule="pages_over_limit", page_limit=context.limits.max_pages,
+            )
+            page_count += 1
+            # Story's continuation rectangle can include next-block spacing;
+            # painted text/image geometry is checked after all pages are drawn.
+            more, _ = story.place(bounds)
+
+            def collect_position(position):
+                position.page_num = page_count
+                positions.append(position)
+
+            story.element_positions(collect_position)
+            device = writer.begin_page(page_rect)
+            story.draw(device)
+            writer.end_page()
+            initial.raise_failure()
+            context.check()
+        writer.close()
+        closed = True
+        initial.raise_failure()
+    finally:
+        if not closed:
+            initial.discarding = True
+            with suppress(Exception):
+                writer.close()
+    return initial, positions, identity, page_count
+
+
+def _check_pdf_layout(document, report, data, context):
+    """Refuse a laid-out PDF that clipped, dropped or moved off the page any part of the report.
+
+    The pages' extracted non-whitespace text must hold the title and every block, in order,
+    and every painted word and image must lie on its page. A refusal names where it is: the
+    block whose text the pages do not hold in order (``in_title`` for the title), or the page
+    a mark lies off and the blocks laid out on that page, with the distance in points
+    (from 1.0.9; before, every such refusal was a bare ``layout_overflow``).
+    """
+    parts = [report.title, *(node.get_text() for node in data.root.children)]
+    expected = (
+        (character, part) for part, text in enumerate(parts)
+        for character in normalize("NFKC", text) if not character.isspace()
+    )
+    expected_character, expected_part = next(expected, (None, None))
+    painted_images = 0
+    for page_number, page in enumerate(document, start=1):
+        context.check()
+        page_bounds = page.rect
+        first_part = last_part = expected_part
+        text = page.get_text(
+            flags=fitz.TEXTFLAGS_TEXT & ~fitz.TEXT_PRESERVE_LIGATURES,
+            clip=fitz.INFINITE_RECT(),
+        )
+        for index, character in enumerate(normalize("NFKC", text)):
+            if index % 4096 == 0:
                 context.check()
-                page_bounds = page.rect
-                text = page.get_text(
-                    flags=fitz.TEXTFLAGS_TEXT & ~fitz.TEXT_PRESERVE_LIGATURES,
-                    clip=fitz.INFINITE_RECT(),
+            if character == expected_character:
+                last_part = expected_part
+                expected_character, expected_part = next(expected, (None, None))
+        words = page.get_text("words", clip=fitz.INFINITE_RECT())
+        marks = [("text", fitz.Rect(word[:4])) for word in words]
+        page_images = page.get_image_info()
+        painted_images += len(page_images)
+        marks.extend(("image", fitz.Rect(image["bbox"])) for image in page_images)
+        for mark, rectangle in marks:
+            outside = max(
+                page_bounds.x0 - rectangle.x0, rectangle.x1 - page_bounds.x1,
+                page_bounds.y0 - rectangle.y0, rectangle.y1 - page_bounds.y1,
+            )
+            if outside > 0:
+                laid_out = {"first_block_on_page": first_part, "last_block_on_page": last_part}
+                raise _refused(
+                    "layout_overflow", "content_outside_the_page", page_number=page_number, mark=mark,
+                    points_outside=math.ceil(outside), page_width_points=round(page_bounds.width),
+                    page_height_points=round(page_bounds.height),
+                    **{name: part for name, part in laid_out.items() if part},
+                    **({"title_on_page": True} if first_part == 0 else {}),
                 )
-                for index, character in enumerate(normalize("NFKC", text)):
-                    if index % 4096 == 0:
-                        context.check()
-                    if character == expected_character:
-                        expected_character = next(expected, None)
-                words = page.get_text("words", clip=fitz.INFINITE_RECT())
-                rectangles = [fitz.Rect(word[:4]) for word in words]
-                page_images = page.get_image_info()
-                painted_images += len(page_images)
-                rectangles.extend(fitz.Rect(image["bbox"]) for image in page_images)
-                for rectangle in rectangles:
-                    _require(
-                        rectangle.x0 >= page_bounds.x0 and rectangle.x1 <= page_bounds.x1
-                        and rectangle.y0 >= page_bounds.y0 and rectangle.y1 <= page_bounds.y1,
-                        "layout_overflow",
-                    )
-                    context.tick()
-            _require(expected_character is None and painted_images == len(data.images), "layout_overflow")
-            final = context.buffer()
-            document.save(final, garbage=3, deflate=True, no_new_id=True)
-            final.raise_failure()
-        return context.result(final, "pdf", {
-            **data.metadata, "page_count": page_count, "text_coverage_verified": True,
-        })
+            context.tick()
+    if expected_character is not None:
+        where = (
+            {"in_title": True} if expected_part == 0 else {
+                "block_number": expected_part,
+                "block_tag": str(data.root.contents[expected_part - 1].name or "text")[:40],
+            }
+        )
+        raise _refused(
+            "layout_overflow", "text_not_laid_out", page_count=len(document),
+            block_count=len(parts) - 1, **where,
+        )
+    _require(
+        painted_images == len(data.images), "layout_overflow", rule="image_not_laid_out",
+        image_count=len(data.images), images_laid_out=painted_images,
+    )
 
 
 def _slide_box(box, width, height):
@@ -1806,79 +2040,81 @@ def render_prepared_pptx(
         _require(len(deck.slides) <= context.limits.max_slides, "limit_exceeded")
         _require(type(deck.size) is str and deck.size in {"wide", "standard"}, "unsupported_content")
         context.text(deck.title)
-        assets = _ImageAssets(deck.images, image_resolver, context)
-        width, height = PREPARED_SLIDE_DIMENSIONS[deck.size]
-        presentation = Presentation()
-        presentation.slide_width = PptxInches(width)
-        presentation.slide_height = PptxInches(height)
-        presentation.core_properties.title = _normalize_slide_text(deck.title)
-        presentation.core_properties.author = "SimpleChat"
-        presentation.core_properties.created = presentation.core_properties.modified = datetime(2000, 1, 1)
-        shape_count = 0
-        table_count = 0
-        table_cell_count = 0
-        image_count = 0
-        paragraph_count = 0
-        notes_count = 0
-        for spec in deck.slides:
-            context.check()
-            _require(type(spec) is PreparedSlide, "unsupported_content")
-            _require(
-                type(spec.layout) is str and spec.layout in {"title_and_content", "blank"},
-                "unsupported_content",
-            )
-            context.text(spec.title)
-            context.text(spec.notes)
-            _require(_sequence(spec.shapes))
-            shape_count += len(spec.shapes)
-            _require(shape_count <= context.limits.max_shapes, "limit_exceeded")
-            occupied = []
-            if spec.layout == "title_and_content":
-                _require(bool(spec.title))
-                title_box = SlideBox(
-                    PREPARED_SLIDE_TITLE_LEFT, PREPARED_SLIDE_TITLE_TOP,
-                    width - 2 * PREPARED_SLIDE_TITLE_LEFT, PREPARED_SLIDE_TITLE_HEIGHT,
+        with context.phase("layout"):
+            assets = _ImageAssets(deck.images, image_resolver, context)
+            width, height = PREPARED_SLIDE_DIMENSIONS[deck.size]
+            presentation = Presentation()
+            presentation.slide_width = PptxInches(width)
+            presentation.slide_height = PptxInches(height)
+            presentation.core_properties.title = _normalize_slide_text(deck.title)
+            presentation.core_properties.author = "SimpleChat"
+            presentation.core_properties.created = presentation.core_properties.modified = datetime(2000, 1, 1)
+            shape_count = 0
+            table_count = 0
+            table_cell_count = 0
+            image_count = 0
+            paragraph_count = 0
+            notes_count = 0
+            for spec in deck.slides:
+                context.check()
+                _require(type(spec) is PreparedSlide, "unsupported_content")
+                _require(
+                    type(spec.layout) is str and spec.layout in {"title_and_content", "blank"},
+                    "unsupported_content",
                 )
-                title_font_size = _slide_title_font_size(spec.title, title_box)
-                occupied.append(title_box)
-                slide = presentation.slides.add_slide(presentation.slide_layouts[5])
-                title = slide.shapes.title
-                title.left, title.top = PptxInches(title_box.left), PptxInches(title_box.top)
-                title.width, title.height = PptxInches(title_box.width), PptxInches(title_box.height)
-                _write_slide_paragraphs(title.text_frame, [SlideParagraph(spec.title, bold=True)], title_font_size)
-            else:
-                _require(spec.title == "", "unsupported_content")
-                slide = presentation.slides.add_slide(presentation.slide_layouts[6])
-            for shape in spec.shapes:
-                _require(type(shape) in {SlideTextBox, SlideTable, SlideImage}, "unsupported_content")
-                if type(shape) is SlideImage:
-                    _require(image_count < context.limits.max_images, "limit_exceeded")
-                if type(shape) is SlideTable:
-                    _require(_sequence(shape.rows) and bool(shape.rows))
-                    _require(_sequence(shape.rows[0]) and bool(shape.rows[0]))
-                    columns = len(shape.rows[0])
-                    table_cell_count += len(shape.rows) * columns
-                    _require(table_cell_count <= context.limits.max_cells, "limit_exceeded")
-                    _require(columns <= context.limits.max_columns, "limit_exceeded")
-                _slide_box(shape.box, width, height)
-                _require(not any(_boxes_overlap(shape.box, previous) for previous in occupied), "layout_overflow")
-                occupied.append(shape.box)
-                _render_slide_shape(slide, shape, context, assets)
-                if type(shape) is SlideTextBox:
-                    paragraph_count += len(shape.paragraphs)
-                elif type(shape) is SlideTable:
-                    table_count += 1
+                context.text(spec.title)
+                context.text(spec.notes)
+                _require(_sequence(spec.shapes))
+                shape_count += len(spec.shapes)
+                _require(shape_count <= context.limits.max_shapes, "limit_exceeded")
+                occupied = []
+                if spec.layout == "title_and_content":
+                    _require(bool(spec.title))
+                    title_box = SlideBox(
+                        PREPARED_SLIDE_TITLE_LEFT, PREPARED_SLIDE_TITLE_TOP,
+                        width - 2 * PREPARED_SLIDE_TITLE_LEFT, PREPARED_SLIDE_TITLE_HEIGHT,
+                    )
+                    title_font_size = _slide_title_font_size(spec.title, title_box)
+                    occupied.append(title_box)
+                    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+                    title = slide.shapes.title
+                    title.left, title.top = PptxInches(title_box.left), PptxInches(title_box.top)
+                    title.width, title.height = PptxInches(title_box.width), PptxInches(title_box.height)
+                    _write_slide_paragraphs(title.text_frame, [SlideParagraph(spec.title, bold=True)], title_font_size)
                 else:
-                    image_count += 1
-            if spec.notes:
-                slide.notes_slide.notes_text_frame.text = _normalize_slide_text(spec.notes)
-                notes_count += 1
-            context.check()
-        stream = context.buffer()
-        presentation.save(stream)
-        return context.result(stream, "pptx", {
-            "slide_count": len(deck.slides), "shape_count": shape_count,
-            "table_count": table_count, "image_count": image_count,
-            "table_cell_count": table_cell_count,
-            "text_paragraph_count": paragraph_count, "notes_count": notes_count,
-        })
+                    _require(spec.title == "", "unsupported_content")
+                    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+                for shape in spec.shapes:
+                    _require(type(shape) in {SlideTextBox, SlideTable, SlideImage}, "unsupported_content")
+                    if type(shape) is SlideImage:
+                        _require(image_count < context.limits.max_images, "limit_exceeded")
+                    if type(shape) is SlideTable:
+                        _require(_sequence(shape.rows) and bool(shape.rows))
+                        _require(_sequence(shape.rows[0]) and bool(shape.rows[0]))
+                        columns = len(shape.rows[0])
+                        table_cell_count += len(shape.rows) * columns
+                        _require(table_cell_count <= context.limits.max_cells, "limit_exceeded")
+                        _require(columns <= context.limits.max_columns, "limit_exceeded")
+                    _slide_box(shape.box, width, height)
+                    _require(not any(_boxes_overlap(shape.box, previous) for previous in occupied), "layout_overflow")
+                    occupied.append(shape.box)
+                    _render_slide_shape(slide, shape, context, assets)
+                    if type(shape) is SlideTextBox:
+                        paragraph_count += len(shape.paragraphs)
+                    elif type(shape) is SlideTable:
+                        table_count += 1
+                    else:
+                        image_count += 1
+                if spec.notes:
+                    slide.notes_slide.notes_text_frame.text = _normalize_slide_text(spec.notes)
+                    notes_count += 1
+                context.check()
+        with context.phase("write"):
+            stream = context.buffer()
+            presentation.save(stream)
+            return context.result(stream, "pptx", {
+                "slide_count": len(deck.slides), "shape_count": shape_count,
+                "table_count": table_count, "image_count": image_count,
+                "table_cell_count": table_cell_count,
+                "text_paragraph_count": paragraph_count, "notes_count": notes_count,
+            })
