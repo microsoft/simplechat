@@ -36,6 +36,7 @@ def report(status, quote="Evaluation", refs=None):
         "id": "details", "requirement": "Include status, proposal deadline and response days.",
         "status": status, "reason": "Requested facts omitted." if status != "satisfied" else "",
         "evidence_refs": refs or [], "answer_quote": quote if status == "satisfied" else "",
+        "aspect": "content",
     }]})
 
 
@@ -311,7 +312,7 @@ PREPARED_DRAFT = (
 def draft_assessment():
     return json.dumps({"requirements": {
         identifier: {"status": "satisfied", "reason": "", "evidence_refs": ["user_provided_content"],
-                     "answer_quote": PREPARED_DRAFT}
+                     "answer_quote": PREPARED_DRAFT, "aspect": "content"}
         for identifier, _ in NARRATIVE_OBLIGATIONS
     }})
 
@@ -910,6 +911,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
                 "reason": "Starts with the saved instruction prefix.",
                 "evidence_refs": ["saved_memory"],
                 "answer_quote": "Civic Bridge desk brief (CB-27-983413)",
+                "aspect": "content",
             },
             {
                 "id": "headings",
@@ -918,6 +920,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
                 "reason": "Uses the three required headings in order.",
                 "evidence_refs": ["saved_memory"],
                 "answer_quote": "## Decision ... ## Evidence ... ## Next step",
+                "aspect": "content",
             },
             {
                 "id": "persona_and_history",
@@ -926,6 +929,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
                 "reason": "Addresses Avery and preserves baseline facts.",
                 "evidence_refs": ["saved_memory", "conversation_history"],
                 "answer_quote": "Avery, readiness reviewer",
+                "aspect": "content",
             },
             {
                 "id": "no_em_dash",
@@ -934,6 +938,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
                 "reason": "No em dashes are used.",
                 "evidence_refs": [],
                 "answer_quote": "",
+                "aspect": "content",
             },
         ]
     })
