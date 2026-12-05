@@ -95,8 +95,8 @@ Against the code before the fix, all 6 fail. In the five harness cases the compa
 with `step_failed` and the execution code `result_identity_invalid`, raised by `identifier`
 from `_validate_value` while `persist_comparison_result` saves the result.
 
-The existing tests that reach the comparison producer, its saved results, or the module's
-source pass unchanged, one pytest process per file:
+The 30 existing test files that name the comparison producer, its adapter, its saved results
+or the `comparison-v1` contract pass unchanged, one pytest process per file. They include:
 
 - `test_orchestration_reason_render_pipeline.py`
 - `test_orchestration_internal_analysis.py`
@@ -113,6 +113,11 @@ source pass unchanged, one pytest process per file:
 - `test_orchestration_invoke_prompt_contract.py`
 - `test_orchestration_run8_findings.py`
 - `test_orchestration_open_items_76_87.py`
+- `test_orchestration_result_contracts.py` and `test_orchestration_results.py`
+- `test_workflow_chat_execution.py` and `test_workflow_plan_replay_freeze.py`
+
+After Development 1.0.9 was merged in, the new file and the comparison pipeline,
+internal analysis and comparison citation tests pass again.
 
 The changed module has no owner in the Cosmos response boundary inventory, and the checker
 reports no review gaps.
