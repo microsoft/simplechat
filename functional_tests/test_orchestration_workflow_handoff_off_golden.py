@@ -59,6 +59,11 @@ of the planner in its log sites (``_normalize`` and ``plan_request``), moved by 
 import of the accepted-plan record. The four other planner goldens were recaptured with it and
 did not change.
 
+Recaptured in 1.0.11 (calculations the design deferred). Every difference is the calculation
+program in the capability contracts: the stack step, a dataset's date_formats, and the grammar's
+text on stacking tables, declared date formats and a declared reading that contradicts the
+reading a column was found to have.
+
 Recaptured in 1.0.10 (the answer that reports a workflow proposal is told what its card
 shows). Every difference is a line number in a planner log site: functions_orchestration_schema.py
 and functions_orchestration_workflows.py gained lines above them.
