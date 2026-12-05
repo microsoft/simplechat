@@ -140,7 +140,8 @@ an offset is now read in that zone, the one its times were already shown in.
 ## Not changed
 
 - A workflow run outside chat orchestration sets no Microsoft 365 zone, so its tools read and
-  show UTC, and each result names UTC as its zone.
+  show UTC, and each result names UTC as its zone. From 1.0.7 the classic workflow runner
+  gives them the run's zone (`WORKFLOW_RUNNER_M365_TIME_ZONE_FIX.md`).
 - The step's model still writes the bounds. One it gives with a UTC offset or a Z is read as
   written; the descriptions tell it that a value without an offset is in the user's zone.
 - Not measured yet: whether a step's model passes the user's dates as the planner wrote them,
