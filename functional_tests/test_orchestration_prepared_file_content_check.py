@@ -64,10 +64,13 @@ def _hash(value):
 
 
 def _satisfied():
-    """The answer check's report that every requirement is met, quoting the content."""
+    """The answer check's report that every requirement is met, quoting the content.
+
+    Each judgment says what it is about, as the check returns it from 1.0.6.
+    """
     return json.dumps({"requirements": [{
         "id": "details", "requirement": "Include the evaluation status.", "status": "satisfied",
-        "reason": "", "evidence_refs": [], "answer_quote": SENTENCE,
+        "reason": "", "evidence_refs": [], "answer_quote": SENTENCE, "aspect": "content",
     }]})
 
 

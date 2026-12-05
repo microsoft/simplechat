@@ -295,7 +295,7 @@ def test_the_one_planner_prompt_has_no_legacy_phase_language(modules):
     "In each gathering step's rationale, briefly explain why that depth fits",
     # Conversation, memory, and ledger.
     '"original_message" as the user\'s unchanged words',
-    '"request_time_utc"',
+    '"request_calendar"',
     "the ledger records activity, not source\nevidence",
     "Earlier assistant claims do not establish current facts",
     # Self-contained work and brevity.

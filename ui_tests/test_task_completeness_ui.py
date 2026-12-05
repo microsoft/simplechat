@@ -1,8 +1,9 @@
 # test_task_completeness_ui.py
 """Classic/V2 admin and real-component completeness outcome coverage.
 
-Version: 0.261.416
+Version: 1.0.6
 Implemented in: 0.261.382; 0.261.416
+Layout-only finding label added in: 1.0.6
 Uses existing Python Azure Playwright-compatible fixtures and synthetic API data.
 """
 
@@ -126,3 +127,33 @@ def test_classic_outcome_uses_text_nodes_not_html(page, version):
     report.locator("summary").click()
     expect(report).to_contain_text("Corrected and complete")
     expect(report.locator("img,script")).to_have_count(0)
+
+
+def test_classic_outcome_labels_a_finding_about_layout_alone(page):
+    """1.0.6: a requirement left unmet only in how the answer is laid out says so."""
+    source = ROOT / "application" / "single_app" / "static" / "js" / "workflow" / "completeness.js"
+    page.set_content('<main id="report"></main>')
+    page.add_script_tag(content=source.read_text(encoding="utf-8").replace("export function", "function", 1))
+    page.evaluate("""() => appendWorkflowCompleteness(document.getElementById('report'), [{
+        task_name: 'Weekly mail summary',
+        workflow_result: {task_completeness: {
+            version: 2, status: 'complete', corrections: 0,
+            requirements: [
+                {requirement: 'Summarize every message.', status: 'satisfied', reason: '', aspect: 'content'},
+                {requirement: 'Separate each subject from its summary with a dash.', status: 'missing',
+                 reason: 'Each subject is followed by a colon.', aspect: 'presentation'},
+                {requirement: 'Name the sender.', status: 'missing', reason: 'Not named.'},
+            ]
+        }}
+    }])""")
+    report = page.get_by_test_id("task-completeness")
+    report.locator("summary").click()
+    lines = report.locator("p")
+    expect(lines).to_have_text([
+        "Model-assisted answer completeness, separate from format validation.",
+        "Summarize every message. — satisfied. ",
+        "Separate each subject from its summary with a dash. — missing (layout only, not a gap in the "
+        "answer). Each subject is followed by a colon.",
+        # A requirement saved without an aspect is read as content.
+        "Name the sender. — missing. Not named.",
+    ])

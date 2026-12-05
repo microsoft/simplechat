@@ -76,7 +76,7 @@ from functions_orchestration_workflow_context import resolve_turn_time_zone, wor
 from functions_task_completeness import (
     ANSWER_CHECK_LIMITATION, answer_deliverable_with_gaps, check_and_correct, completeness_policy,
     stated_gap_requirements,
-    public_completeness_report,
+    fails_content_check, public_completeness_report,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 from functions_native_audit import (
@@ -222,6 +222,14 @@ def _log_completeness_diagnostic(step, context, diagnostic, message):
         ),
         **diagnostic, 'stage': 'task_completeness_assessment',
     })
+
+
+def _presentation_finding_count(state):
+    """How many requirements the check left unmet only in how the answer is laid out."""
+    return sum(
+        1 for item in (state or {}).get('requirements') or ()
+        if isinstance(item, dict) and item.get('status') != 'satisfied' and not fails_content_check(item)
+    )
 
 
 def _quoted(value):
@@ -1328,6 +1336,22 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     },
                 )
             completeness_report = public_completeness_report(completeness_state)
+            presentation_findings = _presentation_finding_count(completeness_state)
+            if completeness_state['status'] == 'complete' and presentation_findings:
+                # A layout detail the check noted is not a gap in the answer (from 1.0.6), so
+                # the check passed; this record is what shows how often that happens.
+                log_event(
+                    '[ORCHESTRATION_EXECUTOR] Answer check passed with presentation findings.',
+                    level=logging.INFO, extra={
+                        **workflow_log_context(
+                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                            turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+                        ),
+                        'stage': 'task_completeness', 'presentation_finding_count': presentation_findings,
+                        'corrections': completeness_state.get('corrections'),
+                        'checks': completeness_state.get('checks'),
+                    },
+                )
             # An answer the check found something missing from is delivered with that stated,
             # and the files that depend on it are made. Before 0.261.510 it was withheld with
             # them. An unsupported or contradicted claim, or a broken format, still withholds it.
@@ -1348,6 +1372,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             1 for item in completeness_report.get('requirements') or ()
                             if item.get('status') != 'satisfied'
                         ),
+                        'presentation_finding_count': presentation_findings,
                     },
                 )
             if completeness_state['status'] != 'complete' and not delivered_with_gaps:
@@ -1379,6 +1404,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'unmet_requirement_count': sum(
                             1 for item in requirements if item.get('status') != 'satisfied'
                         ),
+                        # Of those, the ones about layout alone (from 1.0.6); they never fail it.
+                        'presentation_finding_count': presentation_findings,
                         # How many requirements the check gave each verdict (from 0.261.514):
                         # an unsupported or conflicting one withholds the answer, a missing
                         # or uncertain one does not. The text of each is in the turn's record.

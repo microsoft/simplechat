@@ -960,7 +960,6 @@ class HarnessExecution:
             self._raise_delivery_infrastructure_failure(exc, storage_required=True)
             raise
         self._preparation_stage = "capabilities"
-        workflow_configured = workflow_time_zone_configured(self.settings)
         workflow_planning = (
             self.record.get("workflow_planning") if workflow_planning_configured(self.settings) else None
         )
@@ -1059,9 +1058,9 @@ class HarnessExecution:
             agent_execution_identity=principal, plan_contract_version=2,
             attempt_root_run_id=self.record.get("attempt_root_run_id") or self.record["id"],
             signed_in_session=getattr(principal, "bridge", None) is not None,
-            **workflow_run_options(
-                workflow_planning, self.record.get("time_zone") if workflow_configured else None,
-            ),
+            # The turn's zone on every turn: Microsoft 365 times are shown and bounded in it (from
+            # 1.0.6; before, only while a workflow proposal or results feature was on).
+            **workflow_run_options(workflow_planning, self.record.get("time_zone")),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
         self.context.read_conversation_messages = lambda: _conversation_context(
