@@ -1145,9 +1145,22 @@ export interface PersistedRunSummary extends OrchestrationAttempt {
     approval: { mode: ApprovalMode | null; state: ApprovalState | null };
 }
 
+/**
+ * A run paused on work that needs the person's session, with nothing advancing it (from 1.0.8).
+ *
+ * The request that started the run continues it on its server worker. When that worker is lost,
+ * the run read says so here, and the page asks the server to continue the run. `since` is the
+ * run's last write, so a page asks once for each quiet spell.
+ */
+export interface OrchestrationSessionContinuation {
+    due: boolean;
+    since?: string | null;
+}
+
 /** A stored run with its plan, from the detail route. Mirrors `_run_detail_row`. */
 export interface PersistedRun extends PersistedRunSummary {
     plan: Json;
+    session_continuation?: OrchestrationSessionContinuation;
 }
 
 /**
@@ -1207,6 +1220,29 @@ export async function fetchOrchestrationRun(
         options.signal,
     );
     return payload?.run ?? null;
+}
+
+/**
+ * Ask the server to continue this person's own paused run with the session as it is now.
+ *
+ * Only for a run whose read says `session_continuation.due` (from 1.0.8). The server claims the
+ * run as every continuation does, so a run already held, or taken first by another tab or by the
+ * request that started it, is refused and never continued twice. The continuation runs on the
+ * server's worker whether or not anything reads its stream, so the stream is not read here: the
+ * page follows the run through its saved state, as it follows any paused run.
+ *
+ * Resolves to the server's status code. Rejects only when the server could not be reached.
+ */
+export async function requestPausedRunContinuation(runId: string, conversationId: string): Promise<number> {
+    const response = await v2ApiFetch(apiUrl(`${ORCHESTRATION_RUNS_PATH}/${encodeURIComponent(runId)}/continue`), {
+        method: 'POST',
+        credentials: CREDENTIALS_MODE,
+        cache: 'no-store',
+        headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversation_id: conversationId }),
+    });
+    await response.body?.cancel().catch(() => undefined);
+    return response.status;
 }
 
 /** One stored run's steps, in execution order. */

@@ -2,7 +2,7 @@
 # test_orchestration_automatic_continuation.py
 """
 Functional test for automatic continuation of a failed orchestration attempt.
-Version: 0.261.503
+Version: 1.0.8
 Implemented in: 0.261.458
 
 This test ensures that a failed attempt is followed by the next one without the user's
@@ -198,7 +198,8 @@ def test_the_server_starts_the_next_attempt_and_the_page_only_follows_it():
     # Following is tracked whatever is on screen; only showing its plan needs the conversation open.
     assert helper.index('activeConversationId === conversationId') < helper.index('.beginRun({')
     route = _read('single_app', 'route_backend_orchestration.py')
-    assert "log_continuation_offer(decision, reason, record, public.get('recovery'))" in route
+    # A read of the run records the offer under its own path (from 1.0.8).
+    assert "log_continuation_offer(decision, reason, record, public.get('recovery'), path=OFFER_PATH_RUN_READ)" in route
     assert '_continue_failed_run(run_id, conversation_id or record[' in route
     stream = route[route.index('def _stream_execution('):route.index('def _prepare_execution_stream(')]
     # After the run is closed and its stream ended, on the worker, with or without a browser.

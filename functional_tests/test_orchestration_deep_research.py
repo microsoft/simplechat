@@ -1,9 +1,10 @@
 # test_orchestration_deep_research.py
 """
 Functional tests for bounded multi-query research in orchestration.
-Version: 0.261.139
+Version: 1.0.8
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
+A failed search keeps the other searches' results in: 1.0.8
 
 Exercise the real adapter, shared search loop, query generator, and result contracts
 with model/search/page-fetch seams replaced. No Azure services or web pages are called.
@@ -96,6 +97,8 @@ class DeepResearchTests(unittest.TestCase):
         self.review_calls = []
         self.events = []
         self.fail_queries = set()
+        # What the provider reported for a failed search, by its position.
+        self.run_facts = {}
         self.cancelled = False
         self.planner_payload = {
             'queries': [
@@ -155,6 +158,7 @@ class DeepResearchTests(unittest.TestCase):
         kwargs['web_search_runs_list'].append({
             'query': kwargs['web_search_query_text'],
             'success': success,
+            **({} if success else self.run_facts.get(index, {})),
         })
         return success
 
@@ -414,16 +418,111 @@ class DeepResearchTests(unittest.TestCase):
         self.assertNotIn('Tell the user', '\n'.join(result['notes']))
 
     def test_empty_searches_and_review_do_not_claim_reviewed_sources(self):
+        # No search returned anything: the step fails with what the provider said before any
+        # page is reviewed, and names the searches that failed (from 1.0.8).
         self.fail_queries = {1, 2, 3}
 
         result = self.run_research()
 
         self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['failure']['code'], 'provider_failed')
+        self.assertTrue(result['summary'].startswith('Completed 0 of 3 research searches.'))
+        self.assertEqual(result['observation']['code'], 'research_search_failed')
+        self.assertEqual(
+            [item['position'] for item in result['observation']['failed_searches']], [1, 2, 3],
+        )
         self.assertIn('no usable evidence', '\n'.join(result['notes']))
         self.assertEqual(result['citations'], [])
-        self.assertIn('no readable sources', result['summary'])
+        self.assertEqual(self.review_calls, [])
         self.assertIsNone(result['replan_hint'])
         self.assertNotIn('PRIVATE_PROVIDER_ERROR', str(result))
+
+    def test_a_failed_search_keeps_what_the_other_searches_returned(self):
+        self.fail_queries = {2}
+        self.run_facts[2] = {
+            'status': 'foundry_invocation_error', 'provider_code': 'rate_limit_exceeded',
+            'error': 'PRIVATE_PROVIDER_ERROR',
+        }
+        ledger = []
+        with patch.object(
+            self.adapters, 'ledger_of',
+            return_value=types.SimpleNamespace(append=lambda *args, **kwargs: ledger.append((args, kwargs))),
+        ):
+            result = self.run_research()
+
+        self.assertEqual(result['status'], 'completed')
+        self.assertIn('Completed 2 of 3', result['summary'])
+        self.assertEqual(
+            {citation['url'] for citation in result['citations'] if citation['url'].startswith('https://example.com/source-')},
+            {'https://example.com/source-1', 'https://example.com/source-3'},
+        )
+        self.assertEqual(result['observation'], {
+            'code': 'research_search_failed', 'search_count': 3, 'failed_search_count': 1,
+            'failed_searches': [{
+                'position': 2, 'code': 'provider_rate_limited',
+                'provider_code': 'rate_limit_exceeded', 'provider_status': None,
+            }],
+        })
+        notes = '\n'.join(result['notes'])
+        self.assertIn('Research search 2 of 3 returned no results', notes)
+        self.assertNotIn('PRIVATE_PROVIDER_ERROR', str(result))
+        self.assertEqual(len(self.review_calls), 1)
+        # One observation for the turn's ledger, and one log line per failed search, as codes.
+        ((args, kwargs),) = ledger
+        self.assertEqual(args, ('step', 'server', 'observation'))
+        self.assertEqual(
+            (kwargs['code'], kwargs['rule'], kwargs['count'], kwargs['outcome']),
+            ('research_search_failed', 'provider_rate_limited', 1, 'kept'),
+        )
+        (logged,) = [
+            call for call in self.adapter_log.call_args_list
+            if call.args[0].endswith('A research search returned no results.')
+        ]
+        extra = logged.kwargs['extra']
+        self.assertEqual(
+            {key: extra[key] for key in (
+                'search_position', 'search_count', 'failure_code', 'provider_code',
+                'provider_status', 'step_kept_results',
+            )},
+            {
+                'search_position': 2, 'search_count': 3, 'failure_code': 'provider_rate_limited',
+                'provider_code': 'rate_limit_exceeded', 'provider_status': None, 'step_kept_results': True,
+            },
+        )
+        # No user identifier: test_orchestration_research_search_failures.py checks that each of
+        # these fields reaches telemetry as its value.
+        self.assertNotIn('test-user', str(extra))
+
+    def test_when_every_search_failed_a_limit_is_preferred_so_the_step_is_retried_after_it(self):
+        schema = importlib.import_module('functions_orchestration_schema')
+        self.fail_queries = {1, 2, 3}
+        self.run_facts[1] = {'status': 'foundry_invocation_error', 'provider_code': 'invalid_prompt'}
+        self.run_facts[3] = {'status': 'foundry_invocation_error', 'provider_code': 'rate_limit_exceeded'}
+
+        result = self.run_research()
+
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['failure']['code'], 'provider_rate_limited')
+        self.assertEqual(schema.transient_retry_wait_seconds(result['failure'], 1.5), 60)
+        self.assertEqual(
+            [item['code'] for item in result['observation']['failed_searches']],
+            ['provider_request_refused', 'provider_failed', 'provider_rate_limited'],
+        )
+        # A limit the provider answered over HTTP is waited for the same way.
+        self.run_facts[3] = {'status': 'unexpected_error', 'provider_status': 429}
+        self.search_calls.clear()
+        result = self.run_research()
+        self.assertEqual(result['failure']['code'], 'provider_http_error')
+        self.assertEqual(result['failure']['provider_status'], 429)
+        # With no failure that passes, the first search's failure is the step's.
+        self.run_facts = {
+            index: {'status': 'foundry_invocation_error', 'provider_code': 'invalid_prompt'}
+            for index in (1, 2, 3)
+        }
+        self.search_calls.clear()
+        result = self.run_research()
+        self.assertEqual(result['failure']['code'], 'provider_request_refused')
+        self.assertFalse(schema.failure_is_transient(result['failure']))
 
     def test_empty_review_without_discovery_is_an_honest_no_results_outcome(self):
         self.settings['enable_web_search'] = False

@@ -10,6 +10,7 @@ available fails as ``output_sign_in_required`` and says so (0.261.303).
 
 import hashlib
 import io
+import logging
 import math
 import random
 import re
@@ -77,6 +78,13 @@ from functions_orchestration_output_store import (
     _step_signature,
     parse_time,
     public_output,
+)
+from functions_orchestration_output_wait import (
+    OUTPUT_WAIT_LIMIT_CODE,
+    STAGE_WAIT_LIMIT,
+    log_output_wait,
+    output_wait_facts,
+    output_wait_limit_reached,
 )
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, MAX_IMAGE_ASSET_PIXELS, ProducerIdentity, ResultContractError, ResultRef,
@@ -1023,7 +1031,30 @@ class OrchestrationRenderingService:
             record = self.store.fail(
                 record["id"], code="output_deadline_exceeded", retryable=False,
             )
+        elif output_wait_limit_reached(record, self.store.clock(), lease_seconds=self.store.lease_seconds):
+            record = self._fail_unattended(record)
         return record
+
+    def _fail_unattended(self, record):
+        """Fail a pending file nothing has claimed for two of its leases (from 1.0.8).
+
+        Before, its run waited on it until the run's deadline (49 minutes on 0.261.514).
+        """
+        try:
+            run = self.store.current_run(record, stopping=True)
+        except Exception:
+            run = None
+        facts = output_wait_facts(
+            record, self.store.clock(), run=run, lease_seconds=self.store.lease_seconds,
+        )
+        try:
+            failed = self.store.fail(record["id"], code=OUTPUT_WAIT_LIMIT_CODE, retryable=False)
+        except OutputConflictError:
+            # Claimed or changed meanwhile: something is working on it after all.
+            return record
+        if failed.get("error_code") == OUTPUT_WAIT_LIMIT_CODE:
+            log_output_wait(STAGE_WAIT_LIMIT, facts, level=logging.WARNING)
+        return failed
 
     def read(self, output_id):
         return public_output(self._read_record(output_id))
@@ -1596,6 +1627,9 @@ def render_diagnostic(exc, *, attempted):
 
 def render_failure_code(error_code):
     """The step failure a failed file reports when it carries a reason of its own."""
+    if error_code == OUTPUT_WAIT_LIMIT_CODE:
+        # The step waited on a file nothing was working on (from 1.0.8).
+        return OUTPUT_WAIT_LIMIT_CODE
     return "file_sign_in_required" if error_code == OUTPUT_SIGN_IN_REQUIRED else "step_failed"
 
 

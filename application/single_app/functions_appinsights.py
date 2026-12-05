@@ -146,6 +146,8 @@ LOGGER_WORKFLOW_HASH_KEYS = frozenset({
     "consumerrunidhash",
     "nativecursorhash", "nextnativecursorhash",
     "resultaliashash",
+    # The file a waiting run waits on (from 1.0.8).
+    "outputidhash",
 })
 # Application-owned snake_case codes; any other text under these keys is dropped.
 LOGGER_WORKFLOW_CODE_KEYS = frozenset({
@@ -189,6 +191,9 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     "firstvalidationrule", "previousvalidationrule",
     # The kind of run an agent's question to the user belongs to (chat or orchestration).
     "continuationmode", "continuedby",
+    # Added in 1.0.8: which path recorded an offer of a run's next attempt, what a waiting run
+    # waits on, and who holds the claim of that file's attempt.
+    "offerpath", "waitkind", "claimholder",
     # What a question's specification was instead of a JSON object, and the first rule its
     # requested schema departed from.
     "specificationkind", "firstschemaproblemrule",
@@ -222,6 +227,8 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
     "declaredoutputs", "producedoutputs", "outputsnotproduced", "outputsofanotherkind",
     "outputsnotallowed", "validationissuecodes", "validationchecksnotpassed",
+    # An accepted plan's steps in order, each a capability and its source counts (from 1.0.8).
+    "stepshapes",
 })
 LOGGER_WORKFLOW_CODE_LIST_RE = re.compile(r"(?:[a-z][a-z0-9_]{0,79}(?:,[a-z][a-z0-9_]{0,79}){0,31})?")
 # One short hash per part of a run's execution binding (binding_part_*, binding_input_*).

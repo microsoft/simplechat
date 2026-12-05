@@ -224,7 +224,8 @@ from functions_orchestration_planner import (
 )
 from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
-    ANSWER_STATES_GAP_CODE, OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation,
+    ANSWER_STATES_GAP_CODE, OFFER_PATH_RETRY_REQUEST, OFFER_PATH_RUN_READ, OFFER_PATH_STREAM_END,
+    OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation,
     log_automatic_continuation,
     log_continuation_offer, one_turn_enabled, reactive_loop_enabled,
 )
@@ -2738,6 +2739,51 @@ def _session_continuation_due(record):
     return deadline.tzinfo is not None and deadline > datetime.now(timezone.utc)
 
 
+# The request that started a paused run tries to continue it at least every
+# _SESSION_CONTINUATION_MAX_PAUSE_SECONDS, and every try writes the run. A paused run nothing
+# has written for twice that has lost that worker: a restart, a deploy or a scale event.
+_PAGE_CONTINUATION_QUIET_SECONDS = 2 * _SESSION_CONTINUATION_MAX_PAUSE_SECONDS
+
+
+def _page_continuation_due(record, *, now=None):
+    """Whether the run's own page continues this paused run with its session (from 1.0.8).
+
+    True only for a run the signed-in request continues (``_session_continuation_due``) that
+    nothing holds now (no live lease) and that nothing has written for longer than its request
+    would pause. Before, such a run was continued only by the worker of the request that
+    started it; if that worker was lost, the run was closed at its deadline (item 28). The
+    scheduler, which has no session, still never continues it (item 83).
+    """
+    if not _session_continuation_due(record):
+        return False
+    now = now or datetime.now(timezone.utc)
+    lease = record.get('execution_lease')
+    if isinstance(lease, dict) and lease.get('token'):
+        try:
+            expires_at = datetime.fromisoformat(lease['expires_at'])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if expires_at.tzinfo is None or expires_at > now:
+            return False
+    try:
+        written_at = datetime.fromisoformat(record.get('updated_at'))
+    except (TypeError, ValueError):
+        return False
+    if written_at.tzinfo is None:
+        return False
+    return (now - written_at).total_seconds() > _PAGE_CONTINUATION_QUIET_SECONDS
+
+
+def _seconds_between(later, earlier):
+    """Whole seconds from ``earlier`` to ``later`` (times or ISO texts), never negative; None if unreadable."""
+    try:
+        later = later if isinstance(later, datetime) else datetime.fromisoformat(later)
+        earlier = earlier if isinstance(earlier, datetime) else datetime.fromisoformat(earlier)
+        return max(0, int((later - earlier).total_seconds()))
+    except (TypeError, ValueError):
+        return None
+
+
 def _continue_waiting_run(run_id, conversation_id, user_id):
     """Continue a paused run whose results need this request's signed-in session.
 
@@ -2850,7 +2896,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
         )
         failure = record.get('failure') if isinstance(record.get('failure'), dict) else {}
         if decision is None:
-            log_continuation_offer(None, reason, record, recovery)
+            log_continuation_offer(None, reason, record, recovery, path=OFFER_PATH_STREAM_END)
             # Why this failed attempt is the turn's last one, in the server's code for it.
             turn_ledger.append(
                 'attempt', 'server', 'recovery', run_id=run_id, outcome=reason, code=failure.get('code'),
@@ -2870,7 +2916,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             if revised and recovery.get('revised_plan_needs_approval') is True:
                 # The plan adds a capability or a source to the approved plan. It is saved
                 # and offered; the server stops here and the person decides (from 1.0.3).
-                log_automatic_continuation(None, OUTCOME_NEEDS_APPROVAL, record)
+                log_automatic_continuation(None, OUTCOME_NEEDS_APPROVAL, record, path=OFFER_PATH_STREAM_END)
                 turn_ledger.append(
                     'attempt', 'server', 'recovery', run_id=run_id, outcome=OUTCOME_NEEDS_APPROVAL,
                     code=failure.get('code'), attempt=record.get('attempt_index') or 1,
@@ -2939,7 +2985,9 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 )
                 recovery = recovery_projection(record)
         prepared_at = time.monotonic()
-        log_automatic_continuation(decision, None, record, successor_run_id=child['id'])
+        log_automatic_continuation(
+            decision, None, record, successor_run_id=child['id'], path=OFFER_PATH_STREAM_END,
+        )
         turn_ledger.append(
             'attempt', 'server', 'recovery', run_id=child['id'], follows_run_id=run_id,
             recovery=decision['recovery'], outcome='applied', code=failure.get('code'),
@@ -5051,7 +5099,7 @@ def register_route_backend_orchestration(bp):
                 ):
                     decision, reason = None, 'not_eligible'
                 if decision is None:
-                    log_automatic_continuation(None, reason, record)
+                    log_automatic_continuation(None, reason, record, path=OFFER_PATH_RETRY_REQUEST)
                     raise RecoveryError(
                         'This attempt is not continued automatically. Review it and retry if you want to.',
                         code='automatic_continuation_unavailable',
@@ -5069,6 +5117,7 @@ def register_route_backend_orchestration(bp):
             if continued:
                 log_automatic_continuation(
                     continued['decision'], None, continued['record'], successor_run_id=child['id'],
+                    path=OFFER_PATH_RETRY_REQUEST,
                 )
             return jsonify({'run': _run_detail_row(child)}), 200
         except RecoveryError as exc:
@@ -5337,6 +5386,189 @@ def register_route_backend_orchestration(bp):
         """Execute an approved plan, streaming step progress and the answer."""
         return _run_saved_plan(request.get_json(silent=True) or {})
 
+    @bp.route("/api/v2/orchestration/runs/<run_id>/continue", methods=["POST"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def orchestration_continue_paused_run(run_id):
+        """Continue the caller's own paused run with the session as it is now (from 1.0.8).
+
+        A run whose retained results are authorized against the person's session pauses while
+        a step's work is pending, and only a signed-in request can continue it: the scheduler
+        has no session and leaves such a run alone (item 83). The request that started the run
+        continues it from its worker (``_continue_waiting_run``). When that worker is lost, to a
+        restart, a deploy or a scale event, the run read says so (``session_continuation``) and
+        the run's own page calls this. Before 1.0.8 nothing continued such a run, and its
+        deadline closed it (item 28).
+
+        The claim is the compare-and-swap claim every continuation makes, so a run that is held,
+        or that another continuation took first, is refused: a run is never continued twice at
+        once. This request's worker then follows the run as its first request did: a run that
+        pauses again is continued from here, and a failed attempt is followed by its next one.
+        """
+        from functions_orchestration_continuation import ContinuationCheckpoints, claim_run_continuation
+        from functions_orchestration_execution import HarnessExecutionError, prepare_harness_execution
+
+        settings = get_settings()
+        if not _orchestration_enabled(settings):
+            return jsonify({'error': 'Chat orchestration is not enabled.'}), 403
+        user_id = get_current_user_id()
+        if not user_id:
+            return jsonify({'error': 'User not authenticated'}), 401
+        data = request.get_json(silent=True)
+        conversation_id = _text(data.get('conversation_id')) if isinstance(data, dict) else None
+        if not conversation_id or set(data) != {'conversation_id'}:
+            return jsonify({'error': 'Invalid continuation request.', 'code': 'invalid_request'}), 400
+        correlation = workflow_log_context(run_id=run_id, conversation_id=conversation_id)
+        authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
+
+        def refused(code, message, *, level=logging.WARNING, status=409, **fields):
+            log_event(
+                '[ORCHESTRATION_RUNS] A paused run was not continued by its page.', level=level,
+                extra={
+                    **correlation, 'stage': 'session_continuation', 'continued_by': 'page',
+                    'validation_code': code, **fields,
+                },
+            )
+            return jsonify({'error': message, 'code': code}), status
+
+        try:
+            authorize()
+            due = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+            if not due:
+                return jsonify({'error': 'Run not found.'}), 404
+            if is_legacy_plan(due.get('plan')):
+                return _legacy_plan_response()
+            if _is_workflow_replay_run(due):
+                # Its workflow run drives a frozen replay, never this session.
+                return jsonify(_workflow_replay_run_payload()), 409
+            if not _page_continuation_due(due):
+                return refused(
+                    'continuation_not_due', 'This run is not paused for this page to continue.',
+                    task_status=due.get('status'),
+                )
+            owned = None
+            for _try in range(_PREPARE_NEXT_TRIES):
+                owned = claim_run_continuation(
+                    run_id, user_id, conversation_id, authorize=authorize,
+                    message_container=cosmos_messages_container,
+                )
+                if owned is not None:
+                    break
+                # Taken by another continuation, or written meanwhile without a new write time
+                # (a file's state is saved on its run): claimed again only while still due.
+                due = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+                if not due or not _page_continuation_due(due):
+                    break
+            now = datetime.now(timezone.utc)
+        except (ConversationContextError, PermissionError):
+            return jsonify({'error': 'Run not found.'}), 404
+        except (CheckpointError, RecoveryError, PlanRevisionError) as exc:
+            return refused(
+                'recovery_unavailable', 'Saved progress could not be verified. Reload the run.',
+                error_type=type(exc).__name__, validation_rule=getattr(exc, 'code', None),
+            )
+        except AzureError as exc:
+            return refused(
+                'run_unavailable', 'The run could not be read. Please retry.', level=logging.ERROR,
+                status=503, error_type=type(exc).__name__,
+            )
+        if owned is None:
+            # Held by a live continuation, or taken by one between this read and the claim.
+            return refused('continuation_claimed', 'This run is already being continued.')
+        record, lease = owned
+        try:
+            snapshot = _conversation_context_for_run(record, user_id, settings)
+            execution = prepare_harness_execution(
+                {**record, 'conversation_context': snapshot}, settings=settings,
+                identity_context=_request_identity(user_id),
+                execution_identity=capture_execution_identity(user_id, conversation_id),
+                lease=lease, checkpoint_factory=ContinuationCheckpoints,
+            )
+        except HarnessExecutionError as exc:
+            # Preparation saved its own outcome on the run.
+            log_event(
+                '[ORCHESTRATION_RUNS] A paused run could not be continued by its page.',
+                level=logging.WARNING, extra={
+                    **correlation, 'stage': 'session_continuation', 'continued_by': 'page',
+                    'execution_code': exc.code, 'durable_status': exc.durable_status,
+                    'error_type': type(exc).__name__,
+                },
+            )
+            if exc.durable_status is not None and exc.final_frames:
+                return _sse(iter(exc.final_frames), check_settings=settings)
+            return jsonify({
+                'error': 'The paused run could not be continued. Reload the run to check its saved status.',
+                'code': exc.code,
+            }), 503
+        except Exception as exc:
+            # Never turn an unconfirmed claim into permission to modify another worker: the
+            # release is fenced by this claim, so a claim lost meanwhile is left alone.
+            try:
+                lease.close(release=True)
+            except Exception as close_error:
+                log_event(
+                    '[ORCHESTRATION_RUNS] A paused run claim could not be released.',
+                    level=logging.WARNING, extra={
+                        **correlation, 'stage': 'execution_close', 'error_type': type(close_error).__name__,
+                    },
+                )
+            log_event(
+                '[ORCHESTRATION_RUNS] A paused run could not be prepared for its page.',
+                level=logging.ERROR, extra={
+                    **correlation, 'stage': 'session_continuation', 'continued_by': 'page',
+                    'validation_code': getattr(exc, 'code', None), **exception_log_fields(exc),
+                },
+            )
+            return jsonify({
+                'error': 'The paused run could not be continued. Reload the run to check its saved status.',
+                'code': 'recovery_unavailable',
+            }), 503
+        except BaseException:
+            lease.close()
+            raise
+        # Continued on this request's worker, which follows the attempt when it ends.
+        execution.context.failure_followed = reactive_loop_enabled(settings)
+        lease_before = due.get('execution_lease') if isinstance(due.get('execution_lease'), dict) else {}
+        log_event(
+            '[ORCHESTRATION_RUNS] A paused run is continued by its page.',
+            extra={
+                **correlation, 'stage': 'session_continuation', 'continued_by': 'page',
+                # How long nothing had written the run, and whether its last holder's lease
+                # had run out rather than been released: a worker lost while holding it.
+                'quiet_seconds': _seconds_between(now, due.get('updated_at')),
+                'expired_lease': bool(lease_before.get('token')),
+                'deadline_remaining_seconds': _seconds_between(due.get('execution_deadline_at'), now),
+                'attempt_index': due.get('attempt_index') or 1,
+            },
+        )
+
+        @copy_current_request_context
+        def after():
+            try:
+                _continue_waiting_run(run_id, conversation_id, user_id)
+            except Exception as exc:
+                log_event(
+                    '[ORCHESTRATION_RUNS] A paused run could not be continued by its request.',
+                    level=logging.ERROR, extra={
+                        **correlation, 'stage': 'session_continuation', **exception_log_fields(exc),
+                    },
+                )
+            followed = False
+            if reactive_loop_enabled(settings):
+                followed = _continue_failed_run(run_id, conversation_id, user_id, _run_saved_plan)
+            if not followed:
+                _log_turn_summary(run_id, conversation_id, user_id, settings)
+
+        @copy_current_request_context
+        def terminal(frames):
+            return _with_turn_continuation(frames, run_id, conversation_id, user_id, settings)
+
+        return _stream_execution(
+            execution, run_id=run_id, conversation_id=conversation_id, settings=settings,
+            after=after, terminal=terminal if one_turn_enabled(settings) else None,
+        )
+
     @bp.route("/api/v2/orchestration/cancel/<run_id>", methods=["POST"])
     @swagger_route(security=get_auth_security())
     @login_required
@@ -5584,7 +5816,7 @@ def register_route_backend_orchestration(bp):
             decision, reason = _automatic_continuation(
                 record, public.get('recovery'), user_id, get_settings(),
             )
-            log_continuation_offer(decision, reason, record, public.get('recovery'))
+            log_continuation_offer(decision, reason, record, public.get('recovery'), path=OFFER_PATH_RUN_READ)
             if decision is not None and not record.get('server_continuation_ended_at'):
                 public['recovery'] = {**public['recovery'], 'auto_continue': {'kind': decision['kind']}}
             continuation = _turn_continuation(record, decision, user_id, get_settings())
@@ -5593,6 +5825,11 @@ def register_route_backend_orchestration(bp):
             if continuation is not None:
                 # The turn goes on past this failed attempt, so it is not shown as the turn's end.
                 public['turn_continues'] = continuation
+            if _page_continuation_due(record):
+                # Paused for this session with nothing advancing it: the page continues it
+                # through the continue route (from 1.0.8). ``since`` is the run's last write, so
+                # a page asks once for each quiet spell.
+                public['session_continuation'] = {'due': True, 'since': record.get('updated_at')}
         except (ConversationContextError, PermissionError) as exc:
             log_event(
                 '[ORCHESTRATION_RUNS] Current access did not permit a saved run projection.',

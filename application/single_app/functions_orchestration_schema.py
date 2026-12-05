@@ -3191,6 +3191,11 @@ FAILURE_MESSAGES = {
         'under Admin Settings > Orchestration > Chat Orchestration > Limits.'
     ),
     'run_timeout': 'The run reached its total time limit before all work could finish.',
+    # A file step whose file nothing was working on any more (from 1.0.8).
+    'output_wait_limit': (
+        'This step waited for its file, and nothing was working on that file any more, so the '
+        'wait was ended.'
+    ),
     'step_budget': 'The run reached its step limit before all work could finish.',
     'delegation_timeout': 'The delegated agent did not finish before its time limit.',
     'provider_timeout': 'The service used by this step timed out.',

@@ -94,6 +94,7 @@ from functions_orchestration_schema import (
 )
 # A refusal of a plan that may not follow a failed attempt is known by what it carries.
 from functions_orchestration_turn_ledger import Exchange
+from functions_orchestration_plan_shape import log_accepted_plan
 from functions_orchestration_source_names import (
     SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, sources_by_name_enabled,
 )
@@ -3091,5 +3092,10 @@ def plan_request(
             for field in ('prompt_tokens', 'completion_tokens', 'total_tokens')
         }
 
+    # One record of what the accepted plan reads, step by step, as counts (from 1.0.8).
+    log_accepted_plan(
+        plan, conversation_id=conversation_id, turn_id=turn_id, revision=revision,
+        attempt=exchange.calls, seeds=seeds, document_source_kinds=document_source_kinds,
+    )
     _ended('plan')
     return 'plan', plan
