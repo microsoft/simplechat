@@ -21,6 +21,11 @@ Enterprise Connections (0.261.557). The incident case turns no source on, so ema
 default model no other way. The same plan where Enterprise Connections serve email is ready, and
 the answer is told so: the outcome follows what the proposal found, whichever runner covers it.
 
+The answer check can also be made claim by claim (``enable_chat_orchestration_claim_check``,
+1.0.4): one call lists the answer's claims, and others ask the pieces of evidence about each one.
+The outcome is one of those pieces, so a claim about the proposal is checked against what the
+card shows in that check too. The incident case runs with both checks.
+
 The answer decides readiness by the card's rule: the outcome cases below check each outcome
 against the card's own assessment of the same proposal, so the two cannot drift apart.
 
@@ -106,6 +111,8 @@ UNAVAILABLE = {
     "missing_actions": ["email"],
 }
 NOT_PREPARED = {"status": "not_prepared", "reason": None, "reason_text": None, "missing_actions": []}
+# The response formats of the answer check's calls, one call or claim by claim.
+CHECK_FORMATS = {"task_completeness_assessment", "answer_claims", "claim_verdicts", "claim_conclusions"}
 
 
 @pytest.fixture
@@ -351,14 +358,17 @@ def _plan(monkeypatch, planning, blueprint):
     return plan
 
 
-def _execute(monkeypatch, plan, planning, replies_for):
+def _execute(monkeypatch, plan, planning, replies_for, *, claim_check=False):
     """Run the plan through the real executor, with the answer check turned on.
 
     ``replies_for(env)`` returns the scripted model replies, which may read the environment.
+    With ``claim_check`` the answer is checked claim by claim.
     """
     env = HarnessEnvironment(monkeypatch)
     env.settings.update(deepcopy(AGENT_SETTINGS))
     env.settings["enable_chat_orchestration_completeness_check"] = True
+    if claim_check:
+        env.settings["enable_chat_orchestration_claim_check"] = True
     workflows = WorkflowStore("user_id")
     personal = importlib.import_module("functions_personal_workflows")
     for module in (importlib.import_module("config"), personal):
@@ -404,9 +414,46 @@ def _checker(env, seen):
     return reply
 
 
+def _claim_checker(env, seen):
+    """The two replies of a check made claim by claim, each recording what its call was given.
+
+    The listing finds one claim, the answer's sentence about the workflow. The call that asks
+    the evidence finds it supported by the proposal's outcome when that is one of its pieces,
+    and finds nothing about it otherwise.
+    """
+    def listing():
+        payload = json.loads(env.model_calls[-1]["messages"][-1]["content"])
+        seen.append(payload)
+        sentence = [line for line in payload["candidate"].splitlines() if line.strip()][-1]
+        return json.dumps({
+            "items": [{"id": "workflow", "text": "What became of the proposed Monday workflow"}],
+            "claims": [{"id": "claim", "text": sentence, "kind": "source", "addresses": ["workflow"], "rests_on": []}],
+        })
+
+    def verdicts():
+        payload = json.loads(env.model_calls[-1]["messages"][-1]["content"])
+        seen.append(payload)
+        given = "proposed_workflows" in payload["evidence"]
+        return json.dumps({"verdicts": {
+            claim["id"]: {
+                "verdict": "supports" if given else "silent", "piece": "proposed_workflows" if given else "",
+                "wording": "",
+            }
+            for claim in payload["claims"]
+        }})
+    return [listing, verdicts]
+
+
+def _check_format(call):
+    response_format = call.get("response_format")
+    if not isinstance(response_format, dict):
+        return None
+    return (response_format.get("json_schema") or {}).get("name")
+
+
 def _answer_call(env):
     """The answer-writing request: its system guidance and the inputs it was given."""
-    calls = [call for call in env.model_calls if "previous_requirements" not in call["messages"][-1]["content"]]
+    calls = [call for call in env.model_calls if _check_format(call) not in CHECK_FORMATS]
     assert len(calls) == 1
     messages = calls[0]["messages"]
     system = "\n".join(message["content"] for message in messages if message["role"] == "system")
@@ -422,9 +469,13 @@ def _answer_call(env):
     return system, inputs[0], messages
 
 
-@pytest.mark.parametrize("case", ["unavailable", "ready", "ready_on_the_model"])
-def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, monkeypatch, case):  # noqa: F811
+@pytest.mark.parametrize("case, check", [
+    ("unavailable", "one_call"), ("ready", "one_call"), ("ready_on_the_model", "one_call"),
+    ("unavailable", "claim_by_claim"),
+])
+def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, monkeypatch, case, check):  # noqa: F811
     outcome = "unavailable" if case == "unavailable" else "ready"
+    claim_check = check == "claim_by_claim"
     if case == "unavailable":
         # As in the incident: the organization has turned no Microsoft 365 source on in
         # Enterprise Connections, no agent has the Email action, and the task runs on the
@@ -457,7 +508,9 @@ def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, mo
 
     seen = []
     env, workflows, frames, streamed = _execute(
-        monkeypatch, plan, planning, lambda env: [ANSWER_TEXT[outcome], _checker(env, seen)],
+        monkeypatch, plan, planning,
+        lambda env: [ANSWER_TEXT[outcome], *(_claim_checker(env, seen) if claim_check else [_checker(env, seen)])],
+        claim_check=claim_check,
     )
     run = env.read()
     assert run["status"] == "completed", [
@@ -486,10 +539,17 @@ def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, mo
         assert "cannot be created as planned" not in system
     assert inputs["proposed_workflows"] == reports
 
-    # The check of the answer reads the same outcome, and the guidance the answer was given.
-    assert len(seen) == 1
-    assert seen[0]["evidence"]["proposed_workflows"] == reports
-    assert (UNAVAILABLE_GUIDANCE if outcome == "unavailable" else READY_GUIDANCE) in seen[0]["contract"]["generation_policy"]
+    # The check of the answer reads the same outcome. Made in one call, it is also given the
+    # guidance the answer was given. Made claim by claim, the outcome is one of the pieces of
+    # evidence the claims are asked about, and the claim about the workflow holds on it.
+    checks = [_check_format(call) for call in env.model_calls if _check_format(call) in CHECK_FORMATS]
+    if claim_check:
+        assert checks == ["answer_claims", "claim_verdicts"] and len(seen) == 2
+        assert seen[1]["evidence"]["proposed_workflows"] == reports
+    else:
+        assert checks == ["task_completeness_assessment"] and len(seen) == 1
+        assert seen[0]["evidence"]["proposed_workflows"] == reports
+        assert (UNAVAILABLE_GUIDANCE if outcome == "unavailable" else READY_GUIDANCE) in seen[0]["contract"]["generation_policy"]
     assert any(ANSWER_TEXT[outcome] in (message.get("content") or "") for message in env.assistant_messages())
 
     # Only closed values about the proposal reach the models, and the stream and the message

@@ -84,6 +84,8 @@ reason. Either way the answer has to say what the card shows.
   missing actions (`proposed_workflow_reports`).
 - The check of the answer reads `proposed_workflows` as evidence and the same guidance in its
   generation policy, so a claim about the proposal is checked against what the card shows.
+  When the answer is checked claim by claim (`enable_chat_orchestration_claim_check`, off by
+  default), `proposed_workflows` is one of the pieces of evidence each claim is asked about.
 - An answer step whose brief reports a proposal without an outcome breaks the plan's
   contract and raises `result_workflow_proposal_outcome_missing`. This cannot happen while
   proposals run first.
@@ -113,16 +115,19 @@ New: `functional_tests/test_orchestration_workflow_proposal_answer_outcome.py`
 - The guidance and `proposed_workflows` for each outcome. A ready proposal keeps its earlier
   guidance word for word. A reported proposal without an outcome raises the contract error,
   and a turned-off proposal is not reported.
-- End to end, for three cases:
+- End to end, for four cases:
   - the incident: Enterprise Connections turn no source on, and no agent has the Email action;
   - a ready proposal whose task runs on an agent with the Email action;
-  - the incident's plan where Enterprise Connections serve email to the default model.
+  - the incident's plan where Enterprise Connections serve email to the default model;
+  - the incident again, with the answer checked claim by claim.
 
   The real planner runs on a scripted reply, the real executor and draft dry run run the plan,
   and the answer check is on. The answer-writing model's guidance and inputs, the check's
   evidence and the requester's proposal route all agree: `unavailable` with `no_suitable_agent`
-  and the missing `email` action, or `pending` for both ready proposals. Neither the models
-  nor the stream receive the proposal's server-only description.
+  and the missing `email` action, or `pending` for both ready proposals. A check made claim by
+  claim asks about the answer's sentence on the workflow with `proposed_workflows` among its
+  pieces of evidence. Neither the models nor the stream receive the proposal's server-only
+  description.
 
 Updated:
 
