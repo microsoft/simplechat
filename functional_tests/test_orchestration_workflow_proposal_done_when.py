@@ -2,9 +2,9 @@
 # test_orchestration_workflow_proposal_done_when.py
 """
 Functional test for the Phase 4 "Done when": a recurring chat request becomes a scheduled workflow.
-Version: 1.0.5
+Version: 1.0.10
 Implemented in: 0.261.207
-A compiled plan runs its workflow proposal first: 1.0.5
+A compiled plan runs its workflow proposal first: 1.0.10
 
 This test ensures that "Every Monday read my email and tell me what I should do this week",
 planned by the real planner from a scripted model reply, becomes this week's answer and a
@@ -179,7 +179,7 @@ def test_a_monday_email_request_becomes_a_monday_workflow_once_approved(modules,
 
     # The plan: this week's answer now, and a proposal for the Mondays to come.
     plan = _plan(monkeypatch, planning)
-    # The proposal runs first, so the answer is told what its card shows (from 1.0.5).
+    # The proposal runs first, so the answer is told what its card shows (from 1.0.10).
     assert [step["capability_id"] for step in plan["steps"]] == ["workflow_propose", "compose"]
     assert sorted(entry["kind"] for entry in plan["deliverables"]) == ["answer", "workflow"]
     planned = _step(plan, STEP)["arguments"]["blueprint"]

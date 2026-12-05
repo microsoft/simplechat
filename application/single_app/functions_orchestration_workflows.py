@@ -1,9 +1,9 @@
 # functions_orchestration_workflows.py
 """Workflow proposals from chat orchestration: plan checks, the proposal step and degrading.
 
-Version: 1.0.5
+Version: 1.0.10
 Implemented in: 0.261.207
-Proposal outcome for the answer that reports it, by the card's readiness rule: 1.0.5
+Proposal outcome for the answer that reports it, by the card's readiness rule: 1.0.10
 
 A plan proposes a personal workflow with one ``workflow_propose`` step. Its ``blueprint``
 argument is the closed workflow blueprint from ``functions_workflow_drafts``, naming agents,
@@ -109,7 +109,7 @@ WORKFLOW_PROPOSAL_REASONS = (
     'proposal_unavailable',
 )
 # The card's fixed text for each reason (WorkflowProposalCard.tsx), which the answer that reports
-# the proposal is given too, so the two say the same thing (from 1.0.5).
+# the proposal is given too, so the two say the same thing (from 1.0.10).
 WORKFLOW_PROPOSAL_REASON_TEXT = {
     'workflows_unavailable': 'Personal workflows are not available to you right now.',
     'quota_reached': (
@@ -761,7 +761,7 @@ def _proposal_ready(sidecar, blueprint_ok):
     """Whether the card offers a proposal for approval: ready, dated, and made for its step's blueprint.
 
     The card's rule (``functions_orchestration_workflow_proposals._ready``). The functional test
-    of the answer's outcome checks each outcome against the card's own assessment (1.0.5).
+    of the answer's outcome checks each outcome against the card's own assessment (1.0.10).
     """
     created_at = sidecar.get('created_at')
     return bool(

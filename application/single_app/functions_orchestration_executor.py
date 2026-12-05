@@ -1970,7 +1970,7 @@ def _execute_dependency_plan(
         result = _restore_workflow_proposal(step, context, status, result, settings=settings, user_id=user_id)
         if step['capability_id'] == CAPABILITY_WORKFLOW_PROPOSE:
             # The plan runs a proposal before every other step, so the answer that reports it
-            # is given what its card will show (from 1.0.5).
+            # is given what its card will show (from 1.0.10).
             from functions_orchestration_workflows import workflow_proposal_outcome
 
             context.workflow_proposal_outcomes[step_id] = workflow_proposal_outcome(step, status, result)

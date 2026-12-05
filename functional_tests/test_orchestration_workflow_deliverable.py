@@ -2,9 +2,9 @@
 # test_orchestration_workflow_deliverable.py
 """
 Functional test for the orchestration ``workflow`` deliverable kind.
-Version: 1.0.5
+Version: 1.0.10
 Implemented in: 0.261.207
-Answer brief names its proposal step, whose outcome the answer is given: 1.0.5
+Answer brief names its proposal step, whose outcome the answer is given: 1.0.10
 
 This test ensures that a plan can declare a proposed workflow as a deliverable only while
 ``enable_chat_orchestration_workflows`` is on, and that the server owns its truth:
@@ -352,7 +352,7 @@ def test_the_reasons_and_names_match_the_planning_context(modules):
 # The answer step and delivery notes
 # ------------------------------------------------------------------------------------------
 
-# A proposal its card offers for approval, as the executor records it (from 1.0.5).
+# A proposal its card offers for approval, as the executor records it (from 1.0.10).
 READY_OUTCOME = {"status": "ready", "reason": None, "reason_text": None, "missing_actions": []}
 
 
@@ -368,7 +368,7 @@ def test_the_answer_step_is_told_a_separate_card_proposes_the_workflow(modules):
     brief = next(step for step in steps if step["step_id"] == "answer")["deliverable_context"]
     assert [entry["relation"] for entry in brief] == ["delivers", "workflow_proposal"]
     assert brief[1]["enabled"] is True
-    # The brief names the step whose outcome the answer is given (from 1.0.5).
+    # The brief names the step whose outcome the answer is given (from 1.0.10).
     assert brief[1]["step_id"] == "propose"
     guidance = _guidance(steps, {"propose": READY_OUTCOME})
     assert "A card after this answer proposes a workflow" in guidance

@@ -2,8 +2,8 @@
 # test_orchestration_workflow_proposal_answer_outcome.py
 """
 Functional test for an answer that reports a workflow proposal: it says what the card shows.
-Version: 1.0.5
-Implemented in: 1.0.5
+Version: 1.0.10
+Implemented in: 1.0.10
 
 This test ensures that the answer written in a turn that proposes a workflow is told what the
 proposal card after it shows, so the two agree. "Every Monday read my email and tell me what I
@@ -78,7 +78,7 @@ NOW = datetime(2026, 12, 4, 13, 0, tzinfo=timezone.utc)
 INSTRUCTIONS = "Read my email from the past week and list what I should focus on this week."
 WEEKLY_MONDAY = {"type": "calendar", "frequency": "weekly", "days_of_week": ["monday"], "time_of_day": "08:00"}
 NO_SUITABLE_AGENT_TEXT = "None of your agents can do everything this workflow needs."
-# The guidance a ready proposal gave the answer before 1.0.5, unchanged.
+# The guidance a ready proposal gave the answer before 1.0.10, unchanged.
 READY_GUIDANCE = (
     "A card after this answer proposes a workflow: A Monday email review. Nothing is created or "
     "scheduled until the user approves it on that card. Do not say the workflow was created, "
@@ -119,7 +119,7 @@ def deliverables(modules):  # noqa: F811
 
 
 def test_version_includes_the_proposal_outcome():
-    assert_app_version_at_least("1.0.5")
+    assert_app_version_at_least("1.0.10")
 
 
 # ------------------------------------------------------------------------------------------

@@ -1,13 +1,13 @@
 # functions_orchestration_deliverables.py
 """What the user asked to receive, and whether the plan can actually deliver each part.
 
-Version: 1.0.5
+Version: 1.0.10
 Implemented in: 0.261.138
 Document merge recipes added in: 0.261.245
 One-sheet or sheet-per-file question for spreadsheet merges added in: 0.261.246
 Gathered results and charts must reach the answer or a file, with chart delivery notes, in: 0.261.293
 Explicit compose visual omission checks shared with final delivery in: 0.261.341
-An answer that reports a workflow proposal is told what its card shows in: 1.0.5
+An answer that reports a workflow proposal is told what its card shows in: 1.0.10
 
 The planner lists its plan's deliverables first: the answer, files, images, charts, and
 diagrams the user asked for (``requested: explicit``) and anything it adds on its own
@@ -1019,7 +1019,7 @@ def _deliverable_briefs(deliverables, steps, final_step):
                 if deliverable['status'] == STATUS_UNAVAILABLE and deliverable['requested'] == REQUESTED_EXPLICIT
             )
             # The answer never consumes a proposal. It is told what the card after it shows: the
-            # outcome of the step named here, which the plan runs first (from 1.0.5).
+            # outcome of the step named here, which the plan runs first (from 1.0.10).
             for deliverable in deliverables:
                 if deliverable['kind'] != KIND_WORKFLOW or deliverable['status'] != STATUS_PLANNED:
                     continue
@@ -1339,7 +1339,7 @@ def compose_deliverable_guidance(step, images, workflow_proposals=None):
     ``images`` lists the generated images this step received as inputs, each a dict with
     ``asset_id`` and ``title``. ``workflow_proposals`` maps each proposal step's id to what became
     of it (``functions_orchestration_workflows.workflow_proposal_outcome``); a step that reports a
-    proposal is told what the card after it shows (from 1.0.5). The guidance is built from
+    proposal is told what the card after it shows (from 1.0.10). The guidance is built from
     structured plan and run data only.
     """
     brief = step.get('deliverable_context') or []
