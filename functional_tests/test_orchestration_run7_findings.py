@@ -2,8 +2,8 @@
 # test_orchestration_run7_findings.py
 """
 Functional test for the 30 November 2026 third-run findings.
-Version: 0.261.514
-Implemented in: 0.261.509
+Version: 1.0.8
+Implemented in: 0.261.509; image tokens kept under the claim check in 1.0.8
 
 This test ensures that each finding the third run lost a turn to now reaches the author that
 can correct it: a join whose rows do not all match says which side and how many, a program
@@ -158,7 +158,9 @@ def test_the_answer_check_reads_a_chart_token_as_its_author_wrote_it():
 
     source = _read(str(APP_ROOT), "functions_orchestration_composition.py")
     begin = source.index("def normalized_candidate(candidate):")
-    assert "prepared_values(candidate, placed=False)" in source[begin:begin + 400]
+    # From 1.0.8 the same call also keeps an image token where it was written, under the claim
+    # check (loop proposal, item 51).
+    assert "prepared_values(candidate, placed=False, images_placed=not tokens_read)" in source[begin:begin + 400]
     assert "if placed and charts and len(markdown_names) == 1" in source
     # The delivered values are still placed: every other call uses the default.
     assert source.count("prepared_values(response)") >= 3
