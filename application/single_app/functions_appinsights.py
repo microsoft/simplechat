@@ -220,6 +220,11 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # Added in 1.0.8: who corrected an answer whose correction failed (format, rewrite, edit
     # or answer), and which output of a calculation a compose step could not answer from.
     "correctionactor", "calculationinput",
+    # Added in 1.0.9: a renderer's own code before it is classified, and which read of the
+    # message store did not confirm a run's answer, how it ended and how the publication
+    # before it was written (create or replace), and what the check after a file was staged
+    # did not find.
+    "renderercode", "readkind", "readoutcome", "publishoperation", "stagingcheck",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

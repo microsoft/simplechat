@@ -682,6 +682,7 @@ def build_generated_file_export(
     image_resolver: Optional[Callable[[str], bytes]] = None,
     document_reader: Optional[Callable[[str], bytes]] = None,
     document_transform_source_reader: Optional[Callable[[Dict[str, str]], bytes]] = None,
+    phase: Optional[Callable[[str], Any]] = None,
 ) -> GeneratedFileExportStream: ...
 
 
@@ -713,8 +714,13 @@ def build_generated_file_export(
     image_resolver: Optional[Callable[[str], bytes]] = None,
     document_reader: Optional[Callable[[str], bytes]] = None,
     document_transform_source_reader: Optional[Callable[[Dict[str, str]], bytes]] = None,
+    phase: Optional[Callable[[str], Any]] = None,
 ) -> Optional[Dict[str, Any]] | GeneratedFileExportStream:
-    """Render an explicit complete source, or preserve the existing response-export policy."""
+    """Render an explicit complete source, or preserve the existing response-export policy.
+
+    ``phase(name)``, when given, times the named parts of an Office render (from 1.0.9). Any
+    other format is timed as a whole by its caller.
+    """
     if source is not None or export_request is not None:
         if source is None or export_request is None or analysis_result is not None:
             raise GeneratedFileExportError(
@@ -730,7 +736,7 @@ def build_generated_file_export(
             return _render_generated_office_source(
                 source, export_request, max_output_bytes=max_output_bytes, check=check, limits=limits,
                 office_limits=office_limits, image_resolver=image_resolver, document_reader=document_reader,
-                document_transform_source_reader=document_transform_source_reader,
+                document_transform_source_reader=document_transform_source_reader, phase=phase,
             )
         if (
             office_limits is not None or image_resolver is not None or document_reader is not None

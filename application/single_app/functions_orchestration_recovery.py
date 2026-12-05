@@ -338,6 +338,25 @@ def _owned(run_id, user_id, conversation_id, authorize):
         raise RecoveryError('Run not found.', code='not_found', status_code=404) from exc
 
 
+def _publication_facts(results, message_id, *, attempt, operation, acknowledged):
+    """How one answer publication ended (from 1.0.9, item 29): codes, counts, yes or no.
+
+    ``results`` is the store's reply to the batch that saved the guard and the message, or
+    None when the message was found saved after the reply was lost. Nothing of the message
+    is kept here.
+    """
+    reply = results[1] if isinstance(results, list) and len(results) > 1 and isinstance(results[1], dict) else {}
+    body = reply.get('resourceBody')
+    status = reply.get('statusCode')
+    return {
+        'attempt': attempt, 'operation': operation, 'acknowledged': acknowledged,
+        'returned_record': isinstance(body, dict) and body.get('id') == message_id,
+        'status_code': (
+            int(status) if type(status) is int or (type(status) is str and status.isdecimal()) else None
+        ),
+    }
+
+
 def _replace(record, updates):
     replacement = run_store._strip_cosmos_metadata(deepcopy(record))
     replacement.update(deepcopy(updates))
@@ -1069,7 +1088,12 @@ class ExecutionLease:
         self.message_container = message_container
 
     def publish_message(self, document):
-        """Fence and message are in the same container/partition: no stale publish."""
+        """Fence and message are in the same container/partition: no stale publish.
+
+        Returns how the publication ended, as codes, counts and yes-or-no facts (from 1.0.9,
+        item 29): which try saved it, whether the store acknowledged the write or it was found
+        saved after a lost acknowledgement, and whether the store's reply held the message.
+        """
         # Recovery can initialize before chat routes; resolve the projection
         # adapter only at the publication boundary, never during bootstrap.
         from functions_chat_content_review import reply_is_retracted
@@ -1085,6 +1109,7 @@ class ExecutionLease:
         ):
             raise CheckpointError('message_not_saved')
         item_id = _publication_id(self.run_id)
+        publication = {}
         for attempt in range(2):
             guard = self.message_container.read_item(item=item_id, partition_key=self.conversation_id)
             if not self._owns_publication_guard(guard):
@@ -1104,15 +1129,21 @@ class ExecutionLease:
                 if previous is not None else ("create", (document,))
             )
             try:
-                self.message_container.execute_item_batch(
+                results = self.message_container.execute_item_batch(
                     batch_operations=[
                         ('replace', (item_id, replacement), {'if_match_etag': guard['_etag']}),
                         message_operation,
                     ], partition_key=self.conversation_id,
                 )
+                publication = _publication_facts(
+                    results, document['id'], attempt=attempt + 1, operation=message_operation[0], acknowledged=True,
+                )
                 break
             except Exception:
                 if self._published_message_matches(document, replacement['document_digest']):
+                    publication = _publication_facts(
+                        None, document['id'], attempt=attempt + 1, operation=message_operation[0], acknowledged=False,
+                    )
                     break
                 if attempt == 0:
                     # Probe only for a concurrent retraction; never replace the original failure.
@@ -1126,6 +1157,7 @@ class ExecutionLease:
                         continue
                 raise
         self.read()
+        return publication
 
     def _owns_publication_guard(self, guard):
         return (
