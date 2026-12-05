@@ -6,6 +6,13 @@ import json
 import re
 from copy import deepcopy
 
+from functions_claim_check import (
+    ClaimCheckError,
+    MET_BY_ANSWER,
+    MET_BY_NOT_MET,
+    MET_BY_STATED_GAP,
+    assess_claims,
+)
 from functions_workflow_policy_errors import context_budget_log_fields
 
 
@@ -41,9 +48,8 @@ REQUIREMENTS_THAT_YIELD_TO_THE_INSTRUCTION = frozenset({"information_limits"})
 # answer that honestly states that the gathered information does not hold something still
 # satisfies its requirement; this is the check's own statement that it did so. The server
 # reads it to decide whether the turn goes back to gather. It is never read from the answer.
-MET_BY_ANSWER = "answer"
-MET_BY_STATED_GAP = "stated_gap"
-MET_BY_NOT_MET = "not_met"
+# The values are defined with the claim check, which this module imports and which imports
+# nothing of this one.
 MET_BY_VALUES = (MET_BY_ANSWER, MET_BY_STATED_GAP, MET_BY_NOT_MET)
 STATED_GAPS_POLICY_KEY = "report_stated_gaps"
 STATED_GAPS_SETTING = "enable_chat_orchestration_gather_again"
@@ -870,8 +876,6 @@ def check_and_correct(
                 # The same result, reached by asking about each claim of the answer (from
                 # 1.0.4). What every call returned is saved as it arrives, so a check that
                 # is entered again does not repeat a call that finished.
-                from functions_claim_check import ClaimCheckError, assess_claims
-
                 def keep(record):
                     state["claim_check"] = record
                     save()

@@ -4786,7 +4786,7 @@ ADMIN_SETTINGS_FIELDS = {
                 "Has no effect unless Recover From Step Failures and Revise The Plan After A "
                 "Failed Step are on."
             ),
-            "default": False,
+            "default": True,
             "depends_on": {"key": "enable_chat_orchestration_plan_revision", "equals": True},
         },
         {

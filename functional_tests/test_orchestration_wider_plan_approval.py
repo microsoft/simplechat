@@ -35,6 +35,12 @@ recovery = importlib.import_module("functions_orchestration_recovery")
 STATED = {"not_delivered": ["workbook"]}
 
 
+def _source(*parts):
+    """The text of a file of the application, read and closed."""
+    with open(os.path.join(str(APP_ROOT), *parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
 def _wider_plan(*steps):
     approved = _approved()
     answer = _revised_plan()["steps"][1]
@@ -118,11 +124,11 @@ def test_a_wider_plan_is_saved_with_what_it_adds_and_the_server_does_not_start_i
     decision, reason = progress.automatic_continuation(record, waiting, settings)
     assert decision is None and reason == progress.OUTCOME_NEEDS_APPROVAL == "needs_approval"
 
-    source = open(os.path.join(str(APP_ROOT), "functions_orchestration_recovery.py"), encoding="utf-8").read()
+    source = _source("functions_orchestration_recovery.py")
     prepare = source[source.index("def prepare_retry("):]
     assert "server_continuation and use_available and recovery.get('revised_plan_needs_approval') is True" in prepare
     assert "code='approval_required'" in prepare
-    route = open(os.path.join(str(APP_ROOT), "route_backend_orchestration.py"), encoding="utf-8").read()
+    route = _source("route_backend_orchestration.py")
     follow = route[route.index("def _continue_failed_run("):route.index("def _mark_turn_not_continued(")]
     assert "if revised and recovery.get('revised_plan_needs_approval') is True:" in follow
     assert "accepted_plan_revision(plan, wider=successor.wider)" in route
@@ -153,8 +159,7 @@ def test_a_saved_wider_plan_stands_only_with_what_was_saved_for_approval(monkeyp
     changed["plan"]["steps"].append(deepcopy(OTHER))
     assert stands(changed) is None
 
-    page = open(os.path.join(os.path.dirname(str(APP_ROOT)), "v2_ui", "src", "components", "chat",
-                             "OrchestrationRecoveryNotice.tsx"), encoding="utf-8").read()
+    page = _source("..", "v2_ui", "src", "components", "chat", "OrchestrationRecoveryNotice.tsx")
     assert "Run the revised plan" in page and "It runs only if you start it." in page
     print("Test passed!")
 

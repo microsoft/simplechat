@@ -29,6 +29,10 @@ import json
 from copy import deepcopy
 
 CLAIM_CHECK_VERSION = 1
+# How a satisfied requirement was met. The answer check reads these from here.
+MET_BY_ANSWER = "answer"
+MET_BY_STATED_GAP = "stated_gap"
+MET_BY_NOT_MET = "not_met"
 CLAIM_KINDS = ("source", "absence", "conclusion", "context", "general")
 VERDICTS = ("supports", "contradicts", "silent")
 MAX_ITEMS = 60
@@ -360,8 +364,6 @@ def requirements_from_claims(listing, outcomes, *, obligations, stated_gaps):
     available) the result is those three, decided from the claims. Without them it is one
     requirement per requested item.
     """
-    from functions_task_completeness import MET_BY_ANSWER, MET_BY_NOT_MET, MET_BY_STATED_GAP
-
     findings = claim_findings(listing, outcomes)
     missing = [finding for finding in findings if finding["kind"] == "missing"]
     contradicted = [finding for finding in findings if finding["kind"] == "contradicted"]

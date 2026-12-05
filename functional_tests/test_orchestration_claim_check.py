@@ -39,6 +39,12 @@ INSTRUCTION = {"instruction": "Say when the contract was signed, who the supplie
 CONTRACT = {"knowledge_basis": "sources", "response_policy": "available_information"}
 
 
+def _source(*parts):
+    """The text of a file of the application, read and closed."""
+    with open(os.path.join(str(APP_ROOT), *parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
 def _listing(*extra, items=None):
     return {
         "items": items or [
@@ -209,7 +215,7 @@ def test_a_check_entered_again_repeats_no_call_that_finished():
     assert len(saved) == 4 and saved[0]["verdicts"] == {} and saved[0]["listing"] is not None
     # Entered again after the listing: the listing is not asked again.
     again = Model()
-    requirements, record = _assess(again, saved=saved[0])
+    _assess(again, saved=saved[0])
     assert [stage for stage, _pieces in again.calls] == [
         "completeness_claim_evidence", "completeness_claim_conclusions",
     ]
@@ -345,15 +351,14 @@ def test_the_claim_check_is_the_answer_check_only_while_its_setting_is_on():
     )
     assert seen == ["completeness_check"]
 
-    root = str(APP_ROOT)
-    assert "'enable_chat_orchestration_claim_check': False," in open(
-        os.path.join(root, "functions_settings.py"), encoding="utf-8").read()
-    assert '"key": "enable_chat_orchestration_claim_check"' in open(
-        os.path.join(root, "admin_settings_fields.py"), encoding="utf-8").read()
-    assert 'name="enable_chat_orchestration_claim_check"' in open(
-        os.path.join(root, "templates", "admin", "_panes", "chat-orchestration.html"), encoding="utf-8").read()
-    assert "form_data.get('enable_chat_orchestration_claim_check') == 'on'" in open(
-        os.path.join(root, "route_frontend_admin_settings.py"), encoding="utf-8").read()
+    settings_source = _source("functions_settings.py")
+    fields_source = _source("admin_settings_fields.py")
+    pane_source = _source("templates", "admin", "_panes", "chat-orchestration.html")
+    saved_source = _source("route_frontend_admin_settings.py")
+    assert "'enable_chat_orchestration_claim_check': False," in settings_source
+    assert '"key": "enable_chat_orchestration_claim_check"' in fields_source
+    assert 'name="enable_chat_orchestration_claim_check"' in pane_source
+    assert "form_data.get('enable_chat_orchestration_claim_check') == 'on'" in saved_source
     print("Test passed!")
 
 

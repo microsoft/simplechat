@@ -1803,8 +1803,9 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_chat_orchestration_plan_revision': True,
         # An answer whose check says it could only state that something was not found is
         # held, and the planner is asked once for a plan that gathers more (from
-        # 0.261.555). Off until a test run has measured it. Needs the two settings above.
-        'enable_chat_orchestration_gather_again': False,
+        # 0.261.555). On from 1.0.4 by the project owner's decision; no test run had measured
+        # it. Needs the two settings above.
+        'enable_chat_orchestration_gather_again': True,
         # The answer check asks about each claim of the answer in turn (loop proposal,
         # section 6.3). Off until a test run through the application has measured it.
         'enable_chat_orchestration_claim_check': False,

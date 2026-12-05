@@ -34,6 +34,12 @@ successor = importlib.import_module("functions_orchestration_plan_successor")
 HEADERS = {"orders": ["id", "amount"], "payments": ["id", "paid"]}
 
 
+def _source(*parts):
+    """The text of a file of the application, read and closed."""
+    with open(os.path.join(str(APP_ROOT), *parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
 def _judged(said, told=()):
     import functions_orchestration_native_results as native
     from functions_tabular_relational import TabularRelationalError
@@ -295,10 +301,10 @@ def test_a_web_search_failure_is_classed_by_the_providers_own_code():
 
     # A research step is told what the provider said about the search that failed, whether
     # the search ended by returning or by raising, and classes its failure as a search step does.
-    chats = open(os.path.join(str(APP_ROOT), "route_backend_chats.py"), encoding="utf-8").read()
+    chats = _source("route_backend_chats.py")
     research = chats[chats.index("def perform_research_web_searches("):chats.index("def perform_web_search(")]
     assert research.count(".web_search_run = web_search_runs[-1]") == 2
-    adapter = open(os.path.join(str(APP_ROOT), "functions_orchestration_adapters.py"), encoding="utf-8").read()
+    adapter = _source("functions_orchestration_adapters.py")
     step = adapter[adapter.index("def run_deep_research("):]
     assert "run = getattr(exc, 'web_search_run', None)" in step and "failure = _web_search_failure(run)" in step
     print("Test passed!")
@@ -308,7 +314,7 @@ def test_a_planner_is_told_what_stood_where_a_step_belongs():
     print("Testing the finding for a plan step that is not an object...")
     assert schema._misplaced_step_fields(["a"], set()) == {"step_type_invalid": True, "step_value_kind": "array"}
     assert schema._misplaced_step_fields("search", set())["step_value_kind"] == "string"
-    source = open(os.path.join(str(APP_ROOT), "functions_orchestration_schema.py"), encoding="utf-8").read()
+    source = _source("functions_orchestration_schema.py")
     assert "'step_is_not_an_object': True" in source and "'step_value_kind'" in source
     print("Test passed!")
 
@@ -358,13 +364,12 @@ def test_a_turn_that_stopped_for_a_form_is_recorded_as_waiting():
     with pytest.raises(ValueError):
         store.finish_without_reply("interrupted", waiting_on="other")
     # The mark is the current record's: an earlier state of the question does not keep it.
-    retry_source = open(os.path.join(str(APP_ROOT), "functions_chat_retry.py"), encoding="utf-8").read()
+    retry_source = _source("functions_chat_retry.py")
     assert "if key != 'waiting_on'" in retry_source
 
-    root = os.path.dirname(str(APP_ROOT))
-    page = open(os.path.join(root, "v2_ui", "src", "lib", "chatRetryAttempts.ts"), encoding="utf-8").read()
+    page = _source("..", "v2_ui", "src", "lib", "chatRetryAttempts.ts")
     assert "attempt.waiting_on === 'user_input'" in page
-    answer = open(os.path.join(str(APP_ROOT), "route_backend_user_input.py"), encoding="utf-8").read()
+    answer = _source("route_backend_user_input.py")
     assert '"timestamp": saved_at.replace(tzinfo=None).isoformat()' in answer
     assert "AGENT_EMPTY_REPLY_NOTE" in answer
     print("Test passed!")

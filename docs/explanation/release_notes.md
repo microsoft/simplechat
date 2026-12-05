@@ -12,6 +12,12 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   It adds at least one model call to each checked answer. Corrections and the answer step are unchanged. It has not been measured in a test run, which is why it is off.
     *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `admin_settings_fields.py`, `test_orchestration_claim_check.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
 
+*   **Gathering Again When An Answer States A Gap Is On By Default**
+    *   When the check of an answer reports that the answer could only say that something you asked for was not in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands.
+    *   This was off by default. It is now on for a new installation. Where the settings have already been saved, the saved choice stays: turn on **Gather again when the answer states a gap** in Admin Settings, Chat Orchestration.
+    *   It adds planner calls and time to the requests it applies to. No test run has measured it yet.
+    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `test_orchestration_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
 ### **(v1.0.3)**
 
 #### New Features
