@@ -2,8 +2,8 @@
 # test_orchestration_analysis_comparison_report_rules.py
 """
 Functional test for the reports of document analysis and comparison and their Word and PDF rules.
-Version: 1.0.13
-Implemented in: 1.0.13
+Version: 1.0.18
+Implemented in: 1.0.18
 
 This test ensures that a report written by a document analysis or a document comparison (its
 optional ``report`` output) is held to its Word or PDF file's rules by its file step, and why it
@@ -47,8 +47,7 @@ PAIRWISE = "You are comparing two documents"
 UNBROKEN = "X" * 600
 # A value as text copied from a PDF page break holds it: a form feed no Word file can hold.
 PAGE_BREAK = "Page one ends here.\fPage two starts here."
-# A comparison written as a table with more columns than Word allows. (A comparison keeps its
-# pairwise text as written, and a kept text has no space at its ends, so the table ends the text.)
+# A comparison written as a table with more columns than Word allows.
 WIDE_COMPARISON = (
     "# Comparison\n\nThe target changes every column.\n\n"
     "| " + " | ".join(f"c{index}" for index in range(70)) + " |\n"
@@ -118,7 +117,7 @@ def _check_on(harness):
 
 
 def test_version_names_the_content_producer_of_a_failed_file_step():
-    assert_app_version_at_least("1.0.13")
+    assert_app_version_at_least("1.0.18")
 
 
 # ------------------------------------------------------------------------------------------

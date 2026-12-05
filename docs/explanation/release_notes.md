@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.13)**
+### **(v1.0.18)**
 
 #### Bug Fixes
 
@@ -12,6 +12,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The log record of a file step that did not produce its file now names the capability that wrote its content (`compose`, `document_analyze`, `document_compare`), so a run's refused files can be counted by what wrote them. A code only: no content.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_executor.py`, `test_orchestration_analysis_comparison_report_rules.py`, `ORCHESTRATION_ANALYSIS_AND_COMPARISON_REPORT_RULES_FIX.md`)
+
+### **(v1.0.16)**
+
+#### Bug Fixes
+
+*   **A Document Comparison Completes When Its Reply Ends With A Line Break**
+    *   In Orchestrate, a document comparison step failed when a pairwise comparison reply started or ended with a space or a line break, as a model reply may. The comparison kept the reply as written, and its saved result does not accept a comparison text with a space at either end (`result_identity_invalid`), so the step failed before any report existed.
+    *   The comparison now keeps each reply's text without the spaces and line breaks around it, where the reply becomes its text, as the other comparison paths and document analysis already did. With one target the report is that text; with several it is the text of the reply that reduces them, trimmed the same way.
+    *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
+    *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
 
 ### **(v1.0.11)**
 

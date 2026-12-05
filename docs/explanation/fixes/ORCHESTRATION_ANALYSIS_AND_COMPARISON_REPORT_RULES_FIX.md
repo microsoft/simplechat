@@ -1,7 +1,7 @@
 # Analysis and Comparison Reports and Their Word and PDF Rules
 
-Version: 1.0.13
-Fixed in: 1.0.13
+Version: 1.0.18
+Fixed in: 1.0.18
 
 Items 53 and 90 of section 5.1 of
 [ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md](../features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md).
@@ -16,7 +16,7 @@ when it is written. A refusal goes back to the content's author as a typed findi
 analysis or a document comparison (the step's optional `report` output, which a file step can
 render as a Word file or a PDF) was left out. It was checked only when its file was rendered.
 
-The question for 1.0.13 was whether those reports could be held to the same rules when they are
+The question for 1.0.18 was whether those reports could be held to the same rules when they are
 written, with the same check (`check_prepared_file_content`), returned to the report's author
 through the correction each producer already has.
 
@@ -66,7 +66,7 @@ Unchanged, and now covered by tests through the real renderers:
 - `application/single_app/functions_orchestration_executor.py`: `_content_producer_capability`
   reads the capability of the step bound to a file step's `source` from the run's plan, and the
   failed file step's record carries it.
-- `application/single_app/config.py`: version 1.0.13.
+- `application/single_app/config.py`: version 1.0.18.
 
 ## Testing
 
@@ -110,7 +110,8 @@ Unchanged, and now covered by tests through the real renderers:
   recorded one. The next run's records can count them by `producer_capability_id`.
 - A refused report still costs its turn the file, until a revised plan writes the content
   another way. Whether the planner does so is not measured.
-- Found while writing the tests, not changed here: a comparison keeps each pairwise reply as
+- Found while writing the tests, and fixed separately in 1.0.16
+  (`ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`): a comparison kept each pairwise reply as
   written, and its saved result does not accept a text with a space or a line break at its
-  start or end (`result_identity_invalid`). A pairwise reply that ends with a line break fails
-  the comparison step before any report exists. The tests' replies end with the table.
+  start or end (`result_identity_invalid`), so a pairwise reply that ended with a line break
+  failed the comparison step before any report existed.

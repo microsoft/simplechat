@@ -226,7 +226,7 @@ def _content_producer_capability(context, step):
     PDF file is held to the file's rules when it is written (from 1.0.9). A report written by
     a document analysis or comparison is not: neither has a correction that can return a
     refusal to the report's author. So a failed file step names which wrote its content
-    (from 1.0.13), and a run's log tells the two kinds of refused content apart.
+    (from 1.0.18), and a run's log tells the two kinds of refused content apart.
     """
     inputs = step.get('inputs')
     source = inputs.get('source') if isinstance(inputs, dict) else None
@@ -247,7 +247,7 @@ def _log_render_step_failure(context, step, result, diagnostic, *, resumed, refu
     A step that fails before its render attempt reports no attempt, so without this record its
     outcome carried a failure code and nothing about the cause. A file refused for its content
     also names the rule, where it is and the measurements here (from 1.0.9, item 46), and the
-    capability of the step that wrote the content (from 1.0.13).
+    capability of the step that wrote the content (from 1.0.18).
     """
     error = result.get('output_error') if type(result.get('output_error')) is dict else {}
     outputs = result.get('outputs') if type(result.get('outputs')) is list else []
