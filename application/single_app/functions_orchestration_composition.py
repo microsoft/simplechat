@@ -1260,6 +1260,21 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     '[ORCHESTRATION_EXECUTOR] Task completeness verification unavailable.',
                 ),
             )
+            if isinstance(completeness_state.get('claim_counts'), dict):
+                # The measures of a check made claim by claim: calls, claims by kind and
+                # findings by kind. Counts only.
+                log_event(
+                    '[ORCHESTRATION_EXECUTOR] Answer checked claim by claim.',
+                    extra={
+                        **workflow_log_context(
+                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                            step_id=step['step_id'],
+                        ),
+                        'check_status': completeness_state.get('status'),
+                        'corrections': completeness_state.get('corrections'),
+                        **completeness_state['claim_counts'],
+                    },
+                )
             completeness_report = public_completeness_report(completeness_state)
             # An answer the check found something missing from is delivered with that stated,
             # and the files that depend on it are made. Before 0.261.510 it was withheld with
