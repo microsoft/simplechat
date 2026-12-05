@@ -417,30 +417,45 @@ def _checker(env, seen):
 def _claim_checker(env, seen):
     """The two replies of a check made claim by claim, each recording what its call was given.
 
-    The listing finds one claim, the answer's sentence about the workflow. The call that asks
-    the evidence finds it supported by the proposal's outcome when that is one of its pieces,
-    and finds nothing about it otherwise.
+    The listing lists each sentence of the answer as a claim, since every word of the answer
+    lies within a claim or a part (from 1.0.8). The sentence about the workflow addresses the
+    requested item; the one about the week is context, taken from the person's own message.
+    The call that asks the evidence finds the workflow sentence supported by the proposal's
+    outcome when that is one of its pieces, and finds nothing about it otherwise.
     """
+    about_workflow = []
+
     def listing():
         payload = json.loads(env.model_calls[-1]["messages"][-1]["content"])
         seen.append(payload)
-        sentence = [line for line in payload["candidate"].splitlines() if line.strip()][-1]
-        return json.dumps({
-            "items": [{"id": "workflow", "text": "What became of the proposed Monday workflow"}],
-            "claims": [{"id": "claim", "text": sentence, "kind": "source", "addresses": ["workflow"], "rests_on": []}],
-        })
+        sentences = [line for line in payload["candidate"].splitlines() if line.strip()]
+        about_workflow.append(sentences[-1])
+        reply = {
+            "claims": [
+                {
+                    "id": f"claim-{index}", "text": sentence,
+                    "kind": "source" if sentence in about_workflow else "context",
+                    "addresses": ["workflow"] if sentence in about_workflow else [], "rests_on": [],
+                }
+                for index, sentence in enumerate(sentences, start=1)
+            ],
+            "parts": [],
+        }
+        if "items" not in payload:
+            reply["items"] = [{"id": "workflow", "text": "What became of the proposed Monday workflow"}]
+        return json.dumps(reply)
 
     def verdicts():
         payload = json.loads(env.model_calls[-1]["messages"][-1]["content"])
         seen.append(payload)
-        given = "proposed_workflows" in payload["evidence"]
-        return json.dumps({"verdicts": {
-            claim["id"]: {
-                "verdict": "supports" if given else "silent", "piece": "proposed_workflows" if given else "",
-                "wording": "",
+        replies = {}
+        for claim in payload["claims"]:
+            piece = "proposed_workflows" if claim["text"] in about_workflow else "user_provided_content"
+            given = piece in payload["evidence"]
+            replies[claim["id"]] = {
+                "verdict": "supports" if given else "silent", "piece": piece if given else "", "wording": "",
             }
-            for claim in payload["claims"]
-        }})
+        return json.dumps({"verdicts": replies})
     return [listing, verdicts]
 
 

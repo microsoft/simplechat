@@ -1,0 +1,837 @@
+#!/usr/bin/env python3
+# test_orchestration_answer_redesign.py
+"""
+Functional test for the answer redesign: corrections from the check's findings, every part of
+the answer accounted for, and the answer step in as many calls as its inputs need.
+Version: 1.0.8
+Implemented in: 1.0.8
+
+This test ensures that a claim that does not hold goes to an edit that is given no evidence,
+that a requested item no claim addresses sends the answer step back to its inputs, that a
+finding that comes back unchanged ends the corrections, that a claim keeps its verdict only
+while its wording and the evidence are unchanged, that a part of the answer no claim accounts
+for is listed again once and then reported, that an answer whose inputs do not fit one call is
+written from statements gathered in as many calls as they need while the check asks the
+original inputs, that image tokens are read where their author wrote them, and that every new
+log field reaches telemetry as its value (loop proposal, sections 6.4 to 6.7 and items 14,
+25, 26, 51 and 73).
+"""
+import hashlib
+import importlib
+import json
+import os
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+from test_support.app_stubs import APP_ROOT, import_app_module, real_module_values  # noqa: E402
+from test_orchestration_dependency_runtime import (  # noqa: E402,F401
+    binding, compose, execute, runtime, source_input,
+)
+
+sys.path.insert(0, str(APP_ROOT))
+
+claims = importlib.import_module("functions_claim_check")
+completeness = importlib.import_module("functions_task_completeness")
+gathering = importlib.import_module("functions_answer_gathering")
+result_contracts = importlib.import_module("functions_orchestration_result_contracts")
+
+SIGNED = "The contract was signed on 3 March."
+SUPPLIER = "The supplier is Fabrikam."
+VALUE = "The contract is worth 120,000 euros."
+IN_FORCE = "So the contract is in force."
+NAMED = "The memo names Contoso as the supplier."
+CONTOSO = "The supplier is Contoso."
+NO_VALUE = "The files do not state what the contract is worth."
+NOTHING_MORE = "The files state nothing more."
+STRAY = "Ask me if you need the full file."
+# What the check quotes of it: a run of the answer from its first to its last letter or digit.
+STRAY_RUN = "Ask me if you need the full file"
+EVIDENCE = {
+    "contract_file": "Signed on 3 March. The supplier is to be confirmed.",
+    "memo": "The supplier is Contoso.",
+}
+INSTRUCTION = {"instruction": "Say when the contract was signed, who the supplier is and what it is worth."}
+CONTRACT = {"knowledge_basis": "sources", "generation_policy": "Write a short answer."}
+ITEMS = (
+    ("item_1", "When the contract was signed"), ("item_2", "Who the supplier is"),
+    ("item_3", "What the contract is worth"),
+)
+# Each claim the check can list: its kind, what it addresses, and what the evidence says of it.
+CLAIMS = {
+    SIGNED: {"kind": "source", "addresses": ["item_1"], "evidence": ("contract_file", "supports")},
+    SUPPLIER: {"kind": "source", "addresses": ["item_2"], "evidence": ("memo", "contradicts")},
+    VALUE: {"kind": "source", "addresses": ["item_3"]},
+    IN_FORCE: {"kind": "conclusion", "addresses": [], "rests_on": [SIGNED]},
+    NAMED: {"kind": "source", "addresses": ["item_2"], "evidence": ("memo", "supports")},
+    CONTOSO: {"kind": "source", "addresses": ["item_2"], "evidence": ("memo", "supports")},
+    NO_VALUE: {"kind": "absence", "addresses": ["item_3"]},
+    NOTHING_MORE: {"kind": "absence", "addresses": []},
+}
+POLICY = completeness.completeness_policy({completeness.CLAIM_CHECK_SETTING: True}, "chat_orchestration")
+MEASURED = "[ORCHESTRATION_EXECUTOR] Answer check measured."
+
+
+def _source(*parts):
+    """The text of a file of the application, read and closed."""
+    with open(os.path.join(str(APP_ROOT), *parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _telemetry(message, extra):
+    """The properties the production telemetry filter sends for one record."""
+    return real_module_values("functions_appinsights")["_build_logger_extra"](message, extra)
+
+
+def _sent_as_values(message, extra):
+    """Each field of a record as telemetry receives it: its value, never a length or a flag."""
+    properties = _telemetry(message, extra)
+    return {key: properties.get(f"sc_{key}") for key in extra}
+
+
+def _refused():
+    error = RuntimeError("The request does not fit the model's input budget.")
+    error.audit = {"decision": "refused"}
+    return error
+
+
+class Checker:
+    """The answer check's model calls, answered from the claims this test defines."""
+
+    def __init__(self, *, items=ITEMS, follows=False, edits=None, parts=(), late_parts=()):
+        self.items = items
+        self.follows = follows
+        self.edits = dict(edits or {})
+        self.parts = parts
+        # Parts only a listing that is asked again returns.
+        self.late_parts = late_parts
+        self.calls = []
+
+    def __call__(self, messages, stage, *, response_format=None, copies=None):
+        payload = json.loads(messages[-1]["content"])
+        self.calls.append((stage, payload))
+        if stage == "completeness_claims":
+            candidate = payload["candidate"]
+            found = sorted((text for text in CLAIMS if text in candidate), key=candidate.find)
+            ids = {text: str(index) for index, text in enumerate(found, start=1)}
+            parts = [*self.parts, *(self.late_parts if "listing_problem" in payload else ())]
+            reply = {
+                "claims": [{
+                    "id": ids[text], "text": text, "kind": CLAIMS[text]["kind"],
+                    "addresses": CLAIMS[text]["addresses"],
+                    "rests_on": [ids[other] for other in CLAIMS[text].get("rests_on", ()) if other in ids],
+                } for text in found],
+                "parts": [{"text": text, "kind": kind} for text, kind in parts if text in candidate],
+            }
+            if "items" not in payload:
+                reply["items"] = [{"id": identifier, "text": text} for identifier, text in self.items]
+            return json.dumps(reply)
+        if stage == "completeness_claim_evidence":
+            verdicts = {}
+            for claim in payload["claims"]:
+                piece, verdict = CLAIMS[claim["text"]].get("evidence", ("", "silent"))
+                if piece not in payload["evidence"]:
+                    piece, verdict = "", "silent"
+                verdicts[claim["id"]] = {
+                    "verdict": verdict, "piece": piece,
+                    "wording": EVIDENCE[piece] if verdict == "contradicts" else "",
+                }
+            return json.dumps({"verdicts": verdicts})
+        if stage == "completeness_claim_conclusions":
+            return json.dumps({"conclusions": {
+                item["id"]: {"follows": self.follows, "reason": "" if self.follows else "It does not follow."}
+                for item in payload["conclusions"]
+            }})
+        if stage in ("completeness_edit", "completeness_correct"):
+            return self.edits[payload["candidate"]]
+        raise AssertionError(f"Unexpected stage {stage}")
+
+    def stages(self):
+        return [stage for stage, _payload in self.calls]
+
+    def payloads(self, stage):
+        return [payload for called, payload in self.calls if called == stage]
+
+
+def _check(answer, model, *, policy=POLICY, evidence=EVIDENCE, answer_again=None, validate=None, diagnostics=None):
+    return completeness.check_and_correct(
+        answer, instruction=INSTRUCTION, contract=CONTRACT, evidence=evidence, policy=policy, invoke=model,
+        validate=validate or (lambda candidate: []), answer_again=answer_again,
+        on_diagnostic=diagnostics.append if diagnostics is not None else None,
+    )
+
+
+def test_a_claim_that_does_not_hold_goes_to_an_edit_that_is_given_no_evidence():
+    print("Testing the edit of claims that do not hold...")
+    answer = " ".join((SIGNED, SUPPLIER, VALUE, IN_FORCE))
+    edited = " ".join((SIGNED, NAMED, NO_VALUE))
+    model = Checker(edits={answer: edited})
+    result, state = _check(answer, model)
+    assert result == edited and state["status"] == "complete" and state["corrections"] == 1
+    assert state["correction_actors"] == ["edit"]
+    assert model.stages() == [
+        "completeness_claims", "completeness_claim_evidence", "completeness_claim_conclusions",
+        "completeness_edit", "completeness_claims", "completeness_claim_evidence",
+    ]
+    [edit] = model.payloads("completeness_edit")
+    # The edit is given the answer and what is wrong with it, never the evidence: a
+    # contradiction with the source's wording, a conclusion with the claims it rests on.
+    assert set(edit) == {"instruction", "contract", "candidate", "findings"}
+    assert "generation_policy" not in edit["contract"]
+    assert edit["findings"] == [
+        {"kind": "contradicted", "sentence": SUPPLIER, "source_wording": EVIDENCE["memo"]},
+        {"kind": "unsupported", "sentence": VALUE},
+        {"kind": "does_not_follow", "sentence": IN_FORCE, "rests_on": [SIGNED], "why": "It does not follow."},
+    ]
+    # The edited answer is listed against the same items, and only its new claims are asked about.
+    second_listing = model.payloads("completeness_claims")[1]
+    assert [item["id"] for item in second_listing["items"]] == ["item_1", "item_2", "item_3"]
+    assert [claim["text"] for claim in model.payloads("completeness_claim_evidence")[1]["claims"]] == [NAMED, NO_VALUE]
+    assert state["claim_counts"]["carried_claim_count"] == 1 and state["claim_counts"]["asked_claim_count"] == 2
+    measures = completeness.check_measures(state)
+    assert {key: measures[key] for key in (
+        "checked_by_claims", "check_status", "check_count", "semantic_check_count", "correction_count",
+        "whole_answer_call_count", "listing_call_count", "evidence_call_count", "conclusion_call_count",
+        "check_call_count", "correction_call_count", "edit_call_count", "edit_correction_count",
+        "answer_correction_count", "format_correction_count", "requirement_satisfied_count",
+        "unsupported_finding_count",
+    )} == {
+        "checked_by_claims": True, "check_status": "complete", "check_count": 2, "semantic_check_count": 2,
+        "correction_count": 1, "whole_answer_call_count": 0, "listing_call_count": 2, "evidence_call_count": 2,
+        "conclusion_call_count": 1, "check_call_count": 5, "correction_call_count": 0, "edit_call_count": 1,
+        "edit_correction_count": 1, "answer_correction_count": 0, "format_correction_count": 0,
+        "requirement_satisfied_count": 3, "unsupported_finding_count": 0,
+    }
+    # An edit that changes nothing ends the corrections.
+    _result, state = _check(answer, Checker(edits={answer: answer}))
+    assert state["status"] == "incomplete" and state["reason_code"] == "completeness_no_progress"
+    print("Test passed!")
+
+
+def test_a_requested_item_no_claim_addresses_sends_the_answer_step_back_to_its_inputs():
+    print("Testing that a missing item goes back to the answer step...")
+    answer = " ".join((SIGNED, NO_VALUE))
+    again = " ".join((SIGNED, CONTOSO, NO_VALUE))
+    model = Checker()
+    given = []
+
+    def answer_again(current, findings):
+        given.append((current, findings))
+        return again
+
+    result, state = _check(answer, model, answer_again=answer_again)
+    assert result == again and state["status"] == "complete" and state["correction_actors"] == ["answer"]
+    assert given == [(answer, [{"kind": "missing", "requested_item": "Who the supplier is", "item_id": "item_2"}])]
+    assert "completeness_edit" not in model.stages()
+    # The claims it kept keep their verdicts: only the new sentence is asked about.
+    assert [claim["text"] for claim in model.payloads("completeness_claim_evidence")[-1]["claims"]] == [CONTOSO]
+    assert completeness.check_measures(state)["answer_correction_count"] == 1
+
+    # Without an answer step to send it back to, the finding is stated with the answer.
+    result, state = _check(answer, Checker())
+    assert result == answer and state["status"] == "incomplete" and state["corrections"] == 0
+    assert state["reason_code"] == "completeness_requirements_unmet"
+    assert completeness.answer_deliverable_with_gaps(state)
+    print("Test passed!")
+
+
+def test_a_finding_that_comes_back_unchanged_ends_the_corrections():
+    print("Testing that a repeated finding ends the corrections...")
+    answer = " ".join((SIGNED, VALUE))
+    edited = " ".join((SIGNED, VALUE, NOTHING_MORE))
+    model = Checker(edits={answer: edited})
+    result, state = _check(answer, model)
+    assert result == edited and state["status"] == "incomplete"
+    assert state["reason_code"] == completeness.CORRECTION_REPEATED and state["repeated_finding_count"] == 1
+    # The allowance was two corrections: the second would have been given the same finding.
+    assert state["corrections"] == 1 and model.stages().count("completeness_edit") == 1
+    assert completeness.check_measures(state)["repeated_finding_count"] == 1
+
+    # The same holds for an item the answer step was sent back for.
+    answer = " ".join((SIGNED, NO_VALUE))
+    _result, state = _check(
+        answer, Checker(), answer_again=lambda current, findings: " ".join((SIGNED, NO_VALUE, NOTHING_MORE)),
+    )
+    assert state["reason_code"] == completeness.CORRECTION_REPEATED and state["corrections"] == 1
+    print("Test passed!")
+
+
+def test_a_retained_final_answer_reports_its_findings_and_is_not_edited():
+    print("Testing the check of an answer that cannot be corrected...")
+    answer = " ".join((SIGNED, VALUE))
+    model = Checker()
+    result, state = _check(answer, model, policy={**POLICY, "max_corrections": 0})
+    assert result == answer and state["status"] == "incomplete"
+    assert "completeness_edit" not in model.stages()
+    assert {"kind": "unsupported", "sentence": VALUE, "claim_kind": "source"} in state["claim_findings"]
+    # An unsupported claim withholds the answer; nothing edits it.
+    assert not completeness.answer_deliverable_with_gaps(state)
+    # This is the policy the check of a retained final answer runs under.
+    assert (
+        "policy = {**completeness_policy(settings, 'chat_orchestration'), 'max_corrections': 0}"
+        in _source("functions_orchestration_composition.py")
+    )
+    print("Test passed!")
+
+
+def test_a_broken_format_is_corrected_as_before_with_all_the_evidence():
+    print("Testing the correction of a format...")
+    answer = "Not the declared format."
+    fixed = " ".join((SIGNED, CONTOSO, NO_VALUE))
+    model = Checker(edits={answer: fixed})
+    result, state = _check(
+        answer, model, validate=lambda candidate: ["The declared output format is invalid."] if candidate == answer else [],
+    )
+    assert result == fixed and state["status"] == "complete" and state["correction_actors"] == ["format"]
+    [correction] = model.payloads("completeness_correct")
+    assert model.stages()[0] == "completeness_correct"
+    assert correction["evidence"] == EVIDENCE
+    assert correction["deficiencies"] == ["The declared output format is invalid."]
+    assert "findings" not in correction and "claim_findings" not in correction
+    print("Test passed!")
+
+
+def test_every_part_of_the_answer_is_accounted_for_or_reported():
+    print("Testing that every part of an answer is accounted for...")
+    # Markdown structure and the server's placement tokens need nothing; a heading does.
+    text = (
+        f"## Contract\n1. {SIGNED}\n2. {CONTOSO}\n[[image:asset_1]]\n"
+        "![The signed page](asset:photo_1.png)\n[[chart:totals]]\n"
+    )
+    assert [text[start:end] for start, end in claims.unaccounted_parts(text, [SIGNED, CONTOSO])] == ["Contract"]
+    assert claims.unaccounted_parts(text, [SIGNED, CONTOSO, "Contract"]) == []
+    # In records and JSON outputs the keys, punctuation and nulls are structure; values are not.
+    value = json.dumps({"rows": [{"region": "North", "total": 1200, "note": None, "closed": True}]})
+    runs = claims.unaccounted_parts(value, ["North"], json_text=True)
+    assert [value[start:end] for start, end in runs] == ["1200", "true"]
+    assert claims.unaccounted_parts(value, ["North", "1200", "true"], json_text=True) == []
+
+    # A part the listing left out is listed again once, with the part quoted.
+    answer = " ".join((SIGNED, CONTOSO, NO_VALUE, STRAY))
+    model = Checker(late_parts=[(STRAY, "address")])
+    _result, state = _check(answer, model)
+    assert state["status"] == "complete" and state["claim_findings"] == []
+    problem = model.payloads("completeness_claims")[1]["listing_problem"]
+    assert problem["rule"] == "parts_not_accounted_for" and problem["unaccounted_parts"] == [STRAY_RUN]
+    # Left out again, it is a finding of its own kind: reported, never edited.
+    model = Checker()
+    result, state = _check(answer, model)
+    assert model.stages() == ["completeness_claims", "completeness_claims", "completeness_claim_evidence"]
+    assert result == answer and state["status"] == "incomplete"
+    assert state["reason_code"] == "completeness_requirements_unmet" and state["corrections"] == 0
+    assert state["claim_findings"] == [{"kind": "unaccounted", "part": STRAY_RUN}]
+    assert {"id": "answer_accounted_for", "status": "uncertain"}.items() <= next(
+        item for item in state["requirements"] if item["id"] == "answer_accounted_for"
+    ).items()
+    assert completeness.answer_deliverable_with_gaps(state)
+    measures = completeness.check_measures(state)
+    assert measures["unaccounted_finding_count"] == 1 and measures["unaccounted_part_count"] == 1
+    print("Test passed!")
+
+
+def test_evidence_that_does_not_fit_one_call_is_divided_by_its_structure():
+    print("Testing the division of evidence into calls...")
+    assert claims.divide("alpha beta\ngamma delta") == ("alpha beta\n", "gamma delta")
+    assert claims.divide([1, 2, 3]) == ([1], [2, 3])
+    # An object divides its largest member; the members that describe it go with both parts.
+    assert claims.divide({"kind": "text", "value": "one two three four"}) == (
+        {"kind": "text", "value": "one two "}, {"kind": "text", "value": "three four"},
+    )
+    assert claims.divide(7) is None and claims.divide("") is None and claims.divide("x") is None
+
+    report = "\n".join(f"Line {index} of the report." for index in range(8))
+    fitted = []
+
+    def ask(group, origins):
+        if len(group) > 1 or any(len(json.dumps(value)) > 60 for value in group.values()):
+            raise _refused()
+        fitted.append((group, origins))
+        return sorted(group)
+
+    answers, part_of = claims.ask_by_groups({"memo": "Short.", "report": report}, ask)
+    names = [name for names, _answer in answers for name in names]
+    assert names[0] == "memo" and all(name.startswith("report (part ") for name in names[1:])
+    assert set(names[1:]) <= set(part_of) and set(part_of.values()) == {"report"}
+    # Nothing is left out: the parts asked, in order, are the whole report.
+    assert "".join(group[name] for group, _origins in fitted for name in group if name != "memo") == report
+    assert all(origins[name] == "report" for group, origins in fitted for name in group if name != "memo")
+    # One piece that does not fit and cannot be divided ends the check with the call's own error.
+    with pytest.raises(RuntimeError):
+        claims.ask_by_groups({"total": 12345}, lambda group, origins: (_ for _ in ()).throw(_refused()))
+    # A ceiling of calls reached is not a refusal for size: dividing would only need more calls.
+    assert claims.budget_refused(_refused())
+    assert claims.budget_refused(claims.ClaimCheckError(
+        "completeness_context_limit", details={"context_limit_rule": claims.LIMIT_INPUT},
+    ))
+    assert not claims.budget_refused(claims.ClaimCheckError(
+        "completeness_context_limit", details={"context_limit_rule": claims.LIMIT_CALLS},
+    ))
+    assert not claims.budget_refused(RuntimeError("Another failure."))
+    print("Test passed!")
+
+
+def test_a_check_that_would_need_more_calls_than_it_may_make_says_so():
+    print("Testing the ceiling of evidence calls...")
+    evidence = {f"piece_{index}": "Nothing that bears on it." for index in range(claims.MAX_EVIDENCE_CALLS + 2)}
+
+    class Narrow(Checker):
+        def __call__(self, messages, stage, **options):
+            if stage == "completeness_claim_evidence" and len(json.loads(messages[-1]["content"])["evidence"]) > 1:
+                raise _refused()
+            return super().__call__(messages, stage, **options)
+
+    diagnostics = []
+    _result, state = _check(" ".join((SIGNED, NO_VALUE)), Narrow(), evidence=evidence, diagnostics=diagnostics)
+    assert state["status"] == "verification_unavailable" and state["reason_code"] == "completeness_context_limit"
+    # Calls refused for their size were not sent and are not counted.
+    assert state["call_counts"]["completeness_claim_evidence"] == claims.MAX_EVIDENCE_CALLS
+    [diagnostic] = diagnostics
+    assert diagnostic["validation_rule"] == claims.LIMIT_CALLS
+    assert _sent_as_values(
+        "[ORCHESTRATION_EXECUTOR] Task completeness verification unavailable.",
+        {"validation_rule": diagnostic["validation_rule"], "validation_code": diagnostic["validation_code"]},
+    ) == {"validation_rule": "evidence_call_limit", "validation_code": "completeness_verification_unavailable"}
+    print("Test passed!")
+
+
+def test_a_claim_keeps_its_verdict_only_while_its_wording_and_the_evidence_are_unchanged():
+    print("Testing the verdicts carried across an edit...")
+    _requirements, record = claims.assess_claims(
+        " ".join((SIGNED, VALUE)), instruction=INSTRUCTION, contract=CONTRACT, evidence=EVIDENCE, invoke=Checker(),
+    )
+    items = record["listing"]["items"]
+    again = Checker()
+    _requirements, carried = claims.assess_claims(
+        " ".join((SIGNED, CONTOSO)), instruction=INSTRUCTION, contract=CONTRACT, evidence=EVIDENCE,
+        invoke=again, saved=record, items=items,
+    )
+    assert carried["counts"]["carried_claim_count"] == 1 and carried["counts"]["asked_claim_count"] == 1
+    assert [claim["text"] for claim in again.payloads("completeness_claim_evidence")[0]["claims"]] == [CONTOSO]
+    # Evidence that changed asks every claim again.
+    changed = {**EVIDENCE, "memo": "The supplier is Contoso from 1 April."}
+    _requirements, fresh = claims.assess_claims(
+        " ".join((SIGNED, CONTOSO)), instruction=INSTRUCTION, contract=CONTRACT, evidence=changed,
+        invoke=Checker(), saved=record, items=items,
+    )
+    assert fresh["counts"]["carried_claim_count"] == 0
+
+    # A wording an earlier listing held twice is asked again; a conclusion that rests on the
+    # same claims keeps its verdict and the judgement that it follows.
+    verdict = {"verdict": "supports", "piece": "contract_file", "wording": ""}
+    prior = {
+        "version": claims.CLAIM_CHECK_VERSION, "evidence_digest": "digest", "listing": {"claims": [
+            {"id": "claim_1", "text": SIGNED, "kind": "source", "rests_on": []},
+            {"id": "claim_2", "text": SIGNED, "kind": "source", "rests_on": []},
+            {"id": "claim_3", "text": IN_FORCE, "kind": "conclusion", "rests_on": ["claim_1"]},
+        ]},
+        "verdicts": {"call": {"claim_1": verdict, "claim_2": verdict, "claim_3": {**verdict, "verdict": "silent"}}},
+        "conclusions": {"claim_3": {"follows": True, "reason": ""}},
+    }
+    listing = {"claims": [
+        {"id": "claim_1", "text": SIGNED, "kind": "source", "rests_on": []},
+        {"id": "claim_2", "text": IN_FORCE, "kind": "conclusion", "rests_on": ["claim_1"]},
+    ]}
+    sets, conclusions = claims.carried_verdicts(prior, listing, "digest")
+    assert sets == [{"claim_2": {**verdict, "verdict": "silent"}}]
+    assert conclusions == {"claim_2": {"follows": True, "reason": ""}}
+    assert claims.carried_verdicts(prior, listing, "another digest") == ([], {})
+    print("Test passed!")
+
+
+def test_statements_name_their_input_and_cite_only_what_it_holds():
+    print("Testing the statements a gathering call returns...")
+    group = {"memo": {"kind": "markdown-v1", "value": CONTOSO}}
+    reply = {"statements": [{"piece": "memo", "statement": "The memo names the supplier.", "citations": [CONTOSO, CONTOSO]}]}
+    assert gathering.normalize_statements(json.dumps(reply), group) == [
+        {"piece": "memo", "statement": "The memo names the supplier.", "citations": [CONTOSO]},
+    ]
+    for bad, rule in (
+        ("not JSON", "not_json"), ({"statements": "none"}, "statements_required"),
+        ({"statements": [{"piece": "memo", "statement": " ", "citations": []}]}, "statement_invalid"),
+        ({"statements": [{"piece": "report", "statement": "A statement.", "citations": []}]}, "piece_unknown"),
+        ({"statements": [{"piece": "memo", "statement": "A statement.", "citations": ["Fabrikam"]}]},
+         "citation_not_in_piece"),
+    ):
+        with pytest.raises(gathering.StatementsError) as refused:
+            gathering.normalize_statements(bad, group)
+        assert refused.value.rule == rule and rule in gathering.GATHER_PROBLEMS
+    print("Test passed!")
+
+
+def test_inputs_are_gathered_in_as_many_calls_as_they_need():
+    print("Testing the gathering of statements from inputs...")
+    report = "\n".join(f"Line {index}: the report records routine work." for index in range(12))
+    pieces = {"memo": {"kind": "markdown-v1", "value": CONTOSO}, "report": {"kind": "markdown-v1", "value": report}}
+    sent = []
+
+    def call(payload, names):
+        if len(json.dumps(payload["pieces"])) > 300:
+            raise _refused()
+        sent.append(payload)
+        return json.dumps({"statements": [
+            {"piece": name, "statement": f"{name} was read.", "citations": []} for name in names
+        ]})
+
+    counts = {}
+    statements = gathering.gather_statements(pieces, call, focus=["Who the supplier is"], counts=counts)
+    names = [name for payload in sent for name in payload["pieces"]]
+    assert "memo" in names and all(name == "memo" or name.startswith("report (part ") for name in names)
+    # Every line of the report was in one call, once.
+    assert "".join(
+        payload["pieces"][name]["value"] for payload in sent for name in payload["pieces"] if name != "memo"
+    ) == report
+    # A statement from a part of an input is a statement of that input.
+    assert {statement["piece"] for statement in statements} == {"memo", "report"}
+    assert counts == {"calls": len(sent), "asked_again": 0, "divided": 1}
+    assert all(payload["focus"] == ["Who the supplier is"] for payload in sent)
+
+    # A reply that cannot be used is asked for once more, with the rule it broke.
+    replies = iter(["not JSON", json.dumps({"statements": []})])
+    asked = []
+
+    def flaky(payload, names):
+        asked.append(payload)
+        return next(replies)
+
+    counts = {}
+    assert gathering.gather_statements({"memo": "Short."}, flaky, counts=counts) == []
+    assert asked[1]["problem"] == {"rule": "not_json", "explanation": gathering.GATHER_PROBLEMS["not_json"]}
+    assert counts["asked_again"] == 1 and counts["calls"] == 2
+    with pytest.raises(result_contracts.ResultContractError) as refused:
+        gathering.gather_statements({"memo": "Short."}, lambda payload, names: "not JSON")
+    assert refused.value.code == "result_statements_invalid" and refused.value.rule == "not_json"
+    # A writing that would need more calls than the check may make ends, as a code.
+    with pytest.raises(result_contracts.ResultContractError) as limit:
+        gathering.gather_statements(pieces, call, max_calls=1)
+    assert limit.value.code == "result_gather_call_limit"
+    # One input that does not fit and cannot be divided ends with the call's own refusal.
+    with pytest.raises(RuntimeError):
+        gathering.gather_statements({"total": 12345}, lambda payload, names: (_ for _ in ()).throw(_refused()))
+    print("Test passed!")
+
+
+FEE = "The renewal fee is 4,200 euros."
+RENEWS = "The contract renews on 1 July."
+WRONG_FEE = "The renewal fee is 5,000 euros."
+FEE_ITEM = "The renewal fee"
+RENEWS_ITEM = "The renewal date"
+STAGED_CLAIMS = {FEE: "item_1", RENEWS: "item_2", WRONG_FEE: "item_1"}
+
+
+class StagedModel:
+    """The content-generation endpoint of a run, answering each call by its stage."""
+
+    def __init__(self, budget, answers, *, items=(("item_1", FEE_ITEM), ("item_2", RENEWS_ITEM)), edits=None):
+        self.model_metadata = budget
+        self.output_tokens = 512
+        self.provider = "openai"
+        self.usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+        self.answers = list(answers)
+        self.items = items
+        self.edits = dict(edits or {})
+        self.calls = []
+
+    def __call__(self, messages, **kwargs):
+        stage = kwargs.get("stage")
+        payload = json.loads(messages[-1]["content"])
+        self.calls.append((stage, payload, kwargs.get("metadata") or {}))
+        for key, value in (("prompt_tokens", 7), ("completion_tokens", 3), ("total_tokens", 10)):
+            self.usage[key] += value
+        if stage == "compose_gather":
+            return json.dumps({"statements": [
+                {"piece": name, "statement": f"The input states: {fact}", "citations": [fact]}
+                for name, value in payload["pieces"].items() for fact in (FEE, RENEWS) if fact in json.dumps(value)
+            ]})
+        if stage == "orchestration_compose":
+            return self.answers.pop(0)
+        if stage == "completeness_claims":
+            candidate = payload["candidate"]
+            listed = [text for text in STAGED_CLAIMS if text in candidate]
+            reply = {"claims": [
+                {"id": str(index), "text": text, "kind": "source", "addresses": [STAGED_CLAIMS[text]], "rests_on": []}
+                for index, text in enumerate(listed, start=1)
+            ], "parts": []}
+            if "items" not in payload:
+                reply["items"] = [{"id": identifier, "text": text} for identifier, text in self.items]
+            return json.dumps(reply)
+        if stage == "completeness_claim_evidence":
+            verdicts = {}
+            for claim in payload["claims"]:
+                piece = next((name for name, value in payload["evidence"].items() if claim["text"] in json.dumps(value)), "")
+                verdicts[claim["id"]] = {"verdict": "supports" if piece else "silent", "piece": piece, "wording": ""}
+            return json.dumps({"verdicts": verdicts})
+        if stage == "completeness_edit":
+            return self.edits.get(payload["candidate"], payload["candidate"])
+        raise AssertionError(f"Unexpected stage {stage}")
+
+    def payloads(self, stage):
+        return [payload for called, payload, _metadata in self.calls if called == stage]
+
+
+def _record():
+    """A record far larger than one call holds, with two facts in it."""
+    lines = [f"Entry {index:05d}: routine maintenance was recorded for this day." for index in range(2400)]
+    lines[600], lines[1900] = FEE, RENEWS
+    return "\n".join(lines)
+
+
+def _run(runtime, monkeypatch, record, answers, **model_options):
+    """One run: a step that holds ``record``, and an answer step that reads it."""
+    steps = [compose("upstream"), compose("answer", inputs={"facts": source_input("upstream", "answer")})]
+    case = runtime.make(steps, final_response=binding("answer"), settings={
+        "enable_chat_orchestration_completeness_check": True, completeness.CLAIM_CHECK_SETTING: True,
+    })
+    model = StagedModel(case.model.model_metadata, answers, **model_options)
+    case.context.invoke_prompt = model
+    case.context.prompt_token_usage = model.usage
+    logs = []
+    monkeypatch.setattr(
+        runtime.composition, "log_event", lambda message, **kwargs: logs.append((message, kwargs.get("extra") or {})),
+    )
+
+    def run(step, context, **options):
+        if step["step_id"] != "upstream":
+            return runtime.composition.adapter_compose(step, context, **options)
+        task = context.result_service.persist_task_result(
+            producer=context.result_producer(step), role="reason", status="complete",
+            outputs=[runtime.NamedOutput("answer", "markdown-v1", record, runtime.complete(1))],
+            sources=[], origin="generated", guard_token=context.result_guard_token_for_step(step["step_id"]),
+        )
+        return runtime.schema.build_step_result(status="completed", task_result=task)
+
+    result = execute(runtime, case, get_adapter=lambda capability: run)
+    return result, model, logs
+
+
+def _measured_fields(extra):
+    """The fields of the measures record that are counts and codes of the check and the writing."""
+    return {
+        key: value for key, value in extra.items()
+        if (key.endswith("_count") or key in ("checked_by_claims", "check_status", "reason_code", "retained_final_answer"))
+        and value != ""
+    }
+
+
+def test_an_answer_whose_inputs_do_not_fit_one_call_is_written_from_gathered_statements(runtime, monkeypatch):
+    print("Testing an answer written from more input than one call holds...")
+    record = _record()
+    first, second = FEE, f"{FEE} {RENEWS}"
+    result, model, logs = _run(runtime, monkeypatch, record, [first, second])
+    assert result["status"] == "completed", result
+    assert result["message"] == second
+
+    writes = model.payloads("orchestration_compose")
+    gathers = model.payloads("compose_gather")
+    assert len(writes) == 2
+    # The record never went to one call: each answer was written from what was gathered from it.
+    assert all("inputs" not in payload and payload["gathered_statements"] for payload in writes)
+    assert all(statement["piece"] == "facts" for payload in writes for statement in payload["gathered_statements"])
+    # The gathering calls of each writing held every part of the record once, named after it.
+    for writing in ([payload for payload in gathers if "focus" not in payload],
+                    [payload for payload in gathers if "focus" in payload]):
+        names = [name for payload in writing for name in payload["pieces"]]
+        assert names and all(name.startswith("facts (part ") for name in names)
+        assert "".join(payload["pieces"][name]["value"] for payload in writing for name in payload["pieces"]) == record
+    # The second writing was sent back for the item no claim of the first addressed: it read the
+    # record for it, was given the answer it rewrites, and a reply long enough to hold it.
+    assert all(payload["focus"] == [RENEWS_ITEM] for payload in gathers if "focus" in payload)
+    assert writes[1]["previous_answer"] == first and writes[1]["missing_items"] == [RENEWS_ITEM]
+    assert "previous_answer" not in writes[0]
+    write_metadata = [metadata for stage, _payload, metadata in model.calls if stage == "orchestration_compose"]
+    assert "output_tokens" not in write_metadata[0] and write_metadata[1]["output_tokens"] > model.output_tokens
+
+    # Each check asked the record itself, never the statements, and the second asked only
+    # about the claim the first had not.
+    checks = []
+    for stage, payload, _metadata in model.calls:
+        if stage == "completeness_claims":
+            checks.append([])
+        elif stage == "completeness_claim_evidence":
+            checks[-1].append(payload)
+    assert len(checks) == 2
+    for asked in checks:
+        assert "".join(
+            value["value"] for payload in asked for name, value in payload["evidence"].items() if name.startswith("facts")
+        ) == record
+    assert {claim["text"] for payload in checks[0] for claim in payload["claims"]} == {FEE}
+    assert {claim["text"] for payload in checks[1] for claim in payload["claims"]} == {RENEWS}
+
+    # One record of what the check and the writing took, every field sent as its value.
+    [measured] = [extra for message, extra in logs if message == MEASURED]
+    assert {key: measured[key] for key in (
+        "answer_write_count", "gather_round_count", "gather_call_count", "divided_input_count",
+        "gathered_statement_count", "answer_correction_count", "listing_call_count", "evidence_call_count",
+        "carried_claim_count", "missing_finding_count", "check_status", "checked_by_claims",
+        "retained_final_answer",
+    )} == {
+        "answer_write_count": 2, "gather_round_count": 2, "gather_call_count": len(gathers),
+        "divided_input_count": 2, "gathered_statement_count": 2, "answer_correction_count": 1,
+        "listing_call_count": 2, "evidence_call_count": sum(len(asked) for asked in checks),
+        "carried_claim_count": 1, "missing_finding_count": 0, "check_status": "complete",
+        "checked_by_claims": True, "retained_final_answer": False,
+    }
+    fields = _measured_fields(measured)
+    assert _sent_as_values(MEASURED, fields) == fields
+    assert not [message for message, _extra in logs if message.endswith("Answer check did not pass.")]
+    print("Test passed!")
+
+
+def test_one_input_that_cannot_be_divided_ends_the_step_as_too_large(runtime, monkeypatch):
+    print("Testing an input that does not fit and cannot be divided...")
+    result, model, _logs = _run(runtime, monkeypatch, "7" * 200000, [FEE])
+    assert result["status"] == "failed"
+    [failed] = [step for step in result["steps"] if step["step_id"] == "answer"]
+    assert failed["failure"]["code"] == "result_input_too_large"
+    # Nothing was cut to fit: no answer was written.
+    assert model.payloads("orchestration_compose") == []
+    print("Test passed!")
+
+
+def test_a_writing_that_reaches_its_ceiling_of_gathering_calls_is_not_started_again(runtime, monkeypatch):
+    print("Testing a writing that needs more gathering calls than it may make...")
+    gather = runtime.composition.gather_statements
+    monkeypatch.setattr(
+        runtime.composition, "gather_statements",
+        lambda pieces, call, **options: gather(pieces, call, **{**options, "max_calls": 1}),
+    )
+    result, model, logs = _run(runtime, monkeypatch, _record(), [FEE])
+    assert result["status"] == "failed"
+    [failed] = [step for step in result["steps"] if step["step_id"] == "answer"]
+    assert failed["failure"]["code"] == "result_invalid"
+    # The same inputs need as many calls again: the server does not start that attempt itself.
+    assert failed["failure"]["repeats_on_retry"] is True
+    assert len(model.payloads("compose_gather")) == 1 and model.payloads("orchestration_compose") == []
+    [logged] = [extra for message, extra in logs if message.endswith("Content preparation could not complete.")]
+    assert logged["execution_code"] == "result_gather_call_limit"
+    assert logged["validation_rule"] == "gather_call_limit" and logged["gather_call_count"] == 1
+    print("Test passed!")
+
+
+def test_an_answer_check_that_does_not_pass_logs_its_findings_by_kind(runtime, monkeypatch):
+    print("Testing the record of an answer check that did not pass...")
+    result, _model, logs = _run(runtime, monkeypatch, FEE, [WRONG_FEE], items=(("item_1", FEE_ITEM),))
+    assert result["status"] == "failed"
+    [failed] = [extra for message, extra in logs if message.endswith("Answer check did not pass.")]
+    assert failed["failure_code"] == "completeness_incomplete" and failed["checked_by_claims"] is True
+    assert failed["unsupported_finding_count"] == 1 and failed["missing_finding_count"] == 1
+    assert failed["requirement_unsupported_count"] == 1
+    [measured] = [extra for message, extra in logs if message == MEASURED]
+    # The edit changed nothing: the corrections ended there.
+    assert measured["reason_code"] == "completeness_no_progress" and measured["edit_correction_count"] == 1
+    assert measured["edit_call_count"] == 1 and measured["answer_write_count"] == 1
+    fields = _measured_fields(measured)
+    assert _sent_as_values(MEASURED, fields) == fields
+    print("Test passed!")
+
+
+class _Reader:
+    """A retained calculation output, as the tabular requirement reads it."""
+
+    def __init__(self, output_name, *, step_id="calculate", attempt_index=2):
+        self.reference = SimpleNamespace(output_name=output_name, producer=SimpleNamespace(
+            capability_id="tabular_analyze", step_id=step_id, attempt_index=attempt_index,
+        ))
+        self.result_kind = "records-v1"
+        self.completeness = SimpleNamespace(status="complete")
+
+    def lineage_sources(self):
+        return [{"document_id": "document-1"}]
+
+
+def test_a_calculation_a_compose_step_cannot_answer_from_is_logged_by_input_step_and_attempt(runtime):
+    print("Testing the record of an incomplete calculation...")
+    step = {"arguments": {"tabular_requirement": {"document_ids": ["document-1"], "mode": "calculation"}}}
+    message = "[ORCHESTRATION_EXECUTOR] Content preparation could not complete."
+    with pytest.raises(runtime.contracts.ResultContractError) as stopped:
+        runtime.result_runtime.validate_tabular_requirement_readers(step, {"rows": _Reader("records")}, None)
+    assert stopped.value.code == "result_tabular_calculation_incomplete"
+    fields = runtime.composition._contract_error_fields(stopped.value)
+    assert fields == {
+        "validation_rule": "calculation_outputs_missing",
+        "producer_step_id_hash": hashlib.sha256(b"calculate").hexdigest(),
+        "calculation_attempt_index": 2, "outputs_not_produced": "coverage,lineage",
+    }
+    assert _sent_as_values(message, fields) == fields
+    # Two calculations that could each answer: which input, and how many.
+    readers = {"first": _Reader("records"), "second": _Reader("records", step_id="again")}
+    with pytest.raises(runtime.contracts.ResultContractError) as stopped:
+        runtime.result_runtime.validate_tabular_requirement_readers(step, readers, None)
+    fields = runtime.composition._contract_error_fields(stopped.value)
+    assert fields["validation_rule"] == "calculation_not_single"
+    assert fields["calculation_input"] == "records" and fields["calculation_input_count"] == 2
+    assert _sent_as_values(message, fields) == fields
+    print("Test passed!")
+
+
+def test_a_partial_document_analysis_logs_what_it_refused_and_what_it_read():
+    print("Testing the record of a partial document analysis...")
+    analysis = import_app_module("functions_document_analysis")
+    final_result = {
+        "analysis_validation": {
+            "status": "partial", "finalized_record_count": 1, "unresolved_candidate_count": 3,
+            "coverage": {"assigned_sources": 3, "completed_sources": 2},
+            "issues": [{"code": "conflicting_values", "record_id": "r2"}],
+        },
+        "analysis_diagnostics": {"candidates": [
+            {"record_id": "r1", "resolution": "unresolved", "issues": [{"code": "value_out_of_range"}],
+             "resolution_issues": [{"code": "unmatched_evidence"}]},
+            {"record_id": "r2", "resolution": "unresolved", "issues": []},
+            {"record_id": "r3", "resolution": "unresolved", "issues": [{"code": "unresolved_finding"}]},
+            {"record_id": "r4", "resolution": "finalized", "issues": [{"code": "value_out_of_range"}]},
+        ]},
+        "authoritative_result": {"value": []},
+    }
+    extra = analysis._log_analysis_validation_summary(final_result, {}, {})
+    fields = {key: extra[key] for key in extra if key.startswith(("refused_", "source_", "read_source_"))}
+    # A finding left out as a stated gap or for its evidence is not refused; an unresolved one
+    # whose values the sources disagree on is.
+    assert fields == {
+        "source_count": 3, "read_source_count": 2, "refused_finding_count": 2,
+        "refused_rule_conflicting_values_count": 1, "refused_rule_value_out_of_range_count": 1,
+    }
+    assert _sent_as_values("[DOCUMENT_ANALYSIS] Final findings validated", fields) == fields
+    print("Test passed!")
+
+
+def test_an_image_token_is_read_where_its_author_wrote_it(runtime):
+    print("Testing what the check reads of an image...")
+    composition = runtime.composition
+    assert "the token its author wrote" in composition.IMAGE_REPRESENTATION
+    # Under the claim check the text the check reads keeps each image token where it was
+    # written, as a chart token is kept; the images are placed in the answer that is delivered.
+    # The check made on the whole answer reads them placed, as before.
+    source = _source("functions_orchestration_composition.py")
+    assert "for specification in outputs if images_placed and (images or missing_images) else ():" in source
+    assert "tokens_read = check_policy.get(CLAIM_CHECK_POLICY_KEY) is True" in source
+    assert "prepared_values(candidate, placed=False, images_placed=not tokens_read)" in source
+    assert "holds no image token" in composition.IMAGE_PLACED_REPRESENTATION
+    assert claims.unaccounted_parts(f"{FEE}\n[[image:asset_1]]\n![A page](asset:page_1.png)\n", [FEE]) == []
+    print("Test passed!")
+
+
+def test_the_claim_check_is_on_by_default_and_a_saved_value_is_kept(runtime):
+    print("Testing the setting the redesign runs under...")
+    fields_source = _source("admin_settings_fields.py")
+    field = fields_source[fields_source.index('"key": "enable_chat_orchestration_claim_check"'):]
+    assert '"default": True' in field[:field.index('"key":', 10)]
+    assert "'enable_chat_orchestration_claim_check': True," in _source("functions_settings.py")
+    assert "settings.get('enable_chat_orchestration_claim_check', true)" in _source(
+        "templates", "admin", "_panes", "chat-orchestration.html",
+    )
+    on = completeness.completeness_policy({completeness.CLAIM_CHECK_SETTING: True}, "chat_orchestration")
+    off = completeness.completeness_policy({completeness.CLAIM_CHECK_SETTING: False}, "chat_orchestration")
+    assert on[completeness.CLAIM_CHECK_POLICY_KEY] is True and completeness.CLAIM_CHECK_POLICY_KEY not in off
+    # A check saved before the setting changed finishes under the policy it was saved with
+    # (section 6.7, decision 4); any other difference is a check of something else.
+    saved_policy = runtime.composition._saved_check_policy
+    assert saved_policy({"policy": off}, on) == off and saved_policy({"policy": on}, off) == on
+    assert saved_policy({"policy": {**off, "max_corrections": 1}}, on) == on
+    assert saved_policy(None, on) == on
+    print("Test passed!")
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q"]))

@@ -81,7 +81,8 @@ reason. Either way the answer has to say what the card shows.
     follows, and a delivery note is added after the answer.
 - The answer-writing model also receives `proposed_workflows` in its inputs: each proposal's
   description and status, and for an unavailable proposal its reason, reason text and
-  missing actions (`proposed_workflow_reports`).
+  missing actions (`proposed_workflow_reports`). Every write of the answer carries it: the
+  first write, a write from gathered statements, and a rewrite for missing items.
 - The check of the answer reads `proposed_workflows` as evidence and the same guidance in its
   generation policy, so a claim about the proposal is checked against what the card shows.
   When the answer is checked claim by claim (`enable_chat_orchestration_claim_check`, off by
