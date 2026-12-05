@@ -30,9 +30,8 @@ The scope itself is not lost. Traced through the real route offline, the V2 requ
 
 `functional_tests/test_chat_stream_workspace_search_failure.py` boots the real application offline and posts the exact fields the V2 composer sends to `/api/chat/stream`:
 
-- A group workspace chip reaches search with `doc_scope="group"` and the group id, and the chunk reaches the model.
-- A selected group document reaches search by its id, and the chunk reaches the model.
-- When search raises, for both selections, the stream ends with an error that names the search, the model is not called, no answer text is streamed, and the failure is logged with its type and scope. Before the fix this case streamed an answer with no error, which is what the report showed.
+- For a personal, group and public workspace, and for a selected document in each, the selection reaches search with its scope (`doc_scope`, the group id or public workspace id, and the document id), and the chunk reaches the model.
+- When search raises, in each of those six cases, the stream ends with an error that names the search, the model is not called, no answer text is streamed, and the failure is logged with its type and scope. Before the fix these cases streamed an answer with no error, which is what the report showed.
 - `filter_available_results` logs removed results with counts, scopes and per-document reasons, and logs nothing when it removes nothing.
 
 ### Impact
@@ -42,7 +41,7 @@ The scope itself is not lost. Traced through the real route offline, the V2 requ
 
 ## Validation
 
-- Before: the new test failed with "A failed workspace search produced no error". The stream emitted "Searching group workspace documents…", then an answer.
+- Before: the new test failed with "A failed ... search produced no error", for the group cases and for the personal cases. The stream emitted "Searching group workspace documents…", then an answer.
 - After: the new test passes, along with the existing source-selection, content-screening and stream tests that cover these paths.
 
 ### Finding the cause in an affected deployment

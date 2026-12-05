@@ -28,8 +28,32 @@ APP = ROOT / "application" / "single_app"
 TESTS = ROOT / "functional_tests"
 
 GROUP_ID = "group-workspace-1"
+PUBLIC_ID = "public-workspace-1"
 DOCUMENT_ID = "group-document-1"
 EVIDENCE = "GROUP_EVIDENCE: travel requests need manager approval."
+
+# One document per scope: (scope kind, workspace id, document id, owner field, evidence).
+SCOPES = {
+    "personal": (None, "personal-document-1", "user_id", "PERSONAL_EVIDENCE: expense reports are due monthly."),
+    "group": (GROUP_ID, DOCUMENT_ID, "group_id", EVIDENCE),
+    "public": (PUBLIC_ID, "public-document-1", "public_workspace_id", "PUBLIC_EVIDENCE: the office opens at eight."),
+}
+
+
+def scope_ref(kind):
+    workspace_id = SCOPES[kind][0]
+    return {"kind": kind} if workspace_id is None else {"kind": kind, "id": workspace_id}
+
+
+def selection_for(kind, source):
+    if source == "workspace":
+        return {"version": 1, "mode": "selected", "sources": [{"kind": "workspace", "scope": scope_ref(kind)}]}
+    return {"version": 1, "mode": "selected", "sources": [
+        {"kind": "document", "id": SCOPES[kind][1], "scope": scope_ref(kind)},
+    ]}
+
+
+CASES = [(kind, source) for kind in ("group", "personal", "public") for source in ("workspace", "document")]
 
 
 def test_stream_group_workspace_search_runtime():
@@ -46,18 +70,6 @@ def require(condition, message):
         raise AssertionError(message)
 
 
-def workspace_selection():
-    return {"version": 1, "mode": "selected", "sources": [
-        {"kind": "workspace", "scope": {"kind": "group", "id": GROUP_ID}},
-    ]}
-
-
-def document_selection():
-    return {"version": 1, "mode": "selected", "sources": [
-        {"kind": "document", "id": DOCUMENT_ID, "scope": {"kind": "group", "id": GROUP_ID}},
-    ]}
-
-
 def run_probe():
     # The harness imports real application modules only after isolating external I/O.
     sys.path.insert(0, str(APP))
@@ -65,7 +77,9 @@ def run_probe():
     from test_support.workflow_result_chat import USER
     from test_support.workflow_result_offline_app import offline_workflow_result_app
 
-    with offline_workflow_result_app({"enable_group_workspaces": True}) as world:
+    with offline_workflow_result_app({
+        "enable_user_workspace": True, "enable_group_workspaces": True, "enable_public_workspaces": True,
+    }) as world:
         chats, config = world.chats, world.config
         # Flask 2's test client still reads the version attribute removed in Werkzeug 3.
         world.stack.enter_context(patch.object(werkzeug, "__version__", version("werkzeug"), create=True))
@@ -95,21 +109,33 @@ def run_probe():
             "admins": [], "documentManagers": [],
             "users": [{"userId": USER, "email": "owner@example.test", "displayName": "Owner"}],
         })
-        config.cosmos_group_documents_container.upsert_item({
-            "id": DOCUMENT_ID, "group_id": GROUP_ID, "user_id": USER, "file_name": "rules.pdf",
-            "title": "Rules", "version": 1, "status": "Processing Complete",
+        config.cosmos_public_workspaces_container.upsert_item({
+            "id": PUBLIC_ID, "name": "Office information", "status": "active",
+            "owner": {"userId": USER}, "admins": [], "documentManagers": [],
         })
+        containers = {
+            "personal": config.cosmos_user_documents_container,
+            "group": config.cosmos_group_documents_container,
+            "public": config.cosmos_public_documents_container,
+        }
+        for kind, (workspace_id, document_id, owner_field, _evidence) in SCOPES.items():
+            containers[kind].upsert_item({
+                "id": document_id, "user_id": USER, owner_field: workspace_id or USER,
+                "file_name": f"{kind}.pdf", "title": kind.title(), "version": 1, "status": "Processing Complete",
+            })
 
         search_calls = []
         search_failure = {"error": None}
+        current = {"kind": "group"}
 
         def search(**kwargs):
             search_calls.append(kwargs)
             if search_failure["error"] is not None:
                 raise search_failure["error"]
+            workspace_id, document_id, owner_field, evidence = SCOPES[current["kind"]]
             return [{
-                "id": f"{DOCUMENT_ID}_1", "document_id": DOCUMENT_ID, "chunk_id": f"{DOCUMENT_ID}_1",
-                "chunk_text": EVIDENCE, "group_id": GROUP_ID, "file_name": "rules.pdf",
+                "id": f"{document_id}_1", "document_id": document_id, "chunk_id": f"{document_id}_1",
+                "chunk_text": evidence, owner_field: workspace_id or USER, "file_name": f"{current['kind']}.pdf",
                 "page_number": 1, "chunk_sequence": 1, "version": 1,
             }]
 
@@ -141,40 +167,44 @@ def run_probe():
             answers = [request for request in model_requests if request.get("stream")]
             return events, answers
 
-        # A group workspace chip reaches search with the group scope, and its evidence the model.
-        events, answers = ask(workspace_selection())
-        require(len(search_calls) == 1, f"Group workspace did not reach search: {search_calls}")
-        call = search_calls[0]
-        require(call.get("doc_scope") == "group", f"Group scope was lost: {call}")
-        require(call.get("active_group_ids") == [GROUP_ID], f"Group id was lost: {call}")
-        require(call.get("document_source_selection") == workspace_selection(), "Source selection was lost.")
-        require(not [event for event in events if event.get("error")], f"Unexpected error: {events}")
-        require(answers and EVIDENCE in json.dumps(answers[-1]["messages"]), "Group evidence did not reach the model.")
+        for kind, source in CASES:
+            label = f"{kind} {source}"
+            workspace_id, document_id, _owner_field, evidence = SCOPES[kind]
+            selection = selection_for(kind, source)
+            current["kind"] = kind
 
-        # A selected group document reaches search by its id, and its evidence the model.
-        events, answers = ask(document_selection())
-        require(len(search_calls) == 1, f"Group document did not reach search: {search_calls}")
-        require(search_calls[0].get("document_ids") == [DOCUMENT_ID], f"Document id was lost: {search_calls[0]}")
-        require(answers and EVIDENCE in json.dumps(answers[-1]["messages"]), "Document evidence did not reach the model.")
+            # The chip reaches search with its scope (and document), and its evidence the model.
+            events, answers = ask(selection)
+            require(len(search_calls) == 1, f"{label} did not reach search: {search_calls}")
+            call = search_calls[0]
+            require(call.get("doc_scope") == kind, f"{label} scope was lost: {call}")
+            require(call.get("document_source_selection") == selection, f"{label} source selection was lost.")
+            if kind == "group":
+                require(call.get("active_group_ids") == [GROUP_ID], f"{label} group id was lost: {call}")
+            if kind == "public":
+                require(call.get("active_public_workspace_id") == [PUBLIC_ID], f"{label} workspace id was lost: {call}")
+            if source == "document":
+                require(call.get("document_ids") == [document_id], f"{label} document id was lost: {call}")
+            require(not [event for event in events if event.get("error")], f"{label} unexpected error: {events}")
+            require(answers and evidence in json.dumps(answers[-1]["messages"]), f"{label} evidence did not reach the model.")
 
-        # A failed search stops the turn with a visible error and is logged.
-        for selection in (workspace_selection(), document_selection()):
+            # A failed search stops the turn with a visible error and is logged.
             logged.clear()
             search_failure["error"] = RuntimeError("index rejected the filter")
             events, answers = ask(selection)
             search_failure["error"] = None
             errors = [event for event in events if event.get("error")]
-            require(len(search_calls) == 1, "Search was not attempted.")
-            require(errors, f"A failed workspace search produced no error: {events}")
+            require(len(search_calls) == 1, f"{label} search was not attempted.")
+            require(errors, f"A failed {label} search produced no error: {events}")
             require("search" in errors[0]["error"].lower(), f"The error does not name the search: {errors}")
-            require(not answers, "The model answered without the workspace it was asked to use.")
+            require(not answers, f"The model answered without the {label} it was asked to use.")
             answer_text = [event for event in events if event.get("content") and not event.get("type")]
-            require(not answer_text, f"Answer text streamed after a failed search: {answer_text}")
+            require(not answer_text, f"Answer text streamed after a failed {label} search: {answer_text}")
             failures = [kwargs for message, kwargs in logged if "Workspace search failed" in message]
-            require(failures, f"The failed search was not logged: {[message for message, _ in logged]}")
+            require(failures, f"The failed {label} search was not logged: {[message for message, _ in logged]}")
             extra = failures[0].get("extra") or {}
             require(extra.get("error_type") == "RuntimeError", f"The failure type was not logged: {extra}")
-            require(extra.get("document_scope") == "group", f"The scope was not logged: {extra}")
+            require(extra.get("document_scope") == kind, f"The {label} scope was not logged: {extra}")
 
         # Results the availability filter removes are logged with why, not dropped silently.
         from content_screening import access
