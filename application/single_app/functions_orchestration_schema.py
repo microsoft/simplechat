@@ -277,6 +277,12 @@ STEP_FIELDS = frozenset({
 })
 
 
+# What a JSON value is called, for a finding that says what stood where an object belongs.
+_JSON_KIND = {
+    list: 'array', str: 'string', int: 'number', float: 'number', bool: 'boolean', type(None): 'null',
+}
+
+
 def _misplaced_step_fields(raw, fields):
     """Describe unknown step fields for telemetry using the server's own vocabulary only.
 
@@ -285,7 +291,7 @@ def _misplaced_step_fields(raw, fields):
     wrote an argument beside ``arguments`` instead of inside it.
     """
     if type(raw) is not dict:
-        return {'step_type_invalid': True}
+        return {'step_type_invalid': True, 'step_value_kind': _JSON_KIND.get(type(raw), type(raw).__name__)}
     unknown = set(raw) - fields
     capability = get_capability(raw.get('capability_id'), contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
     known = set((capability['inputs'].get('properties') or {})) if capability else set()
@@ -1507,6 +1513,14 @@ def validate_dependency_plan(
                         'step_index': step_index, 'allowed_step_fields': sorted(fields),
                         'unknown_step_fields': sorted(str(name) for name in set(raw) - fields)
                         if type(raw) is dict else [],
+                        # A step that is not an object has no fields to name. Told only the
+                        # allowed fields and an empty list, one planner returned the same
+                        # steps and planning ended at its second attempt (from 1.0.2).
+                        **({} if type(raw) is dict else {
+                            'step_is_not_an_object': True,
+                            'step_value_kind': _JSON_KIND.get(type(raw), type(raw).__name__),
+                            **({'items_in_the_value': len(raw)} if type(raw) in (list, str) else {}),
+                        }),
                     },
                 )
             try:
@@ -3194,6 +3208,8 @@ FAILURE_MESSAGES = {
     'provider_http_error': 'The service used by this step returned an unsuccessful HTTP response.',
     'provider_not_configured': 'The service used by this step is not configured for this deployment.',
     'provider_failed': 'The service used by this step reported an error before returning results.',
+    'provider_rate_limited': 'The service used by this step is over its request limit for the moment.',
+    'provider_request_refused': 'The service used by this step would not run this request.',
     'connection_failed': 'This step could not connect to the service it uses.',
     'execution_interrupted': 'This step stopped unexpectedly. The underlying cause was not recorded.',
     'execution_expired': 'The execution lease expired before the worker recorded a final outcome.',
@@ -3451,6 +3467,7 @@ def _m365_approval_id(value):
 def build_failure(
     code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
     approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
+    render_refusal=None,
 ):
     """Only application-owned text may cross a failure boundary."""
     code = code if code in FAILURE_MESSAGES else 'step_failed'
@@ -3484,7 +3501,29 @@ def build_failure(
     if repeats_on_retry is True:
         # The step's own statement that the same inputs fail the same way.
         result['repeats_on_retry'] = True
+    refusal = _render_refusal(render_refusal)
+    if refusal:
+        # The rule a renderer refused a file's content for: names and counts only.
+        result['render_refusal'] = refusal
     return result
+
+
+def _render_refusal(value):
+    """A renderer's refusal as a failure may carry it, or None. Bounded here once more."""
+    def plain(item):
+        return type(item) in (int, bool) or (isinstance(item, str) and 0 < len(item) <= 80)
+
+    if not isinstance(value, dict) or not plain(value.get('rule')) or not isinstance(value['rule'], str):
+        return None
+    kept = {}
+    for name, item in list(value.items())[:16]:
+        if not isinstance(name, str) or not 0 < len(name) <= 80:
+            continue
+        if plain(item):
+            kept[name] = item
+        elif isinstance(item, list) and len(item) <= 40 and all(plain(entry) for entry in item):
+            kept[name] = list(item)
+    return kept
 
 
 def safe_failure(value, *, step_id=None, capability_id=None):
@@ -3503,6 +3542,7 @@ def safe_failure(value, *, step_id=None, capability_id=None):
         calculation_cause=calculation_cause,
         calculation_revisable=value.get('calculation_revisable'),
         repeats_on_retry=value.get('repeats_on_retry'),
+        render_refusal=value.get('render_refusal'),
     )
 
 
@@ -3554,7 +3594,13 @@ def access_failure(exc, *, capability_id=None, _depth=0):
 # authorization and validation failures are never retried; they would fail the same way.
 TRANSIENT_FAILURE_CODES = frozenset({
     'provider_timeout', 'connection_failed', 'provider_failed', 'workflow_results_unavailable',
+    'provider_rate_limited',
 })
+# A request limit is counted over a minute. A step that met one waits that long before its
+# one retry in place: three attempts of one turn were made inside four minutes of a limit
+# and each failed (from 1.0.2).
+RATE_LIMIT_FAILURE_CODES = frozenset({'provider_rate_limited'})
+RATE_LIMIT_RETRY_WAIT_SECONDS = 60
 TRANSIENT_PROVIDER_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
 
 
@@ -3565,6 +3611,15 @@ def failure_is_transient(failure):
     if code in TRANSIENT_FAILURE_CODES:
         return True
     return code == 'provider_http_error' and failure.get('provider_status') in TRANSIENT_PROVIDER_STATUSES
+
+
+def transient_retry_wait_seconds(failure, default):
+    """How long a step waits before its retry in place: a minute for a request limit."""
+    failure = failure if isinstance(failure, dict) else {}
+    limited = failure.get('code') in RATE_LIMIT_FAILURE_CODES or (
+        failure.get('code') == 'provider_http_error' and failure.get('provider_status') == 429
+    )
+    return RATE_LIMIT_RETRY_WAIT_SECONDS if limited else default
 
 
 # Failures in which a service declined or rejected the planned request itself. A checkpoint

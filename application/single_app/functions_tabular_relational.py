@@ -41,7 +41,9 @@ from functions_tabular_transformations import (
 
 RELATIONAL_VERSION = "tabular-relate-v1"
 RELATIONAL_VERSION_V2 = "tabular-relate-v2"
-MAX_RELATIONAL_STEPS = 32
+# One program over eight to ten tables reaches 32 steps: in one test run four programs were
+# exactly that long and five were returned for being longer (from 1.0.2).
+MAX_RELATIONAL_STEPS = 64
 MAX_RELATIONAL_SOURCES = 100
 # What the planner is told about columns and expressions. Both mirror the runtime below and are
 # pinned to it by functional tests, so they must change with it.
@@ -238,6 +240,20 @@ def relational_spec_schema():
     }, ["version", "datasets", "steps", "result", "output"])
     schema["description"] = f"{RELATIONAL_COLUMN_RULES} {RELATIONAL_EXPRESSION_GRAMMAR}"
     return schema
+
+
+def relational_operation_names():
+    """The operations a program step may name, read from the schema itself."""
+    return tuple(sorted(
+        item["properties"]["op"]["const"]
+        for item in relational_spec_schema()["properties"]["steps"]["items"]["oneOf"]
+    ))
+
+
+def relational_program_limits():
+    """The schema's limits on a program's own size, by the property each one bounds."""
+    properties = relational_spec_schema()["properties"]
+    return {name: properties[name]["maxItems"] for name in ("steps", "datasets")}
 
 
 _DETAIL_TOKEN = re.compile(r"[a-z][a-z0-9_]{0,79}")

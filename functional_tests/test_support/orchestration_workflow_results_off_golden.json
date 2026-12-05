@@ -1760,8 +1760,10 @@
    "Refer to agents, documents and File Sync sources only by their workflow_planning.catalog handles,",
    "and never write a record id, model or endpoint into a blueprint. \"task_actions\" lists, for each task",
    "in order, the action kinds it needs from the capability's input schema, or [] when it needs none.",
-   "Run a task that needs actions on an agent whose catalog action_kinds include them, and set run_as",
-   "\"self\" when an agent uses email, calendar, onedrive, sharepoint or directory actions, which run with",
+   "Run a task that needs actions on an agent whose catalog action_kinds include them, or on the default",
+   "model ({\"type\":\"model\"}) when workflow_planning.default_model.action_kinds include them: those are",
+   "the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as",
+   "\"self\" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with",
    "the user's access. catalog.workflows are the user's existing workflows: when one already does what",
    "the user asks, say so in the answer instead of proposing a duplicate, unless the user wants another.",
    "",
@@ -3192,7 +3194,7 @@
           "steps": {
            "type": "array",
            "minItems": 1,
-           "maxItems": 32,
+           "maxItems": 64,
            "items": {
             "oneOf": [
              {
@@ -7249,7 +7251,7 @@
           "steps": {
            "type": "array",
            "minItems": 1,
-           "maxItems": 32,
+           "maxItems": 64,
            "items": {
             "oneOf": [
              {
@@ -11187,7 +11189,7 @@
           "steps": {
            "type": "array",
            "minItems": 1,
-           "maxItems": 32,
+           "maxItems": 64,
            "items": {
             "oneOf": [
              {
@@ -14919,7 +14921,7 @@
           "steps": {
            "type": "array",
            "minItems": 1,
-           "maxItems": 32,
+           "maxItems": 64,
            "items": {
             "oneOf": [
              {

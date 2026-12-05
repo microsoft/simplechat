@@ -199,6 +199,19 @@ export interface WorkflowModelOption {
     loop_eligible?: boolean;
 }
 
+export interface WorkflowM365SourceOption {
+    source: string;
+    label: string;
+}
+
+/** Whether a task runs on the model, where it can read the organization's Microsoft 365 sources. */
+export function workflowTaskRunsOnModel(
+    task: Pick<WorkflowTask, 'runner'>,
+    workflow: Pick<WorkflowDefinition, 'runner_type'>,
+): boolean {
+    return task.runner.type === 'model' || (task.runner.type === 'inherit' && workflow.runner_type !== 'agent');
+}
+
 export interface WorkflowEditorOptions {
     workflow_assist_available?: boolean;
     chat_execution?: {
@@ -215,6 +228,8 @@ export interface WorkflowEditorOptions {
         default: WorkflowResultsDelivery;
     };
     document_workspaces?: (import('./workflowDocumentSelection').DocumentScope & { name: string })[];
+    /** Microsoft 365 sources turned on in Enterprise Connections; absent from older servers. */
+    m365_sources?: WorkflowM365SourceOption[];
     definition_version: 2;
     supported_definition_versions?: number[];
     supported_node_kinds?: string[];
@@ -577,6 +592,8 @@ export interface WorkflowTask {
     output_contract?: WorkflowOutputContract;
     approval?: WorkflowTaskApproval;
     publication?: WorkflowPublication;
+    /** Microsoft 365 sources a task on the model reads through the organization's Enterprise Connections. */
+    m365_sources?: string[];
     [key: string]: unknown;
 }
 

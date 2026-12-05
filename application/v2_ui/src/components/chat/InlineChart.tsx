@@ -29,6 +29,7 @@ import { useBlockVisualStyle } from '../../lib/blockVisualStyle';
 import { fileNameStem } from '../../lib/svgRaster';
 import { ChartCanvas, resolveChartBackground } from './ChartCanvas';
 import { ChartEditor } from './ChartEditor';
+import { MarkdownOverlay } from './MarkdownOverlay';
 import { VisualStyleMenu } from './VisualStyleMenu';
 
 /** A file name for the downloaded image, derived from the chart's own title. */
@@ -302,26 +303,28 @@ export function InlineChart({
             </figure>
 
             {/* Outside the figure, which clips its overflow and would otherwise be an odd place
-                to nest a dialog. */}
+                to nest a dialog, and drawn outside any glass panel the reply sits in. */}
             {editing && (
-                <ChartEditor
-                    title={spec.title || 'Chart'}
-                    currentSource={shownSource}
-                    revisions={revisions.revisions}
-                    currentIndex={revisions.currentIndex}
-                    chat={revisions.chat}
-                    canPersist={revisions.canPersist}
-                    busy={revisions.busy}
-                    error={revisions.error}
-                    style={style}
-                    onClearError={revisions.clearError}
-                    onSave={revisions.save}
-                    onRestore={revisions.restore}
-                    onAsk={revisions.ask}
-                    threadKey={revisions.threadKey}
-                    conversationId={revisions.conversationId}
-                    onClose={() => setEditing(false)}
-                />
+                <MarkdownOverlay>
+                    <ChartEditor
+                        title={spec.title || 'Chart'}
+                        currentSource={shownSource}
+                        revisions={revisions.revisions}
+                        currentIndex={revisions.currentIndex}
+                        chat={revisions.chat}
+                        canPersist={revisions.canPersist}
+                        busy={revisions.busy}
+                        error={revisions.error}
+                        style={style}
+                        onClearError={revisions.clearError}
+                        onSave={revisions.save}
+                        onRestore={revisions.restore}
+                        onAsk={revisions.ask}
+                        threadKey={revisions.threadKey}
+                        conversationId={revisions.conversationId}
+                        onClose={() => setEditing(false)}
+                    />
+                </MarkdownOverlay>
             )}
         </>
     );

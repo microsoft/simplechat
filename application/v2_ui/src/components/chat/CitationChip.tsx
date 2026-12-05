@@ -16,6 +16,7 @@ import {
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { EnhancedCitationViewer } from './EnhancedCitationViewer';
 import { M365CitationChips } from './M365CitationChip';
+import { MarkdownOverlay } from './MarkdownOverlay';
 import { useWebCitation, WebProviderBadge } from './WebCitationCards';
 import { safeWebSourceUrl } from '../../lib/webCitations';
 import { GlassPanel } from '../ui/primitives';
@@ -288,11 +289,13 @@ export function CitationChip({ group }: { group: CitationGroup }) {
             </span>
 
             {active && (
-                <CitationTarget
-                    group={group}
-                    citation={active}
-                    onClose={() => setActive(null)}
-                />
+                <MarkdownOverlay>
+                    <CitationTarget
+                        group={group}
+                        citation={active}
+                        onClose={() => setActive(null)}
+                    />
+                </MarkdownOverlay>
             )}
         </>
     );

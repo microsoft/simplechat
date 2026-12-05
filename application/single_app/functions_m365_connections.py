@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from flask import has_request_context, session
 
 from functions_m365_context import get_m365_execution_context
+from functions_m365_enterprise import get_m365_source_policy, restrict_m365_functions
 from functions_m365_operations import M365_ACTION_DEFINITIONS, get_m365_remote_function_names
 from m365_interaction import M365_AUTH_INTERACTION_CODES, M365SignInRequired
 from functions_m365_approvals import (
@@ -74,11 +75,15 @@ _SOURCE_OPTIONAL_SCOPE_NAMES = {
     "onedrive": frozenset({"Files.Read"}),
     "spo": frozenset(),
 }
-_SOURCE_CONNECT_SCOPE_NAMES = {
-    "calendar": _SOURCE_SCOPE_NAMES["calendar"] | {"Calendars.ReadWrite", "User.ReadBasic.All"},
-    "email": _SOURCE_SCOPE_NAMES["email"] | {"Mail.ReadWrite", "Mail.Send", "User.ReadBasic.All"},
-    "onedrive": _SOURCE_SCOPE_NAMES["onedrive"],
-    "spo": _SOURCE_SCOPE_NAMES["spo"],
+# Permissions an operation adds to its source's read permissions. Sign-in asks only for
+# the operations the organization has turned on in Enterprise Connections, so a read-only
+# Email source never asks anyone to let SimpleChat send mail.
+_FUNCTION_SCOPE_NAMES = {
+    "create_calendar_invite": frozenset({"Calendars.ReadWrite"}),
+    "mark_message_as_read": frozenset({"Mail.ReadWrite"}),
+    "send_mail": frozenset({"Mail.Send", "Mail.ReadWrite"}),
+    "search_users": frozenset({"User.ReadBasic.All"}),
+    "get_user_by_email": frozenset({"User.ReadBasic.All"}),
 }
 _LEGACY_DIRECT_SCOPE_NAMES = frozenset({"SecurityEvents.Read.All"})
 _ALLOWED_SCOPE_NAMES = {
@@ -284,17 +289,47 @@ def _scope_names(scopes, config):
     }
 
 
+def m365_source_scope_names(source, function_names):
+    """A source's read permissions plus those its given operations need."""
+    return _SOURCE_SCOPE_NAMES[source] | frozenset().union(
+        *(_FUNCTION_SCOPE_NAMES.get(name, frozenset()) for name in function_names)
+    )
+
+
+def m365_connect_scope_names(source, policy=None):
+    """What signing in for a source asks for: what its enabled operations need."""
+    policy = get_m365_source_policy() if policy is None else policy
+    return m365_source_scope_names(source, policy.get(source, frozenset()))
+
+
+def m365_missing_source_scopes(sources, granted_scopes, policy=None):
+    """Per connected source, permissions an administrator added since the user signed in."""
+    granted = {str(scope).rsplit("/", 1)[-1].lower() for scope in granted_scopes or []}
+    policy = get_m365_source_policy() if policy is None else policy
+    missing = {}
+    for source in sources:
+        if not policy.get(source):
+            continue
+        needed = sorted(
+            name for name in m365_connect_scope_names(source, policy) if name.lower() not in granted
+        )
+        if needed:
+            missing[source] = needed
+    return missing
+
+
 def _source_connection_scopes(sources):
     if (
         not isinstance(sources, list) or not sources or len(sources) > len(M365_SOURCES)
         or any(not isinstance(source, str) or source not in M365_SOURCES for source in sources)
     ):
         raise M365ConnectionError("m365_sources_invalid", "Select at least one supported Microsoft 365 source.")
-    return sorted(set().union(*(_SOURCE_CONNECT_SCOPE_NAMES[source] for source in sources)))
+    policy = get_m365_source_policy()
+    return sorted(set().union(*(m365_connect_scope_names(source, policy) for source in sources)))
 
 
-def _granted_session_sources(cache, account, config):
-    """Report cached grants, not bearer-token lifetime. Microsoft rechecks on use."""
+def _granted_session_scope_names(cache, account, config):
+    """Every permission cached for this account, lowercased and without the resource prefix."""
     home_account_id = account.get("home_account_id")
 
     def own(token):
@@ -308,9 +343,9 @@ def _granted_session_sources(cache, account, config):
         token for token in cache.search(msal.TokenCache.CredentialType.REFRESH_TOKEN) if own(token)
     ]
     if not refresh_tokens:
-        return []
+        return set()
     prefix = f"{config.graph_resource}/".lower()
-    granted = {
+    return {
         scope.lower().removeprefix(prefix)
         for token in [
             *refresh_tokens,
@@ -318,9 +353,18 @@ def _granted_session_sources(cache, account, config):
         ] if own(token)
         for scope in str(token.get("target") or "").split()
     }
+
+
+def _granted_session_sources(cache, account, config):
+    """Report cached grants, not bearer-token lifetime. Microsoft rechecks on use.
+
+    A source counts as connected once its read permissions are granted; permissions an
+    administrator turned on later are reported separately, as a reconnect to pick up.
+    """
+    granted = _granted_session_scope_names(cache, account, config)
     return [
         source for source in M365_SOURCES
-        if {name.lower() for name in _SOURCE_CONNECT_SCOPE_NAMES[source]} <= granted
+        if {name.lower() for name in _SOURCE_SCOPE_NAMES[source]} <= granted
     ]
 
 
@@ -732,7 +776,8 @@ class M365ConnectionService:
         _validate_callback_uri(redirect_uri)
         required = set().union(*(_SOURCE_SCOPE_NAMES[source] for source in sources))
         if scopes is None:
-            required = set().union(*(_SOURCE_CONNECT_SCOPE_NAMES[source] for source in sources))
+            policy = get_m365_source_policy()
+            required = set().union(*(m365_connect_scope_names(source, policy) for source in sources))
         else:
             allowed = required | set().union(*(_SOURCE_OPTIONAL_SCOPE_NAMES[source] for source in sources))
             normalized_optional = normalize_m365_scopes(scopes, config)
@@ -889,6 +934,9 @@ class M365ConnectionService:
             return {
                 "status": "available" if connection["status"] == "connected" else "reconnect_required",
                 "sources": list(connection["sources"]), "persistence": "saved",
+                "missing_permissions": m365_missing_source_scopes(
+                    connection["sources"], connection.get("authorized_scopes"),
+                ),
                 "connected_at": connection["connected_at"],
                 "persistence_message": (
                     "Saved for chat across sign-ins. Microsoft and your organization's policies "
@@ -897,7 +945,7 @@ class M365ConnectionService:
             }
         readiness = self.chat_readiness_provider()
         result = {
-            "status": "not_connected", "sources": [], "persistence": "session",
+            "status": "not_connected", "sources": [], "persistence": "session", "missing_permissions": {},
             "persistence_message": readiness["message"] or (
                 "Reconnect once to save this chat connection across sign-ins."
             ),
@@ -927,6 +975,9 @@ class M365ConnectionService:
                 account = select_m365_account(accounts, user_id, tenant_id)
                 result["status"] = "available"
                 result["sources"] = _granted_session_sources(cache, account, config)
+                result["missing_permissions"] = m365_missing_source_scopes(
+                    result["sources"], _granted_session_scope_names(cache, account, config),
+                )
                 if any(
                     token.get("home_account_id") == account["home_account_id"]
                     and token.get("client_id") == config.client_id
@@ -1001,7 +1052,7 @@ class M365ConnectionService:
             sources = [
                 source for source in M365_SOURCES
                 if source in (sources or []) or source in connection["sources"]
-                or _SOURCE_CONNECT_SCOPE_NAMES[source] <= {
+                or _SOURCE_SCOPE_NAMES[source] <= {
                     scope.rsplit("/", 1)[-1] for scope in required
                 }
             ]
@@ -1009,7 +1060,7 @@ class M365ConnectionService:
             names = _scope_names(required, config)
             sources = [
                 source for source in M365_SOURCES
-                if {name.lower() for name in _SOURCE_CONNECT_SCOPE_NAMES[source]}.issubset(names)
+                if {name.lower() for name in _SOURCE_SCOPE_NAMES[source]}.issubset(names)
             ]
         client = self.msal_factory(msal.SerializableTokenCache(), config)
         flow = client.initiate_auth_code_flow(
@@ -1436,13 +1487,21 @@ def preflight_m365_chat_authentication(manifests, context):
     if context.workflow_id:
         return
     sources = set()
+    scope_names = set()
     for manifest in manifests:
         action_type = manifest.get("type")
-        if action_type in M365_ACTION_DEFINITIONS and get_m365_remote_function_names(action_type, manifest):
-            sources.add(M365_ACTION_DEFINITIONS[action_type]["source"])
+        if action_type not in M365_ACTION_DEFINITIONS:
+            continue
+        # Only operations the organization still allows (Enterprise Connections).
+        remote = restrict_m365_functions(action_type, get_m365_remote_function_names(action_type, manifest))
+        if remote:
+            source = M365_ACTION_DEFINITIONS[action_type]["source"]
+            sources.add(source)
+            # Only what these actions can do: a read-only action never needs send permissions.
+            scope_names |= m365_source_scope_names(source, remote)
     if not sources:
         return
-    scopes = sorted(set().union(*(_SOURCE_CONNECT_SCOPE_NAMES[source] for source in sources)))
+    scopes = sorted(scope_names)
     result = get_m365_access_token(scopes, context=context, include_auth_url=False)
     if result.get("access_token"):
         return

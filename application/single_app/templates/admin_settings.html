@@ -1027,6 +1027,7 @@
 
             {% include "admin/_panes/agents.html" %}
             {% include "admin/_panes/actions.html" %}
+            {% include "admin/_panes/enterprise-connections.html" %}
             {% include "admin/_panes/inbound-mcp.html" %}
 
 
@@ -2415,6 +2416,7 @@
 <script type="module" src="{{ url_for('static', filename='js/workspace/workspace-identities.js') }}?v={{ config['VERSION'] }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/workspace/workspace-file-sync.js') }}?v={{ config['VERSION'] }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/admin/admin_settings.js') }}?v={{ config['VERSION'] }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/admin/admin_enterprise_connections.js') }}?v={{ config['VERSION'] }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/support-exports.js') }}?v={{ config['VERSION'] }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/admin/admin_data_management.js') }}?v={{ config['VERSION'] }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/admin/admin_model_endpoints.js') }}"></script>

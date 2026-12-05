@@ -44,6 +44,7 @@ import { CapabilityModelPicker } from '../components/admin/CapabilityModelPicker
 import { ChatModeNotice } from '../components/admin/ChatModeNotice';
 import { ClassificationCategoriesEditor } from '../components/admin/ClassificationCategoriesEditor';
 import { ColorSchemeEditor } from '../components/admin/ColorSchemeEditor';
+import { GlassOpacityPreview } from '../components/admin/GlassOpacityPreview';
 import { ConnectionTest } from '../components/admin/ConnectionTest';
 import { ControlCenterAccessMatrix } from '../components/admin/ControlCenterAccessMatrix';
 import { ConversationCacheMetrics } from '../components/admin/ConversationCacheMetrics';
@@ -62,6 +63,7 @@ import { FileProcessingLogCleanup } from '../components/admin/FileProcessingLogC
 import { FileSyncTargetManager } from '../components/admin/FileSyncTargetManager';
 import { FrontDoorRedirectPreview } from '../components/admin/FrontDoorRedirectPreview';
 import { GlobalIdentitiesList } from '../components/admin/GlobalIdentitiesList';
+import { M365EnterpriseConnection } from '../components/admin/M365EnterpriseConnection';
 import { GroupAssignmentField } from '../components/admin/GroupAssignmentField';
 import { InboundMcpNotice } from '../components/admin/InboundMcpNotice';
 import { KeyVaultReminders } from '../components/admin/KeyVaultReminders';
@@ -1799,6 +1801,8 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                     );
                 case 'global-identities-list':
                     return <GlobalIdentitiesList key={key} help={field.help} />;
+                case 'm365-enterprise-connection':
+                    return <M365EnterpriseConnection key={key} help={field.help} />;
                 case 'global-agents-manager':
                     // The editor's template gallery reads the saved setting, so the shortcut does too.
                     return (
@@ -2028,6 +2032,8 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                             onChange={(next) => field.key && setValue(field.key, next)}
                         />
                     );
+                case 'glass-opacity-preview':
+                    return <GlassOpacityPreview key={key} value={readSibling('v2_glass_opacity_percent')} />;
                 case 'document-classification-categories':
                     return (
                         <ClassificationCategoriesEditor

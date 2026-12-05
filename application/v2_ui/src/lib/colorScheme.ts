@@ -14,6 +14,8 @@
 // The checksum is unkeyed on purpose so a card works on any SimpleChat site. It catches a card
 // edited after it was made; the server still validates every value before saving it.
 
+import { glassOpacityDeclarations } from './glassOpacity';
+
 export const PALETTE_TOKENS = [
     'accent',
     'onAccent',
@@ -265,10 +267,12 @@ export function paletteDeclarations(palette: Palette, base: ColorBase): Record<s
         '--backdrop-tint-a': rgba(palette.accent, dark ? 0.26 : 0.28),
         '--backdrop-tint-b': rgba(mixColors(palette.accent, '#A078FF', 0.5), dark ? 0.2 : 0.22),
         '--backdrop-tint-c': rgba(mixColors(palette.accent, '#56C4FF', 0.5), dark ? 0.18 : 0.2),
-        '--surface-1': rgba(palette.panel, dark ? 0.55 : 0.62),
-        '--surface-2': rgba(palette.panel, dark ? 0.7 : 0.74),
-        '--surface-3': rgba(palette.panel, dark ? 0.85 : 0.86),
-        '--surface-modal': rgba(palette.panel, 0.97),
+        // The palette's glass. theme.css turns these into the --surface-* tokens with the
+        // administrator's glass opacity (glassOpacity.ts).
+        '--surface-1-base': rgba(palette.panel, dark ? 0.55 : 0.62),
+        '--surface-2-base': rgba(palette.panel, dark ? 0.7 : 0.74),
+        '--surface-3-base': rgba(palette.panel, dark ? 0.85 : 0.86),
+        '--surface-modal-base': rgba(palette.panel, 0.97),
         '--surface-solid': palette.panel,
         '--surface-sunken': dark ? 'rgb(0 0 0 / 0.25)' : rgba(palette.text1, 0.04),
         '--edge': dark ? rgba(palette.border, 0.6) : 'rgb(255 255 255 / 0.70)',
@@ -302,26 +306,33 @@ function block(selector: string, declarations: Record<string, string>): string {
 }
 
 /**
- * The stylesheet for the active colors, or an empty string for the shipped defaults.
+ * The stylesheet for the active colors and glass opacity, or an empty string for the shipped
+ * defaults.
  *
  * `html:root` and `html.dark` outrank the `:root` and `.dark` rules in theme.css whatever
  * order the two stylesheets load in. A custom user mode is a single palette, so it applies
- * to both selectors and the document is put in that mode's base by the caller.
+ * to both selectors and the document is put in that mode's base by the caller. The glass
+ * opacity applies to every palette and both modes, so its knobs go on `html:root` alone.
  */
 export function buildColorSchemeCss(options: {
     scheme: ColorScheme | null;
     custom: CustomColorMode | null;
+    /** The administrator's glass opacity setting as stored; see glassOpacity.ts. */
+    glassOpacity?: unknown;
 }): string {
+    const glass = glassOpacityDeclarations(options.glassOpacity);
+    const glassCss = Object.keys(glass).length ? block('html:root', glass) : '';
     if (options.custom) {
-        return block('html:root,html.dark', paletteDeclarations(options.custom.colors, options.custom.base));
+        return block('html:root,html.dark', paletteDeclarations(options.custom.colors, options.custom.base)) + glassCss;
     }
     if (options.scheme) {
         return (
             block('html:root', paletteDeclarations(options.scheme.light, 'light')) +
-            block('html.dark', paletteDeclarations(options.scheme.dark, 'dark'))
+            block('html.dark', paletteDeclarations(options.scheme.dark, 'dark')) +
+            glassCss
         );
     }
-    return '';
+    return glassCss;
 }
 
 /* -------------------------------------------------------------------------- */

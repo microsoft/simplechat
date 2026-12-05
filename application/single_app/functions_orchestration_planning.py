@@ -248,6 +248,36 @@ def update_planning_attempt(messages, conversation_id, message_id, turn_id, upda
     raise PlanningStateError("This planning attempt changed. Reload its saved state.")
 
 
+def mark_planning_run_started(messages, conversation_id, message_id, turn_id):
+    """Say on a question that the plan the person approved is now running. Returns the state or None.
+
+    A plan the server starts is marked by the worker that planned it. A plan the person
+    approved by hand was started by a later request, and the question kept ``awaiting_review``
+    for good: after its run had ended, the saved status still said a plan was waiting to be
+    reviewed (open item 76, from 1.0.3). The run's end is then settled like any other.
+
+    Only a question that is waiting for review is changed. Once its run has started the plan
+    is no longer one to review, so planning the question again goes through the run's own
+    retry, as it does for a plan the server started. Never raises for a question that
+    cannot be read: the run that started is not failed by its question's status.
+    """
+    if not message_id or not turn_id:
+        return None
+    for _attempt in range(5):
+        try:
+            question, state = _read_question(messages, conversation_id, message_id, turn_id)
+        except PlanningStateError:
+            return None
+        if state is None or state["status"] != "awaiting_review" or state.get("run_started") is True:
+            return None
+        updated = {**state, "status": "running", "run_started": True, "updated_at": _now().isoformat()}
+        try:
+            return _replace(messages, question, updated)["metadata"][PLANNING_METADATA]
+        except CosmosAccessConditionFailedError:
+            continue
+    return None
+
+
 _RUN_END_STATES = frozenset({"completed", "failed", "cancelled"})
 _SETTLED_FROM = frozenset({"running", "completed", "failed", "cancelled"})
 _ERROR_FIELDS = ("error", "error_code", "error_stage", "error_rule", "error_attempt")

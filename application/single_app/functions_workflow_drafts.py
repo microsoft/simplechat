@@ -58,6 +58,7 @@ from functions_file_sync import (
     is_file_sync_enabled_for_user,
 )
 from functions_group_workflows import build_group_workflow_document
+from functions_m365_enterprise import M365_SOURCE_ORDER
 from functions_personal_workflows import (
     WORKFLOW_FILE_SYNC_MAX_SOURCES,
     build_personal_workflow_document,
@@ -188,6 +189,10 @@ DRAFT_ERROR_MESSAGES = {
     'merge_inputs_required': 'A merge of input documents needs at least two input documents, in merge order.',
     'merge_trigger_required': 'Merging the files a sync changed needs a File Sync trigger.',
     'merge_runner_invalid': 'A merge task merges files with code, so it has no agent runner. Remove the runner.',
+    'm365_sources_runner_invalid': (
+        'Only a task on the default model reads Microsoft 365 through m365_sources. '
+        'Remove m365_sources from an agent or merge task.'
+    ),
     'merge_options_invalid': (
         'These merge options cannot be used: each kind takes only its own options ('
         + '; '.join(
@@ -571,6 +576,12 @@ def _build_blueprint_schema():
                             'items': {'$ref': '#/$defs/handle'},
                         },
                         'merge': {'$ref': '#/$defs/merge'},
+                        # Written by the server from task_actions: the Microsoft 365 sources a
+                        # task on the default model reads through Enterprise Connections.
+                        'm365_sources': {
+                            'type': 'array', 'minItems': 1, 'maxItems': len(M365_SOURCE_ORDER), 'uniqueItems': True,
+                            'items': {'enum': list(M365_SOURCE_ORDER)},
+                        },
                     },
                 },
             },
@@ -1173,6 +1184,15 @@ def _merge_document_action(merge, task, handles):
     return action
 
 
+def _m365_source_errors(blueprint):
+    """Only a task on the default model reads Microsoft 365 through the organization's sources."""
+    return [
+        draft_error('m365_sources_runner_invalid', ('tasks', index, 'm365_sources'))
+        for index, task in enumerate(blueprint['tasks'])
+        if task.get('m365_sources') and ((task.get('runner') or {}).get('type') == 'agent' or task.get('merge'))
+    ]
+
+
 def _merge_errors(blueprint, settings):
     """Merge task rules that read no storage, so a planner can repair them in one round."""
     errors = []
@@ -1247,6 +1267,7 @@ def _blueprint_payload(blueprint, handles, *, workflow_id, user_id, settings, en
             'runner': task_runner,
             'document_action': document_action,
             'reference_ids': task_reference_ids,
+            **({'m365_sources': list(task['m365_sources'])} if task.get('m365_sources') else {}),
         })
 
     return {
@@ -1443,6 +1464,7 @@ def _checked_blueprint(user_id, blueprint, handles, *, workflow_id, settings, us
     errors = [
         *_schedule_errors(prepared['trigger'], settings),
         *_merge_errors(prepared, settings),
+        *_m365_source_errors(prepared),
         *_agent_errors(uses, handles, user_id=user_id, settings=settings, reader=reader),
         *_document_errors(uses, handles, user_id=user_id, resolver=resolver),
         *_source_errors(uses, handles, user_id=user_id, settings=settings, user_info=user_info),
@@ -1475,6 +1497,7 @@ def check_workflow_blueprint(blueprint, *, settings, handle_names=None):
         return None, [draft_error('too_many_tasks', ('tasks',), f'This workflow can have up to {task_limit} tasks.')]
     errors = list(_schedule_errors(prepared['trigger'], settings))
     errors.extend(_merge_errors(prepared, settings))
+    errors.extend(_m365_source_errors(prepared))
     if handle_names is not None:
         names = {kind: set(handle_names.get(kind) or ()) for kind in BLUEPRINT_HANDLE_KINDS}
         errors = [*_unknown_handle_errors(prepared, names), *errors]

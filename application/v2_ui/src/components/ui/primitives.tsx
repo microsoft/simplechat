@@ -4,11 +4,15 @@
 import { clsx } from 'clsx';
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 
-type PanelElevation = 'flat' | 'glass' | 'raised' | 'modal';
+type PanelElevation = 'flat' | 'card' | 'glass' | 'raised' | 'modal';
 
 const elevationClass: Record<PanelElevation, string> = {
     // `glass-flat` skips backdrop-filter, which matters for anything repeated in a list.
     flat: 'glass-flat',
+    // A card in the page: the glass surface and shadow without the blur, which would show
+    // nothing over the page backdrop and would confine any dialog the card renders in place.
+    card: 'glass-card',
+    // Blurred, for chrome that content passes under: rails, headers, drawers.
     glass: 'glass',
     raised: 'glass-raised',
     // Near-opaque; use for dialogs, which sit over arbitrary content.
@@ -23,7 +27,7 @@ interface GlassPanelProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 export function GlassPanel({
-    elevation = 'glass',
+    elevation = 'card',
     edge = false,
     className,
     children,

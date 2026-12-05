@@ -58,6 +58,16 @@ Recaptured in 1.0.5 (the answer that reports a workflow proposal is told what it
 shows). Every difference is a line number in a planner log site: functions_orchestration_schema.py
 and functions_orchestration_workflows.py gained lines above them.
 
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
+the step limit of a calculation program in the capability contracts (32 to 64) or a line
+number in a planner log site.
+
+Recaptured in 0.261.557 (workflow tasks read Microsoft 365 without an agent), under the
+all-sources-on policy the functional tests run with. Every difference is the workflow_propose
+instructions in the planner prompt (a task can run on the default model for the Microsoft 365
+sources the organization turned on in Enterprise Connections) or a line number in a planner log
+site.
+
 Recaptured in 0.261.552 (the planner revises a plan after a failed step). Every difference is
 a line number in a planner log site: the planner module gained lines above them.
 

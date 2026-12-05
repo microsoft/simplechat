@@ -6,6 +6,10 @@ from contextvars import ContextVar
 
 agent_tool_call_id = ContextVar("agent_tool_call_id", default=None)
 
+# What a reply says when its agent finished without writing anything. One sentence for a
+# first reply and for one written after a form, so neither is saved empty.
+AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply. Send the request again to get an answer.'
+
 
 class AgentInteractionRequired(RuntimeError):
     """A tool is waiting for a person, not a failed model invocation."""

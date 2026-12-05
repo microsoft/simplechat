@@ -814,6 +814,10 @@ def set_retry_attempt_state(messages, conversation_id, user_message_id, state, *
     raise ChatRetryError('The attempt status changed. Reload the conversation.', code='retry_attempt_changed')
 
 
+# What a turn that ended without a reply may be waiting on.
+WAITING_ON = ('user_input',)
+
+
 class ChatAttemptStore:
     """Submission-scoped terminal authority in the existing destination-control container.
 
@@ -900,6 +904,9 @@ class ChatAttemptStore:
             'state': record['state'],
             'user_message_id': record.get('user_message_id'),
             'updated_at': datetime.now(timezone.utc).isoformat(),
+            # What a turn that ended without a reply is waiting on, where it is waiting:
+            # a form the agent raised is not an interruption (from 1.0.2).
+            **({'waiting_on': record['waiting_on']} if record.get('waiting_on') in WAITING_ON else {}),
         }
 
     def _acknowledge(self, **fields):
@@ -946,7 +953,10 @@ class ChatAttemptStore:
             if is_soft_deleted_message(current):
                 raise ChatRetryError('This question is no longer available.', code='message_not_found', status_code=404)
             current.setdefault('metadata', {})['response_attempt'] = {
-                **attempt, **self._attempt_metadata(record),
+                # What a turn waits on is what its record says now, never what an earlier
+                # state of the question said.
+                **{key: value for key, value in attempt.items() if key != 'waiting_on'},
+                **self._attempt_metadata(record),
             }
             try:
                 self.messages.replace_item(
@@ -1173,8 +1183,8 @@ class ChatAttemptStore:
         self._acknowledge(materialized=True)
         return saved
 
-    def finish_without_reply(self, state):
-        if state not in ('completed', 'failed', 'interrupted'):
+    def finish_without_reply(self, state, *, waiting_on=None):
+        if state not in ('completed', 'failed', 'interrupted') or waiting_on not in (None, *WAITING_ON):
             raise ValueError('Invalid response terminal state.')
         for _ in range(12):
             record = self.read()
@@ -1183,6 +1193,8 @@ class ChatAttemptStore:
                     self._materialize_question(record)
                 return record
             record['state'] = state
+            if waiting_on:
+                record['waiting_on'] = waiting_on
             try:
                 record = self._replace(record)
                 self._materialize_question(record)

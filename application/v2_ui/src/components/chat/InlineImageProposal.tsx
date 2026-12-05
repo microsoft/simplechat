@@ -40,6 +40,7 @@ import { useFeature } from '../../stores/bootstrapStore';
 import { GlassButton } from '../ui/primitives';
 import { ImageLightbox } from './ImageLightbox';
 import { ImageEditor } from './ImageEditor';
+import { MarkdownOverlay } from './MarkdownOverlay';
 import { IDLE_CARD_STATE } from '../../lib/imageProposalCardState';
 import { useImageProposalScope } from './ImageProposalContext';
 import type { ChatMessage } from '../../lib/types';
@@ -152,23 +153,27 @@ function ApprovedImage({ result, alt }: { result: ChatMessage; alt: string }) {
             )}
 
             {lightboxOpen && (
-                <ImageLightbox
-                    source={source}
-                    title={alt}
-                    naming={naming}
-                    onClose={() => setLightboxOpen(false)}
-                    onEdit={editable ? () => setEditorOpen(true) : undefined}
-                />
+                <MarkdownOverlay>
+                    <ImageLightbox
+                        source={source}
+                        title={alt}
+                        naming={naming}
+                        onClose={() => setLightboxOpen(false)}
+                        onEdit={editable ? () => setEditorOpen(true) : undefined}
+                    />
+                </MarkdownOverlay>
             )}
 
             {editorOpen && (
-                <ImageEditor
-                    title={alt}
-                    imageSrc={source.src}
-                    revisions={revisions}
-                    capability={capability}
-                    onClose={() => setEditorOpen(false)}
-                />
+                <MarkdownOverlay>
+                    <ImageEditor
+                        title={alt}
+                        imageSrc={source.src}
+                        revisions={revisions}
+                        capability={capability}
+                        onClose={() => setEditorOpen(false)}
+                    />
+                </MarkdownOverlay>
             )}
         </>
     );

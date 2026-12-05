@@ -220,16 +220,22 @@ html[data-font-size='xl'] {
     --backdrop-tint-b: rgb(160 120 255 / 0.22);
     --backdrop-tint-c: rgb(86 196 255 / 0.20);
 
-    /* Glass surfaces, ordered by elevation. Alpha stays high enough in light mode that
-       long-form text over them keeps a comfortable contrast ratio. */
-    --surface-1: rgb(255 255 255 / 0.62);
-    --surface-2: rgb(255 255 255 / 0.74);
-    --surface-3: rgb(255 255 255 / 0.86);
+    /* Glass surfaces, ordered by elevation, as the palette designs them. Alpha stays high
+       enough in light mode that long-form text over them keeps a comfortable contrast
+       ratio. Nothing paints with these directly: see the --surface-* tokens below. */
+    --surface-1-base: rgb(255 255 255 / 0.62);
+    --surface-2-base: rgb(255 255 255 / 0.74);
+    --surface-3-base: rgb(255 255 255 / 0.86);
     /* Dialogs sit over arbitrary content, so they need far more opacity than chrome
        panels do. Anything translucent enough to read page text through is unusable. */
-    --surface-modal: rgb(252 253 255 / 0.97);
+    --surface-modal-base: rgb(252 253 255 / 0.97);
     --surface-solid: #ffffff;
     --surface-sunken: rgb(15 23 42 / 0.04);
+
+    /* The administrator's glass opacity (glassOpacity.ts). 0% for both is the standard
+       look; the generated color stylesheet overrides them on html:root. */
+    --glass-fill: 0%;
+    --glass-fade: 0%;
 
     /* Hairlines and the top highlight that sells the "pane of glass" read. */
     --edge: rgb(255 255 255 / 0.70);
@@ -286,12 +292,12 @@ html[data-font-size='xl'] {
     --backdrop-tint-b: rgb(139 92 246 / 0.20);
     --backdrop-tint-c: rgb(34 158 217 / 0.18);
 
-    --surface-1: rgb(255 255 255 / 0.055);
-    --surface-2: rgb(255 255 255 / 0.085);
-    --surface-3: rgb(255 255 255 / 0.12);
+    --surface-1-base: rgb(255 255 255 / 0.055);
+    --surface-2-base: rgb(255 255 255 / 0.085);
+    --surface-3-base: rgb(255 255 255 / 0.12);
     /* Built from the solid dark base rather than a white overlay: a translucent white
        film over a dark backdrop stays see-through no matter how much blur is applied. */
-    --surface-modal: rgb(22 29 46 / 0.97);
+    --surface-modal-base: rgb(22 29 46 / 0.97);
     --surface-solid: #101728;
     --surface-sunken: rgb(0 0 0 / 0.25);
 
@@ -328,6 +334,23 @@ html[data-font-size='xl'] {
 
     --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.45), 0 2px 8px rgb(0 0 0 / 0.30);
     --shadow-lift: 0 16px 48px rgb(0 0 0 / 0.55), 0 4px 12px rgb(0 0 0 / 0.35);
+}
+
+/*
+ * The glass surfaces everything paints with: the palette's glass, set by the glass opacity
+ * an administrator picks under Appearance. --glass-fill mixes a surface toward its solid
+ * color (100% is fully solid); --glass-fade takes part of its tint away, so more of the
+ * backdrop shows. Mixing with `transparent` in srgb keeps the tint's color and only lowers
+ * its alpha. Dialog surfaces only fill: text behind a dialog or menu must never read
+ * through it. Declared for .dark as well, so the tokens follow the dark base values
+ * wherever that class applies.
+ */
+:root,
+.dark {
+    --surface-1: color-mix(in srgb, color-mix(in srgb, var(--surface-1-base), transparent var(--glass-fade)), var(--surface-solid) var(--glass-fill));
+    --surface-2: color-mix(in srgb, color-mix(in srgb, var(--surface-2-base), transparent var(--glass-fade)), var(--surface-solid) var(--glass-fill));
+    --surface-3: color-mix(in srgb, color-mix(in srgb, var(--surface-3-base), transparent var(--glass-fade)), var(--surface-solid) var(--glass-fill));
+    --surface-modal: color-mix(in srgb, var(--surface-modal-base), var(--surface-solid) var(--glass-fill));
 }
 
 @theme inline {
@@ -460,13 +483,20 @@ html[data-font-size='xl'] {
     /*
      * The single glass primitive. backdrop-filter is genuinely expensive, so this is
      * applied to a bounded set of persistent chrome surfaces (rail, header, composer,
-     * drawers) and never to repeated list items such as message bubbles.
+     * drawers) and never to repeated list items such as message bubbles, or to the cards in
+     * a page (.glass-card below).
+     *
+     * In every backdrop-filter pair in this file the -webkit- declaration comes first and
+     * the standard one last. The production build's optimizer (Lightning CSS, run by
+     * Tailwind) keeps only the -webkit- one when it follows the standard one, and Chrome,
+     * Edge and Android Chrome read only the standard property, so in that order nothing
+     * blurred outside Safari. In this order the build keeps both.
      */
     .glass {
         background-color: var(--surface-1);
         border: 1px solid var(--edge);
-        backdrop-filter: blur(var(--blur-glass)) saturate(180%);
         -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(180%);
+        backdrop-filter: blur(var(--blur-glass)) saturate(180%);
         box-shadow: var(--shadow-glass);
     }
 
@@ -476,11 +506,26 @@ html[data-font-size='xl'] {
         border: 1px solid var(--edge);
     }
 
+    /*
+     * In-page card: the .glass surface, edge and shadow without the blur. A card sits in the
+     * page flow with only the page backdrop behind it, whose wide, soft gradients look the
+     * same blurred or not, so a blur there would cost a backdrop pass per card for nothing.
+     * It would also make each card the containing block for its fixed-position descendants
+     * and a stacking context: a dialog a card renders in place (AdminModal does) would be
+     * confined to the card, and a menu hanging past a card's edge would be drawn under the
+     * next card. GlassPanel's default elevation, SectionCard and the editor sections use it.
+     */
+    .glass-card {
+        background-color: var(--surface-1);
+        border: 1px solid var(--edge);
+        box-shadow: var(--shadow-glass);
+    }
+
     .glass-raised {
         background-color: var(--surface-2);
         border: 1px solid var(--edge);
-        backdrop-filter: blur(calc(var(--blur-glass) * 1.25)) saturate(180%);
         -webkit-backdrop-filter: blur(calc(var(--blur-glass) * 1.25)) saturate(180%);
+        backdrop-filter: blur(calc(var(--blur-glass) * 1.25)) saturate(180%);
         box-shadow: var(--shadow-lift);
     }
 
@@ -492,8 +537,8 @@ html[data-font-size='xl'] {
     .glass-modal {
         background-color: var(--surface-modal);
         border: 1px solid var(--edge);
-        backdrop-filter: blur(calc(var(--blur-glass) * 1.5)) saturate(180%);
         -webkit-backdrop-filter: blur(calc(var(--blur-glass) * 1.5)) saturate(180%);
+        backdrop-filter: blur(calc(var(--blur-glass) * 1.5)) saturate(180%);
         box-shadow: var(--shadow-lift);
     }
 
@@ -517,6 +562,31 @@ html[data-font-size='xl'] {
         );
         pointer-events: none;
     }
+}
+
+/*
+ * The glass surface made solid, for a panel that lies over the page instead of beside it.
+ *
+ * The conversation drawer sits beside the chat from the xl breakpoint, with only the page
+ * backdrop behind its glass. Below xl it lies over the chat, where translucent glass shows the
+ * messages and their buttons through whatever the panel holds: the default glass is 62% white
+ * in light mode and 5.5% in dark, and a blur does not hide a bright bubble behind a film that
+ * thin. This paints the page backdrop into the panel, under its usual glass surface, so the
+ * panel keeps the color it has beside the chat and nothing behind it shows. Both layers are
+ * theme tokens, so every color scheme gets its own solid version, and the cards and hairlines
+ * inside the panel sit on the same color as on desktop.
+ *
+ * A utility rather than a component class, so a breakpoint variant can apply it:
+ * ConversationDrawer.tsx uses `max-xl:glass-solid`, the breakpoint of its `xl:static`.
+ *
+ * Nothing shows through an opaque panel, so it drops the glass blur as well: on a phone the
+ * drawer covers nine tenths of the screen, and a blur there would be paid for and never seen.
+ */
+@utility glass-solid {
+    background-color: var(--backdrop-base);
+    background-image: linear-gradient(var(--surface-1), var(--surface-1));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 
 @layer utilities {
@@ -869,11 +939,12 @@ html[data-font-size='xl'] {
     @media (prefers-reduced-transparency: reduce) {
         .glass,
         .glass-flat,
+        .glass-card,
         .glass-raised,
         .glass-modal {
             background-color: var(--surface-solid);
-            backdrop-filter: none;
             -webkit-backdrop-filter: none;
+            backdrop-filter: none;
         }
 
         body::before {
