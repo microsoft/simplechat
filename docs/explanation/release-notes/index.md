@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.22 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.3 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.2 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.1 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.0 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.0 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -442,6 +443,15 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.22)**
+
+#### Bug Fixes
+
+*   **Release 1.0.0 Is No Longer Filed Under Earlier Releases**
+    *   The release notes pages fold old 0.x releases into one "Earlier releases" page. The rule read only a release's minor number, so once the 1.0 line had more releases than the 12 the index shows, v1.0.0 (minor 0) was written to that page, described as "release notes for earlier versions: 1.0.0".
+    *   Only 0.x releases at or below 0.215 now count as earlier. 1.0 releases past the 12 on the index go to a 1.0 series page (`v1.0.md`), and the index links them there.
+    *   (Ref: `scripts/build_release_notes_pages.py`, `test_docs_release_notes_earlier_major_line.py`, `RELEASE_NOTES_EARLIER_RELEASES_MAJOR_LINE_FIX.md`)
+
 ### **(v1.0.18)**
 
 #### Bug Fixes
@@ -671,12 +681,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Search results that are removed because their document cannot be read, authorized or verified are now logged, with counts and reasons, so a search that found chunks and lost them can be told apart from one that found nothing.
     *   No reindex is needed.
     *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `test_chat_stream_workspace_search_failure.py`, `WORKSPACE_SEARCH_FAILURE_SILENT_IN_STREAMING_CHAT_FIX.md`)
-
-### **(v1.0.0)**
-
-#### New Features
-
-*   **SimpleChat 1.0**
-    *   SimpleChat moves from the 0.261 line to version 1.0.0, its first major release.
-    *   The version shown in the application and used for update checks is now 1.0.0. Both version comparisons in the application read it as newer than every 0.x release.
-    *   (Ref: `config.py`)
