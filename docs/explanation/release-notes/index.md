@@ -452,7 +452,7 @@ This page includes the latest release notes inline. Older release sections are s
 *   **Answers From Inputs Too Large For One Call**
     *   An answer whose inputs did not fit one model call ended as an input too large (`result_input_too_large`).
     *   The answer step now gathers what bears on the request from its inputs in as many calls as they need, dividing an input by its own structure when it alone does not fit, and writes the answer from what was gathered. The check still asks the original inputs, so anything gathered wrongly comes back as a finding.
-    *   Only a single input that cannot be divided and does not fit one call still ends that way. An answer that carries a native audit table, and a document transformation, are written in one call as before.
+    *   Only a single input that cannot be divided and does not fit one call still ends that way. Inputs that would need more than 24 gathering calls end the step, and the server does not start the same attempt again by itself. An answer that carries a native audit table, and a document transformation, are written in one call as before.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_answer_gathering.py`, `functions_orchestration_composition.py`, `functions_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
 

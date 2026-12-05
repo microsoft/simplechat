@@ -190,7 +190,9 @@ Section 6.5; from 1.0.8 (`functions_answer_gathering.py`).
 Nothing is cut off and nothing is dropped without being reported. `result_input_too_large`
 remains only for a single input that cannot be divided and does not fit one call.
 `result_gather_call_limit` ends a writing that would need more than 24 gathering calls, the
-ceiling of the check's evidence calls.
+ceiling of the check's evidence calls. The step fails as `result_invalid` marked
+`repeats_on_retry`: the same inputs need as many calls again, so the server does not start
+that attempt again by itself.
 
 With the setting on, inputs of more than 8 MiB in total are no longer refused as
 `result_requires_streaming`. They are gathered, or, where gathering is not used, refused as
@@ -325,13 +327,14 @@ that existed before.
   evidence that needs several calls, a check entered again, replies the check cannot use, an
   item only stated as absent, and the whole check through the answer check with the setting on
   and off.
-- `functional_tests/test_orchestration_answer_redesign.py` (18 tests): each correction route
+- `functional_tests/test_orchestration_answer_redesign.py` (19 tests): each correction route
   and what it is given, a finding that comes back unchanged, a retained final answer, a
   broken format, every part accounted for (Markdown, tokens and JSON values), evidence divided
   by its structure, the evidence-call ceiling, carried verdicts, the gathering rules, an answer
   written from gathered statements through the compose step (its check asks the original
   inputs, and the writing again is given the missing item), an input that cannot be divided,
-  each new log field reaching telemetry as its value, image tokens, and the setting's default.
+  a writing that reaches its ceiling of gathering calls, each new log field reaching telemetry
+  as its value, image tokens, and the setting's default.
 - `functional_tests/test_document_analysis_evidence_matching.py`: the analysis summary record
   with its new counts.
 
@@ -352,3 +355,5 @@ Limitations:
   one call, and a missing item in them is reported, not acted on. The review text the
   existing check adds for a native audit answer is not sent to the claim calls.
 - A retained final answer is never corrected.
+- Inputs that need more than 24 gathering calls are found out only by making the 24 calls.
+  Before 1.0.8, inputs over 8 MiB in total were refused before any call.

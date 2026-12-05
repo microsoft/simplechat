@@ -690,6 +690,26 @@ def test_one_input_that_cannot_be_divided_ends_the_step_as_too_large(runtime, mo
     print("Test passed!")
 
 
+def test_a_writing_that_reaches_its_ceiling_of_gathering_calls_is_not_started_again(runtime, monkeypatch):
+    print("Testing a writing that needs more gathering calls than it may make...")
+    gather = runtime.composition.gather_statements
+    monkeypatch.setattr(
+        runtime.composition, "gather_statements",
+        lambda pieces, call, **options: gather(pieces, call, **{**options, "max_calls": 1}),
+    )
+    result, model, logs = _run(runtime, monkeypatch, _record(), [FEE])
+    assert result["status"] == "failed"
+    [failed] = [step for step in result["steps"] if step["step_id"] == "answer"]
+    assert failed["failure"]["code"] == "result_invalid"
+    # The same inputs need as many calls again: the server does not start that attempt itself.
+    assert failed["failure"]["repeats_on_retry"] is True
+    assert len(model.payloads("compose_gather")) == 1 and model.payloads("orchestration_compose") == []
+    [logged] = [extra for message, extra in logs if message.endswith("Content preparation could not complete.")]
+    assert logged["execution_code"] == "result_gather_call_limit"
+    assert logged["validation_rule"] == "gather_call_limit" and logged["gather_call_count"] == 1
+    print("Test passed!")
+
+
 def test_an_answer_check_that_does_not_pass_logs_its_findings_by_kind(runtime, monkeypatch):
     print("Testing the record of an answer check that did not pass...")
     result, _model, logs = _run(runtime, monkeypatch, FEE, [WRONG_FEE], items=(("item_1", FEE_ITEM),))
