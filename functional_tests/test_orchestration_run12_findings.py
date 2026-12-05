@@ -550,7 +550,9 @@ def test_a_run_detail_reads_each_file_once_inside_one_bounded_read(monkeypatch):
 
 def test_an_agent_that_writes_nothing_is_not_saved_as_an_empty_answer():
     chats = _read("application", "single_app", "route_backend_chats.py")
-    assert "AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply." in chats
+    contracts = _read("application", "single_app", "agent_interaction_contracts.py")
+    assert "AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply." in contracts
+    assert "from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE" in chats
     guard = chats[chats.index('"[STREAMING] Agent stream returned no assistant content."') - 700:]
     guard = guard[:1600]
     assert "if not accumulated_content.strip():" in guard

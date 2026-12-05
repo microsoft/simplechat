@@ -328,7 +328,7 @@ class PreparedDeck:
 
 
 def _refused(code: str, rule: str, **facts) -> "OfficeRenderError":
-    """A refusal of the content itself that names the rule it broke (from 1.0.1).
+    """A refusal of the content itself that names the rule it broke (from 1.0.2).
 
     Every refusal of report content was one code. In one test run a Word file and a PDF
     were refused on each of three attempts, and nothing said which of the rules below the

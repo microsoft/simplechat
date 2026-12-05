@@ -240,7 +240,7 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         "source_labels",
         # 0.261.514: the call in which the author reads its result fails; the result stands.
         "review_reply_refused", "review_reply_unreadable",
-        # 1.0.1: the author's statement that no program can be written names one thing, and
+        # 1.0.2: the author's statement that no program can be written names one thing, and
         # the server checks the name against the schema and the preparation.
         "statement_refuted", "statement_stands", "statement_unnamed", "statement_at_review",
     ],

@@ -42,7 +42,7 @@ from functions_tabular_transformations import (
 RELATIONAL_VERSION = "tabular-relate-v1"
 RELATIONAL_VERSION_V2 = "tabular-relate-v2"
 # One program over eight to ten tables reaches 32 steps: in one test run four programs were
-# exactly that long and five were returned for being longer (from 1.0.1).
+# exactly that long and five were returned for being longer (from 1.0.2).
 MAX_RELATIONAL_STEPS = 64
 MAX_RELATIONAL_SOURCES = 100
 # What the planner is told about columns and expressions. Both mirror the runtime below and are

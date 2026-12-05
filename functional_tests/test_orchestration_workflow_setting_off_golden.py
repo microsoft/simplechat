@@ -38,6 +38,10 @@ that applies whatever the gated setting says:
   f2d47fee1 (0.261.445: Plan limits on every request, one correction for an over-budget plan),
   5aea1e9eb (request_resolution.open_question).
 
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
+the step limit of a calculation program in the capability contracts (32 to 64) or a line
+number in a planner log site.
+
 Recaptured in 0.261.549 (findings of the eighth orchestration test run). Every difference is
 the calculation column rules in the capability contracts: the values allocation_status and
 cumulative_status hold.

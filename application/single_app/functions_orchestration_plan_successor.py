@@ -505,7 +505,7 @@ class PlanRevision:
             )
         # Content a renderer refused renders the same way again. In one test run a Word file
         # and a PDF were refused on each of three attempts: every revision kept the content
-        # and gave the file step a new name (from 1.0.1).
+        # and gave the file step a new name (from 1.0.2).
         again = []
         for step in _steps(final):
             if (

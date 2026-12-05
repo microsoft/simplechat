@@ -2518,7 +2518,7 @@ def _step_findings(record, steps, turn_ledger, authorize):
             finding['detail'] = authoring['last_finding']
         refusal = (row.get('failure') or {}).get('render_refusal')
         if isinstance(refusal, dict) and isinstance(refusal.get('rule'), str):
-            # A file refused for the content it was given (from 1.0.1). The rule is the
+            # A file refused for the content it was given (from 1.0.2). The rule is the
             # renderer's; the step that wrote the content is the one the planner changes.
             finding = {
                 **finding, 'author': 'content', 'code': RENDER_CONTENT_REFUSED,
