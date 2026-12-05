@@ -303,6 +303,13 @@ def _failure(error):
 _AFTER_CLOSE_OUTCOME_LOG = "outcome_log"
 _AFTER_CLOSE_QUESTION_SETTLE = "question_settle"
 _AFTER_CLOSE_RETRY_STATE = "retry_attempt_state"
+# Where an error raised after a run's answer was published and its record saved, and before
+# the run was closed, came from (from 1.0.15). The answer is published and the record says
+# saved, so the error is logged with its type and this stage, the next step still runs and
+# the client is told the saved outcome.
+_AFTER_PUBLISH_CONVERSATION_TOUCH = "conversation_touch"
+_AFTER_PUBLISH_SHARED_THREAD_MIRROR = "shared_thread_mirror"
+_AFTER_PUBLISH_USAGE_REPORT = "usage_report"
 
 
 def _log_failure(message, record, error, *, stage="execution"):
@@ -1652,52 +1659,53 @@ class HarnessExecution:
         return enriched
 
     def _touch_conversation(self, documents, message=None):
-        # Cache/citation integrations belong after application initialization and
-        # never determine whether the authoritative assistant message committed.
+        """Refresh the conversation's cited documents and its last update after the publish.
+
+        Cache/citation integrations belong after application initialization and never
+        determine whether the authoritative assistant message committed. An error here,
+        including one from its imports, is raised to ``_finalize``, which logs it with the
+        stage ``conversation_touch`` (from 1.0.15).
+        """
         from functions_citation_tracking import merge_cited_documents_into_conversation
         from functions_conversation_cache import invalidate_conversation_cache_for_item
         from functions_m365_citations import merge_m365_items_into_conversation
 
-        try:
-            for _ in range(3):
-                conversation = self._read_conversation()
-                if documents:
-                    merge_cited_documents_into_conversation(conversation, documents)
-                if message is not None:
-                    # The answer's cited or read Microsoft 365 items join the Documents list.
-                    merge_m365_items_into_conversation(conversation, message)
-                conversation["last_updated"] = _now_iso()
-                try:
-                    saved = self._bootstrap.config.cosmos_conversations_container.replace_item(
-                        item=conversation["id"], body=conversation, etag=conversation["_etag"],
-                        match_condition=MatchConditions.IfNotModified,
-                    )
-                except CosmosAccessConditionFailedError:
-                    continue
-                invalidate_conversation_cache_for_item(saved, reason="orchestration_completed")
-                break
-        except Exception as exc:
-            _log_failure("The saved conversation index could not be refreshed.", self.record, exc)
+        for _ in range(3):
+            conversation = self._read_conversation()
+            if documents:
+                merge_cited_documents_into_conversation(conversation, documents)
+            if message is not None:
+                # The answer's cited or read Microsoft 365 items join the Documents list.
+                merge_m365_items_into_conversation(conversation, message)
+            conversation["last_updated"] = _now_iso()
+            try:
+                saved = self._bootstrap.config.cosmos_conversations_container.replace_item(
+                    item=conversation["id"], body=conversation, etag=conversation["_etag"],
+                    match_condition=MatchConditions.IfNotModified,
+                )
+            except CosmosAccessConditionFailedError:
+                continue
+            invalidate_conversation_cache_for_item(saved, reason="orchestration_completed")
+            break
 
     def _mirror_to_shared_thread(self, answer):
         """Show a shared conversation's answer to every participant, replying to its question.
 
-        Collaboration storage loads only for a shared conversation's backing conversation, and
-        a mirror failure never changes the run's own published answer.
+        Collaboration storage loads only for a shared conversation's backing conversation. A
+        mirror failure never changes the run's own published answer: an error here, including
+        one from its import, is raised to ``_finalize``, which logs it with the stage
+        ``shared_thread_mirror`` (from 1.0.15).
         """
         from functions_orchestration_collaboration import (
-            is_orchestration_backing, log_mirror_failure, mirror_orchestration_answer,
+            is_orchestration_backing, mirror_orchestration_answer,
         )
 
-        try:
-            conversation = self._read_conversation()
-            if is_orchestration_backing(conversation):
-                mirror_orchestration_answer(
-                    conversation, answer, user_message_id=self.record.get("user_message_id"),
-                    owner_user_id=self.record["user_id"],
-                )
-        except Exception as exc:
-            log_mirror_failure("answer", exc)
+        conversation = self._read_conversation()
+        if is_orchestration_backing(conversation):
+            mirror_orchestration_answer(
+                conversation, answer, user_message_id=self.record.get("user_message_id"),
+                owner_user_id=self.record["user_id"],
+            )
 
     def _reads_workflow_results(self):
         return any(
@@ -2203,10 +2211,33 @@ class HarnessExecution:
             except Exception as exc:
                 _log_failure("A chat content incident could not be recorded.", self.record, exc)
         if self._bootstrap is not None:
-            self._touch_conversation(documents, document)
-            self._mirror_to_shared_thread(saved)
-            # Usage reporting counts plans like any other reply, once per run and model.
-            log_plan_token_usage(self.record, usage_rows, status=status, message_id=message_id)
+            # The answer is published and the record says saved (from 1.0.15). An error in one
+            # of these steps is logged with its type and stage, the next step still runs, and
+            # what the client is told stays the saved outcome. Before, an error that escaped a
+            # step reached _finish, which saved the run as failed and told the client its
+            # message was not saved.
+            try:
+                self._touch_conversation(documents, document)
+            except Exception as exc:
+                _log_failure(
+                    "The saved conversation index could not be refreshed.", self.record, exc,
+                    stage=_AFTER_PUBLISH_CONVERSATION_TOUCH,
+                )
+            try:
+                self._mirror_to_shared_thread(saved)
+            except Exception as exc:
+                _log_failure(
+                    "A published answer could not be mirrored to its shared conversation.",
+                    self.record, exc, stage=_AFTER_PUBLISH_SHARED_THREAD_MIRROR,
+                )
+            try:
+                # Usage reporting counts plans like any other reply, once per run and model.
+                log_plan_token_usage(self.record, usage_rows, status=status, message_id=message_id)
+            except Exception as exc:
+                _log_failure(
+                    "A saved run's token usage could not be reported.", self.record, exc,
+                    stage=_AFTER_PUBLISH_USAGE_REPORT,
+                )
         # What the client is told is built from the record as the close saves it, before the
         # close (from 1.0.9, item 34). Once the run is closed, nothing changes it: an error
         # after the close is logged with its type and stage. On 0.261.490 an error after the

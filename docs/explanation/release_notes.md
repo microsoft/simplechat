@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.15)**
+
+#### Bug Fixes
+
+*   **A Step After An Answer Is Published Cannot Report It As Failed**
+    *   After a run's answer was published and its record saved, three steps ran before the run was closed: refreshing the conversation's cited documents, mirroring the answer to a shared conversation and reporting token usage. An error one of them did not catch itself, such as a module it could not load, saved the run as failed and told the page its message was not saved, although the answer was published.
+    *   Each of the three steps now runs inside its own guard. An error is logged with its type, where it was raised and the step's stage (`conversation_touch`, `shared_thread_mirror`, `usage_report`). The next step still runs, and the page is told the saved outcome.
+    *   A failed mirror of an answer is now logged with the run's other records, with the run's hashed ids. A question's mirror keeps the collaboration record.
+    *   Codes, the error's type and its code location only: no message text or user identifier.
+    *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)
+
 ### **(v1.0.9)**
 
 #### New Features
