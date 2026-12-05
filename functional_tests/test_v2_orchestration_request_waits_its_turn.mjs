@@ -1,6 +1,6 @@
 // test_v2_orchestration_request_waits_its_turn.mjs
-// Version: 1.0.2
-// Implemented in: 1.0.2
+// Version: 1.0.3
+// Implemented in: 1.0.3
 // Executes the real plan request with only HTTP replaced. A request sent while the turn
 // before it is still being worked on waits its turn and is sent again, instead of being
 // given back to the person as an error (open item 61 of the orchestration loop proposal).

@@ -1093,7 +1093,7 @@ def _readable_narrative_sources(manifest, document_ids, *, required=()):
     A step that was given spreadsheets or files that cannot be read as text beside documents
     it can read was refused whole (open item 87). It now reads the documents and reports the
     others, as principle 5 of the loop proposal says a source that cannot be used is reported
-    and not refused (from 1.0.2). A step with nothing it can read, or without a source it
+    and not refused (from 1.0.3). A step with nothing it can read, or without a source it
     cannot do without (``required``, such as the document a comparison starts from), is
     refused as before.
 

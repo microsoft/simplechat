@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.2)**
+### **(v1.0.3)**
 
 #### New Features
 
@@ -10,7 +10,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When an attempt fails, the plan may be revised. A revised plan that reached for a capability or a source outside the plan you approved was refused, and the request ended there.
     *   The planner is now told once, so it can write a plan inside what you approved, which runs without asking. A plan that still adds something is kept. The notice under the reply says what it adds, by capability and number of sources, and offers **Run the revised plan**. It runs only if you start it.
     *   A plan that adds a step which acts outside the conversation is still refused.
-    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_recovery.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `OrchestrationRecoveryNotice.tsx`, `test_orchestration_wider_plan_approval.py`, `ORCHESTRATION_PLANNED_WORK_1_0_2.md`)
+    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_recovery.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `OrchestrationRecoveryNotice.tsx`, `test_orchestration_wider_plan_approval.py`, `ORCHESTRATION_PLANNED_WORK_1_0_3.md`)
 
 *   **A Message Sent While The Last One Is Still Being Worked On Waits Its Turn**
     *   A request sent while the request before it was still being worked on in the same conversation was refused, and had to be sent again by hand.

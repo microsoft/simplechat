@@ -254,7 +254,7 @@ def mark_planning_run_started(messages, conversation_id, message_id, turn_id):
     A plan the server starts is marked by the worker that planned it. A plan the person
     approved by hand was started by a later request, and the question kept ``awaiting_review``
     for good: after its run had ended, the saved status still said a plan was waiting to be
-    reviewed (open item 76, from 1.0.2). The run's end is then settled like any other.
+    reviewed (open item 76, from 1.0.3). The run's end is then settled like any other.
 
     Only a question that is waiting for review is changed. Once its run has started the plan
     is no longer one to review, so planning the question again goes through the run's own

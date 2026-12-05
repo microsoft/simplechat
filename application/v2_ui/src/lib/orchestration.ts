@@ -1430,7 +1430,7 @@ function waitFor(milliseconds: number, signal?: AbortSignal): Promise<boolean> {
 /**
  * Plan one request. A request sent while the turn before it is still being worked on waits
  * its turn here and is sent again when that turn has finished, instead of being given back
- * to the person as an error (from 1.0.2). The server admits one turn of a conversation at a
+ * to the person as an error (from 1.0.3). The server admits one turn of a conversation at a
  * time and refuses the next with `turn_in_progress` before anything of it is saved, so
  * sending it again repeats nothing. Stopping the request ends the wait.
  */

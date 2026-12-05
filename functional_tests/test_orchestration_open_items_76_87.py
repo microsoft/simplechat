@@ -2,8 +2,8 @@
 # test_orchestration_open_items_76_87.py
 """
 Functional test for two open items of the orchestration loop proposal.
-Version: 1.0.2
-Implemented in: 1.0.2
+Version: 1.0.3
+Implemented in: 1.0.3
 
 This test ensures that a question whose plan the person approved by hand says its run
 started and how it ended (item 76), and that a text-reading step reads the documents it
