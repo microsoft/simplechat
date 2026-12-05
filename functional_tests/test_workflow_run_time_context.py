@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the calendar workflow run time prompt context.
-Version: 0.261.343
+Version: 1.0.7
 Implemented in: 0.261.202
 
 This test ensures that a workflow whose stored schedule is a calendar schedule tells the model
@@ -27,6 +27,7 @@ import importlib.util
 import json
 import sys
 import types
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -134,6 +135,9 @@ class PromptHarness:
             "current_workflow_execution": lambda: None,
             "_get_workflow_run_record": lambda workflow, run_id: copy.deepcopy(self.prior_run),
             "_save_workflow_run_record": lambda workflow, run_record: None,
+            # The run's Microsoft 365 time zone reaches the tools, never a prompt; it has its own
+            # test, test_workflow_runner_m365_time_zone.py.
+            "m365_display_time_zone": lambda time_zone: nullcontext(),
             "_raise_if_workflow_run_cancelled": lambda workflow, run_id: None,
             "_execute_cancelable_workflow_step": lambda workflow, run_id, operation: operation(),
             "workflow_unit": lambda name, operation, inputs=None, replay_safe=False: operation(),
