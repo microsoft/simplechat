@@ -1,7 +1,7 @@
 # Workflow Proposal Answer Matches the Card Fix
 
-Version: 0.261.558
-Fixed in: 0.261.558
+Version: 1.0.5
+Fixed in: 1.0.5
 
 ## Issue
 
@@ -91,7 +91,7 @@ approval.
 | `application/single_app/functions_orchestration_executor.py` | Records each proposal's outcome when its step ends |
 | `application/single_app/functions_orchestration_deliverables.py` | `PROPOSAL_OUTCOME_*`, the brief's `step_id`, guidance by outcome, `proposed_workflow_reports` |
 | `application/single_app/functions_orchestration_composition.py` | Gives the outcomes to the guidance, to the answer's inputs and to the check's evidence |
-| `application/single_app/config.py` | Version 0.261.558 |
+| `application/single_app/config.py` | Version 1.0.5 |
 
 ## Testing
 

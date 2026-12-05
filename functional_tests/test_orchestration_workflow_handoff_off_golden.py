@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 0.261.558
+Version: 1.0.5
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -54,7 +54,7 @@ that applies whatever the gated setting says:
   document_limit_exceeded error), 8a2e9af15 (planner log refusal counts), and in the routes
   e7c179a0f (model_scope_type/model_scope_id) and 785b14b7d (public_source_policy).
 
-Recaptured in 0.261.558 (the answer that reports a workflow proposal is told what its card
+Recaptured in 1.0.5 (the answer that reports a workflow proposal is told what its card
 shows). Every difference is a line number in a planner log site: functions_orchestration_schema.py
 and functions_orchestration_workflows.py gained lines above them.
 

@@ -2,11 +2,11 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 0.261.558
+Version: 1.0.5
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241
-A compiled plan runs its workflow proposal first: 0.261.558
+A compiled plan runs its workflow proposal first: 1.0.5
 
 This test ensures that chat orchestration offers workflow_propose only when workflow proposals
 are turned on and available to the requester, and checks each proposal against the draft rules
@@ -614,7 +614,7 @@ def test_the_planner_is_offered_the_capability_and_only_the_handle_catalog(monke
     record = _record()
     kind, plan = _plan_request(monkeypatch, planning, [_raw_plan([ANSWER, _propose(_blueprint(planning))])], record)
     assert kind == "plan"
-    # The proposal runs first, so the answer is told what its card shows (from 0.261.558).
+    # The proposal runs first, so the answer is told what its card shows (from 1.0.5).
     assert [step["capability_id"] for step in plan["steps"]] == ["workflow_propose", "compose"]
     assert _step(plan, "propose")["arguments"]["blueprint"]["trigger"]["timezone"] == ZONE
     assert len(record.calls) == 1
