@@ -245,6 +245,9 @@ def _chat_continue(item, user_id):
                 "conversation_id": item["conversation_id"], "user_id": user_id,
                 "role": "assistant", "content": str(result),
                 "created_at": datetime.now(timezone.utc).isoformat(),
+                # The time a conversation is ordered by (from 1.0.1): without it the answer
+                # was listed before the first question.
+                "timestamp": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
                 "metadata": {"action_credential_continuation": True},
                 "agent_name": target.get("name"),
                 "agent_display_name": target.get("display_name") or target.get("name"),

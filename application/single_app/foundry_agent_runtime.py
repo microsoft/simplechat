@@ -102,6 +102,44 @@ class FoundryAgentInvocationError(RuntimeError):
     """Raised when the Foundry agent invocation cannot be completed."""
 
 
+_RUN_ERROR_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+_RUN_ERROR_READ_SECONDS = 5
+
+
+def _run_error_name(value):
+    """A provider's code as a name, or None. A code is a short word, never a sentence."""
+    value = getattr(value, "value", value)
+    return value if isinstance(value, str) and _RUN_ERROR_NAME.fullmatch(value) else None
+
+
+async def _last_run_error(runs, thread):
+    """Why the latest run of a thread ended, in the provider's own codes. Never raises.
+
+    Returns ``{"code", "status", "incomplete_reason"}`` with the names that were present,
+    or None when the thread has no run or it cannot be read in a few seconds.
+    """
+    thread_id = getattr(thread, "id", None)
+    if not isinstance(thread_id, str) or not thread_id or not callable(getattr(runs, "list", None)):
+        return None
+
+    async def read():
+        async for run in runs.list(thread_id=thread_id, limit=1, order="desc"):
+            found = {
+                "code": _run_error_name(getattr(getattr(run, "last_error", None), "code", None)),
+                "status": _run_error_name(getattr(run, "status", None)),
+                "incomplete_reason": _run_error_name(
+                    getattr(getattr(run, "incomplete_details", None), "reason", None),
+                ),
+            }
+            return {name: value for name, value in found.items() if value} or None
+        return None
+
+    try:
+        return await asyncio.wait_for(read(), _RUN_ERROR_READ_SECONDS)
+    except Exception:
+        return None
+
+
 class FoundryAgentUserAuthenticationRequired(FoundryAgentInvocationError):
     """Raised when delegated Foundry access needs user consent or sign-in."""
 
@@ -671,10 +709,22 @@ async def _execute_foundry_agent(
             if client.agents is not agent_operations or client.agents.runs is not captured_runs:
                 invocation_capture.refuse()
 
-        async for response in azure_agent.invoke(**invoke_kwargs):
-            if invocation_capture is not None:
-                captured_runs.require_observed_run()
-            responses.append(response)
+        try:
+            async for response in azure_agent.invoke(**invoke_kwargs):
+                if invocation_capture is not None:
+                    captured_runs.require_observed_run()
+                responses.append(response)
+        except (asyncio.CancelledError, OrchestrationExecutionStopped):
+            raise
+        except Exception as invoke_error:
+            # The provider says why a run failed in the run's own record, as a code. The
+            # error raised here holds it only inside a sentence (from 1.0.1).
+            run_error = await _last_run_error(
+                original_runs or getattr(client.agents, "runs", None), delegation_thread,
+            )
+            if run_error:
+                invoke_error.provider_run_error = run_error
+            raise
 
         if invocation_capture is not None:
             captured_runs.require_observed_run()

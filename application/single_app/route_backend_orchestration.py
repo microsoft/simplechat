@@ -158,7 +158,9 @@ from functions_orchestration_recovery import (
     revision_basis, successor_reused_step_ids, validate_resume,
     reconcile_for_reading,
 )
-from functions_orchestration_plan_successor import ATTEMPT_OUTCOME_OBSERVATION, PlanRevision
+from functions_orchestration_plan_successor import (
+    ATTEMPT_OUTCOME_OBSERVATION, PlanRevision, RENDER_CONTENT_REFUSED, refused_content_producers,
+)
 from functions_orchestration_correction import turn_call_budget
 from functions_orchestration_memory import (
     OrchestrationMemoryError,
@@ -2498,6 +2500,18 @@ def _step_findings(record, steps, turn_ledger, authorize):
         authoring = _calculation_authoring_row(record, row, authorize)
         if isinstance(authoring, dict) and isinstance(authoring.get('last_finding'), dict):
             finding['detail'] = authoring['last_finding']
+        refusal = (row.get('failure') or {}).get('render_refusal')
+        if isinstance(refusal, dict) and isinstance(refusal.get('rule'), str):
+            # A file refused for the content it was given (from 1.0.1). The rule is the
+            # renderer's; the step that wrote the content is the one the planner changes.
+            finding = {
+                **finding, 'author': 'content', 'code': RENDER_CONTENT_REFUSED,
+                'rule': refusal['rule'],
+                'detail': {
+                    'the_file_was_refused_for_the_content_it_was_given': deepcopy(refusal),
+                    'content_written_by_steps': refused_content_producers(record.get('plan'), row['step_id']),
+                },
+            }
         if (row.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE:
             # What the answer's check said the answer could only state as not found. The
             # requirement and the check's reason, as the run saved them.

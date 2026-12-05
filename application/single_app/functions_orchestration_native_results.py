@@ -1274,8 +1274,9 @@ def _prepared_program_prompt(
         "relevant population before filtering: retain explicit unknown and excluded dispositions "
         "instead of turning an excluded record into a missing one or dropping it. If no program "
         "in the supplied schema can compute what the question asks from this preparation, return "
-        'exactly {"cannot_be_written": {"reason": "<the operation or input that is missing>"}} '
-        "and no program."
+        'exactly {"cannot_be_written": {"missing": "<operation, column, dataset or limit>", '
+        '"name": "<the name of that one thing>", "reason": "<why it is needed>"}} and no program. '
+        "The name is checked against the schema and the preparation."
     )
     if (correction or {}).get("category") == RESULT_REVIEW:
         instructions += (
@@ -1468,6 +1469,80 @@ def _author_statement(program):
     reason = said.get("reason") if isinstance(said, dict) else said
     reason = " ".join(reason.split()) if isinstance(reason, str) else ""
     return reason[:AUTHOR_REASON_CHARS]
+
+
+# The author's statement names one thing it says is missing, and the server checks the name
+# (from 1.0.1). In one test run the statement ended 24 of 47 calculations: 20 on the author's
+# first call and 4 after its own program had run, and 11 of those turns were then calculated
+# on a later attempt. A statement was taken as said. One the schema or the preparation
+# contradicts is now a finding for its author, like any other.
+STATEMENT_REFUTED = "relational_statement_refuted"
+STATEMENT_KINDS = ("operation", "column", "dataset", "limit")
+STATEMENT_NAME_CHARS = 200
+
+
+def _limit_was_reached(told, name):
+    """Whether a program of this step was returned for being longer than the named limit."""
+    return any(
+        isinstance(item, dict) and item.get("check") == "schema"
+        and (item.get("location") or {}).get("schema_keyword") == "maxitems"
+        and (item.get("location") or {}).get("schema_path") == name
+        for item in told or ()
+    )
+
+
+def _judge_author_statement(program, source_headers, told):
+    """Check what an author's statement names. Returns what stands, or raises the finding.
+
+    What stands is the statement with the fact that was checked: an operation the schema does
+    not have, a column or dataset the preparation does not hold, or a limit a program of this
+    step has reached. Anything else is refuted with what the schema or the preparation holds.
+    """
+    from functions_tabular_relational import (
+        TabularRelationalError, relational_operation_names, relational_program_limits,
+    )
+
+    said = program.get("cannot_be_written") if isinstance(program, dict) else None
+    kind = said.get("missing") if isinstance(said, dict) else None
+    name = said.get("name") if isinstance(said, dict) else None
+    name = " ".join(name.split())[:STATEMENT_NAME_CHARS] if isinstance(name, str) else ""
+
+    def refuted(check, **feedback):
+        return TabularRelationalError(
+            STATEMENT_REFUTED, detail={"check": check}, feedback=feedback,
+        )
+
+    if kind not in STATEMENT_KINDS or not name:
+        raise refuted(
+            "statement_names_nothing", kinds=list(STATEMENT_KINDS),
+            given_kind=kind if isinstance(kind, str) else type(kind).__name__,
+            name_given=bool(name),
+        )
+    headers = {
+        alias: tuple(names) for alias, names in (source_headers or {}).items()
+        if isinstance(names, (list, tuple))
+    }
+    if kind == "operation":
+        operations = relational_operation_names()
+        if name in operations:
+            raise refuted("statement_operation_exists", operation=name, operations=list(operations))
+    elif kind == "dataset":
+        if name in (source_headers or {}):
+            raise refuted("statement_dataset_exists", dataset=name, datasets=sorted(source_headers))
+    elif kind == "column":
+        holders = sorted(
+            alias for alias, names in headers.items()
+            if name in names or any(name == f"{alias}.{column}" for column in names)
+        )
+        if holders:
+            raise refuted("statement_column_exists", column=name, datasets=holders)
+    else:
+        limits = relational_program_limits()
+        if name not in limits:
+            raise refuted("statement_limit_unknown", limit=name, limits=limits)
+        if not _limit_was_reached(told, name):
+            raise refuted("statement_limit_not_reached", limit=name, allowed=limits[name])
+    return {"missing": kind, "name": name}
 
 
 def _unreturned_failure(error):
@@ -2149,25 +2224,47 @@ def _execute_prepared_relational(
                         )
                     statement = _author_statement(program)
                     if statement is not None:
+                        said = program["cannot_be_written"]
+                        statement_log = {
+                            **workflow_log_context(
+                                run_id=getattr(context, "run_id", None),
+                                conversation_id=getattr(context, "conversation_id", None),
+                                step_id=step["step_id"],
+                            ),
+                            "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
+                            "reason_chars": len(statement),
+                            # The kind is one of four words or not one of them; the name it
+                            # gives is the author's text and is not logged.
+                            "statement_kind": said.get("missing") if isinstance(said, dict)
+                            and said.get("missing") in STATEMENT_KINDS else "not_named",
+                            "after_result_review": (correction or {}).get("category") == RESULT_REVIEW,
+                        }
+                        try:
+                            named = _judge_author_statement(program, source_headers, told)
+                        except TabularRelationalError as refuted:
+                            log_event(
+                                "[ORCHESTRATION_NATIVE] Calculation author's statement was checked and returned.",
+                                extra={**statement_log, "statement_check": refuted.detail.get("check")},
+                            )
+                            refuted.feedback = {**(refuted.feedback or {}), "author_reason": statement}
+                            # The statement is not a program. The program its author is shown
+                            # with the finding is the last one it wrote, where there is one.
+                            program = (
+                                deepcopy(correction["program"])
+                                if isinstance((correction or {}).get("program"), dict) else None
+                            )
+                            raise refuted
                         exchange.ledger.append(
                             "step", "program_author", "observation", code=PROGRAM_NOT_EXPRESSIBLE,
                             outcome="stated", attempt=state["calls_used"], **exchange.where,
                         )
                         log_event(
                             "[ORCHESTRATION_NATIVE] Calculation author said no program can compute the step.",
-                            extra={
-                                **workflow_log_context(
-                                    run_id=getattr(context, "run_id", None),
-                                    conversation_id=getattr(context, "conversation_id", None),
-                                    step_id=step["step_id"],
-                                ),
-                                "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
-                                "reason_length": len(statement),
-                            },
+                            extra=statement_log,
                         )
                         raise TabularRelationalError(
                             PROGRAM_NOT_EXPRESSIBLE, detail={"check": "author_statement"},
-                            feedback={"author_reason": statement},
+                            feedback={"author_reason": statement, **named},
                         )
                     if not isinstance(program, dict):
                         raise TabularRelationalError("relational_spec_invalid", detail={"check": "json_object"})
@@ -2330,13 +2427,19 @@ def _execute_prepared_relational(
                             continue
                         candidate = program if isinstance(locals().get("program"), dict) else None
                         given = correction
-                        correction = _safe_program_correction(exc) if candidate is not None else None
+                        # A statement the server refuted goes back whether or not its author
+                        # has written a program yet.
+                        statement_refuted = getattr(exc, "code", None) == STATEMENT_REFUTED
+                        correction = (
+                            _safe_program_correction(exc)
+                            if candidate is not None or statement_refuted else None
+                        )
                         new = again = False
                         if correction is not None:
                             # Every other fault the same pass finds in this program goes back with
                             # it (from 0.261.514). One finding a call cost a call for each fault.
                             try:
-                                also = _pass_findings(relational_program_findings(
+                                also = [] if statement_refuted else _pass_findings(relational_program_findings(
                                     candidate, arguments["document_ids"], source_headers,
                                 ), correction, told=told)
                             except Exception:
@@ -2348,7 +2451,7 @@ def _execute_prepared_relational(
                                 context, step, correction, state, given=given, new=new, calls_limit=calls_limit(),
                             )
                         failed = deepcopy(state)
-                        if correction is None:
+                        if correction is None or candidate is None:
                             failed.pop("program", None)
                             failed.pop("program_sha256", None)
                         else:
@@ -2358,7 +2461,9 @@ def _execute_prepared_relational(
                         failed.update({
                             "phase": "failure_saved",
                             "last_failure": correction or _unreturned_failure(exc),
-                            "completion_confirmed": correction is not None,
+                            # A saved finding is one to correct from only with the program
+                            # it is about. A refuted statement before any program has none.
+                            "completion_confirmed": correction is not None and candidate is not None,
                             "findings": list(seen), "finding_repeated": correction is not None and not new,
                             "told": deepcopy(told),
                             "token_usage": deepcopy(

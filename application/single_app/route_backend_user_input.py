@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from functools import wraps
 import hmac
+import logging
 import time
 import uuid
 
@@ -67,7 +68,7 @@ def _chat_continue(item, user_id):
     from functions_action_credential_continuation import invoke_credential_agent
     from functions_settings import get_settings
     from functions_orchestration_events import serialize_sse
-    from route_backend_chats import _persist_screened_assistant
+    from route_backend_chats import AGENT_EMPTY_REPLY_NOTE, _persist_screened_assistant
     from semantic_kernel.contents import ChatHistory
     from agent_delegation_runtime import _observed_usage, delegation_citations, delegation_usage
     from functions_user_input import services
@@ -153,11 +154,27 @@ def _chat_continue(item, user_id):
                 *(services().capture_citations(frame) if services().capture_citations else []),
                 *delegation_citations(budget),
             ]
+            written = str(result)
+            if not written.strip():
+                # An agent that ends without writing anything is not saved as an empty,
+                # completed answer: the reply says so, as it does for a first reply (from
+                # 1.0.1; one answer resumed after a form was saved with no characters). The
+                # agent is not invoked again: that would run its tools a second time.
+                log_event(
+                    "[PLUGINS] Agent answer continuation returned no assistant content.",
+                    extra={"conversation_id": item["conversation_id"], "agent_name": target.get("name")},
+                    level=logging.WARNING,
+                )
+                written = AGENT_EMPTY_REPLY_NOTE
+            saved_at = datetime.now(timezone.utc)
             message = {
                 "id": f"input_answer_{state.key_for(descriptor['checkpoint_id'])}",
                 "conversation_id": item["conversation_id"], "user_id": user_id,
-                "role": "assistant", "content": str(result),
-                "created_at": datetime.now(timezone.utc).isoformat(),
+                "role": "assistant", "content": written,
+                "created_at": saved_at.isoformat(),
+                # The time a conversation is ordered by, written as every chat message
+                # writes it. Without it the answer was listed before the first question.
+                "timestamp": saved_at.replace(tzinfo=None).isoformat(),
                 "metadata": {"user_input_answers": accepted_answers, "token_usage": usage},
                 "agent_citations": citations,
                 "agent_name": target.get("name"),

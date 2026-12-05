@@ -114,6 +114,41 @@ _CONTENT_REFUSAL_CODES = frozenset({
 })
 
 
+RENDER_REFUSAL_FACT = "render_refusal"
+_REFUSAL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]{0,79}")
+REFUSAL_MAX_FACTS = 12
+
+
+def closed_render_refusal(detail):
+    """A renderer's refusal as it may be kept and shown: its rule, names and counts only.
+
+    A value is kept when it is a count, a yes or no, a short name, or a short list of
+    those. Anything else is dropped, so no text of the content can be carried here.
+    """
+    if not isinstance(detail, dict) or not isinstance(detail.get("rule"), str):
+        return None
+    if not _REFUSAL_NAME.fullmatch(detail["rule"]):
+        return None
+
+    def plain(value):
+        return (
+            type(value) in (int, bool)
+            or isinstance(value, str) and _REFUSAL_NAME.fullmatch(value) is not None
+        )
+
+    kept = {"rule": detail["rule"]}
+    for name, value in detail.items():
+        if name == "rule" or not isinstance(name, str) or not _REFUSAL_NAME.fullmatch(name):
+            continue
+        if len(kept) > REFUSAL_MAX_FACTS:
+            break
+        if plain(value):
+            kept[name] = value
+        elif isinstance(value, (list, tuple)) and len(value) <= 40 and all(plain(item) for item in value):
+            kept[name] = list(value)
+    return kept
+
+
 def render_refuses_content(code):
     """Whether a render's failure code says the prepared content itself was refused."""
     return type(code) is str and code in _CONTENT_REFUSAL_CODES
@@ -523,6 +558,10 @@ class _RenderAttempt:
         if self.error_type is not None or not isinstance(error, BaseException):
             return
         self.error_type = type(error).__name__
+        # The rule a renderer refused the content for, where it names one (from 1.0.1).
+        self.error_refusal = closed_render_refusal(
+            getattr(error, "detail", None) or getattr(error.__cause__, "detail", None),
+        )
         # Which ownership check an abandoned attempt failed (file or run claim, expired or replaced).
         self.error_reason = getattr(error, "reason", None) if isinstance(
             getattr(error, "reason", None), str,
@@ -635,6 +674,11 @@ class _RenderAttempt:
                 "error_cause_type": self.error_cause_type,
                 "error_errno": self.error_errno,
             })
+            refusal = getattr(self, "error_refusal", None)
+            if refusal:
+                facts["render_rule"] = refusal["rule"]
+                # For the step's owner, which keeps it on the failed step. Not a log field.
+                facts[RENDER_REFUSAL_FACT] = refusal
         return facts
 
 

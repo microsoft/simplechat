@@ -64,6 +64,7 @@ def describe_web_search_exception(exc):
     status = None
     timeout = False
     connection = False
+    provider_code = None
     current = exc
     for _depth in range(4):
         if current is None:
@@ -78,10 +79,15 @@ def describe_web_search_exception(exc):
             timeout = True
         if isinstance(current, ConnectionError) or name in _CONNECTION_ERROR_NAMES:
             connection = True
+        run_error = getattr(current, 'provider_run_error', None)
+        if provider_code is None and isinstance(run_error, dict) and isinstance(run_error.get('code'), str):
+            # Why the provider's own run ended, as the provider names it (from 1.0.1).
+            provider_code = run_error['code'][:64]
         current = current.__cause__ or current.__context__
     return {
         'error_type': type(exc).__name__,
         'provider_status': status,
         'provider_timeout': timeout,
         'provider_connection': connection,
+        'provider_code': provider_code,
     }

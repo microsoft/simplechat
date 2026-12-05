@@ -211,6 +211,12 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # names only: the caller drops any other text before it reaches here.
     "evaluationoutcome", "functionname", "plugintype", "functionoutcome", "actionerrortype",
     "revisionoutcome",
+    # Found missing in the eleventh test run (0.261.555) and added in 1.0.1: what a
+    # calculation's author said was missing and which check answered it, the rule a file's
+    # content was refused for, the web search provider's own code and how the search ended,
+    # what changed in a conversation under a run, and what stood where a plan step belongs.
+    "statementkind", "statementcheck", "renderrule", "providercode", "searchstatus",
+    "contextchange", "stepvaluekind",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

@@ -37,7 +37,9 @@ from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
-from functions_orchestration_context import ConversationContextError, execution_conversation_messages
+from functions_orchestration_context import (
+    ConversationContextError, conversation_context_log_fields, execution_conversation_messages,
+)
 from functions_orchestration_deliverables import (
     charts_without_values, compose_deliverable_guidance, missing_compose_visuals, place_deck_images,
     place_image_tokens, strip_charts_without_values,
@@ -1591,6 +1593,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 ),
                 'capability_id': step['capability_id'], 'error_type': type(exc).__name__,
                 'failure_code': failure['code'],
+                **conversation_context_log_fields(exc),
                 **({'execution_code': code} if type(code) is str and code else {}),
                 **({'authority_reason': authority_reason} if type(authority_reason) is str and authority_reason else {}),
                 # An answer whose own input did not fit says by how much, as its check does.

@@ -327,9 +327,21 @@ class PreparedDeck:
     complete: bool = True
 
 
-def _require(condition: bool, code: str = "invalid_input") -> None:
+def _refused(code: str, rule: str, **facts) -> "OfficeRenderError":
+    """A refusal of the content itself that names the rule it broke (from 1.0.1).
+
+    Every refusal of report content was one code. In one test run a Word file and a PDF
+    were refused on each of three attempts, and nothing said which of the rules below the
+    content had broken. The facts are markup names and counts, never the content's text.
+    """
+    error = OfficeRenderError(code)
+    error.detail = {"rule": rule, **facts}
+    return error
+
+
+def _require(condition: bool, code: str = "invalid_input", rule: str | None = None, **facts) -> None:
     if not condition:
-        raise OfficeRenderError(code)
+        raise _refused(code, rule, **facts) if rule else OfficeRenderError(code)
 
 
 def _sequence(value: Any) -> bool:
@@ -337,7 +349,7 @@ def _sequence(value: Any) -> bool:
 
 
 def _text(value: Any) -> str:
-    _require(type(value) is str and not _XML_INVALID.search(value))
+    _require(type(value) is str and not _XML_INVALID.search(value), rule="character_a_file_cannot_hold")
     return value
 
 
@@ -727,11 +739,11 @@ class _ImageAssets:
             except OSError as exc:
                 raise OfficeRenderError("source_unavailable") from exc
             except Exception as exc:
-                raise OfficeRenderError("invalid_input") from exc
-            _require(type(content) is bytes and bool(content))
+                raise _refused("invalid_input", "image_could_not_be_read") from exc
+            _require(type(content) is bytes and bool(content), rule="image_could_not_be_read")
             context.consume(len(content))
         else:
-            raise OfficeRenderError("unsupported_content")
+            raise _refused("unsupported_content", "image_that_was_not_supplied")
         context.check()
         _require(type(content) is bytes and bool(content))
         _require(len(content) <= context.limits.max_image_bytes, "limit_exceeded")
@@ -752,7 +764,7 @@ class _ImageAssets:
         except Image.DecompressionBombError as exc:
             raise OfficeRenderError("limit_exceeded") from exc
         except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
-            raise OfficeRenderError("invalid_input") from exc
+            raise _refused("invalid_input", "image_is_not_a_picture_that_can_be_read") from exc
         context.check()
         result = _ImageData(content, width, height, extension)
         self.resolved[source] = result
@@ -848,15 +860,22 @@ class _ReportMarkupGuard(HTMLParser):
     def handle_starttag(self, tag, attrs):
         self.previous_data = False
         self.node()
-        _require(tag in _REPORT_TAGS, "unsupported_content")
-        _require(len({name for name, _ in attrs}) == len(attrs), "unsupported_content")
+        _require(tag in _REPORT_TAGS, "unsupported_content", rule="tag_not_supported", tag=tag[:40])
+        _require(
+            len({name for name, _ in attrs}) == len(attrs), "unsupported_content",
+            rule="attribute_repeated", tag=tag[:40],
+        )
         if tag not in {"br", "img", "hr"}:
             self.stack.append(tag)
             _require(len(self.stack) <= 32, "limit_exceeded")
 
     def handle_endtag(self, tag):
         self.previous_data = False
-        _require(bool(self.stack) and self.stack[-1] == tag, "unsupported_content")
+        _require(
+            bool(self.stack) and self.stack[-1] == tag, "unsupported_content",
+            rule="tag_closed_out_of_order", tag=tag[:40],
+            **({"open_tag": self.stack[-1]} if self.stack else {}),
+        )
         self.stack.pop()
 
     def handle_startendtag(self, tag, attrs):
@@ -871,16 +890,16 @@ class _ReportMarkupGuard(HTMLParser):
         _text(data)
 
     def handle_comment(self, data):
-        raise OfficeRenderError("unsupported_content")
+        raise _refused("unsupported_content", "comment_or_declaration_in_markup")
 
     def handle_decl(self, decl):
-        raise OfficeRenderError("unsupported_content")
+        raise _refused("unsupported_content", "comment_or_declaration_in_markup")
 
     def unknown_decl(self, data):
-        raise OfficeRenderError("unsupported_content")
+        raise _refused("unsupported_content", "comment_or_declaration_in_markup")
 
     def handle_pi(self, data):
-        raise OfficeRenderError("unsupported_content")
+        raise _refused("unsupported_content", "comment_or_declaration_in_markup")
 
 
 def _safe_link(value: Any, allow_fragment: bool = True) -> str:
@@ -890,15 +909,21 @@ def _safe_link(value: Any, allow_fragment: bool = True) -> str:
         parsed = urlsplit(text)
         hostname = parsed.hostname
     except ValueError as exc:
-        raise OfficeRenderError("unsupported_content") from exc
+        raise _refused("unsupported_content", "link_target_is_not_an_address") from exc
     if text.startswith("#") and allow_fragment:
         _require(bool(re.fullmatch(r"#[A-Za-z][\w.-]*", text)), "unsupported_content")
     elif parsed.scheme in {"https", "http"}:
-        _require(bool(hostname) and parsed.username is None and parsed.password is None, "unsupported_content")
+        _require(
+            bool(hostname) and parsed.username is None and parsed.password is None, "unsupported_content",
+            rule="web_link_without_a_host_or_with_a_sign_in",
+        )
     elif parsed.scheme == "mailto":
-        _require(bool(parsed.path) and not parsed.netloc, "unsupported_content")
+        _require(bool(parsed.path) and not parsed.netloc, "unsupported_content", rule="mail_link_without_an_address")
     else:
-        raise OfficeRenderError("unsupported_content")
+        raise _refused(
+            "unsupported_content", "link_scheme_not_supported",
+            scheme=parsed.scheme[:20], schemes=["https", "http", "mailto"],
+        )
     return text
 
 
@@ -911,7 +936,7 @@ class _ReportData:
 
 def _validate_report_node(node: Tag) -> None:
     name = node.name
-    _require(name in _REPORT_TAGS, "unsupported_content")
+    _require(name in _REPORT_TAGS, "unsupported_content", rule="tag_not_supported", tag=str(name)[:40])
     allowed = {"id"}
     if name == "a":
         allowed |= {"href", "title"}
@@ -923,62 +948,104 @@ def _validate_report_node(node: Tag) -> None:
         allowed.add("style")
     elif name in {"span", "div", "p"}:
         allowed.add("class")
-    _require(set(node.attrs) <= allowed, "unsupported_content")
+    _require(
+        set(node.attrs) <= allowed, "unsupported_content", rule="attribute_not_supported", tag=name,
+        attributes=sorted(str(value)[:40] for value in set(node.attrs) - allowed)[:8],
+        attributes_this_tag_may_have=sorted(allowed),
+    )
     for value in node.attrs.values():
         for text in value if isinstance(value, list) else [value]:
             _text(text)
     if name == "div":
         classes = node.get("class") or []
-        _require(len(classes) == 1, "unsupported_content")
+        _require(len(classes) == 1, "unsupported_content", rule="block_wrapper_not_supported", tag=name)
         if classes == ["codehilite"]:
             children = {"pre"}
         else:
-            _require(classes[0] in EXPORT_VISUAL_WRAPPER_CLASSES, "unsupported_content")
+            _require(
+                classes[0] in EXPORT_VISUAL_WRAPPER_CLASSES, "unsupported_content",
+                rule="block_wrapper_not_supported", tag=name,
+            )
             children = {"p"}
-        _require(all(child.name in children for child in node.children if isinstance(child, Tag)), "unsupported_content")
-        _require(not any(isinstance(child, NavigableString) and child.strip() for child in node.children), "unsupported_content")
+        _require(
+            all(child.name in children for child in node.children if isinstance(child, Tag)),
+            "unsupported_content", rule="child_not_allowed", tag=name, children_this_tag_may_hold=sorted(children),
+        )
+        _require(
+            not any(isinstance(child, NavigableString) and child.strip() for child in node.children),
+            "unsupported_content", rule="text_directly_inside", tag=name,
+        )
     if name == "p" and node.get("class"):
         _require(
             len(node["class"]) == 1 and node["class"][0] in EXPORT_VISUAL_CAPTION_CLASSES,
-            "unsupported_content",
+            "unsupported_content", rule="paragraph_class_not_supported",
         )
     if name == "span" and node.get("class"):
-        _require(node.find_parent("pre") is not None, "unsupported_content")
+        _require(node.find_parent("pre") is not None, "unsupported_content", rule="span_class_outside_a_code_block")
     if node.get("style"):
-        _require(bool(re.fullmatch(r"text-align:\s*(left|right|center);?", node["style"])), "unsupported_content")
+        _require(
+            bool(re.fullmatch(r"text-align:\s*(left|right|center);?", node["style"])), "unsupported_content",
+            rule="cell_style_is_not_an_alignment", tag=name,
+        )
     if name == "a" and node.has_attr("href"):
         _safe_link(node["href"])
-        _require(node.find_parent("a") is None, "unsupported_content")
+        _require(node.find_parent("a") is None, "unsupported_content", rule="link_inside_a_link")
     if name == "img":
-        _require(type(node.get("src")) is str and bool(node["src"]))
+        _require(type(node.get("src")) is str and bool(node["src"]), rule="image_without_a_source")
     if name == "ol" and node.has_attr("start"):
-        _require(bool(re.fullmatch(r"[1-9][0-9]{0,8}", str(node["start"]))), "unsupported_content")
+        _require(
+            bool(re.fullmatch(r"[1-9][0-9]{0,8}", str(node["start"]))), "unsupported_content",
+            rule="list_start_is_not_a_positive_number",
+        )
     if node.has_attr("id"):
-        _require(bool(re.fullmatch(r"[A-Za-z][\w.-]*", node["id"])), "unsupported_content")
-        _require(name not in {"thead", "tbody", "tr", "div"}, "unsupported_content")
+        _require(
+            bool(re.fullmatch(r"[A-Za-z][\w.-]*", node["id"])), "unsupported_content",
+            rule="id_is_not_a_name", tag=name,
+        )
+        _require(
+            name not in {"thead", "tbody", "tr", "div"}, "unsupported_content",
+            rule="id_on_a_tag_that_cannot_be_linked_to", tag=name,
+        )
     if node.find_parent("pre") is not None:
-        _require(name in {"span", "code"} and not node.has_attr("id"), "unsupported_content")
+        _require(
+            name in {"span", "code"} and not node.has_attr("id"), "unsupported_content",
+            rule="markup_inside_a_code_block", tag=name,
+        )
     children = [child.name for child in node.children if isinstance(child, Tag)]
+
+    def holds(allowed_children):
+        _require(
+            set(children) <= allowed_children, "unsupported_content", rule="child_not_allowed", tag=name,
+            children=sorted(str(value)[:40] for value in set(children) - allowed_children)[:8],
+            children_this_tag_may_hold=sorted(allowed_children),
+        )
+
     if name in _INLINE_TAGS | {"p", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th", "pre"}:
-        _require(set(children) <= _INLINE_TAGS, "unsupported_content")
+        holds(_INLINE_TAGS)
     elif name in {"ul", "ol"}:
-        _require(set(children) <= {"li"}, "unsupported_content")
+        holds({"li"})
     elif name == "li":
-        _require(set(children) <= _INLINE_TAGS | {"p", "ul", "ol"}, "unsupported_content")
+        holds(_INLINE_TAGS | {"p", "ul", "ol"})
     elif name == "table":
-        _require(set(children) <= {"thead", "tbody", "tr"}, "unsupported_content")
+        holds({"thead", "tbody", "tr"})
     elif name in {"thead", "tbody"}:
-        _require(set(children) <= {"tr"}, "unsupported_content")
+        holds({"tr"})
     elif name == "tr":
-        _require(set(children) <= {"td", "th"}, "unsupported_content")
+        holds({"td", "th"})
     if name in {"ul", "ol", "table", "thead", "tbody", "tr"}:
-        _require(not any(isinstance(child, NavigableString) and child.strip() for child in node.children), "unsupported_content")
+        _require(
+            not any(isinstance(child, NavigableString) and child.strip() for child in node.children),
+            "unsupported_content", rule="text_directly_inside", tag=name,
+        )
     if name in {"thead", "tbody", "tr", "td", "th", "li"}:
         parents = {
             "thead": {"table"}, "tbody": {"table"}, "tr": {"table", "thead", "tbody"},
             "td": {"tr"}, "th": {"tr"}, "li": {"ul", "ol"},
         }
-        _require(node.parent.name in parents[name], "unsupported_content")
+        _require(
+            node.parent.name in parents[name], "unsupported_content", rule="parent_not_allowed", tag=name,
+            parent=str(node.parent.name)[:40], parents_this_tag_may_have=sorted(parents[name]),
+        )
 
 
 def _prepare_report(report, context, image_resolver) -> _ReportData:
@@ -1008,7 +1075,10 @@ def _prepare_report(report, context, image_resolver) -> _ReportData:
         guard.feed(rendered[offset:offset + 65536])
         context.check()
     guard.close()
-    _require(not guard.stack, "unsupported_content")
+    _require(
+        not guard.stack, "unsupported_content", rule="tag_left_open",
+        **({"tag": guard.stack[-1]} if guard.stack else {}),
+    )
     soup = BeautifulSoup(rendered, "html.parser")
     root = soup
     images = {}
@@ -1030,14 +1100,14 @@ def _prepare_report(report, context, image_resolver) -> _ReportData:
         node_count += 1
         context.tick()
         _require(node_count <= context.limits.max_report_nodes and depth <= 32, "limit_exceeded")
-        _require(not isinstance(node, Comment), "unsupported_content")
+        _require(not isinstance(node, Comment), "unsupported_content", rule="comment_or_declaration_in_markup")
         if isinstance(node, NavigableString):
             _text(str(node))
             continue
-        _require(isinstance(node, Tag), "unsupported_content")
+        _require(isinstance(node, Tag), "unsupported_content", rule="comment_or_declaration_in_markup")
         _validate_report_node(node)
         if node.has_attr("id"):
-            _require(node["id"] not in ids, "unsupported_content")
+            _require(node["id"] not in ids, "unsupported_content", rule="id_used_twice", tag=node.name)
             ids.add(node["id"])
         if node.name == "a" and node.get("href", "").startswith("#"):
             anchors.add(node["href"][1:])
@@ -1046,14 +1116,21 @@ def _prepare_report(report, context, image_resolver) -> _ReportData:
             images[id(node)] = assets.resolve(node["src"])
         if node.name == "table":
             rows = node.find_all("tr")
-            _require(bool(rows), "unsupported_content")
+            _require(bool(rows), "unsupported_content", rule="table_without_rows")
             widths = [len(row.find_all(["td", "th"], recursive=False)) for row in rows]
-            _require(widths[0] > 0 and len(set(widths)) == 1, "unsupported_content")
+            _require(
+                widths[0] > 0 and len(set(widths)) == 1, "unsupported_content",
+                rule="table_rows_differ_in_cell_count", row_count=len(widths),
+                cells_in_first_row=widths[0], cell_counts_found=sorted(set(widths))[:8],
+            )
             table_cells += sum(widths)
             _require(table_cells <= context.limits.max_cells, "limit_exceeded")
             _require(widths[0] <= context.limits.max_columns, "limit_exceeded")
         stack.extend((child, depth + 1) for child in reversed(list(node.children)))
-    _require(anchors <= ids, "unsupported_content")
+    _require(
+        anchors <= ids, "unsupported_content", rule="link_to_a_place_the_file_does_not_have",
+        link_count=len(anchors - ids),
+    )
     block_count = len(list(root.children))
     if report.expected_block_count is not None:
         _require(type(report.expected_block_count) is int and report.expected_block_count >= 0)

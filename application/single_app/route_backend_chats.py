@@ -16635,6 +16635,8 @@ def register_route_backend_chats(bp):
             content_check_settings = get_settings()
         retry_question = getattr(g, 'chat_retry_question', None)
         retry_terminal_seen = False
+        # Set when the stream's agent raised a form for the person to answer.
+        waiting_for_input = False
         durable_attempt = getattr(stream_session, 'attempt_store', None)
         destination_lease = getattr(g, 'chat_destination_lease', None) if has_request_context() else None
         if has_request_context():
@@ -16645,12 +16647,14 @@ def register_route_backend_chats(bp):
         )
 
         def publish_background_event(event_text, *, direct_content=False, atomic_content=False):
-            nonlocal stream_user_message_id, retry_terminal_seen
+            nonlocal stream_user_message_id, retry_terminal_seen, waiting_for_input
             if event_text is None:
                 return False
 
             payload = _extract_sse_event_payload(event_text)
             if isinstance(payload, dict):
+                if payload.get('type') == 'user_input_required':
+                    waiting_for_input = True
                 if durable_attempt:
                     payload['submission_id'] = durable_attempt.submission_id
                     if payload.get('done') or payload.get('error') or payload.get('cancelled') or payload.get('canceled'):
@@ -16817,7 +16821,12 @@ def register_route_backend_chats(bp):
                             ))
                         if durable_attempt:
                             try:
-                                durable_attempt.finish_without_reply('interrupted')
+                                # A turn that stopped for the agent's form is waiting on the
+                                # person. It was saved as interrupted, and the page said so
+                                # above the form (from 1.0.1).
+                                durable_attempt.finish_without_reply(
+                                    'interrupted', waiting_on='user_input' if waiting_for_input else None,
+                                )
                             except (AzureError, ChatRetryError, TypeError):
                                 log_event('[STREAMING] Response terminal state remains unconfirmed.', level=logging.WARNING)
                         if stream_session:
@@ -31765,7 +31774,14 @@ def perform_research_web_searches(
         )
         if invocation_capture is not None:
             if success is not True:
-                invocation_capture.refuse()
+                try:
+                    invocation_capture.refuse()
+                except Exception as refused:
+                    # What the provider reported for the search that failed, for the step
+                    # to class its failure by. Before 1.0.1 the step ended "could not
+                    # complete" whatever the provider had said.
+                    refused.web_search_run = web_search_runs[-1] if web_search_runs else None
+                    raise
             capture_planner()
         query_results.append({
             'query_index': query_index,
@@ -31899,7 +31915,23 @@ def perform_web_search(
     def record_web_search_run(
         success, status, error=None, result_message_length=0, raw_citation_count=0,
         error_type=None, provider_status=None, provider_timeout=False, provider_connection=False,
+        provider_code=None,
     ):
+        if not success:
+            # What the provider reported, as a status and its own code. The exception
+            # record of a failed search holds only the error's type (from 1.0.1).
+            log_event(
+                "[WEB_SEARCH] A web search did not return results.",
+                extra={
+                    "conversation_id": conversation_id, "search_status": status,
+                    "error_type": str(error_type or '')[:100],
+                    "provider_status": provider_status if isinstance(provider_status, int) else None,
+                    "provider_code": provider_code if isinstance(provider_code, str) else None,
+                    "provider_timeout": bool(provider_timeout),
+                    "provider_connection": bool(provider_connection),
+                },
+                level=logging.WARNING,
+            )
         if not isinstance(web_search_runs_list, list):
             return
         final_seed_url_count = len(web_search_citations_list or []) if isinstance(web_search_citations_list, list) else initial_seed_url_count
@@ -31922,6 +31954,7 @@ def perform_web_search(
             'provider_status': provider_status if isinstance(provider_status, int) else None,
             'provider_timeout': bool(provider_timeout),
             'provider_connection': bool(provider_connection),
+            'provider_code': provider_code if isinstance(provider_code, str) else None,
         })
 
     enable_web_search = settings.get("enable_web_search")

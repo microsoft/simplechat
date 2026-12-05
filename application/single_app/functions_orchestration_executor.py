@@ -106,6 +106,7 @@ from functions_orchestration_schema import (
     failure_from_exception,
     failure_explanation,
     failure_is_transient,
+    transient_retry_wait_seconds,
     optional_input_producers,
     step_input_specs,
     plan_contract_version,
@@ -1358,8 +1359,16 @@ def _render_dependency_step(
     pending = saved_result is None or (
         type(saved_result) is dict and saved_result.get('status') == STEP_STATUS_WAITING
     )
+    refusals = []
+
+    def observe(facts):
+        facts = dict(facts or {})
+        refusal = facts.pop(rendering.RENDER_REFUSAL_FACT, None)
+        if isinstance(refusal, dict):
+            refusals.append(refusal)
+        _log_render_attempt(context, step, facts)
+
     with orchestration_file_policy(allow_generated_files=pending):
-        observe = lambda facts: _log_render_attempt(context, step, facts)
         if saved_result is None:
             result = rendering.execute_render_file(step, context, **arguments, observe_render=observe)
         else:
@@ -1377,6 +1386,11 @@ def _render_dependency_step(
             # attempt, with the two files that had already been delivered: twelve more minutes
             # for the same outcome.
             result['failure']['repeats_on_retry'] = True
+            if refusals:
+                # The rule the renderer refused the content for (from 1.0.1). It is what the
+                # planner is given when it revises the plan, so the content is written again
+                # to that rule and not rendered again as it stands.
+                result['failure']['render_refusal'] = refusals[-1]
     result = _validate_render_step_result(step, result)
     if result['status'] == STEP_STATUS_WAITING:
         wait = result['wait']
@@ -1831,7 +1845,9 @@ def _execute_dependency_plan(
                             'type': 'step', 'phase': STEP_STATUS_RUNNING, **running,
                             'summary': _TRANSIENT_RETRY_SUMMARY, 'completed': index, 'total': len(steps),
                         })
-                        if _pause_before_retry(step_cancel):
+                        if _pause_before_retry(step_cancel, delay=transient_retry_wait_seconds(
+                            result.get('failure'), _TRANSIENT_RETRY_DELAY_SECONDS,
+                        )):
                             result = _run_dependency_step(
                                 step, context, settings, user_id, emit, step_cancel, resolver,
                                 input_fingerprint=input_fingerprint, finished_stop=finished_stop,
