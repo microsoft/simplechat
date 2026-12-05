@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.1)**
+
+#### New Features
+
+*   **Agents Receive Context For Enabled Actions**
+    *   An action assigned to a local agent now supplies its description and optional selection guidance after the existing scope, governance, approval, and load checks succeed. The agent receives only actions it can use for that request.
+    *   Action authors can add a purpose, when-to-use and when-to-avoid guidance, prerequisites, side effects, and an example in the V2 Action Editor. The editor previews this context alongside enabled MCP tools and OpenAPI operations.
+    *   MCP tool descriptions with declared input/output fields and enabled OpenAPI operation descriptions with parameters and response codes help an agent distinguish similar actions. Existing action configurations remain valid because the new context is optional.
+    *   (Ref: `semantic_kernel_loader.py`, `plugin.schema.json`, `ActionEditorPage.tsx`, `ACTION_SELECTION_CONTEXT.md`)
+
 ### **(v1.0.0)**
 
 #### New Features
