@@ -170,7 +170,8 @@ from functions_orchestration_memory import (
 from functions_orchestration_planning import (
     PLANNING_HEARTBEAT_SECONDS, PLANNING_METADATA, PlanningStateError,
     cancel_planning_attempt, claim_planning_attempt, heartbeat_planning_attempt,
-    new_planning_attempt, planning_projection, planning_question_id, public_planning_message,
+    mark_planning_run_started, new_planning_attempt, planning_projection, planning_question_id,
+    public_planning_message,
     planning_was_cancelled, read_planning_attempt, record_planning_cancellation,
     require_planning_claim, settle_planning_attempt, update_planning_attempt,
 )
@@ -223,7 +224,8 @@ from functions_orchestration_planner import (
 )
 from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
-    ANSWER_STATES_GAP_CODE, answer_held, automatic_continuation, log_automatic_continuation,
+    ANSWER_STATES_GAP_CODE, OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation,
+    log_automatic_continuation,
     log_continuation_offer, one_turn_enabled, reactive_loop_enabled,
 )
 from functions_orchestration_turn_ledger import (
@@ -900,6 +902,20 @@ def _prepare_execution_stream(
             'error': 'Execution could not start. Reload the run to check its saved status.',
             'code': 'recovery_unavailable',
         }), 503
+    # A plan the person approved by hand starts here. Its question says so from now on, so
+    # the end of the run is settled on it as for a plan the server started (from 1.0.3).
+    try:
+        mark_planning_run_started(
+            cosmos_messages_container, conversation_id, record.get('user_message_id'), record.get('turn_id'),
+        )
+    except Exception as exc:
+        log_event(
+            '[ORCHESTRATION_RUNS] A question could not be marked as running.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id')),
+                'stage': 'execution_prepare', 'error_type': type(exc).__name__,
+            },
+        )
     # This attempt is followed by the server when it ends: ``after`` runs on its worker. An
     # answer step may then hold an answer that states a gap (from 0.261.555).
     execution.context.failure_followed = after is not None and reactive_loop_enabled(settings)
@@ -2569,7 +2585,8 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
         )
         plan = successor.check(outcome['document'])
         update_orchestration_run(
-            run_id, user_id, {'plan_revision': accepted_plan_revision(plan)}, conversation_id=conversation_id,
+            run_id, user_id, {'plan_revision': accepted_plan_revision(plan, wider=successor.wider)},
+            conversation_id=conversation_id,
         )
         saved = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
         if recovery_projection(reconcile_for_reading(saved, authorize)).get('revised_plan_ready') is not True:
@@ -2606,6 +2623,12 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
                 if plan is not None else None
             ),
             'not_delivered_count': len(plan.get('not_delivered') or ()) if plan is not None else None,
+            # A plan that adds to the approved one waits for the person's approval.
+            'needs_approval': bool(getattr(successor, 'wider', None)) if plan is not None else None,
+            'added_capability_count': len((getattr(successor, 'wider', None) or {}).get('capabilities') or ())
+            if plan is not None else None,
+            'added_source_count': len((getattr(successor, 'wider', None) or {}).get('sources') or ())
+            if plan is not None else None,
             'duration_ms': int((time.monotonic() - started) * 1000),
         },
     )
@@ -2844,6 +2867,15 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True), authorize,
             )
             recovery = recovery_projection(record)
+            if revised and recovery.get('revised_plan_needs_approval') is True:
+                # The plan adds a capability or a source to the approved plan. It is saved
+                # and offered; the server stops here and the person decides (from 1.0.3).
+                log_automatic_continuation(None, OUTCOME_NEEDS_APPROVAL, record)
+                turn_ledger.append(
+                    'attempt', 'server', 'recovery', run_id=run_id, outcome=OUTCOME_NEEDS_APPROVAL,
+                    code=failure.get('code'), attempt=record.get('attempt_index') or 1,
+                )
+                return False
             if not revised:
                 # The attempt holds a prepared answer and no plan that gathers more was
                 # accepted. The same plan again delivers that answer from its saved check.

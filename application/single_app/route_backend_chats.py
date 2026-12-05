@@ -31810,26 +31810,34 @@ def perform_research_web_searches(
             }
         if _execution_control is not None:
             invocation_kwargs["_execution_control"] = _execution_control
-        success = perform_web_search(
-            settings=settings,
-            conversation_id=conversation_id,
-            user_id=user_id,
-            user_message=user_message,
-            user_message_id=user_message_id,
-            chat_type=chat_type,
-            document_scope=document_scope,
-            active_group_id=active_group_id,
-            active_public_workspace_id=active_public_workspace_id,
-            web_search_query_text=query_text,
-            system_messages_for_augmentation=system_messages_for_augmentation,
-            agent_citations_list=agent_citations_list,
-            web_search_citations_list=web_search_citations_list,
-            web_search_runs_list=web_search_runs,
-            search_context_label=search_label,
-            result_types=result_types,
-            cancel_requested=cancel_requested,
-            **invocation_kwargs,
-        )
+        runs_before = len(web_search_runs)
+        try:
+            success = perform_web_search(
+                settings=settings,
+                conversation_id=conversation_id,
+                user_id=user_id,
+                user_message=user_message,
+                user_message_id=user_message_id,
+                chat_type=chat_type,
+                document_scope=document_scope,
+                active_group_id=active_group_id,
+                active_public_workspace_id=active_public_workspace_id,
+                web_search_query_text=query_text,
+                system_messages_for_augmentation=system_messages_for_augmentation,
+                agent_citations_list=agent_citations_list,
+                web_search_citations_list=web_search_citations_list,
+                web_search_runs_list=web_search_runs,
+                search_context_label=search_label,
+                result_types=result_types,
+                cancel_requested=cancel_requested,
+                **invocation_kwargs,
+            )
+        except Exception as failed:
+            # A search that failed at the provider can end here, before it returns: what
+            # the provider reported goes with the error, for the step to class it by.
+            if len(web_search_runs) > runs_before and web_search_runs[-1].get('success') is False:
+                failed.web_search_run = web_search_runs[-1]
+            raise
         if invocation_capture is not None:
             if success is not True:
                 try:

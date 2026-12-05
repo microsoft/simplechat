@@ -94,6 +94,9 @@ def stated_not_delivered(plan):
     }
 
 
+# What a plan the person must approve adds to the approved one.
+WIDER_SCOPE_FIELDS = ('capabilities', 'sources')
+
 # A file refused for the content it was given: the finding's code, as the planner reads it.
 RENDER_CONTENT_REFUSED = 'file_content_refused'
 CAPABILITY_RENDER_FILE = 'render_file'
@@ -136,13 +139,29 @@ def refused_renders(plan, rows):
     return found
 
 
-def check_successor_plan(approved, plan, kept, *, selected_document_ids=()):
+def wider_scope(wider):
+    """What a plan adds to the approved one, as it is saved and compared: sorted names only."""
+    wider = wider if isinstance(wider, dict) else {}
+    kept = {
+        name: sorted({value for value in wider.get(name) or () if isinstance(value, str)})
+        for name in WIDER_SCOPE_FIELDS
+    }
+    return {name: values for name, values in kept.items() if values}
+
+
+def check_successor_plan(approved, plan, kept, *, selected_document_ids=(), wider=None):
     """Refuse a plan that may not follow a failed attempt of ``approved``.
 
     ``kept`` are the steps whose saved results the next attempt reuses. A step that
     completed and runs again in a new attempt, such as a file that is rendered anew, is
     not one of them: it is a step to run. Raises ``PlanValidationError`` with the rule and
     the names.
+
+    ``wider`` is a dict to fill, given only for a plan the person will be asked to approve
+    (from 1.0.3). A capability the approved plan does not use and a source outside the
+    approved plan and the person's selection are then recorded in it and not refused: the
+    plan may run once the person says so, and never before. A step that acts outside the
+    conversation is refused either way.
     """
     kept = set(kept)
     earlier = {step.get('step_id'): step for step in _steps(approved)}
@@ -182,7 +201,9 @@ def check_successor_plan(approved, plan, kept, *, selected_document_ids=()):
         if step.get('enabled', True)
         and step.get('capability_id') not in approved_capabilities | {CAPABILITY_COMPOSE}
     })
-    if added:
+    if added and wider is not None:
+        wider['capabilities'] = added
+    elif added:
         raise _refused(
             'capability_outside_approved_plan',
             'A step that is to run now uses a capability the plan as approved does not use.',
@@ -195,7 +216,9 @@ def check_successor_plan(approved, plan, kept, *, selected_document_ids=()):
         value for value in selected_document_ids or () if isinstance(value, str)
     }
     unknown = sorted(set(plan_document_ids(plan, include_disabled=True)) - sources)
-    if unknown:
+    if unknown and wider is not None:
+        wider['sources'] = unknown
+    elif unknown:
         raise _refused(
             'source_outside_approved_plan',
             'A step names a source that is neither in the plan as approved nor selected for this request.',
@@ -266,6 +289,11 @@ class PlanRevision:
         self.attempt = int(record.get('attempt_index') or 1)
         self.round_number, self.round_limit = round_number, round_limit
         self.reusable = reusable
+        # What the last plan checked adds to the approved one. Empty for a plan inside it.
+        self.wider = {}
+        # Whether the planner has been told that a plan which adds to the approved one
+        # waits for the person. It is told once; a plan that still adds then stands.
+        self._wider_told = False
         self.declared_not_delivered = []
         self._not_delivered_invalid = False
 
@@ -442,7 +470,32 @@ class PlanRevision:
                 ids_that_are_not_deliverables=unknown, deliverables_of_the_approved_plan=sorted(before),
             )
         final = self.finish(plan)
-        check_successor_plan(self.approved, final, self.kept, selected_document_ids=self.selected)
+        # A plan that reaches for a capability or a source outside the approved plan is
+        # not refused: it is kept for the person's approval (open item 75, from 1.0.3).
+        added = {}
+        check_successor_plan(
+            self.approved, final, self.kept, selected_document_ids=self.selected, wider=added,
+        )
+        added = wider_scope(added)
+        if added and not self._wider_told:
+            # Told once, as a finding with the names. A plan inside the approved one runs
+            # as the next attempt without anyone being asked, so the planner is given the
+            # chance to write that plan first.
+            self._wider_told = True
+            raise _refused(
+                'plan_adds_to_the_approved_plan',
+                'The plan uses a capability or names a source that the plan as approved does not. '
+                'A plan inside the approved plan runs now. A plan that keeps these waits for the '
+                'person to approve it.',
+                **({'capabilities_not_in_the_approved_plan': added['capabilities']}
+                   if added.get('capabilities') else {}),
+                **({'sources_outside_the_approved_plan': added['sources']} if added.get('sources') else {}),
+                capabilities_the_approved_plan_uses=sorted({
+                    step.get('capability_id') for step in _steps(self.approved)
+                    if step.get('enabled', True) and isinstance(step.get('capability_id'), str)
+                } | {CAPABILITY_COMPOSE}),
+            )
+        self.wider = added
         if not any(step.get('step_id') not in self.kept for step in _steps(final)):
             raise _refused(
                 'nothing_to_run', 'The plan holds no step that is to run now.',
