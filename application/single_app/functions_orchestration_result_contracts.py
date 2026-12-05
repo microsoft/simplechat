@@ -27,6 +27,9 @@ MAX_EXTERNAL_SOURCES = 64
 # Why current access to external sources was refused when no signed-in session can supply
 # the actor's roles, for example in a background continuation.
 EXTERNAL_SESSION_UNAVAILABLE_REASON = "external_identity_session_unavailable"
+# Why a step's external results were not admitted while one of its invocations had no closing
+# record: whether a run exists for it is unknown, so the step is retried (from 1.0.17).
+EXTERNAL_INVOCATION_UNRESOLVED_REASON = "external_configuration_invocation_unresolved"
 # A generated image kept for the answer and for files. The retained value describes the
 # image; its bytes stay in the conversation's image message and are read only by the
 # server-owned image resolver after checking this digest.

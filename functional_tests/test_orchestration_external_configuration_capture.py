@@ -1,13 +1,14 @@
 # test_orchestration_external_configuration_capture.py
 """
 Functional tests for private, invocation-time Gather configuration capture.
-Version: 0.261.405
+Version: 1.0.17
 Implemented in: 0.261.127
 Acquisition-boundary coverage updated in: 0.261.129
 Pre-acquisition provider failure classification updated in: 0.261.134
 Single orchestration contract updated in: 0.261.139
 Agent and action steps trust the signed-in session, without attestation, in: 0.261.270
 Web IQ invocation capture admitted in: 0.261.405
+A failed invocation closes with its run or a record that none started in: 1.0.17
 
 Real adapters, web search and source review run with provider/page I/O doubled.
 No live provider, remote configuration or user artifact is accessed. Web search, URL
@@ -25,10 +26,15 @@ import importlib
 import json
 from pathlib import Path
 import sys
+import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 from azure.ai.agents.models import Agent, AgentThread, RunStep, ThreadMessage, ThreadRun
+from azure.core.credentials import AccessToken
+from azure.core.exceptions import HttpResponseError, ServiceRequestError, ServiceResponseError
+from azure.core.pipeline.transport import AsyncHttpTransport
+from azure.core.utils import CaseInsensitiveDict
 import pytest
 from semantic_kernel.agents import AzureAIAgent as SdkAzureAIAgent
 from semantic_kernel.agents.azure_ai.azure_ai_agent import AgentThreadActions
@@ -628,7 +634,11 @@ def test_real_capture_admission_retention_and_restart_do_not_depend_on_capture_m
                         source_type, producer=kwargs["producer"], settings=kwargs["settings"],
                         source=None, selector=None,
                     )
-                assert denied.value.code == "external_configuration_capture_required"
+                # An opened invocation is unresolved until its run closes it (1.0.17).
+                assert denied.value.code == (
+                    "external_configuration_capture_required" if source is None
+                    else "external_configuration_invocation_unresolved"
+                )
 
         runtime.context.capture_external_source_configuration = capture
         step, result = run_gather(runtime)
@@ -751,6 +761,383 @@ def test_real_sk_observes_sdk_runs_and_cleans_owned_thread(capture_runtime, monk
     )
     assert proof == current
     assert "Actual SDK retained final line." in "\n".join(result["notes"])
+
+
+class _ProviderAnswer:
+    """An HTTP error status the provider answered with, and the error body it sends."""
+
+    _BODY = json.dumps({"error": {"code": "invalid_request_error", "message": "PRIVATE_PROVIDER_TEXT"}})
+
+    def __init__(self, status_code, request=None):
+        self.request = request
+        self.status_code = status_code
+        self.reason = "Provider answer"
+        self.headers = CaseInsensitiveDict()
+        self.content_type = "application/json"
+
+    def body(self):
+        return self._BODY.encode()
+
+    def text(self, encoding=None):
+        return self._BODY
+
+    def json(self):
+        return json.loads(self._BODY)
+
+    async def read(self):
+        return self.body()
+
+    def close(self):
+        return None
+
+
+def _answered(status_code):
+    return HttpResponseError(message="PRIVATE_PROVIDER_TEXT", response=_ProviderAnswer(status_code))
+
+
+def _found_run(*, status="in_progress", agent_id=None, last_error=None):
+    """The run a thread's run list holds, made from the failed create's own arguments."""
+    def build(requested):
+        return ThreadRun({
+            "id": "actual-run", "thread_id": requested["thread_id"],
+            "assistant_id": agent_id or requested["agent_id"], "status": status, "tool_resources": None,
+            **({"last_error": last_error} if last_error else {}),
+            **{key: value for key, value in requested.items() if key not in ("thread_id", "agent_id", "metadata")},
+        })
+    return build
+
+
+def _real_sk_failure(runtime, monkeypatch, *, fail_at, create_error=None, found=None, read_error=None):
+    """Run the real Semantic Kernel agent over SDK operations whose ``fail_at`` call fails.
+
+    Records each provider call, the thread's run list read and cancel with their ids, and
+    the runtime's own record of how the failed invocation closed (1.0.17).
+    """
+    calls = []
+    closes = []
+    requested = {}
+    create_client = SdkAzureAIAgent.create_client
+    runtime_log = runtime.modules.foundry.log_event
+
+    def client_factory(**kwargs):
+        client = create_client(**kwargs)
+        operations = client.agents
+        runs = operations.runs
+
+        async def get_agent(agent_id):
+            calls.append("definition")
+            return runtime.state.definition
+
+        async def create_thread(**_kwargs):
+            calls.append("thread")
+            if fail_at == "thread":
+                raise ServiceResponseError("PRIVATE_PROVIDER_TEXT")
+            return AgentThread({"id": "actual-thread"})
+
+        async def create_message(**_kwargs):
+            calls.append("message")
+            if fail_at == "message":
+                raise ServiceResponseError("PRIVATE_PROVIDER_TEXT")
+            return ThreadMessage({"id": "input-message", "thread_id": "actual-thread", "role": "user", "content": []})
+
+        async def create_run(**kwargs):
+            calls.append("create-run")
+            requested.update(kwargs)
+            raise create_error
+
+        async def list_runs(*, thread_id, limit=None, order=None):
+            calls.append(("list-runs", thread_id, limit, order))
+            if read_error is not None:
+                raise read_error
+            if found is not None:
+                yield found(requested)
+
+        async def cancel_run(*, thread_id, run_id):
+            calls.append(("cancel-run", thread_id, run_id))
+
+        async def delete_thread(*_args, **_kwargs):
+            calls.append("delete-thread")
+
+        monkeypatch.setattr(operations, "get_agent", get_agent)
+        monkeypatch.setattr(operations.threads, "create", create_thread)
+        monkeypatch.setattr(operations.threads, "delete", delete_thread)
+        monkeypatch.setattr(operations.messages, "create", create_message)
+        monkeypatch.setattr(runs, "create", create_run)
+        monkeypatch.setattr(runs, "list", list_runs)
+        monkeypatch.setattr(runs, "cancel", cancel_run)
+        return client
+
+    def log_event(message, **kwargs):
+        if message == "[FOUNDRY_AGENT] A failed invocation was checked for a run.":
+            closes.append(kwargs.get("extra"))
+        return runtime_log(message, **kwargs)
+
+    monkeypatch.setattr(runtime.modules.foundry, "AzureAIAgent", SdkAzureAIAgent)
+    monkeypatch.setattr(SdkAzureAIAgent, "create_client", client_factory)
+    monkeypatch.setattr(runtime.modules.foundry, "log_event", log_event)
+    return calls, closes
+
+
+def _closing_attestor(runtime):
+    """The real attestor as the step's capture, with the phase of each record it was given."""
+    attestor = _web_attestor(runtime)
+    phases = []
+
+    def capture(source_type, **kwargs):
+        source = kwargs.get("source")
+        phases.append(None if source is None else source["phase"])
+        return attestor.capture(source_type, **kwargs)
+
+    runtime.context.capture_external_source_configuration = capture
+    return attestor, phases
+
+
+def _admission_refusal(runtime, attestor, step):
+    try:
+        attestor.for_admission(
+            "web", producer=runtime.context.result_producer(step), settings=runtime.settings,
+            source=None, selector=None,
+        )
+    except runtime.modules.configuration.ResultUnavailableError as refused:
+        return refused
+    return None
+
+
+def _run_reads(calls):
+    return [call for call in calls if type(call) is tuple and call[0] == "list-runs"]
+
+
+def _cancels(calls):
+    return [call for call in calls if type(call) is tuple and call[0] == "cancel-run"]
+
+
+@pytest.mark.parametrize("fail_at", ["thread", "message"])
+def test_an_invocation_that_failed_before_its_create_closes_as_not_started(capture_runtime, monkeypatch, fail_at):
+    """Version 1.0.17: with no create sent no run exists, so no read is needed to say so."""
+    runtime = capture_runtime
+    attestor, phases = _closing_attestor(runtime)
+    calls, closes = _real_sk_failure(runtime, monkeypatch, fail_at=fail_at)
+    step, result = run_gather(runtime)
+
+    assert result["status"] == "failed"
+    assert phases == [None, "definition", "not_started"]
+    assert "create-run" not in calls and _run_reads(calls) == [] and _cancels(calls) == []
+    assert closes == [{"outcome": "not_started", "create_sent": False, "create_unanswered": False}]
+    # Closed, and never verified: the step's configuration is unproven, not unresolved.
+    refused = _admission_refusal(runtime, attestor, step)
+    assert refused.code == "external_configuration_capture_required"
+    assert "PRIVATE_PROVIDER_TEXT" not in json.dumps(result)
+
+
+def test_a_create_the_service_refused_closes_as_not_started_when_its_thread_has_no_run(capture_runtime, monkeypatch):
+    """Version 1.0.17: a create answered with a refusal, on a thread with no run, started none."""
+    runtime = capture_runtime
+    attestor, phases = _closing_attestor(runtime)
+    calls, closes = _real_sk_failure(runtime, monkeypatch, fail_at="create", create_error=_answered(400))
+    step, result = run_gather(runtime)
+
+    assert result["status"] == "failed"
+    assert phases == [None, "definition", "not_started"]
+    # The invocation's own thread is read once, for its latest run.
+    assert _run_reads(calls) == [("list-runs", "actual-thread", 1, "desc")]
+    assert _cancels(calls) == []
+    assert closes == [{"outcome": "not_started", "create_sent": True, "create_unanswered": False}]
+    assert _admission_refusal(runtime, attestor, step).code == "external_configuration_capture_required"
+
+
+@pytest.mark.parametrize("create_error", [
+    ServiceResponseError("PRIVATE_PROVIDER_TEXT"),
+    ServiceRequestError("PRIVATE_PROVIDER_TEXT"),
+    HttpResponseError(message="PRIVATE_PROVIDER_TEXT"),
+    TimeoutError("PRIVATE_PROVIDER_TEXT"),
+], ids=["no_answer", "not_sent_or_dropped", "error_without_response", "timeout"])
+def test_an_unanswered_create_with_no_run_found_leaves_the_invocation_open(
+    capture_runtime, monkeypatch, create_error,
+):
+    """Version 1.0.17: a create that may still start a run proves nothing; the step is retried."""
+    runtime = capture_runtime
+    schema = importlib.import_module("functions_orchestration_schema")
+    attestor, phases = _closing_attestor(runtime)
+    calls, closes = _real_sk_failure(runtime, monkeypatch, fail_at="create", create_error=create_error)
+    step, result = run_gather(runtime)
+
+    assert result["status"] == "failed"
+    assert phases == [None, "definition"]
+    assert _run_reads(calls) == [("list-runs", "actual-thread", 1, "desc")]
+    assert closes == [{"outcome": "open", "create_sent": True, "create_unanswered": True}]
+    refused = _admission_refusal(runtime, attestor, step)
+    assert refused.code == "external_configuration_invocation_unresolved"
+    # Admission reports an unknown outcome, which the executor retries once in place.
+    failure = schema.access_failure(refused, capability_id="web_search")
+    assert failure == schema.build_failure("provider_outcome_unknown")
+    assert schema.failure_is_transient(failure) is True
+    # A new attempt of the step starts its invocations again.
+    attestor.capture("web", producer=runtime.context.result_producer(step), settings=runtime.settings)
+    assert _admission_refusal(runtime, attestor, step).code == "external_configuration_capture_required"
+
+
+@pytest.mark.parametrize("create_error", [ServiceResponseError("PRIVATE_PROVIDER_TEXT"), _answered(500)],
+                         ids=["no_answer", "answered_500"])
+def test_a_run_found_after_a_failed_create_is_recorded_and_cancelled(capture_runtime, monkeypatch, create_error):
+    """Version 1.0.17: a run on the invocation's own thread closes it; its output is not used."""
+    runtime = capture_runtime
+    attestor, phases = _closing_attestor(runtime)
+    calls, closes = _real_sk_failure(
+        runtime, monkeypatch, fail_at="create", create_error=create_error, found=_found_run(),
+    )
+    step, result = run_gather(runtime)
+
+    assert result["status"] == "failed"
+    assert phases == [None, "definition", "run"]
+    assert _cancels(calls) == [("cancel-run", "actual-thread", "actual-run")]
+    assert calls.index(_cancels(calls)[0]) < calls.index("delete-thread")
+    assert closes == [{
+        "outcome": "run", "create_sent": True, "create_unanswered": not isinstance(create_error, HttpResponseError),
+    }]
+    producer = runtime.context.result_producer(step)
+    assert _admission_refusal(runtime, attestor, step) is None
+    assert attestor.for_admission(
+        "web", producer=producer, settings=runtime.settings, source=None, selector=None,
+    ) == attestor.current("web", producer=producer, settings=runtime.settings, source=None)
+
+
+def test_a_finished_run_found_after_a_failed_create_is_recorded_with_its_codes(capture_runtime, monkeypatch):
+    """Version 1.0.17: a run that already ended is recorded, not cancelled, and says why it ended."""
+    runtime = capture_runtime
+    attestor, phases = _closing_attestor(runtime)
+    calls, closes = _real_sk_failure(
+        runtime, monkeypatch, fail_at="create", create_error=ServiceResponseError("PRIVATE_PROVIDER_TEXT"),
+        found=_found_run(status="failed", last_error={"code": "rate_limit_exceeded", "message": "PRIVATE_PROVIDER_TEXT"}),
+    )
+    raised = []
+    describe = runtime.modules.web.describe_web_search_exception
+
+    def observed(error):
+        raised.append(getattr(error, "provider_run_error", None))
+        return describe(error)
+
+    monkeypatch.setattr(runtime.modules.web, "describe_web_search_exception", observed)
+    step, result = run_gather(runtime)
+
+    assert result["status"] == "failed"
+    assert phases == [None, "definition", "run"]
+    assert _cancels(calls) == []
+    assert closes[0]["outcome"] == "run"
+    assert {"code": "rate_limit_exceeded", "status": "failed"} in raised
+    assert _admission_refusal(runtime, attestor, step) is None
+    assert "PRIVATE_PROVIDER_TEXT" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("create_error", [_answered(400), ServiceResponseError("PRIVATE_PROVIDER_TEXT")],
+                         ids=["answered_400", "no_answer"])
+def test_a_run_list_that_cannot_be_read_leaves_the_invocation_open(capture_runtime, monkeypatch, create_error):
+    """Version 1.0.17: a thread that could not be read is not a thread without runs."""
+    runtime = capture_runtime
+    attestor, phases = _closing_attestor(runtime)
+    calls, closes = _real_sk_failure(
+        runtime, monkeypatch, fail_at="create", create_error=create_error,
+        read_error=ServiceResponseError("PRIVATE_PROVIDER_TEXT"),
+    )
+    step, result = run_gather(runtime)
+
+    assert result["status"] == "failed"
+    assert phases == [None, "definition"]
+    assert len(_run_reads(calls)) == 1 and _cancels(calls) == []
+    assert closes[0]["outcome"] == "open"
+    assert _admission_refusal(runtime, attestor, step).code == "external_configuration_invocation_unresolved"
+
+
+def test_a_found_run_that_differs_is_refused_and_still_cancelled(capture_runtime, monkeypatch):
+    """Version 1.0.17: a run that does not match the pinned definition never closes the invocation."""
+    runtime = capture_runtime
+    attestor, phases = _closing_attestor(runtime)
+    calls, closes = _real_sk_failure(
+        runtime, monkeypatch, fail_at="create", create_error=ServiceResponseError("PRIVATE_PROVIDER_TEXT"),
+        found=_found_run(agent_id="other-agent"),
+    )
+    step, result = run_gather(runtime)
+
+    assert result["status"] == "failed"
+    assert phases == [None, "definition"]
+    assert _cancels(calls) == [("cancel-run", "actual-thread", "actual-run")]
+    assert [close["outcome"] for close in closes] == ["refused"]
+    assert closes[0]["create_unanswered"] is True and closes[0]["error_type"].isidentifier()
+    assert _admission_refusal(runtime, attestor, step).code == "external_configuration_invocation_unresolved"
+
+
+def test_close_records_pass_the_telemetry_allow_list(gather_modules):
+    """Version 1.0.17: every field of the close record reaches telemetry as itself."""
+    appinsights = importlib.import_module("functions_appinsights")
+    extra = {"outcome": "not_started", "create_sent": True, "create_unanswered": False, "error_type": "ValueError"}
+    built = appinsights._build_logger_extra("[FOUNDRY_AGENT] A failed invocation was checked for a run.", extra)
+    assert {key: built[f"sc_{key}"] for key in extra} == extra
+
+
+class _ProviderTransport(AsyncHttpTransport):
+    """Answers or fails each send in order, and records the method of every send."""
+
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+        self.sent = []
+
+    async def send(self, request, **kwargs):
+        self.sent.append(request.method)
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return _ProviderAnswer(outcome, request)
+
+    async def open(self):
+        return None
+
+    async def close(self):
+        return None
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return None
+
+
+class _SyntheticCredential:
+    async def get_token(self, *scopes, **kwargs):
+        return AccessToken("synthetic", int(time.time()) + 3600)
+
+    async def close(self):
+        return None
+
+
+@pytest.mark.parametrize("outcomes,answered", [
+    ([ServiceRequestError("PRIVATE_PROVIDER_TEXT")], False),
+    ([ServiceResponseError("PRIVATE_PROVIDER_TEXT")], False),
+    ([503, 400], True),
+    ([503, ServiceResponseError("PRIVATE_PROVIDER_TEXT")], False),
+], ids=["not_sent_or_dropped", "no_answer", "answered_twice", "answered_then_no_answer"])
+def test_sdk_sends_a_run_create_again_only_after_the_service_answered(gather_modules, outcomes, answered):
+    """Version 1.0.17: the closing record depends on this behavior of the SDK the runtime uses.
+
+    A create is sent again only after the service answered it, and a failure to send it or to
+    hear back is raised without sending it again. So an error that carries a response means
+    the service answered every attempt; any other failure may have started a run.
+    """
+    transport = _ProviderTransport(outcomes)
+    client = SdkAzureAIAgent.create_client(
+        credential=_SyntheticCredential(), endpoint="https://agents.invalid/api/projects/synthetic",
+        api_version="2025-05-01", transport=transport,
+    )
+
+    async def create():
+        try:
+            await client.agents.runs.create(thread_id="synthetic-thread", agent_id="synthetic-agent")
+        finally:
+            await client.close()
+
+    with pytest.raises(Exception) as raised:
+        asyncio.run(create())
+    assert transport.sent == ["POST"] * len(outcomes)
+    assert transport.outcomes == []
+    assert (isinstance(raised.value, HttpResponseError) and raised.value.response is not None) is answered
 
 
 def test_real_action_step_checks_session_access_and_runs_the_classic_engine(capture_runtime, monkeypatch):

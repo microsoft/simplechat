@@ -1,10 +1,11 @@
 # test_orchestration_research_capture.py
 """Bounded research acquisition through actual construction, engines and readers.
 
-Version: 0.261.209
+Version: 1.0.17
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Research planner request profiles admitted in: 0.261.209
+A research step whose last search fails before its run keeps its results in: 1.0.17
 
 Only external storage, metadata/provider transport and page I/O are doubled.
 The real planner constructor, attestor, current reader and result facade run.
@@ -18,6 +19,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from azure.core.exceptions import ServiceResponseError
 import pytest
 
 from test_orchestration_external_configuration_capture import (
@@ -94,7 +96,11 @@ def research(capture_runtime, metadata_world, monkeypatch):
             admissions = []
 
             def capture(source_type, **kwargs):
-                provider.preflight_gather_acquisition(source_type, **kwargs)
+                source = kwargs.get("source")
+                if type(source) is not dict or source.get("phase") != "not_started":
+                    # As the bootstrap does: a record that an invocation started no run
+                    # closes it without an acquisition to preflight (1.0.17).
+                    provider.preflight_gather_acquisition(source_type, **kwargs)
                 attestor.capture(source_type, **kwargs)
                 events.append((source_type, deepcopy(kwargs["source"])))
 
@@ -569,6 +575,95 @@ def test_research_retains_last_complete_engine_excerpt_beyond_a_preview(research
     assert notes == "\n".join(result["notes"])
     assert current._captures == {}
     assert result["artifacts"] == []
+    state.planner_calls.assert_not_called()
+
+
+def _fail_the_last_search(state, monkeypatch, fails):
+    """Make the last of the step's searches fail before its run (1.0.17).
+
+    ``before_create``: its thread or message failed, so its create was never sent.
+    ``create_unanswered``: its create was sent and never answered, and its thread holds no
+    run, so whether that create will still start one is unknown.
+    """
+    runtime = state.runtime
+    last = runtime.settings["deep_research_max_search_queries_per_turn"]
+    agent_type = runtime.modules.foundry.AzureAIAgent
+    if fails == "before_create":
+        invoke = agent_type.invoke
+
+        async def invoke_or_fail(self, **kwargs):
+            if len(runtime.state.invocations) == last - 1:
+                runtime.state.invocations.append({"failed_before_create": True})
+                raise ServiceResponseError("PRIVATE_PROVIDER_TEXT")
+            async for response in invoke(self, **kwargs):
+                yield response
+
+        monkeypatch.setattr(agent_type, "invoke", invoke_or_fail)
+        return
+    create_client = agent_type.create_client
+    reads = []
+
+    def client_or_fail(**kwargs):
+        client = create_client(**kwargs)
+        if len(runtime.state.clients) == last:
+            async def unanswered(**_kwargs):
+                raise ServiceResponseError("PRIVATE_PROVIDER_TEXT")
+
+            async def no_runs(**read):
+                reads.append(read)
+                return
+                yield
+
+            client.runs.create = unanswered
+            client.runs.list = no_runs
+        return client
+
+    monkeypatch.setattr(agent_type, "create_client", staticmethod(client_or_fail))
+    return reads
+
+
+@pytest.mark.parametrize("fails", ["before_create", "create_unanswered"])
+def test_a_research_step_whose_last_search_fails_before_its_run(research, monkeypatch, fails):
+    """Version 1.0.17: the closing record of the failed search decides whether the step's
+    results commit. A search that started no run lets the kept results commit, with the
+    failed search as an observation; one that may still start a run holds them back, and the
+    step is retried as an unknown outcome."""
+    state = research
+    runtime = state.runtime
+    schema = importlib.import_module("functions_orchestration_schema")
+    unavailable = state.metadata.modules.configuration.ResultUnavailableError
+    runtime.settings["enable_web_search"] = True
+    runtime.settings["deep_research_max_search_queries_per_turn"] = 3
+    reads = _fail_the_last_search(state, monkeypatch, fails)
+    _, result = run_gather(runtime, "deep_research")
+
+    assert result["status"] == "completed", result
+    assert [failed["position"] for failed in result["observation"]["failed_searches"]] == [3]
+    assert result["observation"]["search_count"] == 3
+    assert len(runtime.state.web) == 2
+    assert "PRIVATE_PROVIDER_TEXT" not in json.dumps(result)
+    phases = [source["phase"] for _, source in state.events if source and source["kind"] == "foundry"]
+    if fails == "before_create":
+        assert phases == ["definition", "run", "definition", "run", "definition", "not_started"]
+        task = state.retention.retain_gather_result(state.step, state.context, result, source_manifest=[])
+        current = state.make_attestor()
+        service = state.world.service(state.world.provider(
+            read_configuration=current.current, configuration_admitter=None,
+        ))
+        retained = service.open_result(task.output("prepared"), require_current_sources=True).read_value()
+        assert retained == state.admissions[0][0]
+        assert "Retained provider content." in "\n".join(retained["notes"])
+    else:
+        assert phases == ["definition", "run", "definition", "run", "definition"]
+        assert reads == [{"thread_id": "actual-thread", "limit": 1, "order": "desc"}]
+        with pytest.raises(unavailable) as refused:
+            state.retention.retain_gather_result(state.step, state.context, result, source_manifest=[])
+        assert refused.value.code == "external_configuration_invocation_unresolved"
+        assert state.admissions == []
+        failure = schema.access_failure(refused.value, capability_id="deep_research")
+        assert failure["code"] == "provider_outcome_unknown"
+        assert schema.failure_is_transient(failure) is True
+    assert all(client.closed for client in runtime.state.clients)
     state.planner_calls.assert_not_called()
 
 
