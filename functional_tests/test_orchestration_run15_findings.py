@@ -292,6 +292,15 @@ def test_a_web_search_failure_is_classed_by_the_providers_own_code():
     wrapped.__cause__ = error
     assert results.describe_web_search_exception(wrapped)["provider_code"] == "rate_limit_exceeded"
     assert results.describe_web_search_exception(RuntimeError("x"))["provider_code"] is None
+
+    # A research step is told what the provider said about the search that failed, whether
+    # the search ended by returning or by raising, and classes its failure as a search step does.
+    chats = open(os.path.join(str(APP_ROOT), "route_backend_chats.py"), encoding="utf-8").read()
+    research = chats[chats.index("def perform_research_web_searches("):chats.index("def perform_web_search(")]
+    assert research.count(".web_search_run = web_search_runs[-1]") == 2
+    adapter = open(os.path.join(str(APP_ROOT), "functions_orchestration_adapters.py"), encoding="utf-8").read()
+    step = adapter[adapter.index("def run_deep_research("):]
+    assert "run = getattr(exc, 'web_search_run', None)" in step and "failure = _web_search_failure(run)" in step
     print("Test passed!")
 
 
