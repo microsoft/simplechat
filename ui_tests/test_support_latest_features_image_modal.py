@@ -1,8 +1,8 @@
 # test_support_latest_features_image_modal.py
 """
 UI test for support latest-features image previews.
-Version: 1.0.14
-Implemented in: 0.240.061; 0.241.002; 0.250.034; 0.250.035; 0.260.001; 1.0.14
+Version: 1.0.21
+Implemented in: 0.240.061; 0.241.002; 0.250.034; 0.250.035; 0.260.001; 1.0.21
 
 This test ensures the user-facing Latest Features page opens a full-size image
 preview modal when a feature thumbnail is clicked and keeps the expanded

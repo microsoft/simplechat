@@ -3,8 +3,8 @@
 """
 Functional test for support menu sidebar visibility, access behavior, and
 latest-feature image preview support.
-Version: 1.0.14
-Implemented in: 0.240.061; 0.240.085; 0.241.002; 0.241.164; 0.241.165; 0.241.166; 0.241.167; 0.260.001; 1.0.14
+Version: 1.0.21
+Implemented in: 0.240.061; 0.240.085; 0.241.002; 0.241.164; 0.241.165; 0.241.166; 0.241.167; 0.260.001; 1.0.21
 
 This test ensures the Support menu renders for signed-in app users when enabled,
 the sidebar and top-nav templates expose the expected links, and the user-facing

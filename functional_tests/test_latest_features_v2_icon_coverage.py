@@ -2,8 +2,8 @@
 # test_latest_features_v2_icon_coverage.py
 """
 Functional test for Latest Features icons in the modern interface.
-Version: 1.0.14
-Implemented in: 1.0.14
+Version: 1.0.21
+Implemented in: 1.0.21
 
 This test ensures that every icon named by a card or shortcut in the current and
 previous Latest Features tiers, user and admin, resolves to a named Lucide icon in
