@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v0.261.562)**
+
+#### Bug Fixes
+
+*   **Microsoft 365 Times In The User's Time Zone**
+    *   With every workflow feature off, an Orchestrate turn that read the user's Microsoft 365 calendar or mail showed every time in UTC. The calendar and mail tools also read a date or time written without a UTC offset as UTC, so for a user in Los Angeles, Monday ran from 4 PM on Sunday to 4 PM on Monday: a meeting at 7:30 PM on Monday was left out, and Sunday evening's were listed.
+    *   Every run now gets the time zone saved with its turn, whatever workflow features are on, and its Microsoft 365 steps show their times in it. With every workflow feature off, nothing else reads it.
+    *   `get_my_events` and `get_my_messages` read a bound without a UTC offset in the user's zone. As an end, a date alone includes that whole day, also when a clock change makes it 23 or 25 hours long. A result's coverage gives its times with the zone's offset and names the zone. Microsoft Graph is still sent UTC.
+    *   Without a time zone, the tools read and show UTC, and each result names UTC as its zone. A workflow run outside chat orchestration still sets no zone, so its results name UTC too.
+    *   A workflow task run through chat uses its schedule's zone. Classic chat already showed these times in the browser's zone and now reads dates without an offset in that zone too.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `functions_m365_citations.py`, `msgraph_plugin.py`, `test_m365_mail_calendar_user_time_zone.py`, `test_orchestration_execution_user_time_zone.py`, `ORCHESTRATION_M365_USER_TIME_ZONE_FIX.md`)
+
 ### **(v0.261.556)**
 
 #### Bug Fixes
