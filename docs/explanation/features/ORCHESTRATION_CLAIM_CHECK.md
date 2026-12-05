@@ -121,3 +121,5 @@ Limitations:
   still fail on size (section 6.4 is not built). The answer step is unchanged (6.5).
 - After a correction every claim is listed and asked again. A claim whose wording did not
   change does not yet keep its verdict.
+- An answer that carries a native audit table is checked from its evidence like any other.
+  The review text the existing check adds for such an answer is not sent to these calls.
