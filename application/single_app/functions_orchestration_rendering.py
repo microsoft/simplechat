@@ -114,6 +114,24 @@ _CONTENT_REFUSAL_CODES = frozenset({
 })
 
 
+def render_refuses_content(code):
+    """Whether a render's failure code says the prepared content itself was refused."""
+    return type(code) is str and code in _CONTENT_REFUSAL_CODES
+
+
+_OFFICE_ERROR_CODE_MAP = {
+    "access_denied": "output_access_denied",
+    "source_changed": "output_source_changed",
+    "cancelled": "output_cancelled",
+    "limit_exceeded": "size_limit",
+    "invalid_input": "invalid_data",
+    "unsupported_content": "invalid_data",
+}
+_SOURCE_CONFIGURATION_CODES = frozenset({
+    "result_source_reader_required", "result_external_authorizer_required",
+})
+
+
 RENDER_REFUSAL_FACT = "render_refusal"
 _REFUSAL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]{0,79}")
 REFUSAL_MAX_FACTS = 12
@@ -147,24 +165,6 @@ def closed_render_refusal(detail):
         elif isinstance(value, (list, tuple)) and len(value) <= 40 and all(plain(item) for item in value):
             kept[name] = list(value)
     return kept
-
-
-def render_refuses_content(code):
-    """Whether a render's failure code says the prepared content itself was refused."""
-    return type(code) is str and code in _CONTENT_REFUSAL_CODES
-
-
-_OFFICE_ERROR_CODE_MAP = {
-    "access_denied": "output_access_denied",
-    "source_changed": "output_source_changed",
-    "cancelled": "output_cancelled",
-    "limit_exceeded": "size_limit",
-    "invalid_input": "invalid_data",
-    "unsupported_content": "invalid_data",
-}
-_SOURCE_CONFIGURATION_CODES = frozenset({
-    "result_source_reader_required", "result_external_authorizer_required",
-})
 _SOURCE_CHANGED_CODES = frozenset({
     "analysis_source_snapshot_changed", "result_source_snapshot_changed",
     "result_external_snapshot_changed",

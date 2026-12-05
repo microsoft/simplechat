@@ -3194,7 +3194,7 @@
           "steps": {
            "type": "array",
            "minItems": 1,
-           "maxItems": 32,
+           "maxItems": 64,
            "items": {
             "oneOf": [
              {
@@ -7251,7 +7251,7 @@
           "steps": {
            "type": "array",
            "minItems": 1,
-           "maxItems": 32,
+           "maxItems": 64,
            "items": {
             "oneOf": [
              {
@@ -11189,7 +11189,7 @@
           "steps": {
            "type": "array",
            "minItems": 1,
-           "maxItems": 32,
+           "maxItems": 64,
            "items": {
             "oneOf": [
              {
@@ -14921,7 +14921,7 @@
           "steps": {
            "type": "array",
            "minItems": 1,
-           "maxItems": 32,
+           "maxItems": 64,
            "items": {
             "oneOf": [
              {

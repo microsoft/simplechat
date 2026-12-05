@@ -13,7 +13,7 @@ import uuid
 from flask import Response, jsonify, make_response, request, session, stream_with_context
 
 from action_credential_contracts import ActionCredentialError
-from agent_interaction_contracts import AgentInteractionRequired
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, AgentInteractionRequired
 from functions_appinsights import log_event
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
 from functions_authentication import get_current_user_id, login_required, user_required
@@ -68,7 +68,7 @@ def _chat_continue(item, user_id):
     from functions_action_credential_continuation import invoke_credential_agent
     from functions_settings import get_settings
     from functions_orchestration_events import serialize_sse
-    from route_backend_chats import AGENT_EMPTY_REPLY_NOTE, _persist_screened_assistant
+    from route_backend_chats import _persist_screened_assistant
     from semantic_kernel.contents import ChatHistory
     from agent_delegation_runtime import _observed_usage, delegation_citations, delegation_usage
     from functions_user_input import services

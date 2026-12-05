@@ -19,7 +19,7 @@ from action_credential_contracts import ActionCredentialsRequired
 from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
-from agent_interaction_contracts import UserInputRequired, find_agent_interaction
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.agents.runtime import InProcessRuntime
 from semantic_kernel.contents.chat_history import ChatHistory
@@ -16462,9 +16462,6 @@ def resolve_streaming_multi_endpoint_gpt_config(settings, data, user_id, active_
 
 # How long a directly made web search waits before each further try after a failure.
 WEB_SEARCH_RETRY_WAIT_SECONDS = (3, 10)
-
-# What a reply says when its agent ended without writing one.
-AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply. Send the request again to get an answer.'
 
 
 def classify_agent_stream_retry_mode(stream_error):

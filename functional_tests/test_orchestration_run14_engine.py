@@ -129,7 +129,8 @@ def test_an_author_that_cannot_write_the_program_says_why_and_is_not_asked_again
     assert failure_repeats_on_retry(result["failure"]) is True
 
     prompt = native._prepared_program_prompt("question", {}, {})
-    assert "cannot_be_written" in prompt and "the operation or input that is missing" in prompt
+    # From 1.0.1 the statement names one thing, which the server checks.
+    assert "cannot_be_written" in prompt and "operation, column, dataset or limit" in prompt
     print("Test passed!")
 
 
