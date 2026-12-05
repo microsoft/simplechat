@@ -1265,6 +1265,17 @@ def _reject_workflow_proposal_consumers(steps, final_response):
         )
 
 
+def _workflow_proposals_first(steps):
+    """Run each workflow proposal before every other step, keeping the rest in their order.
+
+    The answer that reports a proposal is given what its card will show, so the proposal must
+    end before that answer starts (from 1.0.10). A proposal reads nothing and nothing reads it
+    (``_reject_workflow_proposal_consumers``), so moving it keeps every declared edge.
+    """
+    proposals = [step for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_PROPOSE]
+    return proposals + [step for step in steps if step['capability_id'] != CAPABILITY_WORKFLOW_PROPOSE]
+
+
 def _reject_workflow_run_consumers(steps, final_response, waits=None):
     """Starting a workflow only links to its run, so no step and no answer may read the step.
 
@@ -1968,7 +1979,7 @@ def validate_dependency_plan(
     compiled.update({
         'planner_contract_version': DEPENDENCY_PLAN_CONTRACT_VERSION,
         'deliverables': deliverables,
-        'steps': order_dependency_steps(accepted),
+        'steps': _workflow_proposals_first(order_dependency_steps(accepted)),
         'validation': {'ok': True, 'errors': [], 'repairs': []},
     })
     return compiled

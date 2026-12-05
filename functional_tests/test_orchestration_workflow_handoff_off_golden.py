@@ -59,6 +59,10 @@ of the planner in its log sites (``_normalize`` and ``plan_request``), moved by 
 import of the accepted-plan record. The four other planner goldens were recaptured with it and
 did not change.
 
+Recaptured in 1.0.10 (the answer that reports a workflow proposal is told what its card
+shows). Every difference is a line number in a planner log site: functions_orchestration_schema.py
+and functions_orchestration_workflows.py gained lines above them.
+
 Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the planner's
 "request_calendar", which replaces "request_time_utc": the prompt sentence that describes it,
 the value in the planner's context, and the planner's line numbers in its log sites, moved by
