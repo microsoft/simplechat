@@ -2,13 +2,13 @@
 # test_orchestration_claim_check.py
 """
 Functional test for the check of an answer claim by claim.
-Version: 1.0.4
-Implemented in: 1.0.4
+Version: 1.0.8
+Implemented in: 1.0.4; corrections from findings and the setting on by default in 1.0.8
 
 This test ensures that the check lists the claims of an answer without evidence, asks the
 evidence about each claim in as many calls as the evidence needs, decides by fixed rules
 whether each claim holds, returns the sentences that did not pass as findings, never
-repeats a call that finished, and is used only while its setting is on.
+repeats a call that finished, and is used only while its setting is on, which it is by default.
 """
 import importlib
 import json
@@ -148,8 +148,10 @@ def test_each_kind_of_claim_is_decided_by_its_own_rule():
     assert requirements["supported_claims"]["evidence_refs"] == ["memo"]
     contradicted = [finding for finding in record["findings"] if finding["kind"] == "contradicted"]
     assert contradicted[0]["sentence"] == SIGNED and contradicted[0]["source_wording"] == "The source says otherwise."
-    # The conclusion that rests on it does not hold either.
-    assert {"kind": "unsupported", "sentence": IN_FORCE, "claim_kind": "conclusion"} in record["findings"]
+    # The conclusion that rests on it does not hold either; its finding names what it rests on.
+    assert {
+        "kind": "unsupported", "sentence": IN_FORCE, "claim_kind": "conclusion", "rests_on": [SIGNED],
+    } in record["findings"]
 
     # "The sources do not contain it" holds when no call finds it, and not when one does.
     requirements, record = _assess(Model(verdicts={
@@ -164,6 +166,7 @@ def test_each_kind_of_claim_is_decided_by_its_own_rule():
     assert requirements["supported_claims"]["status"] == "unsupported"
     assert record["findings"] == [{
         "kind": "does_not_follow", "sentence": IN_FORCE, "claim_kind": "conclusion", "why": "It does not follow.",
+        "rests_on": [SIGNED],
     }]
     assert record["counts"]["does_not_follow_finding_count"] == 1
 
@@ -180,7 +183,7 @@ def test_each_kind_of_claim_is_decided_by_its_own_rule():
     listing = _listing(items=[*_listing()["items"], {"id": "d", "text": "The contract value"}])
     requirements, record = _assess(Model(listing=listing))
     assert requirements["requested_content"]["status"] == "missing"
-    assert {"kind": "missing", "requested_item": "The contract value"} in record["findings"]
+    assert {"kind": "missing", "requested_item": "The contract value", "item_id": "item_4"} in record["findings"]
     print("Test passed!")
 
 
@@ -296,24 +299,29 @@ def test_the_claim_check_is_the_answer_check_only_while_its_setting_is_on():
     ):
         assert completeness.CLAIM_CHECK_POLICY_KEY not in completeness.completeness_policy(settings, scope)
 
-    # Through the answer check itself: the unsupported sentence goes to the correction, and
-    # the corrected answer is listed and asked again.
-    corrected = ANSWER.replace(SUPPLIER + " ", "")
+    # Through the answer check itself: the unsupported sentence goes to an edit, which is given
+    # no evidence (from 1.0.8), and only the new sentence of the edited answer is asked again.
+    unknown = "The files do not name the supplier."
+    corrected = ANSWER.replace(SUPPLIER, unknown)
     states = []
 
     class Run(Model):
         def __call__(self, messages, stage, *, response_format=None):
-            if stage == "completeness_correct":
+            if stage == "completeness_edit":
                 self.calls.append((stage, []))
                 self.correction = json.loads(messages[-1]["content"])
                 return corrected
             payload = json.loads(messages[-1]["content"])
             if stage == "completeness_claims" and payload["candidate"] == corrected:
                 self.calls.append((stage, []))
-                return json.dumps({
-                    "items": _listing()["items"][:1] + _listing()["items"][2:],
-                    "claims": [claim for claim in _listing()["claims"] if claim["id"] != "2"],
-                })
+                # The items are given: the request has not changed.
+                assert [item["id"] for item in payload["items"]] == ["item_1", "item_2", "item_3"]
+                return json.dumps({"claims": [
+                    {"id": "1", "text": SIGNED, "kind": "source", "addresses": ["item_1"], "rests_on": []},
+                    {"id": "2", "text": unknown, "kind": "absence", "addresses": ["item_2"], "rests_on": []},
+                    {"id": "3", "text": NO_RENEWAL, "kind": "absence", "addresses": ["item_3"], "rests_on": []},
+                    {"id": "4", "text": IN_FORCE, "kind": "conclusion", "addresses": [], "rests_on": ["1"]},
+                ], "parts": []})
             return super().__call__(messages, stage, response_format=response_format)
 
     model = Run(verdicts={"claim_1": {"contract_file": "supports"}})
@@ -324,14 +332,16 @@ def test_the_claim_check_is_the_answer_check_only_while_its_setting_is_on():
     assert answer == corrected and state["status"] == "complete" and state["corrections"] == 1
     assert [stage for stage, _pieces in model.calls] == [
         "completeness_claims", "completeness_claim_evidence", "completeness_claim_conclusions",
-        "completeness_correct",
-        "completeness_claims", "completeness_claim_evidence", "completeness_claim_conclusions",
+        "completeness_edit", "completeness_claims", "completeness_claim_evidence",
     ]
-    assert {"kind": "unsupported", "sentence": SUPPLIER, "claim_kind": "source"} in model.correction["claim_findings"]
+    assert "evidence" not in model.correction
+    assert {"kind": "unsupported", "sentence": SUPPLIER} in model.correction["findings"]
     assert [item["id"] for item in state["requirements"]] == [
         "requested_content", "supported_claims", "information_limits",
     ]
-    assert state["claim_counts"]["claim_count"] == 3 and state["claim_findings"] == []
+    assert state["claim_counts"]["claim_count"] == 4 and state["claim_findings"] == []
+    assert state["claim_counts"]["carried_claim_count"] == 3 and state["claim_counts"]["asked_claim_count"] == 1
+    assert state["correction_actors"] == ["edit"]
     # What each call returned was saved as it arrived.
     assert any(isinstance(saved.get("claim_check"), dict) for saved in states)
     # With the setting off the same answer is checked in one call, as before.
@@ -355,7 +365,8 @@ def test_the_claim_check_is_the_answer_check_only_while_its_setting_is_on():
     fields_source = _source("admin_settings_fields.py")
     pane_source = _source("templates", "admin", "_panes", "chat-orchestration.html")
     saved_source = _source("route_frontend_admin_settings.py")
-    assert "'enable_chat_orchestration_claim_check': False," in settings_source
+    # On by default from 1.0.8; a deployment that saved it off keeps it off.
+    assert "'enable_chat_orchestration_claim_check': True," in settings_source
     assert '"key": "enable_chat_orchestration_claim_check"' in fields_source
     assert 'name="enable_chat_orchestration_claim_check"' in pane_source
     assert "form_data.get('enable_chat_orchestration_claim_check') == 'on'" in saved_source

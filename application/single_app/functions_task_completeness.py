@@ -7,11 +7,22 @@ import re
 from copy import deepcopy
 
 from functions_claim_check import (
-    ClaimCheckError,
+    ACTOR_ANSWER,
+    ACTOR_EDIT,
+    EDIT_POLICY,
+    FINDING_KINDS,
+    LIMIT_CALLS,
+    LIMIT_INPUT,
     MET_BY_ANSWER,
     MET_BY_NOT_MET,
     MET_BY_STATED_GAP,
+    ClaimCheckError,
     assess_claims,
+    budget_refused,
+    call_model,
+    correction_actor,
+    edit_findings,
+    finding_identity,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 
@@ -63,9 +74,35 @@ status use not_met.
 
 # The check asks about each claim of the answer in turn (loop proposal, section 6.3; from
 # 1.0.4). Present in a policy only while its setting is on, so every other check, and every
-# check saved before, is exactly as it was.
+# check saved before, is exactly as it was. From 1.0.8 the rest of section 6 runs under it:
+# corrections from findings (6.4) and the answer step in as many calls as its inputs need
+# (6.5). On by default from 1.0.8.
 CLAIM_CHECK_POLICY_KEY = "claim_check"
 CLAIM_CHECK_SETTING = "enable_chat_orchestration_claim_check"
+# The calls a check makes, by stage: the whole-answer check, and the three calls of a check
+# made claim by claim. Corrections are counted apart, by who made them.
+CHECK_CALL_STAGES = (
+    ("whole_answer", "completeness_check"), ("listing", "completeness_claims"),
+    ("evidence", "completeness_claim_evidence"), ("conclusion", "completeness_claim_conclusions"),
+)
+CORRECTION_CALL_STAGES = (("correction", "completeness_correct"), ("edit", "completeness_edit"))
+# Who corrected an answer. The correction that existed before is given everything: it
+# corrects a broken format (``format``) and, where the check is made on the whole answer, the
+# answer's content (``rewrite``). Under the check made claim by claim the content goes to an
+# edit or back to the answer step (section 6.4).
+ACTOR_FORMAT = "format"
+ACTOR_REWRITE = "rewrite"
+CORRECTION_ACTORS = (ACTOR_FORMAT, ACTOR_REWRITE, ACTOR_EDIT, ACTOR_ANSWER)
+# Why corrections ended with an answer whose check did not pass: a finding the last
+# correction was given came back unchanged (section 6.4).
+CORRECTION_REPEATED = "completeness_correction_repeated"
+# What a check made claim by claim keeps of its last listing, for the run's log.
+_CLAIM_COUNT_FIELDS = (
+    "item_count", "claim_count", "carried_claim_count", "asked_claim_count", "part_count",
+    "part_not_found_count", "structure_claim_count", "unaccounted_part_count", "divided_piece_count",
+    "source_claim_count", "absence_claim_count", "conclusion_claim_count", "context_claim_count",
+    "general_claim_count",
+)
 
 
 def requirement_set_aside(item):
@@ -79,6 +116,15 @@ def requirement_set_aside(item):
 _REPAIRABLE_REPORT_CODES = frozenset({
     "completeness_report_invalid", "completeness_candidate_reference_invalid",
     "completeness_evidence_invalid", "completeness_requirements_changed",
+})
+# The rules a check that could not be made may name in its log: closed codes, never content.
+_DIAGNOSTIC_RULES = frozenset({
+    "evidence_reference_list_invalid", "evidence_reference_string_required",
+    "evidence_reference_unknown", "answer_quote_not_in_candidate", "answer_quote_missing",
+    # From 1.0.8: why a check made claim by claim could not be made.
+    LIMIT_INPUT, LIMIT_CALLS, "not_json", "not_an_object", "lists_required", "too_many",
+    "item_invalid", "claim_invalid", "part_invalid", "verdicts_incomplete", "verdict_invalid",
+    "conclusions_incomplete", "conclusion_invalid", "nothing_requested",
 })
 _OPTIONAL_CHECKER_ERRORS = _REPAIRABLE_REPORT_CODES | {"completeness_checker_unavailable"}
 _EVIDENCE_BASIS_LABELS = {
@@ -677,7 +723,7 @@ def public_completeness_report(state):
 def check_and_correct(
     candidate, *, instruction, contract, evidence, policy, invoke, validate,
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
-    evidence_basis=None, legacy_evidence=None, on_diagnostic=None,
+    evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None,
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -685,6 +731,13 @@ def check_and_correct(
     deadline-bounded and tool-free. Corrections do not receive a review response format.
     ``validate(candidate)`` returns a list of safe deterministic deficiency codes.
     Checkpoint failures propagate: uncertainty about a durable write must stop generation.
+
+    Under the check made claim by claim the findings decide who corrects (section 6.4; from
+    1.0.8): a claim that does not hold goes to an edit, which is given the answer and the
+    findings and no evidence; a requested item no claim addresses goes to
+    ``answer_again(candidate, findings)``, the answer step writing the answer again from its
+    inputs for those items. Without ``answer_again`` that finding is reported and not acted on.
+    A finding the last correction was given that comes back unchanged ends the corrections.
     """
     if not policy["enabled"]:
         return candidate, {"version": REPORT_VERSION, "status": "disabled", "policy": dict(policy)}
@@ -696,12 +749,19 @@ def check_and_correct(
         raise CompletenessError("completeness_input_invalid")
     request = {"instruction": instruction, "contract": contract, "evidence": evidence}
     narrative = contract.get("response_policy") == "available_information"
+    by_claims = policy.get(CLAIM_CHECK_POLICY_KEY) is True
     obligations = [
         {"id": identifier, "requirement": requirement, "status": "missing", "reason": "Not yet assessed.",
          "evidence_refs": [], "answer_quote": ""}
         for identifier, requirement in NARRATIVE_OBLIGATIONS
     ] if narrative and policy.get("semantic_enabled", True) else []
     request_bytes = len(_serialize(request).encode("utf-8"))
+
+    def too_large(text):
+        # The check made on the whole answer sends the request, all its evidence and the
+        # answer in one call. A check made claim by claim gives the evidence to as many calls
+        # as it needs, and each of its calls is limited on its own.
+        return not by_claims and request_bytes + len(text.encode("utf-8")) > MAX_PAYLOAD_BYTES
     state_version = saved_state.get("version") if saved_state else REPORT_VERSION
     identity = _digest({"request": request, "original": candidate, "version": state_version})
     state = deepcopy(saved_state) if saved_state else {
@@ -776,14 +836,32 @@ def check_and_correct(
                 ):
                     if type(error.details.get(key)) in (int, bool):
                         diagnostic[key] = error.details[key]
-                rule = error.details.get("evidence_rule") or error.details.get("candidate_reference_rule")
-                if rule in (
-                    "evidence_reference_list_invalid", "evidence_reference_string_required",
-                    "evidence_reference_unknown",
-                    "answer_quote_not_in_candidate", "answer_quote_missing",
-                ):
+                rule = (
+                    error.details.get("evidence_rule") or error.details.get("candidate_reference_rule")
+                    or error.details.get("context_limit_rule") or error.details.get("reply_rule")
+                )
+                if rule in _DIAGNOSTIC_RULES:
                     diagnostic["validation_rule"] = rule
             on_diagnostic(diagnostic)
+
+    def count_call(stage):
+        counts = state.setdefault("call_counts", {})
+        counts[stage] = counts.get(stage, 0) + 1
+
+    def call(messages, stage, **options):
+        # Every model call of the check and its corrections, counted by stage for the run's
+        # log (section 6.6). A call refused before it was sent, because its input did not
+        # fit the model, is not a call.
+        try:
+            reply = invoke(messages, stage, **options)
+        except Exception as error:
+            if not budget_refused(error):
+                count_call(stage)
+            raise
+        count_call(stage)
+        return reply
+
+    call.reply_copies = getattr(invoke, "reply_copies", False) is True
 
     if state["status"] in ("complete", "incomplete", "verification_unavailable"):
         return state["candidate"], state
@@ -794,7 +872,7 @@ def check_and_correct(
         return stop("completeness_assessment_interrupted")
     if evidence_basis is not None:
         state["evidence_basis"] = evidence_basis
-    if request_bytes + len(candidate.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+    if too_large(candidate):
         return stop("completeness_context_limit")
     save()
 
@@ -824,7 +902,7 @@ def check_and_correct(
 
     while True:
         current = state["candidate"]
-        if request_bytes + len(current.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        if too_large(current):
             return stop("completeness_context_limit")
         if callable(recheck):
             recheck()
@@ -833,6 +911,7 @@ def check_and_correct(
         deficiencies = validate(current)
         state["deterministic_status"] = "failed" if deficiencies else "passed"
         state["checks"] += 1
+        findings = None
         if not deficiencies and policy.get("semantic_enabled", True):
             state["check_kind"] = "semantic"
             retried_error = state.pop("retry_semantic_error", None)
@@ -840,6 +919,7 @@ def check_and_correct(
             if skipped is not None:
                 return skipped
             state["semantic_status"] = "running"
+            state["semantic_checks"] = state.get("semantic_checks", 0) + 1
             save()
             report_gaps = policy.get(STATED_GAPS_POLICY_KEY) is True
             response_format = assessment_response_format(
@@ -858,12 +938,12 @@ def check_and_correct(
                 ],
             }
             def assess():
-                if policy.get(CLAIM_CHECK_POLICY_KEY) is True:
+                if by_claims:
                     return assess_by_claims()
                 content = _serialize(payload)
                 if len(content.encode("utf-8")) > MAX_PAYLOAD_BYTES:
                     raise CompletenessError("completeness_context_limit")
-                reply = invoke([
+                reply = call([
                     {"role": "system", "content": CHECK_POLICY + (STATED_GAPS_CHECK_POLICY if report_gaps else "")},
                     {"role": "user", "content": content},
                 ], "completeness_check", response_format=response_format)
@@ -875,7 +955,9 @@ def check_and_correct(
             def assess_by_claims():
                 # The same result, reached by asking about each claim of the answer (from
                 # 1.0.4). What every call returned is saved as it arrives, so a check that
-                # is entered again does not repeat a call that finished.
+                # is entered again does not repeat a call that finished. The record of the
+                # last check of this request is given to the next one: a claim of a corrected
+                # answer whose wording did not change keeps its verdicts (from 1.0.8).
                 def keep(record):
                     state["claim_check"] = record
                     save()
@@ -883,10 +965,11 @@ def check_and_correct(
                 try:
                     requirements, record = assess_claims(
                         current, instruction=instruction, contract=contract, evidence=evidence,
-                        invoke=invoke, saved=state.get("claim_check"), save=keep,
+                        invoke=call, saved=state.get("claim_check"), save=keep,
                         problem=payload.get("assessment_problem"),
                         obligations=NARRATIVE_OBLIGATIONS if narrative else (),
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
+                        items=state.get("claim_items"),
                     )
                 except ClaimCheckError as error:
                     if error.code in _REPAIRABLE_REPORT_CODES:
@@ -897,6 +980,10 @@ def check_and_correct(
                     raise CompletenessError(error.code, details=error.details) from error
                 state["claim_counts"] = record["counts"]
                 state["claim_findings"] = record["findings"]
+                if state.get("claim_items") is None:
+                    # What the request asks for is listed once: every later check of an answer
+                    # to the same request is given the same items (from 1.0.8).
+                    state["claim_items"] = deepcopy(record["listing"]["items"])
                 return requirements
 
             try:
@@ -933,6 +1020,8 @@ def check_and_correct(
                 if item["status"] != "satisfied" and not requirement_set_aside(item)
             ]
             state["semantic_status"] = "failed" if deficiencies else "completed"
+            if by_claims:
+                findings = state.get("claim_findings") or []
         elif not policy.get("semantic_enabled", True):
             state["semantic_status"] = "skipped"
         state["candidate_sha256"] = _digest(current)
@@ -946,31 +1035,74 @@ def check_and_correct(
             state.update(status="complete", reason_code="")
             save()
             return current, state
-        if state["corrections"] >= state["policy"]["max_corrections"]:
+        given = state.get("findings_given")
+        if findings is not None and isinstance(given, list) and given:
+            returned = {finding_identity(finding) for finding in findings} & {
+                tuple(identity) for identity in given if isinstance(identity, list)
+            }
+            if returned:
+                # A finding the last correction was given came back unchanged: a correction
+                # now would be given the same finding again (section 6.4).
+                state.update(
+                    status="incomplete", reason_code=CORRECTION_REPEATED, repeated_finding_count=len(returned),
+                )
+                save()
+                return current, state
+        if state["deterministic_status"] == "failed":
+            actor = ACTOR_FORMAT
+        elif not by_claims:
+            actor = ACTOR_REWRITE
+        else:
+            actor = correction_actor(findings)
+            if actor == ACTOR_ANSWER and not callable(answer_again):
+                actor = None
+        if actor is None or state["corrections"] >= state["policy"]["max_corrections"]:
+            # Nothing can act on what is left, or the allowance is spent: the findings are
+            # reported with the answer, which is not changed.
             state.update(status="incomplete", reason_code="completeness_requirements_unmet")
             save()
             return current, state
         state["corrections"] += 1
         state["status"] = "correcting"
+        state["correction_actors"] = [*(state.get("correction_actors") or []), actor]
+        state.pop("findings_given", None)
         save()
         try:
-            correction_context = _serialize({
-                **request, "candidate": current, "deficiencies": deficiencies,
-                # The sentences that did not pass and why, where the check was made claim
-                # by claim: what to change, in the answer's own words.
-                **({"claim_findings": state["claim_findings"]}
-                   if policy.get(CLAIM_CHECK_POLICY_KEY) is True and state.get("claim_findings") else {}),
-                "previous_attempts": [
-                    {key: value for key, value in attempt.items() if key != "candidate"}
-                    for attempt in state["attempts"][-MAX_CORRECTIONS:]
-                ],
-            })
-            if len(correction_context.encode("utf-8")) > MAX_PAYLOAD_BYTES:
-                raise CompletenessError("completeness_context_limit")
-            corrected = invoke([
-                {"role": "system", "content": CORRECTION_POLICY},
-                {"role": "user", "content": correction_context},
-            ], "completeness_correct")
+            if actor == ACTOR_EDIT:
+                # Given the answer and the findings, never the evidence: it has nothing to add
+                # a fact from, and whatever it adds is a new claim the next check asks about.
+                handed = edit_findings(findings)
+                edit_context = _serialize({
+                    "instruction": instruction,
+                    "contract": {key: value for key, value in contract.items() if key != "generation_policy"},
+                    "candidate": current, "findings": handed,
+                })
+                if len(edit_context.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+                    raise CompletenessError("completeness_context_limit")
+                corrected = call_model(call, [
+                    {"role": "system", "content": EDIT_POLICY},
+                    {"role": "user", "content": edit_context},
+                ], "completeness_edit", copies=current)
+            elif actor == ACTOR_ANSWER:
+                # The answer step writes the answer again from its inputs, reading them for the
+                # items no claim addressed.
+                handed = [deepcopy(finding) for finding in findings if finding.get("kind") == "missing"]
+                corrected = answer_again(current, deepcopy(handed))
+            else:
+                handed = []
+                correction_context = _serialize({
+                    **request, "candidate": current, "deficiencies": deficiencies,
+                    "previous_attempts": [
+                        {key: value for key, value in attempt.items() if key != "candidate"}
+                        for attempt in state["attempts"][-MAX_CORRECTIONS:]
+                    ],
+                })
+                if len(correction_context.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+                    raise CompletenessError("completeness_context_limit")
+                corrected = call([
+                    {"role": "system", "content": CORRECTION_POLICY},
+                    {"role": "user", "content": correction_context},
+                ], "completeness_correct")
             if type(corrected) is not str or not corrected.strip():
                 raise CompletenessError("completeness_correction_invalid")
             if len(corrected.encode("utf-8")) > MAX_PAYLOAD_BYTES:
@@ -985,6 +1117,7 @@ def check_and_correct(
                     "error_type": type(error).__name__,
                     "validation_code": "completeness_correction_unavailable",
                     "correction_number": state["corrections"],
+                    "correction_actor": actor,
                     **({"error_code": rule} if type(rule) is str and rule.isidentifier() else {}),
                     **context_budget_log_fields(getattr(error, "audit", None)),
                 })
@@ -995,8 +1128,54 @@ def check_and_correct(
             return current, state
         if current != state["original"]:
             state["attempts"][-1]["candidate"] = current
+        if actor in (ACTOR_EDIT, ACTOR_ANSWER):
+            # What this correction was given, by kind and wording, so a finding that comes
+            # back unchanged ends the corrections.
+            state["findings_given"] = [list(finding_identity(finding)) for finding in handed]
         state.update(
             candidate=corrected, candidate_revision=state.get("candidate_revision", 0) + 1,
             status="checking", deterministic_status="pending", semantic_status="pending",
         )
         save()
+
+
+def check_measures(state):
+    """What one answer's check and its corrections came to: counts and closed codes only.
+
+    The measures of section 6.6 for the run's log: the calls by stage, the corrections by who
+    made them, the requirements by status and, for a check made claim by claim, its findings
+    by kind and the counts of its last listing. Never a requirement's, a claim's or a
+    finding's words.
+    """
+    if not isinstance(state, dict):
+        return {}
+    calls = state.get("call_counts") if isinstance(state.get("call_counts"), dict) else {}
+    measures = {
+        "checked_by_claims": isinstance(state.get("policy"), dict)
+        and state["policy"].get(CLAIM_CHECK_POLICY_KEY) is True,
+        "check_status": state.get("status") if isinstance(state.get("status"), str) else "",
+        "reason_code": state.get("reason_code") if isinstance(state.get("reason_code"), str) else "",
+        "check_count": state.get("checks", 0) if type(state.get("checks")) is int else 0,
+        "semantic_check_count": state.get("semantic_checks", 0) if type(state.get("semantic_checks")) is int else 0,
+        "correction_count": state.get("corrections", 0) if type(state.get("corrections")) is int else 0,
+    }
+    for name, stage in (*CHECK_CALL_STAGES, *CORRECTION_CALL_STAGES):
+        measures[f"{name}_call_count"] = calls.get(stage, 0) if type(calls.get(stage)) is int else 0
+    measures["check_call_count"] = sum(measures[f"{name}_call_count"] for name, _stage in CHECK_CALL_STAGES)
+    actors = state.get("correction_actors") if isinstance(state.get("correction_actors"), list) else []
+    for actor in CORRECTION_ACTORS:
+        measures[f"{actor}_correction_count"] = actors.count(actor)
+    requirements = [item for item in state.get("requirements") or () if isinstance(item, dict)]
+    for status in sorted(REQUIREMENT_STATUSES):
+        measures[f"requirement_{status}_count"] = sum(1 for item in requirements if item.get("status") == status)
+    if type(state.get("repeated_finding_count")) is int:
+        measures["repeated_finding_count"] = state["repeated_finding_count"]
+    if measures["checked_by_claims"]:
+        findings = [item for item in state.get("claim_findings") or () if isinstance(item, dict)]
+        for kind in FINDING_KINDS:
+            measures[f"{kind}_finding_count"] = sum(1 for finding in findings if finding.get("kind") == kind)
+        counts = state.get("claim_counts") if isinstance(state.get("claim_counts"), dict) else {}
+        for field in _CLAIM_COUNT_FIELDS:
+            if type(counts.get(field)) is int:
+                measures[field] = counts[field]
+    return measures

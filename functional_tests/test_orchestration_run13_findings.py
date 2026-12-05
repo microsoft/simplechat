@@ -298,7 +298,9 @@ def test_the_check_is_told_what_other_steps_deliver(runtime):
     source = _read("application", "single_app", "functions_orchestration_composition.py")
     assert "**_step_scope(step, context)," in source
     assert "**({'image_representation': IMAGE_REPRESENTATION} if images else {})," in source
-    assert "holds no image token" in composition.IMAGE_REPRESENTATION
+    # From 1.0.8 the check reads an image token where its author wrote it, as it reads a chart
+    # token (loop proposal, item 51), and is told that the server places the image after it.
+    assert "the token its author wrote" in composition.IMAGE_REPRESENTATION
 
 
 # --- actions --------------------------------------------------------------------------------
