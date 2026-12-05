@@ -223,6 +223,9 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # what changed in a conversation under a run, and what stood where a plan step belongs.
     "statementkind", "statementcheck", "renderrule", "providercode", "searchstatus",
     "contextchange", "stepvaluekind",
+    # Added in 1.0.8: who corrected an answer whose correction failed (format, rewrite, edit
+    # or answer), and which output of a calculation a compose step could not answer from.
+    "correctionactor", "calculationinput",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
