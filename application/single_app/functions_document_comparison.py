@@ -429,6 +429,20 @@ def _closed_code(value):
     return value if isinstance(value, str) and value.replace('_', '').isalnum() and len(value) <= 80 else None
 
 
+def _comparison_text(reply):
+    """A comparison reply's text as the comparison keeps it, or None when the reply has none.
+
+    A model reply may start or end with a space or a line break. The comparison keeps its
+    text without them, as the other comparison paths and document analysis keep theirs
+    (from 1.0.16): a saved comparison item's text has no space at its ends, and the report
+    of one target is that text. Before, the reply was kept as written and the comparison
+    step failed when its result was saved (``result_identity_invalid``).
+    """
+    if not isinstance(reply, str):
+        return None
+    return reply.strip() or None
+
+
 def _comparison_log_place():
     """The conversation, turn, run and step of the comparison running here, for its log records."""
     try:
@@ -551,7 +565,8 @@ def _run_internal_document_comparison(
             fail(right_id, 'pairwise_comparison', exc)
             continue
         check_cancelled()
-        if not isinstance(text, str) or not text.strip():
+        text = _comparison_text(text)
+        if text is None:
             target_statuses[right_id] = 'failed'
             fail(right_id, 'pairwise_comparison')
             continue
@@ -577,7 +592,8 @@ def _run_internal_document_comparison(
             check_cancelled()
             fail(left_id, 'comparison_reduction', exc)
         else:
-            if isinstance(text, str) and text.strip():
+            text = _comparison_text(text)
+            if text is not None:
                 report = text
             else:
                 fail(left_id, 'comparison_reduction')

@@ -1,6 +1,6 @@
 // test_v2_paused_run_continuation.mjs
-// Version: 1.0.12
-// Implemented in: 1.0.12
+// Version: 1.0.19
+// Implemented in: 1.0.19
 // Executes the real orchestration controller to check when the page asks the server to continue
 // a paused run (item 28 of ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md). A run paused on work that
 // needs the person's session is continued by the request that started it, on its server worker.

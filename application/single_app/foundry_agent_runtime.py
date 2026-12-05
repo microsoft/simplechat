@@ -121,7 +121,7 @@ async def _read_latest_run(runs, thread_id):
 
     Returns ``(True, run)``, ``(True, None)`` when the thread has no run, or ``(False, None)``
     when its runs cannot be read in a few seconds: a thread that could not be read is not a
-    thread without runs (from 1.0.17).
+    thread without runs (from 1.0.23).
     """
     if not isinstance(thread_id, str) or not thread_id or not callable(getattr(runs, "list", None)):
         return False, None
@@ -487,7 +487,7 @@ def _captured_foundry_definition(definition, agent_id, endpoint, api_version, ca
     except Exception as exc:
         capture.fail(exc)
     # This record opens one invocation, named by its id; its observed run or a record that
-    # no run exists for it closes it (from 1.0.17).
+    # no run exists for it closes it (from 1.0.23).
     return {
         "version": EXTERNAL_ACQUISITION_VERSION, "kind": "foundry", "phase": "definition",
         "invocation": uuid4().hex, "binding": FOUNDRY_OBSERVED_RUN, "endpoint": endpoint,
@@ -499,7 +499,7 @@ class _CapturedFoundryRuns:
     """Observe existing SDK operations on one exclusively owned client.
 
     A run is created only through ``create``, where it is observed, so a create that was
-    never sent proves that this invocation started no run (from 1.0.17).
+    never sent proves that this invocation started no run (from 1.0.23).
     """
 
     # The SDK's other ways to create a run. The invocation never uses them; were one used,
@@ -608,7 +608,7 @@ class _CapturedFoundryRuns:
         cannot be read, the invocation stays open and the step's results are not admitted.
 
         Returns the run that was read, for the codes it carries, and how the invocation closed:
-        ``run``, ``not_started`` or ``open`` (from 1.0.17).
+        ``run``, ``not_started`` or ``open`` (from 1.0.23).
         """
         if not self._create_sent:
             # The thread or its message failed first: no run was ever requested.
@@ -826,7 +826,7 @@ async def _execute_foundry_agent(
         except Exception as invoke_error:
             # The provider says why a run failed in the run's own record, as a code. The
             # error raised here holds it only inside a sentence (from 1.0.2). An invocation
-            # under capture is closed from what the same read proves (from 1.0.17).
+            # under capture is closed from what the same read proves (from 1.0.23).
             runs = original_runs or getattr(client.agents, "runs", None)
             if captured_runs is None:
                 latest = (await _read_latest_run(runs, getattr(delegation_thread, "id", None)))[1]

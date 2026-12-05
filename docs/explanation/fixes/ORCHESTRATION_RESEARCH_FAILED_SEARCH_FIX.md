@@ -1,8 +1,8 @@
 # A Research Step Keeps What Its Other Searches Returned
 
-Version: 1.0.17
-Fixed in: 1.0.12
-Known limit removed in: 1.0.17
+Version: 1.0.23
+Fixed in: 1.0.19
+Known limit removed in: 1.0.23
 
 ## Issue
 
@@ -78,16 +78,16 @@ dropped.
 | `route_backend_chats.py` | `perform_research_web_searches` no longer ends the step on one failed search, and carries the failed search's own run codes |
 | `functions_orchestration_executor.py` | Saves the observation on the step |
 
-## Known Limit (Removed in 1.0.17)
+## Known Limit (Removed in 1.0.23)
 
-In 1.0.12, the last search a step started could fail after the agent's definition was read but
+In 1.0.19, the last search a step started could fail after the agent's definition was read but
 before its run was created, for example a 429 or a timeout while creating the thread, the
 message or the run. The step's web configuration was then left unattested, and the results the
 step kept were refused when they were committed (`result_unavailable`, with
-`external_configuration_capture_required`). Before 1.0.12, the same case ended the step with a
+`external_configuration_capture_required`). Before 1.0.19, the same case ended the step with a
 transient failure, and the step was tried again.
 
-What now happens (1.0.17, see
+What now happens (1.0.23, see
 [ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md](ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md)):
 
 - Each search the step starts opens an invocation with its definition record, and one record
@@ -124,6 +124,6 @@ How to find it in a test run:
 | --- | --- | --- |
 | One of three searches fails | The step fails; the two good searches are lost | The step goes on with the two, and reports search N of 3 by its code |
 | All three fail on a rate limit | The step fails on the first search's failure | The step fails on the failure with the longest wait (60 seconds) |
-| The last search fails before its run exists | The step fails on a transient failure and is tried again | 1.0.12: the step's results are refused when committed. 1.0.17: the search closes with a record, and the results commit; if nothing proves what became of the search, the step is tried again (above) |
+| The last search fails before its run exists | The step fails on a transient failure and is tried again | 1.0.19: the step's results are refused when committed. 1.0.23: the search closes with a record, and the results commit; if nothing proves what became of the search, the step is tried again (above) |
 
 Not measured: none of this has run in the deployed application.

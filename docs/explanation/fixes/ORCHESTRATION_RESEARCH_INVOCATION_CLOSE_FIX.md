@@ -1,15 +1,15 @@
 # A Research Search That Failed Before Its Run Closes With A Record
 
-Version: 1.0.17
-Fixed in: 1.0.17
-Builds on: 1.0.12 ([ORCHESTRATION_RESEARCH_FAILED_SEARCH_FIX.md](ORCHESTRATION_RESEARCH_FAILED_SEARCH_FIX.md))
+Version: 1.0.23
+Fixed in: 1.0.23
+Builds on: 1.0.19 ([ORCHESTRATION_RESEARCH_FAILED_SEARCH_FIX.md](ORCHESTRATION_RESEARCH_FAILED_SEARCH_FIX.md))
 
 ## Issue
 
 This removes the known limit of item 92 of
 [ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md](../features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md).
 
-Since 1.0.12, a research step keeps what its other searches returned when one search fails.
+Since 1.0.19, a research step keeps what its other searches returned when one search fails.
 One case was left. The last search the step started could fail after its agent's definition
 was read but before its run existed, for example a 429 or a timeout while the thread, the
 message or the run was being created. The step's web configuration was then left unattested.
@@ -18,7 +18,7 @@ The results the step kept were refused when they were committed:
 - failure: `result_unavailable`, not retried
 - reason: `external_configuration_capture_required`
 
-Before 1.0.12, the same case ended the step with a transient failure, and the step was tried
+Before 1.0.19, the same case ended the step with a transient failure, and the step was tried
 again.
 
 ## Root Cause
@@ -67,7 +67,7 @@ already has, and before the check that its configuration was verified.
 - That failure is transient. A web search, URL fetch or research step is run again once in
   place.
 - When every invocation is closed, the results the step kept are committed. A failed search
-  is part of them as an observation, as in 1.0.12.
+  is part of them as an observation, as in 1.0.19.
 
 ### When a Foundry search proves it started no run
 
@@ -164,7 +164,7 @@ No setting is added.
 
 ### Before and after
 
-| The last search of a research step | Before (1.0.12) | After (1.0.17) |
+| The last search of a research step | Before (1.0.19) | After (1.0.23) |
 | --- | --- | --- |
 | Fails before its thread or message exists | The kept results are refused at commit (`result_unavailable`), and the step is not retried | `not_started`. The kept results commit, with the failed search as an observation. |
 | Has its create refused with an answer, and no run exists | Refused at commit | `not_started`. The kept results commit. |

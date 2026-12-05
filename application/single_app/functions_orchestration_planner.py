@@ -3094,7 +3094,7 @@ def plan_request(
             for field in ('prompt_tokens', 'completion_tokens', 'total_tokens')
         }
 
-    # One record of what the accepted plan reads, step by step, as counts (from 1.0.12).
+    # One record of what the accepted plan reads, step by step, as counts (from 1.0.19).
     log_accepted_plan(
         plan, conversation_id=conversation_id, turn_id=turn_id, revision=revision,
         attempt=exchange.calls, seeds=seeds, document_source_kinds=document_source_kinds,

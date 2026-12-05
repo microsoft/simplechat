@@ -69,7 +69,7 @@ OUTCOME_OFFERED = 'offered'
 STAGE_CONTINUATION = 'automatic_continuation'
 STAGE_CONTINUATION_OFFER = 'automatic_continuation_offer'
 
-# Which path recorded an offer of a run's next attempt (from 1.0.12), so duplicates can be
+# Which path recorded an offer of a run's next attempt (from 1.0.19), so duplicates can be
 # counted (item 23). The end of the failed attempt's stream is where the server decides; a
 # read of the run, including one when the conversation is opened again, only reports that
 # decision; a retry request is the page asking for the next attempt.
@@ -380,7 +380,7 @@ def log_continuation_offer(decision, reason, record, recovery, *, path=OFFER_PAT
     """Record what the server told the client about a failed attempt: offered, or why not.
 
     The end of the attempt's stream records its decision once. A read of the run records it
-    only until that decision is saved on the run (from 1.0.12): before, every read recorded it
+    only until that decision is saved on the run (from 1.0.19): before, every read recorded it
     again, two or three times for one run and again when the conversation was opened later.
     Reads are still recorded once per (run, answer) pair on each worker. An attempt that is
     still live, or a setting that is off, is not an answer and is not logged.
@@ -421,7 +421,7 @@ def log_automatic_continuation(
     """One ledger line per automatic successor, or per refusal of one. Server codes only.
 
     ``offer_path`` says which path recorded it, with the failed attempt's number and how long
-    after it ended, so duplicates can be counted (from 1.0.12).
+    after it ended, so duplicates can be counted (from 1.0.19).
     """
     failure = record.get('failure') if isinstance(record.get('failure'), dict) else {}
     attempt = record.get('attempt_index')

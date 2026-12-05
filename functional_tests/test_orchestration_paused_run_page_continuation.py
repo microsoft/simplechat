@@ -2,8 +2,8 @@
 # test_orchestration_paused_run_page_continuation.py
 """
 Functional test for the signed-in continue route of a paused run.
-Version: 1.0.12
-Implemented in: 1.0.12
+Version: 1.0.19
+Implemented in: 1.0.19
 
 This test ensures that a run paused on work that needs the person's session, whose continuing
 worker was lost, is continued by its own page through the signed-in continue route (item 28 of

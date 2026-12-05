@@ -1,10 +1,10 @@
 # test_orchestration_external_metadata.py
 """
 Functional tests for independent current external-source metadata reconstruction.
-Version: 1.0.17
+Version: 1.0.23
 Implemented in: 0.261.127
 Per-step Auto bindings rebuilt from the producing step's binding since: 0.261.134
-Each run record closes the invocation its definition record opened since: 1.0.17
+Each run record closes the invocation its definition record opened since: 1.0.23
 
 Real application resolvers, manifest preparation, SDK metadata deserialization
 and configuration projections run with storage/HTTP I/O doubled. No source
@@ -284,7 +284,7 @@ def foundry_capture(world, *, max_completion_tokens=None):
 def foundry_opening(evidence):
     """The definition record that opened the invocation the run record ``evidence`` closes.
 
-    Each invocation opens with its definition read and closes with one record (from 1.0.17).
+    Each invocation opens with its definition read and closes with one record (from 1.0.23).
     """
     opening = {key: deepcopy(value) for key, value in evidence.items() if key != "run"}
     opening["phase"] = "definition"

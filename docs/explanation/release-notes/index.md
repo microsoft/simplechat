@@ -20,8 +20,10 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.17 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.12 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.9 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.8 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -30,8 +32,8 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.4 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.3 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.2 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.1 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.0 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.1 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
+| v1.0.0 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -442,12 +444,12 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.17)**
+### **(v1.0.23)**
 
 #### Bug Fixes
 
 *   **A Research Step Keeps Its Results When Its Last Search Fails Before It Starts**
-    *   Since 1.0.12, a research step keeps what its other searches returned when one search fails. One case was left: the last search could fail after the search agent was read but before its run was created. The step's kept results were then refused when they were committed, and the step was not tried again.
+    *   Since 1.0.19, a research step keeps what its other searches returned when one search fails. One case was left: the last search could fail after the search agent was read but before its run was created. The step's kept results were then refused when they were committed, and the step was not tried again.
     *   Each search a research step starts now ends with one record: the run it started, or a record that it started none. That second record is written only when the provider's state proves it: the search failed before its run was requested, or the service answered and refused every attempt, and the search's own thread holds no run.
     *   A run found on that thread after its request failed is recorded and then stopped, since its output is not used.
     *   When every search is closed, the step's kept results are committed, with the failed search reported as before.
@@ -456,7 +458,7 @@ This page includes the latest release notes inline. Older release sections are s
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_external_configuration.py`, `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_schema.py`, `test_orchestration_external_configuration.py`, `test_orchestration_external_configuration_capture.py`, `test_orchestration_research_capture.py`, `ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md`)
 
-### **(v1.0.12)**
+### **(v1.0.19)**
 
 #### New Features
 
@@ -497,6 +499,27 @@ This page includes the latest release notes inline. Older release sections are s
     *   Each record now says which path wrote it: the end of the attempt, a read of the run, or a retry request. It also gives the failed attempt's number and how long ago that attempt ended.
     *   A read of the run records the offer only until the server's decision is saved on the run.
     *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_continuation_offer_paths.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
+
+### **(v1.0.18)**
+
+#### Bug Fixes
+
+*   **A Refused File Says What Wrote Its Content**
+    *   From 1.0.9, content a compose step writes for a Word or PDF file is checked when it is written, and a rule it breaks goes back to its author. A report written by a document analysis or comparison is not checked then, because nothing can correct it: an analysis report is assembled from the saved findings with no model call, and a comparison report is one model call, made once.
+    *   Such a report is kept as written, and its file step refuses it under the file's rule, as before. The planner is given the rule with the step that wrote the report.
+    *   The log record of a file step that did not produce its file now names the capability that wrote its content (`compose`, `document_analyze`, `document_compare`), so a run's refused files can be counted by what wrote them. A code only: no content.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_executor.py`, `test_orchestration_analysis_comparison_report_rules.py`, `ORCHESTRATION_ANALYSIS_AND_COMPARISON_REPORT_RULES_FIX.md`)
+
+### **(v1.0.16)**
+
+#### Bug Fixes
+
+*   **A Document Comparison Completes When Its Reply Ends With A Line Break**
+    *   In Orchestrate, a document comparison step failed when a pairwise comparison reply started or ended with a space or a line break, as a model reply may. The comparison kept the reply as written, and its saved result does not accept a comparison text with a space at either end (`result_identity_invalid`), so the step failed before any report existed.
+    *   The comparison now keeps each reply's text without the spaces and line breaks around it, where the reply becomes its text, as the other comparison paths and document analysis already did. With one target the report is that text; with several it is the text of the reply that reduces them, trimmed the same way.
+    *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
+    *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
 
 ### **(v1.0.11)**
 
@@ -695,23 +718,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   A planner that returns a step that is not an object is told what it was. One request could not be planned because the finding named only the fields a step may have.
     *   The log records what changed in a conversation under a run, what a calculation's author said was missing and which check answered it, and the rule a file was refused for.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `functions_appinsights.py`)
-
-### **(v1.0.1)**
-
-#### Bug Fixes
-
-*   **A Failed Workspace Search No Longer Gets An Answer Without Your Documents**
-    *   In the V2 chat page, when workspace search failed, the reply came back as if the chosen workspace or document held nothing on the question, and it answered from general knowledge. No error was shown and nothing was logged. This happened with a group workspace or a group document selected, and the same handler served personal and public workspaces.
-    *   The turn now stops with "Workspace search failed" and the model is not asked to answer. The failure is logged with its error type, its message, and the scope that was searched. A turn that still has table evidence carries on with it, as before.
-    *   Search results that are removed because their document cannot be read, authorized or verified are now logged, with counts and reasons, so a search that found chunks and lost them can be told apart from one that found nothing.
-    *   No reindex is needed.
-    *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `test_chat_stream_workspace_search_failure.py`, `WORKSPACE_SEARCH_FAILURE_SILENT_IN_STREAMING_CHAT_FIX.md`)
-
-### **(v1.0.0)**
-
-#### New Features
-
-*   **SimpleChat 1.0**
-    *   SimpleChat moves from the 0.261 line to version 1.0.0, its first major release.
-    *   The version shown in the application and used for update checks is now 1.0.0. Both version comparisons in the application read it as newer than every 0.x release.
-    *   (Ref: `config.py`)

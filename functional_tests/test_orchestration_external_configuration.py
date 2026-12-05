@@ -1,10 +1,10 @@
 # test_orchestration_external_configuration.py
 """
 Functional tests for opaque external invocation-configuration attestation.
-Version: 1.0.17
+Version: 1.0.23
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
-Each invocation opened by its definition closes with one record in: 1.0.17
+Each invocation opened by its definition closes with one record in: 1.0.23
 
 Use real source-review normalization and configuration contracts. Owner metadata
 I/O is doubled; no source fetch, model/tool invocation or client initialization.
@@ -78,7 +78,7 @@ def web_settings():
     }
 
 
-# The id an engine gives one invocation; each new invocation has its own (1.0.17).
+# The id an engine gives one invocation; each new invocation has its own (1.0.23).
 INVOCATION = "0" * 31 + "1"
 
 
@@ -446,7 +446,7 @@ class ExternalConfigurationTests(unittest.TestCase):
         admitted = proof.for_admission("web", producer=owner, settings=settings)
         self.assertIs(type(admitted), ExternalSourceConfiguration)
         assert admitted == verified
-        # Its second half (1.0.17): an invocation its engine proves started no run closes with
+        # Its second half (1.0.23): an invocation its engine proves started no run closes with
         # not_started, and the configuration the earlier runs verified is admitted again.
         unstarted = foundry_evidence("not_started", invocation="0" * 31 + "3")
         proof.capture("web", producer=owner, settings=settings, source=opening(unstarted))

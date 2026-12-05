@@ -1,7 +1,7 @@
 # functions_orchestration_bootstrap.py
 """Application-owned factories shared by web requests and scheduler continuations.
 
-Version: 1.0.17
+Version: 1.0.23
 
 Unlike the result/rendering services, this is an application composition root.
 Import it only after config has initialized the existing clients. Registering the
@@ -11,7 +11,7 @@ chat, and makes no Microsoft Graph calls (0.261.209). Merged documents are rende
 from their own original files through a screening-aware reader (0.261.245). Agent
 and action steps are session-trusted: their access is rechecked on every capture,
 but their configuration is not attested (0.261.270). A record that an invocation
-started no run is attested without an acquisition preflight (1.0.17).
+started no run is attested without an acquisition preflight (1.0.23).
 """
 
 import hashlib
@@ -531,7 +531,7 @@ def build_orchestration_services(user_id, conversation_id, *, settings=None):
         if type(source) is not dict or source.get("phase") != "not_started":
             # A not_started record closes an invocation that acquired nothing, so there is no
             # acquisition to authorize; the attestor still matches it to the invocation it
-            # closes and to that invocation's configuration (from 1.0.17).
+            # closes and to that invocation's configuration (from 1.0.23).
             provider.preflight_gather_acquisition(
                 source_type, producer=producer, settings=settings, source=source, selector=selector,
             )

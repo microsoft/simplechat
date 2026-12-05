@@ -1163,7 +1163,7 @@ class OrchestrationRenderingService:
         return record
 
     def _fail_unattended(self, record):
-        """Fail a pending file nothing has claimed for two of its leases (from 1.0.12).
+        """Fail a pending file nothing has claimed for two of its leases (from 1.0.19).
 
         Before, its run waited on it until the run's deadline (49 minutes on 0.261.514).
         """
@@ -1765,7 +1765,7 @@ def render_diagnostic(exc, *, attempted):
 def render_failure_code(error_code):
     """The step failure a failed file reports when it carries a reason of its own."""
     if error_code == OUTPUT_WAIT_LIMIT_CODE:
-        # The step waited on a file nothing was working on (from 1.0.12).
+        # The step waited on a file nothing was working on (from 1.0.19).
         return OUTPUT_WAIT_LIMIT_CODE
     return "file_sign_in_required" if error_code == OUTPUT_SIGN_IN_REQUIRED else "step_failed"
 

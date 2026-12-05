@@ -3202,7 +3202,7 @@ FAILURE_MESSAGES = {
         'under Admin Settings > Orchestration > Chat Orchestration > Limits.'
     ),
     'run_timeout': 'The run reached its total time limit before all work could finish.',
-    # A file step whose file nothing was working on any more (from 1.0.12).
+    # A file step whose file nothing was working on any more (from 1.0.19).
     'output_wait_limit': (
         'This step waited for its file, and nothing was working on that file any more, so the '
         'wait was ended.'
@@ -3216,7 +3216,7 @@ FAILURE_MESSAGES = {
     'provider_rate_limited': 'The service used by this step is over its request limit for the moment.',
     'provider_request_refused': 'The service used by this step would not run this request.',
     # One of the step's requests was never answered and whether it started is unknown, so
-    # the step's other results were not used (from 1.0.17).
+    # the step's other results were not used (from 1.0.23).
     'provider_outcome_unknown': (
         'The service used by this step did not answer one of its requests, so whether that '
         "request started is unknown and this step's results were not used."
@@ -3595,7 +3595,7 @@ def access_failure(exc, *, capability_id=None, _depth=0):
             return build_failure('external_session_required')
         if type(reason) is str and reason == EXTERNAL_INVOCATION_UNRESOLVED_REASON:
             # Not a refusal: one of the step's invocations has no closing record, so whether
-            # it started a run is unknown. The step is retried (from 1.0.17).
+            # it started a run is unknown. The step is retried (from 1.0.23).
             return build_failure('provider_outcome_unknown')
     cause = getattr(exc, '__cause__', None)
     if cause is not None and cause is not exc and _depth < 3:

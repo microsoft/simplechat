@@ -2,14 +2,14 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 1.0.12
+Version: 1.0.19
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
 Harness-boundary AST dependencies aligned in: 0.261.445
 Planner refusal-site helper seeded in: 0.261.495
 Section-built planner prompt and source matches seeded in: 0.261.497
-Accepted-plan record seeded (as disabled telemetry) in: 1.0.12
+Accepted-plan record seeded (as disabled telemetry) in: 1.0.19
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.

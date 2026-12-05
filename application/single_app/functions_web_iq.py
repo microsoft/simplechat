@@ -286,7 +286,7 @@ def normalize_web_iq_response(payload, kind, *, mode="text_only", max_results=10
 def _close_failed_web_iq_invocation(invocation_capture, source_type, settings, envelope, *, ran, awaiting):
     """Close a failed search's invocation with the record its requests prove, or leave it open.
 
-    Web IQ has no run list to read, so only its answers decide (from 1.0.17). A search it
+    Web IQ has no run list to read, so only its answers decide (from 1.0.23). A search it
     answered ran, so the invocation's run closes it. With none run, a request it never answered
     may still run: nothing proves the outcome, and the invocation stays open. Otherwise none was
     sent, or each was refused, and ``not_started`` closes it.
@@ -316,7 +316,7 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
     config = resolve_web_iq_credentials(settings)
     snapshot = web_iq_configuration_snapshot(settings, resolved_config=config)
     # This record opens one invocation, named by its id, and one record closes it: its run,
-    # or not_started when nothing ran (from 1.0.17).
+    # or not_started when nothing ran (from 1.0.23).
     envelope = {"version": "orchestration-external-acquisition-v1", "kind": "web_iq",
                 "phase": "definition", "invocation": uuid4().hex, "configuration": snapshot,
                 "result_types": selected}

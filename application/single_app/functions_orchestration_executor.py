@@ -223,18 +223,42 @@ def _log_step_over_budget(context, step, reason, elapsed_seconds, step_timeout):
     )
 
 
+def _content_producer_capability(context, step):
+    """The capability of the plan step whose output a file step renders, or None.
+
+    A file step reads one output, its ``source``. Content a compose step writes for a Word or
+    PDF file is held to the file's rules when it is written (from 1.0.9). A report written by
+    a document analysis or comparison is not: neither has a correction that can return a
+    refusal to the report's author. So a failed file step names which wrote its content
+    (from 1.0.18), and a run's log tells the two kinds of refused content apart.
+    """
+    inputs = step.get('inputs')
+    source = inputs.get('source') if isinstance(inputs, dict) else None
+    binding = source.get('binding') if isinstance(source, dict) else None
+    producer_id = binding.get('step_id') if isinstance(binding, dict) else None
+    if not isinstance(producer_id, str):
+        return None
+    return next((
+        candidate.get('capability_id') for candidate in getattr(context, 'plan_steps', None) or ()
+        if isinstance(candidate, dict) and candidate.get('step_id') == producer_id
+        and isinstance(candidate.get('capability_id'), str)
+    ), None)
+
+
 def _log_render_step_failure(context, step, result, diagnostic, *, resumed, refusal_fields=None):
     """Why a file step did not produce its file: closed codes, never a message or a name.
 
     A step that fails before its render attempt reports no attempt, so without this record its
     outcome carried a failure code and nothing about the cause. A file refused for its content
-    also names the rule, where it is and the measurements here (from 1.0.9, item 46).
+    also names the rule, where it is and the measurements here (from 1.0.9, item 46), and the
+    capability of the step that wrote the content (from 1.0.18).
     """
     error = result.get('output_error') if type(result.get('output_error')) is dict else {}
     outputs = result.get('outputs') if type(result.get('outputs')) is list else []
     output = outputs[0] if outputs and type(outputs[0]) is dict else {}
     failure = result.get('failure') if type(result.get('failure')) is dict else {}
     diagnostic = diagnostic if type(diagnostic) is dict else {}
+    producer_capability = _content_producer_capability(context, step)
     log_event(
         f'{_LOG_PREFIX} A file step did not produce its file.',
         level=logging.WARNING,
@@ -246,6 +270,7 @@ def _log_render_step_failure(context, step, result, diagnostic, *, resumed, refu
             'output_format': step['arguments'].get('output_format'),
             'render_attempted': diagnostic.get('attempted'), 'render_resumed': resumed,
             'error_type': diagnostic.get('error_type'), 'execution_code': diagnostic.get('error_code'),
+            **({'producer_capability_id': producer_capability} if producer_capability else {}),
             **(refusal_fields or {}),
         },
     )
@@ -762,7 +787,7 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     observation = result.get('observation')
     if isinstance(observation, dict) and observation.get('code') == RESEARCH_SEARCH_FAILED:
         # Which of a research step's searches returned nothing, by position and the provider's
-        # code (from 1.0.12). Server-only: public_step_record does not name it.
+        # code (from 1.0.19). Server-only: public_step_record does not name it.
         record['observation'] = deepcopy(observation)
     record['role'] = step['role']
     task = result.get('task_result')
@@ -1354,7 +1379,7 @@ def _dependency_file_outcomes(context, *, settings, user_id):
 
 
 def _log_output_wait_started(context, output_id, *, settings, user_id):
-    """Record what a file step starts waiting on (from 1.0.12). Never changes the wait.
+    """Record what a file step starts waiting on (from 1.0.19). Never changes the wait.
 
     Before, a run that waited on a file to its deadline left no record of the file, since when,
     who held its attempt or which attempt it was (item 70).

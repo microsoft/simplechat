@@ -1,7 +1,7 @@
 # test_orchestration_dependency_runtime.py
 """Real Gather / Reason / Render compiler, executor, composition, retained readers and checkpoints.
 
-Version: 1.0.17
+Version: 1.0.23
 Implemented in: 0.261.127
 Pending-Gather regression implemented in: 0.261.129
 Single orchestration contract updated in: 0.261.139
@@ -9,7 +9,7 @@ Partial-input refusal diagnostics implemented in: 0.261.191
 Missing signed-in session failure messages implemented in: 0.261.209
 Container-only retained-result reads covered in: 0.261.232
 Prepared-deck corrective validation covered in: 0.261.356
-An invocation with no closing record retried as an unknown outcome in: 1.0.17
+An invocation with no closing record retried as an unknown outcome in: 1.0.23
 External model/search/storage I/O is isolated; no paid or provider calls.
 """
 
@@ -423,7 +423,7 @@ def test_composition_explains_a_missing_signed_in_session(runtime, monkeypatch, 
 
 
 def test_an_unresolved_invocation_is_retried_once_as_an_unknown_outcome(runtime, monkeypatch):
-    """Version 1.0.17: a step one of whose invocations has no closing record is not refused.
+    """Version 1.0.23: a step one of whose invocations has no closing record is not refused.
 
     Whether that invocation started a run is unknown, so the step reports an unknown outcome,
     which is transient, and runs again once in place before the plan goes on without it.
@@ -488,7 +488,7 @@ def test_access_failure_reads_only_stable_reason_codes(runtime):
     assert schema.access_failure(looping) == unavailable
     assert expected['message'] == schema.FAILURE_MESSAGES['external_session_required']
     assert SESSION_REASON not in expected['message']
-    # An invocation with no closing record is an unknown outcome, not a refusal (1.0.17); one
+    # An invocation with no closing record is an unknown outcome, not a refusal (1.0.23); one
     # whose record closes no open invocation is refused.
     unknown = schema.build_failure('provider_outcome_unknown')
     assert schema.access_failure(ResultUnavailableError('external_configuration_invocation_unresolved')) == unknown

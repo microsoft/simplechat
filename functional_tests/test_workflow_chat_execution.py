@@ -1,10 +1,10 @@
 # test_workflow_chat_execution.py
 """Functional regression tests for workflow-owned chat execution.
 
-Version: 1.0.17
+Version: 1.0.23
 Implemented in: 0.261.343
 Exact scoped model seed coverage: 0.261.463
-The web search double opens its invocation with a definition record in: 1.0.17
+The web search double opens its invocation with a definition record in: 1.0.23
 
 Exercise admitted-plan reuse, required capabilities, identity isolation and the
 real initialized chat runtime with only external storage/provider I/O doubled.
@@ -341,7 +341,7 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
             },
         }
         # As the engine does: the definition record opens the invocation, and its run, named
-        # by the same id, closes it (from 1.0.17).
+        # by the same id, closes it (from 1.0.23).
         opening = {**{key: value for key, value in run.items() if key != "run"}, "phase": "definition"}
         for source in (opening, run):
             kwargs["invocation_capture"]("web", settings=kwargs["settings"], source=source)

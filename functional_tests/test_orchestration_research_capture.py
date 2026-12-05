@@ -1,11 +1,11 @@
 # test_orchestration_research_capture.py
 """Bounded research acquisition through actual construction, engines and readers.
 
-Version: 1.0.17
+Version: 1.0.23
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Research planner request profiles admitted in: 0.261.209
-A research step whose last search fails before its run keeps its results in: 1.0.17
+A research step whose last search fails before its run keeps its results in: 1.0.23
 
 Only external storage, metadata/provider transport and page I/O are doubled.
 The real planner constructor, attestor, current reader and result facade run.
@@ -99,7 +99,7 @@ def research(capture_runtime, metadata_world, monkeypatch):
                 source = kwargs.get("source")
                 if type(source) is not dict or source.get("phase") != "not_started":
                     # As the bootstrap does: a record that an invocation started no run
-                    # closes it without an acquisition to preflight (1.0.17).
+                    # closes it without an acquisition to preflight (1.0.23).
                     provider.preflight_gather_acquisition(source_type, **kwargs)
                 attestor.capture(source_type, **kwargs)
                 events.append((source_type, deepcopy(kwargs["source"])))
@@ -579,7 +579,7 @@ def test_research_retains_last_complete_engine_excerpt_beyond_a_preview(research
 
 
 def _fail_the_last_search(state, monkeypatch, fails):
-    """Make the last of the step's searches fail before its run (1.0.17).
+    """Make the last of the step's searches fail before its run (1.0.23).
 
     ``before_create``: its thread or message failed, so its create was never sent.
     ``create_unanswered``: its create was sent and never answered, and its thread holds no
@@ -624,7 +624,7 @@ def _fail_the_last_search(state, monkeypatch, fails):
 
 @pytest.mark.parametrize("fails", ["before_create", "create_unanswered"])
 def test_a_research_step_whose_last_search_fails_before_its_run(research, monkeypatch, fails):
-    """Version 1.0.17: the closing record of the failed search decides whether the step's
+    """Version 1.0.23: the closing record of the failed search decides whether the step's
     results commit. A search that started no run lets the kept results commit, with the
     failed search as an observation; one that may still start a run holds them back, and the
     step is retried as an unknown outcome."""

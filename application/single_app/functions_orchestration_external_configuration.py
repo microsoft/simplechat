@@ -1,10 +1,10 @@
 # functions_orchestration_external_configuration.py
 """Opaque invocation-configuration proof and capture-independent current reads.
 
-Version: 1.0.17
+Version: 1.0.23
 Research planner profile restriction removed in: 0.261.209
 Metadata refusals keep their own reason code in: 0.261.270
-Each invocation closes with one record in: 1.0.17
+Each invocation closes with one record in: 1.0.23
 
 The owning engines supply actual acquisition evidence. The application root
 supplies current metadata reads; this module discovers no settings or clients,
@@ -15,7 +15,7 @@ Each external invocation opens with its definition record and closes with exactl
 one record, named by the invocation's id: its observed run, or ``not_started`` when
 its engine proves that no run exists for it. A definition no longer withdraws the
 configuration earlier runs verified; an invocation still open refuses admission
-with ``external_configuration_invocation_unresolved`` (1.0.17).
+with ``external_configuration_invocation_unresolved`` (1.0.23).
 """
 
 from dataclasses import dataclass

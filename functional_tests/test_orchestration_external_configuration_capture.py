@@ -1,14 +1,14 @@
 # test_orchestration_external_configuration_capture.py
 """
 Functional tests for private, invocation-time Gather configuration capture.
-Version: 1.0.17
+Version: 1.0.23
 Implemented in: 0.261.127
 Acquisition-boundary coverage updated in: 0.261.129
 Pre-acquisition provider failure classification updated in: 0.261.134
 Single orchestration contract updated in: 0.261.139
 Agent and action steps trust the signed-in session, without attestation, in: 0.261.270
 Web IQ invocation capture admitted in: 0.261.405
-A failed invocation closes with its run or a record that none started in: 1.0.17
+A failed invocation closes with its run or a record that none started in: 1.0.23
 
 Real adapters, web search and source review run with provider/page I/O doubled.
 No live provider, remote configuration or user artifact is accessed. Web search, URL
@@ -634,7 +634,7 @@ def test_real_capture_admission_retention_and_restart_do_not_depend_on_capture_m
                         source_type, producer=kwargs["producer"], settings=kwargs["settings"],
                         source=None, selector=None,
                     )
-                # An opened invocation is unresolved until its run closes it (1.0.17).
+                # An opened invocation is unresolved until its run closes it (1.0.23).
                 assert denied.value.code == (
                     "external_configuration_capture_required" if source is None
                     else "external_configuration_invocation_unresolved"
@@ -811,7 +811,7 @@ def _real_sk_failure(runtime, monkeypatch, *, fail_at, create_error=None, found=
     """Run the real Semantic Kernel agent over SDK operations whose ``fail_at`` call fails.
 
     Records each provider call, the thread's run list read and cancel with their ids, and
-    the runtime's own record of how the failed invocation closed (1.0.17).
+    the runtime's own record of how the failed invocation closed (1.0.23).
     """
     calls = []
     closes = []
@@ -913,7 +913,7 @@ def _cancels(calls):
 
 @pytest.mark.parametrize("fail_at", ["thread", "message"])
 def test_an_invocation_that_failed_before_its_create_closes_as_not_started(capture_runtime, monkeypatch, fail_at):
-    """Version 1.0.17: with no create sent no run exists, so no read is needed to say so."""
+    """Version 1.0.23: with no create sent no run exists, so no read is needed to say so."""
     runtime = capture_runtime
     attestor, phases = _closing_attestor(runtime)
     calls, closes = _real_sk_failure(runtime, monkeypatch, fail_at=fail_at)
@@ -930,7 +930,7 @@ def test_an_invocation_that_failed_before_its_create_closes_as_not_started(captu
 
 
 def test_a_create_the_service_refused_closes_as_not_started_when_its_thread_has_no_run(capture_runtime, monkeypatch):
-    """Version 1.0.17: a create answered with a refusal, on a thread with no run, started none."""
+    """Version 1.0.23: a create answered with a refusal, on a thread with no run, started none."""
     runtime = capture_runtime
     attestor, phases = _closing_attestor(runtime)
     calls, closes = _real_sk_failure(runtime, monkeypatch, fail_at="create", create_error=_answered(400))
@@ -954,7 +954,7 @@ def test_a_create_the_service_refused_closes_as_not_started_when_its_thread_has_
 def test_an_unanswered_create_with_no_run_found_leaves_the_invocation_open(
     capture_runtime, monkeypatch, create_error,
 ):
-    """Version 1.0.17: a create that may still start a run proves nothing; the step is retried."""
+    """Version 1.0.23: a create that may still start a run proves nothing; the step is retried."""
     runtime = capture_runtime
     schema = importlib.import_module("functions_orchestration_schema")
     attestor, phases = _closing_attestor(runtime)
@@ -979,7 +979,7 @@ def test_an_unanswered_create_with_no_run_found_leaves_the_invocation_open(
 @pytest.mark.parametrize("create_error", [ServiceResponseError("PRIVATE_PROVIDER_TEXT"), _answered(500)],
                          ids=["no_answer", "answered_500"])
 def test_a_run_found_after_a_failed_create_is_recorded_and_cancelled(capture_runtime, monkeypatch, create_error):
-    """Version 1.0.17: a run on the invocation's own thread closes it; its output is not used."""
+    """Version 1.0.23: a run on the invocation's own thread closes it; its output is not used."""
     runtime = capture_runtime
     attestor, phases = _closing_attestor(runtime)
     calls, closes = _real_sk_failure(
@@ -1002,7 +1002,7 @@ def test_a_run_found_after_a_failed_create_is_recorded_and_cancelled(capture_run
 
 
 def test_a_finished_run_found_after_a_failed_create_is_recorded_with_its_codes(capture_runtime, monkeypatch):
-    """Version 1.0.17: a run that already ended is recorded, not cancelled, and says why it ended."""
+    """Version 1.0.23: a run that already ended is recorded, not cancelled, and says why it ended."""
     runtime = capture_runtime
     attestor, phases = _closing_attestor(runtime)
     calls, closes = _real_sk_failure(
@@ -1031,7 +1031,7 @@ def test_a_finished_run_found_after_a_failed_create_is_recorded_with_its_codes(c
 @pytest.mark.parametrize("create_error", [_answered(400), ServiceResponseError("PRIVATE_PROVIDER_TEXT")],
                          ids=["answered_400", "no_answer"])
 def test_a_run_list_that_cannot_be_read_leaves_the_invocation_open(capture_runtime, monkeypatch, create_error):
-    """Version 1.0.17: a thread that could not be read is not a thread without runs."""
+    """Version 1.0.23: a thread that could not be read is not a thread without runs."""
     runtime = capture_runtime
     attestor, phases = _closing_attestor(runtime)
     calls, closes = _real_sk_failure(
@@ -1048,7 +1048,7 @@ def test_a_run_list_that_cannot_be_read_leaves_the_invocation_open(capture_runti
 
 
 def test_a_found_run_that_differs_is_refused_and_still_cancelled(capture_runtime, monkeypatch):
-    """Version 1.0.17: a run that does not match the pinned definition never closes the invocation."""
+    """Version 1.0.23: a run that does not match the pinned definition never closes the invocation."""
     runtime = capture_runtime
     attestor, phases = _closing_attestor(runtime)
     calls, closes = _real_sk_failure(
@@ -1066,7 +1066,7 @@ def test_a_found_run_that_differs_is_refused_and_still_cancelled(capture_runtime
 
 
 def test_close_records_pass_the_telemetry_allow_list(gather_modules):
-    """Version 1.0.17: every field of the close record reaches telemetry as itself."""
+    """Version 1.0.23: every field of the close record reaches telemetry as itself."""
     appinsights = importlib.import_module("functions_appinsights")
     extra = {"outcome": "not_started", "create_sent": True, "create_unanswered": False, "error_type": "ValueError"}
     built = appinsights._build_logger_extra("[FOUNDRY_AGENT] A failed invocation was checked for a run.", extra)
@@ -1115,7 +1115,7 @@ class _SyntheticCredential:
     ([503, ServiceResponseError("PRIVATE_PROVIDER_TEXT")], False),
 ], ids=["not_sent_or_dropped", "no_answer", "answered_twice", "answered_then_no_answer"])
 def test_sdk_sends_a_run_create_again_only_after_the_service_answered(gather_modules, outcomes, answered):
-    """Version 1.0.17: the closing record depends on this behavior of the SDK the runtime uses.
+    """Version 1.0.23: the closing record depends on this behavior of the SDK the runtime uses.
 
     A create is sent again only after the service answered it, and a failure to send it or to
     hear back is raised without sending it again. So an error that carries a response means

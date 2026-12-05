@@ -1,9 +1,9 @@
 # test_web_iq_provider.py
 """
 Functional tests for Web IQ discovery, policy, authentication and configuration.
-Version: 1.0.17
+Version: 1.0.23
 Implemented in: 0.261.405
-A failed search closes its invocation with what its answers prove in: 1.0.17
+A failed search closes its invocation with what its answers prove in: 1.0.23
 
 Exercise real bootstrap-free provider and Gather contracts without network calls.
 Refs microsoft/simplechat#1887.
@@ -328,7 +328,7 @@ PRIVATE = "PRIVATE provider text"
     "ran_then_timeout", "ran_then_refused",
 ])
 def test_a_failed_search_closes_its_invocation_with_what_its_answers_prove(answers, phases, code):
-    """Version 1.0.17: Web IQ has no run list to read, so only its answers close a failed search."""
+    """Version 1.0.23: Web IQ has no run list to read, so only its answers close a failed search."""
     actual, error, client = _search_records(answers)
     assert actual == phases
     assert isinstance(error, WebIQError) and error.code == code
@@ -337,7 +337,7 @@ def test_a_failed_search_closes_its_invocation_with_what_its_answers_prove(answe
 
 
 def test_a_search_that_sent_nothing_closes_as_not_started():
-    """Version 1.0.17: a search that could not authenticate, or was stopped first, sent nothing."""
+    """Version 1.0.23: a search that could not authenticate, or was stopped first, sent nothing."""
     config = settings()
     config["web_iq"] = {
         "authentication_type": "service_principal", "tenant_id": "tenant",
@@ -357,7 +357,7 @@ def test_a_search_that_sent_nothing_closes_as_not_started():
 
 
 def test_a_close_that_fails_never_hides_what_the_provider_said():
-    """Version 1.0.17: the capture keeps its own failure; the search raises the provider's error."""
+    """Version 1.0.23: the capture keeps its own failure; the search raises the provider's error."""
     client = transport([response({}, 400)])
     phases = []
 
