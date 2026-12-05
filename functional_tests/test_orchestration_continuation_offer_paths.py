@@ -2,15 +2,16 @@
 # test_orchestration_continuation_offer_paths.py
 """
 Functional test for the record of each offer of a next attempt.
-Version: 1.0.8
-Implemented in: 1.0.8
+Version: 1.0.12
+Implemented in: 1.0.12
 
 This test ensures that each record of what the server decided about a failed attempt says
 which path wrote it (the end of the attempt's stream, a read of the run or a retry request),
 with the failed attempt's number and how long after it ended (item 23 of
 ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md). The end of the stream, where the cause is plain,
 records its decision once. A read of the run records it only until that decision is saved on
-the run, and once per run and answer on a worker. Each new field reaches telemetry as its value.
+the run, and once per run and answer on a worker. Each new field reaches telemetry as its value,
+and so does the offer's recovery reason, which reached it only as a length before.
 """
 
 import importlib.util
@@ -93,14 +94,18 @@ def test_the_new_fields_reach_telemetry_as_values(runtime, monkeypatch):
     progress = _progress(runtime)
     logs = _logged(progress, monkeypatch)
     ended = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat()
-    progress.log_automatic_continuation(
-        None, 'stalled', _record(completed_at=ended, attempt_index=3), path=progress.OFFER_PATH_STREAM_END,
+    progress.log_continuation_offer(
+        None, 'stalled', _record(completed_at=ended, attempt_index=3),
+        _recovery(eligible=False, reason_code='result_commit_unconfirmed'), path=progress.OFFER_PATH_STREAM_END,
     )
     (extra,) = logs
     properties = _real_telemetry(monkeypatch)._build_logger_extra('Progress recorded.', extra)
-    for key in ('offer_path', 'failed_attempt', 'failed_attempt_age_seconds'):
+    # With why the offered recovery is or is not available: the recovery's own reason code,
+    # which reached telemetry only as its length before.
+    for key in ('offer_path', 'failed_attempt', 'failed_attempt_age_seconds', 'recovery_reason'):
         assert properties.get(f'sc_{key}') == extra[key], key
     assert properties['sc_offer_path'] == 'stream_end' and properties['sc_failed_attempt'] == 3
+    assert properties['sc_recovery_reason'] == 'result_commit_unconfirmed'
     print("Test passed!")
 
 

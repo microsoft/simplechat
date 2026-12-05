@@ -757,7 +757,7 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     observation = result.get('observation')
     if isinstance(observation, dict) and observation.get('code') == RESEARCH_SEARCH_FAILED:
         # Which of a research step's searches returned nothing, by position and the provider's
-        # code (from 1.0.8). Server-only: public_step_record does not name it.
+        # code (from 1.0.12). Server-only: public_step_record does not name it.
         record['observation'] = deepcopy(observation)
     record['role'] = step['role']
     task = result.get('task_result')
@@ -1349,7 +1349,7 @@ def _dependency_file_outcomes(context, *, settings, user_id):
 
 
 def _log_output_wait_started(context, output_id, *, settings, user_id):
-    """Record what a file step starts waiting on (from 1.0.8). Never changes the wait.
+    """Record what a file step starts waiting on (from 1.0.12). Never changes the wait.
 
     Before, a run that waited on a file to its deadline left no record of the file, since when,
     who held its attempt or which attempt it was (item 70).

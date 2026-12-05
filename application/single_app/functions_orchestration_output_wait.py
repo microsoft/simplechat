@@ -1,8 +1,8 @@
 # functions_orchestration_output_wait.py
 """How long a run waits on a file that nothing is working on, and what it waits on.
 
-Version: 1.0.8
-Implemented in: 1.0.8
+Version: 1.0.12
+Implemented in: 1.0.12
 
 A run whose file step waits on its output (wait kind ``orchestration_output``) waited until
 the run's own deadline when nothing advanced that output: on 0.261.514 a commit that lost its

@@ -1684,7 +1684,7 @@ def _web_search_failure(run):
     return build_failure('provider_failed')
 
 
-# A research step whose searches did not all return results (from 1.0.8). Before, the first
+# A research step whose searches did not all return results (from 1.0.12). Before, the first
 # failed search ended the step and what the other searches had found was lost (item 92).
 RESEARCH_SEARCH_FAILED = 'research_search_failed'
 _PROVIDER_CODE = re.compile(r'[a-z][a-z0-9_]{0,63}')
@@ -2294,7 +2294,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 level=logging.WARNING if query_plan.get('error') else logging.INFO,
             )
 
-    # A failed search no longer ends the step (from 1.0.8, item 92). Each is reported by its
+    # A failed search no longer ends the step (from 1.0.12, item 92). Each is reported by its
     # position and the provider's code, and the step goes on with what its other searches
     # returned. When no search returned anything, the step fails with what the provider said,
     # as a web search step does, before any page is reviewed, and the planner's revision sees

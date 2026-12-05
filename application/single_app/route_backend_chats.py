@@ -31840,7 +31840,7 @@ def perform_research_web_searches(
             raise
         if invocation_capture is not None:
             if success is not True:
-                # One failed search no longer ends a research step (from 1.0.8): the step
+                # One failed search no longer ends a research step (from 1.0.12): the step
                 # keeps what its other searches returned and reports this one by its
                 # position and the provider's code. A denial or a cancellation the capture
                 # recorded still ends the step here.

@@ -2,7 +2,7 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.8
+Version: 1.0.12
 Implemented in: 1.0.2
 
 This test ensures that a calculation author's statement that no program can be written is
@@ -304,11 +304,14 @@ def test_a_web_search_failure_is_classed_by_the_providers_own_code():
     chats = _source("route_backend_chats.py")
     research = chats[chats.index("def perform_research_web_searches("):chats.index("def perform_web_search(")]
     # A search that raised still carries what the provider said. One that returned failed no
-    # longer ends the step (from 1.0.8): its codes go with its result, and only a failure the
-    # capture recorded ends the step there.
-    assert research.count(".web_search_run = web_search_runs[-1]") == 1
-    assert "invocation_capture.require_valid()" in research and "invocation_capture.refuse()" not in research
-    assert "'status', 'provider_status', 'provider_code', 'provider_timeout'," in research
+    # longer ends the step (from 1.0.12): its codes go with its result, and only a failure the
+    # capture recorded ends the step there. A Web IQ discovery that cannot run at all within
+    # the search budget is still refused before any search, as before.
+    searches = research[research.index("for query_index, query_item in enumerate(planned_queries"):]
+    assert searches.count(".web_search_run = web_search_runs[-1]") == 1
+    assert "invocation_capture.require_valid()" in searches and "invocation_capture.refuse()" not in searches
+    assert research.count("invocation_capture.refuse()") == 1
+    assert "'status', 'provider_status', 'provider_code', 'provider_timeout'," in searches
     adapter = _source("functions_orchestration_adapters.py")
     step = adapter[adapter.index("def run_deep_research("):]
     assert "run = getattr(exc, 'web_search_run', None)" in step and "failure = _web_search_failure(run)" in step

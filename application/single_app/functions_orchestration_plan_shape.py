@@ -1,8 +1,8 @@
 # functions_orchestration_plan_shape.py
 """One record per accepted plan: each step's capability and the kinds of its sources, as counts.
 
-Version: 1.0.8
-Implemented in: 1.0.8
+Version: 1.0.12
+Implemented in: 1.0.12
 
 Item 45 of docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md. A test run showed
 how each plan ended, but not what the planner had chosen to read: which steps it planned, and

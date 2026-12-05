@@ -2,8 +2,8 @@
 # test_orchestration_output_wait_limit.py
 """
 Functional test for the limit on waiting for a file nothing is working on.
-Version: 1.0.8
-Implemented in: 1.0.8
+Version: 1.0.12
+Implemented in: 1.0.12
 
 This test ensures that a file step's file that has been due for an attempt, with no live lease
 and no retry still to come, for longer than two of its leases is failed with

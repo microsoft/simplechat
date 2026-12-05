@@ -2,8 +2,8 @@
 # test_orchestration_plan_shape_logging.py
 """
 Functional test for the one record of each accepted plan.
-Version: 1.0.8
-Implemented in: 1.0.8
+Version: 1.0.12
+Implemented in: 1.0.12
 
 This test ensures that each plan the planner accepts is recorded once, step by step, as each
 step's capability and the kinds of its sources as counts: the documents it reads, how many are

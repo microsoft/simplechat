@@ -1146,7 +1146,7 @@ export interface PersistedRunSummary extends OrchestrationAttempt {
 }
 
 /**
- * A run paused on work that needs the person's session, with nothing advancing it (from 1.0.8).
+ * A run paused on work that needs the person's session, with nothing advancing it (from 1.0.12).
  *
  * The request that started the run continues it on its server worker. When that worker is lost,
  * the run read says so here, and the page asks the server to continue the run. `since` is the
@@ -1225,7 +1225,7 @@ export async function fetchOrchestrationRun(
 /**
  * Ask the server to continue this person's own paused run with the session as it is now.
  *
- * Only for a run whose read says `session_continuation.due` (from 1.0.8). The server claims the
+ * Only for a run whose read says `session_continuation.due` (from 1.0.12). The server claims the
  * run as every continuation does, so a run already held, or taken first by another tab or by the
  * request that started it, is refused and never continued twice. The continuation runs on the
  * server's worker whether or not anything reads its stream, so the stream is not read here: the

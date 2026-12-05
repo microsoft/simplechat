@@ -3191,7 +3191,7 @@ FAILURE_MESSAGES = {
         'under Admin Settings > Orchestration > Chat Orchestration > Limits.'
     ),
     'run_timeout': 'The run reached its total time limit before all work could finish.',
-    # A file step whose file nothing was working on any more (from 1.0.8).
+    # A file step whose file nothing was working on any more (from 1.0.12).
     'output_wait_limit': (
         'This step waited for its file, and nothing was working on that file any more, so the '
         'wait was ended.'

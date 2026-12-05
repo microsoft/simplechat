@@ -2746,7 +2746,7 @@ _PAGE_CONTINUATION_QUIET_SECONDS = 2 * _SESSION_CONTINUATION_MAX_PAUSE_SECONDS
 
 
 def _page_continuation_due(record, *, now=None):
-    """Whether the run's own page continues this paused run with its session (from 1.0.8).
+    """Whether the run's own page continues this paused run with its session (from 1.0.12).
 
     True only for a run the signed-in request continues (``_session_continuation_due``) that
     nothing holds now (no live lease) and that nothing has written for longer than its request
@@ -5392,14 +5392,14 @@ def register_route_backend_orchestration(bp):
     @login_required
     @user_required
     def orchestration_continue_paused_run(run_id):
-        """Continue the caller's own paused run with the session as it is now (from 1.0.8).
+        """Continue the caller's own paused run with the session as it is now (from 1.0.12).
 
         A run whose retained results are authorized against the person's session pauses while
         a step's work is pending, and only a signed-in request can continue it: the scheduler
         has no session and leaves such a run alone (item 83). The request that started the run
         continues it from its worker (``_continue_waiting_run``). When that worker is lost, to a
         restart, a deploy or a scale event, the run read says so (``session_continuation``) and
-        the run's own page calls this. Before 1.0.8 nothing continued such a run, and its
+        the run's own page calls this. Before 1.0.12 nothing continued such a run, and its
         deadline closed it (item 28).
 
         The claim is the compare-and-swap claim every continuation makes, so a run that is held,
@@ -5828,7 +5828,7 @@ def register_route_backend_orchestration(bp):
                 public['turn_continues'] = continuation
             if _page_continuation_due(record):
                 # Paused for this session with nothing advancing it: the page continues it
-                # through the continue route (from 1.0.8). ``since`` is the run's last write, so
+                # through the continue route (from 1.0.12). ``since`` is the run's last write, so
                 # a page asks once for each quiet spell.
                 public['session_continuation'] = {'due': True, 'since': record.get('updated_at')}
         except (ConversationContextError, PermissionError) as exc:
