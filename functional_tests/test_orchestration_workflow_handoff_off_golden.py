@@ -54,7 +54,7 @@ that applies whatever the gated setting says:
   document_limit_exceeded error), 8a2e9af15 (planner log refusal counts), and in the routes
   e7c179a0f (model_scope_type/model_scope_id) and 785b14b7d (public_source_policy).
 
-Recaptured in 1.0.1 (findings of the eleventh orchestration test run). Every difference is
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
 the step limit of a calculation program in the capability contracts (32 to 64) or a line
 number in a planner log site.
 

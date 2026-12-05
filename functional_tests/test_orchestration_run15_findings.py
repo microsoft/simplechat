@@ -2,8 +2,8 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.1
-Implemented in: 1.0.1
+Version: 1.0.2
+Implemented in: 1.0.2
 
 This test ensures that a calculation author's statement that no program can be written is
 checked against the schema and the preparation, that a file refused for its content names

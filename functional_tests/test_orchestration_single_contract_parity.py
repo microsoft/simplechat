@@ -751,7 +751,7 @@ def test_web_search_failures_are_classified_without_provider_text():
     assert described == {
         "error_type": "RuntimeError", "provider_status": 429,
         "provider_timeout": False, "provider_connection": False,
-        # The provider's own code for a failed run, where its run record gave one (from 1.0.1).
+        # The provider's own code for a failed run, where its run record gave one (from 1.0.2).
         "provider_code": None,
     }
     assert results.describe_web_search_exception(APITimeoutError())["provider_timeout"] is True

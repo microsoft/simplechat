@@ -718,7 +718,7 @@ async def _execute_foundry_agent(
             raise
         except Exception as invoke_error:
             # The provider says why a run failed in the run's own record, as a code. The
-            # error raised here holds it only inside a sentence (from 1.0.1).
+            # error raised here holds it only inside a sentence (from 1.0.2).
             run_error = await _last_run_error(
                 original_runs or getattr(client.agents, "runs", None), delegation_thread,
             )

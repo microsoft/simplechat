@@ -81,7 +81,7 @@ def describe_web_search_exception(exc):
             connection = True
         run_error = getattr(current, 'provider_run_error', None)
         if provider_code is None and isinstance(run_error, dict) and isinstance(run_error.get('code'), str):
-            # Why the provider's own run ended, as the provider names it (from 1.0.1).
+            # Why the provider's own run ended, as the provider names it (from 1.0.2).
             provider_code = run_error['code'][:64]
         current = current.__cause__ or current.__context__
     return {

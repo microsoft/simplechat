@@ -1472,7 +1472,7 @@ def _author_statement(program):
 
 
 # The author's statement names one thing it says is missing, and the server checks the name
-# (from 1.0.1). In one test run the statement ended 24 of 47 calculations: 20 on the author's
+# (from 1.0.2). In one test run the statement ended 24 of 47 calculations: 20 on the author's
 # first call and 4 after its own program had run, and 11 of those turns were then calculated
 # on a later attempt. A statement was taken as said. One the schema or the preparation
 # contradicts is now a finding for its author, like any other.

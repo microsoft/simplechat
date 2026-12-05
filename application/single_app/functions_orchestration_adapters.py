@@ -1596,7 +1596,7 @@ def _web_search_failure(run):
         return build_failure('provider_timeout')
     if run.get('provider_connection'):
         return build_failure('connection_failed')
-    # The provider's own code for why its run ended (from 1.0.1). A limit passes and the
+    # The provider's own code for why its run ended (from 1.0.2). A limit passes and the
     # step waits for it; a refused request is the same request the next time, so the plan
     # is revised. Any other code, or none, is a provider failure as before.
     provider_code = run.get('provider_code')

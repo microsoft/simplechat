@@ -42,7 +42,7 @@ that applies whatever the gated setting says:
 - workflow planning (proposals on): 17d2a5cc7 (min_interval_seconds 3600 -> 1, honor requested
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
 
-Recaptured in 1.0.1 (findings of the eleventh orchestration test run). Every difference is
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
 the step limit of a calculation program in the capability contracts (32 to 64) or a line
 number in a planner log site.
 

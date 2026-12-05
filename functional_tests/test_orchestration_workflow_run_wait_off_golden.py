@@ -53,7 +53,7 @@ that applies whatever the gated setting says:
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
 - run steps: 385966035 also adds response_policy to the compose steps of the executed plan.
 
-Recaptured in 1.0.1 (findings of the eleventh orchestration test run). Every difference is
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
 the step limit of a calculation program in the capability contracts (32 to 64) or a line
 number in a planner log site.
 

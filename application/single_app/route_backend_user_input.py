@@ -158,7 +158,7 @@ def _chat_continue(item, user_id):
             if not written.strip():
                 # An agent that ends without writing anything is not saved as an empty,
                 # completed answer: the reply says so, as it does for a first reply (from
-                # 1.0.1; one answer resumed after a form was saved with no characters). The
+                # 1.0.2; one answer resumed after a form was saved with no characters). The
                 # agent is not invoked again: that would run its tools a second time.
                 log_event(
                     "[PLUGINS] Agent answer continuation returned no assistant content.",

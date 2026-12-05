@@ -905,7 +905,7 @@ class ChatAttemptStore:
             'user_message_id': record.get('user_message_id'),
             'updated_at': datetime.now(timezone.utc).isoformat(),
             # What a turn that ended without a reply is waiting on, where it is waiting:
-            # a form the agent raised is not an interruption (from 1.0.1).
+            # a form the agent raised is not an interruption (from 1.0.2).
             **({'waiting_on': record['waiting_on']} if record.get('waiting_on') in WAITING_ON else {}),
         }
 

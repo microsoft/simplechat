@@ -1504,7 +1504,7 @@ def validate_dependency_plan(
                         if type(raw) is dict else [],
                         # A step that is not an object has no fields to name. Told only the
                         # allowed fields and an empty list, one planner returned the same
-                        # steps and planning ended at its second attempt (from 1.0.1).
+                        # steps and planning ended at its second attempt (from 1.0.2).
                         **({} if type(raw) is dict else {
                             'step_is_not_an_object': True,
                             'step_value_kind': _JSON_KIND.get(type(raw), type(raw).__name__),
@@ -3587,7 +3587,7 @@ TRANSIENT_FAILURE_CODES = frozenset({
 })
 # A request limit is counted over a minute. A step that met one waits that long before its
 # one retry in place: three attempts of one turn were made inside four minutes of a limit
-# and each failed (from 1.0.1).
+# and each failed (from 1.0.2).
 RATE_LIMIT_FAILURE_CODES = frozenset({'provider_rate_limited'})
 RATE_LIMIT_RETRY_WAIT_SECONDS = 60
 TRANSIENT_PROVIDER_STATUSES = frozenset({408, 429, 500, 502, 503, 504})

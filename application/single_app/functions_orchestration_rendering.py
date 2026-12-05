@@ -558,7 +558,7 @@ class _RenderAttempt:
         if self.error_type is not None or not isinstance(error, BaseException):
             return
         self.error_type = type(error).__name__
-        # The rule a renderer refused the content for, where it names one (from 1.0.1).
+        # The rule a renderer refused the content for, where it names one (from 1.0.2).
         self.error_refusal = closed_render_refusal(
             getattr(error, "detail", None) or getattr(error.__cause__, "detail", None),
         )
