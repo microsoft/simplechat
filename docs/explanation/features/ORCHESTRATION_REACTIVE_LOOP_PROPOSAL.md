@@ -269,6 +269,14 @@ other work before it merged, so it was renumbered.
 | 86 | The calculation's author has no reply for "no program can compute this", and the engine cannot split a cell that holds several values. | 0.261.553 run (1 turn, 3 attempts) | Changed in 0.261.554: the author can say so and the planner is told, and a `split` step gives one row for each value of a cell. |
 | 87 | A text-reading step that takes its sources from an earlier result is refused at run time when they hold spreadsheets, with no reason given. | 0.261.553 run (1 turn, 3 attempts) | Partly changed in 0.261.554: the failure states it and the planner is asked for another plan. Reading what it can and reporting the rest (principle 5) is not built. |
 | 88 | A requirement the answer check adds itself can be reported as conflicting with the instruction, and then holds the content back. | 0.261.553 run (2 files) | Changed in 0.261.554 for the requirement about information limits. |
+| 89 | The calculation author's statement that no program can be written ends its step as said. | 0.261.555 run (24 of 47 calculations; 20 on the first call, 4 after the program had run; 11 of those turns calculated later) | Changed in 1.0.2: the statement names an operation, a column, a dataset or a limit, the server checks the name, and a statement the schema or the preparation contradicts is returned as a finding. A program may hold 64 steps (32 before). Open until a rerun shows how many statements stand. |
+| 90 | A Word or PDF file refused for its content says only that the data is invalid, and a revised plan renders the same content again. | 0.261.555 run (8 file attempts in 2 turns) | Changed in 1.0.2: every refusal names its rule, the planner is given it, and a revised plan that renders the refused content again for the same format is refused. Running the checks when the content is written (item 53) is still not built. |
+| 91 | A web search failure reaches its step as one code whatever the provider said, and is tried again at once. | 0.261.555 run (10 failed searches in 7 minutes while 8 succeeded; 2 turns) | Changed in 1.0.2: the provider's code is read from its run record. A request limit waits 60 seconds before the retry in place; a refused request is not run again under the same plan. Open until a rerun shows the codes. |
+| 92 | A research step ends when one of its searches fails. | 0.261.555 run (1 turn, twice) | Partly changed in 1.0.2: the step reports what the provider said. Keeping what the other searches returned and reporting the one that failed is not built. |
+| 93 | A plan step that is not an object is refused without saying what it was. | 0.261.555 run (1 request not planned) | Changed in 1.0.2. |
+| 94 | A message of the conversation changes under a run and the turn ends `context_unavailable`. | 0.261.555 run (1 turn) | Not established. From 1.0.2 the log says what changed and whose message. |
+| 95 | An agent's form in chat: the turn is shown as interrupted, and the answer after it has no time and may be empty. | 0.261.555 run (2 conversations) | Changed in 1.0.2. Not harness code. |
+| 96 | The page shows no notice when the platform's sign-in session ends and cannot be renewed. | 0.261.555 run, reported by the test session | Not reproduced. By the page's code the notice is shown. The platform's renewal does not extend its session: it answers 401 once the session has ended. |
 
 ### 5.1.1 After the next run
 
@@ -360,6 +368,12 @@ the 86 repeated cases 65, 18 and 3; 227 turns, 239 runs, 20 failed). Plan revisi
 for four times and accepted four times: two turns then completed and two failed the same way
 again (items 86 and 87). Its findings are items 82 to 88, built in 0.261.554 except where an
 item says otherwise. The fix document is `ORCHESTRATION_TENTH_RUN_FINDINGS_FIX.md`.
+
+The run on 0.261.555 was made on 4 December 2026 (50 of the 120 cases: 32 passed, 15 partial,
+3 failed; the same 50 were 31, 15 and 4 the run before; 103 turns, 131 runs, 40 failed). The
+files lost in the run before were delivered. Plan revision was asked for 29 times, accepted 28
+times and applied 27 times. Its findings are items 89 to 96, built in 1.0.2 except where an
+item says otherwise. The fix document is `ORCHESTRATION_ELEVENTH_RUN_FINDINGS_FIX.md`.
 
 None of it is measured until the next run.
 

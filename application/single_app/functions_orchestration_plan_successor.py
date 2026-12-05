@@ -94,6 +94,48 @@ def stated_not_delivered(plan):
     }
 
 
+# A file refused for the content it was given: the finding's code, as the planner reads it.
+RENDER_CONTENT_REFUSED = 'file_content_refused'
+CAPABILITY_RENDER_FILE = 'render_file'
+
+
+def _read_step_ids(step):
+    """The steps one step reads a result from, by its input bindings."""
+    inputs = step.get('inputs') if isinstance(step, dict) and type(step.get('inputs')) is dict else {}
+    return sorted({
+        value['binding']['step_id'] for value in inputs.values()
+        if type(value) is dict and type(value.get('binding')) is dict
+        and isinstance(value['binding'].get('step_id'), str)
+    })
+
+
+def refused_content_producers(plan, render_step_id):
+    """The steps that wrote the content a file step was given."""
+    return next(
+        (_read_step_ids(step) for step in _steps(plan) if step.get('step_id') == render_step_id), [],
+    )
+
+
+def refused_renders(plan, rows):
+    """Each file of a failed attempt that was refused for its content.
+
+    Returns ``[(step_id, output_format, producer_step_ids, rule)]`` from the saved step rows.
+    """
+    found = []
+    for step in _steps(plan):
+        row = (rows or {}).get(step.get('step_id')) or {}
+        refusal = (row.get('failure') or {}).get('render_refusal') if isinstance(row.get('failure'), dict) else None
+        if (
+            step.get('capability_id') == CAPABILITY_RENDER_FILE and row.get('status') == 'failed'
+            and isinstance(refusal, dict) and isinstance(refusal.get('rule'), str)
+        ):
+            found.append((
+                step.get('step_id'), (step.get('arguments') or {}).get('output_format'),
+                _read_step_ids(step), refusal['rule'],
+            ))
+    return found
+
+
 def check_successor_plan(approved, plan, kept, *, selected_document_ids=()):
     """Refuse a plan that may not follow a failed attempt of ``approved``.
 
@@ -407,6 +449,29 @@ class PlanRevision:
                 failed_steps=sorted(
                     step_id for step_id, row in self.rows.items() if row.get('status') == 'failed'
                 ),
+            )
+        # Content a renderer refused renders the same way again. In one test run a Word file
+        # and a PDF were refused on each of three attempts: every revision kept the content
+        # and gave the file step a new name (from 1.0.2).
+        again = []
+        for step in _steps(final):
+            if (
+                step.get('step_id') in self.kept or not step.get('enabled', True)
+                or step.get('capability_id') != CAPABILITY_RENDER_FILE
+            ):
+                continue
+            reads = set(_read_step_ids(step))
+            for _refused_step, output_format, producers, rule in refused_renders(self.approved, self.rows):
+                if (step.get('arguments') or {}).get('output_format') == output_format and reads & set(producers):
+                    again.append({
+                        'file_step': step.get('step_id'), 'format': output_format,
+                        'reads_the_refused_content_of': sorted(reads & set(producers)), 'refused_for': rule,
+                    })
+        if again:
+            raise _refused(
+                'refused_content_rendered_again',
+                'A file step reads content that the same file format was refused for in this attempt.',
+                file_steps_that_read_refused_content=again,
             )
         validate_generated_plan_tabular_admission(final)
         if callable(self.reusable):

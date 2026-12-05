@@ -1578,6 +1578,12 @@ def run_tabular_analyze(step, context, *, settings, user_id, emit, cancel_reques
 # web_search -> route_backend_chats.perform_web_search (lazy: circular import otherwise)
 # --------------------------------------------------------------------------------------
 
+# The run error codes the agent service documents: a limit that passes, and a request it
+# will not run. Read as names; no message is read.
+PROVIDER_RATE_LIMIT_CODES = frozenset({'rate_limit_exceeded'})
+PROVIDER_REQUEST_REFUSED_CODES = frozenset({'invalid_prompt'})
+
+
 def _web_search_failure(run):
     """An application-owned failure for a web search run, from its structured facts only."""
     run = run if isinstance(run, dict) else {}
@@ -1590,6 +1596,14 @@ def _web_search_failure(run):
         return build_failure('provider_timeout')
     if run.get('provider_connection'):
         return build_failure('connection_failed')
+    # The provider's own code for why its run ended (from 1.0.2). A limit passes and the
+    # step waits for it; a refused request is the same request the next time, so the plan
+    # is revised. Any other code, or none, is a provider failure as before.
+    provider_code = run.get('provider_code')
+    if provider_code in PROVIDER_RATE_LIMIT_CODES:
+        return build_failure('provider_rate_limited')
+    if provider_code in PROVIDER_REQUEST_REFUSED_CODES:
+        return build_failure('provider_request_refused', repeats_on_retry=True)
     return build_failure('provider_failed')
 
 
@@ -2066,6 +2080,18 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
         ):
             raise
         except ResultContractError as exc:
+            run = getattr(exc, 'web_search_run', None)
+            if (
+                isinstance(run, dict) and run.get('success') is False
+                and run.get('status') in ('foundry_invocation_error', 'unexpected_error', 'web_iq_error')
+            ):
+                # One of the step's searches failed at the provider. The step reports what
+                # the provider said, as a web search step does, so a limit is waited for.
+                failure = _web_search_failure(run)
+                return build_step_result(
+                    status=STEP_STATUS_FAILED, summary=failure['message'], error=failure['message'],
+                    failure=failure,
+                )
             return _failed_result('Deep research configuration could not be attested.', exc)
 
         query_results = search_result['query_results']
