@@ -199,6 +199,8 @@ def log_output_wait(stage, facts, *, level=logging.INFO):
             extra={'stage': stage, **(facts or {})}, level=level,
         )
     except Exception:
+        # Telemetry only: a record that cannot be written is dropped, so the wait it
+        # describes goes on exactly as it would without it.
         pass
 
 
