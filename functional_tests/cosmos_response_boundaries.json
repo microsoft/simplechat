@@ -8378,7 +8378,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "32d825f416573b5c38c749246eb44ed6dd5830485c913b0a92c0965be6a19b24"
+        "module_sha256": "87513b10299edcdb401713afad4f2c30411d4ee2d57af2924ea84e173a3c9e7c"
       },
       "classification": "sdk-compatible",
       "contract": "Unchanged query owner consumes plain query-row dictionaries through get(), then passes scalar upload fields to the external file-input boundary; conversation partition routing is verified. The real-module SDK witness also verifies point wrappers, upload filtering, size limits and deduplication with Blob I/O isolated. Azure project URL validation changes separate helpers/imports, not this query consumer. No point response or exact-dict sink.",
@@ -20285,7 +20285,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f53be2a1060f247887474034db9ce181a5b4a3b652c4617bf127dd8cec7410bf"
+        "module_sha256": "f4b94ec1f17e047cf3a76cd0ff3d7a735318b42e81cddc8a238fd770ac94cc29"
       },
       "classification": "sdk-compatible",
       "contract": "Artifact enumeration returns plain query rows after a fresh normalized owner-conversation read; no point wrapper enters the transform candidate contract.",
@@ -20307,7 +20307,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f53be2a1060f247887474034db9ce181a5b4a3b652c4617bf127dd8cec7410bf"
+        "module_sha256": "f4b94ec1f17e047cf3a76cd0ff3d7a735318b42e81cddc8a238fd770ac94cc29"
       },
       "classification": "normalized-strict",
       "contract": "The lazy identity reader normalizes the SDK user-settings point response through _document_response before the external-identity strict settings projection.",
@@ -20330,7 +20330,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f53be2a1060f247887474034db9ce181a5b4a3b652c4617bf127dd8cec7410bf"
+        "module_sha256": "f4b94ec1f17e047cf3a76cd0ff3d7a735318b42e81cddc8a238fd770ac94cc29"
       },
       "classification": "sdk-compatible",
       "contract": "The image reader consumes SDK message fields and nested plain metadata, verifies the retained blob binding, and returns bytes rather than the point wrapper.",
@@ -20357,7 +20357,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f53be2a1060f247887474034db9ce181a5b4a3b652c4617bf127dd8cec7410bf"
+        "module_sha256": "f4b94ec1f17e047cf3a76cd0ff3d7a735318b42e81cddc8a238fd770ac94cc29"
       },
       "classification": "normalized-strict",
       "contract": "Conversation and run-tombstone point callbacks normalize through _document_response before strict cleanup-source checks; write status contracts remain separate.",
@@ -20369,7 +20369,7 @@
     },
     "application/single_app/functions_orchestration_bootstrap.py::build_orchestration_services": {
       "boundary": {
-        "sha256": "493c77bd9c7ec4fb0cf26b221f51cbacf348d070571c31471aee03927f16dc5c",
+        "sha256": "f8f8ffb8a31df9c39b67b7bf06657f4d070e9a36d2306f1db7c82244617f3b4b",
         "points": [
           {
             "method": "read_item",
@@ -20379,7 +20379,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f53be2a1060f247887474034db9ce181a5b4a3b652c4617bf127dd8cec7410bf"
+        "module_sha256": "f4b94ec1f17e047cf3a76cd0ff3d7a735318b42e81cddc8a238fd770ac94cc29"
       },
       "classification": "sdk-compatible",
       "contract": "The artifact transport callback supplies SDK point messages to Mapping-compatible binding checks. The selected-source reader returns bounded plain source context from authorized manifests and now receives the owner conversation ID only for hashed diagnostics; it retains screening, revision and conditional Blob-read fences.",
@@ -20403,7 +20403,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f53be2a1060f247887474034db9ce181a5b4a3b652c4617bf127dd8cec7410bf"
+        "module_sha256": "f4b94ec1f17e047cf3a76cd0ff3d7a735318b42e81cddc8a238fd770ac94cc29"
       },
       "classification": "normalized-strict",
       "contract": "Ownership and deletion flags are Mapping reads; normalize_cosmos_document produces the plain top-level document before strict orchestration consumers.",

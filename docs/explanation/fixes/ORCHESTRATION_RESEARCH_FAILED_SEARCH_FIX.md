@@ -1,7 +1,8 @@
 # A Research Step Keeps What Its Other Searches Returned
 
-Version: 1.0.12
+Version: 1.0.17
 Fixed in: 1.0.12
+Known limit removed in: 1.0.17
 
 ## Issue
 
@@ -77,34 +78,39 @@ dropped.
 | `route_backend_chats.py` | `perform_research_web_searches` no longer ends the step on one failed search, and carries the failed search's own run codes |
 | `functions_orchestration_executor.py` | Saves the observation on the step |
 
-## Known Limit
+## Known Limit (Removed in 1.0.17)
 
-The attestation of the step's external configuration requires each new search agent
-invocation to observe its own run. This is a deliberate design, pinned by
-`test_each_new_foundry_invocation_requires_its_own_matching_run`.
-
-Suppose the last search the step started fails after the agent's definition was read but
+In 1.0.12, the last search a step started could fail after the agent's definition was read but
 before its run was created, for example a 429 or a timeout while creating the thread, the
-message or the run. Then the step's web configuration is left unattested. The results the step
-kept are refused when they are committed:
+message or the run. The step's web configuration was then left unattested, and the results the
+step kept were refused when they were committed (`result_unavailable`, with
+`external_configuration_capture_required`). Before 1.0.12, the same case ended the step with a
+transient failure, and the step was tried again.
 
-- failure: `result_unavailable`, not retryable
-- reason: `external_configuration_capture_required`
+What now happens (1.0.17, see
+[ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md](ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md)):
 
-Before 1.0.12, the same case ended the step with the provider's failure, which was transient
-and was tried again.
+- Each search the step starts opens an invocation with its definition record, and one record
+  closes it: its run, or `not_started` where the provider's state proves that no run exists.
+  A definition no longer withdraws what the step's earlier runs verified.
+- A search whose thread or message failed sent no create, so it closes as `not_started`.
+- A search whose create failed reads its own thread's latest run:
+  - A run found there closes the invocation and is cancelled.
+  - With no run, `not_started` closes it only when the service answered every attempt of the
+    create.
+- When every invocation is closed, the results the step kept are committed, with the failed
+  search as an observation.
+- An invocation that nothing closed, because the create was never answered or the thread could
+  not be read, refuses the commit with `external_configuration_invocation_unresolved`. The
+  step then fails as `provider_outcome_unknown`, which is transient, and is tried again once.
 
-A search whose run was created and then failed is observed, so its step keeps its results.
-Rate limits reported in the run's record, the kind the eleventh run found, are in this group.
+How to find it in a test run:
 
-Whether a definition read that never reached a run should leave an earlier verified run
-standing is a decision about the attestation's design. It is not changed here.
-
-How to find the limit in a test run:
-
-1. `A research search returned no results.` with `step_kept_results=true`,
-2. followed for the same step by `A dependency-bound step could not complete.` with
-   `authority_reason=external_configuration_capture_required`.
+- `[FOUNDRY_AGENT] A failed invocation was checked for a run.`, with `outcome` `run`,
+  `not_started`, `open` or `refused`.
+- For an open one, `A dependency-bound step could not complete.` follows for the same step, with
+  `failure_code=provider_outcome_unknown` and
+  `authority_reason=external_configuration_invocation_unresolved`.
 
 ## Validation
 
@@ -118,6 +124,6 @@ How to find the limit in a test run:
 | --- | --- | --- |
 | One of three searches fails | The step fails; the two good searches are lost | The step goes on with the two, and reports search N of 3 by its code |
 | All three fail on a rate limit | The step fails on the first search's failure | The step fails on the failure with the longest wait (60 seconds) |
-| The last search fails before its run exists | The step fails on a transient failure and is tried again | The step's results are refused when committed (known limit, above) |
+| The last search fails before its run exists | The step fails on a transient failure and is tried again | 1.0.12: the step's results are refused when committed. 1.0.17: the search closes with a record, and the results commit; if nothing proves what became of the search, the step is tried again (above) |
 
 Not measured: none of this has run in the deployed application.

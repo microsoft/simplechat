@@ -1,9 +1,10 @@
 # test_orchestration_external_metadata.py
 """
 Functional tests for independent current external-source metadata reconstruction.
-Version: 0.261.134
+Version: 1.0.17
 Implemented in: 0.261.127
 Per-step Auto bindings rebuilt from the producing step's binding since: 0.261.134
+Each run record closes the invocation its definition record opened since: 1.0.17
 
 Real application resolvers, manifest preparation, SDK metadata deserialization
 and configuration projections run with storage/HTTP I/O doubled. No source
@@ -280,6 +281,16 @@ def foundry_capture(world, *, max_completion_tokens=None):
     }
 
 
+def foundry_opening(evidence):
+    """The definition record that opened the invocation the run record ``evidence`` closes.
+
+    Each invocation opens with its definition read and closes with one record (from 1.0.17).
+    """
+    opening = {key: deepcopy(value) for key, value in evidence.items() if key != "run"}
+    opening["phase"] = "definition"
+    return opening
+
+
 def test_construction_and_url_policy_read_do_not_open_sdk_or_store_resources(metadata_world):
     world = metadata_world
     assert world.ownership_reads == world.requests == world.credentials == world.run_store.reads == []
@@ -339,7 +350,8 @@ def test_capture_and_fresh_current_reader_project_identically_without_a_capture_
     identity = producer(world)
     evidence = foundry_capture(world)
     attestor.capture("web", producer=identity, settings=world.settings)
-    attestor.capture("web", producer=identity, settings=world.settings, source=evidence)
+    for record in (foundry_opening(evidence), evidence):
+        attestor.capture("web", producer=identity, settings=world.settings, source=record)
     admitted = attestor.for_admission("web", producer=identity, settings=world.settings)
     fresh = new_attestor(world)
     current = fresh.current("web", producer=identity, settings=world.settings)
@@ -683,10 +695,9 @@ def test_remote_agent_uses_full_actual_current_resolver_config_and_live_definiti
             "resolved_config": resolved,
         },
     )
-    attestor.capture(
-        "agent", producer=identity, settings=world.settings, selector=selector,
-        source=foundry_capture(world, max_completion_tokens=3072),
-    )
+    evidence = foundry_capture(world, max_completion_tokens=3072)
+    for record in (foundry_opening(evidence), evidence):
+        attestor.capture("agent", producer=identity, settings=world.settings, selector=selector, source=record)
     admitted = attestor.for_admission(
         "agent", producer=identity, settings=world.settings, selector=selector, source=source,
     )
@@ -750,9 +761,9 @@ def test_actual_research_constructor_capture_equals_fresh_current_projection(met
         attestor.capture("deep_research", producer=identity, settings=world.settings)
         attestor.capture("deep_research", producer=identity, settings=world.settings, source=evidence)
         if web_enabled:
-            attestor.capture(
-                "deep_research", producer=identity, settings=world.settings, source=foundry_capture(world),
-            )
+            evidence = foundry_capture(world)
+            for record in (foundry_opening(evidence), evidence):
+                attestor.capture("deep_research", producer=identity, settings=world.settings, source=record)
         admitted = attestor.for_admission("deep_research", producer=identity, settings=world.settings)
         fresh = new_attestor(world)
         current = fresh.current("deep_research", producer=identity, settings=world.settings)

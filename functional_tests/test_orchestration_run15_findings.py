@@ -2,10 +2,11 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.12
+Version: 1.0.17
 Implemented in: 1.0.2
 Where a refusal is in the report added in: 1.0.9
 A failed search that does not end its step added in: 1.0.12
+A thread that could not be read is told from a thread with no run in: 1.0.17
 
 This test ensures that a calculation author's statement that no program can be written is
 checked against the schema and the preparation, that a file refused for its content names
@@ -288,14 +289,30 @@ def test_a_web_search_failure_is_classed_by_the_providers_own_code():
                     yield run
             return items()
 
-    thread = type("T", (), {"id": "thread-1"})()
+    class Unreadable:
+        def list(self, **_kwargs):
+            async def items():
+                raise ConnectionResetError("PRIVATE provider text")
+                yield
+            return items()
+
+    def codes(runs, thread):
+        return runtime._run_error_codes(asyncio.run(runtime._read_latest_run(runs, thread))[1])
+
+    thread = "thread-1"
     runs = Runs(Run("rate_limit_exceeded"))
-    assert asyncio.run(runtime._last_run_error(runs, thread)) == {"code": "rate_limit_exceeded", "status": "failed"}
+    read, latest = asyncio.run(runtime._read_latest_run(runs, thread))
+    assert read is True and runtime._run_error_codes(latest) == {"code": "rate_limit_exceeded", "status": "failed"}
     assert runs.asked == ("thread-1", 1, "desc")
-    assert asyncio.run(runtime._last_run_error(Runs(Run("A sentence, not a code.")), thread)) == {"status": "failed"}
-    assert asyncio.run(runtime._last_run_error(Runs(), thread)) is None
-    assert asyncio.run(runtime._last_run_error(runs, None)) is None
-    assert asyncio.run(runtime._last_run_error(object(), thread)) is None
+    assert codes(Runs(Run("A sentence, not a code.")), thread) == {"status": "failed"}
+    assert runtime._run_error_codes(None) is None
+    # A thread read with no run is told from one that could not be read (from 1.0.17): only
+    # the first can prove that a failed invocation started no run.
+    assert asyncio.run(runtime._read_latest_run(Runs(), thread)) == (True, None)
+    assert asyncio.run(runtime._read_latest_run(Unreadable(), thread)) == (False, None)
+    assert asyncio.run(runtime._read_latest_run(runs, None)) == (False, None)
+    assert asyncio.run(runtime._read_latest_run(runs, "")) == (False, None)
+    assert asyncio.run(runtime._read_latest_run(object(), thread)) == (False, None)
 
     error = RuntimeError("Run failed with status: failed")
     error.provider_run_error = {"code": "rate_limit_exceeded", "status": "failed"}

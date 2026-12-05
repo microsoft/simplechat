@@ -2,6 +2,20 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.17)**
+
+#### Bug Fixes
+
+*   **A Research Step Keeps Its Results When Its Last Search Fails Before It Starts**
+    *   Since 1.0.12, a research step keeps what its other searches returned when one search fails. One case was left: the last search could fail after the search agent was read but before its run was created. The step's kept results were then refused when they were committed, and the step was not tried again.
+    *   Each search a research step starts now ends with one record: the run it started, or a record that it started none. That second record is written only when the provider's state proves it: the search failed before its run was requested, or the service answered and refused every attempt, and the search's own thread holds no run.
+    *   A run found on that thread after its request failed is recorded and then stopped, since its output is not used.
+    *   When every search is closed, the step's kept results are committed, with the failed search reported as before.
+    *   When nothing proves what became of a search, for example a request that timed out without an answer, the step's results are not used. The step reports that the outcome is unknown and is tried again once.
+    *   Web IQ has no list of runs to read, so only its answers close a failed search: a search it answered ran, and one whose every request it refused, or that sent nothing, started none.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_external_configuration.py`, `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_schema.py`, `test_orchestration_external_configuration.py`, `test_orchestration_external_configuration_capture.py`, `test_orchestration_research_capture.py`, `ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md`)
+
 ### **(v1.0.12)**
 
 #### New Features

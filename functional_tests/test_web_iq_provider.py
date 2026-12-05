@@ -1,8 +1,9 @@
 # test_web_iq_provider.py
 """
 Functional tests for Web IQ discovery, policy, authentication and configuration.
-Version: 0.261.405
+Version: 1.0.17
 Implemented in: 0.261.405
+A failed search closes its invocation with what its answers prove in: 1.0.17
 
 Exercise real bootstrap-free provider and Gather contracts without network calls.
 Refs microsoft/simplechat#1887.
@@ -11,10 +12,12 @@ Refs microsoft/simplechat#1887.
 from copy import deepcopy
 import json
 from pathlib import Path
+import re
 import sys
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from azure.core.exceptions import ClientAuthenticationError
 import pytest
 import requests
 
@@ -289,3 +292,82 @@ def test_configuration_proof_changes_with_policy_and_credentials():
     with pytest.raises(ResultUnavailableError) as unavailable:
         project_external_configuration("web", settings=config, source=source, private_digest=digest)
     assert unavailable.value.code == "external_configuration_selection_mismatch"
+
+
+def _search_records(answers, *, config=None, cancel_requested=None, result_types=("web", "news")):
+    """Run one search over answered or failed requests; return its records and its error."""
+    client = transport(answers)
+    records = []
+    with patch("functions_web_iq.requests.Session", return_value=client):
+        with pytest.raises((WebIQError, InterruptedError)) as failed:
+            search_web_iq(
+                config or settings(), "public query", list(result_types), cancel_requested=cancel_requested,
+                invocation_capture=lambda *args, **kwargs: records.append(kwargs["source"]),
+            )
+    assert len({record["invocation"] for record in records}) == 1
+    assert re.fullmatch(r"[0-9a-f]{32}", records[0]["invocation"])
+    return [record["phase"] for record in records], failed.value, client
+
+
+PRIVATE = "PRIVATE provider text"
+
+
+@pytest.mark.parametrize("answers,phases,code", [
+    # Every request answered with a refusal: none ran.
+    ([response({}, 400)], ["definition", "not_started"], "provider_http_error"),
+    ([response({}, 429, {"Retry-After": "0"}), response({}, 400)], ["definition", "not_started"], "provider_http_error"),
+    # A request never answered may still run: the invocation stays open.
+    ([requests.Timeout(PRIVATE)], ["definition"], "provider_timeout"),
+    ([requests.ConnectionError(PRIVATE)], ["definition"], "connection_failed"),
+    ([response({}, 429, {"Retry-After": "0"}), requests.Timeout(PRIVATE)], ["definition"], "provider_timeout"),
+    # A search the provider answered ran, whatever happened to the next one.
+    ([response({"webResults": []}), requests.Timeout(PRIVATE)], ["definition", "run"], "provider_timeout"),
+    ([response({"webResults": []}), response({}, 400)], ["definition", "run"], "provider_http_error"),
+], ids=[
+    "refused", "limited_then_refused", "timeout", "connection", "limited_then_timeout",
+    "ran_then_timeout", "ran_then_refused",
+])
+def test_a_failed_search_closes_its_invocation_with_what_its_answers_prove(answers, phases, code):
+    """Version 1.0.17: Web IQ has no run list to read, so only its answers close a failed search."""
+    actual, error, client = _search_records(answers)
+    assert actual == phases
+    assert isinstance(error, WebIQError) and error.code == code
+    assert PRIVATE not in str(error)
+    assert client.post.call_count == len(answers)
+
+
+def test_a_search_that_sent_nothing_closes_as_not_started():
+    """Version 1.0.17: a search that could not authenticate, or was stopped first, sent nothing."""
+    config = settings()
+    config["web_iq"] = {
+        "authentication_type": "service_principal", "tenant_id": "tenant",
+        "client_id": "client", "client_secret": "synthetic-secret", "app_id": "bound-appid",
+    }
+    credential = Mock()
+    credential.get_token.side_effect = ClientAuthenticationError(PRIVATE)
+    with patch("functions_web_iq.ClientSecretCredential", return_value=credential):
+        phases, error, client = _search_records([], config=config)
+    assert phases == ["definition", "not_started"] and error.code == "authentication_failed"
+    client.post.assert_not_called()
+    credential.close.assert_called_once()
+    checks = iter([False, True])
+    phases, error, client = _search_records([], cancel_requested=lambda: next(checks))
+    assert phases == ["definition", "not_started"] and isinstance(error, InterruptedError)
+    client.post.assert_not_called()
+
+
+def test_a_close_that_fails_never_hides_what_the_provider_said():
+    """Version 1.0.17: the capture keeps its own failure; the search raises the provider's error."""
+    client = transport([response({}, 400)])
+    phases = []
+
+    def capture(*_args, source, **_kwargs):
+        phases.append(source["phase"])
+        if source["phase"] == "not_started":
+            raise RuntimeError("PRIVATE capture failure")
+
+    with patch("functions_web_iq.requests.Session", return_value=client):
+        with pytest.raises(WebIQError) as failed:
+            search_web_iq(settings(), "public query", invocation_capture=capture)
+    assert failed.value.code == "provider_http_error" and failed.value.provider_status == 400
+    assert phases == ["definition", "not_started"]
