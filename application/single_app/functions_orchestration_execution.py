@@ -304,7 +304,7 @@ _AFTER_CLOSE_OUTCOME_LOG = "outcome_log"
 _AFTER_CLOSE_QUESTION_SETTLE = "question_settle"
 _AFTER_CLOSE_RETRY_STATE = "retry_attempt_state"
 # Where an error raised after a run's answer was published and its record saved, and before
-# the run was closed, came from (from 1.0.15). The answer is published and the record says
+# the run was closed, came from (from 1.0.20). The answer is published and the record says
 # saved, so the error is logged with its type and this stage, the next step still runs and
 # the client is told the saved outcome.
 _AFTER_PUBLISH_CONVERSATION_TOUCH = "conversation_touch"
@@ -1664,7 +1664,7 @@ class HarnessExecution:
         Cache/citation integrations belong after application initialization and never
         determine whether the authoritative assistant message committed. An error here,
         including one from its imports, is raised to ``_finalize``, which logs it with the
-        stage ``conversation_touch`` (from 1.0.15).
+        stage ``conversation_touch`` (from 1.0.20).
         """
         from functions_citation_tracking import merge_cited_documents_into_conversation
         from functions_conversation_cache import invalidate_conversation_cache_for_item
@@ -1694,7 +1694,7 @@ class HarnessExecution:
         Collaboration storage loads only for a shared conversation's backing conversation. A
         mirror failure never changes the run's own published answer: an error here, including
         one from its import, is raised to ``_finalize``, which logs it with the stage
-        ``shared_thread_mirror`` (from 1.0.15).
+        ``shared_thread_mirror`` (from 1.0.20).
         """
         from functions_orchestration_collaboration import (
             is_orchestration_backing, mirror_orchestration_answer,
@@ -2211,7 +2211,7 @@ class HarnessExecution:
             except Exception as exc:
                 _log_failure("A chat content incident could not be recorded.", self.record, exc)
         if self._bootstrap is not None:
-            # The answer is published and the record says saved (from 1.0.15). An error in one
+            # The answer is published and the record says saved (from 1.0.20). An error in one
             # of these steps is logged with its type and stage, the next step still runs, and
             # what the client is told stays the saved outcome. Before, an error that escaped a
             # step reached _finish, which saved the run as failed and told the client its

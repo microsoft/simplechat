@@ -1,7 +1,7 @@
 # A Step After a Run's Publish No Longer Reports Its Saved Answer as Failed
 
-Version: 1.0.15
-Fixed in: 1.0.15
+Version: 1.0.20
+Fixed in: 1.0.20
 
 Item 34 of section 5.1 of
 [ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md](../features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md): the
@@ -65,7 +65,7 @@ This was found by reading the code when item 34 was fixed in 1.0.9. It was not s
 
 - `application/single_app/functions_orchestration_execution.py`: the three stages, the guards
   in `_finalize`, and the two steps without their own `try`.
-- `application/single_app/config.py`: version 1.0.15.
+- `application/single_app/config.py`: version 1.0.20.
 - `functional_tests/cosmos_response_boundaries.json`: `_finalize` and `_touch_conversation`
   re-reviewed. Their bodies changed, but no Cosmos call, response consumer or ETag condition
   did. The module digest is refreshed for the module's other three owners.
@@ -101,8 +101,9 @@ Run locally, one pytest process per file: 65 files, 2,587 tests passed, 4 expect
 - the three files that read these functions' source;
 - the Cosmos evidence files for the module's owners, and the shared conversation tests.
 
-After the version moved to 1.0.15, seven files were run again and passed: the new file, the
-1.0.9 file, the three source readers, the inventory test and the release notes test.
+After Development (1.0.16) was merged in and the version moved to 1.0.20, seven files were run
+again and passed: the new file, the 1.0.9 file, the three source readers, the inventory test
+and the release notes test.
 `scripts/check_cosmos_response_boundaries.py` reports no review gaps. The full suite is left to
 CI.
 
