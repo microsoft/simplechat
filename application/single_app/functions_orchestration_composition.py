@@ -1,8 +1,9 @@
 # functions_orchestration_composition.py
 """Explicit content preparation from named authorized result readers.
 
-Version: 0.261.446
+Version: 1.0.10
 Qualified preparation-only calculation answers added in: 0.261.446
+Proposed workflows reach the answer and its check as what their cards show in: 1.0.10
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
 Charts drawn upstream reach the model as their placement tokens in: 0.261.293
 No retrieval, file-format inference, upload, publication, or implicit sibling inputs.
@@ -47,7 +48,7 @@ from functions_orchestration_context import (
 )
 from functions_orchestration_deliverables import (
     charts_without_values, compose_deliverable_guidance, missing_compose_visuals, place_deck_images,
-    place_image_tokens, strip_charts_without_values,
+    place_image_tokens, proposed_workflow_reports, strip_charts_without_values,
 )
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
@@ -940,6 +941,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         )
         visuals = _answer_visuals(step, settings, context)
         charts = _input_charts(inputs) if visuals else []
+        # What the card after this answer shows for each workflow it proposes; the plan ran
+        # every proposal before this step (from 1.0.10).
+        workflow_proposals = getattr(context, 'workflow_proposal_outcomes', None)
+        proposed_workflows = proposed_workflow_reports(step, workflow_proposals)
         model_inputs = _model_inputs(inputs, charts)
         if audit_contract:
             model_inputs = native_audit_model_inputs(model_inputs, audit_contract)
@@ -963,7 +968,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         # What the user asked to receive frames the work before the visual guidance.
         messages.extend(
             {'role': 'system', 'content': guidance}
-            for guidance in compose_deliverable_guidance(step, images)
+            for guidance in compose_deliverable_guidance(step, images, workflow_proposals)
         )
         # Visual guidance precedes saved memory, so memory (which it defers to) is read last.
         messages.extend(
@@ -1007,6 +1012,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 {'name': item['name'], 'reason': item['reason']} for item in missing_images
             ]} if missing_images else {}),
             **({'existing_charts': build_existing_charts_note(charts)} if charts else {}),
+            # What the card after this answer shows; every write of the answer carries it,
+            # one from gathered statements too (from 1.0.10).
+            **({'proposed_workflows': proposed_workflows} if proposed_workflows else {}),
         }
         messages.append({
             'role': 'user',
@@ -1484,7 +1492,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'task_completeness': public_completeness_report(state),
                     })
 
-            deliverable_guidance = compose_deliverable_guidance(step, images)
+            deliverable_guidance = compose_deliverable_guidance(step, images, workflow_proposals)
             visual_guidance = build_answer_visual_guidance(visuals, has_existing_charts=bool(charts))
             completeness_generation_policy = ' '.join(part for part in (
                 policy,
@@ -1496,6 +1504,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 **model_inputs,
                 **({'images': images} if images else {}),
                 **({'unavailable_inputs': missing} if missing else {}),
+                # What the card after the answer shows, so a claim about a proposal is checked
+                # against it rather than against the instruction that expected it (1.0.10).
+                **({'proposed_workflows': proposed_workflows} if proposed_workflows else {}),
                 **({'saved_memory': memory['context_messages']} if memory.get('context_messages') else {}),
                 **({'conversation_history': history} if history else {}),
                 **({'native_audit_contract': audit_contract} if audit_contract else {}),
