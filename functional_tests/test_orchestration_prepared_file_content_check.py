@@ -528,14 +528,19 @@ def test_phases_and_rendered_counts_are_numbers():
     rendering = importlib.import_module("functions_orchestration_rendering")
     clock = SimpleNamespace(now=10.0)
     phases = rendering._Phases(lambda: clock.now)
+
+    def fail_in_stage():
+        """A phase that ends in an error still counts its time."""
+        with phases("stage"):
+            clock.now += 0.25
+            raise RuntimeError("the phase still counts")
+
     with phases("render"):
         clock.now += 1.25
     with phases("render"):
         clock.now += 0.5
     with pytest.raises(RuntimeError):
-        with phases("stage"):
-            clock.now += 0.25
-            raise RuntimeError("the phase still counts")
+        fail_in_stage()
     assert phases.facts() == {"render_ms": 1750, "stage_ms": 250}
     rendered = SimpleNamespace(
         size_bytes=2048, metadata={"page_count": 3, "layouts_tried": 1, "title": "PRIVATE", "block_count": "4"},
