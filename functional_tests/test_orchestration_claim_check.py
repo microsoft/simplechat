@@ -2,8 +2,9 @@
 # test_orchestration_claim_check.py
 """
 Functional test for the check of an answer claim by claim.
-Version: 1.0.4
+Version: 1.0.6
 Implemented in: 1.0.4
+Checker stand-in returns an aspect from: 1.0.6
 
 This test ensures that the check lists the claims of an answer without evidence, asks the
 evidence about each claim in as many calls as the evidence needs, decides by fixed rules
@@ -341,7 +342,11 @@ def test_the_claim_check_is_the_answer_check_only_while_its_setting_is_on():
     def single(messages, stage, *, response_format=None):
         seen.append(stage)
         return json.dumps({"requirements": {
-            identifier: {"status": "satisfied", "reason": "ok", "evidence_refs": [], "answer_quote": SIGNED}
+            # Each judgment says what it is about (from 1.0.6).
+            identifier: {
+                "status": "satisfied", "reason": "ok", "evidence_refs": [], "answer_quote": SIGNED,
+                "aspect": "content",
+            }
             for identifier, _text in completeness.NARRATIVE_OBLIGATIONS
         }})
 
