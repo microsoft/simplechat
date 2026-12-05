@@ -706,6 +706,36 @@ from functions_tabular_generated_exports import (
 
 
 DEFAULT_CONVERSATION_TITLE = 'New Conversation'
+WORKSPACE_SEARCH_FAILED_MESSAGE = (
+    'Workspace search failed, so this answer would not include your documents. '
+    'Please try again. If it keeps happening, ask an administrator to check the '
+    'search configuration and the application logs.'
+)
+
+
+def _log_workspace_search_failure(error, *, path, conversation_id, user_id, document_scope,
+                                  group_count=0, public_workspace_count=0, document_count=0,
+                                  source_selection=False):
+    """Record a failed workspace search with enough shape to diagnose it, never the query text."""
+    log_event(
+        '[CHAT_SEARCH] Workspace search failed; the turn was stopped instead of answering without documents.',
+        extra={
+            'path': path,
+            'conversation_id': conversation_id,
+            'user_id': user_id,
+            'document_scope': document_scope,
+            'group_count': group_count,
+            'public_workspace_count': public_workspace_count,
+            'document_count': document_count,
+            'source_selection': bool(source_selection),
+            'error_type': type(error).__name__,
+            'error_code': getattr(error, 'code', None) or getattr(error, 'error_code', None),
+            'status_code': getattr(error, 'status_code', None),
+            'error_message': str(error)[:500],
+        },
+        level=logging.WARNING,
+        exceptionTraceback=True,
+    )
 ASSIGNED_KNOWLEDGE_DOCUMENT_ACTION_MAP = {
     DOCUMENT_ACTION_TYPE_NONE: ASSIGNED_KNOWLEDGE_USER_ACTION_SEARCH,
     DOCUMENT_ACTION_TYPE_ANALYZE: ASSIGNED_KNOWLEDGE_USER_ACTION_ANALYZE,
@@ -21236,6 +21266,17 @@ def register_route_backend_chats(bp):
                         }), 503
                 except Exception as e:
                     debug_print(f"Error during hybrid search: {e}")
+                    _log_workspace_search_failure(
+                        e,
+                        path='non_streaming',
+                        conversation_id=conversation_id,
+                        user_id=user_id,
+                        document_scope=effective_document_scope,
+                        group_count=len(effective_active_group_ids or []),
+                        public_workspace_count=len(effective_active_public_workspace_ids or []),
+                        document_count=len(effective_selected_document_ids or []),
+                        source_selection=data.get('document_source_selection') is not None,
+                    )
                     if (
                         is_mixed_source_chat_search_enabled(settings)
                         and mixed_source_manifest
@@ -21244,9 +21285,7 @@ def register_route_backend_chats(bp):
                         mixed_source_narrative_retrieval_failed = True
                         search_results = []
                     else:
-                        return jsonify({
-                            'error': 'There was an issue with the embedding process. Please check with an admin on embedding configuration.'
-                        }), 500
+                        return jsonify({'error': WORKSPACE_SEARCH_FAILED_MESSAGE}), 500
 
                 if search_results:
                     unique_doc_names = set(doc.get('file_name', 'Unknown') for doc in search_results)
@@ -26061,6 +26100,17 @@ def register_route_backend_chats(bp):
                             return
                     except Exception as e:
                         debug_print(f"Error during hybrid search: {e}")
+                        _log_workspace_search_failure(
+                            e,
+                            path='streaming',
+                            conversation_id=conversation_id,
+                            user_id=user_id,
+                            document_scope=effective_document_scope,
+                            group_count=len(effective_active_group_ids or []),
+                            public_workspace_count=len(effective_active_public_workspace_ids or []),
+                            document_count=len(effective_selected_document_ids or []),
+                            source_selection=data.get('document_source_selection') is not None,
+                        )
                         if (
                             is_mixed_source_chat_search_enabled(settings)
                             and mixed_source_manifest
@@ -26068,6 +26118,17 @@ def register_route_backend_chats(bp):
                         ):
                             mixed_source_narrative_retrieval_failed = True
                             search_results = []
+                            yield emit_thought(
+                                'search',
+                                'Narrative search was unavailable; continuing with available table evidence.',
+                            )
+                        else:
+                            # Answering here would read to the user as "your workspace has nothing
+                            # on this", which is not what happened. The non-streaming route has
+                            # always stopped at this point; the stream now does the same.
+                            yield emit_thought('search', 'Workspace search failed.')
+                            yield build_stream_error_event(WORKSPACE_SEARCH_FAILED_MESSAGE)
+                            return
 
                     if search_results:
                         unique_doc_names_stream = set(doc.get('file_name', 'Unknown') for doc in search_results)
