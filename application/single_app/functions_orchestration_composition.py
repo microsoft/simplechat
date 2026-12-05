@@ -203,6 +203,14 @@ _OUTPUT_PROBLEMS = {
         'title bounds, keep slide titles to a single concise line, and size boxes and fonts so every '
         'requested item fits'
     ),
+    # What a Word or PDF file refuses in its prepared content (from 1.0.9). Each difference
+    # gives the file's format, the renderer's rule, the place and the measurements.
+    'result_file_content_refused': (
+        'was refused by the Word or PDF file it is written for. Each validation difference gives '
+        "the file's format, the rule the content broke, where it is (a block is one top-level "
+        'paragraph, heading, list, table or image of the content, counted from 1) and the '
+        'measurements. Change the content so that it keeps each rule'
+    ),
 }
 
 
@@ -247,10 +255,11 @@ def _output_shape(specification):
     return f'Output {name} is the JSON value its declared schema or profile describes.'
 
 
-def _compose_correction(error, outputs):
+def _compose_correction(error, outputs, *, plain_text=False):
     """The rule a rejected JSON reply broke, or None when asking again cannot fix it.
 
-    Built from the declared outputs and application codes only, never from the reply.
+    Built from the declared outputs and application codes only, never from the reply. A step
+    whose one output is prepared text is asked for that text again, not for JSON (from 1.0.9).
     """
     code = getattr(error, 'code', None)
     if isinstance(error, json.JSONDecodeError):
@@ -274,8 +283,10 @@ def _compose_correction(error, outputs):
         f'Your previous reply could not be used: {problem}.',
         (f'Validation differences: {json.dumps(error.validation_issues, ensure_ascii=False)}.'
          if getattr(error, 'validation_issues', None) else ''),
-        f'Reply again with only one JSON object whose keys are exactly {names}, and no other text.',
-        *(_output_shape(output) for output in outputs),
+        *(('Return only the complete prepared text.',) if plain_text else (
+            f'Reply again with only one JSON object whose keys are exactly {names}, and no other text.',
+            *(_output_shape(output) for output in outputs),
+        )),
     ))
 
 
@@ -984,6 +995,35 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     raise
             return values
 
+        prepared_file_check = getattr(context, 'prepared_file_check', None)
+        image_sources = tuple(readers[name].reference for name in image_names)
+
+        def file_content_finding(values):
+            """What a Word or PDF file the plan renders from this content refuses in it, or None.
+
+            Items 53 and 90 (from 1.0.9). Each output is checked as it will be kept: a chart
+            with no values is left out first. The refusal goes back to this step's author as
+            the same bounded correction a slide deck's layout gets. Content still refused once
+            the correction is spent is kept, and its file step refuses it under the same rule.
+            """
+            if not callable(prepared_file_check):
+                return None
+            for specification in outputs:
+                value = values.get(specification['name'])
+                if specification['kind'] == 'markdown-v1' and type(value) is str:
+                    value = strip_charts_without_values(value)[0]
+                try:
+                    prepared_file_check(
+                        step, specification, value, context, settings=settings,
+                        image_sources=image_sources, cancel_requested=cancel_requested,
+                    )
+                except ResultContractError as error:
+                    if error.code != 'result_file_content_refused':
+                        raise
+                    error.output_name = specification['name']
+                    return _compose_correction(error, outputs, plain_text=plain_text)
+            return None
+
         check_policy = completeness_policy(
             settings, 'chat_orchestration',
             semantic_review=step['arguments'].get('semantic_review', 'auto'),
@@ -1087,6 +1127,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             candidate_validation = {}
             # Whether this step's author has been told that a chart it wrote holds no values.
             chart_values_told = {'told': False}
+            # The check's correction allowance as last saved: a file's refusal is returned
+            # only while a correction remains to make it (from 1.0.9).
+            allowance = {'used': 0, 'limit': 0}
 
             def validate_candidate(candidate):
                 nonlocal native_validation_code
@@ -1115,7 +1158,15 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # Once told, a reply without the chart stands: asking for the chart again
                 # would ask for the empty one back.
                 visual_rules = '' if chart_values_told['told'] else _compose_visual_rules(step, prepared)
-                return [visual_rules] if visual_rules else []
+                if visual_rules:
+                    return [visual_rules]
+                # Content that meets every other rule is held to its files' rules, while a
+                # correction remains. Content refused after that is kept for its file step,
+                # which refuses it under the same rule, and the plan's revision is given it.
+                file_finding = (
+                    file_content_finding(prepared) if allowance['used'] < allowance['limit'] else None
+                )
+                return [file_finding] if file_finding else []
 
             def invoke_check(check_messages, stage, *, response_format=None):
                 recheck()
@@ -1140,6 +1191,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 return normalized_candidate(reply) if stage == 'completeness_correct' else reply
 
             def save_completeness(state):
+                allowance.update(used=state['corrections'], limit=state['policy']['max_corrections'])
                 state['model_binding'] = step.get('model_binding') or {'model_id': str(context.gpt_model or '')}
                 state['owner_step_id'] = step['step_id']
                 if audit_contract:
@@ -1383,6 +1435,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 return result
             values = prepared_values(response)
         reply_error = None
+        file_retry = False
         try:
             values = prepared_values(response)
         except ValueError as error:
@@ -1411,6 +1464,11 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         JSON_OUTPUT_POLICY, *(_output_shape(output) for output in outputs),
                     )),
                 ))
+            if correction is None and not check_policy['enabled']:
+                # Content that meets every other rule is held to its files' rules (from
+                # 1.0.9). The answer check, when on, made this check for each candidate.
+                correction = file_content_finding(values)
+                file_retry = correction is not None
         if check_policy['enabled']:
             correction = None
         if correction:
@@ -1435,7 +1493,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
                             step_id=step['step_id'],
                         ),
-                        'capability_id': step['capability_id'], 'reason': 'compose_visual_retry_budget',
+                        'capability_id': step['capability_id'],
+                        'reason': 'compose_file_content_retry_budget' if file_retry else 'compose_visual_retry_budget',
                     },
                 )
             else:
@@ -1448,7 +1507,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             step_id=step['step_id'],
                         ),
                         'capability_id': step['capability_id'],
-                        'reason': 'compose_output_retry' if reply_error is not None else 'compose_visual_retry',
+                        'reason': (
+                            'compose_output_retry' if reply_error is not None
+                            else 'compose_file_content_retry' if file_retry else 'compose_visual_retry'
+                        ),
                         **({'error_type': type(reply_error).__name__} if reply_error is not None else {}),
                         **({'execution_code': reply_error.code} if isinstance(reply_error, ResultContractError) else {}),
                     },

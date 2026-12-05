@@ -530,6 +530,9 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         'chat_orchestration_completeness_max_corrections': _clamped(
             'chat_orchestration_completeness_max_corrections', 2, 0, 5,
         ),
+        'enable_chat_orchestration_file_content_check': (
+            form_data.get('enable_chat_orchestration_file_content_check') == 'on'
+        ),
         'enable_chat_orchestration_actions': (
             form_data.get('enable_chat_orchestration_actions') == 'on'
         ),

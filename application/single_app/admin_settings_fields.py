@@ -4850,6 +4850,20 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_chat_orchestration_completeness_check", "equals": True},
         },
         {
+            "key": "enable_chat_orchestration_file_content_check",
+            "type": "switch",
+            "label": "Check Word And PDF Content When It Is Written",
+            "help": (
+                "Content prepared for a Word or PDF file is laid out with that file's own rules "
+                "before it is kept. A rule the content breaks goes back to its author with the rule, "
+                "where it is and the measurements, for the same bounded correction a slide deck "
+                "gets. Adds the time of one render for each such file. Off: the rules are applied "
+                "only when the file is rendered."
+            ),
+            "default": True,
+            "depends_on": {"key": "enable_chat_orchestration", "equals": True},
+        },
+        {
             "key": "chat_orchestration_step_timeout_seconds",
             "type": "number",
             "label": "Step Timeout",

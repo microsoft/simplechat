@@ -2,8 +2,9 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.2
+Version: 1.0.9
 Implemented in: 1.0.2
+Where a refusal is in the report added in: 1.0.9
 
 This test ensures that a calculation author's statement that no program can be written is
 checked against the schema and the preparation, that a file refused for its content names
@@ -113,12 +114,15 @@ def test_a_refused_report_names_the_rule_its_content_broke():
         return error.value.detail
 
     uneven = refused("<table><tr><td>1</td><td>2</td></tr><tr><td>PRIVATE</td></tr></table>")
+    # From 1.0.9 a refusal also says where it is: the top-level block, counted from 1.
     assert uneven == {
         "rule": "table_rows_differ_in_cell_count", "row_count": 2, "cells_in_first_row": 2,
-        "cell_counts_found": [1, 2],
+        "cell_counts_found": [1, 2], "block_number": 1, "block_tag": "table",
     }
     assert refused("Text <!-- note --> more")["rule"] == "comment_or_declaration_in_markup"
-    assert refused("<details>PRIVATE</details>") == {"rule": "tag_not_supported", "tag": "details"}
+    assert refused("<details>PRIVATE</details>") == {
+        "rule": "tag_not_supported", "tag": "details", "block_number": 1,
+    }
     assert refused("[here](ftp://example.test/file)")["rule"] == "link_scheme_not_supported"
     assert refused("![chart](missing.png)")["rule"] == "image_that_was_not_supplied"
     assert refused("[top](#nowhere)")["rule"] == "link_to_a_place_the_file_does_not_have"
