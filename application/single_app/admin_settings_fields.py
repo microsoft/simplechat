@@ -4786,8 +4786,22 @@ ADMIN_SETTINGS_FIELDS = {
                 "Has no effect unless Recover From Step Failures and Revise The Plan After A "
                 "Failed Step are on."
             ),
-            "default": False,
+            "default": True,
             "depends_on": {"key": "enable_chat_orchestration_plan_revision", "equals": True},
+        },
+        {
+            "key": "enable_chat_orchestration_claim_check",
+            "type": "switch",
+            "label": "Check Answers Claim By Claim",
+            "help": (
+                "The check of an answer lists what the request asks for and every claim the "
+                "answer makes, then asks the gathered evidence about each claim, in as many "
+                "model calls as the evidence needs. A claim no evidence supports, a claim a "
+                "source contradicts and a requested item no claim addresses are returned as "
+                "findings, with the sentence. Adds at least one model call to each checked "
+                "answer. Off: the answer is checked in one call with all the evidence."
+            ),
+            "default": False,
         },
         {
             "key": "enable_chat_orchestration_sources_by_name",

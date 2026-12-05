@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 0.261.555
+Version: 1.0.4
 Implemented in: 0.261.555
 
 This test ensures that the answer check says how each satisfied requirement was met only
@@ -212,14 +212,14 @@ def test_the_planner_is_asked_first_and_the_held_answer_is_delivered_otherwise()
     ] == "Give the 2025 figure."
 
 
-def test_the_setting_is_off_by_default_and_an_administrator_can_turn_it_on():
+def test_the_setting_is_on_by_default_and_an_administrator_can_turn_it_off():
     print("Testing the gather-again setting...")
     source = (APP_ROOT / "functions_settings.py").read_text(encoding="utf-8")
-    assert "'enable_chat_orchestration_gather_again': False," in source
+    assert "'enable_chat_orchestration_gather_again': True," in source
     fields = (APP_ROOT / "admin_settings_fields.py").read_text(encoding="utf-8")
     field = fields[fields.index('"key": "enable_chat_orchestration_gather_again"'):]
     field = field[:field.index('"depends_on"')]
-    assert '"default": False,' in field
+    assert '"default": True,' in field
     pane = (APP_ROOT / "templates" / "admin" / "_panes" / "chat-orchestration.html").read_text(encoding="utf-8")
     assert 'name="enable_chat_orchestration_gather_again"' in pane
     saved = (APP_ROOT / "route_frontend_admin_settings.py").read_text(encoding="utf-8")

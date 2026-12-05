@@ -29,6 +29,12 @@ planning = importlib.import_module("functions_orchestration_planning")
 # Item 76 ------------------------------------------------------------------------------
 
 
+def _source(*parts):
+    """The text of a file of the application, read and closed."""
+    with open(os.path.join(str(APP_ROOT), *parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
 def _question_state(harness, status, **updates):
     question = harness.messages.read_item("user-turn-1", "conversation-1")
     question.setdefault("metadata", {})["orchestration_turn_id"] = "turn-1"
@@ -85,7 +91,7 @@ def test_a_question_approved_by_hand_follows_its_run(harness):
     assert _started(harness, turn_id="another-turn") is None
     assert _started(harness, message_id=None) is None
 
-    source = open(os.path.join(str(APP_ROOT), "route_backend_orchestration.py"), encoding="utf-8").read()
+    source = _source("route_backend_orchestration.py")
     body = source[source.index("def _prepare_execution_stream("):source.index("def _authorized_document_ids(")]
     assert "mark_planning_run_started(" in body
     print("Test passed!")
@@ -148,7 +154,7 @@ def test_a_text_reading_step_reads_what_it_can_and_reports_the_rest():
     limitation = adapters._readable_narrative_sources(many, [item["document_id"] for item in many])[2]
     assert limitation.startswith("30 of the 31 sources") and limitation.endswith("; and 10 more.")
 
-    body = open(os.path.join(str(APP_ROOT), "functions_orchestration_adapters.py"), encoding="utf-8").read()
+    body = _source("functions_orchestration_adapters.py")
     analyze = body[body.index("def run_document_analyze("):body.index("def run_document_compare(")]
     assert "selection_limitations = (*selection_limitations, unread_limitation)" in analyze
     compare = body[body.index("def run_document_compare("):]

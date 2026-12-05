@@ -6,6 +6,13 @@ import json
 import re
 from copy import deepcopy
 
+from functions_claim_check import (
+    ClaimCheckError,
+    MET_BY_ANSWER,
+    MET_BY_NOT_MET,
+    MET_BY_STATED_GAP,
+    assess_claims,
+)
 from functions_workflow_policy_errors import context_budget_log_fields
 
 
@@ -49,9 +56,8 @@ REQUIREMENTS_THAT_YIELD_TO_THE_INSTRUCTION = frozenset({"information_limits"})
 # answer that honestly states that the gathered information does not hold something still
 # satisfies its requirement; this is the check's own statement that it did so. The server
 # reads it to decide whether the turn goes back to gather. It is never read from the answer.
-MET_BY_ANSWER = "answer"
-MET_BY_STATED_GAP = "stated_gap"
-MET_BY_NOT_MET = "not_met"
+# The values are defined with the claim check, which this module imports and which imports
+# nothing of this one.
 MET_BY_VALUES = (MET_BY_ANSWER, MET_BY_STATED_GAP, MET_BY_NOT_MET)
 STATED_GAPS_POLICY_KEY = "report_stated_gaps"
 STATED_GAPS_SETTING = "enable_chat_orchestration_gather_again"
@@ -61,6 +67,13 @@ only by stating that the supplied evidence does not contain information the requ
 and answer when the candidate provides everything the requirement asks for. For every other
 status use not_met.
 """
+
+
+# The check asks about each claim of the answer in turn (loop proposal, section 6.3; from
+# 1.0.4). Present in a policy only while its setting is on, so every other check, and every
+# check saved before, is exactly as it was.
+CLAIM_CHECK_POLICY_KEY = "claim_check"
+CLAIM_CHECK_SETTING = "enable_chat_orchestration_claim_check"
 
 
 def requirement_set_aside(item):
@@ -217,6 +230,8 @@ def completeness_policy(settings, scope, *, semantic_review="auto", allow_semant
     if scope == "chat_orchestration" and settings.get(STATED_GAPS_SETTING) is True:
         # Present only while the setting is on, so every other check is exactly as it was.
         policy[STATED_GAPS_POLICY_KEY] = True
+    if scope == "chat_orchestration" and settings.get(CLAIM_CHECK_SETTING) is True:
+        policy[CLAIM_CHECK_POLICY_KEY] = True
     if semantic_review == "off":
         policy["semantic_enabled"] = False
     elif semantic_review == "auto" and allow_semantic_error_skip:
@@ -881,6 +896,8 @@ def check_and_correct(
                 ],
             }
             def assess():
+                if policy.get(CLAIM_CHECK_POLICY_KEY) is True:
+                    return assess_by_claims()
                 content = _serialize(payload)
                 if len(content.encode("utf-8")) > MAX_PAYLOAD_BYTES:
                     raise CompletenessError("completeness_context_limit")
@@ -892,6 +909,33 @@ def check_and_correct(
                     reply, candidate=current, evidence=evidence, previous=state["requirements"],
                     stated_gaps=report_gaps,
                 )
+
+            def assess_by_claims():
+                # The same result, reached by asking about each claim of the answer (from
+                # 1.0.4). What every call returned is saved as it arrives, so a check that
+                # is entered again does not repeat a call that finished.
+                def keep(record):
+                    state["claim_check"] = record
+                    save()
+
+                try:
+                    requirements, record = assess_claims(
+                        current, instruction=instruction, contract=contract, evidence=evidence,
+                        invoke=invoke, saved=state.get("claim_check"), save=keep,
+                        problem=payload.get("assessment_problem"),
+                        obligations=NARRATIVE_OBLIGATIONS if narrative else (),
+                        stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
+                    )
+                except ClaimCheckError as error:
+                    if error.code in _REPAIRABLE_REPORT_CODES:
+                        # The call that failed is asked again; the ones that finished stand.
+                        saved_claims = state.get("claim_check")
+                        if isinstance(saved_claims, dict) and saved_claims.get("listing") is None:
+                            state.pop("claim_check", None)
+                    raise CompletenessError(error.code, details=error.details) from error
+                state["claim_counts"] = record["counts"]
+                state["claim_findings"] = record["findings"]
+                return requirements
 
             try:
                 requirements = assess()
@@ -953,6 +997,10 @@ def check_and_correct(
         try:
             correction_context = _serialize({
                 **request, "candidate": current, "deficiencies": deficiencies,
+                # The sentences that did not pass and why, where the check was made claim
+                # by claim: what to change, in the answer's own words.
+                **({"claim_findings": state["claim_findings"]}
+                   if policy.get(CLAIM_CHECK_POLICY_KEY) is True and state.get("claim_findings") else {}),
                 "previous_attempts": [
                     {key: value for key, value in attempt.items() if key != "candidate"}
                     for attempt in state["attempts"][-MAX_CORRECTIONS:]
