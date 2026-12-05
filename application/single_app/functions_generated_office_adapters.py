@@ -4,7 +4,7 @@
 import io
 import math
 import re
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from copy import deepcopy
 from dataclasses import fields, replace
 from typing import Any, Callable, Mapping, Optional
@@ -643,13 +643,21 @@ def draw_diagram_pictures(sources):
 
 def _render_generated_office_source(
     source, request, *, max_output_bytes, check=None, limits=None, office_limits=None,
-    image_resolver=None, document_reader=None, document_transform_source_reader=None,
+    image_resolver=None, document_reader=None, document_transform_source_reader=None, phase=None,
 ):
+    """Render one explicit source as an Office file.
+
+    ``phase(name)``, when given, times each named part of the work: ``source_read``,
+    ``diagrams`` and ``content_check`` here, and the renderer's own parts (from 1.0.9).
+    """
     entry = resolve_generated_file_export_format(request, getattr(source, 'kind', None))
     if entry.renderer_id != 'office':
         raise GeneratedFileExportError('unsupported_format', 'This Office export format is not supported.')
     if image_resolver is not None and (not entry.rich_media or not callable(image_resolver)):
         raise GeneratedFileExportError('invalid_options', 'This export does not accept the supplied image resolver.')
+    if phase is not None and not callable(phase):
+        raise GeneratedFileExportError('invalid_options', 'A phase timer must be callable.')
+    timed = phase if phase is not None else (lambda name: nullcontext())
     if document_transform_source_reader is not None and request.profile != DOCUMENT_TRANSFORM_PROFILE:
         raise GeneratedFileExportError('invalid_options', 'Only a transformed file reads a reference document.')
     if request.profile == DOCUMENT_TRANSFORM_PROFILE:
@@ -673,7 +681,7 @@ def _render_generated_office_source(
     checks = _SourceChecks(source, check)
     checks.run()
     boundary = _SourceFailureBoundary()
-    renderer_checks = office.OfficeRenderChecks(source_check=lambda: boundary.call(checks.run))
+    renderer_checks = office.OfficeRenderChecks(source_check=lambda: boundary.call(checks.run), phase=phase)
     arguments = {'limits': renderer_limits, 'checks': renderer_checks}
     rows = None
     with ExitStack() as resources:
@@ -692,11 +700,13 @@ def _render_generated_office_source(
             ))
             renderer = office.render_prepared_xlsx
         elif entry.format_id in ('docx', 'pdf'):
-            content = _collect_report_text(source, request, limits, checks, renderer_limits)
+            with timed('source_read'):
+                content = _collect_report_text(source, request, limits, checks, renderer_limits)
             content_format = 'markdown' if source.kind == 'markdown' else 'text'
             diagrams = {}
             if content_format == 'markdown' and entry.rich_media:
-                diagrams = draw_diagram_pictures(office.report_diagram_sources(content))
+                with timed('diagrams'):
+                    diagrams = draw_diagram_pictures(office.report_diagram_sources(content))
                 checks.run()
             prepared = office.PreparedReport(
                 content, content_format=content_format,
@@ -705,13 +715,16 @@ def _render_generated_office_source(
             )
             renderer = office.render_prepared_docx if entry.format_id == 'docx' else office.render_prepared_pdf
         elif entry.format_id == 'pptx':
-            value = source.read_value()
-            diagram_pictures = draw_diagram_pictures(deck_diagram_sources(value)) if entry.rich_media else {}
+            with timed('source_read'):
+                value = source.read_value()
+            with timed('diagrams'):
+                diagram_pictures = draw_diagram_pictures(deck_diagram_sources(value)) if entry.rich_media else {}
             checks.run()
-            prepared = prepare_generated_slide_deck(
-                value, limits=limits, office_limits=renderer_limits, check=checks.run,
-                diagram_pictures=diagram_pictures,
-            )
+            with timed('content_check'):
+                prepared = prepare_generated_slide_deck(
+                    value, limits=limits, office_limits=renderer_limits, check=checks.run,
+                    diagram_pictures=diagram_pictures,
+                )
             renderer = office.render_prepared_pptx
         else:
             raise GeneratedFileExportError('unsupported_format', 'This Office renderer is not supported.')

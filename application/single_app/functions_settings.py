@@ -1821,6 +1821,11 @@ def get_settings(use_cosmos=False, include_source=False):
         # and says so, instead of being refused.
         'enable_chat_orchestration_sources_by_name': True,
         'chat_orchestration_completeness_max_corrections': 2,
+        # Content prepared for a Word or PDF file is laid out with that file's own rules
+        # before it is kept, and a refusal goes back to its author with the rule, place and
+        # measurements for a bounded correction (from 1.0.9). Off, the rules apply only when
+        # the file is rendered.
+        'enable_chat_orchestration_file_content_check': True,
         'enable_chat_orchestration_actions': False,
         'chat_orchestration_default_approval_mode': 'manual',
         'chat_orchestration_timed_approval_seconds': 10,
