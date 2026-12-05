@@ -53,6 +53,11 @@ that applies whatever the gated setting says:
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
 - run steps: 385966035 also adds response_policy to the compose steps of the executed plan.
 
+Recaptured in 1.0.11 (calculations the design deferred). Every difference is the calculation
+program in the capability contracts: the stack step, a dataset's date_formats, and the grammar's
+text on stacking tables, declared date formats and a declared reading that contradicts the
+reading a column was found to have.
+
 Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the planner's
 "request_calendar", which replaces "request_time_utc": the prompt sentence that describes it
 and the value in the planner's context.

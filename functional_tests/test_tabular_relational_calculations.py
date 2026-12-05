@@ -1,8 +1,9 @@
 # test_tabular_relational_calculations.py
 """
 Functional tests for complete multi-file calculations and per-row lineage.
-Version: 0.261.509
+Version: 1.0.11
 Implemented in: 0.261.437; 0.261.446
+A measure whose reading contradicts its column's is a finding with both readings, in: 1.0.11
 An unread dataset named, and an unmatched join counted, in: 0.261.509
 Schema departures located for the author; value kind and counts on a numeric finding, in: 0.261.495
 Planner-visible grammar, column rules and content-free failure locations added in: 0.261.443
@@ -786,13 +787,18 @@ def test_a_date_measure_without_its_value_type_is_a_finding_that_names_the_kind(
     spec = task_spec(task_aggregate(
         {"name": "last_due", "operation": "max", "column": "t.due"}, by=False,
     ), "g", field("last_due", "g.last_due"))
-    with pytest.raises(TabularTransformationEvaluationError) as error:
+    # 1.0.11: the measure's own reading (numbers, when it declares none) contradicts a column
+    # that reads as dates, and the finding says so with both readings before any group.
+    with pytest.raises(TabularRelationalError) as error:
         run(spec, {"tasks": TASKS})
     detail = safe_native_detail(error.value.detail)
-    assert (detail["role"], detail["expected_type"], detail["value_kind"]) == (
-        "aggregate_measure", "number", "date_text",
+    assert error.value.code == "relational_reading_contradicted"
+    assert (detail["role"], detail["expected_type"], detail["category"]) == (
+        "aggregate_measure", "number", "date",
     )
-    assert (detail["unreadable_value_count"], detail["value_count"]) == (3, 3)
+    assert (detail["unreadable_value_count"], detail["value_count"], detail["measure_index"]) == (3, 3, 0)
+    told = error.value.feedback["declarations_that_contradict_the_column_reading"]
+    assert [(item["column"], item["declared_reading"]) for item in told] == [("t.due", "number")]
 
 
 @pytest.mark.parametrize("operation", ["sum", "count", "distinct_count"])
@@ -818,17 +824,27 @@ def test_a_date_measure_names_a_cell_that_is_not_a_date_and_never_guesses_a_zone
     # 0.261.524: an empty cell is left out of a date measure, as it is out of a sum.
     assert aggregate_precise_tabular_values(["", None, "2026-05-03"], "min", value_type="date") == "2026-05-03"
     assert aggregate_precise_tabular_values(["", None], "max", value_type="datetime") is None
-    for value_type, column, code, kind in (
-        ("date", "t.task", "date_value_is_not_iso_formatted", "text"),
-    ):
-        spec = task_spec(task_aggregate(
-            {"name": "x", "operation": "min", "column": column, "value_type": value_type}, by=False,
-        ), "g", field("x", "g.x"))
-        with pytest.raises(TabularTransformationEvaluationError) as error:
-            run(spec, {"tasks": TASKS})
-        detail = safe_native_detail(error.value.detail)
-        assert (error.value.code, detail["expected_type"], detail["value_kind"]) == (code, value_type, kind)
-        assert detail["role"] == "aggregate_measure" and detail["measure_index"] == 0
+    # 1.0.11: a column of text read as dates contradicts how the column reads.
+    spec = task_spec(task_aggregate(
+        {"name": "x", "operation": "min", "column": "t.task", "value_type": "date"}, by=False,
+    ), "g", field("x", "g.x"))
+    with pytest.raises(TabularRelationalError) as error:
+        run(spec, {"tasks": TASKS})
+    detail = safe_native_detail(error.value.detail)
+    assert (error.value.code, detail["expected_type"], detail["category"]) == (
+        "relational_reading_contradicted", "date", "text",
+    )
+    assert detail["role"] == "aggregate_measure" and detail["measure_index"] == 0
+    # A stray cell among dates is no reading to contradict: the measure names that cell's kind.
+    with pytest.raises(TabularTransformationEvaluationError) as error:
+        aggregate_precise_tabular_values(
+            ["2026-05-03", "soon"], "min", value_type="date", diagnostic_detail={"measure_index": 0},
+        )
+    detail = safe_native_detail(error.value.detail)
+    assert (error.value.code, detail["expected_type"], detail["value_kind"]) == (
+        "date_value_is_not_iso_formatted", "date", "text",
+    )
+    assert detail["role"] == "aggregate_measure" and detail["measure_index"] == 0
     # An instant with a zone offset and one without cannot be ordered.
     assert aggregate_precise_tabular_values(
         ["2026-05-03T08:00:00+02:00", "2026-05-03T07:00:00Z"], "min", value_type="datetime",
@@ -1248,7 +1264,7 @@ def test_a_step_that_does_not_name_a_known_operation_is_located_by_how_close_it_
     location = located(spec)
     assert "argument_branch" not in location and location["argument_keyword"] == "const"
     assert location["allowed_values"] == [
-        "join", "filter", "derive", "project", "aggregate", "allocate", "cumulative_sum", "split",
+        "join", "filter", "derive", "project", "aggregate", "allocate", "cumulative_sum", "split", "stack",
     ]
     del spec["steps"][2]["op"]
     location = located(spec)
@@ -1301,10 +1317,11 @@ def test_runtime_transformation_failures_have_a_stable_code_and_a_step_location(
 
 
 AGGREGATE_VALUE_CASES = {
-    # (the measure column's cells, the first unreadable one's kind, how many are unreadable)
-    "one_stray_text_cell": (["4", "n/a", "6", "2"], "text", 1),
-    "a_column_of_text": (["low", "high", "low", "mid"], "text", 4),
-    "a_date_column": (["2026-01-05", "2026-01-06"], "date_text", 2),
+    # (the measure column's cells, the first unreadable one's kind, how many are unreadable,
+    # and how the whole column reads when the sum's reading contradicts it, from 1.0.11)
+    "one_stray_text_cell": (["4", "n/a", "6", "2"], "text", 1, None),
+    "a_column_of_text": (["low", "high", "low", "mid"], "text", 4, "text"),
+    "a_date_column": (["2026-01-05", "2026-01-06"], "date_text", 2, "date"),
 }
 
 
@@ -1315,8 +1332,11 @@ def test_an_aggregate_that_meets_an_unreadable_value_says_what_kind_and_how_many
     One stray cell and a whole column of text need different corrections, so the finding now
     carries the value's kind by the calculation's own reading and how many of the measure's
     values cannot be read. No cell value is carried.
+
+    1.0.11: a whole column that reads as something other than numbers contradicts the sum's
+    reading, and the finding says how the column reads; a stray cell is still the measure's.
     """
-    cells, kind, unreadable = AGGREGATE_VALUE_CASES[name]
+    cells, kind, unreadable, established = AGGREGATE_VALUE_CASES[name]
     spec = {
         "version": "tabular-relate-v1",
         "datasets": [{"alias": "sales", "document_id": "sales"}],
@@ -1328,18 +1348,35 @@ def test_an_aggregate_that_meets_an_unreadable_value_says_what_kind_and_how_many
         "output": transform(field("total", expression={"source": "totals.total"}, value_type="number")),
     }
     rows = "".join(f'west,"{cell}"\n' for cell in cells).encode("utf-8")
-    with pytest.raises(TabularTransformationEvaluationError) as error:
+    expected = TabularTransformationEvaluationError if established is None else TabularRelationalError
+    with pytest.raises(expected) as error:
         run(spec, {"sales": b"region,amount\n" + rows})
     detail = error.value.detail
-    assert (detail["category"], detail["role"], detail["step_op"]) == ("aggregate_value", "aggregate_measure", "aggregate")
-    assert (detail["value_kind"], detail["unreadable_value_count"], detail["value_count"]) == (
-        kind, unreadable, len(cells),
-    )
-    diagnostics = native_error_diagnostics(error.value)
-    assert (
-        diagnostics["native_value_kind"], diagnostics["native_unreadable_value_count"],
-        diagnostics["native_value_count"],
-    ) == (kind, unreadable, len(cells))
+    if established is None:
+        assert (detail["category"], detail["role"], detail["step_op"]) == (
+            "aggregate_value", "aggregate_measure", "aggregate",
+        )
+        assert (detail["value_kind"], detail["unreadable_value_count"], detail["value_count"]) == (
+            kind, unreadable, len(cells),
+        )
+        diagnostics = native_error_diagnostics(error.value)
+        assert (
+            diagnostics["native_value_kind"], diagnostics["native_unreadable_value_count"],
+            diagnostics["native_value_count"],
+        ) == (kind, unreadable, len(cells))
+    else:
+        assert error.value.code == "relational_reading_contradicted"
+        assert (detail["category"], detail["role"], detail["step_op"], detail["expected_type"]) == (
+            established, "aggregate_measure", "aggregate", "number",
+        )
+        assert (detail["unreadable_value_count"], detail["value_count"]) == (unreadable, len(cells))
+        diagnostics = native_error_diagnostics(error.value)
+        assert (
+            diagnostics["native_category"], diagnostics["native_unreadable_value_count"],
+            diagnostics["native_value_count"],
+        ) == (established, unreadable, len(cells))
+        told = error.value.feedback["declarations_that_contradict_the_column_reading"][0]
+        assert told["established_reading"]["cells"] == {kind: len(cells)}
     # The detail is what telemetry and the author's finding carry: no cell text is in it.
     assert not any(cell and cell in repr(detail) for cell in cells if not cell.isdigit())
 
