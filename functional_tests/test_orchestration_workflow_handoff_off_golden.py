@@ -58,6 +58,11 @@ Recaptured in 1.0.10 (the answer that reports a workflow proposal is told what i
 shows). Every difference is a line number in a planner log site: functions_orchestration_schema.py
 and functions_orchestration_workflows.py gained lines above them.
 
+Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the planner's
+"request_calendar", which replaces "request_time_utc": the prompt sentence that describes it,
+the value in the planner's context, and the planner's line numbers in its log sites, moved by
+the two lines the sentence added.
+
 Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
 the step limit of a calculation program in the capability contracts (32 to 64) or a line
 number in a planner log site.

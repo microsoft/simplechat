@@ -374,6 +374,7 @@ def assessment_reply(delivery, *, status="satisfied"):
             "reason": "The requested interpretation is missing or contradicts native facts." if status != "satisfied" and index == 0 else "",
             "evidence_refs": ["native_audit_contract"],
             "answer_quote": "" if status != "satisfied" and index == 0 else "## Audit findings",
+            "aspect": "content",
         }
         for index, item in enumerate(payload["previous_requirements"])
     }

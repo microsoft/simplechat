@@ -396,7 +396,8 @@ def _checker(env, seen):
         return json.dumps({"requirements": [
             {
                 "id": item["id"], "requirement": item["requirement"], "status": "satisfied", "reason": "",
-                "evidence_refs": [], "answer_quote": quote,
+                # Each judgment says what it is about (from 1.0.6).
+                "evidence_refs": [], "answer_quote": quote, "aspect": "content",
             }
             for item in payload.get("previous_requirements") or ()
         ]})

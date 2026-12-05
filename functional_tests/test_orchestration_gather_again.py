@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 0.261.555
+Version: 1.0.4
 Implemented in: 0.261.555
 
 This test ensures that the answer check says how each satisfied requirement was met only
@@ -48,7 +48,7 @@ WRITE = {"step_id": "write", "capability_id": "compose", "role": "reason", "enab
 
 def _judgment(status="satisfied", met_by=None, quote="Three sites are listed."):
     value = {"status": status, "reason": "The answer says the figure is not in the register.",
-             "evidence_refs": [], "answer_quote": quote if status == "satisfied" else ""}
+             "evidence_refs": [], "answer_quote": quote if status == "satisfied" else "", "aspect": "content"}
     if met_by is not None:
         value["met_by"] = met_by
     return value
@@ -212,14 +212,14 @@ def test_the_planner_is_asked_first_and_the_held_answer_is_delivered_otherwise()
     ] == "Give the 2025 figure."
 
 
-def test_the_setting_is_off_by_default_and_an_administrator_can_turn_it_on():
+def test_the_setting_is_on_by_default_and_an_administrator_can_turn_it_off():
     print("Testing the gather-again setting...")
     source = (APP_ROOT / "functions_settings.py").read_text(encoding="utf-8")
-    assert "'enable_chat_orchestration_gather_again': False," in source
+    assert "'enable_chat_orchestration_gather_again': True," in source
     fields = (APP_ROOT / "admin_settings_fields.py").read_text(encoding="utf-8")
     field = fields[fields.index('"key": "enable_chat_orchestration_gather_again"'):]
     field = field[:field.index('"depends_on"')]
-    assert '"default": False,' in field
+    assert '"default": True,' in field
     pane = (APP_ROOT / "templates" / "admin" / "_panes" / "chat-orchestration.html").read_text(encoding="utf-8")
     assert 'name="enable_chat_orchestration_gather_again"' in pane
     saved = (APP_ROOT / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
@@ -240,7 +240,7 @@ def _check_reply(met_by):
     return json.dumps({"requirements": [{
         "id": "figure", "requirement": "Give the 2025 figure.", "status": "satisfied",
         "reason": "The answer says the register does not give the figure.", "evidence_refs": [],
-        "answer_quote": "Three sites are listed.", "met_by": met_by,
+        "answer_quote": "Three sites are listed.", "met_by": met_by, "aspect": "content",
     }]})
 
 
@@ -421,7 +421,7 @@ def test_a_plan_that_gathers_more_replaces_the_held_answer_and_is_asked_for_once
     # obligations, so this reply is keyed by them.
     judged = lambda met_by: {
         "status": "satisfied", "reason": "Checked against the gathered text.", "evidence_refs": [],
-        "answer_quote": "Three sites are listed", "met_by": met_by,
+        "answer_quote": "Three sites are listed", "met_by": met_by, "aspect": "content",
     }
     harness.replies = ["The 2025 figure is 41.", BETTER, json.dumps({"requirements": {
         "requested_content": judged("stated_gap"), "supported_claims": judged("answer"),

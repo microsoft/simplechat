@@ -1,7 +1,7 @@
 # msgraph_plugin.py
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
@@ -14,6 +14,7 @@ from functions_m365_citations import (
     annotate_m365_event_result,
     annotate_m365_mail_result,
     get_m365_display_time_zone,
+    m365_time_zone,
 )
 from functions_m365_operations import (
     M365_INTERNAL_OPERATION_FUNCTIONS,
@@ -291,13 +292,19 @@ class MSGraphPlugin(BasePlugin):
                     {
                         "name": "start_datetime",
                         "type": "str",
-                        "description": "Start of the time range as an ISO 8601 date or date and time. Requires end_datetime.",
+                        "description": (
+                            "Start of the time range as an ISO 8601 date or date and time. Without a UTC offset it is "
+                            "in the user's time zone. Requires end_datetime."
+                        ),
                         "required": False,
                     },
                     {
                         "name": "end_datetime",
                         "type": "str",
-                        "description": "End of the time range as an ISO 8601 date or date and time. A date alone includes that whole UTC day.",
+                        "description": (
+                            "End of the time range as an ISO 8601 date or date and time. Without a UTC offset it is "
+                            "in the user's time zone, and a date alone includes that whole day."
+                        ),
                         "required": False,
                     },
                     {
@@ -375,13 +382,19 @@ class MSGraphPlugin(BasePlugin):
                     {
                         "name": "received_from",
                         "type": "str",
-                        "description": "Optional ISO 8601 date or date and time. Only messages received at or after it are returned.",
+                        "description": (
+                            "Optional ISO 8601 date or date and time. Only messages received at or after it are "
+                            "returned. Without a UTC offset it is in the user's time zone."
+                        ),
                         "required": False,
                     },
                     {
                         "name": "received_to",
                         "type": "str",
-                        "description": "Optional ISO 8601 date or date and time. Only messages received before it are returned; a date alone includes that whole UTC day.",
+                        "description": (
+                            "Optional ISO 8601 date or date and time. Only messages received before it are returned. "
+                            "Without a UTC offset it is in the user's time zone, and a date alone includes that whole day."
+                        ),
                         "required": False,
                     },
                 ],
@@ -997,23 +1010,28 @@ class MSGraphPlugin(BasePlugin):
             value = value.get("dateTime")
         if not isinstance(value, str) or not value.strip():
             return None
-        text = value.strip()
-        if text[-1] in "Zz":
-            text = f"{text[:-1]}+00:00"
-        # Graph event times carry seven fractional digits, more than datetime stores.
-        text = re.sub(r"(\.\d{6})\d+", r"\1", text)
-        try:
-            parsed = datetime.fromisoformat(text)
-        except ValueError:
-            return None
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc)
+        # Graph writes event times without an offset, in UTC.
+        parsed = self._parse_iso_datetime(value.strip(), timezone.utc)
+        return parsed.astimezone(timezone.utc) if parsed else None
 
     def _format_graph_datetime(self, value: Optional[datetime]) -> Optional[str]:
         if value is None:
             return None
         return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _format_user_datetime(self, value: Optional[datetime]) -> Optional[str]:
+        """A time as a result states it: in the user's time zone with its UTC offset, or in UTC with a Z.
+
+        Coverage and its continue_with carry times this way (from 1.0.6), so a range the user
+        asked for in their own zone is reported in it, and calling again with continue_with reads
+        exactly the same instants. Microsoft Graph itself is always sent UTC.
+        """
+        if value is None:
+            return None
+        zone, zone_name = m365_time_zone()
+        if zone_name == "UTC":
+            return self._format_graph_datetime(value)
+        return value.astimezone(zone).isoformat(timespec="seconds")
 
     def _raise_top_hint(self, top: int) -> str:
         return " Raise top to include them." if top < self.MAX_ITEMS_PER_RESULT else ""
@@ -1025,19 +1043,41 @@ class MSGraphPlugin(BasePlugin):
         operation_name: str,
         end_of_day: bool = False,
     ) -> Tuple[Optional[datetime], Optional[Dict[str, Any]]]:
+        """A bound of a mail or calendar time range as an aware UTC datetime, or the refusal.
+
+        A date or time written without a UTC offset is read in the user's time zone, the one the
+        result's times are shown in, or in UTC when the execution has none (from 1.0.6; before,
+        always in UTC, so "Monday" in America/Los_Angeles was read from 4 PM on Sunday). A bound
+        with an offset or a Z is read as written. As an end, a date alone includes that whole day:
+        the bound is the next local midnight, so a day a clock change makes 23 or 25 hours long is
+        read whole.
+        """
         text = str(value or "").strip()
         if not text:
             return None, None
-        parsed = self._parse_graph_datetime(text)
+        zone, _zone_name = m365_time_zone()
+        parsed = self._parse_iso_datetime(text, zone)
         if parsed is None or not 1900 <= parsed.year <= 2999:
             return None, self._invalid_parameter_error(
                 operation_name,
                 f"{parameter_name} must be an ISO 8601 date or date and time, such as 2025-03-01 or 2025-03-01T09:00:00Z.",
             )
-        parsed = parsed.replace(microsecond=0)
         if end_of_day and re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
-            parsed += timedelta(days=1)
-        return parsed, None
+            following = date.fromisoformat(text) + timedelta(days=1)
+            parsed = datetime(following.year, following.month, following.day, tzinfo=zone)
+        return parsed.astimezone(timezone.utc).replace(microsecond=0), None
+
+    def _parse_iso_datetime(self, text: str, zone: Any) -> Optional[datetime]:
+        """ISO 8601 ``text`` as an aware datetime: with its own offset, or in ``zone`` when it has none."""
+        if text[-1] in "Zz":
+            text = f"{text[:-1]}+00:00"
+        # Graph event times carry seven fractional digits, more than datetime stores.
+        text = re.sub(r"(\.\d{6})\d+", r"\1", text)
+        try:
+            parsed = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+        return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=zone)
 
     def _literal_search_terms(
         self,
@@ -1179,8 +1219,8 @@ class MSGraphPlugin(BasePlugin):
                 if unread_only:
                     continue_with["unread_only"] = True
                 if lower:
-                    continue_with["received_from"] = self._format_graph_datetime(lower)
-                continue_with["received_to"] = self._format_graph_datetime(next_upper)
+                    continue_with["received_from"] = self._format_user_datetime(lower)
+                continue_with["received_to"] = self._format_user_datetime(next_upper)
                 if select_fields:
                     continue_with["select_fields"] = select_fields
 
@@ -1189,10 +1229,12 @@ class MSGraphPlugin(BasePlugin):
             "folder": folder_label,
             "search_terms": terms,
             "unread_only": unread_only,
-            "received_from": self._format_graph_datetime(lower),
-            "received_to": self._format_graph_datetime(upper),
-            "newest_received": self._format_graph_datetime(max(received_times)) if received_times else None,
-            "oldest_received": self._format_graph_datetime(min(received_times)) if received_times else None,
+            "received_from": self._format_user_datetime(lower),
+            "received_to": self._format_user_datetime(upper),
+            "newest_received": self._format_user_datetime(max(received_times)) if received_times else None,
+            "oldest_received": self._format_user_datetime(min(received_times)) if received_times else None,
+            # The zone the times above are in and a bound without an offset was read in (from 1.0.6).
+            "time_zone": m365_time_zone()[1],
             "complete": not more,
         }
         if continue_with:
@@ -1212,7 +1254,7 @@ class MSGraphPlugin(BasePlugin):
             )
         if tie_time is not None:
             notes.append(
-                f"Some messages received at {self._format_graph_datetime(tie_time)} may be missing because more messages "
+                f"Some messages received at {self._format_user_datetime(tie_time)} may be missing because more messages "
                 f"arrived then than this call could list.{self._raise_top_hint(top)}"
             )
         if folder_label.lower() == "inbox" and (terms or lower or upper):
@@ -1262,8 +1304,8 @@ class MSGraphPlugin(BasePlugin):
                     in_progress_left = True
                     continue_with = {
                         **base,
-                        "start_datetime": self._format_graph_datetime(window_start),
-                        "end_datetime": self._format_graph_datetime(window_end),
+                        "start_datetime": self._format_user_datetime(window_start),
+                        "end_datetime": self._format_user_datetime(window_end),
                         "starts_in_range": True,
                     }
             else:
@@ -1279,8 +1321,8 @@ class MSGraphPlugin(BasePlugin):
                     elif next_end < window_end:
                         continue_with = {
                             **base,
-                            "start_datetime": self._format_graph_datetime(window_start),
-                            "end_datetime": self._format_graph_datetime(next_end),
+                            "start_datetime": self._format_user_datetime(window_start),
+                            "end_datetime": self._format_user_datetime(next_end),
                             "starts_in_range": in_range_only,
                         }
                 else:
@@ -1289,22 +1331,24 @@ class MSGraphPlugin(BasePlugin):
                         # Continuation starts at an event start, so events still running from this page are left out.
                         continue_with = {
                             **base,
-                            "start_datetime": self._format_graph_datetime(next_start),
-                            "end_datetime": self._format_graph_datetime(window_end),
+                            "start_datetime": self._format_user_datetime(next_start),
+                            "end_datetime": self._format_user_datetime(window_end),
                             "starts_in_range": True,
                         }
 
         starts = [value for value in (self._event_start_at(event) for event in page) if value]
         page = self._strip_fields(page, added_fields)
         coverage: Dict[str, Any] = {
-            "start_datetime": self._format_graph_datetime(window_start),
-            "end_datetime": self._format_graph_datetime(window_end),
+            "start_datetime": self._format_user_datetime(window_start),
+            "end_datetime": self._format_user_datetime(window_end),
             "order": order_label,
             "starts_in_range": in_range_only,
             "query_terms": terms,
             "events_scanned": scan.get("examined", 0),
-            "earliest_start": self._format_graph_datetime(min(starts)) if starts else None,
-            "latest_start": self._format_graph_datetime(max(starts)) if starts else None,
+            "earliest_start": self._format_user_datetime(min(starts)) if starts else None,
+            "latest_start": self._format_user_datetime(max(starts)) if starts else None,
+            # The zone the times above are in and a bound without an offset was read in (from 1.0.6).
+            "time_zone": m365_time_zone()[1],
             "complete": not more,
         }
         if continue_with:
@@ -1333,7 +1377,7 @@ class MSGraphPlugin(BasePlugin):
             )
         if tie_time is not None:
             notes.append(
-                f"Some events that start at {self._format_graph_datetime(tie_time)} may be missing because more events "
+                f"Some events that start at {self._format_user_datetime(tie_time)} may be missing because more events "
                 f"start then than this call could list.{self._raise_top_hint(top)}"
             )
 
@@ -1529,11 +1573,13 @@ class MSGraphPlugin(BasePlugin):
         top: Annotated[int, "Maximum number of events to return, from 1 to 25."] = 5,
         start_datetime: Annotated[
             str,
-            "Start of the time range as an ISO 8601 date or date and time, such as 2024-01-01. Requires end_datetime.",
+            "Start of the time range as an ISO 8601 date or date and time, such as 2024-01-01. Without a UTC offset "
+            "it is in the user's time zone. Requires end_datetime.",
         ] = "",
         end_datetime: Annotated[
             str,
-            "End of the time range as an ISO 8601 date or date and time. Requires start_datetime; a date alone includes that whole UTC day.",
+            "End of the time range as an ISO 8601 date or date and time. Without a UTC offset it is in the user's "
+            "time zone, and a date alone includes that whole day. Requires start_datetime.",
         ] = "",
         select_fields: Annotated[
             str, "Optional comma-separated Graph event fields. Source-card metadata and webLink are always requested.",
@@ -1895,11 +1941,13 @@ class MSGraphPlugin(BasePlugin):
         ] = "",
         received_from: Annotated[
             str,
-            "Optional ISO 8601 date or date and time. Only messages received at or after it are returned.",
+            "Optional ISO 8601 date or date and time. Only messages received at or after it are returned. Without a "
+            "UTC offset it is in the user's time zone.",
         ] = "",
         received_to: Annotated[
             str,
-            "Optional ISO 8601 date or date and time. Only messages received before it are returned; a date alone includes that whole UTC day.",
+            "Optional ISO 8601 date or date and time. Only messages received before it are returned. Without a UTC "
+            "offset it is in the user's time zone, and a date alone includes that whole day.",
         ] = "",
     ) -> dict:
         operation_name = "get_my_messages"

@@ -82,7 +82,7 @@ def submit_action_turn(
         compose_reply or answer,
         json.dumps({"requirements": [{
             "id": identifier, "requirement": requirement, "status": "satisfied",
-            "reason": "", "evidence_refs": [], "answer_quote": answer,
+            "reason": "", "evidence_refs": [], "answer_quote": answer, "aspect": "content",
         } for identifier, requirement in NARRATIVE_OBLIGATIONS]}),
     ]
     response = state.runtime.client.post("/api/v2/orchestration/plan", json={

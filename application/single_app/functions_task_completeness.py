@@ -6,6 +6,13 @@ import json
 import re
 from copy import deepcopy
 
+from functions_claim_check import (
+    ClaimCheckError,
+    MET_BY_ANSWER,
+    MET_BY_NOT_MET,
+    MET_BY_STATED_GAP,
+    assess_claims,
+)
 from functions_workflow_policy_errors import context_budget_log_fields
 
 
@@ -13,6 +20,14 @@ REPORT_VERSION = 2
 MAX_CORRECTIONS = 5
 MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
 REQUIREMENT_STATUSES = frozenset(("satisfied", "missing", "unsupported", "conflicting", "uncertain"))
+# What each judgment is about, typed by the check itself (from 1.0.6). A presentation
+# finding is about how the answer is laid out, not what it says: it never fails the content
+# check, and it reaches the author with any correction made for the content. Before, an answer
+# whose facts were all present and supported ended "A final check of this answer could not
+# confirm all of it" because each email's subject was followed by a colon, not an em dash.
+REQUIREMENT_ASPECTS = ("content", "presentation")
+PRESENTATION_ASPECT = "presentation"
+JUDGMENT_FIELDS = ("status", "reason", "evidence_refs", "answer_quote", "aspect")
 NARRATIVE_OBLIGATIONS = (
     ("requested_content", (
         "Address every explicit obligation in the scoped instruction and approved request, "
@@ -41,9 +56,8 @@ REQUIREMENTS_THAT_YIELD_TO_THE_INSTRUCTION = frozenset({"information_limits"})
 # answer that honestly states that the gathered information does not hold something still
 # satisfies its requirement; this is the check's own statement that it did so. The server
 # reads it to decide whether the turn goes back to gather. It is never read from the answer.
-MET_BY_ANSWER = "answer"
-MET_BY_STATED_GAP = "stated_gap"
-MET_BY_NOT_MET = "not_met"
+# The values are defined with the claim check, which this module imports and which imports
+# nothing of this one.
 MET_BY_VALUES = (MET_BY_ANSWER, MET_BY_STATED_GAP, MET_BY_NOT_MET)
 STATED_GAPS_POLICY_KEY = "report_stated_gaps"
 STATED_GAPS_SETTING = "enable_chat_orchestration_gather_again"
@@ -53,6 +67,13 @@ only by stating that the supplied evidence does not contain information the requ
 and answer when the candidate provides everything the requirement asks for. For every other
 status use not_met.
 """
+
+
+# The check asks about each claim of the answer in turn (loop proposal, section 6.3; from
+# 1.0.4). Present in a policy only while its setting is on, so every other check, and every
+# check saved before, is exactly as it was.
+CLAIM_CHECK_POLICY_KEY = "claim_check"
+CLAIM_CHECK_SETTING = "enable_chat_orchestration_claim_check"
 
 
 def requirement_set_aside(item):
@@ -117,7 +138,7 @@ fact it does not contain. Do not infer completeness from execution success or fr
 own claim of completeness. Assess the entire instruction, including requested counts.
 Return ONLY a JSON object matching assessment_schema, with exactly one key, requirements.
 When previous_requirements is nonempty, requirements is an object keyed by exactly those IDs.
-Each value has exactly status, reason, evidence_refs and answer_quote. The application owns IDs
+Each value has exactly status, reason, evidence_refs, answer_quote and aspect. The application owns IDs
 and descriptions: never add, remove or rename an obligation, or enumerate individual requested
 facts as extra IDs. Evaluate every requested fact and question within the supplied obligations.
 When previous_requirements is empty, discover a nonempty array of at most 100 requirements.
@@ -130,6 +151,10 @@ answer_quote: one contiguous verbatim substring copied directly from candidate f
 (for negative/absence or whole-response style requirements, copy the opening line or a
 representative verbatim phrase from candidate; never use ellipses or join separate lines),
 otherwise a substring or empty string.
+aspect: "presentation" when the requirement, or what is unmet in it, concerns only how the
+answer is laid out (separators, punctuation, emphasis, markup, list or table layout), every
+requested fact and item is present and supported, and neither the user's own request nor
+saved_memory asks for that layout; otherwise "content".
 Use evidence_refs for source-dependent satisfied facts. Never invent source references.
 When previous requirements are supplied, reassess all of them without redefining their scope.
 Judge meaning against the full approved scope and evidence, not lexical similarity.
@@ -158,7 +183,8 @@ does not contain the requested information, state clearly that the searched cont
 contain it, report the source\nand page or excerpt coverage from the supplied evidence (including
 total pages and pages inspected when available), and summarize what the inspected content
 actually covers as evidence of what was checked. Return ONLY the complete corrected answer in
-the original required format, without commentary or a verification report."""
+the original required format, without commentary or a verification report.
+Each deficiency's aspect says whether it concerns the answer's content or only its presentation."""
 CORRECTION_POLICY += """
 For response_policy available_information, repair an unsupported assertion by removing it or
 stating precisely what cannot be established, never by inventing its support. Preserve the
@@ -204,6 +230,8 @@ def completeness_policy(settings, scope, *, semantic_review="auto", allow_semant
     if scope == "chat_orchestration" and settings.get(STATED_GAPS_SETTING) is True:
         # Present only while the setting is on, so every other check is exactly as it was.
         policy[STATED_GAPS_POLICY_KEY] = True
+    if scope == "chat_orchestration" and settings.get(CLAIM_CHECK_SETTING) is True:
+        policy[CLAIM_CHECK_POLICY_KEY] = True
     if semantic_review == "off":
         policy["semantic_enabled"] = False
     elif semantic_review == "auto" and allow_semantic_error_skip:
@@ -248,8 +276,9 @@ def assessment_response_format(previous=(), *, evidence=None, stated_gaps=False)
             "reason": {"type": "string"},
             "evidence_refs": refs,
             "answer_quote": {"type": "string"},
+            "aspect": {"type": "string", "enum": list(REQUIREMENT_ASPECTS)},
         },
-        "required": ["status", "reason", "evidence_refs", "answer_quote"],
+        "required": ["status", "reason", "evidence_refs", "answer_quote", "aspect"],
         "additionalProperties": False,
     }
     if stated_gaps:
@@ -450,6 +479,7 @@ def _resolve_evidence_refs(refs, evidence, aliases):
 def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_gaps=False):
     if type(payload) is not str or len(payload.encode("utf-8")) > 65536:
         raise CompletenessError("completeness_report_invalid")
+    judgment_fields = (*JUDGMENT_FIELDS, *(("met_by",) if stated_gaps else ()))
 
     def unique_object(pairs):
         value = {}
@@ -475,10 +505,11 @@ def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_ga
         normalized = []
         for identifier, description in canonical.items():
             judgment = requirements[identifier]
-            if type(judgment) is not dict or set(judgment) != {
-                "status", "reason", "evidence_refs", "answer_quote", *(("met_by",) if stated_gaps else ()),
-            }:
-                raise CompletenessError("completeness_report_invalid")
+            if type(judgment) is not dict or set(judgment) != set(judgment_fields):
+                # Which fields a judgment has, for the one repair the checker is asked for.
+                raise CompletenessError("completeness_report_invalid", details={
+                    "report_rule": "judgment_fields_invalid", "judgment_fields": list(judgment_fields),
+                })
             normalized.append({"id": identifier, "requirement": description, **judgment})
         requirements = normalized
     if type(requirements) is not list or not 1 <= len(requirements) <= 100:
@@ -486,11 +517,11 @@ def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_ga
     aliases = _evidence_aliases(evidence)
     ids = set()
     for position, item in enumerate(requirements):
-        if type(item) is not dict or set(item) != {
-            "id", "requirement", "status", "reason", "evidence_refs", "answer_quote",
-            *(("met_by",) if stated_gaps else ()),
-        }:
-            raise CompletenessError("completeness_report_invalid")
+        if type(item) is not dict or set(item) != {"id", "requirement", *judgment_fields}:
+            raise CompletenessError("completeness_report_invalid", details={
+                "report_rule": "judgment_fields_invalid",
+                "judgment_fields": ["id", "requirement", *judgment_fields],
+            })
         if stated_gaps:
             if type(item["met_by"]) is not str or item["met_by"] not in MET_BY_VALUES:
                 raise CompletenessError("completeness_report_invalid")
@@ -509,6 +540,10 @@ def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_ga
         ids.add(item["id"])
         if type(item["status"]) is not str or item["status"] not in REQUIREMENT_STATUSES:
             raise CompletenessError("completeness_report_invalid")
+        if type(item["aspect"]) is not str or item["aspect"] not in REQUIREMENT_ASPECTS:
+            raise CompletenessError("completeness_report_invalid", details={
+                "report_rule": "aspect_invalid", "allowed_aspects": list(REQUIREMENT_ASPECTS),
+            })
         item["evidence_refs"] = _resolve_evidence_refs(item["evidence_refs"], evidence, aliases)
         try:
             item["answer_quote"] = _resolve_answer_quote(
@@ -526,6 +561,15 @@ def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_ga
         for item in requirements:
             item["requirement"] = canonical[item["id"]]
     return requirements
+
+
+def fails_content_check(finding):
+    """Whether one finding of a check fails it: every finding but a presentation one.
+
+    A deterministic finding is the code of a broken format rule and always fails. A judgment
+    saved by a check before 1.0.6 has no aspect and is read as it was then, as content.
+    """
+    return not (type(finding) is dict and finding.get("aspect") == PRESENTATION_ASPECT)
 
 
 # What a check may leave unmet in an answer that is still delivered: something asked for that
@@ -565,7 +609,8 @@ def answer_deliverable_with_gaps(state):
     """Whether a check that did not pass leaves an answer that may be delivered with its gaps stated.
 
     The prepared answer passed its format rules, the check assessed this exact answer, and
-    every requirement it left unmet is one of ``DELIVERABLE_UNMET_STATUSES``.
+    every content requirement it left unmet is one of ``DELIVERABLE_UNMET_STATUSES``. A
+    presentation finding never withholds an answer.
     """
     if not isinstance(state, dict) or state.get("status") not in ("incomplete", "verification_unavailable"):
         return False
@@ -575,12 +620,9 @@ def answer_deliverable_with_gaps(state):
         or attempts[-1].get("candidate_sha256") != _digest(state.get("candidate"))
     ):
         return False
-    unmet = [
-        item for item in attempts[-1].get("deficiencies") or []
-        if isinstance(item, dict) and item.get("status") != "satisfied"
-    ]
-    return bool(unmet) and len(unmet) == len(attempts[-1].get("deficiencies") or []) and all(
-        item.get("status") in DELIVERABLE_UNMET_STATUSES for item in unmet
+    failing = [item for item in attempts[-1].get("deficiencies") or [] if fails_content_check(item)]
+    return bool(failing) and all(
+        isinstance(item, dict) and item.get("status") in DELIVERABLE_UNMET_STATUSES for item in failing
     )
 
 
@@ -590,14 +632,18 @@ def unmet_requirements_note(reports):
     ``reports`` are public completeness reports of the turn's steps. Each line says what
     was asked for, never how the check reasoned about it (from 0.261.553): an obligation
     the application defines has its own plain sentence, and one the check discovered is
-    stated as the requirement, flattened to one plain line.
+    stated as the requirement, flattened to one plain line. A presentation finding is not a
+    gap in what the answer says, so it is never listed (from 1.0.6).
     """
     lines = []
     for report in reports or ():
         if not isinstance(report, dict) or report.get("delivered_with_gaps") is not True:
             continue
         for item in report.get("requirements") or ():
-            if isinstance(item, dict) and item.get("status") in DELIVERABLE_UNMET_STATUSES:
+            if (
+                isinstance(item, dict) and item.get("status") in DELIVERABLE_UNMET_STATUSES
+                and fails_content_check(item)
+            ):
                 text = UNMET_NOTE_LINES.get(item.get("id")) or " ".join(str(item.get("requirement") or "").split())
                 text = text.replace("`", "'").replace("[", "(").replace("]", ")")[:400]
                 if text and f"- {text}" not in lines:
@@ -643,7 +689,7 @@ def public_completeness_report(state):
              "candidate_revision": state.get("candidate_revision", 0)},
         ],
         "requirements": [
-            {key: item[key] for key in ("id", "requirement", "status", "reason", "met_by") if key in item}
+            {key: item[key] for key in ("id", "requirement", "status", "reason", "met_by", "aspect") if key in item}
             for item in state.get("requirements", [])
         ],
     }
@@ -761,11 +807,15 @@ def check_and_correct(
                 ):
                     if type(error.details.get(key)) in (int, bool):
                         diagnostic[key] = error.details[key]
-                rule = error.details.get("evidence_rule") or error.details.get("candidate_reference_rule")
+                rule = (
+                    error.details.get("evidence_rule") or error.details.get("candidate_reference_rule")
+                    or error.details.get("report_rule")
+                )
                 if rule in (
                     "evidence_reference_list_invalid", "evidence_reference_string_required",
                     "evidence_reference_unknown",
                     "answer_quote_not_in_candidate", "answer_quote_missing",
+                    "judgment_fields_invalid", "aspect_invalid",
                 ):
                     diagnostic["validation_rule"] = rule
             on_diagnostic(diagnostic)
@@ -787,8 +837,11 @@ def check_and_correct(
         # Seeded "missing" obligations are not findings until a valid assessment records them.
         unresolved = any(
             type(deficiency) is dict and deficiency.get("status") in REQUIREMENT_STATUSES
+            and fails_content_check(deficiency)
             for attempt in state.get("attempts", []) for deficiency in attempt.get("deficiencies", [])
-        ) and any(item.get("status") != "satisfied" for item in state["requirements"])
+        ) and any(
+            item.get("status") != "satisfied" and fails_content_check(item) for item in state["requirements"]
+        )
         if (
             policy.get("semantic_error_policy") != "skip_context_only"
             or type(reason) is not str or reason not in _OPTIONAL_CHECKER_ERRORS or unresolved
@@ -843,6 +896,8 @@ def check_and_correct(
                 ],
             }
             def assess():
+                if policy.get(CLAIM_CHECK_POLICY_KEY) is True:
+                    return assess_by_claims()
                 content = _serialize(payload)
                 if len(content.encode("utf-8")) > MAX_PAYLOAD_BYTES:
                     raise CompletenessError("completeness_context_limit")
@@ -854,6 +909,33 @@ def check_and_correct(
                     reply, candidate=current, evidence=evidence, previous=state["requirements"],
                     stated_gaps=report_gaps,
                 )
+
+            def assess_by_claims():
+                # The same result, reached by asking about each claim of the answer (from
+                # 1.0.4). What every call returned is saved as it arrives, so a check that
+                # is entered again does not repeat a call that finished.
+                def keep(record):
+                    state["claim_check"] = record
+                    save()
+
+                try:
+                    requirements, record = assess_claims(
+                        current, instruction=instruction, contract=contract, evidence=evidence,
+                        invoke=invoke, saved=state.get("claim_check"), save=keep,
+                        problem=payload.get("assessment_problem"),
+                        obligations=NARRATIVE_OBLIGATIONS if narrative else (),
+                        stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
+                    )
+                except ClaimCheckError as error:
+                    if error.code in _REPAIRABLE_REPORT_CODES:
+                        # The call that failed is asked again; the ones that finished stand.
+                        saved_claims = state.get("claim_check")
+                        if isinstance(saved_claims, dict) and saved_claims.get("listing") is None:
+                            state.pop("claim_check", None)
+                    raise CompletenessError(error.code, details=error.details) from error
+                state["claim_counts"] = record["counts"]
+                state["claim_findings"] = record["findings"]
+                return requirements
 
             try:
                 requirements = assess()
@@ -888,7 +970,7 @@ def check_and_correct(
                 item for item in requirements
                 if item["status"] != "satisfied" and not requirement_set_aside(item)
             ]
-            state["semantic_status"] = "failed" if deficiencies else "completed"
+            state["semantic_status"] = "failed" if any(map(fails_content_check, deficiencies)) else "completed"
         elif not policy.get("semantic_enabled", True):
             state["semantic_status"] = "skipped"
         state["candidate_sha256"] = _digest(current)
@@ -898,7 +980,10 @@ def check_and_correct(
         })
         state["status"] = "checked"
         save()
-        if not deficiencies:
+        # A presentation finding stays on the attempt and in the requirements, and reaches the
+        # author with a correction made for the content; alone it neither fails the check nor
+        # asks for a correction.
+        if not any(map(fails_content_check, deficiencies)):
             state.update(status="complete", reason_code="")
             save()
             return current, state
@@ -912,6 +997,10 @@ def check_and_correct(
         try:
             correction_context = _serialize({
                 **request, "candidate": current, "deficiencies": deficiencies,
+                # The sentences that did not pass and why, where the check was made claim
+                # by claim: what to change, in the answer's own words.
+                **({"claim_findings": state["claim_findings"]}
+                   if policy.get(CLAIM_CHECK_POLICY_KEY) is True and state.get("claim_findings") else {}),
                 "previous_attempts": [
                     {key: value for key, value in attempt.items() if key != "candidate"}
                     for attempt in state["attempts"][-MAX_CORRECTIONS:]

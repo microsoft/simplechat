@@ -1,6 +1,6 @@
 # Gather Again When the Answer States a Gap
 
-Version: 0.261.555
+Version: 1.0.4
 Implemented in: 0.261.555
 
 ## Overview
@@ -19,8 +19,9 @@ answer met only by stating that something was not found. The answer is held, and
 is asked for a plan that gathers more. If the planner writes one, the next attempt runs it
 and answers again. If it does not, the held answer is delivered as it stands.
 
-It is off by default. It adds planner calls and time to the turns it applies to, and no test
-run has measured it.
+It is on by default from 1.0.4 (off before), by the project owner's decision. It adds planner
+calls and time to the turns it applies to, and no test run has measured it. A deployment whose
+settings were saved while it was off keeps it off until an administrator turns it on.
 
 Dependencies: the reactive loop (`enable_chat_orchestration_reactive_loop`), the planner's
 revision of a plan (`enable_chat_orchestration_plan_revision`) and the answer check
@@ -62,7 +63,7 @@ is not.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `enable_chat_orchestration_gather_again` | `False` | Hold an answer whose check says it states a gap, and ask the planner for a plan that gathers more. |
+| `enable_chat_orchestration_gather_again` | `True` (from 1.0.4; `False` before) | Hold an answer whose check says it states a gap, and ask the planner for a plan that gathers more. |
 
 Admin Settings, Chat Orchestration: **Gather again when the answer states a gap**.
 

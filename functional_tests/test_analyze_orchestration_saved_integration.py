@@ -177,7 +177,7 @@ def orchestration(monkeypatch):
             return json.dumps({"requirements": [{
                 "id": "explain-findings", "requirement": "Explain the retained Analyze result.",
                 "status": "satisfied", "reason": "The answer uses the complete saved findings.",
-                "evidence_refs": ["findings"], "answer_quote": answer,
+                "evidence_refs": ["findings"], "answer_quote": answer, "aspect": "content",
             }]})
         state["model_calls"].append((deepcopy(messages), kwargs))
         return answer

@@ -2,6 +2,50 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.6)**
+
+#### Bug Fixes
+
+*   **The Planner Knows Today's Date And The Weeks Around It**
+    *   One Orchestrate run planned "this week" from "Monday, December 1, 2026", a Tuesday. The planner was given only the UTC time and counted the week out itself, and the user's time zone reached it only while a workflow feature was on.
+    *   The planner is now given the time zone, the local time, today's date and weekday, and every date of the previous, current and next week, Monday to Sunday, in the user's zone, or in UTC, named as such, when there is none.
+    *   The planning route keeps the browser's time zone with every turn. Plan edits and revisions read the zone saved with the run, and a workflow task planned from chat uses its schedule's zone.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_request_calendar.py`, `functions_orchestration_context.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `test_orchestration_request_calendar.py`, `ORCHESTRATION_WEEK_BOUNDS_AND_LAYOUT_FINDINGS_FIX.md`)
+
+*   **A Layout Finding Never Fails The Answer Check**
+    *   An answer that followed the user's saved memory and left out the em dashes of the mail result's layout was marked incomplete over the separator alone, and was delivered ending with "A final check of this answer could not confirm all of it".
+    *   Each judgment of the answer check now says whether it is about content or only about layout. A layout finding never fails the check and never asks for a correction on its own. It goes to the author with a content correction, and the reply never names it.
+    *   A check saved before this version is read as content, as it was then.
+    *   The V2 run details and the classic workflow details mark a layout finding "(layout only, not a gap in the answer)", and a check that passes with one is logged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_task_completeness.py`, `functions_orchestration_composition.py`, `completeness.js`, `TaskCompletenessDetails.tsx`, `test_task_completeness_presentation_findings.py`, `ORCHESTRATION_WEEK_BOUNDS_AND_LAYOUT_FINDINGS_FIX.md`)
+
+*   **Microsoft 365 Times In The User's Time Zone**
+    *   With every workflow feature off, an Orchestrate turn that read the user's Microsoft 365 calendar or mail showed every time in UTC. The calendar and mail tools also read a date or time written without a UTC offset as UTC, so for a user in Los Angeles, Monday ran from 4 PM on Sunday to 4 PM on Monday: a meeting at 7:30 PM on Monday was left out, and Sunday evening's were listed.
+    *   Every run now gets the time zone saved with its turn, whatever workflow features are on, and its Microsoft 365 steps show their times in it. With every workflow feature off, nothing else reads it.
+    *   `get_my_events` and `get_my_messages` read a bound without a UTC offset in the user's zone. As an end, a date alone includes that whole day, also when a clock change makes it 23 or 25 hours long. A result's coverage gives its times with the zone's offset and names the zone. Microsoft Graph is still sent UTC.
+    *   Without a time zone, the tools read and show UTC, and each result names UTC as its zone. A workflow run outside chat orchestration still sets no zone, so its results name UTC too.
+    *   A workflow task run through chat uses its schedule's zone. Classic chat already showed these times in the browser's zone and now reads dates without an offset in that zone too.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `functions_m365_citations.py`, `msgraph_plugin.py`, `test_m365_mail_calendar_user_time_zone.py`, `test_orchestration_execution_user_time_zone.py`, `ORCHESTRATION_M365_USER_TIME_ZONE_FIX.md`)
+
+### **(v1.0.4)**
+
+#### New Features
+
+*   **Answers Can Be Checked Claim By Claim**
+    *   The check of an answer sent the request, every piece of gathered evidence and the whole answer in one model call, and returned one verdict for whether every claim was supported. That call was the first to fail when the evidence was large, and one verdict gave a correction nothing to act on.
+    *   With **Check Answers Claim By Claim** on (Admin Settings, Chat Orchestration; off by default), the check lists what the request asks for and every claim the answer makes, asks the evidence about each claim in as many calls as the evidence needs, and decides by fixed rules whether each claim holds. A claim no evidence supports, a claim a source contradicts, a conclusion that does not follow and a requested item no claim addresses are returned with the sentence, and the correction is given them.
+    *   It adds at least one model call to each checked answer. Corrections and the answer step are unchanged. It has not been measured in a test run, which is why it is off.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `admin_settings_fields.py`, `test_orchestration_claim_check.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+*   **Gathering Again When An Answer States A Gap Is On By Default**
+    *   When the check of an answer reports that the answer could only say that something you asked for was not in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands.
+    *   This was off by default. It is now on for a new installation. Where the settings have already been saved, the saved choice stays: turn on **Gather again when the answer states a gap** in Admin Settings, Chat Orchestration.
+    *   It adds planner calls and time to the requests it applies to. No test run has measured it yet.
+    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `test_orchestration_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
 ### **(v1.0.3)**
 
 #### New Features

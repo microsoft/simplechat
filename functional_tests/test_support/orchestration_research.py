@@ -33,6 +33,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, ClassVar, Dict, Iterable, List, Optional
 from unittest.mock import patch
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from jsonschema import Draft202012Validator
 
 
@@ -305,6 +306,10 @@ def planner_runtime():
     context = _definitions("functions_orchestration_context.py", seed={
         **registry, "build_action_planner_projection": catalog["build_action_planner_projection"],
         "deepcopy": copy.deepcopy, "datetime": datetime, "timezone": timezone,
+        # The planner's calendar facts, loaded real: they need only the standard library.
+        **_definitions("functions_request_calendar.py", seed={
+            "timedelta": timedelta, "ZoneInfo": ZoneInfo, "ZoneInfoNotFoundError": ZoneInfoNotFoundError,
+        }),
         **_definitions(
             "public_source_policy.py",
             seed={
@@ -466,6 +471,9 @@ def case_inputs(runtime, suite, case):
         agents=request_context["agent_catalog"],
         memory_context=copy.deepcopy(case.get("memory_context")),
     )
-    if "request_time_utc" in context:
-        context["request_time_utc"] = "2026-09-07T12:00:00+00:00"
+    if "request_calendar" in context:
+        # A fixed moment, so a captured context does not change with the day it is captured on.
+        context["request_calendar"] = runtime.context["request_calendar"](
+            None, datetime(2026, 9, 7, 12, tzinfo=timezone.utc),
+        )
     return settings, request_context, context

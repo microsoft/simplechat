@@ -387,6 +387,7 @@ def test_word_comments_use_the_real_word_reader_and_reach_retained_answers(
     completeness = importlib.import_module("functions_task_completeness")
     assessment_item = {
         "status": "satisfied", "reason": "", "evidence_refs": ["comments"], "answer_quote": candidate,
+        "aspect": "content",
     }
     assessment = {"requirements": {
         identifier: deepcopy(assessment_item) for identifier, _ in completeness.NARRATIVE_OBLIGATIONS
@@ -574,7 +575,7 @@ def test_word_evidence_does_not_bypass_repeated_unsupported_answer_findings(runt
     assessment = json.dumps({"requirements": [{
         "id": "grounding", "requirement": "Describe what the author actually replied.",
         "status": "conflicting", "reason": "The source says to keep 15000, not accept 19500.",
-        "evidence_refs": ["comments"], "answer_quote": "",
+        "evidence_refs": ["comments"], "answer_quote": "", "aspect": "content",
     }]})
     case = runtime.make([
         step, compose("answer", inputs={"comments": source_input("comments", "prepared")}),
