@@ -17,7 +17,7 @@ import {
 import { McpActionAuthentication, McpActionConfiguration } from '../../components/workspaceActions/McpActionConfiguration';
 import { ApiError } from '../../lib/apiClient';
 import {
-    agentEditorReturnPath, GLOBAL_AGENT_RETURN_SCOPE, type ActionConfiguration, type ActionTypeDefinition,
+    agentEditorReturnPath, GLOBAL_AGENT_RETURN_SCOPE, isRecord, type ActionConfiguration, type ActionTypeDefinition,
 } from '../../lib/workspaceAuthoring';
 import { queueCreatedWorkspaceAction, useWorkspaceEditorDraft } from '../../lib/workspaceEditorDrafts';
 import {
@@ -29,7 +29,7 @@ import {
 } from '../../lib/workspaceActionServices';
 import { PERSONAL_ACTION_WORKBENCH, IdentitiesNotPermittedError, type ActionWorkbenchAdapter } from '../../lib/actionWorkbench';
 import {
-    connectorFeedback, validateConnectorAuthentication, validateConnectorConfiguration, type ConnectorFeedback,
+    connectorFeedback, openApiInformation, validateConnectorAuthentication, validateConnectorConfiguration, type ConnectorFeedback,
 } from '../../lib/workspaceActionConnectors';
 import type { ActionConnectorProps, ActionIdentity } from '../../lib/workspaceActionTypes';
 import { isGroupActionTestScope } from '../../lib/workspaceActionTypes';
@@ -100,6 +100,37 @@ function ActionEditor({ resourceId, scope, returnTo, adapter }: { resourceId: st
     const [validating, setValidating] = useState(false);
     const validationController = useRef<AbortController | null>(null);
     const [validatedDraft, setValidatedDraft] = useState<ActionConfiguration | null>(null);
+    const agentContext = draft.agent_context ?? {};
+    const allowedMcpTools = new Set(Array.isArray(draft.additionalFields.allowed_tool_names)
+        ? draft.additionalFields.allowed_tool_names.filter((name): name is string => typeof name === 'string' && Boolean(name.trim()))
+        : []);
+    const suppliedMcpTools = Array.isArray(draft.additionalFields.mcp_tools)
+        ? draft.additionalFields.mcp_tools.filter(isRecord).filter((tool) => {
+            const originalName = typeof tool.original_name === 'string' ? tool.original_name : '';
+            const functionName = typeof tool.function_name === 'string' ? tool.function_name : '';
+            return !allowedMcpTools.size || allowedMcpTools.has(originalName) || allowedMcpTools.has(functionName);
+        })
+        : [];
+    const allowedOpenApiOperations = new Set(Array.isArray(draft.additionalFields.allowed_operations)
+        ? draft.additionalFields.allowed_operations.filter((operation): operation is string => typeof operation === 'string' && Boolean(operation.trim()))
+        : []);
+    const suppliedOpenApiOperations = draft.additionalFields.openapi_operations_disabled_all === true ? []
+        : openApiInformation(draft.additionalFields.openapi_spec_content).operations.filter((operation) =>
+            !allowedOpenApiOperations.size || allowedOpenApiOperations.has(operation.key));
+    const updateAgentContext = (key: keyof NonNullable<ActionConfiguration['agent_context']>, value: string | string[]) => {
+        setDraft((current) => {
+            const next = { ...(current.agent_context ?? {}), [key]: value };
+            const populated = Object.values(next).some((entry) => Array.isArray(entry)
+                ? entry.some((item) => item.trim())
+                : typeof entry === 'string' && entry.trim());
+            if (!populated) {
+                const withoutContext = { ...current };
+                delete withoutContext.agent_context;
+                return withoutContext;
+            }
+            return { ...current, agent_context: next };
+        });
+    };
 
     useEffect(() => {
         const controller = new AbortController();
@@ -355,6 +386,69 @@ function ActionEditor({ resourceId, scope, returnTo, adapter }: { resourceId: st
                 <textarea id={`${id}-description`} rows={3} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={draft.description}
                     onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} />
             </ActionField>
+            <div className="space-y-4 rounded-xl border border-edge bg-surface-2 p-4">
+                <div>
+                    <h3 className="text-sm font-semibold text-text-1">Agent selection context</h3>
+                    <p className="mt-1 text-xs text-text-3">Optional guidance sent to an agent only after this action is enabled, authorized, and loaded. It never includes credentials or connection settings.</p>
+                </div>
+                <ActionField id={`${id}-agent-purpose`} label="Purpose" width="full">
+                    <textarea id={`${id}-agent-purpose`} rows={2} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.purpose ?? ''}
+                        onChange={(event) => updateAgentContext('purpose', event.target.value)} />
+                </ActionField>
+                <ActionField id={`${id}-agent-use`} label="Use when" width="full">
+                    <textarea id={`${id}-agent-use`} rows={2} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.when_to_use ?? ''}
+                        onChange={(event) => updateAgentContext('when_to_use', event.target.value)} />
+                </ActionField>
+                <ActionField id={`${id}-agent-avoid`} label="Avoid when" width="full">
+                    <textarea id={`${id}-agent-avoid`} rows={2} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.when_to_avoid ?? ''}
+                        onChange={(event) => updateAgentContext('when_to_avoid', event.target.value)} />
+                </ActionField>
+                <ActionField id={`${id}-agent-prerequisites`} label="Prerequisites" width="full" help="One condition per line.">
+                    <textarea id={`${id}-agent-prerequisites`} rows={3} disabled={!canAuthor} className={ACTION_INPUT_CLASS}
+                        value={(agentContext.prerequisites ?? []).join('\n')}
+                        onChange={(event) => updateAgentContext('prerequisites', event.target.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))} />
+                </ActionField>
+                <ActionField id={`${id}-agent-side-effects`} label="Side effects" width="full" help="For example, read-only, sends a message, or changes a record.">
+                    <input id={`${id}-agent-side-effects`} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.side_effects ?? ''}
+                        onChange={(event) => updateAgentContext('side_effects', event.target.value)} />
+                </ActionField>
+                <ActionField id={`${id}-agent-example`} label="Example request" width="full">
+                    <textarea id={`${id}-agent-example`} rows={2} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.example ?? ''}
+                        onChange={(event) => updateAgentContext('example', event.target.value)} />
+                </ActionField>
+                <details className="rounded-lg border border-edge bg-surface-1 p-3 text-xs text-text-2">
+                    <summary className="cursor-pointer font-medium text-text-1">Metadata supplied to assigned agents</summary>
+                    <div className="mt-3 space-y-2 break-words">
+                        <p><span className="font-medium">Description:</span> {draft.description || 'No description.'}</p>
+                        {agentContext.purpose ? <p><span className="font-medium">Purpose:</span> {agentContext.purpose}</p> : null}
+                        {agentContext.when_to_use ? <p><span className="font-medium">Use when:</span> {agentContext.when_to_use}</p> : null}
+                        {agentContext.when_to_avoid ? <p><span className="font-medium">Avoid when:</span> {agentContext.when_to_avoid}</p> : null}
+                        {agentContext.prerequisites?.length ? <p><span className="font-medium">Prerequisites:</span> {agentContext.prerequisites.join('; ')}</p> : null}
+                        {agentContext.side_effects ? <p><span className="font-medium">Side effects:</span> {agentContext.side_effects}</p> : null}
+                        {agentContext.example ? <p><span className="font-medium">Example:</span> {agentContext.example}</p> : null}
+                        {suppliedMcpTools.length ? <div><span className="font-medium">Enabled MCP tools:</span><ul className="mt-1 list-disc space-y-1 pl-5">
+                            {suppliedMcpTools.map((tool) => {
+                                const name = typeof tool.function_name === 'string' ? tool.function_name : tool.original_name;
+                                const description = typeof tool.description === 'string' ? tool.description : '';
+                                const inputProperties = isRecord(tool.input_schema) && isRecord(tool.input_schema.properties)
+                                    ? Object.keys(tool.input_schema.properties) : [];
+                                const outputProperties = isRecord(tool.output_schema) && isRecord(tool.output_schema.properties)
+                                    ? Object.keys(tool.output_schema.properties) : [];
+                                return <li key={String(name)}><span className="font-medium">{String(name)}</span>{description ? ` — ${description}` : ''}
+                                    {inputProperties.length ? ` Inputs: ${inputProperties.join(', ')}.` : ''}
+                                    {outputProperties.length ? ` Output: ${outputProperties.join(', ')}.` : ''}</li>;
+                            })}
+                        </ul></div> : null}
+                        {suppliedOpenApiOperations.length ? <div><span className="font-medium">Enabled OpenAPI operations:</span><ul className="mt-1 list-disc space-y-1 pl-5">
+                            {suppliedOpenApiOperations.map((operation) => <li key={operation.key}>
+                                <span className="font-medium">{operation.key}</span>{operation.summary || operation.description ? ` — ${operation.summary || operation.description}` : ''}
+                                {operation.parameters.length ? ` Inputs: ${operation.parameters.map((parameter) => parameter.name).join(', ')}.` : ''}
+                                {operation.responses.length ? ` Output: HTTP ${operation.responses.join(', ')}.` : ''}
+                            </li>)}
+                        </ul></div> : null}
+                    </div>
+                </details>
+            </div>
             <ConnectorFeedbackPanel feedback={validationFeedback} stale={Boolean(validatedDraft && validatedDraft !== draft)} />
         </div>
     );

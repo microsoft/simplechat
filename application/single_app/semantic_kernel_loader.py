@@ -1580,7 +1580,7 @@ def load_agent_specific_plugins(
     """
     if not plugin_names:
         debug_print(f"[SK_LOADER] No plugin names provided to load_agent_specific_plugins")
-        return
+        return []
         
     print(f"[SK_LOADER] Loading {len(plugin_names)} agent-specific plugins: {plugin_names}")
     
@@ -1676,7 +1676,7 @@ def load_agent_specific_plugins(
             print(f"[SK_LOADER] Warning: No plugin manifests found for names/IDs: {plugin_names}")
             print(f"[SK_LOADER] Available plugin names: {[p.get('name') for p in all_plugin_manifests]}")
             print(f"[SK_LOADER] Available plugin IDs: {[p.get('id') for p in all_plugin_manifests]}")
-            return
+            return []
             
         print(f"[SK_LOADER] Found {len(plugin_manifests)} plugin manifests to load")
         
@@ -1728,8 +1728,7 @@ def load_agent_specific_plugins(
             if has_request_context():
                 failures = sorted(set(failures) | set(getattr(g, "action_recovery_excluded_keys", ())))
             raise ActionLoadRequired(recovery_manifests, failures)
-        if before_plugins_load is not None:
-            return plugin_manifests
+        return plugin_manifests
         
     except (AgentCredentialReentryRequired, ActionLoadRequired, ActionRecoveryError, ActionCredentialsRequired, M365PolicyError, ImportError, PermissionError):
         raise
@@ -1754,7 +1753,7 @@ def load_agent_specific_plugins(
         ]
         if failures:
             raise ActionLoadRequired(recovery_manifests, failures) from e
-        return
+        return plugin_manifests
 
 
 def _preflight_m365_plugin_manifests(plugin_manifests):
@@ -2021,6 +2020,148 @@ def _load_agent_plugins_original_method(kernel, plugin_manifests, mode_label="gl
         print(f"[SK_LOADER] Error loading agent-specific plugins: {e}")
         log_event(f"[SK_LOADER] Error loading agent-specific plugins: {e}", level=logging.ERROR, exceptionTraceback=True)
 
+def _agent_context_text(value, limit=2000):
+    """Return bounded, single-line action metadata suitable for agent instructions."""
+    if not isinstance(value, str):
+        return ""
+    return " ".join(value.split())[:limit].strip()
+
+
+def _agent_context_schema_summary(schema, label):
+    """Summarize an existing JSON object schema without copying values or examples."""
+    if not isinstance(schema, dict):
+        return ""
+    properties = schema.get("properties")
+    if not isinstance(properties, dict) or not properties:
+        return ""
+    required = set(schema.get("required") if isinstance(schema.get("required"), list) else [])
+    fields = []
+    for field_name, field_schema in list(properties.items())[:12]:
+        if not isinstance(field_name, str) or not field_name.strip():
+            continue
+        field_type = field_schema.get("type") if isinstance(field_schema, dict) else None
+        type_label = str(field_type).strip() if isinstance(field_type, str) and field_type.strip() else "value"
+        fields.append(f"{field_name}{' (required)' if field_name in required else ''}: {type_label}")
+    return f"{label}: " + "; ".join(fields) if fields else ""
+
+
+def _agent_context_tool_lines(manifest):
+    """Return safe cached MCP tool metadata for an already loaded action."""
+    additional_fields = manifest.get("additionalFields")
+    if not isinstance(additional_fields, dict):
+        return []
+    raw_tools = additional_fields.get("mcp_tools")
+    if not isinstance(raw_tools, list):
+        return []
+    allowed_names = additional_fields.get("allowed_tool_names")
+    allowed = {str(name).strip() for name in allowed_names if isinstance(name, str) and name.strip()} if isinstance(allowed_names, list) else set()
+    tool_lines = []
+    for tool in raw_tools[:20]:
+        if not isinstance(tool, dict):
+            continue
+        name = _agent_context_text(tool.get("function_name") or tool.get("original_name"), 200)
+        original_name = _agent_context_text(tool.get("original_name"), 200)
+        if not name or (allowed and name not in allowed and original_name not in allowed):
+            continue
+        description = _agent_context_text(tool.get("description"))
+        details = [f"Tool **{name}**" + (f": {description}" if description else "")]
+        input_summary = _agent_context_schema_summary(tool.get("input_schema"), "Inputs")
+        output_summary = _agent_context_schema_summary(tool.get("output_schema"), "Output")
+        details.extend(summary for summary in (input_summary, output_summary) if summary)
+        tool_lines.append("; ".join(details))
+    return tool_lines
+
+
+def _agent_context_openapi_lines(manifest):
+    """Return safe summaries of enabled OpenAPI operations and their declared schemas."""
+    additional_fields = manifest.get("additionalFields")
+    additional_fields = additional_fields if isinstance(additional_fields, dict) else {}
+    specification = manifest.get("openapi_spec_content") or additional_fields.get("openapi_spec_content")
+    if not isinstance(specification, dict) or additional_fields.get("openapi_operations_disabled_all") is True:
+        return []
+    paths = specification.get("paths")
+    if not isinstance(paths, dict):
+        return []
+    allowed_operations = additional_fields.get("allowed_operations")
+    allowed = {str(name).strip() for name in allowed_operations if isinstance(name, str) and name.strip()} if isinstance(allowed_operations, list) else set()
+    http_methods = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
+    operation_lines = []
+    for path, path_item in list(paths.items())[:50]:
+        if not isinstance(path, str) or not isinstance(path_item, dict):
+            continue
+        for method, operation in path_item.items():
+            if method.lower() not in http_methods or not isinstance(operation, dict):
+                continue
+            fallback_name = f"{method.lower()}_{path.replace('/', '_').replace('{', '').replace('}', '')}"
+            name = _agent_context_text(operation.get("operationId") or fallback_name, 200)
+            if not name or (allowed and name not in allowed):
+                continue
+            description = _agent_context_text(operation.get("summary") or operation.get("description"))
+            details = [f"Operation **{name}**" + (f": {description}" if description else "")]
+            parameters = []
+            for parameter in [*(path_item.get("parameters") or []), *(operation.get("parameters") or [])]:
+                if not isinstance(parameter, dict):
+                    continue
+                parameter_name = _agent_context_text(parameter.get("name"), 200)
+                if not parameter_name:
+                    continue
+                parameter_schema = parameter.get("schema") if isinstance(parameter.get("schema"), dict) else {}
+                parameter_type = _agent_context_text(parameter_schema.get("type"), 50) or "value"
+                location = _agent_context_text(parameter.get("in"), 50)
+                required = "required, " if parameter.get("required") is True else ""
+                parameters.append(f"{parameter_name} ({required}{location + ', ' if location else ''}{parameter_type})")
+            if parameters:
+                details.append("Inputs: " + "; ".join(parameters[:12]))
+            responses = operation.get("responses")
+            if isinstance(responses, dict) and responses:
+                status_codes = [str(code) for code in list(responses)[:8]]
+                details.append("Output: HTTP " + ", ".join(status_codes))
+            operation_lines.append("; ".join(details))
+            if len(operation_lines) >= 20:
+                return operation_lines
+    return operation_lines
+
+
+def _build_loaded_action_context(plugin_manifests) -> str:
+    """Build agent-facing selection context from actions loaded for this request."""
+    action_lines = []
+
+    for manifest in plugin_manifests or []:
+        if not isinstance(manifest, dict):
+            continue
+        name = _agent_context_text(manifest.get("name"), 200)
+        description = _agent_context_text(manifest.get("description"))
+        if not name or not description:
+            continue
+
+        details = [f"- **{name}**: {description}"]
+        author_context = manifest.get("agent_context")
+        if isinstance(author_context, dict):
+            for key, label in (
+                ("purpose", "Purpose"),
+                ("when_to_use", "Use when"),
+                ("when_to_avoid", "Avoid when"),
+                ("side_effects", "Side effects"),
+                ("example", "Example"),
+            ):
+                value = _agent_context_text(author_context.get(key))
+                if value:
+                    details.append(f"  - {label}: {value}")
+            prerequisites = author_context.get("prerequisites")
+            if isinstance(prerequisites, list):
+                values = [_agent_context_text(value, 500) for value in prerequisites[:20]]
+                values = [value for value in values if value]
+                if values:
+                    details.append(f"  - Prerequisites: {'; '.join(values)}")
+
+        input_summary = _agent_context_schema_summary(manifest.get("input_schema"), "Inputs")
+        output_summary = _agent_context_schema_summary(manifest.get("output_schema"), "Output")
+        details.extend(f"  - {summary}" for summary in (input_summary, output_summary) if summary)
+        details.extend(f"  - {tool_line}" for tool_line in _agent_context_tool_lines(manifest))
+        details.extend(f"  - {operation_line}" for operation_line in _agent_context_openapi_lines(manifest))
+        action_lines.append("\n".join(details))
+
+    return "\n".join(action_lines)
 
 def _extract_sql_schema_for_instructions(kernel) -> str:
     """
@@ -2588,6 +2729,16 @@ def load_single_agent_for_kernel(
                 raise
             if invocation_capture is not None:
                 captured_plugins = prepared_plugins
+
+            action_context = _build_loaded_action_context(prepared_plugins)
+            if action_context:
+                agent_config["instructions"] = (
+                    agent_config.get("instructions", "")
+                    + "\n\n## Available Actions\n"
+                    + "Use an action only when its selection context matches the user's request. "
+                      "Do not call an action merely because it is available; answer without one when none applies.\n\n"
+                    + action_context
+                )
 
             # Auto-inject SQL database schema into agent instructions if SQL plugins are loaded
             try:

@@ -49,6 +49,14 @@ export interface ActionConfiguration extends WorkspaceAction {
     credential_requirements?: ActionCredentialRequirements;
     additionalFields: Record<string, unknown>;
     metadata: Record<string, unknown>;
+    agent_context?: {
+        purpose?: string;
+        when_to_use?: string;
+        when_to_avoid?: string;
+        prerequisites?: string[];
+        side_effects?: string;
+        example?: string;
+    };
     is_enabled?: boolean;
 }
 
