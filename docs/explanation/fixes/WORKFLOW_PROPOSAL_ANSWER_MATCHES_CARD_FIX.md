@@ -14,6 +14,11 @@ Microsoft 365 Email action. The proposal step described the proposal as unavaila
 workflow needs." The answer above the card said the workflow was ready for the user's
 approval.
 
+Since 0.261.557, a task on the default model can also read the Microsoft 365 sources the
+organization turned on in Enterprise Connections. Where those serve email, the same plan's
+proposal is ready. Where they do not, as in this conversation, it is unavailable for the same
+reason. Either way the answer has to say what the card shows.
+
 ## Root cause
 
 - The answer step was told about the proposal by guidance fixed when the plan was compiled
@@ -54,7 +59,8 @@ approval.
   - `unavailable`: the card shows why it cannot be created, with the card's `reason`, the
     card's fixed text for that reason (`reason_text`, from `WORKFLOW_PROPOSAL_REASON_TEXT`, the
     same text as `WorkflowProposalCard.tsx`), and `missing_actions`, the actions a task needs
-    that its runner does not have (the card's "Needs" line);
+    that its runner does not have (the card's "Needs" line). A task's runner is its agent, or
+    the default model with the sources Enterprise Connections serve it;
   - `not_prepared`: the step did not complete with a description, so no card follows.
 - When a proposal step ends, the executor records its outcome by step id
   (`RunContext.workflow_proposal_outcomes`). The outcome is read from the sidecar the step
@@ -99,19 +105,24 @@ New: `functional_tests/test_orchestration_workflow_proposal_answer_outcome.py`
 
 - A compiled plan runs its proposal first and keeps its other steps in their order.
 - Each outcome matches the card's own assessment of the same proposal: ready,
-  `no_suitable_agent` with the missing action, `quota_reached`, a sidecar made for another
-  blueprint, and an undated sidecar. A reason outside the closed list is given the general
-  reason, and a step that did not complete with a description is `not_prepared`.
+  `no_suitable_agent` with the missing action, `quota_reached`, `model_unavailable` for a task
+  on the default model that Enterprise Connections serve email (nothing is missing), a sidecar
+  made for another blueprint, and an undated sidecar. A reason outside the closed list is given
+  the general reason, and a step that did not complete with a description is `not_prepared`.
 - The reason texts match `WorkflowProposalCard.tsx`.
 - The guidance and `proposed_workflows` for each outcome. A ready proposal keeps its earlier
   guidance word for word. A reported proposal without an outcome raises the contract error,
   and a turned-off proposal is not reported.
-- End to end, for the incident and for a ready proposal. The real planner runs on a scripted
-  reply, the real executor and draft dry run run the plan, and the answer check is on. The
-  answer-writing model's guidance and inputs, the check's evidence and the requester's
-  proposal route all agree: `unavailable` with `no_suitable_agent` and the missing `email`
-  action, or `pending` for the ready proposal. Neither the models nor the stream receive the
-  proposal's server-only description.
+- End to end, for three cases:
+  - the incident: Enterprise Connections turn no source on, and no agent has the Email action;
+  - a ready proposal whose task runs on an agent with the Email action;
+  - the incident's plan where Enterprise Connections serve email to the default model.
+
+  The real planner runs on a scripted reply, the real executor and draft dry run run the plan,
+  and the answer check is on. The answer-writing model's guidance and inputs, the check's
+  evidence and the requester's proposal route all agree: `unavailable` with `no_suitable_agent`
+  and the missing `email` action, or `pending` for both ready proposals. Neither the models
+  nor the stream receive the proposal's server-only description.
 
 Updated:
 

@@ -16,6 +16,11 @@ the workflow cannot be created as planned, and why. The check of the answer read
 outcome as evidence. The requester's proposal route shows the same state and reason. A ready
 proposal keeps the guidance it had, and the card offers it for approval.
 
+A task on the default model can also read the Microsoft 365 sources an organization turned on in
+Enterprise Connections (0.261.557). The incident case turns no source on, so email reaches the
+default model no other way. The same plan where Enterprise Connections serve email is ready, and
+the answer is told so: the outcome follows what the proposal found, whichever runner covers it.
+
 The answer decides readiness by the card's rule: the outcome cases below check each outcome
 against the card's own assessment of the same proposal, so the two cannot drift apart.
 
@@ -31,6 +36,7 @@ from pathlib import Path
 
 import pytest
 
+from test_m365_workflow_task_sources import SWITCH_EMAIL
 from test_orchestration_harness_routes import modules  # noqa: F401
 from test_orchestration_workflow_deliverable import (
     _answer,
@@ -59,6 +65,7 @@ from test_orchestration_workflow_propose_capability import (
     _record,
     _step,
 )
+from test_support.m365_enterprise import set_m365_source_policy
 from test_support.orchestration_harness_execution import HarnessEnvironment, decoded_frames
 from test_support.versioning import assert_app_version_at_least
 
@@ -169,6 +176,9 @@ def _card_assessment(monkeypatch, sidecar, blueprint):
 
 NEEDS_EMAIL = {"summary": {"tasks": [{"runner": "model", "action_kinds": [], "requested_actions": ["email"]}]}}
 HAS_EMAIL = {"summary": {"tasks": [{"runner": "agent", "action_kinds": ["email"], "requested_actions": ["email"]}]}}
+# A task on the default model that Enterprise Connections serve email: the sidecar records the
+# source's kind as the task's own (0.261.557).
+MODEL_HAS_EMAIL = {"summary": {"tasks": [{"runner": "model", "action_kinds": ["email"], "requested_actions": ["email"]}]}}
 
 
 @pytest.mark.parametrize(("changes", "expected"), [
@@ -177,6 +187,10 @@ HAS_EMAIL = {"summary": {"tasks": [{"runner": "agent", "action_kinds": ["email"]
     ({"status": "unavailable", "reason": "quota_reached", **HAS_EMAIL}, {
         "status": "unavailable", "reason": "quota_reached", "missing_actions": [],
         "reason_text": "You have reached the limit on workflows created from chat. Delete one in Workflows to make room.",
+    }),
+    ({"status": "unavailable", "reason": "model_unavailable", **MODEL_HAS_EMAIL}, {
+        "status": "unavailable", "reason": "model_unavailable", "missing_actions": [],
+        "reason_text": "The default model is not available for workflows, so this proposal cannot be created.",
     }),
     # A sidecar not made for the step's blueprint, or undated, is one the card cannot offer.
     ({"blueprint_digest": "0" * 64, **NEEDS_EMAIL}, {
@@ -407,14 +421,28 @@ def _answer_call(env):
     return system, inputs[0], messages
 
 
-@pytest.mark.parametrize("case", ["unavailable", "ready"])
+@pytest.mark.parametrize("case", ["unavailable", "ready", "ready_on_the_model"])
 def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, monkeypatch, case):  # noqa: F811
+    outcome = "unavailable" if case == "unavailable" else "ready"
     if case == "unavailable":
-        # As in the incident: no agent has the Email action, and the task runs on the default model.
+        # As in the incident: the organization has turned no Microsoft 365 source on in
+        # Enterprise Connections, no agent has the Email action, and the task runs on the
+        # default model.
+        set_m365_source_policy(monkeypatch, {})
         planning = _build(wf, [], {**AGENT_SETTINGS, "allow_user_plugins": False})
+        assert "model_capabilities" not in planning
         assert not any(
             "email" in (entry.get("action_kinds") or ()) for entry in planning["agent_capabilities"].values()
         )
+        blueprint = _model_runner_blueprint()
+    elif case == "ready_on_the_model":
+        # The same plan where Enterprise Connections serve email to the default model.
+        set_m365_source_policy(monkeypatch, {"email": {"get_my_messages"}})
+        planning = _build(
+            wf, [], {**AGENT_SETTINGS, "allow_user_plugins": False},
+            organization_m365=lambda user_id, policy: [deepcopy(SWITCH_EMAIL)],
+        )
+        assert planning["model_capabilities"]["action_kinds"] == ["email"]
         blueprint = _model_runner_blueprint()
     else:
         planning = _build(wf, [])
@@ -423,12 +451,12 @@ def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, mo
     assert [step["capability_id"] for step in plan["steps"]] == ["workflow_propose", "compose"]
     workflow = next(entry for entry in plan["deliverables"] if entry["kind"] == "workflow")
     assert _step(plan, STEP)["arguments"]["blueprint"]["tasks"][0]["runner"]["type"] == (
-        "model" if case == "unavailable" else "agent"
+        "agent" if case == "ready" else "model"
     )
 
     seen = []
     env, workflows, frames, streamed = _execute(
-        monkeypatch, plan, planning, lambda env: [ANSWER_TEXT[case], _checker(env, seen)],
+        monkeypatch, plan, planning, lambda env: [ANSWER_TEXT[outcome], _checker(env, seen)],
     )
     run = env.read()
     assert run["status"] == "completed", [
@@ -442,7 +470,7 @@ def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, mo
     started = [frame["step_id"] for frame in streamed if frame.get("type") == step_event and frame.get("step_id")]
     assert started and started[0] == STEP
     system, inputs, messages = _answer_call(env)
-    if case == "unavailable":
+    if outcome == "unavailable":
         assert (sidecar["status"], sidecar["reason"]) == ("unavailable", "no_suitable_agent")
         reports = [{
             "description": workflow["description"], "status": "unavailable", "reason": "no_suitable_agent",
@@ -460,8 +488,8 @@ def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, mo
     # The check of the answer reads the same outcome, and the guidance the answer was given.
     assert len(seen) == 1
     assert seen[0]["evidence"]["proposed_workflows"] == reports
-    assert (UNAVAILABLE_GUIDANCE if case == "unavailable" else READY_GUIDANCE) in seen[0]["contract"]["generation_policy"]
-    assert any(ANSWER_TEXT[case] in (message.get("content") or "") for message in env.assistant_messages())
+    assert (UNAVAILABLE_GUIDANCE if outcome == "unavailable" else READY_GUIDANCE) in seen[0]["contract"]["generation_policy"]
+    assert any(ANSWER_TEXT[outcome] in (message.get("content") or "") for message in env.assistant_messages())
 
     # Only closed values about the proposal reach the models, and the stream and the message
     # carry none of its server-only description.
@@ -474,18 +502,20 @@ def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, mo
     # The requester's card shows the same state and reason.
     h, _record_ = _routes(modules, monkeypatch, env)
     shown = _only(status(h, run_id=RUN, conversation_id=CONVERSATION))
-    if case == "unavailable":
+    task = shown["summary"]["tasks"][0]
+    if outcome == "unavailable":
         assert (shown["state"], shown["reason"]) == ("unavailable", reports[0]["reason"])
         assert importlib.import_module("functions_orchestration_workflows").WORKFLOW_PROPOSAL_REASON_TEXT[
             shown["reason"]
         ] == reports[0]["reason_text"]
         assert shown["actions"]["accept"] is False and shown["actions"]["edit"] is False
         # The card's "Needs" line names the action the answer was told the task is missing.
-        task = shown["summary"]["tasks"][0]
         assert (task["requested_actions"], task["action_kinds"]) == (["email"], [])
     else:
         assert (shown["state"], shown["reason"]) == ("pending", None)
         assert shown["actions"]["accept"] is True
+        # The task's runner, an agent or the default model, has the action the task needs.
+        assert task["requested_actions"] == ["email"] and "email" in task["action_kinds"]
 
 
 if __name__ == "__main__":
