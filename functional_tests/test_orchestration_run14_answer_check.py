@@ -27,6 +27,7 @@ def _assessment(**statuses):
         "id": name, "requirement": f"The obligation named {name}.", "status": status,
         "reason": "" if status == "satisfied" else "The instruction excludes this.",
         "evidence_refs": ["record"], "answer_quote": "Evaluation" if status == "satisfied" else "",
+        "aspect": "content",
     } for name, status in statuses.items()]})
 
 
