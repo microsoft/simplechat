@@ -243,6 +243,27 @@ def tabular_cell_date(value):
         return None
 
 
+def tabular_value_reads_as(value, value_type):
+    """Whether one filled cell reads as ``value_type`` by the reader every expression applies.
+
+    ``number`` and ``integer`` read a number or text that writes one, ``date`` a calendar day
+    and ``datetime`` an instant, exactly as a comparison with that value_type, a measure and a
+    date operation read them.
+    """
+    try:
+        if value_type in ("number", "integer"):
+            _parse_decimal_value(value, precise=True)
+        elif value_type == "date":
+            _parse_date_value(value)
+        elif value_type == "datetime":
+            _parse_moment_value(value)
+        else:
+            return True
+    except (TabularTransformationEvaluationError, TypeError, ValueError):
+        return False
+    return True
+
+
 def tabular_text_reads_only_with_a_point(value):
     """Whether a text cell writes a number that a decimal comma cannot read (1.5)."""
     point, comma = tabular_number_readings(value)
