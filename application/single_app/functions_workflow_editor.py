@@ -324,6 +324,15 @@ def get_workflow_editor_options(user_id, settings, *, group_id=""):
             } for workspace_id in get_public_source_workspace_ids(user_id, settings=settings)
               if (workspace := find_public_workspace_by_id(workspace_id)))
     options['document_workspaces'] = workspaces
+    # The Microsoft 365 a task on the model can read: each source on in Enterprise Connections.
+    from functions_global_actions import get_global_actions
+    from functions_m365_enterprise import M365_SOURCE_LABELS, m365_enabled_sources, m365_source_action
+
+    global_actions = get_global_actions()
+    options['m365_sources'] = [
+        {'source': source, 'label': M365_SOURCE_LABELS[source]}
+        for source in m365_enabled_sources() if m365_source_action(source, global_actions) is not None
+    ]
     user_roles = (session.get('user') or {}).get('roles', []) if has_request_context() else []
     options.update(build_workflow_configuration_options(
         settings, user_id=user_id, group_id=group_id, user_roles=user_roles, agents=agents,

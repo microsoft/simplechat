@@ -46,6 +46,15 @@ Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the pl
 "request_calendar", which replaces "request_time_utc": the prompt sentence that describes it
 and the value in the planner's context.
 
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
+the step limit of a calculation program in the capability contracts (32 to 64) or a line
+number in a planner log site.
+
+Recaptured in 0.261.557 (workflow tasks read Microsoft 365 without an agent), under the
+all-sources-on policy the functional tests run with. The only difference is the
+workflow_propose instructions in the planner prompt (a task can run on the default model for
+the Microsoft 365 sources the organization turned on in Enterprise Connections).
+
 Recaptured in 0.261.549 (findings of the eighth orchestration test run). Every difference is
 the calculation column rules in the capability contracts: the values allocation_status and
 cumulative_status hold.

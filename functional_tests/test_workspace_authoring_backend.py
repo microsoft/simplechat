@@ -1,7 +1,7 @@
 # test_workspace_authoring_backend.py
 """Executable contracts for native personal agent/action authoring.
 
-Version: 0.261.487
+Version: 0.261.557
 Implemented in: 0.261.096
 
 Real Flask route definitions, validators, payload normalizers, Key Vault helpers,
@@ -350,7 +350,7 @@ def environment(monkeypatch):
         namespace.update({"log_event": services.appinsights.log_event, "logging": logging})
         namespace["collect_agent_model_endpoints"] = Mock(return_value=[])
         namespace["get_global_agent_settings"] = Mock(return_value="classic settings")
-        namespace["get_plugin_types"] = lambda allowed_type_filter: jsonify([
+        namespace["get_plugin_types"] = lambda allowed_type_filter, m365_scope=None: jsonify([
             {"type": name, "display": name.replace("_", " ").title(), "description": f"Configure {name}"}
             for name in CURRENT_TYPES if allowed_type_filter(name)
         ])
@@ -904,7 +904,7 @@ def test_editor_openapi_type_description_does_not_inherit_retired_url_download_c
         {"type": "openapi", "display": "OpenAPI", "description": "Supports file upload, URL download, and various authentication methods."},
         {"type": "math", "display": "Math", "description": "Keep this existing description."},
     ]
-    env.namespace["get_plugin_types"] = lambda allowed_type_filter: jsonify([
+    env.namespace["get_plugin_types"] = lambda allowed_type_filter, m365_scope=None: jsonify([
         deepcopy(definition) for definition in legacy if allowed_type_filter(definition["type"])
     ])
     response = env.client.get("/api/user/plugins/types?view=editor")

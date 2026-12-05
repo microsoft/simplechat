@@ -166,7 +166,8 @@ def register_route_backend_v2_admin_agents_actions(bp):
         # organisation's.
         reject_query_parameters()
         reject_request_body()
-        discovered = get_plugin_types()
+        # Microsoft 365 global actions belong to Admin Settings > Enterprise Connections.
+        discovered = get_plugin_types(m365_scope='global')
         return _no_store({'types': build_action_editor_types(discovered.get_json())}, 200)
 
     @bp.route('/api/v2/admin/action-options', methods=['GET'])

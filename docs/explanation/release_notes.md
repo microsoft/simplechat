@@ -30,6 +30,128 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `functions_m365_citations.py`, `msgraph_plugin.py`, `test_m365_mail_calendar_user_time_zone.py`, `test_orchestration_execution_user_time_zone.py`, `ORCHESTRATION_M365_USER_TIME_ZONE_FIX.md`)
 
+### **(v1.0.3)**
+
+#### New Features
+
+*   **A Revised Plan That Needs More Than You Approved Waits For You**
+    *   When an attempt fails, the plan may be revised. A revised plan that reached for a capability or a source outside the plan you approved was refused, and the request ended there.
+    *   The planner is now told once, so it can write a plan inside what you approved, which runs without asking. A plan that still adds something is kept. The notice under the reply says what it adds, by capability and number of sources, and offers **Run the revised plan**. It runs only if you start it.
+    *   A plan that adds a step which acts outside the conversation is still refused.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_recovery.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `OrchestrationRecoveryNotice.tsx`, `test_orchestration_wider_plan_approval.py`, `ORCHESTRATION_PLANNED_WORK_1_0_3.md`)
+
+*   **A Message Sent While The Last One Is Still Being Worked On Waits Its Turn**
+    *   A request sent while the request before it was still being worked on in the same conversation was refused, and had to be sent again by hand.
+    *   The modern interface now holds it, says that it is waiting for the request before it to finish, and sends it when that request has finished. Stopping it ends the wait. After 20 minutes it is given back with the server's message.
+    *   (Ref: `application/v2_ui/src/lib/orchestration.ts`, `test_v2_orchestration_request_waits_its_turn.mjs`)
+
+#### Bug Fixes
+
+*   **A Step That Reads Documents No Longer Fails Because One File Is A Spreadsheet**
+    *   A document analysis or comparison step that was given a spreadsheet, or a file that cannot be read as text, beside documents it could read was refused whole.
+    *   It now reads the documents, and the files it did not read are counted and named with its result, so the answer can say so. A step with nothing it can read is refused as before.
+    *   (Ref: `functions_orchestration_adapters.py`, `test_orchestration_open_items_76_87.py`)
+
+*   **A Question Whose Plan You Approved Shows How Its Run Ended**
+    *   A question whose plan was approved by hand kept "waiting for review" as its saved status after its run had ended. It now says that the run started and how it ended, as a question whose plan the server started does.
+    *   (Ref: `functions_orchestration_planning.py`, `route_backend_orchestration.py`, `test_orchestration_open_items_76_87.py`)
+
+### **(v1.0.2)**
+
+#### Bug Fixes
+
+*   **A Calculation Is Not Given Up On Because Its Author Said So**
+    *   In the last test run a calculation's author said that no program could be written in 24 of 47 calculations, and the step ended there. Eleven of those requests were calculated on a later attempt.
+    *   The author now names what is missing: an operation, a column, a dataset or a limit. The server checks the name. A statement the program schema or the prepared tables contradict goes back to the author as a finding, with what they hold. A statement that checks out stands, and the plan is revised as before.
+    *   A calculation program may hold 64 steps (32 before). Programs over eight to ten tables were reaching the limit.
+    *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `test_orchestration_run15_findings.py`, `test_orchestration_relational_results.py`, `ORCHESTRATION_ELEVENTH_RUN_FINDINGS_FIX.md`)
+
+*   **A Word Or PDF File Refused For Its Content Says Why**
+    *   A report the renderer refused was reported as invalid data, whichever of its rules the content had broken, and the next attempt rendered the same content again. Two requests lost their Word file on every attempt.
+    *   A refusal now names its rule, such as a table whose rows differ in cell count, a tag that is not supported or a link to a place the file does not have, with names and counts and none of the content's text.
+    *   The plan is revised from that rule: the content is written again and the file is made from the new content. A revised plan that renders the refused content again is not accepted.
+    *   (Ref: `functions_office_file_renderers.py`, `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_orchestration_plan_successor.py`, `route_backend_orchestration.py`, `functions_orchestration_schema.py`)
+
+*   **Web Search Failures Are Read By The Provider's Own Code**
+    *   A failed web search was tried again at once, whatever the provider had said. Two requests failed three attempts inside four minutes.
+    *   The provider's code for a failed search is now read. A request limit waits a minute before the search is made again. A request the provider will not run is not sent again under the same plan.
+    *   A Deep Research step whose search failed reports the provider's failure. It was reported as an operation that could not complete.
+    *   Every failed search is logged with the provider's status and code.
+    *   (Ref: `foundry_agent_runtime.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `route_backend_chats.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`)
+
+*   **An Agent's Form No Longer Shows The Turn As Interrupted**
+    *   When an agent asked for input in chat, the page said the response was interrupted above the form. The answer written after the form was listed before the first question, and one was saved empty.
+    *   A turn that stopped for a form is recorded as waiting. The answer after a form, and after a credential request, carries the time the conversation is ordered by. An answer that holds nothing says that the agent wrote no reply.
+    *   While the form is continuing the work, it says so and shows no "Continue saved work" button.
+    *   (Ref: `route_backend_user_input.py`, `route_backend_action_credentials.py`, `functions_chat_retry.py`, `route_backend_chats.py`, `chatRetryAttempts.ts`, `UserInputCards.tsx`)
+
+*   **Smaller Orchestration Fixes**
+    *   A planner that returns a step that is not an object is told what it was. One request could not be planned because the finding named only the fields a step may have.
+    *   The log records what changed in a conversation under a run, what a calculation's author said was missing and which check answered it, and the rule a file was refused for.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `functions_appinsights.py`)
+
+### **(v1.0.1)**
+
+#### Bug Fixes
+
+*   **A Failed Workspace Search No Longer Gets An Answer Without Your Documents**
+    *   In the V2 chat page, when workspace search failed, the reply came back as if the chosen workspace or document held nothing on the question, and it answered from general knowledge. No error was shown and nothing was logged. This happened with a group workspace or a group document selected, and the same handler served personal and public workspaces.
+    *   The turn now stops with "Workspace search failed" and the model is not asked to answer. The failure is logged with its error type, its message, and the scope that was searched. A turn that still has table evidence carries on with it, as before.
+    *   Search results that are removed because their document cannot be read, authorized or verified are now logged, with counts and reasons, so a search that found chunks and lost them can be told apart from one that found nothing.
+    *   No reindex is needed.
+    *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `test_chat_stream_workspace_search_failure.py`, `WORKSPACE_SEARCH_FAILURE_SILENT_IN_STREAMING_CHAT_FIX.md`)
+
+### **(v1.0.0)**
+
+#### New Features
+
+*   **SimpleChat 1.0**
+    *   SimpleChat moves from the 0.261 line to version 1.0.0, its first major release.
+    *   The version shown in the application and used for update checks is now 1.0.0. Both version comparisons in the application read it as newer than every 0.x release.
+    *   (Ref: `config.py`)
+
+### **(v0.261.559)**
+
+#### New Features
+
+*   **Admins Set How Solid The Glass Is In The Modern Interface**
+    *   **Glass opacity** in Admin Settings, Appearance (Branding tab, Appearance card) sets how solid the rail, the header, the composer, cards, drawers, menus and dialogs look. 50% is the standard frosted glass and the default, so nothing changes until an administrator moves it. 100% makes every surface solid, and values down to 25% let more of the page background show through.
+    *   It applies to everyone, in light and dark mode, with the shipped colors, an administrator's color scheme or a user's own color mode. Dialogs and menus only ever get more solid, so text behind them never shows through.
+    *   While the slider moves, the admin page shows the new opacity, and a preview puts a panel and a menu over busy text. Users see nothing until Save, and leaving the section without saving puts the page back.
+    *   A saved value is kept within 25% to 100% and applies before the page first paints. A browser without CSS `color-mix()` keeps the standard glass.
+    *   Modern interface only. The classic interface has no glass surfaces.
+    *   (Ref: `admin_settings_fields.py`, `functions_settings.py`, `glassOpacity.ts`, `colorScheme.ts`, `useColorSchemeRuntime.ts`, `theme.css`, `GlassOpacityPreview.tsx`, `AdminSettingsPage.tsx`, `test_v2_glass_opacity_setting.py`, `test_v2_glass_opacity.py`, `V2_GLASS_OPACITY.md`)
+
+### **(v0.261.557)**
+
+#### New Features
+
+*   **Enterprise Connections For Microsoft 365**
+    *   Admin Settings has a new **Enterprise Connections** tab. Its **Microsoft 365** entry has one switch per source: Calendar, Email, OneDrive and SharePoint Online.
+    *   Turning a source on creates or enables the global action behind it, and the options under the switch set its operations, its longest sharing approval and, for Calendar and Email, how invitations and mail are delivered. An older global action of that type is adopted, so agents that reference it keep working. Turning a source off disables every global action of that type.
+    *   The enabled global Microsoft 365 actions are the only record of what the organization allows. Global Microsoft 365 actions are no longer created on the Actions tab; its add and edit routes point to Enterprise Connections. The Microsoft 365 Retrieval card moved to the new tab.
+    *   Profile offers sharing preferences, chat sign-in and workflow sign-in only for sources that are on. With none on, Profile says Microsoft 365 is not available.
+    *   Sign-in asks Microsoft only for the permissions the allowed operations need. When an administrator allows more operations, people who already connected are asked to reconnect for the permissions still missing.
+    *   (Ref: `functions_m365_enterprise.py`, `route_backend_enterprise_connections.py`, `templates/admin/_panes/enterprise-connections.html`, `admin_enterprise_connections.js`, `M365EnterpriseConnection.tsx`, `functions_m365_connections.py`, `route_backend_m365.py`, `profile-m365.js`, `M365Cards.tsx`, `test_m365_enterprise_connections.py`, `M365_ENTERPRISE_CONNECTIONS.md`)
+
+*   **Workflows Read Microsoft 365 Without An Agent**
+    *   A workflow task that runs on the model can name the Microsoft 365 sources it reads, and the actions behind the Enterprise Connections switches serve it. Run as, approvals, preflight and the revision a run approves govern them as they govern an agent's actions.
+    *   A workflow proposed from chat may put such a task on the default model; the server writes its sources and requires Run as yourself. A proposal like "Weekly Email Priorities" used to be shown as unavailable because none of the user's agents loaded an email action.
+    *   The V2 task editor has a "Microsoft 365 this task reads" picker on model tasks. The classic editor sends such workflows to V2, so saving cannot drop the sources.
+    *   (Ref: `functions_m365_runtime.py`, `functions_workflow_runner.py`, `functions_personal_workflows.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_workflows.py`, `functions_orchestration_planner.py`, `functions_workflow_drafts.py`, `functions_workflow_editor.py`, `WorkflowTaskFields.tsx`, `test_m365_workflow_task_sources.py`, `M365_ENTERPRISE_CONNECTIONS.md`)
+
+#### Breaking Changes
+
+*   **Personal And Group Microsoft 365 Actions Follow The Organization**
+    *   A personal or group Microsoft 365 action works only while an administrator has its source on, and it can narrow the allowed operations but never add to them. Saving one for a source that is off is refused. An organization with no Microsoft 365 source on offers people nothing to connect until an administrator turns one on.
+    *   (Ref: `functions_personal_actions.py`, `functions_group_actions.py`, `functions_m365_execution.py`, `msgraph_plugin.py`, `functions_action_catalog.py`, `route_backend_plugins.py`)
+
+#### Bug Fixes
+
+*   **Admin Settings Sidebar Reaches The Microsoft 365 Retrieval Card**
+    *   The card now sits under a sidebar section on the Enterprise Connections tab, and its test comes off `functional_tests/known_failures.txt`.
+    *   (Ref: `admin_settings_nav.py`, `test_admin_settings_sidebar_card_parity.py`)
+
 ### **(v0.261.556)**
 
 #### Bug Fixes

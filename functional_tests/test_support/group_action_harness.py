@@ -1,7 +1,7 @@
 # group_action_harness.py
 """Shared, isolated harness for the native group action endpoint tests (M4).
 
-Version: 0.261.161
+Version: 0.261.557
 Implemented in: 0.261.137
 
 Extracted verbatim from ``test_group_action_apis.py`` so the API suite and the
@@ -336,7 +336,7 @@ def environment(monkeypatch):
             "require_group_action_types_context": access.require_group_action_types_context,
             "update_group_action": access.update_group_action,
             "_prepare_group_action_payload": _fake_prepare,
-            "get_plugin_types": lambda allowed_type_filter=None: jsonify([
+            "get_plugin_types": lambda allowed_type_filter=None, m365_scope=None: jsonify([
                 {"type": "openapi"}, {"type": "sql_schema"},
             ]),
             "build_action_editor_types": lambda types: [

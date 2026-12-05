@@ -9,6 +9,7 @@ from azure.core.exceptions import AzureError
 
 from functions_authentication import get_current_user_info
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
+from functions_m365_enterprise import restrict_m365_functions
 from functions_m365_citations import (
     annotate_m365_event_result,
     annotate_m365_mail_result,
@@ -138,15 +139,17 @@ class MSGraphPlugin(BasePlugin):
         self._calendar_send_mode = calendar_send_options["msgraph_calendar_send_mode"]
         self._calendar_delay_seconds = calendar_send_options["msgraph_calendar_delay_seconds"]
         if is_m365_action_type(self._action_type):
-            self._enabled_function_names = set(get_m365_enabled_function_names(self._action_type, self.manifest))
+            saved_functions = set(get_m365_enabled_function_names(self._action_type, self.manifest))
         else:
             allowed_functions = set(get_msgraph_enabled_function_names(self._capabilities))
             configured_functions = self.manifest.get("enabled_functions")
-            self._enabled_function_names = (
+            saved_functions = (
                 allowed_functions.intersection(configured_functions)
                 if isinstance(configured_functions, (list, tuple, set))
                 else allowed_functions
             )
+        # Admin Settings > Enterprise Connections bounds every scope's Microsoft 365 action.
+        self._enabled_function_names = set(restrict_m365_functions(self._action_type, sorted(saved_functions)))
         self._default_group_id = str(
             self.manifest.get("group_id") or self.manifest.get("default_group_id") or ""
         ).strip()

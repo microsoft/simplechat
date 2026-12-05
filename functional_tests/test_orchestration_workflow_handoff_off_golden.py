@@ -59,6 +59,16 @@ Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the pl
 the value in the planner's context, and the planner's line numbers in its log sites, moved by
 the two lines the sentence added.
 
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
+the step limit of a calculation program in the capability contracts (32 to 64) or a line
+number in a planner log site.
+
+Recaptured in 0.261.557 (workflow tasks read Microsoft 365 without an agent), under the
+all-sources-on policy the functional tests run with. Every difference is the workflow_propose
+instructions in the planner prompt (a task can run on the default model for the Microsoft 365
+sources the organization turned on in Enterprise Connections) or a line number in a planner log
+site.
+
 Recaptured in 0.261.552 (the planner revises a plan after a failed step). Every difference is
 a line number in a planner log site: the planner module gained lines above them.
 

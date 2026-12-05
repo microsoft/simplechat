@@ -267,7 +267,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
                         'glass-modal absolute z-50 overflow-hidden rounded-2xl p-1.5',
                         // Collapsed, the rail is a 68px strip with no room for a panel above
                         // the avatar, so the menu comes out beside it instead. The rail sets
-                        // no overflow, so this escapes the strip without needing a portal.
+                        // no overflow, so this escapes the strip without needing a portal, and
+                        // the rail raises itself above the page while this panel is open.
                         collapsed
                             ? 'bottom-0 left-full ml-2 w-56'
                             : 'bottom-full left-0 mb-2 w-full',
@@ -509,6 +510,11 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
                 mobile && mobileNavOpen && 'glass-modal',
                 // A workflow alert's notice hangs from the bell past the rail's edge, over the page.
                 !mobile && alertCalloutShown && 'z-40',
+                // So does the account menu on the collapsed rail. The glass blur makes the rail a
+                // stacking context, so whatever hangs past its edge is drawn at the rail's level:
+                // without this the composer covered the menu and the message list took its clicks.
+                // The panel (`sidebar-account-menu`, in UserMenu above) exists only while open.
+                !mobile && 'has-[#sidebar-account-menu]:z-40',
             )}
         >
             <div

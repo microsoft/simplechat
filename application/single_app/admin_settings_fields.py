@@ -346,6 +346,15 @@ LOGO_SCALE_MIN_PERCENT = 50
 LOGO_SCALE_MAX_PERCENT = 500
 LOGO_SCALE_DEFAULT_PERCENT = 100
 
+# Glass opacity in the modern interface, on the scale its Appearance slider shows: 50 is the
+# standard frosted glass, 100 is fully solid, and lower values let more of the backdrop show
+# through. It stops at 25, half the standard tint, so text on a panel that lies over other
+# content (a drawer over the chat, the composer over messages) keeps some backing. Mirrored in
+# application/v2_ui/src/lib/glassOpacity.ts.
+GLASS_OPACITY_MIN_PERCENT = 25
+GLASS_OPACITY_MAX_PERCENT = 100
+GLASS_OPACITY_DEFAULT_PERCENT = 50
+
 # Advisory, not enforced. The server-rendered form warns and saves anyway, so
 # rejecting the value here would lock an administrator out of editing a section
 # that already holds a longer agreement.
@@ -818,6 +827,29 @@ ADMIN_SETTINGS_FIELDS = {
             "help": "A custom color mode can't be saved if its text falls below 4.5:1 against its background.",
             "default": True,
             "depends_on": {"key": "allow_user_custom_color_modes", "equals": True},
+        },
+        {
+            # Read by useColorSchemeRuntime from the V2 bootstrap settings and applied to every
+            # glass surface by theme.css; glassOpacity.ts maps the value.
+            "key": "v2_glass_opacity_percent",
+            "type": "range",
+            "label": "Glass opacity",
+            "help": (
+                "How solid panels look in the modern interface, for everyone and in every "
+                "color mode. 50% is the standard frosted glass and 100% is fully solid; lower "
+                "values let more of the background show through. Dialogs and menus never "
+                "get clearer than standard."
+            ),
+            "default": GLASS_OPACITY_DEFAULT_PERCENT,
+            "min": GLASS_OPACITY_MIN_PERCENT,
+            "max": GLASS_OPACITY_MAX_PERCENT,
+            "step": 5,
+            "suffix": "%",
+        },
+        {
+            "type": "component",
+            "component": "glass-opacity-preview",
+            "label": "Glass opacity preview",
         },
     ],
     "classification-banner-section": [
@@ -5840,37 +5872,6 @@ ADMIN_SETTINGS_FIELDS = {
     ],
     "core-plugin-toggles": [
         {
-            "key": "m365_retrieval_provider",
-            "type": "select",
-            "label": "Retrieval provider",
-            "help": (
-                "Auto uses Copilot Retrieval for verified licensed users in supported "
-                "clouds and delegated Microsoft Graph otherwise. Microsoft Graph "
-                "always uses the ordinary file-search and read path. No pay-as-you-go."
-            ),
-            "default": "auto",
-            "options": [
-                {"value": "auto", "label": "Auto"},
-                {"value": "graph", "label": "Microsoft Graph"},
-            ],
-            "group": "Microsoft 365 retrieval",
-        },
-        {
-            "key": "m365_trusted_download_hosts",
-            # Preserve complete host names for transport validation, without client truncation.
-            "type": "textarea",
-            "label": "Additional trusted file-download hosts",
-            "help": (
-                "For custom clouds, enter up to 30 deployment-approved DNS host names "
-                "on separate lines or separated by commas. These are needed "
-                "for file-download redirects, not sites or folders users may search. "
-                "Do not add arbitrary Internet hosts."
-            ),
-            "default": [],
-            "rows": 3,
-            "group": "Microsoft 365 retrieval",
-        },
-        {
             "key": "enable_time_plugin",
             "type": "switch",
             "label": "Time",
@@ -5966,6 +5967,55 @@ ADMIN_SETTINGS_FIELDS = {
             "readonly": True,
             "managed_by": "Chat \u203a Citations \u203a Enhanced",
             "group": "Managed elsewhere",
+        },
+    ],
+    # --- Enterprise Connections -------------------------------------------
+    #
+    # One switch per Microsoft 365 source. The component reads and writes the global
+    # action behind each switch through /api/admin/enterprise-connections/m365, never
+    # the settings draft, the way the Global Actions manager uses its own routes.
+    "m365-enterprise-connection": [
+        {
+            "type": "component",
+            "component": "m365-enterprise-connection",
+            "label": "Microsoft 365",
+            "help": (
+                "Turn on a source to let people connect it from their Profile and use it in "
+                "chat and workflows. The operations you allow are the most anyone's own or "
+                "group action can do, and they decide which permissions Microsoft asks people "
+                "to grant when they sign in."
+            ),
+        },
+    ],
+    "m365-retrieval-configuration": [
+        {
+            "key": "m365_retrieval_provider",
+            "type": "select",
+            "label": "Retrieval provider",
+            "help": (
+                "Auto uses Copilot Retrieval for verified licensed users in supported "
+                "clouds and delegated Microsoft Graph otherwise. Microsoft Graph "
+                "always uses the ordinary file-search and read path. No pay-as-you-go."
+            ),
+            "default": "auto",
+            "options": [
+                {"value": "auto", "label": "Auto"},
+                {"value": "graph", "label": "Microsoft Graph"},
+            ],
+        },
+        {
+            "key": "m365_trusted_download_hosts",
+            # Preserve complete host names for transport validation, without client truncation.
+            "type": "textarea",
+            "label": "Additional trusted file-download hosts",
+            "help": (
+                "For custom clouds, enter up to 30 deployment-approved DNS host names "
+                "on separate lines or separated by commas. These are needed "
+                "for file-download redirects, not sites or folders users may search. "
+                "Do not add arbitrary Internet hosts."
+            ),
+            "default": [],
+            "rows": 3,
         },
     ],
     # The organisation's actions themselves. The built-in toggles that used to sit

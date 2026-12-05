@@ -1083,6 +1083,62 @@ def _require_internal_narrative_sources(manifest, document_ids):
         raise error
 
 
+UNREAD_SOURCE_NAME_CHARS = 120
+UNREAD_SOURCES_NAMED = 20
+
+
+def _readable_narrative_sources(manifest, document_ids, *, required=()):
+    """The sources a text-reading step can read, and what it says about the others.
+
+    A step that was given spreadsheets or files that cannot be read as text beside documents
+    it can read was refused whole (open item 87). It now reads the documents and reports the
+    others, as principle 5 of the loop proposal says a source that cannot be used is reported
+    and not refused (from 1.0.3). A step with nothing it can read, or without a source it
+    cannot do without (``required``, such as the document a comparison starts from), is
+    refused as before.
+
+    Returns ``(manifest, document_ids, limitation)``: the readable sources in their order,
+    and one sentence naming the others, or None when every source is readable.
+    """
+    try:
+        _require_internal_narrative_sources(manifest, document_ids)
+        return manifest, document_ids, None
+    except ResultContractError as error:
+        if getattr(error, 'code', None) != 'result_native_compute_required':
+            raise
+        partitions = partition_source_manifest(manifest)
+        readable = {source.get('document_id') for source in partitions['narrative_sources']}
+        if not readable or any(value not in readable for value in required):
+            raise
+        kept = [source for source in manifest if source.get('document_id') in readable]
+        unread = [source for source in manifest if source.get('document_id') not in readable]
+        names = [
+            (_text(source.get('file_name')) or 'a source without a name')[:UNREAD_SOURCE_NAME_CHARS]
+            for source in unread[:UNREAD_SOURCES_NAMED]
+        ]
+        more = len(unread) - len(names)
+        limitation = (
+            f'{len(unread)} of the {len(manifest)} sources given to this step are spreadsheets or files '
+            f'that cannot be read as text. They were not read: {"; ".join(names)}'
+            + (f'; and {more} more' if more > 0 else '') + '.'
+        )
+        return kept, [source.get('document_id') for source in kept], limitation
+
+
+def _log_unread_sources(step, context, capability_id, given, read):
+    log_event(
+        f'{_LOG_PREFIX} A text-reading step read the sources it can read and reported the others.',
+        level=logging.WARNING, extra={
+            **workflow_log_context(
+                run_id=_ctx(context, 'run_id'), conversation_id=_ctx(context, 'conversation_id'),
+                step_id=(step or {}).get('step_id'),
+            ),
+            'capability_id': capability_id, 'source_count': given, 'read_source_count': read,
+            'unread_source_count': given - read,
+        },
+    )
+
+
 def _narrative_sources_failure(error):
     """The failed result of a text-reading step that was given sources it cannot read, or None.
 
@@ -1159,7 +1215,13 @@ def run_document_analyze(step, context, *, settings, user_id, emit, cancel_reque
             manifest = resolve_context_source_manifest(
                 context, document_ids, settings=settings, user_id=user_id, cancel_requested=cancel_requested,
             )
-            _require_internal_narrative_sources(manifest, document_ids)
+            given_count = len(manifest)
+            manifest, document_ids, unread_limitation = _readable_narrative_sources(manifest, document_ids)
+            if unread_limitation:
+                # Told to the analysis and kept with its result, so the answer can say so.
+                selection_limitations = (*selection_limitations, unread_limitation)
+                prompt += '\n\nSources not read:\n' + unread_limitation
+                _log_unread_sources(step, context, CAPABILITY_DOCUMENT_ANALYZE, given_count, len(manifest))
             _emit(emit, _progress(step, CAPABILITY_DOCUMENT_ANALYZE, 'Analyzing documents'))
             result = run_document_analysis(
                 user_id, prompt, document_ids, invoke_prompt,
@@ -1262,7 +1324,16 @@ def run_document_compare(step, context, *, settings, user_id, emit, cancel_reque
             manifest = resolve_context_source_manifest(
                 context, document_ids, settings=settings, user_id=user_id, cancel_requested=cancel_requested,
             )
-            _require_internal_narrative_sources(manifest, document_ids)
+            given_count = len(manifest)
+            manifest, document_ids, unread_limitation = _readable_narrative_sources(
+                manifest, document_ids, required=(left_id,),
+            )
+            if unread_limitation:
+                # The document the comparison starts from is read; the others it can read
+                # are compared with it, and the rest are reported with the result.
+                right_ids = [value for value in right_ids if value in document_ids]
+                prompt += '\n\nSources not read:\n' + unread_limitation
+                _log_unread_sources(step, context, CAPABILITY_DOCUMENT_COMPARE, given_count, len(manifest))
             _emit(emit, _progress(step, CAPABILITY_DOCUMENT_COMPARE, 'Comparing documents'))
             result = run_document_comparison(
                 user_id, prompt, {
@@ -1276,6 +1347,8 @@ def run_document_compare(step, context, *, settings, user_id, emit, cancel_reque
                 result_version='comparison-v1',
             )
             raise_if_mixed_source_cancelled(cancel_requested, 'orchestration_comparison_saving')
+            if unread_limitation and isinstance(result, dict):
+                result = {**result, 'limitations': [*(result.get('limitations') or ()), unread_limitation]}
             task_result = persist_comparison_result(
                 service=service, producer=producer, result=result, sources=manifest, guard_token=token,
                 input_fingerprint=input_fingerprint,
@@ -1578,6 +1651,12 @@ def run_tabular_analyze(step, context, *, settings, user_id, emit, cancel_reques
 # web_search -> route_backend_chats.perform_web_search (lazy: circular import otherwise)
 # --------------------------------------------------------------------------------------
 
+# The run error codes the agent service documents: a limit that passes, and a request it
+# will not run. Read as names; no message is read.
+PROVIDER_RATE_LIMIT_CODES = frozenset({'rate_limit_exceeded'})
+PROVIDER_REQUEST_REFUSED_CODES = frozenset({'invalid_prompt'})
+
+
 def _web_search_failure(run):
     """An application-owned failure for a web search run, from its structured facts only."""
     run = run if isinstance(run, dict) else {}
@@ -1590,6 +1669,14 @@ def _web_search_failure(run):
         return build_failure('provider_timeout')
     if run.get('provider_connection'):
         return build_failure('connection_failed')
+    # The provider's own code for why its run ended (from 1.0.2). A limit passes and the
+    # step waits for it; a refused request is the same request the next time, so the plan
+    # is revised. Any other code, or none, is a provider failure as before.
+    provider_code = run.get('provider_code')
+    if provider_code in PROVIDER_RATE_LIMIT_CODES:
+        return build_failure('provider_rate_limited')
+    if provider_code in PROVIDER_REQUEST_REFUSED_CODES:
+        return build_failure('provider_request_refused', repeats_on_retry=True)
     return build_failure('provider_failed')
 
 
@@ -2066,6 +2153,18 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
         ):
             raise
         except ResultContractError as exc:
+            run = getattr(exc, 'web_search_run', None)
+            if (
+                isinstance(run, dict) and run.get('success') is False
+                and run.get('status') in ('foundry_invocation_error', 'unexpected_error', 'web_iq_error')
+            ):
+                # One of the step's searches failed at the provider. The step reports what
+                # the provider said, as a web search step does, so a limit is waited for.
+                failure = _web_search_failure(run)
+                return build_step_result(
+                    status=STEP_STATUS_FAILED, summary=failure['message'], error=failure['message'],
+                    failure=failure,
+                )
             return _failed_result('Deep research configuration could not be attested.', exc)
 
         query_results = search_result['query_results']

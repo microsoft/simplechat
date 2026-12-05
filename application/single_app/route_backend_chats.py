@@ -19,7 +19,7 @@ from action_credential_contracts import ActionCredentialsRequired
 from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
-from agent_interaction_contracts import UserInputRequired, find_agent_interaction
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.agents.runtime import InProcessRuntime
 from semantic_kernel.contents.chat_history import ChatHistory
@@ -706,6 +706,36 @@ from functions_tabular_generated_exports import (
 
 
 DEFAULT_CONVERSATION_TITLE = 'New Conversation'
+WORKSPACE_SEARCH_FAILED_MESSAGE = (
+    'Workspace search failed, so this answer would not include your documents. '
+    'Please try again. If it keeps happening, ask an administrator to check the '
+    'search configuration and the application logs.'
+)
+
+
+def _log_workspace_search_failure(error, *, path, conversation_id, user_id, document_scope,
+                                  group_count=0, public_workspace_count=0, document_count=0,
+                                  source_selection=False):
+    """Record a failed workspace search with enough shape to diagnose it, never the query text."""
+    log_event(
+        '[CHAT_SEARCH] Workspace search failed; the turn was stopped instead of answering without documents.',
+        extra={
+            'path': path,
+            'conversation_id': conversation_id,
+            'user_id': user_id,
+            'document_scope': document_scope,
+            'group_count': group_count,
+            'public_workspace_count': public_workspace_count,
+            'document_count': document_count,
+            'source_selection': bool(source_selection),
+            'error_type': type(error).__name__,
+            'error_code': getattr(error, 'code', None) or getattr(error, 'error_code', None),
+            'status_code': getattr(error, 'status_code', None),
+            'error_message': str(error)[:500],
+        },
+        level=logging.WARNING,
+        exceptionTraceback=True,
+    )
 ASSIGNED_KNOWLEDGE_DOCUMENT_ACTION_MAP = {
     DOCUMENT_ACTION_TYPE_NONE: ASSIGNED_KNOWLEDGE_USER_ACTION_SEARCH,
     DOCUMENT_ACTION_TYPE_ANALYZE: ASSIGNED_KNOWLEDGE_USER_ACTION_ANALYZE,
@@ -16463,9 +16493,6 @@ def resolve_streaming_multi_endpoint_gpt_config(settings, data, user_id, active_
 # How long a directly made web search waits before each further try after a failure.
 WEB_SEARCH_RETRY_WAIT_SECONDS = (3, 10)
 
-# What a reply says when its agent ended without writing one.
-AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply. Send the request again to get an answer.'
-
 
 def classify_agent_stream_retry_mode(stream_error):
     """Return retry details for agent streaming failures that can recover without tools."""
@@ -16635,6 +16662,8 @@ def register_route_backend_chats(bp):
             content_check_settings = get_settings()
         retry_question = getattr(g, 'chat_retry_question', None)
         retry_terminal_seen = False
+        # Set when the stream's agent raised a form for the person to answer.
+        waiting_for_input = False
         durable_attempt = getattr(stream_session, 'attempt_store', None)
         destination_lease = getattr(g, 'chat_destination_lease', None) if has_request_context() else None
         if has_request_context():
@@ -16645,12 +16674,14 @@ def register_route_backend_chats(bp):
         )
 
         def publish_background_event(event_text, *, direct_content=False, atomic_content=False):
-            nonlocal stream_user_message_id, retry_terminal_seen
+            nonlocal stream_user_message_id, retry_terminal_seen, waiting_for_input
             if event_text is None:
                 return False
 
             payload = _extract_sse_event_payload(event_text)
             if isinstance(payload, dict):
+                if payload.get('type') == 'user_input_required':
+                    waiting_for_input = True
                 if durable_attempt:
                     payload['submission_id'] = durable_attempt.submission_id
                     if payload.get('done') or payload.get('error') or payload.get('cancelled') or payload.get('canceled'):
@@ -16817,7 +16848,12 @@ def register_route_backend_chats(bp):
                             ))
                         if durable_attempt:
                             try:
-                                durable_attempt.finish_without_reply('interrupted')
+                                # A turn that stopped for the agent's form is waiting on the
+                                # person. It was saved as interrupted, and the page said so
+                                # above the form (from 1.0.2).
+                                durable_attempt.finish_without_reply(
+                                    'interrupted', waiting_on='user_input' if waiting_for_input else None,
+                                )
                             except (AzureError, ChatRetryError, TypeError):
                                 log_event('[STREAMING] Response terminal state remains unconfirmed.', level=logging.WARNING)
                         if stream_session:
@@ -21236,6 +21272,17 @@ def register_route_backend_chats(bp):
                         }), 503
                 except Exception as e:
                     debug_print(f"Error during hybrid search: {e}")
+                    _log_workspace_search_failure(
+                        e,
+                        path='non_streaming',
+                        conversation_id=conversation_id,
+                        user_id=user_id,
+                        document_scope=effective_document_scope,
+                        group_count=len(effective_active_group_ids or []),
+                        public_workspace_count=len(effective_active_public_workspace_ids or []),
+                        document_count=len(effective_selected_document_ids or []),
+                        source_selection=data.get('document_source_selection') is not None,
+                    )
                     if (
                         is_mixed_source_chat_search_enabled(settings)
                         and mixed_source_manifest
@@ -21244,9 +21291,7 @@ def register_route_backend_chats(bp):
                         mixed_source_narrative_retrieval_failed = True
                         search_results = []
                     else:
-                        return jsonify({
-                            'error': 'There was an issue with the embedding process. Please check with an admin on embedding configuration.'
-                        }), 500
+                        return jsonify({'error': WORKSPACE_SEARCH_FAILED_MESSAGE}), 500
 
                 if search_results:
                     unique_doc_names = set(doc.get('file_name', 'Unknown') for doc in search_results)
@@ -26061,6 +26106,17 @@ def register_route_backend_chats(bp):
                             return
                     except Exception as e:
                         debug_print(f"Error during hybrid search: {e}")
+                        _log_workspace_search_failure(
+                            e,
+                            path='streaming',
+                            conversation_id=conversation_id,
+                            user_id=user_id,
+                            document_scope=effective_document_scope,
+                            group_count=len(effective_active_group_ids or []),
+                            public_workspace_count=len(effective_active_public_workspace_ids or []),
+                            document_count=len(effective_selected_document_ids or []),
+                            source_selection=data.get('document_source_selection') is not None,
+                        )
                         if (
                             is_mixed_source_chat_search_enabled(settings)
                             and mixed_source_manifest
@@ -26068,6 +26124,17 @@ def register_route_backend_chats(bp):
                         ):
                             mixed_source_narrative_retrieval_failed = True
                             search_results = []
+                            yield emit_thought(
+                                'search',
+                                'Narrative search was unavailable; continuing with available table evidence.',
+                            )
+                        else:
+                            # Answering here would read to the user as "your workspace has nothing
+                            # on this", which is not what happened. The non-streaming route has
+                            # always stopped at this point; the stream now does the same.
+                            yield emit_thought('search', 'Workspace search failed.')
+                            yield build_stream_error_event(WORKSPACE_SEARCH_FAILED_MESSAGE)
+                            return
 
                     if search_results:
                         unique_doc_names_stream = set(doc.get('file_name', 'Unknown') for doc in search_results)
@@ -31743,29 +31810,44 @@ def perform_research_web_searches(
             }
         if _execution_control is not None:
             invocation_kwargs["_execution_control"] = _execution_control
-        success = perform_web_search(
-            settings=settings,
-            conversation_id=conversation_id,
-            user_id=user_id,
-            user_message=user_message,
-            user_message_id=user_message_id,
-            chat_type=chat_type,
-            document_scope=document_scope,
-            active_group_id=active_group_id,
-            active_public_workspace_id=active_public_workspace_id,
-            web_search_query_text=query_text,
-            system_messages_for_augmentation=system_messages_for_augmentation,
-            agent_citations_list=agent_citations_list,
-            web_search_citations_list=web_search_citations_list,
-            web_search_runs_list=web_search_runs,
-            search_context_label=search_label,
-            result_types=result_types,
-            cancel_requested=cancel_requested,
-            **invocation_kwargs,
-        )
+        runs_before = len(web_search_runs)
+        try:
+            success = perform_web_search(
+                settings=settings,
+                conversation_id=conversation_id,
+                user_id=user_id,
+                user_message=user_message,
+                user_message_id=user_message_id,
+                chat_type=chat_type,
+                document_scope=document_scope,
+                active_group_id=active_group_id,
+                active_public_workspace_id=active_public_workspace_id,
+                web_search_query_text=query_text,
+                system_messages_for_augmentation=system_messages_for_augmentation,
+                agent_citations_list=agent_citations_list,
+                web_search_citations_list=web_search_citations_list,
+                web_search_runs_list=web_search_runs,
+                search_context_label=search_label,
+                result_types=result_types,
+                cancel_requested=cancel_requested,
+                **invocation_kwargs,
+            )
+        except Exception as failed:
+            # A search that failed at the provider can end here, before it returns: what
+            # the provider reported goes with the error, for the step to class it by.
+            if len(web_search_runs) > runs_before and web_search_runs[-1].get('success') is False:
+                failed.web_search_run = web_search_runs[-1]
+            raise
         if invocation_capture is not None:
             if success is not True:
-                invocation_capture.refuse()
+                try:
+                    invocation_capture.refuse()
+                except Exception as refused:
+                    # What the provider reported for the search that failed, for the step
+                    # to class its failure by. Before 1.0.2 the step ended "could not
+                    # complete" whatever the provider had said.
+                    refused.web_search_run = web_search_runs[-1] if web_search_runs else None
+                    raise
             capture_planner()
         query_results.append({
             'query_index': query_index,
@@ -31899,7 +31981,23 @@ def perform_web_search(
     def record_web_search_run(
         success, status, error=None, result_message_length=0, raw_citation_count=0,
         error_type=None, provider_status=None, provider_timeout=False, provider_connection=False,
+        provider_code=None,
     ):
+        if not success:
+            # What the provider reported, as a status and its own code. The exception
+            # record of a failed search holds only the error's type (from 1.0.2).
+            log_event(
+                "[WEB_SEARCH] A web search did not return results.",
+                extra={
+                    "conversation_id": conversation_id, "search_status": status,
+                    "error_type": str(error_type or '')[:100],
+                    "provider_status": provider_status if isinstance(provider_status, int) else None,
+                    "provider_code": provider_code if isinstance(provider_code, str) else None,
+                    "provider_timeout": bool(provider_timeout),
+                    "provider_connection": bool(provider_connection),
+                },
+                level=logging.WARNING,
+            )
         if not isinstance(web_search_runs_list, list):
             return
         final_seed_url_count = len(web_search_citations_list or []) if isinstance(web_search_citations_list, list) else initial_seed_url_count
@@ -31922,6 +32020,7 @@ def perform_web_search(
             'provider_status': provider_status if isinstance(provider_status, int) else None,
             'provider_timeout': bool(provider_timeout),
             'provider_connection': bool(provider_connection),
+            'provider_code': provider_code if isinstance(provider_code, str) else None,
         })
 
     enable_web_search = settings.get("enable_web_search")

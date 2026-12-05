@@ -2173,6 +2173,24 @@ class ConversationContextError(ValueError):
         self.reason, self.role = reason, role
 
 
+def conversation_context_log_fields(error):
+    """Which check refused a saved conversation, for a log: what changed and whose message.
+
+    Read from the error or what caused it. Empty when neither is a context refusal that
+    says so. Two log sites recorded the refusal without this (found in the 0.261.555 run).
+    """
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        if isinstance(error, ConversationContextError) and (error.reason or error.role):
+            return {
+                **({'context_change': error.reason} if isinstance(error.reason, str) else {}),
+                **({'message_role': error.role} if isinstance(error.role, str) else {}),
+            }
+        error = error.__cause__ or error.__context__
+    return {}
+
+
 def authorize_conversation_source_access(conversation, user_id):
     """Recheck the shared conversation behind an owned orchestration backing."""
     # Collaboration initializes storage; ordinary personal history must not bootstrap it.

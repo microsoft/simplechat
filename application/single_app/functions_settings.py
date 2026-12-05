@@ -1974,6 +1974,9 @@ def get_settings(use_cosmos=False, include_source=False):
         'allow_user_custom_color_modes': True,
         'allow_user_theme_cards': True,
         'require_readable_custom_colors': True,
+        # V2 glass opacity: 50 is the standard frosted glass, 100 fully solid. Bounds and
+        # meaning live with the field in admin_settings_fields.py.
+        'v2_glass_opacity_percent': 50,
         'enable_left_nav_default': True,
         'ui_mode_policy': 'both',
         'ui_default_mode': 'modern',

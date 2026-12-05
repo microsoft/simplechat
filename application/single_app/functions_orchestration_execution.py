@@ -119,6 +119,7 @@ from functions_orchestration_context import (
     authorize_conversation_source_access,
     build_capability_request_context,
     build_elicitation_user_request,
+    conversation_context_log_fields,
     conversation_user_urls,
     history_message_limit,
     normalize_history_message,
@@ -315,6 +316,7 @@ def _log_failure(message, record, error, *, stage="execution"):
             "stage": getattr(diagnostic, "stage", None) or stage, "response_type": response_type,
             # Class and application code location only, so a failure with no rule can be found.
             **exception_log_fields(error), "execution_code": _failure(error)["code"],
+            **conversation_context_log_fields(error),
             "validation_rule": getattr(diagnostic, "validation_rule", None),
             "producer_capability_id": getattr(diagnostic, "producer_capability_id", None),
             "authority_reason": (

@@ -1,7 +1,7 @@
 # test_m365_action_lifecycle.py
 """
 Functional regressions for Microsoft 365 action lifecycle and capability ceilings.
-Version: 0.261.036
+Version: 0.261.557
 Implemented in: 0.261.029
 
 Real action persistence modules run against scoped in-memory Cosmos/Key Vault
@@ -162,7 +162,9 @@ def lifecycle(monkeypatch):
             return modules[scope].save_personal_action("owner", payload)
         if scope == "group":
             return modules[scope].save_group_action("group", payload, user_id="owner")
-        return modules[scope].save_global_action(payload, user_id="owner")
+        # Admin Settings > Enterprise Connections is the one writer of global Microsoft 365
+        # actions, so the global scope saves the way its switches do.
+        return modules[scope].save_global_action(payload, user_id="owner", managed=True)
 
     return types.SimpleNamespace(containers=containers, modules=modules, save=save, secret_writes=secret_writes)
 

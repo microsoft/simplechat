@@ -40,6 +40,7 @@ from functions_file_sync import (
 )
 from functions_global_agents import get_global_agents
 from functions_personal_agents import get_personal_agents
+from functions_m365_enterprise import normalize_m365_task_sources, require_m365_sources_enabled
 from functions_m365_workflow_binding import normalize_workflow_run_as
 from functions_settings import get_settings, get_user_settings, normalize_model_endpoints
 from functions_workflow_alerts import normalize_workflow_alert_settings
@@ -250,6 +251,7 @@ def _normalize_workflow_tasks(
         if structured and raw_task.keys() - {
             'id', 'type', 'name', 'instructions', 'order', 'runner', 'document_action', 'inputs',
             'reference_ids', 'output_contract', 'approval', 'publication', 'input_processing', 'chat_execution',
+            'm365_sources',
         }:
             raise ValueError('A structured task contains unsupported executable fields.')
 
@@ -314,6 +316,20 @@ def _normalize_workflow_tasks(
         }
         if publication:
             normalized_task['publication'] = publication
+        m365_sources = (
+            normalize_m365_task_sources(raw_task['m365_sources']) if raw_task.get('m365_sources') else []
+        )
+        if m365_sources:
+            # A model task reads Microsoft 365 through the organization's Enterprise Connections;
+            # an agent task uses its agent's own actions.
+            workflow_runner_type = workflow_data.get('runner_type', existing_workflow.get('runner_type'))
+            if publication or runner_type == 'agent' or (runner_type == 'inherit' and workflow_runner_type == 'agent'):
+                raise ValueError(
+                    f'Workflow task {index + 1} runs on an agent, which uses its own actions. '
+                    'Choose Microsoft 365 sources only for a task that runs on the model.'
+                )
+            require_m365_sources_enabled(m365_sources)
+            normalized_task['m365_sources'] = m365_sources
 
         if callable(task_document_action_normalizer):
             raw_document_action = raw_task.get('document_action')

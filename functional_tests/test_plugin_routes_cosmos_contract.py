@@ -1,7 +1,7 @@
 # test_plugin_routes_cosmos_contract.py
 """Runtime evidence for the plugin route owners' Cosmos response contracts.
 
-Version: 0.261.435
+Version: 0.261.557
 Implemented in: 0.261.352
 
 Execute actual route and legacy-validator definitions with the installed SDK's
@@ -57,6 +57,9 @@ def plugin_routes(monkeypatch):
         "resolve_action_type": resolve_action_type,
         "validate_action_connection_update": validate_action_connection_update,
         "_authorize_action_test_scope": Mock(return_value=("personal", "actor")),
+        # Global Microsoft 365 actions belong to Admin Settings > Enterprise Connections.
+        "M365_PLUGIN_TYPES": ("m365_calendar", "m365_email", "m365_onedrive", "m365_sharepoint"),
+        "MANAGED_M365_ACTION_MESSAGE": "Microsoft 365 sources are turned on and configured in Admin Settings > Enterprise Connections.",
     }
     # Load the real validator and its constants without unrelated app bootstrap.
     tree = ast.parse((APP_ROOT / "json_schema_validation.py").read_text(encoding="utf-8"))
