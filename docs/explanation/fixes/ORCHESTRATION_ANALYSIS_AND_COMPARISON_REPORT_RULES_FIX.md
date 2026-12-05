@@ -92,7 +92,9 @@ Unchanged, and now covered by tests through the real renderers:
   `test_orchestration_render_read_failures.py`, `test_orchestration_render_resume.py`,
   `test_orchestration_render_check_cadence.py`, `test_orchestration_render_waiting_runtime.py`,
   `test_orchestration_file_render_scratch_dir.py` and `test_orchestration_harness_execution.py`.
-  The full suite is left to CI.
+  All passed except one case of the last file, which timed out. That case runs two catalog and
+  scheduler tests in a subprocess under `-O` with a 180 s limit, while other test runs loaded
+  the machine. Run directly under `-O`, both tests passed. The full suite is left to CI.
 
 ## Validation
 
