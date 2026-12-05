@@ -3190,10 +3190,8 @@ def _validate_retry_context(record, user_id, settings, *, preparing=False):
                 'provider': model.provider, 'model_deployment': model.deployment,
             },
             agent_execution_identity=principal,
-            **workflow_run_options(
-                workflow_planning,
-                record.get('time_zone') if workflow_time_zone_configured(settings) else None,
-            ),
+            # The turn's zone on every turn, as execution gives it (from 0.261.562).
+            **workflow_run_options(workflow_planning, record.get('time_zone')),
         )
         context.resolve_public_chat_workspace_ids = resolve_public_chat_workspace_ids
         context.read_conversation_for_public_chat = read_conversation_for_public_chat
@@ -3811,7 +3809,8 @@ def register_route_backend_orchestration(bp):
         # browser time zone, workflow proposals schedule in it, and a workflow results step names
         # the local day a run finished on, so it is validated here and kept with the turn. Before
         # 0.261.560 it was kept only while a workflow feature was on, and the planner counted the
-        # week out from the UTC time.
+        # week out from the UTC time. From 0.261.562 execution gives it to every step, so
+        # Microsoft 365 times are shown in it and a date given to their tools is the user's day.
         workflow_configured = workflow_time_zone_configured(settings)
         request_time_zone = validated_request_time_zone(data.get('time_zone'))
         if request_time_zone:

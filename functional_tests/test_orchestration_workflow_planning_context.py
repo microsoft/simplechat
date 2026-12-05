@@ -2,10 +2,11 @@
 # test_orchestration_workflow_planning_context.py
 """
 Functional test for the workflow proposal planning context.
-Version: 0.261.560
+Version: 0.261.562
 Implemented in: 0.261.207
 Shared schedule policy coverage implemented in: 0.261.317
 Time zone kept with every turn from: 0.261.560
+Time zone given to every run from: 0.261.562
 
 This test ensures that chat orchestration builds the workflow proposal planning context
 (the requester's agents, File Sync sources, documents and existing workflows, the
@@ -14,7 +15,8 @@ configured and available to the requester in a private conversation. The planner
 catalog is bounded, names every record by a request-local handle and never carries a
 record id; the handle map stays on the server. The context and the time zone are carried
 through runs and plan revisions. With the setting off no workflow context is built; the
-turn still keeps the validated time zone, which the planner's calendar is computed in.
+turn still keeps the validated time zone, which the planner's calendar is computed in, and
+every run is given it, because Microsoft 365 times are shown and read in it.
 """
 
 import importlib
@@ -1197,18 +1199,21 @@ def test_real_http_a_retry_keeps_the_turns_zone_and_context(real_http_harness, w
     }
 
 
-def test_real_http_runs_with_the_setting_off_carry_neither_value(real_http_harness, monkeypatch):
+def test_real_http_runs_with_the_setting_off_carry_the_zone_but_no_planning_context(real_http_harness, monkeypatch):
     runtime = real_http_harness
     harness = runtime.harness
     seen = _record_run_contexts(monkeypatch)
-    # A turn saved while proposals were on keeps its values, but a run never uses them once off.
+    # A turn saved while proposals were on keeps its values. Once off, a run never uses the planning
+    # context, but it has the turn's zone, as every run does from 0.261.562: Microsoft 365 times are
+    # shown and read in it. Before, it had neither.
     harness.create(time_zone="America/New_York", workflow_planning={"conversation_private": True})
     harness.replies = ["The complete note."]
     runtime.client.post("/api/v2/orchestration/run", json={
         "conversation_id": "conversation-1", "run_id": "run-1",
     }, buffered=True)
     assert seen and all(
-        entry == {"run_id": "run-1", "time_zone": None, "workflow_planning": None} for entry in seen
+        entry == {"run_id": "run-1", "time_zone": "America/New_York", "workflow_planning": None}
+        for entry in seen
     )
 
 

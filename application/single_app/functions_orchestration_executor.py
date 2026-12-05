@@ -488,7 +488,10 @@ class RunContext:
         self.export_catalog = deepcopy(export_catalog)
         # The server-only workflow proposal context stored with the turn, including the map
         # from each planner handle to the record it names, and the user's validated browser
-        # time zone. Both are None when workflow proposals do not apply to this request.
+        # time zone. The planning context is None when workflow proposals do not apply to this
+        # request. The zone is the turn's whenever the request carried one, whatever workflow
+        # features are on, because Microsoft 365 times are shown and bounded in it (from
+        # 0.261.562); it is None when the request carried none.
         self.workflow_planning = deepcopy(workflow_planning) if isinstance(workflow_planning, dict) else None
         self.time_zone = time_zone if isinstance(time_zone, str) and time_zone else None
 

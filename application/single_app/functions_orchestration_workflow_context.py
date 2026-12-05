@@ -256,7 +256,11 @@ def workflow_planning_option(workflow_planning):
 
 
 def workflow_run_options(workflow_planning, time_zone):
-    """The optional run-context keywords for a turn's workflow planning and time zone."""
+    """The optional run-context keywords for a turn's workflow planning and time zone.
+
+    Callers pass the turn's saved zone on every turn, whatever workflow features are on:
+    Microsoft 365 times are shown in it and their tools read a date in it (from 0.261.562).
+    """
     options = workflow_planning_option(workflow_planning)
     if isinstance(time_zone, str) and time_zone:
         options['time_zone'] = time_zone
