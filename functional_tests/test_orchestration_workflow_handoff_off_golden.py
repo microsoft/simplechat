@@ -54,6 +54,11 @@ that applies whatever the gated setting says:
   document_limit_exceeded error), 8a2e9af15 (planner log refusal counts), and in the routes
   e7c179a0f (model_scope_type/model_scope_id) and 785b14b7d (public_source_policy).
 
+Recaptured in 1.0.11 (calculations the design deferred). Every difference is the calculation
+program in the capability contracts: the stack step, a dataset's date_formats, and the grammar's
+text on stacking tables, declared date formats and a declared reading that contradicts the
+reading a column was found to have.
+
 Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the planner's
 "request_calendar", which replaces "request_time_utc": the prompt sentence that describes it,
 the value in the planner's context, and the planner's line numbers in its log sites, moved by
