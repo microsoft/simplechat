@@ -1,7 +1,7 @@
 # test_workflow_cancellation.py
 """
 Functional test for active workflow cancellation.
-Version: 0.261.511
+Version: 1.0.7
 Implemented in: 0.250.062
 Deletion/runtime conflict responses implemented in: 0.261.305
 
@@ -25,6 +25,7 @@ sys.path.insert(0, str(APP_ROOT))
 # Policy primitives are dependency-light; no application configuration is loaded.
 from functions_m365_workflow_binding import M365_ACTIVE_STATES
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
+from functions_m365_citations import m365_display_time_zone
 from m365_interaction import M365SignInRequired
 from action_usage import action_usage_identity
 from agent_execution_context import AgentExecutionCancelled, capture_execution_identity
@@ -419,6 +420,7 @@ def test_runner_returns_cancelled_terminal_state_and_clears_active_run():
         "_utc_now_iso": lambda: "2026-07-27T12:02:00+00:00",
         "get_settings": lambda: {},
         "_save_workflow_run_record": lambda workflow, run_record: saved_runs.append(dict(run_record)),
+        "m365_display_time_zone": m365_display_time_zone,
         "_raise_if_workflow_run_cancelled": lambda workflow, run_id: None,
         "_get_current_workflow_runtime": lambda workflow: {
             "cancellation_requested_at": "2026-07-27T12:00:00+00:00",

@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from test_orchestration_harness_routes import login, modules, real_http_harness  # noqa: F401
+from test_orchestration_harness_routes import modules, real_http_harness  # noqa: F401
 from test_support.orchestration_harness_execution import compose_step, input_binding
 from test_support.versioning import assert_app_version_at_least
 
