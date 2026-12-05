@@ -3070,7 +3070,7 @@ def _answer_check_row(step):
         'corrections': report.get('corrections'), 'checks': report.get('checks'),
         'delivered_with_gaps': report.get('delivered_with_gaps') is True,
         'requirements': [
-            {key: item.get(key) for key in ('id', 'status', 'requirement', 'reason') if key in item}
+            {key: item.get(key) for key in ('id', 'status', 'requirement', 'reason', 'aspect') if key in item}
             for item in report.get('requirements') or () if isinstance(item, dict)
         ],
     }
@@ -3236,10 +3236,8 @@ def _validate_retry_context(record, user_id, settings, *, preparing=False):
                 'provider': model.provider, 'model_deployment': model.deployment,
             },
             agent_execution_identity=principal,
-            **workflow_run_options(
-                workflow_planning,
-                record.get('time_zone') if workflow_time_zone_configured(settings) else None,
-            ),
+            # The turn's zone on every turn, as execution gives it (from 1.0.6).
+            **workflow_run_options(workflow_planning, record.get('time_zone')),
         )
         context.resolve_public_chat_workspace_ids = resolve_public_chat_workspace_ids
         context.read_conversation_for_public_chat = read_conversation_for_public_chat
@@ -3853,11 +3851,14 @@ def register_route_backend_orchestration(bp):
         shared_details = _shared_turn_details(data)
         if shared_details:
             turn_context['collaboration'] = shared_details
-        # Workflow proposals schedule in the user's browser time zone, and a workflow results step
-        # names the local day a run finished on, so it is validated here and kept with the turn.
-        # Nothing about the turn changes while both are off.
+        # The planner's calendar facts (today's weekday and the weeks around it) are in the user's
+        # browser time zone, workflow proposals schedule in it, and a workflow results step names
+        # the local day a run finished on, so it is validated here and kept with the turn. Before
+        # 1.0.6 it was kept only while a workflow feature was on, and the planner counted the
+        # week out from the UTC time. Execution gives it to every step too, so Microsoft 365
+        # times are shown in it and a date given to their tools is the user's day.
         workflow_configured = workflow_time_zone_configured(settings)
-        request_time_zone = validated_request_time_zone(data.get('time_zone')) if workflow_configured else None
+        request_time_zone = validated_request_time_zone(data.get('time_zone'))
         if request_time_zone:
             turn_context['time_zone'] = request_time_zone
         prior_elicitation = data.get('elicitation')
@@ -4211,8 +4212,6 @@ def register_route_backend_orchestration(bp):
                 # The workflow catalog is rebuilt for every planning pass, so a reply or replan
                 # never plans against a stale one.
                 turn_context.pop('workflow_planning', None)
-                if not workflow_configured:
-                    turn_context.pop('time_zone', None)
                 validate_clarification_answers(answered_record)
                 resolve_elicitation_references(
                     seeds.get('elicitation_references') or [],
@@ -4601,6 +4600,7 @@ def register_route_backend_orchestration(bp):
                     answered_questions=answered_record,
                     memory_context=memory_context,
                     selected_sources=selected_sources,
+                    time_zone=turn_context.get('time_zone'),
                 )
                 if answered_record:
                     context['answered_now'] = answered_record
@@ -4758,6 +4758,7 @@ def register_route_backend_orchestration(bp):
                         answered_questions=answered_record,
                         memory_context=memory_context,
                         selected_sources=selected_sources,
+                        time_zone=turn_context.get('time_zone'),
                     )
                     context['export_catalog'] = _admitted_export_catalog(
                         user_id, resolved_conversation_id, settings=settings,

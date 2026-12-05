@@ -237,7 +237,7 @@ def test_native_auto_turn_reaches_a_saved_cited_answer(native_http, caplog, exte
     def completeness_reply():
         return json.dumps({"requirements": [{
             "id": identifier, "requirement": requirement, "status": "satisfied",
-            "reason": "", "evidence_refs": [], "answer_quote": rendered_answer[0],
+            "reason": "", "evidence_refs": [], "answer_quote": rendered_answer[0], "aspect": "content",
         } for identifier, requirement in NARRATIVE_OBLIGATIONS]})
 
     harness.replies = [
