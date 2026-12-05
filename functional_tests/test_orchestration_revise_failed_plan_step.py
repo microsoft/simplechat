@@ -28,6 +28,8 @@ class _Ledger:
 
 class _Successor:
     kept = {"find"}
+    # What the checked plan adds to the approved one: nothing, in these cases.
+    wider = {}
 
     def __init__(self, checked):
         self.checked = checked
@@ -86,6 +88,8 @@ def test_the_server_step_saves_an_accepted_plan_or_a_refusal_and_never_raises(mo
     accepted, saved, entries = _revise(route, monkeypatch, checked=plan)
     assert accepted is True and len(saved) == 1
     assert saved[0]["plan_revision"]["status"] == "accepted" and saved[0]["plan_revision"]["plan"] == plan
+    # A plan inside the approved one is saved with nothing to approve.
+    assert "wider" not in saved[0]["plan_revision"]
     kinds = [(scope[2], facts.get("outcome")) for scope, facts in entries]
     # The planner is told how the attempt ended, and the outcome of asking is recorded.
     assert kinds == [("observation", None), ("recovery", "accepted")]
