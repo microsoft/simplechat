@@ -2,8 +2,8 @@
 # test_orchestration_continuation_offer_paths.py
 """
 Functional test for the record of each offer of a next attempt.
-Version: 1.0.12
-Implemented in: 1.0.12
+Version: 1.0.19
+Implemented in: 1.0.19
 
 This test ensures that each record of what the server decided about a failed attempt says
 which path wrote it (the end of the attempt's stream, a read of the run or a retry request),

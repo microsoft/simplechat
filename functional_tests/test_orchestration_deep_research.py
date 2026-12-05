@@ -1,10 +1,10 @@
 # test_orchestration_deep_research.py
 """
 Functional tests for bounded multi-query research in orchestration.
-Version: 1.0.12
+Version: 1.0.19
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
-A failed search keeps the other searches' results in: 1.0.12
+A failed search keeps the other searches' results in: 1.0.19
 
 Exercise the real adapter, shared search loop, query generator, and result contracts
 with model/search/page-fetch seams replaced. No Azure services or web pages are called.
@@ -419,7 +419,7 @@ class DeepResearchTests(unittest.TestCase):
 
     def test_empty_searches_and_review_do_not_claim_reviewed_sources(self):
         # No search returned anything: the step fails with what the provider said before any
-        # page is reviewed, and names the searches that failed (from 1.0.12).
+        # page is reviewed, and names the searches that failed (from 1.0.19).
         self.fail_queries = {1, 2, 3}
 
         result = self.run_research()

@@ -1716,7 +1716,7 @@ const pausedRunContinuations = new Map<string, string>();
 const pausedRunRequests = new Set<string>();
 
 /**
- * Ask the server to continue a paused run that nothing is advancing (from 1.0.12).
+ * Ask the server to continue a paused run that nothing is advancing (from 1.0.19).
  *
  * A run paused on work that needs the person's session is continued by the request that started
  * it, on its server worker; the scheduler, which has no session, leaves it alone. When that

@@ -1,7 +1,7 @@
 # A Research Step Keeps What Its Other Searches Returned
 
-Version: 1.0.12
-Fixed in: 1.0.12
+Version: 1.0.19
+Fixed in: 1.0.19
 
 ## Issue
 
@@ -91,7 +91,7 @@ kept are refused when they are committed:
 - failure: `result_unavailable`, not retryable
 - reason: `external_configuration_capture_required`
 
-Before 1.0.12, the same case ended the step with the provider's failure, which was transient
+Before 1.0.19, the same case ended the step with the provider's failure, which was transient
 and was tried again.
 
 A search whose run was created and then failed is observed, so its step keeps its results.

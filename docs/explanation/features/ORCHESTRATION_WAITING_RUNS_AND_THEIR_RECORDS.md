@@ -1,7 +1,7 @@
 # Orchestration: Waiting Runs, Their Continuation And Their Records
 
-Version: 1.0.12
-Implemented in: 1.0.12
+Version: 1.0.19
+Implemented in: 1.0.19
 
 ## Overview
 
@@ -9,7 +9,7 @@ This version builds four open items of section 5.1 of
 [ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md](ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md). Each one
 either left a run waiting with nothing advancing it, or left the run's record unclear.
 
-| Item | Before | From 1.0.12 |
+| Item | Before | From 1.0.19 |
 | --- | --- | --- |
 | 28 | Only the worker of the request that started a paused run that needs the person's session could continue it. When that worker was lost (a restart, a deploy or a scale event), nothing continued the run, and its deadline closed it as `run_timeout`. The continuation also used the identity captured when the run started. | The run read says when nothing is advancing such a run. The run's own page then asks a signed-in route to continue it, using the session as it is at that moment. |
 | 70 | A run waited until its deadline on a file nothing was working on: 49 minutes in one turn on 0.261.514. The log did not say what the run was waiting on. | A file that is due for an attempt, but that nothing claims for two of its leases, fails with `output_wait_limit`. The planner's revision is given that code. The log says what a waiting run is waiting on. |

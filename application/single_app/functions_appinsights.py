@@ -146,7 +146,7 @@ LOGGER_WORKFLOW_HASH_KEYS = frozenset({
     "consumerrunidhash",
     "nativecursorhash", "nextnativecursorhash",
     "resultaliashash",
-    # The file a waiting run waits on (from 1.0.12).
+    # The file a waiting run waits on (from 1.0.19).
     "outputidhash",
 })
 # Application-owned snake_case codes; any other text under these keys is dropped.
@@ -191,7 +191,7 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     "firstvalidationrule", "previousvalidationrule",
     # The kind of run an agent's question to the user belongs to (chat or orchestration).
     "continuationmode", "continuedby",
-    # Added in 1.0.12: which path recorded an offer of a run's next attempt and why the recovery
+    # Added in 1.0.19: which path recorded an offer of a run's next attempt and why the recovery
     # it offers is or is not available (the recovery's own reason code), what a waiting run
     # waits on, and who holds the claim of that file's attempt.
     "offerpath", "recoveryreason", "waitkind", "claimholder",
@@ -236,7 +236,7 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
     "declaredoutputs", "producedoutputs", "outputsnotproduced", "outputsofanotherkind",
     "outputsnotallowed", "validationissuecodes", "validationchecksnotpassed",
-    # An accepted plan's steps in order, each a capability and its source counts (from 1.0.12).
+    # An accepted plan's steps in order, each a capability and its source counts (from 1.0.19).
     "stepshapes",
 })
 LOGGER_WORKFLOW_CODE_LIST_RE = re.compile(r"(?:[a-z][a-z0-9_]{0,79}(?:,[a-z][a-z0-9_]{0,79}){0,31})?")

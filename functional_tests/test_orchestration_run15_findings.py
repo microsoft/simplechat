@@ -2,10 +2,10 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.12
+Version: 1.0.19
 Implemented in: 1.0.2
 Where a refusal is in the report added in: 1.0.9
-A failed search that does not end its step added in: 1.0.12
+A failed search that does not end its step added in: 1.0.19
 
 This test ensures that a calculation author's statement that no program can be written is
 checked against the schema and the preparation, that a file refused for its content names
@@ -309,7 +309,7 @@ def test_a_web_search_failure_is_classed_by_the_providers_own_code():
     chats = _source("route_backend_chats.py")
     research = chats[chats.index("def perform_research_web_searches("):chats.index("def perform_web_search(")]
     # A search that raised still carries what the provider said. One that returned failed no
-    # longer ends the step (from 1.0.12): its codes go with its result, and only a failure the
+    # longer ends the step (from 1.0.19): its codes go with its result, and only a failure the
     # capture recorded ends the step there. A Web IQ discovery that cannot run at all within
     # the search budget is still refused before any search, as before.
     searches = research[research.index("for query_index, query_item in enumerate(planned_queries"):]

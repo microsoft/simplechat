@@ -2,8 +2,8 @@
 # test_orchestration_research_search_failures.py
 """
 Functional test for the record of a research search that returned nothing.
-Version: 1.0.12
-Implemented in: 1.0.12
+Version: 1.0.19
+Implemented in: 1.0.19
 
 This test ensures that each field of the record of a failed research search (item 92 of
 ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md) reaches telemetry as its value: the search's position
