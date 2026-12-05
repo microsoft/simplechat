@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.9 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.3 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.2 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.1 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.0 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.0 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -484,6 +485,17 @@ This page includes the latest release notes inline. Older release sections are s
     *   A read of the run records the offer only until the server's decision is saved on the run.
     *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_continuation_offer_paths.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
 
+### **(v1.0.18)**
+
+#### Bug Fixes
+
+*   **A Refused File Says What Wrote Its Content**
+    *   From 1.0.9, content a compose step writes for a Word or PDF file is checked when it is written, and a rule it breaks goes back to its author. A report written by a document analysis or comparison is not checked then, because nothing can correct it: an analysis report is assembled from the saved findings with no model call, and a comparison report is one model call, made once.
+    *   Such a report is kept as written, and its file step refuses it under the file's rule, as before. The planner is given the rule with the step that wrote the report.
+    *   The log record of a file step that did not produce its file now names the capability that wrote its content (`compose`, `document_analyze`, `document_compare`), so a run's refused files can be counted by what wrote them. A code only: no content.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_executor.py`, `test_orchestration_analysis_comparison_report_rules.py`, `ORCHESTRATION_ANALYSIS_AND_COMPARISON_REPORT_RULES_FIX.md`)
+
 ### **(v1.0.16)**
 
 #### Bug Fixes
@@ -702,12 +714,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Search results that are removed because their document cannot be read, authorized or verified are now logged, with counts and reasons, so a search that found chunks and lost them can be told apart from one that found nothing.
     *   No reindex is needed.
     *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `test_chat_stream_workspace_search_failure.py`, `WORKSPACE_SEARCH_FAILURE_SILENT_IN_STREAMING_CHAT_FIX.md`)
-
-### **(v1.0.0)**
-
-#### New Features
-
-*   **SimpleChat 1.0**
-    *   SimpleChat moves from the 0.261 line to version 1.0.0, its first major release.
-    *   The version shown in the application and used for update checks is now 1.0.0. Both version comparisons in the application read it as newer than every 0.x release.
-    *   (Ref: `config.py`)
