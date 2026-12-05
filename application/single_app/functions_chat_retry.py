@@ -953,7 +953,10 @@ class ChatAttemptStore:
             if is_soft_deleted_message(current):
                 raise ChatRetryError('This question is no longer available.', code='message_not_found', status_code=404)
             current.setdefault('metadata', {})['response_attempt'] = {
-                **attempt, **self._attempt_metadata(record),
+                # What a turn waits on is what its record says now, never what an earlier
+                # state of the question said.
+                **{key: value for key, value in attempt.items() if key != 'waiting_on'},
+                **self._attempt_metadata(record),
             }
             try:
                 self.messages.replace_item(
