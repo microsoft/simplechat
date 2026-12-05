@@ -2,8 +2,8 @@
 # test_admin_latest_features_tab.py
 """
 Functional test for admin Latest Features tab.
-Version: 0.261.001
-Implemented in: 0.240.074; 0.240.085; 0.241.002; 0.241.164; 0.241.165; 0.241.166; 0.241.183; 0.241.184; 0.250.001; 0.250.026; 0.250.034; 0.250.036; 0.260.001; 0.261.001
+Version: 1.0.14
+Implemented in: 0.240.074; 0.240.085; 0.241.002; 0.241.164; 0.241.165; 0.241.166; 0.241.183; 0.241.184; 0.250.001; 0.250.026; 0.250.034; 0.250.036; 0.260.001; 0.261.001; 1.0.14
 
 This test ensures that the Admin Settings page exposes a data-driven,
 admin-only Latest Features tab while the user-facing support catalog remains
@@ -31,39 +31,84 @@ SUPPORT_CONFIG = os.path.join(REPO_ROOT, 'application', 'single_app', 'support_m
 FEATURE_IMAGE_DIR = os.path.join(REPO_ROOT, 'application', 'single_app', 'static', 'images', 'features')
 
 USER_CURRENT_FEATURE_IDS = [
-    'release_260_enhanced_extraction',
-    'release_260_office_embedded_images',
-    'release_260_workflow_task_sequences',
-    'release_260_mcp_platform',
-    'release_260_yamcs_action',
-    'release_260_rocksdb_action',
-    'release_260_agent_instruction_references',
-    'release_260_action_test_connection',
-    'release_260_azure_blob_file_sync',
-    'release_260_terms_of_use',
-    'release_260_audio_file_support',
-    'release_260_completion_notifications',
-    'release_260_chat_ai_notice',
-    'release_260_conversation_context_grounding',
-    'release_260_used_documents_fork',
-    'release_260_conversation_contents_drawer',
-    'release_260_font_size_zoom',
-    'release_260_message_audio_export',
-    'release_260_public_workspace_display_name',
-    'release_260_chat_scroll_508',
-    'release_260_workflow_run_control',
-    'release_260_workflow_alert_rules',
-    'release_260_agent_document_citations',
-    'release_260_cited_vs_retrieved_sources',
-    'release_260_source_continuity_followups',
-    'release_260_generated_json_xml',
-    'release_260_formula_extraction',
-    'release_260_document_filename_search',
-    'release_260_bulk_metadata_extraction',
-    'release_260_shared_conversation_collaboration',
+    'release_100_orchestrate',
+    'release_100_guided_questions',
+    'release_100_recovery',
+    'release_100_workflows_from_chat',
+    'release_100_workflow_editor',
+    'release_100_notifications',
+    'release_100_microsoft_365',
+    'release_100_files',
+    'release_100_modern_interface',
+    'release_100_on_your_phone',
+    'release_100_color_modes',
+    'release_100_edit_in_place',
+    'release_100_reply_tools',
+    'release_100_context_and_voice',
+    'release_100_shared_workspaces',
+    'release_100_chat_links',
+    'release_100_agents',
 ]
 
 ADMIN_CURRENT_FEATURE_IDS = [
+    'admin_release_100_orchestration',
+    'admin_release_100_workflows_from_chat',
+    'admin_release_100_enterprise_connections',
+    'admin_release_100_modern_admin_settings',
+    'admin_release_100_branding',
+    'admin_release_100_control_center',
+    'admin_release_100_review_center',
+    'admin_release_100_ai_connections',
+    'admin_release_100_chat_links',
+    'admin_release_100_telemetry',
+    'admin_release_100_global_agents',
+    'admin_release_100_access_policy',
+    'admin_release_100_scale_backup',
+]
+
+USER_CURRENT_FEATURE_IMAGE_FILES = {
+    'release_100_orchestrate': ['release_100_orchestrate_1.png', 'release_100_orchestrate_2.png', 'release_100_orchestrate_3.png'],
+    'release_100_guided_questions': ['release_100_guided_questions_1.png', 'release_100_guided_questions_2.png', 'release_100_guided_questions_3.png'],
+    'release_100_recovery': ['release_100_recovery_1.png', 'release_100_recovery_2.png', 'release_100_recovery_3.png'],
+    'release_100_workflows_from_chat': ['release_100_workflows_from_chat_1.png', 'release_100_workflows_from_chat_2.png', 'release_100_workflows_from_chat_3.png'],
+    'release_100_workflow_editor': ['release_100_workflow_editor_1.png', 'release_100_workflow_editor_2.png', 'release_100_workflow_editor_3.png'],
+    'release_100_notifications': ['release_100_notifications_1.png', 'release_100_notifications_2.png', 'release_100_notifications_3.png'],
+    'release_100_microsoft_365': ['release_100_microsoft_365_1.png', 'release_100_microsoft_365_2.png', 'release_100_microsoft_365_3.png'],
+    'release_100_files': ['release_100_files_1.png', 'release_100_files_2.png', 'release_100_files_3.png'],
+    'release_100_modern_interface': ['release_100_modern_interface_1.png', 'release_100_modern_interface_2.png', 'release_100_modern_interface_3.png'],
+    'release_100_on_your_phone': ['release_100_on_your_phone_1.png', 'release_100_on_your_phone_2.png', 'release_100_on_your_phone_3.png'],
+    'release_100_color_modes': ['release_100_color_modes_1.png', 'release_100_color_modes_2.png', 'release_100_color_modes_3.png'],
+    'release_100_edit_in_place': ['release_100_edit_in_place_1.png', 'release_100_edit_in_place_2.png', 'release_100_edit_in_place_3.png'],
+    'release_100_reply_tools': ['release_100_reply_tools_1.png', 'release_100_reply_tools_2.png'],
+    'release_100_context_and_voice': ['release_100_context_and_voice_1.png', 'release_100_context_and_voice_2.png'],
+    'release_100_shared_workspaces': ['release_100_shared_workspaces_1.png'],
+    'release_100_chat_links': ['release_100_chat_links_1.png', 'release_100_chat_links_2.png'],
+    'release_100_agents': ['release_100_agents_1.png', 'release_100_agents_2.png'],
+}
+
+ADMIN_CURRENT_FEATURE_IMAGE_FILES = {
+    'admin_release_100_orchestration': ['admin_release_100_orchestration.png'],
+    'admin_release_100_workflows_from_chat': ['admin_release_100_workflows_from_chat.png'],
+    'admin_release_100_modern_admin_settings': ['admin_release_100_modern_admin_settings.png'],
+    'admin_release_100_branding': ['admin_release_100_branding.png'],
+    'admin_release_100_control_center': ['admin_release_100_control_center.png'],
+    'admin_release_100_review_center': ['admin_release_100_review_center.png'],
+    'admin_release_100_ai_connections': ['admin_release_100_ai_connections.png'],
+    'admin_release_100_chat_links': ['admin_release_100_chat_links.png'],
+    'admin_release_100_telemetry': ['admin_release_100_telemetry.png'],
+    'admin_release_100_global_agents': ['admin_release_100_global_agents.png'],
+    'admin_release_100_access_policy': ['admin_release_100_access_policy.png'],
+    'admin_release_100_scale_backup': ['admin_release_100_scale_backup.png'],
+}
+
+# Enterprise Connections has no screenshot yet: the build the v1.0.0 screenshots
+# were taken from predates that tab. Its card is checked for an empty gallery
+# until one is captured.
+ADMIN_FEATURES_WITHOUT_SCREENSHOTS = ['admin_release_100_enterprise_connections']
+
+# The v0.261.001 admin cards moved to the previous tier and the v0.250.001 cards
+# to the archive when v1.0.0 became current; none of them may drop out.
+PREVIOUS_ADMIN_FEATURE_IDS = [
     'admin_release_260_data_management',
     'admin_release_260_keyvault_reminders',
     'admin_release_260_governance_block_lists',
@@ -82,69 +127,6 @@ ADMIN_CURRENT_FEATURE_IDS = [
     'admin_release_260_public_workspace_display_name',
     'admin_release_260_document_access_index',
     'admin_release_260_cosmos_maintenance',
-]
-
-USER_CURRENT_FEATURE_IMAGE_FILES = {
-    'release_260_enhanced_extraction': ['release_260_enhanced_extraction_1.png', 'release_260_enhanced_extraction_2.png', 'release_260_enhanced_extraction_3.png'],
-    'release_260_office_embedded_images': ['release_260_office_embedded_images_1.png', 'release_260_office_embedded_images_2.png', 'release_260_office_embedded_images_3.png'],
-    'release_260_workflow_task_sequences': ['release_260_workflow_task_sequences_1.png', 'release_260_workflow_task_sequences_2.png', 'release_260_workflow_task_sequences_3.png'],
-    'release_260_mcp_platform': ['release_260_mcp_platform_1.png', 'release_260_mcp_platform_2.png', 'release_260_mcp_platform_3.png'],
-    'release_260_yamcs_action': ['release_260_yamcs_action_1.png', 'release_260_yamcs_action_2.png', 'release_260_yamcs_action_3.png'],
-    'release_260_rocksdb_action': ['release_260_rocksdb_action_1.png', 'release_260_rocksdb_action_2.png', 'release_260_rocksdb_action_3.png'],
-    'release_260_agent_instruction_references': ['release_260_agent_instruction_references_1.png', 'release_260_agent_instruction_references_2.png', 'release_260_agent_instruction_references_3.png'],
-    'release_260_action_test_connection': ['release_260_action_test_connection_1.png', 'release_260_action_test_connection_2.png', 'release_260_action_test_connection_3.png'],
-    'release_260_azure_blob_file_sync': ['release_260_azure_blob_file_sync_1.png', 'release_260_azure_blob_file_sync_2.png', 'release_260_azure_blob_file_sync_3.png'],
-    'release_260_terms_of_use': ['release_260_terms_of_use_1.png', 'release_260_terms_of_use_2.png', 'release_260_terms_of_use_3.png'],
-    'release_260_audio_file_support': ['release_260_audio_file_support_1.png', 'release_260_audio_file_support_2.png', 'release_260_audio_file_support_3.png'],
-    'release_260_completion_notifications': ['release_260_completion_notifications_1.png', 'release_260_completion_notifications_2.png', 'release_260_completion_notifications_3.png'],
-    'release_260_chat_ai_notice': ['release_260_chat_ai_notice_1.png', 'release_260_chat_ai_notice_2.png', 'release_260_chat_ai_notice_3.png'],
-    'release_260_conversation_context_grounding': ['release_260_conversation_context_grounding_1.png', 'release_260_conversation_context_grounding_2.png', 'release_260_conversation_context_grounding_3.png'],
-    'release_260_used_documents_fork': ['release_260_used_documents_fork_1.png', 'release_260_used_documents_fork_2.png', 'release_260_used_documents_fork_3.png'],
-    'release_260_conversation_contents_drawer': ['release_260_conversation_contents_drawer_1.png', 'release_260_conversation_contents_drawer_2.png'],
-    'release_260_font_size_zoom': ['release_260_font_size_zoom_1.png', 'release_260_font_size_zoom_2.png', 'release_260_font_size_zoom_3.png'],
-    'release_260_message_audio_export': ['release_260_message_audio_export_1.png', 'release_260_message_audio_export_2.png', 'release_260_message_audio_export_3.png'],
-    'release_260_public_workspace_display_name': ['release_260_public_workspace_display_name_1.png', 'release_260_public_workspace_display_name_2.png', 'release_260_public_workspace_display_name_3.png'],
-    'release_260_chat_scroll_508': ['release_260_chat_scroll_508_1.png', 'release_260_chat_scroll_508_2.png', 'release_260_chat_scroll_508_3.png'],
-    'release_260_workflow_run_control': ['release_260_workflow_run_control_1.png', 'release_260_workflow_run_control_2.png'],
-    'release_260_workflow_alert_rules': ['release_260_workflow_alert_rules_1.png', 'release_260_workflow_alert_rules_2.png'],
-    'release_260_agent_document_citations': ['release_260_agent_document_citations_1.png', 'release_260_agent_document_citations_2.png'],
-    'release_260_cited_vs_retrieved_sources': ['release_260_cited_vs_retrieved_sources_1.png', 'release_260_cited_vs_retrieved_sources_2.png'],
-    'release_260_source_continuity_followups': ['release_260_source_continuity_followups_1.png', 'release_260_source_continuity_followups_2.png'],
-    'release_260_generated_json_xml': ['release_260_generated_json_xml_1.png', 'release_260_generated_json_xml_2.png'],
-    'release_260_formula_extraction': ['release_260_formula_extraction_1.png', 'release_260_formula_extraction_2.png'],
-    'release_260_document_filename_search': ['release_260_document_filename_search_1.png', 'release_260_document_filename_search_2.png'],
-    'release_260_bulk_metadata_extraction': ['release_260_bulk_metadata_extraction_1.png', 'release_260_bulk_metadata_extraction_2.png'],
-    'release_260_shared_conversation_collaboration': ['release_260_shared_conversation_collaboration_1.png', 'release_260_shared_conversation_collaboration_2.png'],
-}
-
-ADMIN_CURRENT_FEATURE_IMAGE_FILES = {
-    'admin_release_260_data_management': ['admin_release_260_data_management.png'],
-    'admin_release_260_keyvault_reminders': ['admin_release_260_keyvault_reminders.png'],
-    'admin_release_260_governance_block_lists': ['admin_release_260_governance_block_lists.png'],
-    'admin_release_260_model_identity_header': ['admin_release_260_model_identity_header.png'],
-    'admin_release_260_per_model_response_length': ['admin_release_260_per_model_response_length.png'],
-    'admin_release_260_control_center_refresh': ['admin_release_260_control_center_refresh.png'],
-    'admin_release_260_log_cleanup': ['admin_release_260_log_cleanup.png'],
-    'admin_release_260_redis_explorer': ['admin_release_260_redis_explorer.png'],
-    'admin_release_260_enhanced_extraction': ['admin_release_260_enhanced_extraction.png'],
-    'admin_release_260_mcp_platform': ['admin_release_260_mcp_platform.png'],
-    'admin_release_260_azure_blob_file_sync': ['admin_release_260_azure_blob_file_sync.png'],
-    'admin_release_260_terms_of_use': ['admin_release_260_terms_of_use.png'],
-    'admin_release_260_chat_ai_notice': ['admin_release_260_chat_ai_notice.png'],
-    'admin_release_260_public_workspace_display_name': ['admin_release_260_public_workspace_display_name.png'],
-    'admin_release_260_document_access_index': ['admin_release_260_document_access_index.png'],
-    'admin_release_260_cosmos_maintenance': ['admin_release_260_cosmos_maintenance.png'],
-}
-
-# These settings have no admin pane of their own to photograph: auto-login is an
-# environment variable, and the record lifecycle controls only appear once real
-# feedback or safety rows exist.
-ADMIN_FEATURES_WITHOUT_SCREENSHOTS = [
-    'admin_release_260_feedback_safety_lifecycle',
-    'admin_release_260_index_auto_login',
-]
-
-PREVIOUS_ADMIN_FEATURE_IDS = [
     'admin_release_250_azure_openai_identity',
     'admin_release_250_model_endpoint_setup',
     'admin_release_250_governance',
@@ -195,27 +177,29 @@ def test_user_latest_features_catalog_release_groups():
         'previous_release',
         'archive_release',
     ]
-    assert release_groups[0]['release_version'] == '0.261.001'
-    assert release_groups[1]['release_version'] == '0.250.001'
-    assert release_groups[2]['release_version'] == '0.239.001 - 0.241.007'
+    assert release_groups[0]['release_version'] == '1.0.0'
+    assert release_groups[1]['release_version'] == '0.261.001'
+    assert release_groups[2]['release_version'] == '0.239.001 - 0.250.001'
 
     current_feature_ids = [feature['id'] for feature in release_groups[0]['features']]
     assert current_feature_ids == USER_CURRENT_FEATURE_IDS
     assert 'cosmos_autoscale' not in current_feature_ids
 
     previous_feature_ids = [feature['id'] for feature in release_groups[1]['features']]
-    assert 'release_250_ai_access' in previous_feature_ids, 'v0.250.001 cards should move to the previous tier'
+    assert 'release_260_enhanced_extraction' in previous_feature_ids, 'v0.261.001 cards should move to the previous tier'
+    archive_feature_ids = [feature['id'] for feature in release_groups[2]['features']]
+    assert 'release_250_ai_access' in archive_feature_ids, 'v0.250.001 cards should move to the archive tier'
 
     default_visibility = support_config.get_default_support_latest_features_visibility()
     assert 'cosmos_autoscale' not in default_visibility
     assert default_visibility['deployment'] is False
     assert default_visibility['redis_key_vault'] is False
     assert default_visibility['release_250_ai_access'] is True
-    assert all(default_visibility[feature_id] is True for feature_id in USER_CURRENT_FEATURE_IDS), 'v0.261.001 cards ship visible now that every screenshot is a real capture'
+    assert all(default_visibility[feature_id] is True for feature_id in USER_CURRENT_FEATURE_IDS), 'v1.0.0 cards ship visible because every screenshot is a real capture'
 
     first_feature = release_groups[0]['features'][0]
-    assert first_feature['id'] == 'release_260_enhanced_extraction'
-    assert first_feature['title'] == 'Sharper Document Extraction with Figure Descriptions'
+    assert first_feature['id'] == 'release_100_orchestrate'
+    assert first_feature['title'] == 'Orchestrate: Ask in Plain Words, Approve the Plan'
 
     for feature in release_groups[0]['features']:
         expected_files = USER_CURRENT_FEATURE_IMAGE_FILES[feature['id']]
@@ -242,9 +226,9 @@ def test_admin_latest_features_catalog_release_groups():
     assert release_groups[0]['label'] == 'Admin-Managed Latest Features'
     assert release_groups[1]['label'] == 'Previous Release Features'
     assert release_groups[2]['label'] == 'Archive Release Features'
-    assert release_groups[0]['release_version'] == '0.261.001'
-    assert release_groups[1]['release_version'] == '0.250.001'
-    assert release_groups[2]['release_version'] == '0.241.001 - 0.241.007'
+    assert release_groups[0]['release_version'] == '1.0.0'
+    assert release_groups[1]['release_version'] == '0.261.001'
+    assert release_groups[2]['release_version'] == '0.241.001 - 0.250.001'
 
     current_feature_ids = [feature['id'] for feature in release_groups[0]['features']]
     assert current_feature_ids == ADMIN_CURRENT_FEATURE_IDS
@@ -478,8 +462,8 @@ def test_latest_features_supporting_assets():
         for image_names in ADMIN_CURRENT_FEATURE_IMAGE_FILES.values()
         for image_name in image_names
     ]
-    assert all(image_name.startswith('release_260_') for image_name in current_placeholder_images), 'Current screenshots should be v0.261.001 tier filenames'
-    assert all(image_name.startswith('admin_release_260_') for image_name in current_admin_images), 'Current admin screenshots should be v0.261.001 tier filenames'
+    assert all(image_name.startswith('release_100_') for image_name in current_placeholder_images), 'Current screenshots should be v1.0.0 tier filenames'
+    assert all(image_name.startswith('admin_release_100_') for image_name in current_admin_images), 'Current admin screenshots should be v1.0.0 tier filenames'
     assert 'admin_release_250_deep_research_url_access.png' not in current_admin_images, 'Deep Research and URL Access must use separate admin screenshot assets'
 
     for image_name in current_placeholder_images + current_admin_images:

@@ -5,10 +5,55 @@
 # Archived groups and their lookup entries are hand-maintained.
 current_release:
   id: current_release
-  label: SimpleChat 0.261.001 Latest Features
-  description: Everything released after v0.250.001, consolidated into the SimpleChat 0.261.001 feature set your admins are
-    currently sharing with end users.
+  label: SimpleChat 1.0.0 Latest Features
+  description: Everything released after v0.261.053, consolidated into the SimpleChat 1.0.0 feature set your admins are currently
+    sharing with end users.
   badge: Current release
+  release_version: 1.0.0
+  slugs:
+  - release-100-orchestrate
+  - release-100-guided-questions
+  - release-100-recovery
+  - release-100-workflows-from-chat
+  - release-100-workflow-editor
+  - release-100-notifications
+  - release-100-microsoft-365
+  - release-100-files
+  - release-100-modern-interface
+  - release-100-on-your-phone
+  - release-100-color-modes
+  - release-100-edit-in-place
+  - release-100-reply-tools
+  - release-100-context-and-voice
+  - release-100-shared-workspaces
+  - release-100-chat-links
+  - release-100-agents
+current_release_admin:
+  id: current_release_admin
+  label: Admin-Managed Latest Features
+  description: The newest capabilities admins can manage from Admin Settings. These cards focus on tenant controls, governance,
+    and rollout guidance for the v1.0.0 feature set.
+  badge: Admin release
+  release_version: 1.0.0
+  slugs:
+  - admin-release-100-orchestration
+  - admin-release-100-workflows-from-chat
+  - admin-release-100-enterprise-connections
+  - admin-release-100-modern-admin-settings
+  - admin-release-100-branding
+  - admin-release-100-control-center
+  - admin-release-100-review-center
+  - admin-release-100-ai-connections
+  - admin-release-100-chat-links
+  - admin-release-100-telemetry
+  - admin-release-100-global-agents
+  - admin-release-100-access-policy
+  - admin-release-100-scale-backup
+previous_release_groups:
+- id: previous_release
+  label: Previous Release Features
+  description: The v0.261.001 feature set remains available for reference after the v1.0.0 feature set became current.
+  badge: Previous release
   release_version: 0.261.001
   slugs:
   - release-260-enhanced-extraction
@@ -41,12 +86,15 @@ current_release:
   - release-260-document-filename-search
   - release-260-bulk-metadata-extraction
   - release-260-shared-conversation-collaboration
-current_release_admin:
-  id: current_release_admin
-  label: Admin-Managed Latest Features
-  description: The newest capabilities admins can manage from Admin Settings. These cards focus on tenant controls, governance,
-    and rollout guidance for the v0.261.001 feature set.
-  badge: Admin release
+  highlights:
+  - Sharper document extraction, multi-step workflows with alert rules, Model Context Protocol connections, and new enterprise
+    actions defined the v0.261.001 feature set.
+  - Answer grounding, conversation forking, text size, audio downloads, and shared conversations remain documented for teams
+    still rolling out that release.
+- id: previous_release_admin
+  label: Previous Admin-Managed Features
+  description: Admin-facing cards from the v0.261.001 feature set remain available for reference.
+  badge: Previous admin release
   release_version: 0.261.001
   slugs:
   - admin-release-260-data-management
@@ -67,11 +115,10 @@ current_release_admin:
   - admin-release-260-public-workspace-display-name
   - admin-release-260-document-access-index
   - admin-release-260-cosmos-maintenance
-previous_release_groups:
-- id: previous_release
-  label: Previous Release Features
-  description: The v0.250.001 feature set remains available for reference after the v0.260.001 feature set became current.
-  badge: Previous release
+- id: earlier_release
+  label: Earlier Release Features
+  description: The v0.250.001 feature set remains available for longer-term reference.
+  badge: Earlier release
   release_version: 0.250.001
   slugs:
   - release-250-ai-access
@@ -141,6 +188,280 @@ previous_release_groups:
   - Citation parsing fixes resolved edge cases where page range references failed to create the right clickable links.
   - Public workspace activation fixed a 403 path for non-owner users activating a public workspace for chat.
 lookup:
+  admin-release-100-access-policy:
+    title: App Role Requirements Read as a Policy
+    description: App Role Requirements now names the Entra role to assign for each feature, says what enforcing it restricts
+      and who keeps access when it is off, and flags requirements that are doing nothing.
+    summary: App Role Requirements now names the Entra role to assign for each feature, says what enforcing it restricts and
+      who keeps access when it is off, and flags requirements that are doing nothing.
+    why: This matters because who can use what reads as one policy, and a gap in it is visible before a user finds it.
+    icon: bi-person-badge
+    accent: violet
+    url: /latest-release/admin-release-100-access-policy/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_access_policy.png
+    image_alt: The App Role Requirements list with role values, descriptions and a posture count.
+    images:
+    - path: /images/latest-release/admin_release_100_access_policy.png
+      alt: The App Role Requirements list with role values, descriptions and a posture count.
+      title: App Role Requirements
+      caption: Each requirement names the app role to assign, what enforcing it restricts and who keeps access when it is
+        off.
+      label: App Roles
+  admin-release-100-ai-connections:
+    title: AI Connections and the Model Catalog
+    description: Model endpoints are now connections you configure once, with models you discover, test and publish, and a
+      Model Catalog that shows what each model can do.
+    summary: Model endpoints are now connections you configure once, with models you discover, test and publish, and a Model
+      Catalog that shows what each model can do.
+    why: This matters because adding a model is a short, checked task, and a default that no longer resolves is refused instead
+      of quietly falling back to another model.
+    icon: bi-hdd-network
+    accent: rose
+    url: /latest-release/admin-release-100-ai-connections/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_ai_connections.png
+    image_alt: The Model Catalog workbench listing model profiles beside the selected profile's details.
+    images:
+    - path: /images/latest-release/admin_release_100_ai_connections.png
+      alt: The Model Catalog workbench listing model profiles beside the selected profile's details.
+      title: Model Catalog Workbench
+      caption: 'The Model Catalog workbench: each profile with its publisher and connected models, and its Overview, Capabilities,
+        Connections and Evidence tabs.'
+      label: Model Catalog
+  admin-release-100-branding:
+    title: Brand the Modern Interface
+    description: Set your organization's colors for light and dark mode, how solid the glass looks, and a home page laid out
+      in columns and cards.
+    summary: Set your organization's colors for light and dark mode, how solid the glass looks, and a home page laid out in
+      columns and cards.
+    why: This matters because SimpleChat can look like your organization's own tool, readable in both modes, without any custom
+      code.
+    icon: bi-palette
+    accent: amber
+    url: /latest-release/admin-release-100-branding/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_branding.png
+    image_alt: 'Four home pages side by side: SimpleChat and three made-up organizations with their own logos, colors and
+      layouts.'
+    images:
+    - path: /images/latest-release/admin_release_100_branding.png
+      alt: 'Four home pages side by side: SimpleChat and three made-up organizations with their own logos, colors and layouts.'
+      title: One Layout, Four Looks
+      caption: Made-up organizations. The SimpleChat home page and three made-up organizations, each with its own logo, color
+        mode and home page of columns or cards.
+      label: Branding
+  admin-release-100-chat-links:
+    title: Govern Chat Links
+    description: Chat links open a new chat with a chosen agent or model and documents. One switch turns them on or off, and
+      Control Center lists and revokes every link.
+    summary: Chat links open a new chat with a chosen agent or model and documents. One switch turns them on or off, and Control
+      Center lists and revokes every link.
+    why: This matters because people can share a ready-made starting point while you keep one switch and one list for every
+      link in the deployment.
+    icon: bi-link-45deg
+    accent: slate
+    url: /latest-release/admin-release-100-chat-links/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_chat_links.png
+    image_alt: The Chat Links section of Chat Experience with the Enable Chat Links switch and a Control Center link.
+    images:
+    - path: /images/latest-release/admin_release_100_chat_links.png
+      alt: The Chat Links section of Chat Experience with the Enable Chat Links switch and a Control Center link.
+      title: Chat Links Switch
+      caption: Enable Chat Links, with the link to Control Center where global links are created and every link can be revoked.
+      label: Chat Links
+  admin-release-100-control-center:
+    title: Control Center in the Modern Interface
+    description: Control Center now runs in the modern interface, with a dashboard that explains every figure, management
+      of users, groups and public workspaces, activity logs, and a chat that answers usage questions.
+    summary: Control Center now runs in the modern interface, with a dashboard that explains every figure, management of users,
+      groups and public workspaces, activity logs, and a chat that answers usage questions.
+    why: This matters because you can see how SimpleChat is used, act on people and workspaces, and ask questions about the
+      numbers without exporting anything.
+    icon: bi-speedometer2
+    accent: cyan
+    url: /latest-release/admin-release-100-control-center/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_control_center.png
+    image_alt: The Control Center dashboard in the modern interface with directory figures and activity charts.
+    images:
+    - path: /images/latest-release/admin_release_100_control_center.png
+      alt: The Control Center dashboard in the modern interface with directory figures and activity charts.
+      title: Control Center Dashboard
+      caption: The Control Center dashboard with the directory, sign-ins and activity charts.
+      label: Control Center
+  admin-release-100-enterprise-connections:
+    title: Enterprise Connections for Microsoft 365
+    description: One switch per Microsoft 365 source, Calendar, Email, OneDrive and SharePoint Online, now decides what your
+      organization allows, and every personal or group connection follows it.
+    summary: One switch per Microsoft 365 source, Calendar, Email, OneDrive and SharePoint Online, now decides what your organization
+      allows, and every personal or group connection follows it.
+    why: This matters because what your organization allows from Microsoft 365 is decided in one place, and each person still
+      signs in with their own account.
+    icon: bi-building
+    accent: violet
+    url: /latest-release/admin-release-100-enterprise-connections/
+    release_label: Admin Release
+    release_version: 1.0.0
+  admin-release-100-global-agents:
+    title: Global Agents, Actions and Identities in the Modern Interface
+    description: Create, edit, duplicate and publish the organization's global agents and actions on full-page editors with
+      Ask AI, and manage Global Identities, all in the modern interface.
+    summary: Create, edit, duplicate and publish the organization's global agents and actions on full-page editors with Ask
+      AI, and manage Global Identities, all in the modern interface.
+    why: This matters because the agents and tools everyone shares are built and maintained in the same place, with the same
+      editors, as personal ones.
+    icon: bi-robot
+    accent: teal
+    url: /latest-release/admin-release-100-global-agents/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_global_agents.png
+    image_alt: The Global Agents list in Admin Settings with edit, duplicate and enable controls.
+    images:
+    - path: /images/latest-release/admin_release_100_global_agents.png
+      alt: The Global Agents list in Admin Settings with edit, duplicate and enable controls.
+      title: Global Agents
+      caption: The organization's global agents, with the default agent and controls to enable, duplicate or edit each one.
+      label: Global Agents
+  admin-release-100-modern-admin-settings:
+    title: Admin Settings in the Modern Interface
+    description: Every Admin Settings group now works in the modern interface, on a full-width page that shows which sections
+      are configured, need configuration, are off or are missing a prerequisite.
+    summary: Every Admin Settings group now works in the modern interface, on a full-width page that shows which sections
+      are configured, need configuration, are off or are missing a prerequisite.
+    why: This matters because you can read the state of the whole deployment from one page and fix what needs attention without
+      opening every section.
+    icon: bi-gear-wide-connected
+    accent: emerald
+    url: /latest-release/admin-release-100-modern-admin-settings/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_modern_admin_settings.png
+    image_alt: Admin Settings in the modern interface with settings cards and an On this page list showing section status.
+    images:
+    - path: /images/latest-release/admin_release_100_modern_admin_settings.png
+      alt: Admin Settings in the modern interface with settings cards and an On this page list showing section status.
+      title: Full-Width Admin Settings
+      caption: Admin Settings across the full width, with section status in the On this page list.
+      label: Admin Settings
+  admin-release-100-orchestration:
+    title: Roll Out Orchestrate on Your Schedule
+    description: Orchestrate plans and runs requests in chat for your users. Like most SimpleChat features it is off by default,
+      and every setting it needs is in Admin Settings > Chat Orchestration.
+    summary: Orchestrate plans and runs requests in chat for your users. Like most SimpleChat features it is off by default,
+      and every setting it needs is in Admin Settings > Chat Orchestration.
+    why: This matters because you decide when users get planned answers, how much they approve by hand, and which capabilities
+      a plan may reach.
+    icon: bi-signpost-split
+    accent: blue
+    url: /latest-release/admin-release-100-orchestration/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_orchestration.png
+    image_alt: The Chat Orchestration settings in Admin Settings, with the on switch and its sections.
+    images:
+    - path: /images/latest-release/admin_release_100_orchestration.png
+      alt: The Chat Orchestration settings in Admin Settings, with the on switch and its sections.
+      title: Chat Orchestration Settings
+      caption: Chat Orchestration with its approval, capability, limit and planner model sections.
+      label: Chat Orchestration
+  admin-release-100-review-center:
+    title: Review Feedback and Approvals in One Place
+    description: Feedback review moved into a Review center with a dashboard, a workbench for bulk changes, themes, and an
+      optional AI assistant that suggests reviews for a person to approve.
+    summary: Feedback review moved into a Review center with a dashboard, a workbench for bulk changes, themes, and an optional
+      AI assistant that suggests reviews for a person to approve.
+    why: This matters because feedback becomes a queue you can work through and measure, instead of a list you read one record
+      at a time.
+    icon: bi-clipboard-check
+    accent: orange
+    url: /latest-release/admin-release-100-review-center/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_review_center.png
+    image_alt: The Review center feedback dashboard with figures and a chart of feedback per day.
+    images:
+    - path: /images/latest-release/admin_release_100_review_center.png
+      alt: The Review center feedback dashboard with figures and a chart of feedback per day.
+      title: Feedback Dashboard
+      caption: The Review center's feedback dashboard, where every figure opens the matching records.
+      label: Review Center
+  admin-release-100-scale-backup:
+    title: Scale and Backup & Recovery in the Modern Interface
+    description: Redis, Cosmos and Backup & Recovery settings now work in the modern interface, with confirmations before
+      every change that costs money or overwrites data.
+    summary: Redis, Cosmos and Backup & Recovery settings now work in the modern interface, with confirmations before every
+      change that costs money or overwrites data.
+    why: This matters because the operations that protect and scale a deployment sit on the same page as its other settings,
+      with guardrails that ask before acting.
+    icon: bi-database-gear
+    accent: emerald
+    url: /latest-release/admin-release-100-scale-backup/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_scale_backup.png
+    image_alt: The Backup & Recovery settings with the Start Here readiness checklist.
+    images:
+    - path: /images/latest-release/admin_release_100_scale_backup.png
+      alt: The Backup & Recovery settings with the Start Here readiness checklist.
+      title: Backup & Recovery
+      caption: Backup & Recovery in the modern interface, starting from its readiness checklist.
+      label: Backup
+  admin-release-100-telemetry:
+    title: Telemetry for Investigating a Run
+    description: Two switches with automatic turn-off timers send detailed orchestration and Cosmos throughput telemetry only
+      while you investigate, and run records now say why a plan or an answer check went the way it did.
+    summary: Two switches with automatic turn-off timers send detailed orchestration and Cosmos throughput telemetry only
+      while you investigate, and run records now say why a plan or an answer check went the way it did.
+    why: This matters because you can investigate a run in detail when you need to, without paying to send every detail all
+      the time.
+    icon: bi-activity
+    accent: blue
+    url: /latest-release/admin-release-100-telemetry/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_telemetry.png
+    image_alt: The Orchestration Harness Telemetry section of Logging & Health with the logging switch, the Turn off automatically
+      timer and the time it turns off.
+    images:
+    - path: /images/latest-release/admin_release_100_telemetry.png
+      alt: The Orchestration Harness Telemetry section of Logging & Health with the logging switch, the Turn off automatically
+        timer and the time it turns off.
+      title: Telemetry Switches
+      caption: Orchestration Harness Telemetry Logging with its automatic turn-off timer and the time it turns off. Cosmos
+        Throughput Telemetry Logging has the same timer.
+      label: Telemetry
+  admin-release-100-workflows-from-chat:
+    title: Decide How Far Chat Reaches Into Workflows
+    description: Separate switches decide whether chat may propose workflows, start saved ones, wait for quick ones, repeat
+      a plan on a schedule, hand large work to a one-time workflow, or use workflow results. All are off by default.
+    summary: Separate switches decide whether chat may propose workflows, start saved ones, wait for quick ones, repeat a
+      plan on a schedule, hand large work to a one-time workflow, or use workflow results. All are off by default.
+    why: This matters because each switch lets a conversation create standing work that runs later, possibly as the user in
+      Microsoft 365, so you can open the door one step at a time.
+    icon: bi-diagram-3
+    accent: teal
+    url: /latest-release/admin-release-100-workflows-from-chat/
+    release_label: Admin Release
+    release_version: 1.0.0
+    image: /images/latest-release/admin_release_100_workflows_from_chat.png
+    image_alt: The Chat Orchestration Capabilities section with Enable Action Access, Propose Workflows From Chat, Run Workflows
+      From Chat and Wait For Quick Workflows In Chat.
+    images:
+    - path: /images/latest-release/admin_release_100_workflows_from_chat.png
+      alt: The Chat Orchestration Capabilities section with Enable Action Access, Propose Workflows From Chat, Run Workflows
+        From Chat and Wait For Quick Workflows In Chat.
+      title: Workflow Capabilities in Chat
+      caption: The Chat Orchestration Capabilities section, with the switches that let chat propose workflows, start saved
+        ones and wait for quick ones.
+      label: Capabilities
   admin-release-260-azure-blob-file-sync:
     title: Azure Blob Storage File Sync Configuration
     description: Admins can configure Azure Blob Storage containers as File Sync sources for personal, group, and public workspaces.
@@ -149,7 +470,7 @@ lookup:
     icon: bi-cloud-upload
     accent: emerald
     url: /latest-release/admin-release-260-azure-blob-file-sync/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_azure_blob_file_sync.png
     image_alt: Azure Blob Storage File Sync Configuration screenshot placeholder
@@ -167,7 +488,7 @@ lookup:
     icon: bi-info-circle
     accent: cyan
     url: /latest-release/admin-release-260-chat-ai-notice/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_chat_ai_notice.png
     image_alt: Configuring the Chat AI Usage Notice screenshot placeholder
@@ -185,7 +506,7 @@ lookup:
     icon: bi-arrow-repeat
     accent: cyan
     url: /latest-release/admin-release-260-control-center-refresh/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_control_center_refresh.png
     image_alt: Scheduled Overnight Control Center Refresh screenshot placeholder
@@ -206,7 +527,7 @@ lookup:
     icon: bi-database-gear
     accent: slate
     url: /latest-release/admin-release-260-cosmos-maintenance/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_cosmos_maintenance.png
     image_alt: Cosmos Maintenance and Throughput Guardrails screenshot placeholder
@@ -227,7 +548,7 @@ lookup:
     icon: bi-database-check
     accent: blue
     url: /latest-release/admin-release-260-data-management/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_data_management.png
     image_alt: 'Enterprise Data Management: Backup, Restore & Migration screenshot placeholder'
@@ -248,7 +569,7 @@ lookup:
     icon: bi-lightning-charge
     accent: rose
     url: /latest-release/admin-release-260-document-access-index/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_document_access_index.png
     image_alt: Document Access Index for Faster Workspace Reads screenshot placeholder
@@ -269,7 +590,7 @@ lookup:
     icon: bi-file-earmark-richtext
     accent: teal
     url: /latest-release/admin-release-260-enhanced-extraction/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_enhanced_extraction.png
     image_alt: Enabling Azure AI Content Understanding Extraction screenshot placeholder
@@ -288,7 +609,7 @@ lookup:
     icon: bi-archive
     accent: orange
     url: /latest-release/admin-release-260-feedback-safety-lifecycle/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
   admin-release-260-governance-block-lists:
     title: Governance Policy Block Lists & Admin Policy Tools
@@ -301,7 +622,7 @@ lookup:
     icon: bi-shield-check
     accent: violet
     url: /latest-release/admin-release-260-governance-block-lists/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_governance_block_lists.png
     image_alt: Governance Policy Block Lists & Admin Policy Tools screenshot placeholder
@@ -319,7 +640,7 @@ lookup:
     icon: bi-shield-lock
     accent: blue
     url: /latest-release/admin-release-260-index-auto-login/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
   admin-release-260-keyvault-reminders:
     title: Key Vault Secret Expiration Reminders
@@ -330,7 +651,7 @@ lookup:
     icon: bi-key
     accent: teal
     url: /latest-release/admin-release-260-keyvault-reminders/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_keyvault_reminders.png
     image_alt: Key Vault Secret Expiration Reminders screenshot placeholder
@@ -351,7 +672,7 @@ lookup:
     icon: bi-trash3
     accent: rose
     url: /latest-release/admin-release-260-log-cleanup/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_log_cleanup.png
     image_alt: File Processing Log Cleanup screenshot placeholder
@@ -372,7 +693,7 @@ lookup:
     icon: bi-plug
     accent: violet
     url: /latest-release/admin-release-260-mcp-platform/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_mcp_platform.png
     image_alt: MCP Server Governance & Outbound Action Controls screenshot placeholder
@@ -392,7 +713,7 @@ lookup:
     icon: bi-person-badge
     accent: emerald
     url: /latest-release/admin-release-260-model-identity-header/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_model_identity_header.png
     image_alt: Model Endpoint User Identity Header for APIM screenshot placeholder
@@ -412,7 +733,7 @@ lookup:
     icon: bi-sliders
     accent: amber
     url: /latest-release/admin-release-260-per-model-response-length/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_per_model_response_length.png
     image_alt: Per-Model Output Token Ceilings screenshot placeholder
@@ -431,7 +752,7 @@ lookup:
     icon: bi-building
     accent: orange
     url: /latest-release/admin-release-260-public-workspace-display-name/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_public_workspace_display_name.png
     image_alt: Custom Public Workspace Display Name screenshot placeholder
@@ -450,7 +771,7 @@ lookup:
     icon: bi-speedometer2
     accent: slate
     url: /latest-release/admin-release-260-redis-explorer/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_redis_explorer.png
     image_alt: Redis Explorer & Cache Observability Dashboard screenshot placeholder
@@ -469,7 +790,7 @@ lookup:
     icon: bi-file-earmark-text
     accent: amber
     url: /latest-release/admin-release-260-terms-of-use/
-    release_label: Admin Release
+    release_label: Previous Admin Release
     release_version: 0.261.001
     image: /images/latest-release/admin_release_260_terms_of_use.png
     image_alt: Terms of Use / Rules of Behavior Gate screenshot placeholder
@@ -997,6 +1318,531 @@ lookup:
       title: Redis Key Vault Configuration
       caption: Redis authentication with Key Vault secret name preview.
       label: Redis Key Vault
+  release-100-agents:
+    title: Agents That Call Specialists, Built With Ask AI
+    description: An agent can now call another agent you choose for part of a task, and the full-page agent and action editors
+      have an Ask AI panel that fills in the draft for you.
+    summary: An agent can now call another agent you choose for part of a task, and the full-page agent and action editors
+      have an Ask AI panel that fills in the draft for you.
+    why: This matters because you can build a team of focused agents, and describe what you need instead of filling in every
+      field yourself.
+    icon: bi-robot
+    accent: rose
+    url: /latest-release/release-100-agents/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_agents_1.png
+    image_alt: The full-page New agent editor with the Ask AI panel open and a request typed, ready to send.
+    images:
+    - path: /images/latest-release/release_100_agents_1.png
+      alt: The full-page New agent editor with the Ask AI panel open and a request typed, ready to send.
+      title: Describe the Agent You Want
+      caption: Describe the agent in Ask AI, here a vendor payment reviewer that flags anything paid twice, and it fills in
+        the draft. Nothing is saved until you choose Save agent.
+      label: Ask AI
+    - path: /images/latest-release/release_100_agents_2.png
+      alt: The New action editor with the Call agent type, the action name Ask the incident reviewer and a target agent chosen.
+      title: Call a Specialist
+      caption: 'Call agent is an ordinary action type: choose the agent it may call and attach it to the agent that should
+        hand off work.'
+      label: Call Agent
+  release-100-chat-links:
+    title: Share a Chat Link to an Agent and Its Documents
+    description: Create a short link that opens a new chat with a chosen agent or model and the documents to use, and manage
+      your links under Sharing in each workspace.
+    summary: Create a short link that opens a new chat with a chosen agent or model and the documents to use, and manage your
+      links under Sharing in each workspace.
+    why: This matters because you can hand a colleague a ready-made starting point, the right agent and the right documents,
+      in one link.
+    icon: bi-link-45deg
+    accent: orange
+    url: /latest-release/release-100-chat-links/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_chat_links_1.png
+    image_alt: The Links section of My Workspace with one link to the researcher agent and two documents, its expiry and a
+      note that only you can open it.
+    images:
+    - path: /images/latest-release/release_100_chat_links_1.png
+      alt: The Links section of My Workspace with one link to the researcher agent and two documents, its expiry and a note
+        that only you can open it.
+      title: Your Links in One Place
+      caption: 'Links under Sharing in My Workspace: each link shows the agent or model it opens, its documents and when it
+        expires, with Copy, Open and Revoke beside it.'
+      label: Links
+    - path: /images/latest-release/release_100_chat_links_2.png
+      alt: The New link builder with a personal agent, two chosen ledger documents and a 30-day expiry.
+      title: Build a Link
+      caption: The builder offers only the agents, models and documents the link's owner may use, and an expiry from 7 days
+        to never. A link to a personal agent opens only for you.
+      label: Link Builder
+  release-100-color-modes:
+    title: Pick a Color Mode or Share a Theme Card
+    description: Choose Light, Dark, Match system or a custom color mode of your own, and share it with a colleague as a Theme
+      Card.
+    summary: Choose Light, Dark, Match system or a custom color mode of your own, and share it with a colleague as a Theme
+      Card.
+    why: This matters because everyone can make SimpleChat comfortable to read for hours, and teams can share a readable look
+      without anyone typing color codes.
+    icon: bi-palette
+    accent: teal
+    url: /latest-release/release-100-color-modes/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_color_modes_1.png
+    image_alt: The custom color mode editor with color fields, contrast ratings and a preview.
+    images:
+    - path: /images/latest-release/release_100_color_modes_1.png
+      alt: The custom color mode editor with color fields, contrast ratings and a preview.
+      title: Make Your Own Color Mode
+      caption: The custom color mode "Harbour", with a contrast check on each color and a live preview.
+      label: Color Editor
+    - path: /images/latest-release/release_100_color_modes_2.png
+      alt: The Theme Card share dialog showing a card with the color mode name, a color stripe and a QR code.
+      title: Share It as a Theme Card
+      caption: 'The Theme Card for "Harbour": its name, a stripe of its colors and a QR code drawn in them.'
+      label: Theme Card
+    - path: /images/latest-release/release_100_color_modes_3.png
+      alt: The Theme Card import dialog showing a verified card, its checks and a preview.
+      title: Import a Colleague's Card
+      caption: Importing the card shows it verified, its checksum matching and all 11 colors valid, with a preview before
+        Use these colors.
+      label: Import
+  release-100-context-and-voice:
+    title: See Your Context, Talk and Listen
+    description: A context ring shows how much of the model's room a conversation uses, and you can dictate into any Ask AI
+      box and hear replies read aloud.
+    summary: A context ring shows how much of the model's room a conversation uses, and you can dictate into any Ask AI box
+      and hear replies read aloud.
+    why: This matters because you can see when a long conversation is close to its limit, and keep working hands-free when
+      typing is not convenient.
+    icon: bi-mic
+    accent: amber
+    url: /latest-release/release-100-context-and-voice/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_context_and_voice_1.png
+    image_alt: The context ring beside the microphone, opened to show token use by messages, memory, instructions and tools.
+    images:
+    - path: /images/latest-release/release_100_context_and_voice_1.png
+      alt: The context ring beside the microphone, opened to show token use by messages, memory, instructions and tools.
+      title: See What Fills the Context
+      caption: 'The context ring opened to the Context tab: tokens in use, free and held back for the reply, by type.'
+      label: Context Ring
+    - path: /images/latest-release/release_100_context_and_voice_2.png
+      alt: An Ask AI box with dictated text, a recording meter and timer, and a Read aloud button on the reply above.
+      title: Dictate and Listen
+      caption: Dictating "Make the sky a little warmer." into the image editor's Ask AI box, with the recording meter and
+        Read aloud on the reply above.
+      label: Dictation
+  release-100-edit-in-place:
+    title: Change Charts, Diagrams and Images Where They Are
+    description: Every generated chart, diagram and image has an Edit button, so you can change it in place instead of asking
+      again and getting a near-duplicate.
+    summary: Every generated chart, diagram and image has an Edit button, so you can change it in place instead of asking
+      again and getting a near-duplicate.
+    why: This matters because the visual you refine stays one item in the conversation, and you can always see or restore
+      what it looked like before.
+    icon: bi-vector-pen
+    accent: violet
+    url: /latest-release/release-100-edit-in-place/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_edit_in_place_1.png
+    image_alt: The chart editor beside a bar chart, with the color palette picker open.
+    images:
+    - path: /images/latest-release/release_100_edit_in_place_1.png
+      alt: The chart editor beside a bar chart, with the color palette picker open.
+      title: Restyle a Chart
+      caption: A bar chart of the planets with its palette picker open in the chart editor.
+      label: Chart Editor
+    - path: /images/latest-release/release_100_edit_in_place_2.png
+      alt: The diagram editor beside a flowchart, with Source, Layout, Ask AI and History tabs.
+      title: Edit a Diagram
+      caption: A flowchart of how a bill becomes law, with the Source, Layout, Ask AI and History tabs.
+      label: Diagram Editor
+    - path: /images/latest-release/release_100_edit_in_place_3.png
+      alt: The image editor showing a watercolor lighthouse with a sailboat added, and the Ask AI request that made the change.
+      title: Change an Image in Place
+      caption: '"Add a small sailboat on the horizon, in the same watercolor style." Ask AI creates a new version, and the
+        earlier one stays in History.'
+      label: Image Editor
+  release-100-files:
+    title: Merge, Check and Export Files in Chat
+    description: Ask chat to combine spreadsheets or documents into one file, check a PDF for accessibility, or export a table,
+      and download the result from a card under the reply.
+    summary: Ask chat to combine spreadsheets or documents into one file, check a PDF for accessibility, or export a table,
+      and download the result from a card under the reply.
+    why: This matters because the routine file work around an answer, combining exports, checking a document or producing
+      a spreadsheet, now happens in the same conversation, with nothing retyped by a model.
+    icon: bi-files
+    accent: rose
+    url: /latest-release/release-100-files/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_files_1.png
+    image_alt: A merged PDF file card with a Download button under the reply, and the plan panel marking the PDF as delivered.
+    images:
+    - path: /images/latest-release/release_100_files_1.png
+      alt: A merged PDF file card with a Download button under the reply, and the plan panel marking the PDF as delivered.
+      title: One File From Three
+      caption: '"Merge these three PDFs into one, newest first." answered with the merged file''s card, and the plan panel
+        showing the PDF delivered.'
+      label: Merged PDF
+    - path: /images/latest-release/release_100_files_2.png
+      alt: The plan panel listing a merge step with its three inputs in order and a step that creates the merged PDF.
+      title: Merged by Code, in Order
+      caption: 'The plan''s two steps: merge the selected PDFs in newest-first order, then create the download.'
+      label: Merge Steps
+    - path: /images/latest-release/release_100_files_3.png
+      alt: An answer about a PDF's accessibility listing missing tags, language and title settings, with citations.
+      title: Check a PDF for Accessibility
+      caption: The answer lists what keeps a PDF from working with screen readers and which fix to make first, each point
+        cited.
+      label: Accessibility
+  release-100-guided-questions:
+    title: Answer Its Questions and Change the Plan in Chat
+    description: When Orchestrate needs to know something it asks with a short card of choices, and you can change a waiting
+      plan just by saying what you want.
+    summary: When Orchestrate needs to know something it asks with a short card of choices, and you can change a waiting plan
+      just by saying what you want.
+    why: This matters because a plan is only as good as what it knows, and answering a question or changing course now takes
+      one click or one sentence instead of starting over.
+    icon: bi-chat-square-dots
+    accent: teal
+    url: /latest-release/release-100-guided-questions/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_guided_questions_1.png
+    image_alt: A question card in the conversation with three questions, the first answered by choosing a file.
+    images:
+    - path: /images/latest-release/release_100_guided_questions_1.png
+      alt: A question card in the conversation with three questions, the first answered by choosing a file.
+      title: Answer With a Pick, Not a Paragraph
+      caption: Orchestrate asks which settlements file, which ledger and which September to use, with a file already chosen
+        for the first question.
+      label: Guided Questions
+    - path: /images/latest-release/release_100_guided_questions_2.png
+      alt: A plan redrawn after a follow-up message, waiting for approval, with the same change shown in the plan panel.
+      title: Change the Plan by Saying So
+      caption: '"Keep the vendor note under 100 words." sent before approval: the plan is redrawn to draft a note of fewer
+        than 100 words and waits again.'
+      label: Plan Changed
+    - path: /images/latest-release/release_100_guided_questions_3.png
+      alt: 'The # menu open in the message box, listing matching documents from the workspaces.'
+      title: 'Name Documents With #'
+      caption: 'Typing # in the message box searches your workspaces; a chosen document becomes a chip above the box and stays
+        in your sentence.'
+      label: Document References
+  release-100-microsoft-365:
+    title: Microsoft 365 in Plans, Workflows and Citations
+    description: Orchestrate plans and workflows can now read your Microsoft 365 mail, calendar and files, and cite each email,
+      event or file they used.
+    summary: Orchestrate plans and workflows can now read your Microsoft 365 mail, calendar and files, and cite each email,
+      event or file they used.
+    why: This matters because your mail, calendar and files can feed the same planned, cited answers as your documents, without
+      copying anything into a chat.
+    icon: bi-envelope-paper
+    accent: orange
+    url: /latest-release/release-100-microsoft-365/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_microsoft_365_1.png
+    image_alt: An answer listing this week's emails and Monday's meetings, each followed by a citation chip.
+    images:
+    - path: /images/latest-release/release_100_microsoft_365_1.png
+      alt: An answer listing this week's emails and Monday's meetings, each followed by a citation chip.
+      title: Email and Calendar, Cited
+      caption: Sample data. Five emails and four Monday meetings, each with a citation that opens the item.
+      label: Catch Me Up
+    - path: /images/latest-release/release_100_microsoft_365_2.png
+      alt: A drafted email reply waiting for review, with Edit, Send, Cancel and Open draft in Outlook buttons.
+      title: A Draft That Waits for You
+      caption: Sample data. The reply is saved as an Outlook draft and waits for review, with Edit, Send, Cancel and Open
+        draft in Outlook. Nothing was sent.
+      label: Drafted Reply
+    - path: /images/latest-release/release_100_microsoft_365_3.png
+      alt: 'Two phone screens: an email and calendar plan waiting for approval, and the same plan running.'
+      title: Planned on Your Phone
+      caption: 'The same catch-up request planned on a phone: the plan waits for approval, then runs step by step.'
+      label: Phone Plan
+  release-100-modern-interface:
+    title: A Faster, Modern SimpleChat
+    description: 'The modern interface brings chat, workspaces, agents and settings into one faster app: almost 3x faster
+      in our tests.'
+    summary: 'The modern interface brings chat, workspaces, agents and settings into one faster app: almost 3x faster in our
+      tests.'
+    why: This matters because the place you work every day is quicker, and everything you can do is one step away.
+    icon: bi-window-sidebar
+    accent: slate
+    url: /latest-release/release-100-modern-interface/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_modern_interface_1.png
+    image_alt: The SimpleChat home page in the modern interface in light mode, with the navigation rail open.
+    images:
+    - path: /images/latest-release/release_100_modern_interface_1.png
+      alt: The SimpleChat home page in the modern interface in light mode, with the navigation rail open.
+      title: The Modern Home Page
+      caption: The modern home page, with the navigation rail and the notification bell.
+      label: Home
+    - path: /images/latest-release/release_100_modern_interface_2.png
+      alt: The My Workspace overview page with sections for knowledge, automation, connections and sharing.
+      title: My Workspace at a Glance
+      caption: My Workspace gathers your knowledge, automation, connections and sharing on one overview.
+      label: My Workspace
+    - path: /images/latest-release/release_100_modern_interface_3.png
+      alt: The SimpleChat home page in the modern interface in dark mode.
+      title: Light or Dark
+      caption: The same home page in dark mode.
+      label: Dark Mode
+  release-100-notifications:
+    title: A Notification Bell and Alerts You Can't Miss
+    description: A bell in the navigation rail collects workflow alerts, approval requests, finished replies and processed
+      documents, and urgent workflow alerts can require acknowledgment.
+    summary: A bell in the navigation rail collects workflow alerts, approval requests, finished replies and processed documents,
+      and urgent workflow alerts can require acknowledgment.
+    why: This matters because the results of background work reach you wherever you are in SimpleChat, and an alert that matters
+      cannot slip by unread.
+    icon: bi-bell
+    accent: cyan
+    url: /latest-release/release-100-notifications/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_notifications_1.png
+    image_alt: The notification panel open from the bell, listing an alert that needs acknowledgment and other notifications.
+    images:
+    - path: /images/latest-release/release_100_notifications_1.png
+      alt: The notification panel open from the bell, listing an alert that needs acknowledgment and other notifications.
+      title: Everything in One Panel
+      caption: 'Sample data. The bell''s panel with three unread: a workflow alert that needs acknowledgment, an AI reply
+        and three processed documents.'
+      label: Bell Panel
+    - path: /images/latest-release/release_100_notifications_2.png
+      alt: A high-severity workflow alert shown under the notification bell, marked as needing acknowledgment.
+      title: Alerts That Wait for You
+      caption: Sample data. A high-severity workflow alert that needs acknowledgment stays under the bell until someone acknowledges
+        it.
+      label: Must Acknowledge
+    - path: /images/latest-release/release_100_notifications_3.png
+      alt: An opened workflow alert card with the matching rule, a summary and Acknowledge and Open buttons.
+      title: Why You Are Seeing It
+      caption: Sample data. The opened alert names the rule that matched, summarizes the finding and offers Acknowledge and
+        Open.
+      label: Alert Card
+  release-100-on-your-phone:
+    title: SimpleChat on Your Phone
+    description: 'The modern interface works on your phone: plan, read cited answers, and press and hold a message for its
+      actions.'
+    summary: 'The modern interface works on your phone: plan, read cited answers, and press and hold a message for its actions.'
+    why: This matters because you can check on a plan, approve it or share an answer from wherever you are, without a laptop.
+    icon: bi-phone
+    accent: blue
+    url: /latest-release/release-100-on-your-phone/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_on_your_phone_1.png
+    image_alt: 'Two phone screens: the SimpleChat home page and the open navigation menu.'
+    images:
+    - path: /images/latest-release/release_100_on_your_phone_1.png
+      alt: 'Two phone screens: the SimpleChat home page and the open navigation menu.'
+      title: Home and Navigation
+      caption: The home page and the navigation menu on a phone.
+      label: Phone Home
+    - path: /images/latest-release/release_100_on_your_phone_2.png
+      alt: 'Two phone screens: a cited answer, and the action sheet with Copy, Retry, Read aloud, exports and more.'
+      title: Press and Hold for Actions
+      caption: A cited answer on a phone, and the sheet of actions that opens when you press and hold it.
+      label: Action Sheet
+    - path: /images/latest-release/release_100_on_your_phone_3.png
+      alt: 'Two phone screens: a reconciliation answer with citations, and the message menu with export options.'
+      title: Share From Your Phone
+      caption: A cited reconciliation answer, and the More actions menu with Export to Word, Export to PowerPoint and Open
+        as email.
+      label: Message Actions
+  release-100-orchestrate:
+    title: 'Orchestrate: Ask in Plain Words, Approve the Plan'
+    description: Ask for what you want in plain words. Orchestrate works out the steps, shows you the plan, and runs it when
+      you approve.
+    summary: Ask for what you want in plain words. Orchestrate works out the steps, shows you the plan, and runs it when you
+      approve.
+    why: This matters because the hardest part of a good answer used to be choosing the right sources before you had seen
+      any results, and now you can read and correct the plan before anything runs.
+    icon: bi-diagram-3
+    accent: blue
+    url: /latest-release/release-100-orchestrate/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_orchestrate_1.png
+    image_alt: An Orchestrate plan card waiting for approval in a conversation, with the plan panel open on the right.
+    images:
+    - path: /images/latest-release/release_100_orchestrate_1.png
+      alt: An Orchestrate plan card waiting for approval in a conversation, with the plan panel open on the right.
+      title: Read the Plan Before It Runs
+      caption: A reconciliation request becomes a three-step plan that waits for Approve, with Cancel, Review and Edit beside
+        it and the plan panel open.
+      label: Plan Waiting
+    - path: /images/latest-release/release_100_orchestrate_2.png
+      alt: The approved plan running, with the first step done, the second in progress and the third next.
+      title: Watch Each Step Run
+      caption: After approval the plan panel marks each step as done, running or next.
+      label: Plan Running
+    - path: /images/latest-release/release_100_orchestrate_3.png
+      alt: A finished reconciliation summary listing six exceptions, each followed by citations to the settlements file and
+        the ledger.
+      title: Get a Cited Answer
+      caption: The finished plan delivers a reconciliation summary with every exception cited to the two source files.
+      label: Cited Answer
+  release-100-recovery:
+    title: Answers That Recover and Say What Is Missing
+    description: When a step fails, Orchestrate keeps the work that finished, tries another way, and tells you plainly what
+      it could not deliver.
+    summary: When a step fails, Orchestrate keeps the work that finished, tries another way, and tells you plainly what it
+      could not deliver.
+    why: This matters because a partial answer that says exactly what is missing is more useful, and safer to act on, than
+      a confident answer that quietly skipped the hard part.
+    icon: bi-shield-check
+    accent: violet
+    url: /latest-release/release-100-recovery/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_recovery_1.png
+    image_alt: A reply marked as partly delivered, with run details and a Retry from failed step button.
+    images:
+    - path: /images/latest-release/release_100_recovery_1.png
+      alt: A reply marked as partly delivered, with run details and a Retry from failed step button.
+      title: Say What Is Missing
+      caption: A reply that was only partly done says what is saved, what is missing and what runs on retry, with Retry from
+        failed step.
+      label: Partial Delivery
+    - path: /images/latest-release/release_100_recovery_2.png
+      alt: A table of reconciliation exceptions ranked by amount, with citations to the source files.
+      title: Computed, Not Guessed
+      caption: Exceptions ranked by amount in a table, computed from the files, with each row cited.
+      label: Ranked Exceptions
+    - path: /images/latest-release/release_100_recovery_3.png
+      alt: The end of an answer with a short drafted note to the vendor team and its citations.
+      title: Every Point Cited
+      caption: The drafted vendor-team note at the end of the answer, 50 words, cited to the two files. It is shown in chat,
+        not sent.
+      label: Cited Note
+  release-100-reply-tools:
+    title: Tick Checklists, Read Equations and Play Media in Replies
+    description: Replies now carry checklists you can tick, equations drawn as math, and media and maps you can use where
+      they are.
+    summary: Replies now carry checklists you can tick, equations drawn as math, and media and maps you can use where they
+      are.
+    why: This matters because an answer you can tick off, read correctly and play in place is one you can act on without copying
+      it somewhere else first.
+    icon: bi-check2-square
+    accent: emerald
+    url: /latest-release/release-100-reply-tools/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_reply_tools_1.png
+    image_alt: A reply with checklists grouped by stage and the first three items ticked.
+    images:
+    - path: /images/latest-release/release_100_reply_tools_1.png
+      alt: A reply with checklists grouped by stage and the first three items ticked.
+      title: Checklists You Can Tick
+      caption: An onboarding checklist by stage with the first three items ticked. Each tick is saved with the reply.
+      label: Checklist
+    - path: /images/latest-release/release_100_reply_tools_2.png
+      alt: A reply showing the loan payment formula rendered as math and a table explaining its symbols.
+      title: Equations Drawn as Math
+      caption: The loan payment formula drawn as math, with a table of what each symbol means.
+      label: Equation
+  release-100-shared-workspaces:
+    title: Group and Public Workspaces in the Modern Interface
+    description: Group and public workspaces now work fully in the modern interface, with directories to find, join and create
+      them, and uploads of hundreds of files at once.
+    summary: Group and public workspaces now work fully in the modern interface, with directories to find, join and create
+      them, and uploads of hundreds of files at once.
+    why: This matters because teams can find each other's workspaces and bring in whole folders of files without leaving the
+      interface they work in.
+    icon: bi-people
+    accent: cyan
+    url: /latest-release/release-100-shared-workspaces/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_shared_workspaces_1.png
+    image_alt: The group directory listing groups with their member counts, owners and the reader's role, with Open and Request
+      to join buttons.
+    images:
+    - path: /images/latest-release/release_100_shared_workspaces_1.png
+      alt: The group directory listing groups with their member counts, owners and the reader's role, with Open and Request
+        to join buttons.
+      title: Find and Join Groups
+      caption: Sample data. The group directory with roles, member counts, owners, a pending request, and Open, Cancel request
+        and Request to join.
+      label: Group Directory
+  release-100-workflow-editor:
+    title: Build Workflows in the Flow Editor, With Ask AI
+    description: The modern workflow editor shows a workflow as a flow you can branch and loop, runs it on a calendar schedule,
+      and lets Ask AI change the draft from a plain-language request.
+    summary: The modern workflow editor shows a workflow as a flow you can branch and loop, runs it on a calendar schedule,
+      and lets Ask AI change the draft from a plain-language request.
+    why: This matters because a workflow you can see, branch and review change by change is one you can trust to run on its
+      own.
+    icon: bi-diagram-2
+    accent: amber
+    url: /latest-release/release-100-workflow-editor/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_workflow_editor_1.png
+    image_alt: The workflow editor Flow view with a For each block, an If/else branch and the condition panel.
+    images:
+    - path: /images/latest-release/release_100_workflow_editor_1.png
+      alt: The workflow editor Flow view with a For each block, an If/else branch and the condition panel.
+      title: Branch and Loop in the Flow View
+      caption: A For each loop with an If/else branch in the Flow view, with the condition panel open.
+      label: Flow View
+    - path: /images/latest-release/release_100_workflow_editor_2.png
+      alt: The workflow trigger set to a weekly Monday 08:00 schedule in the America/New_York time zone.
+      title: Run at a Local Time
+      caption: 'Weekly on Monday at 08:00, America/New_York: the workflow keeps that local time through daylight saving changes.'
+      label: Schedule
+    - path: /images/latest-release/release_100_workflow_editor_3.png
+      alt: The workflow editor with the schedule highlighted as an AI change and the Ask AI panel listing the changes it made.
+      title: Ask AI Changes the Draft
+      caption: '"Run this at 7 every weekday, and only alert me when something''s urgent." Ask AI changes the schedule and
+        the alerts, highlights each change and reports "Changed 2 things in the draft."'
+      label: Ask AI
+  release-100-workflows-from-chat:
+    title: Turn a Chat Request Into a Workflow
+    description: Ask for something that repeats, such as "every Monday, read my email and tell me what to focus on", and Orchestrate
+      answers now and proposes a workflow for the runs to come.
+    summary: Ask for something that repeats, such as "every Monday, read my email and tell me what to focus on", and Orchestrate
+      answers now and proposes a workflow for the runs to come.
+    why: This matters because the requests you make every week can become workflows without leaving the conversation, and
+      you approve each one before it exists.
+    icon: bi-arrow-repeat
+    accent: emerald
+    url: /latest-release/release-100-workflows-from-chat/
+    release_label: Current Release
+    release_version: 1.0.0
+    image: /images/latest-release/release_100_workflows_from_chat_1.png
+    image_alt: A workflow proposal card under an answer, showing the workflow name, its Monday schedule and buttons to create,
+      edit or deny it.
+    images:
+    - path: /images/latest-release/release_100_workflows_from_chat_1.png
+      alt: A workflow proposal card under an answer, showing the workflow name, its Monday schedule and buttons to create,
+        edit or deny it.
+      title: A Workflow Proposed From Chat
+      caption: '"Every Monday, read my email and tell me what I should do this week." becomes a proposal for Weekly Email
+        Priorities, Mondays at 08:00, with Create & start, Create paused, Edit and Deny.'
+      label: Proposal
+    - path: /images/latest-release/release_100_workflows_from_chat_2.png
+      alt: A daily briefing posted into a conversation by a scheduled workflow run.
+      title: Results Posted Back to Chat
+      caption: A scheduled 9:00 AM workflow run posts its daily briefing back into the conversation, marked Workflow.
+      label: Result in Chat
+    - path: /images/latest-release/release_100_workflows_from_chat_3.png
+      alt: The Save this chat plan panel with the request, the run limits, who each run acts as, the two frozen steps and
+        Run on a schedule ticked.
+      title: Repeat a Plan on a Schedule
+      caption: Repeat on a schedule freezes the plan that just ran and shows every step before anything is saved.
+      label: Repeat on a Schedule
   release-250-ai-access:
     title: Personalized Model and Agent Access
     description: Model and agent access can now be assigned to specific users or groups, so different people can see the AI
@@ -1501,7 +2347,7 @@ lookup:
     icon: bi-wifi
     accent: rose
     url: /latest-release/release-260-action-test-connection/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_action_test_connection_1.png
     image_alt: Test Connection Button screenshot placeholder
@@ -1532,7 +2378,7 @@ lookup:
     icon: bi-quote
     accent: amber
     url: /latest-release/release-260-agent-document-citations/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_agent_document_citations_1.png
     image_alt: Agent Sources Listed screenshot placeholder
@@ -1558,7 +2404,7 @@ lookup:
     icon: bi-robot
     accent: orange
     url: /latest-release/release-260-agent-instruction-references/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_agent_instruction_references_1.png
     image_alt: Actions and Knowledge Come First screenshot placeholder
@@ -1589,7 +2435,7 @@ lookup:
     icon: bi-mic
     accent: teal
     url: /latest-release/release-260-audio-file-support/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_audio_file_support_1.png
     image_alt: Upload a Recording screenshot placeholder
@@ -1620,7 +2466,7 @@ lookup:
     icon: bi-cloud-upload
     accent: slate
     url: /latest-release/release-260-azure-blob-file-sync/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_azure_blob_file_sync_1.png
     image_alt: Add a Blob Storage Source screenshot placeholder
@@ -1650,7 +2496,7 @@ lookup:
     icon: bi-tags
     accent: teal
     url: /latest-release/release-260-bulk-metadata-extraction/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_bulk_metadata_extraction_1.png
     image_alt: Multi-Select Documents screenshot placeholder
@@ -1676,7 +2522,7 @@ lookup:
     icon: bi-info-circle
     accent: emerald
     url: /latest-release/release-260-chat-ai-notice/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_chat_ai_notice_1.png
     image_alt: Notice Under the Composer screenshot placeholder
@@ -1707,7 +2553,7 @@ lookup:
     icon: bi-arrow-down-circle
     accent: teal
     url: /latest-release/release-260-chat-scroll-508/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_chat_scroll_508_1.png
     image_alt: Read While It Streams screenshot placeholder
@@ -1738,7 +2584,7 @@ lookup:
     icon: bi-list-check
     accent: cyan
     url: /latest-release/release-260-cited-vs-retrieved-sources/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_cited_vs_retrieved_sources_1.png
     image_alt: Full Sources List screenshot placeholder
@@ -1764,7 +2610,7 @@ lookup:
     icon: bi-bell
     accent: violet
     url: /latest-release/release-260-completion-notifications/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_completion_notifications_1.png
     image_alt: Notification Preferences screenshot placeholder
@@ -1795,7 +2641,7 @@ lookup:
     icon: bi-layout-text-sidebar
     accent: orange
     url: /latest-release/release-260-conversation-contents-drawer/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_conversation_contents_drawer_1.png
     image_alt: Contents Drawer screenshot placeholder
@@ -1822,7 +2668,7 @@ lookup:
     icon: bi-chat-quote
     accent: cyan
     url: /latest-release/release-260-conversation-context-grounding/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_conversation_context_grounding_1.png
     image_alt: Context Citation on a Response screenshot placeholder
@@ -1853,7 +2699,7 @@ lookup:
     icon: bi-search
     accent: blue
     url: /latest-release/release-260-document-filename-search/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_document_filename_search_1.png
     image_alt: Search by File Name screenshot placeholder
@@ -1879,7 +2725,7 @@ lookup:
     icon: bi-file-earmark-richtext
     accent: blue
     url: /latest-release/release-260-enhanced-extraction/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_enhanced_extraction_1.png
     image_alt: Upload a Document With Figures screenshot placeholder
@@ -1910,7 +2756,7 @@ lookup:
     icon: bi-fonts
     accent: rose
     url: /latest-release/release-260-font-size-zoom/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_font_size_zoom_1.png
     image_alt: Font Size Preference screenshot placeholder
@@ -1939,7 +2785,7 @@ lookup:
     icon: bi-calculator
     accent: slate
     url: /latest-release/release-260-formula-extraction/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_formula_extraction_1.png
     image_alt: Document With Equations screenshot placeholder
@@ -1964,7 +2810,7 @@ lookup:
     icon: bi-filetype-json
     accent: rose
     url: /latest-release/release-260-generated-json-xml/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_generated_json_xml_1.png
     image_alt: Request Structured Output screenshot placeholder
@@ -1990,7 +2836,7 @@ lookup:
     icon: bi-plug
     accent: emerald
     url: /latest-release/release-260-mcp-platform/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_mcp_platform_1.png
     image_alt: Choose an MCP Preset screenshot placeholder
@@ -2018,7 +2864,7 @@ lookup:
     icon: bi-file-earmark-music
     accent: slate
     url: /latest-release/release-260-message-audio-export/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_message_audio_export_1.png
     image_alt: Message Actions screenshot placeholder
@@ -2049,7 +2895,7 @@ lookup:
     icon: bi-image
     accent: teal
     url: /latest-release/release-260-office-embedded-images/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_office_embedded_images_1.png
     image_alt: Upload a Deck With Diagrams screenshot placeholder
@@ -2080,7 +2926,7 @@ lookup:
     icon: bi-building
     accent: blue
     url: /latest-release/release-260-public-workspace-display-name/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_public_workspace_display_name_1.png
     image_alt: Set the End-User Label screenshot placeholder
@@ -2111,7 +2957,7 @@ lookup:
     icon: bi-hdd-rack
     accent: amber
     url: /latest-release/release-260-rocksdb-action/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_rocksdb_action_1.png
     image_alt: Configure the RocksDB Action screenshot placeholder
@@ -2140,7 +2986,7 @@ lookup:
     icon: bi-people
     accent: violet
     url: /latest-release/release-260-shared-conversation-collaboration/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_shared_conversation_collaboration_1.png
     image_alt: Shared File Approval screenshot placeholder
@@ -2166,7 +3012,7 @@ lookup:
     icon: bi-arrow-repeat
     accent: orange
     url: /latest-release/release-260-source-continuity-followups/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_source_continuity_followups_1.png
     image_alt: Indirect Follow-Up screenshot placeholder
@@ -2192,7 +3038,7 @@ lookup:
     icon: bi-file-earmark-text
     accent: blue
     url: /latest-release/release-260-terms-of-use/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_terms_of_use_1.png
     image_alt: Acceptance Screen screenshot placeholder
@@ -2223,7 +3069,7 @@ lookup:
     icon: bi-journals
     accent: amber
     url: /latest-release/release-260-used-documents-fork/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_used_documents_fork_1.png
     image_alt: Used Documents Pane screenshot placeholder
@@ -2254,7 +3100,7 @@ lookup:
     icon: bi-bell
     accent: emerald
     url: /latest-release/release-260-workflow-alert-rules/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_workflow_alert_rules_1.png
     image_alt: Alert Rules Editor screenshot placeholder
@@ -2280,7 +3126,7 @@ lookup:
     icon: bi-stop-circle
     accent: violet
     url: /latest-release/release-260-workflow-run-control/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_workflow_run_control_1.png
     image_alt: Per-Task Runner and Documents screenshot placeholder
@@ -2306,7 +3152,7 @@ lookup:
     icon: bi-diagram-3
     accent: violet
     url: /latest-release/release-260-workflow-task-sequences/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_workflow_task_sequences_1.png
     image_alt: Stepped Workflow Builder screenshot placeholder
@@ -2337,7 +3183,7 @@ lookup:
     icon: bi-broadcast
     accent: cyan
     url: /latest-release/release-260-yamcs-action/
-    release_label: Current Release
+    release_label: Previous Release
     release_version: 0.261.001
     image: /images/latest-release/release_260_yamcs_action_1.png
     image_alt: Configure the Yamcs Action screenshot placeholder

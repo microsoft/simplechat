@@ -1,14 +1,14 @@
 # test_support_latest_features_image_modal.py
 """
 UI test for support latest-features image previews.
-Version: 0.260.001
-Implemented in: 0.240.061; 0.241.002; 0.250.034; 0.250.035; 0.260.001
+Version: 1.0.14
+Implemented in: 0.240.061; 0.241.002; 0.250.034; 0.250.035; 0.260.001; 1.0.14
 
 This test ensures the user-facing Latest Features page opens a full-size image
 preview modal when a feature thumbnail is clicked and keeps the expanded
 user-facing feature catalog visible with actionable destination links.
-It also verifies two current-release cards render their multi-image galleries
-and destination links so users can discover the new capabilities from Chat.
+It also verifies two v1.0.0 cards render their multi-image galleries and
+destination links so users can discover the new capabilities from Chat and Settings.
 """
 
 import os
@@ -71,22 +71,22 @@ def test_support_latest_features_image_modal():
             expect(page.locator(".support-feature-callout").first).to_be_visible()
             expect(page.locator(".support-feature-action-card").first).to_be_visible()
 
-            context_heading = page.get_by_role("heading", name="See Exactly What Shaped Each Answer")
-            context_card = page.locator(".support-feature-card").filter(has=context_heading)
-            expect(context_card).to_be_visible()
-            expect(context_heading).to_be_visible()
-            expect(context_card.get_by_text("Conversation Context citation")).to_be_visible()
-            expect(context_card.locator("img[src*='release_260_conversation_context_grounding_1.png']")).to_be_visible()
-            expect(context_card.locator(".support-feature-thumbnail-trigger")).to_have_count(3)
-            expect(context_card.get_by_role("link", name="Open Chat")).to_be_visible()
+            orchestrate_heading = page.get_by_role("heading", name="Orchestrate: Ask in Plain Words, Approve the Plan")
+            orchestrate_card = page.locator(".support-feature-card").filter(has=orchestrate_heading)
+            expect(orchestrate_card).to_be_visible()
+            expect(orchestrate_heading).to_be_visible()
+            expect(orchestrate_card.get_by_text("shows you the plan")).to_be_visible()
+            expect(orchestrate_card.locator("img[src*='release_100_orchestrate_1.png']")).to_be_visible()
+            expect(orchestrate_card.locator(".support-feature-thumbnail-trigger")).to_have_count(3)
+            expect(orchestrate_card.get_by_role("link", name="Open Chat")).to_be_visible()
 
-            scroll_heading = page.get_by_role("heading", name="Chat Stops Yanking You to the Bottom")
-            scroll_card = page.locator(".support-feature-card").filter(has=scroll_heading)
-            expect(scroll_card).to_be_visible()
-            expect(scroll_heading).to_be_visible()
-            expect(scroll_card.get_by_text("no longer jumps to the bottom")).to_be_visible()
-            expect(scroll_card.locator("img[src*='release_260_chat_scroll_508_1.png']")).to_be_visible()
-            expect(scroll_card.get_by_role("link", name="Open Chat")).to_be_visible()
+            color_heading = page.get_by_role("heading", name="Pick a Color Mode or Share a Theme Card")
+            color_card = page.locator(".support-feature-card").filter(has=color_heading)
+            expect(color_card).to_be_visible()
+            expect(color_heading).to_be_visible()
+            expect(color_card.get_by_text("share it with a colleague as a Theme Card")).to_be_visible()
+            expect(color_card.locator("img[src*='release_100_color_modes_1.png']")).to_be_visible()
+            expect(color_card.get_by_role("link", name="Open Settings")).to_be_visible()
 
             previous_release_toggle = page.get_by_role("button", name="Show Previous Release Features")
             if previous_release_toggle.count() > 0:

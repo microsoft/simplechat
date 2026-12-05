@@ -2,8 +2,8 @@
 # test_latest_release_docs_structure.py
 """
 Functional test for latest-release documentation structure.
-Version: 0.261.001
-Implemented in: 0.241.002; 0.241.003; 0.241.164; 0.241.165; 0.241.166; 0.241.167; 0.241.183; 0.241.184; 0.250.001; 0.250.034; 0.250.035; 0.250.036; 0.250.041; 0.250.042; 0.250.043; 0.250.044; 0.250.045; 0.250.046; 0.250.047; 0.261.001
+Version: 1.0.14
+Implemented in: 0.241.002; 0.241.003; 0.241.164; 0.241.165; 0.241.166; 0.241.167; 0.241.183; 0.241.184; 0.250.001; 0.250.034; 0.250.035; 0.250.036; 0.250.041; 0.250.042; 0.250.043; 0.250.044; 0.250.045; 0.250.046; 0.250.047; 0.261.001; 1.0.14
 
 This test ensures the docs/latest-release landing page is driven by the latest
 release YAML data, exposes current, previous, and earlier release sections, and
@@ -14,6 +14,10 @@ current release grows as cards are added to the app catalog, and pinning the ful
 list here duplicates test_docs_latest_release_catalog_parity.py, which derives it
 from support_menu_config.py. Guides listed here must exist and stay well-formed;
 anything beyond them is validated from the catalog instead.
+
+The v1.0.0 guides are written by scripts/build_latest_release_docs.py, which
+serializes front matter as YAML, so front matter is parsed rather than matched
+as text: a title with a colon is quoted differently from one without.
 """
 
 from pathlib import Path
@@ -34,49 +38,43 @@ ADMIN_DOCS_DIR = REPO_ROOT / "docs" / "admin"
 ADMIN_SETTINGS_IMAGE_DIR = REPO_ROOT / "docs" / "images" / "admin-settings"
 
 CURRENT_GUIDES = {
-    'release-260-enhanced-extraction.md': 'Sharper Document Extraction with Figure Descriptions',
-    'release-260-office-embedded-images.md': 'Pictures Inside Word and PowerPoint Are Now Searchable',
-    'release-260-workflow-task-sequences.md': 'Multi-Step Workflows With Alert Rules',
-    'release-260-mcp-platform.md': 'Model Context Protocol Connections',
-    'release-260-yamcs-action.md': 'Yamcs Mission Control Integration',
-    'release-260-rocksdb-action.md': 'RocksDB Key-Value Store Action',
-    'release-260-agent-instruction-references.md': 'Reference Actions and Knowledge Directly in Agent Instructions',
-    'release-260-action-test-connection.md': 'Test Connection Before You Save an Action',
-    'release-260-azure-blob-file-sync.md': 'Sync Documents From Azure Blob Storage',
-    'release-260-terms-of-use.md': 'Terms of Use Acceptance',
-    'release-260-audio-file-support.md': 'Upload Almost Any Audio File',
-    'release-260-completion-notifications.md': 'Know When a Long Answer Finishes',
-    'release-260-chat-ai-notice.md': 'AI Usage Guidance in Chat',
-    'release-260-conversation-context-grounding.md': 'See Exactly What Shaped Each Answer',
-    'release-260-used-documents-fork.md': 'Used Documents View and Conversation Forking',
-    'release-260-conversation-contents-drawer.md': 'Jump Back to Any Earlier Prompt',
-    'release-260-font-size-zoom.md': 'Choose Your Text Size',
-    'release-260-message-audio-export.md': 'Download a Response as Audio',
-    'release-260-public-workspace-display-name.md': 'Public Workspace Can Carry Your Own Name',
-    'release-260-chat-scroll-508.md': 'Chat Stops Yanking You to the Bottom',
+    'release-100-orchestrate.md': 'Orchestrate: Ask in Plain Words, Approve the Plan',
+    'release-100-guided-questions.md': 'Answer Its Questions and Change the Plan in Chat',
+    'release-100-recovery.md': 'Answers That Recover and Say What Is Missing',
+    'release-100-workflows-from-chat.md': 'Turn a Chat Request Into a Workflow',
+    'release-100-workflow-editor.md': 'Build Workflows in the Flow Editor, With Ask AI',
+    'release-100-notifications.md': "A Notification Bell and Alerts You Can't Miss",
+    'release-100-microsoft-365.md': 'Microsoft 365 in Plans, Workflows and Citations',
+    'release-100-files.md': 'Merge, Check and Export Files in Chat',
+    'release-100-modern-interface.md': 'A Faster, Modern SimpleChat',
+    'release-100-on-your-phone.md': 'SimpleChat on Your Phone',
+    'release-100-color-modes.md': 'Pick a Color Mode or Share a Theme Card',
+    'release-100-edit-in-place.md': 'Change Charts, Diagrams and Images Where They Are',
+    'release-100-reply-tools.md': 'Tick Checklists, Read Equations and Play Media in Replies',
+    'release-100-context-and-voice.md': 'See Your Context, Talk and Listen',
+    'release-100-shared-workspaces.md': 'Group and Public Workspaces in the Modern Interface',
+    'release-100-chat-links.md': 'Share a Chat Link to an Agent and Its Documents',
+    'release-100-agents.md': 'Agents That Call Specialists, Built With Ask AI',
 }
 
 CURRENT_GUIDE_IMAGES = {
-    'release-260-enhanced-extraction': ['release_260_enhanced_extraction_1.png', 'release_260_enhanced_extraction_2.png', 'release_260_enhanced_extraction_3.png'],
-    'release-260-office-embedded-images': ['release_260_office_embedded_images_1.png', 'release_260_office_embedded_images_2.png', 'release_260_office_embedded_images_3.png'],
-    'release-260-workflow-task-sequences': ['release_260_workflow_task_sequences_1.png', 'release_260_workflow_task_sequences_2.png', 'release_260_workflow_task_sequences_3.png'],
-    'release-260-mcp-platform': ['release_260_mcp_platform_1.png', 'release_260_mcp_platform_2.png', 'release_260_mcp_platform_3.png'],
-    'release-260-yamcs-action': ['release_260_yamcs_action_1.png', 'release_260_yamcs_action_2.png', 'release_260_yamcs_action_3.png'],
-    'release-260-rocksdb-action': ['release_260_rocksdb_action_1.png', 'release_260_rocksdb_action_2.png', 'release_260_rocksdb_action_3.png'],
-    'release-260-agent-instruction-references': ['release_260_agent_instruction_references_1.png', 'release_260_agent_instruction_references_2.png', 'release_260_agent_instruction_references_3.png'],
-    'release-260-action-test-connection': ['release_260_action_test_connection_1.png', 'release_260_action_test_connection_2.png', 'release_260_action_test_connection_3.png'],
-    'release-260-azure-blob-file-sync': ['release_260_azure_blob_file_sync_1.png', 'release_260_azure_blob_file_sync_2.png', 'release_260_azure_blob_file_sync_3.png'],
-    'release-260-terms-of-use': ['release_260_terms_of_use_1.png', 'release_260_terms_of_use_2.png', 'release_260_terms_of_use_3.png'],
-    'release-260-audio-file-support': ['release_260_audio_file_support_1.png', 'release_260_audio_file_support_2.png', 'release_260_audio_file_support_3.png'],
-    'release-260-completion-notifications': ['release_260_completion_notifications_1.png', 'release_260_completion_notifications_2.png', 'release_260_completion_notifications_3.png'],
-    'release-260-chat-ai-notice': ['release_260_chat_ai_notice_1.png', 'release_260_chat_ai_notice_2.png', 'release_260_chat_ai_notice_3.png'],
-    'release-260-conversation-context-grounding': ['release_260_conversation_context_grounding_1.png', 'release_260_conversation_context_grounding_2.png', 'release_260_conversation_context_grounding_3.png'],
-    'release-260-used-documents-fork': ['release_260_used_documents_fork_1.png', 'release_260_used_documents_fork_2.png', 'release_260_used_documents_fork_3.png'],
-    'release-260-conversation-contents-drawer': ['release_260_conversation_contents_drawer_1.png', 'release_260_conversation_contents_drawer_2.png'],
-    'release-260-font-size-zoom': ['release_260_font_size_zoom_1.png', 'release_260_font_size_zoom_2.png', 'release_260_font_size_zoom_3.png'],
-    'release-260-message-audio-export': ['release_260_message_audio_export_1.png', 'release_260_message_audio_export_2.png', 'release_260_message_audio_export_3.png'],
-    'release-260-public-workspace-display-name': ['release_260_public_workspace_display_name_1.png', 'release_260_public_workspace_display_name_2.png', 'release_260_public_workspace_display_name_3.png'],
-    'release-260-chat-scroll-508': ['release_260_chat_scroll_508_1.png', 'release_260_chat_scroll_508_2.png', 'release_260_chat_scroll_508_3.png'],
+    'release-100-orchestrate': ['release_100_orchestrate_1.png', 'release_100_orchestrate_2.png', 'release_100_orchestrate_3.png'],
+    'release-100-guided-questions': ['release_100_guided_questions_1.png', 'release_100_guided_questions_2.png', 'release_100_guided_questions_3.png'],
+    'release-100-recovery': ['release_100_recovery_1.png', 'release_100_recovery_2.png', 'release_100_recovery_3.png'],
+    'release-100-workflows-from-chat': ['release_100_workflows_from_chat_1.png', 'release_100_workflows_from_chat_2.png', 'release_100_workflows_from_chat_3.png'],
+    'release-100-workflow-editor': ['release_100_workflow_editor_1.png', 'release_100_workflow_editor_2.png', 'release_100_workflow_editor_3.png'],
+    'release-100-notifications': ['release_100_notifications_1.png', 'release_100_notifications_2.png', 'release_100_notifications_3.png'],
+    'release-100-microsoft-365': ['release_100_microsoft_365_1.png', 'release_100_microsoft_365_2.png', 'release_100_microsoft_365_3.png'],
+    'release-100-files': ['release_100_files_1.png', 'release_100_files_2.png', 'release_100_files_3.png'],
+    'release-100-modern-interface': ['release_100_modern_interface_1.png', 'release_100_modern_interface_2.png', 'release_100_modern_interface_3.png'],
+    'release-100-on-your-phone': ['release_100_on_your_phone_1.png', 'release_100_on_your_phone_2.png', 'release_100_on_your_phone_3.png'],
+    'release-100-color-modes': ['release_100_color_modes_1.png', 'release_100_color_modes_2.png', 'release_100_color_modes_3.png'],
+    'release-100-edit-in-place': ['release_100_edit_in_place_1.png', 'release_100_edit_in_place_2.png', 'release_100_edit_in_place_3.png'],
+    'release-100-reply-tools': ['release_100_reply_tools_1.png', 'release_100_reply_tools_2.png'],
+    'release-100-context-and-voice': ['release_100_context_and_voice_1.png', 'release_100_context_and_voice_2.png'],
+    'release-100-shared-workspaces': ['release_100_shared_workspaces_1.png'],
+    'release-100-chat-links': ['release_100_chat_links_1.png', 'release_100_chat_links_2.png'],
+    'release-100-agents': ['release_100_agents_1.png', 'release_100_agents_2.png'],
 }
 
 ADMIN_SETTINGS_IMAGES = [
@@ -101,6 +99,15 @@ def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def read_front_matter(text: str) -> dict:
+    assert text.startswith("---"), "Guide has no front matter block"
+    block, delimiter, _ = text[3:].partition("\n---")
+    assert delimiter, "Guide front matter block is not terminated"
+    parsed = yaml.safe_load(block)
+    assert isinstance(parsed, dict), "Guide front matter is not a mapping"
+    return parsed
+
+
 def test_latest_release_docs_structure() -> bool:
     print("Testing latest-release documentation structure...")
 
@@ -113,7 +120,8 @@ def test_latest_release_docs_structure() -> bool:
     required_index_markers = [
         'layout: latest-release-index',
         'title: "Latest Release Highlights"',
-        'SimpleChat v0.261.001',
+        'SimpleChat v1.0.0',
+        'v0.261.001',
         'v0.250.001',
         'v0.239.001',
     ]
@@ -127,11 +135,19 @@ def test_latest_release_docs_structure() -> bool:
     assert len(current_slugs) == len(set(current_slugs)), "Current release lists a slug twice"
 
     previous_groups = release_data["previous_release_groups"]
-    assert previous_groups[0]["release_version"] == "0.250.001"
-    assert previous_groups[1]["release_version"] == "0.239.001 - 0.241.007"
-    assert "release-250-ai-access" in previous_groups[0]["slugs"]
-    assert "guided-tutorials" in previous_groups[1]["slugs"]
-    assert "export-conversation" in previous_groups[1]["slugs"]
+    assert [group["release_version"] for group in previous_groups] == [
+        "0.261.001",
+        "0.261.001",
+        "0.250.001",
+        "0.239.001 - 0.241.007",
+    ]
+    assert "release-260-enhanced-extraction" in previous_groups[0]["slugs"]
+    assert "admin-release-260-data-management" in previous_groups[1]["slugs"]
+    assert "release-250-ai-access" in previous_groups[2]["slugs"]
+    assert "guided-tutorials" in previous_groups[3]["slugs"]
+    assert "export-conversation" in previous_groups[3]["slugs"]
+    previous_slugs = [slug for group in previous_groups for slug in group["slugs"]]
+    assert not set(previous_slugs) & set(current_slugs), "A guide is listed as both current and previous"
 
     lookup = release_data["lookup"]
     missing_lookup_entries = [slug for slug in release_data["current_release"]["slugs"] if slug not in lookup]
@@ -174,9 +190,10 @@ def test_latest_release_docs_structure() -> bool:
         guide_path = LATEST_RELEASE_DIR / file_name
         assert guide_path.exists(), f"Missing latest-release guide: {file_name}"
         guide_content = read_text(guide_path)
-        assert 'layout: latest-release-feature' in guide_content, f"Guide missing layout frontmatter: {file_name}"
-        assert f'title: "{title}"' in guide_content, f"Guide missing title frontmatter: {file_name}"
-        assert 'section: "Latest Release"' in guide_content, f"Guide missing Latest Release section marker: {file_name}"
+        front_matter = read_front_matter(guide_content)
+        assert front_matter.get("layout") == "latest-release-feature", f"Guide missing layout frontmatter: {file_name}"
+        assert front_matter.get("title") == title, f"Guide missing title frontmatter: {file_name}"
+        assert front_matter.get("section") == "Latest Release", f"Guide missing Latest Release section marker: {file_name}"
         assert '## Why It Matters' in guide_content, f"Guide missing why section: {file_name}"
         assert '## How to Try It' in guide_content, f"Guide missing usage section: {file_name}"
 
