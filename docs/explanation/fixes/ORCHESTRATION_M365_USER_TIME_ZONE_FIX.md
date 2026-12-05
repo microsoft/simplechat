@@ -1,14 +1,14 @@
 # Microsoft 365 Times in the User's Time Zone in Orchestrate
 
-Version: 0.261.562
-Fixed in: 0.261.562
+Version: 1.0.6
+Fixed in: 1.0.6
 
 ## Issue
 
-The 0.261.560 fix (`ORCHESTRATION_WEEK_BOUNDS_AND_LAYOUT_FINDINGS_FIX.md`) gave the planner
-the user's own dates, so "this week" starts on Monday 30 November 2026. It named two faults it
-left under "Not changed". With every workflow feature off, an Orchestrate turn that read the
-user's Microsoft 365 calendar or mail:
+The week bounds fix in the same release (`ORCHESTRATION_WEEK_BOUNDS_AND_LAYOUT_FINDINGS_FIX.md`)
+gives the planner the user's own dates, so "this week" starts on Monday 30 November 2026. It
+named two faults it left under "Not changed". With every workflow feature off, an Orchestrate
+turn that read the user's Microsoft 365 calendar or mail:
 
 1. **Showed every time in UTC.** Event and message times reached the answer in UTC, whatever
    the user's time zone.
@@ -23,9 +23,9 @@ user's Microsoft 365 calendar or mail:
 
 ### The zone stopped at execution
 
-Since 0.261.560 the planning route validates the browser's time zone and keeps it with every
-turn. Execution gave it to the run context only while a workflow proposal or results feature
-was on: `workflow_time_zone_configured(settings)` gated it in `HarnessExecution`
+With the week bounds fix, the planning route validates the browser's time zone and keeps it
+with every turn. Execution gave it to the run context only while a workflow proposal or
+results feature was on: `workflow_time_zone_configured(settings)` gated it in `HarnessExecution`
 (`functions_orchestration_execution.py`) and in the retry check `_validate_retry_context`
 (`route_backend_orchestration.py`). The Microsoft 365 action and agent steps
 (`functions_orchestration_adapters.py`) write their display strings in the run context's
@@ -51,7 +51,7 @@ did not say which zone its times were in.
   and the workflow steps still need their workflow feature and planning context. The
   Microsoft 365 steps are the only thing that changes.
 - A workflow task run through chat orchestration records its schedule's zone on its turn
-  (0.261.560), so its Microsoft 365 steps now read and show that zone too.
+  (the week bounds fix), so its Microsoft 365 steps now read and show that zone too.
 
 ### The tools read and report times in the user's zone
 

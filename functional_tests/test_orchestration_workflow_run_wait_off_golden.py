@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 0.261.560
+Version: 1.0.6
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -53,7 +53,7 @@ that applies whatever the gated setting says:
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
 - run steps: 385966035 also adds response_policy to the compose steps of the executed plan.
 
-Recaptured in 0.261.560 (calendar facts for the planner). Every difference is the planner's
+Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the planner's
 "request_calendar", which replaces "request_time_utc": the prompt sentence that describes it
 and the value in the planner's context.
 

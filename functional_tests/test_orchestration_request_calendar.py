@@ -1,8 +1,8 @@
 # test_orchestration_request_calendar.py
 """
 Functional test for the calendar facts the orchestration planner is given.
-Version: 0.261.560
-Implemented in: 0.261.560
+Version: 1.0.6
+Implemented in: 1.0.6
 
 This test ensures that the planner reads "this week", "Monday" or "yesterday" from data:
 today's date and weekday and the dates of the previous, current and next week, computed in
@@ -57,7 +57,7 @@ def _week(monday):
 
 
 def test_version_includes_the_request_calendar():
-    assert_app_version_at_least("0.261.560")
+    assert_app_version_at_least("1.0.6")
 
 
 def test_friday_4_december_2026_is_in_the_week_of_monday_30_november():

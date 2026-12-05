@@ -13,7 +13,7 @@ REPORT_VERSION = 2
 MAX_CORRECTIONS = 5
 MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
 REQUIREMENT_STATUSES = frozenset(("satisfied", "missing", "unsupported", "conflicting", "uncertain"))
-# What each judgment is about, typed by the check itself (from 0.261.560). A presentation
+# What each judgment is about, typed by the check itself (from 1.0.6). A presentation
 # finding is about how the answer is laid out, not what it says: it never fails the content
 # check, and it reaches the author with any correction made for the content. Before, an answer
 # whose facts were all present and supported ended "A final check of this answer could not
@@ -552,7 +552,7 @@ def fails_content_check(finding):
     """Whether one finding of a check fails it: every finding but a presentation one.
 
     A deterministic finding is the code of a broken format rule and always fails. A judgment
-    saved by a check before 0.261.560 has no aspect and is read as it was then, as content.
+    saved by a check before 1.0.6 has no aspect and is read as it was then, as content.
     """
     return not (type(finding) is dict and finding.get("aspect") == PRESENTATION_ASPECT)
 
@@ -618,7 +618,7 @@ def unmet_requirements_note(reports):
     was asked for, never how the check reasoned about it (from 0.261.553): an obligation
     the application defines has its own plain sentence, and one the check discovered is
     stated as the requirement, flattened to one plain line. A presentation finding is not a
-    gap in what the answer says, so it is never listed (from 0.261.560).
+    gap in what the answer says, so it is never listed (from 1.0.6).
     """
     lines = []
     for report in reports or ():

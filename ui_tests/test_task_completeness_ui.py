@@ -1,9 +1,9 @@
 # test_task_completeness_ui.py
 """Classic/V2 admin and real-component completeness outcome coverage.
 
-Version: 0.261.560
+Version: 1.0.6
 Implemented in: 0.261.382; 0.261.416
-Layout-only finding label added in: 0.261.560
+Layout-only finding label added in: 1.0.6
 Uses existing Python Azure Playwright-compatible fixtures and synthetic API data.
 """
 
@@ -130,7 +130,7 @@ def test_classic_outcome_uses_text_nodes_not_html(page, version):
 
 
 def test_classic_outcome_labels_a_finding_about_layout_alone(page):
-    """0.261.560: a requirement left unmet only in how the answer is laid out says so."""
+    """1.0.6: a requirement left unmet only in how the answer is laid out says so."""
     source = ROOT / "application" / "single_app" / "static" / "js" / "workflow" / "completeness.js"
     page.set_content('<main id="report"></main>')
     page.add_script_tag(content=source.read_text(encoding="utf-8").replace("export function", "function", 1))

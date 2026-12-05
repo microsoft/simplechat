@@ -2,10 +2,10 @@
 # test_orchestration_workflow_run_planning_context.py
 """
 Functional test for the workflow planning context when chat orchestration may start saved workflows.
-Version: 0.261.562
+Version: 1.0.6
 Implemented in: 0.261.212
-Time zone kept with every turn from: 0.261.560
-Time zone given to every run from: 0.261.562
+Time zone kept with every turn from: 1.0.6
+Time zone given to every run from: 1.0.6
 
 This test ensures that the ``workflow_run`` gates read ``enable_chat_orchestration_workflow_runs``
 as a real boolean only, independently of the workflow proposals setting, and that they check the
@@ -18,7 +18,7 @@ conversations read nothing; a workflow the request names comes first, then durab
 ``/plan`` route, the ``/run`` route, plan revisions and execution carry the context when only runs
 are configured. The plan record keeps the validated time zone on every turn, because the planner's
 calendar is computed in it, and execution gives it to every run, because Microsoft 365 times are
-shown and read in it (before 0.261.562 execution read it only for proposals).
+shown and read in it (before 1.0.6 execution read it only for proposals).
 """
 
 import importlib

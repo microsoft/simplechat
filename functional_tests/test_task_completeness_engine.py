@@ -323,7 +323,7 @@ def test_public_projection_never_contains_candidates_or_evidence():
         "version", "status", "corrections", "max_corrections", "checks", "reason_code", "requirements",
         "preparation_status", "check_kind", "deterministic_status", "semantic_enabled", "stages",
     }
-    # What each judgment is about, typed by the check, is inert metadata too (from 0.261.560).
+    # What each judgment is about, typed by the check, is inert metadata too (from 1.0.6).
     assert all(set(item) == {"id", "requirement", "status", "reason", "aspect"} for item in public["requirements"])
 
 

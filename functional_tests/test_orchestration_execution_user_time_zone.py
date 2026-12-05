@@ -1,14 +1,14 @@
 # test_orchestration_execution_user_time_zone.py
 """
 Functional test for the user's time zone reaching every Orchestrate step with workflow features off.
-Version: 0.261.562
-Implemented in: 0.261.562
+Version: 1.0.6
+Implemented in: 1.0.6
 
 This test ensures that an Orchestrate turn runs with the time zone its request carried, so a
 Microsoft 365 step shows times in it and reads a date in it, whatever workflow features are on.
-Since 0.261.560 the planning route keeps the zone with every turn, but execution gave it to the
-steps only while a workflow proposal or results feature was on, so with every workflow feature
-off Microsoft 365 times reached the answer in UTC. A turn whose request carried no zone runs
+With the week bounds fix the planning route keeps the zone with every turn, but execution gave
+it to the steps only while a workflow proposal or results feature was on, so with every workflow
+feature off Microsoft 365 times reached the answer in UTC. A turn whose request carried no zone runs
 without one, and its Microsoft 365 steps read and show UTC, named as such.
 
 Covered: a turn planned and run through the real HTTP routes in a zone west of UTC, and one
@@ -93,7 +93,7 @@ def _plan_and_run(runtime, monkeypatch, turn_id, **request_fields):
 
 
 def test_version_includes_the_turns_zone_in_execution():
-    assert_app_version_at_least("0.261.562")
+    assert_app_version_at_least("1.0.6")
 
 
 def test_a_turn_runs_in_the_users_zone_with_every_workflow_feature_off(real_http_harness, monkeypatch):

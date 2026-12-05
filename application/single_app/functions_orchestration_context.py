@@ -2689,7 +2689,7 @@ def build_planner_context(
 
     ``time_zone`` is the turn's validated time zone. ``request_calendar`` gives the planner
     today's date and weekday and the dates of the weeks around it in that zone, so it reads
-    "this week" or "Monday" from data instead of counting days (from 0.261.560; before, it
+    "this week" or "Monday" from data instead of counting days (from 1.0.6; before, it
     was given only the UTC time).
 
     ``agents`` are the full catalog records from ``resolve_agent_catalog``; they are

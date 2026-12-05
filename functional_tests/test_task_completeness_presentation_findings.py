@@ -1,8 +1,8 @@
 # test_task_completeness_presentation_findings.py
 """
 Functional test for answer-check findings about layout alone.
-Version: 0.261.560
-Implemented in: 0.261.560
+Version: 1.0.6
+Implemented in: 1.0.6
 
 This test ensures that a finding about how an answer is laid out (a separator, punctuation,
 emphasis, list or table layout) never fails the answer's check. A real Orchestrate run on
@@ -118,7 +118,7 @@ def check(replies, *, candidate=ANSWER, contract=NARRATIVE, max_corrections=2, d
 
 
 def test_version_includes_typed_answer_check_findings():
-    assert_app_version_at_least("0.261.560")
+    assert_app_version_at_least("1.0.6")
 
 
 def test_an_answer_whose_only_finding_is_its_layout_passes_without_a_correction():

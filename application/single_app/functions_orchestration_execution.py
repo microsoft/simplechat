@@ -1010,7 +1010,7 @@ class HarnessExecution:
             attempt_root_run_id=self.record.get("attempt_root_run_id") or self.record["id"],
             signed_in_session=getattr(principal, "bridge", None) is not None,
             # The turn's zone on every turn: Microsoft 365 times are shown and bounded in it (from
-            # 0.261.562; before, only while a workflow proposal or results feature was on).
+            # 1.0.6; before, only while a workflow proposal or results feature was on).
             **workflow_run_options(workflow_planning, self.record.get("time_zone")),
         )
         self._bind_public_chat_scope(self.context, conversation_id)

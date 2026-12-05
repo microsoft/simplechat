@@ -247,7 +247,7 @@ def m365_time_zone():
     """The current execution's Microsoft 365 time zone as ``(tzinfo, name)``: the user's, else UTC.
 
     Display strings are written in it, and the Graph mail and calendar tools read a time bound
-    given without a UTC offset in it, so "2026-12-07" is the user's own Monday (from 0.261.562;
+    given without a UTC offset in it, so "2026-12-07" is the user's own Monday (from 1.0.6;
     before, such a bound was read in UTC whatever the user's zone). The name is "UTC" when the
     execution has no zone, so a result can always say which zone its times are in.
     """

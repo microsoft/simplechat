@@ -1269,7 +1269,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             completeness_report = public_completeness_report(completeness_state)
             presentation_findings = _presentation_finding_count(completeness_state)
             if completeness_state['status'] == 'complete' and presentation_findings:
-                # A layout detail the check noted is not a gap in the answer (from 0.261.560), so
+                # A layout detail the check noted is not a gap in the answer (from 1.0.6), so
                 # the check passed; this record is what shows how often that happens.
                 log_event(
                     '[ORCHESTRATION_EXECUTOR] Answer check passed with presentation findings.',
@@ -1335,7 +1335,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'unmet_requirement_count': sum(
                             1 for item in requirements if item.get('status') != 'satisfied'
                         ),
-                        # Of those, the ones about layout alone (from 0.261.560); they never fail it.
+                        # Of those, the ones about layout alone (from 1.0.6); they never fail it.
                         'presentation_finding_count': presentation_findings,
                         # How many requirements the check gave each verdict (from 0.261.514):
                         # an unsupported or conflicting one withholds the answer, a missing

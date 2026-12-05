@@ -5,7 +5,7 @@ Turning "this week", "Monday" or "yesterday" into dates needs today's weekday an
 the week in the user's own time zone. A planner given only a UTC timestamp counted them out
 itself and got them wrong in a real run: on Friday 4 December 2026 it took "this week" to start
 on "Monday, December 1, 2026", which was a Tuesday, and searched the mail from there. From
-0.261.560 the facts are computed here and handed to the planner as data.
+1.0.6 the facts are computed here and handed to the planner as data.
 
 Standard library only, so the planner's context stays cheap to build and to load in tests.
 """

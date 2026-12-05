@@ -1019,7 +1019,7 @@ class MSGraphPlugin(BasePlugin):
     def _format_user_datetime(self, value: Optional[datetime]) -> Optional[str]:
         """A time as a result states it: in the user's time zone with its UTC offset, or in UTC with a Z.
 
-        Coverage and its continue_with carry times this way (from 0.261.562), so a range the user
+        Coverage and its continue_with carry times this way (from 1.0.6), so a range the user
         asked for in their own zone is reported in it, and calling again with continue_with reads
         exactly the same instants. Microsoft Graph itself is always sent UTC.
         """
@@ -1043,7 +1043,7 @@ class MSGraphPlugin(BasePlugin):
         """A bound of a mail or calendar time range as an aware UTC datetime, or the refusal.
 
         A date or time written without a UTC offset is read in the user's time zone, the one the
-        result's times are shown in, or in UTC when the execution has none (from 0.261.562; before,
+        result's times are shown in, or in UTC when the execution has none (from 1.0.6; before,
         always in UTC, so "Monday" in America/Los_Angeles was read from 4 PM on Sunday). A bound
         with an offset or a Z is read as written. As an end, a date alone includes that whole day:
         the bound is the next local midnight, so a day a clock change makes 23 or 25 hours long is
@@ -1230,7 +1230,7 @@ class MSGraphPlugin(BasePlugin):
             "received_to": self._format_user_datetime(upper),
             "newest_received": self._format_user_datetime(max(received_times)) if received_times else None,
             "oldest_received": self._format_user_datetime(min(received_times)) if received_times else None,
-            # The zone the times above are in and a bound without an offset was read in (from 0.261.562).
+            # The zone the times above are in and a bound without an offset was read in (from 1.0.6).
             "time_zone": m365_time_zone()[1],
             "complete": not more,
         }
@@ -1344,7 +1344,7 @@ class MSGraphPlugin(BasePlugin):
             "events_scanned": scan.get("examined", 0),
             "earliest_start": self._format_user_datetime(min(starts)) if starts else None,
             "latest_start": self._format_user_datetime(max(starts)) if starts else None,
-            # The zone the times above are in and a bound without an offset was read in (from 0.261.562).
+            # The zone the times above are in and a bound without an offset was read in (from 1.0.6).
             "time_zone": m365_time_zone()[1],
             "complete": not more,
         }

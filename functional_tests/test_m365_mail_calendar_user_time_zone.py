@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for Microsoft 365 mail and calendar time ranges read in the user's own time zone.
-Version: 0.261.562
-Implemented in: 0.261.562
+Version: 1.0.6
+Implemented in: 1.0.6
 
 This test ensures that the Graph mail and calendar tools read a date or time given without a
 UTC offset in the user's time zone, the one their results show times in, and say which zone
@@ -67,7 +67,7 @@ def _mail(modules, *pages):
 
 
 def test_version_includes_the_user_time_zone_for_microsoft_365():
-    assert_app_version_at_least("0.261.562")
+    assert_app_version_at_least("1.0.6")
 
 
 def test_monday_west_of_utc_is_read_whole_and_its_evening_shown_local(graph_plugins):

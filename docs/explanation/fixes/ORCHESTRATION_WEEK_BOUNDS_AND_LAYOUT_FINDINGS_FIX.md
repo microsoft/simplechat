@@ -1,7 +1,7 @@
 # Week Bounds for the Planner and Layout Findings in the Answer Check
 
-Version: 0.261.560
-Fixed in: 0.261.560
+Version: 1.0.6
+Fixed in: 1.0.6
 
 ## Issue
 
