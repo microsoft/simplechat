@@ -562,15 +562,27 @@ def _checked_chunk_result(result, document, units):
 
 
 def filter_available_results(results, user_id=None, *, cached=False, metadata_reader=None, units_reader=None):
-    """Exclude inaccessible, held, missing, and stale sources from broad search."""
+    """Exclude inaccessible, held, missing, and stale sources from broad search.
+
+    Removals are logged once per call with counts and reasons: a search that found
+    chunks and then lost all of them here is otherwise indistinguishable from one
+    that found nothing.
+    """
     user_id = _current_user_id(user_id)
     reader = metadata_reader or _read_authorized_document
     decisions = {}
+    decision_failures = {}
     active_units = {}
     allowed = []
+    removed = []
+
+    def remove(result, key, reason):
+        removed.append((_result_scope(result), key, reason))
+
     for result in results or []:
         if not isinstance(result, Mapping):
             continue
+        key = None
         try:
             arguments = _source_arguments(result, user_id)
             key = (arguments["document_id"], arguments["group_id"], arguments["public_workspace_id"])
@@ -581,10 +593,12 @@ def filter_available_results(results, user_id=None, *, cached=False, metadata_re
                         raise DocumentHeldError()
                     _require_available_metadata(document)
                     decisions[key] = document
-                except Exception:
+                except Exception as error:
                     decisions[key] = None
+                    decision_failures[key] = type(error).__name__
             document = decisions[key]
             if not document:
+                remove(result, key, decision_failures.get(key, "unavailable"))
                 continue
             _check_source_revision(result, document, cached=cached)
             checked = dict(result)
@@ -596,6 +610,7 @@ def filter_available_results(results, user_id=None, *, cached=False, metadata_re
                         except Exception:
                             active_units[key] = None
                     if active_units[key] is None:
+                        remove(result, key, "screened_content_unavailable")
                         continue
                     checked = _checked_chunk_result(checked, document, active_units[key])
                 for field in ("file_name", "title", "abstract", "keywords", "tags"):
@@ -608,9 +623,45 @@ def filter_available_results(results, user_id=None, *, cached=False, metadata_re
             checked[PROVENANCE_FIELD] = document_provenance(document)
             allowed.append(checked)
             _remember_document_use(document, user_id)
-        except (DocumentHeldError, ScreeningConflictError, PermissionError, LookupError):
+        except (DocumentHeldError, ScreeningConflictError, PermissionError, LookupError) as error:
+            remove(result, key, getattr(error, "authority_reason", None) or type(error).__name__)
             continue
+    if removed:
+        _log_removed_results(removed, input_count=len(results or []), kept_count=len(allowed), cached=cached)
     return allowed
+
+
+def _result_scope(result):
+    if result.get("public_workspace_id"):
+        return "public"
+    if result.get("group_id"):
+        return "group"
+    return "personal"
+
+
+def _log_removed_results(removed, *, input_count, kept_count, cached):
+    reasons = {}
+    for _scope, key, reason in {(None, key, reason) for _scope, key, reason in removed}:
+        reasons[reason] = reasons.get(reason, 0) + 1
+    scopes = {}
+    for scope, _key, _reason in removed:
+        scopes[scope] = scopes.get(scope, 0) + 1
+    # Resolved only when there is something to report, as raise_source_authority_error does.
+    from functions_appinsights import log_event
+
+    log_event(
+        "[CONTENT_SCREENING] Search results removed by the availability filter.",
+        extra={
+            "input_count": input_count,
+            "kept_count": kept_count,
+            "removed_count": len(removed),
+            # Counted once per document, so one unreadable document is not 50 failures.
+            "reasons": reasons,
+            "scopes": scopes,
+            "cached": bool(cached),
+        },
+        level=logging.WARNING if kept_count == 0 else logging.INFO,
+    )
 
 
 def assert_document_chunks_available(
