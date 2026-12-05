@@ -408,6 +408,8 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
         context = build_planner_context(
             request, candidates=candidates, seeds=seeds, agents=agents, actions=actions,
             signals=build_conversation_signals([], request), memory_context=memory,
+            # The schedule's zone, the one this run's turn records below.
+            time_zone=(workflow.get("schedule") or {}).get("timezone"),
         )
         if services.document_transform_candidate_reader is not None:
             references = services.document_transform_candidate_reader([item["document_id"] for item in candidates])

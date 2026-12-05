@@ -48,7 +48,7 @@ WRITE = {"step_id": "write", "capability_id": "compose", "role": "reason", "enab
 
 def _judgment(status="satisfied", met_by=None, quote="Three sites are listed."):
     value = {"status": status, "reason": "The answer says the figure is not in the register.",
-             "evidence_refs": [], "answer_quote": quote if status == "satisfied" else ""}
+             "evidence_refs": [], "answer_quote": quote if status == "satisfied" else "", "aspect": "content"}
     if met_by is not None:
         value["met_by"] = met_by
     return value
@@ -240,7 +240,7 @@ def _check_reply(met_by):
     return json.dumps({"requirements": [{
         "id": "figure", "requirement": "Give the 2025 figure.", "status": "satisfied",
         "reason": "The answer says the register does not give the figure.", "evidence_refs": [],
-        "answer_quote": "Three sites are listed.", "met_by": met_by,
+        "answer_quote": "Three sites are listed.", "met_by": met_by, "aspect": "content",
     }]})
 
 
@@ -421,7 +421,7 @@ def test_a_plan_that_gathers_more_replaces_the_held_answer_and_is_asked_for_once
     # obligations, so this reply is keyed by them.
     judged = lambda met_by: {
         "status": "satisfied", "reason": "Checked against the gathered text.", "evidence_refs": [],
-        "answer_quote": "Three sites are listed", "met_by": met_by,
+        "answer_quote": "Three sites are listed", "met_by": met_by, "aspect": "content",
     }
     harness.replies = ["The 2025 figure is 41.", BETTER, json.dumps({"requirements": {
         "requested_content": judged("stated_gap"), "supported_claims": judged("answer"),

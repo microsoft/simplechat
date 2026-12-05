@@ -31,7 +31,10 @@ export function appendWorkflowCompleteness(parent, tasks) {
         details.appendChild(note);
         for (const item of Array.isArray(report.requirements) ? report.requirements : []) {
             const requirement = document.createElement("p");
-            requirement.textContent = `${item.requirement || ""} — ${item.status || ""}. ${item.reason || ""}`;
+            // A requirement left unmet only in how the answer is laid out never fails the check.
+            const layoutOnly = item.aspect === "presentation" && item.status !== "satisfied"
+                ? " (layout only, not a gap in the answer)" : "";
+            requirement.textContent = `${item.requirement || ""} — ${item.status || ""}${layoutOnly}. ${item.reason || ""}`;
             details.appendChild(requirement);
         }
         parent.appendChild(details);

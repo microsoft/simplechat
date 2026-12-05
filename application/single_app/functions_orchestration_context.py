@@ -63,6 +63,7 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_schema import validate_elicitation_response
 from functions_prompt_metadata import build_prompt_selection_metadata
+from functions_request_calendar import request_calendar
 from functions_model_catalog import ModelCatalogError
 from functions_image_formats import is_reference_image_file_name
 from functions_image_references import parse_image_references
@@ -2696,12 +2697,18 @@ def build_planner_context(
     memory_context=None,
     document_transform_candidates=None,
     selected_sources=None,
+    time_zone=None,
 ):
     """Assemble everything the planner is shown, in one place.
 
     Kept as a single builder so that what the planner sees is auditable and testable
     rather than being spread across the prompt construction. Nothing enters the planner's
     context that is not visible here.
+
+    ``time_zone`` is the turn's validated time zone. ``request_calendar`` gives the planner
+    today's date and weekday and the dates of the weeks around it in that zone, so it reads
+    "this week" or "Monday" from data instead of counting days (from 1.0.6; before, it
+    was given only the UTC time).
 
     ``agents`` are the full catalog records from ``resolve_agent_catalog``; they are
     projected here rather than trusted as-is so the planner is only ever shown the naming
@@ -2716,7 +2723,7 @@ def build_planner_context(
         'clarifications': deepcopy(answered_questions or []),
         'original_message': _text(original_message) if original_message is not None else _text(user_message),
         'request_resolution': request_resolution or {},
-        'request_time_utc': datetime.now(timezone.utc).isoformat(),
+        'request_calendar': request_calendar(time_zone, datetime.now(timezone.utc)),
         'capabilities': capabilities or [],
         'required_capabilities': required_capability_ids(seeds),
         'agents': build_agent_planner_projection(agents),

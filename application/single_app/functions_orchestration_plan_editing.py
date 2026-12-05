@@ -750,6 +750,8 @@ def build_plan_edit_outcome(
         original_message=context['user_message'], request_resolution=resolution,
         answered_questions=context.get('answered_questions'),
         memory_context=memory_context,
+        # The turn's own zone, so a revised plan reads the same calendar as the plan it revises.
+        time_zone=context.get('time_zone'),
     )
     if callable(result_alias_facts) and existing_results:
         # What each earlier result is and the documents behind it, for the plan's rules and

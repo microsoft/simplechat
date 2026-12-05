@@ -395,6 +395,7 @@ def test_observations_compose_through_complete_only_inputs_with_verification_ena
                 'id': f'observation-{index}', 'requirement': f'Describe source observation {index}.',
                 'status': 'satisfied', 'reason': 'The complete supplied observation is quoted.',
                 'evidence_refs': ['findings'], 'answer_quote': unit['record']['values']['detail']['text'],
+                'aspect': 'content',
             } for index, unit in enumerate(units)]})
         raise AssertionError(f'Unexpected model stage: {stage}')
 
