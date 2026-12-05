@@ -114,6 +114,39 @@ def resolve_step_inputs(step, context):
     return readers
 
 
+CALCULATION_OUTPUTS = ('records', 'lineage', 'coverage')
+
+
+def _calculation_incomplete(rule, reader=None, *, output_name=None, outputs_not_produced=None, **counts):
+    """A calculation a compose step cannot answer from, with which input and why (from 1.0.8).
+
+    ``rule`` is a closed code. The input is named by its output and its producer's step and
+    attempt, so the run's log can say which attempt of which calculation left it incomplete
+    (loop proposal, item 14). The step is hashed where it is logged.
+    """
+    diagnostics = {key: value for key, value in counts.items() if type(value) is int}
+    if output_name is None and reader is not None:
+        output_name = reader.reference.output_name
+    if output_name:
+        # ``''`` when no one input is incomplete: the outputs that were not produced say which.
+        diagnostics['calculation_input'] = output_name
+    if reader is not None:
+        producer = reader.reference.producer
+        diagnostics.update(
+            calculation_step_id=producer.step_id, calculation_attempt_index=producer.attempt_index,
+        )
+    if outputs_not_produced:
+        diagnostics['outputs_not_produced'] = ','.join(sorted(outputs_not_produced))
+    return ResultContractError('result_tabular_calculation_incomplete', rule=rule, diagnostics=diagnostics)
+
+
+def _lineage_ids(reader):
+    return {
+        source.get('document_id') for source in reader.lineage_sources()
+        if isinstance(source, dict)
+    }
+
+
 def validate_tabular_requirement_readers(step, readers, service):
     requirement = (step.get('arguments') or {}).get('tabular_requirement')
     if requirement is None:
@@ -211,51 +244,53 @@ def validate_tabular_requirement_readers(step, readers, service):
         ]
         if not calculation_readers:
             return
-        if {reader.reference.output_name for reader in calculation_readers} != {
-            'records', 'lineage', 'coverage',
-        } or len(calculation_readers) != 3:
-            raise ResultContractError('result_tabular_calculation_incomplete')
-        producer = calculation_readers[0].reference.producer
-        if (
-            any(reader.reference.producer != producer for reader in calculation_readers)
-            or any(
-                reader.completeness.status != 'complete'
-                or {
-                    source.get('document_id') for source in reader.lineage_sources()
-                    if isinstance(source, dict)
-                } != required_ids
-                for reader in calculation_readers
+        present = [reader.reference.output_name for reader in calculation_readers]
+        if set(present) != set(CALCULATION_OUTPUTS):
+            raise _calculation_incomplete(
+                'calculation_outputs_missing', calculation_readers[0], output_name='',
+                outputs_not_produced=set(CALCULATION_OUTPUTS) - set(present),
             )
-        ):
-            raise ResultContractError('result_tabular_calculation_incomplete')
+        if len(calculation_readers) != 3:
+            raise _calculation_incomplete(
+                'calculation_outputs_repeated', calculation_readers[0], output_name='',
+                calculation_input_count=len(calculation_readers),
+            )
+        producer = calculation_readers[0].reference.producer
+        by_name = {reader.reference.output_name: reader for reader in calculation_readers}
+        for reader in calculation_readers:
+            if reader.reference.producer != producer:
+                raise _calculation_incomplete('calculation_producers_differ', reader)
+            if reader.completeness.status != 'complete':
+                raise _calculation_incomplete('calculation_input_partial', reader)
+            if _lineage_ids(reader) != required_ids:
+                raise _calculation_incomplete('calculation_sources_differ', reader)
         values = {
             reader.reference.output_name: read_complete_input(reader)
             for reader in calculation_readers
         }
         coverage = values.get('coverage')
-        if (
-            type(values.get('records')) is not list
-            or type(values.get('lineage')) is not list
-            or len(values['records']) != len(values['lineage'])
-            or type(coverage) is not dict
-            or coverage.get('complete') is not True
-            or (coverage.get('operation_spec') or {}).get('version')
-            not in {'tabular-relate-v1', 'tabular-relate-v2'}
-            or coverage.get('source_snapshots') != preparation.get('source_snapshots')
-            or coverage.get('preparation_profile_sha256') != preparation.get('profile_sha256')
-        ):
-            raise ResultContractError('result_tabular_calculation_incomplete')
+        if type(values.get('records')) is not list:
+            raise _calculation_incomplete('calculation_records_invalid', by_name['records'])
+        if type(values.get('lineage')) is not list:
+            raise _calculation_incomplete('calculation_lineage_invalid', by_name['lineage'])
+        if len(values['records']) != len(values['lineage']):
+            raise _calculation_incomplete('calculation_lineage_count_differs', by_name['lineage'])
+        if type(coverage) is not dict or coverage.get('complete') is not True:
+            raise _calculation_incomplete('calculation_coverage_incomplete', by_name['coverage'])
+        if (coverage.get('operation_spec') or {}).get('version') not in {'tabular-relate-v1', 'tabular-relate-v2'}:
+            raise _calculation_incomplete('calculation_operation_unknown', by_name['coverage'])
+        if coverage.get('source_snapshots') != preparation.get('source_snapshots'):
+            raise _calculation_incomplete('calculation_snapshots_differ', by_name['coverage'])
+        if coverage.get('preparation_profile_sha256') != preparation.get('profile_sha256'):
+            raise _calculation_incomplete('calculation_profile_differs', by_name['coverage'])
         manifest = service._load_manifest(calculation_readers[0].reference)
         outputs = manifest.get('outputs') or {}
-        if any(
-            outputs.get(name, {}).get('kind') != kind
-            or (outputs.get(name, {}).get('completeness') or {}).get('status') != 'complete'
-            for name, kind in (
-                ('records', 'records-v1'), ('lineage', 'records-v1'),
-                ('coverage', 'structured-v1'),
-            )
-        ):
-            raise ResultContractError('result_tabular_calculation_incomplete')
+        for name, kind in (('records', 'records-v1'), ('lineage', 'records-v1'), ('coverage', 'structured-v1')):
+            if (
+                outputs.get(name, {}).get('kind') != kind
+                or (outputs.get(name, {}).get('completeness') or {}).get('status') != 'complete'
+            ):
+                raise _calculation_incomplete('calculation_manifest_incomplete', by_name[name])
         return
     if not required_ids <= complete_record_ids:
         raise ResultContractError('result_tabular_records_incomplete')
@@ -266,41 +301,44 @@ def validate_tabular_requirement_readers(step, readers, service):
         if required_ids <= source_ids
     ]
     if len(qualifying) != 1:
-        raise ResultContractError('result_tabular_calculation_incomplete')
+        raise _calculation_incomplete(
+            'calculation_not_single', qualifying[0][0] if qualifying else None, output_name='records',
+            calculation_input_count=len(qualifying),
+        )
     reader = qualifying[0][0]
-    if not {'records', 'lineage', 'coverage'} <= calculation_outputs.get(reader.reference.producer.step_id, set()):
-        raise ResultContractError('result_tabular_calculation_incomplete')
+    produced = calculation_outputs.get(reader.reference.producer.step_id, set())
+    if not set(CALCULATION_OUTPUTS) <= produced:
+        raise _calculation_incomplete(
+            'calculation_outputs_missing', reader, output_name='',
+            outputs_not_produced=set(CALCULATION_OUTPUTS) - produced,
+        )
     manifest = service._load_manifest(reader.reference)
     outputs = manifest.get('outputs') or {}
-    if any(
-        not isinstance(outputs.get(name), dict)
-        or outputs[name].get('kind') != kind
-        or (outputs[name].get('completeness') or {}).get('status') != 'complete'
-        for name, kind in (
-            ('records', 'records-v1'), ('lineage', 'records-v1'), ('coverage', 'structured-v1'),
-        )
-    ):
-        raise ResultContractError('result_tabular_calculation_incomplete')
+    for name, kind in (('records', 'records-v1'), ('lineage', 'records-v1'), ('coverage', 'structured-v1')):
+        if (
+            not isinstance(outputs.get(name), dict)
+            or outputs[name].get('kind') != kind
+            or (outputs[name].get('completeness') or {}).get('status') != 'complete'
+        ):
+            raise _calculation_incomplete('calculation_manifest_incomplete', reader, output_name=name)
     coverage_reader = next((
         candidate for candidate in readers.values()
         if candidate.reference.producer == reader.reference.producer
         and candidate.reference.output_name == 'coverage'
     ), None)
     if coverage_reader is None:
-        raise ResultContractError('result_tabular_calculation_incomplete')
+        raise _calculation_incomplete('calculation_coverage_missing', reader, output_name='coverage')
     coverage = read_complete_input(coverage_reader)
-    if (
-        type(coverage) is not dict
-        or coverage.get('complete') is not True
-        or (coverage.get('operation_spec') or {}).get('version')
-        not in {'tabular-relate-v1', 'tabular-relate-v2'}
-        or {
-            snapshot.get('document_id')
-            for snapshot in coverage.get('source_snapshots') or []
-            if isinstance(snapshot, dict) and snapshot.get('document_id')
-        } != required_ids
-    ):
-        raise ResultContractError('result_tabular_calculation_incomplete')
+    if type(coverage) is not dict or coverage.get('complete') is not True:
+        raise _calculation_incomplete('calculation_coverage_incomplete', coverage_reader)
+    if (coverage.get('operation_spec') or {}).get('version') not in {'tabular-relate-v1', 'tabular-relate-v2'}:
+        raise _calculation_incomplete('calculation_operation_unknown', coverage_reader)
+    if {
+        snapshot.get('document_id')
+        for snapshot in coverage.get('source_snapshots') or []
+        if isinstance(snapshot, dict) and snapshot.get('document_id')
+    } != required_ids:
+        raise _calculation_incomplete('calculation_sources_differ', coverage_reader)
 
 
 def read_complete_input(reader, *, max_bytes=MAX_VALUE_BYTES):

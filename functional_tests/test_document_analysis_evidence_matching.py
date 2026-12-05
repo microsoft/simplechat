@@ -1,7 +1,7 @@
 # test_document_analysis_evidence_matching.py
 """
 Functional tests for general Analyze evidence matching, caveats, notes and validation logging.
-Version: 0.261.477
+Version: 1.0.8
 Implemented in: 0.261.191
 
 Literal source matching precedes lossy normalization as of 0.261.314.
@@ -874,6 +874,11 @@ def test_validation_summary_log_counts_codes_without_model_text(monkeypatch):
         'issue_unmatched_evidence_count': 1,
         'issue_unresolved_finding_count': 1,
         'issue_window_requirement_unresolved_count': 1,
+        # From 1.0.8 (loop proposal, item 26): the sources assigned and read, and the findings
+        # refused for a rule that is neither a stated gap nor an adjudication of evidence.
+        'source_count': 1,
+        'read_source_count': 1,
+        'refused_finding_count': 0,
     }
     assert summary['extra'] == expected
     assert summary['level'] == logging.INFO
