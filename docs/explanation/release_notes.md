@@ -12,6 +12,29 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
     *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
 
+### **(v1.0.11)**
+
+#### New Features
+
+*   **A Calculation Can Stack Tables That Have The Same Columns**
+    *   Two quarters of one export, or one report per region, could not be added together into one table: a calculation could only join tables.
+    *   A calculation can now append tables that have the same columns into one, and keeps which table each row came from, so a total can be given per table or for all of them.
+    *   Tables whose columns differ are not stacked. The calculation is told which tables differ and which columns each one lacks, holds twice or reads differently (a number in one table and a date in another), and corrects its program.
+    *   (Ref: `functions_tabular_relational.py`, `test_orchestration_calculation_stack_dates_readings.py`, `TABULAR_CALCULATION_STACKING_DATE_FORMATS_AND_READINGS.md`)
+
+*   **Dates Written Another Way Can Be Read In A Calculation**
+    *   A calculation read only dates written as 2026-03-15. A column of dates written 03/15/2026 or 15 Mar 2026 2:30 PM was not read as dates.
+    *   The preparation now lists, for each column, the date formats that read every one of its cells, as it already shows the decimal mark. The calculation declares the format the table uses, and every date in that column is then read with it: in a match by effective date, a comparison, the days between two dates, a date shifted by days, the earliest and latest date, and a running total in date order. When two formats both read every cell (01/02/2026), both are listed and the calculation chooses; nothing is guessed.
+    *   A cell the declared format does not read stops the calculation, which is told the column, the format and how many cells it does not read.
+    *   (Ref: `functions_tabular_date_formats.py`, `functions_tabular_relational.py`, `functions_tabular_merge.py`, `TABULAR_CALCULATION_STACKING_DATE_FORMATS_AND_READINGS.md`)
+
+#### Bug Fixes
+
+*   **A Calculation That Reads A Column Against How It Is Written Is Told So**
+    *   The preparation shows how each column is read: as numbers, dates, true or false, or text, and with which decimal mark. A calculation could still declare another reading, such as a total of a date column or a decimal comma over a column written with a decimal point, and the mistake surfaced later as a value that could not be read.
+    *   Such a declaration is now caught before the calculation reads the column. The calculation is told the column, how it is read and what it declared, and corrects its program. A column that reads correctly either way stays the calculation's choice.
+    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `test_tabular_relational_calculations.py`, `test_tabular_formatted_numbers_and_column_profile.py`)
+
 ### **(v1.0.9)**
 
 #### New Features

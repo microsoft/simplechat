@@ -54,6 +54,11 @@ that applies whatever the gated setting says:
   document_limit_exceeded error), 8a2e9af15 (planner log refusal counts), and in the routes
   e7c179a0f (model_scope_type/model_scope_id) and 785b14b7d (public_source_policy).
 
+Recaptured in 1.0.11 (calculations the design deferred). Every difference is the calculation
+program in the capability contracts: the stack step, a dataset's date_formats, and the grammar's
+text on stacking tables, declared date formats and a declared reading that contradicts the
+reading a column was found to have.
+
 Recaptured in 1.0.10 (the answer that reports a workflow proposal is told what its card
 shows). Every difference is a line number in a planner log site: functions_orchestration_schema.py
 and functions_orchestration_workflows.py gained lines above them.
