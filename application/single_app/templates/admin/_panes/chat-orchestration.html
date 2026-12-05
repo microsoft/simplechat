@@ -79,6 +79,11 @@
                         <input type="number" class="form-control" id="chat_orchestration_completeness_max_corrections" name="chat_orchestration_completeness_max_corrections" min="0" max="5" step="1" value="{{ settings.get('chat_orchestration_completeness_max_corrections', 2) }}" aria-describedby="orchestration-corrections-help" />
                         <div class="form-text" id="orchestration-corrections-help">Default: 2, shared by format, visual and completeness repairs. Every correction is checked again. Zero checks without repairing; disabling restores the previous single structural/visual correction.</div>
                     </div>
+                    <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_file_content_check" name="enable_chat_orchestration_file_content_check" aria-describedby="orchestration-file-content-check-help" {% if settings.get('enable_chat_orchestration_file_content_check', true) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_file_content_check">Check Word and PDF content when it is written</label>
+                    </div>
+                    <p class="form-text mb-4" id="orchestration-file-content-check-help">Content prepared for a Word or PDF file is laid out with that file's own rules before it is kept. A rule the content breaks goes back to its author with the rule, where it is and the measurements, for the same bounded correction a slide deck gets. Adds the time of one render for each such file. Off: the rules are applied only when the file is rendered.</p>
                     <h5>
                         <i class="bi bi-check2-square me-2"></i>Plan Approval
                     </h5>
