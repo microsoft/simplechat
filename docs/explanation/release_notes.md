@@ -12,6 +12,30 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
     *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
 
+### **(v1.0.9)**
+
+#### New Features
+
+*   **Word And PDF Content Is Checked When It Is Written**
+    *   A Word or PDF file whose content broke one of the file's rules was refused only when the file was rendered, after the content was kept. The planner was told the rule, but the content's author was not.
+    *   Content prepared for a Word or PDF file is now laid out with that file's own rules when it is written. A rule it breaks goes back to its author with the file's format, the rule, where in the content it is and the measurements, for the same bounded correction a slide deck gets. Content still refused once the correction is spent is kept, and its file step refuses it under the same rule.
+    *   A size rule, such as a table with more columns than Word allows, is now a refusal of the content, so the same content is not rendered again unchanged.
+    *   **Check Word and PDF content when it is written** (Admin Settings, Chat Orchestration) is on by default. It adds the time of one render for each such file. Off, the rules apply only when the file is rendered.
+    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_composition.py`, `functions_office_file_renderers.py`, `admin_settings_fields.py`, `test_orchestration_prepared_file_content_check.py`, `ORCHESTRATION_FILES_AND_RUN_ENDINGS_FIX.md`)
+
+#### Bug Fixes
+
+*   **A Finished Run Is Reported As It Was Saved**
+    *   An error raised after a run was closed, for example while its outcome was logged, made the page report the run as failed with its message not saved, although the answer was saved and the run's record said it had completed.
+    *   What the page is told is now built from the record as it is saved, before the run is closed. An error after that is logged with its stage and changes nothing the page is told.
+    *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_close.py`, `ORCHESTRATION_FILES_AND_RUN_ENDINGS_FIX.md`)
+
+*   **File Renders And Answer Publication Can Be Traced From The Log**
+    *   A render attempt's record now holds the time of each part of the render (reading the content, the content check, layout, writing the file, storing it and the checks around it), the file's format, size and counts, and for a refused file the rule, where it is, the measurements and the renderer's own code. A file not found after it was stored says whether the file or its message was missing.
+    *   An answer that is not confirmed when it is read back after it was published is logged with which read it was, how it ended, its status code, the time since the publish and how the publish ended.
+    *   Codes, counts and times only: no message text, content or user identifier.
+    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_execution.py`, `functions_orchestration_recovery.py`, `functions_orchestration_artifacts.py`, `functions_orchestration_executor.py`, `functions_appinsights.py`)
+
 ### **(v1.0.8)**
 
 #### New Features
