@@ -136,4 +136,6 @@ def log_accepted_plan(
                 extra={'stage': STAGE_PLAN_ACCEPTED, 'error_type': type(exc).__name__},
             )
         except Exception:
+            # Telemetry only: when even this record cannot be written it is dropped, so
+            # the accepted plan goes on exactly as it would without it.
             pass
