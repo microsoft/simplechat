@@ -28,7 +28,7 @@ from functions_orchestration_output_store import OrchestrationOutputStore, Outpu
 from functions_orchestration_registry import (
     CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
 )
-from functions_orchestration_rendering import OrchestrationRenderingService
+from functions_orchestration_rendering import OrchestrationRenderingService, check_prepared_file_content
 from functions_orchestration_result_contracts import (
     InputBinding, ResultContractError, ResultRef, TaskResult, canonical_bytes, canonical_digest,
     narrative_result_ready,
@@ -578,6 +578,8 @@ class OrchestrationServices:
         context.export_catalog = self.export_catalog()
         context.composition_profiles = composition_profiles()
         context.composition_profile_validator = validate_composition_profile
+        # Prepared Word and PDF content is held to its file's rules before it is kept (from 1.0.9).
+        context.prepared_file_check = check_prepared_file_content
         context.execution_deadline_at = record.get("execution_deadline_at")
         context.planning_source_revisions = deepcopy(
             (record.get("seeds") or {}).get("planning_source_revisions") or {},

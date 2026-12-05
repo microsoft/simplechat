@@ -217,6 +217,11 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # what changed in a conversation under a run, and what stood where a plan step belongs.
     "statementkind", "statementcheck", "renderrule", "providercode", "searchstatus",
     "contextchange", "stepvaluekind",
+    # Added in 1.0.9: a renderer's own code before it is classified, and which read of the
+    # message store did not confirm a run's answer, how it ended and how the publication
+    # before it was written (create or replace), and what the check after a file was staged
+    # did not find.
+    "renderercode", "readkind", "readoutcome", "publishoperation", "stagingcheck",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

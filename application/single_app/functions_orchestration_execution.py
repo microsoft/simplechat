@@ -90,6 +90,7 @@ import json
 import logging
 import re
 import threading
+import time
 from copy import deepcopy
 from datetime import datetime, timezone
 from functools import wraps
@@ -297,6 +298,13 @@ def _failure(error):
     return build_failure("execution_interrupted")
 
 
+# Where an error raised after a run was closed came from (from 1.0.9, item 34). It is logged
+# with its type and this stage, and the client is still told the outcome the record holds.
+_AFTER_CLOSE_OUTCOME_LOG = "outcome_log"
+_AFTER_CLOSE_QUESTION_SETTLE = "question_settle"
+_AFTER_CLOSE_RETRY_STATE = "retry_attempt_state"
+
+
 def _log_failure(message, record, error, *, stage="execution"):
     response_type = type(record).__name__
     record = record if isinstance(record, dict) else {}
@@ -322,6 +330,45 @@ def _log_failure(message, record, error, *, stage="execution"):
             "authority_reason": (
                 error.code if isinstance(error, (ResultUnavailableError, ResultContractError)) else None
             ),
+        },
+    )
+
+
+def _log_answer_not_confirmed(
+    record, *, read_kind, read_outcome, error=None, publication=None, published_at=None, finalize_attempt=None,
+):
+    """Why a read of the message store did not confirm a run's answer (from 1.0.9, item 29).
+
+    Which read, how it ended and the store's status codes, the time since the run published
+    the answer, how that publication ended (which try saved it, whether the store
+    acknowledged it and whether its reply held the message) and which attempt this was.
+    Codes, counts and durations only.
+    """
+    record = record if isinstance(record, dict) else {}
+    publication = publication if isinstance(publication, dict) else {}
+    status, sub_status = getattr(error, "status_code", None), getattr(error, "sub_status", None)
+    log_event(
+        "[ORCHESTRATION_RUNS] A read of the message store did not confirm the run's answer.",
+        level=logging.WARNING,
+        extra={
+            **workflow_log_context(
+                run_id=record.get("id"), conversation_id=record.get("conversation_id"),
+                turn_id=record.get("turn_id"),
+            ),
+            "stage": "answer_confirmation", "read_kind": read_kind, "read_outcome": read_outcome,
+            "status_code": status if type(status) is int else None,
+            "sub_status_code": sub_status if type(sub_status) is int else None,
+            "ms_since_publish": (
+                int(max(0.0, time.monotonic() - published_at) * 1000) if published_at is not None else None
+            ),
+            "publish_attempt": publication.get("attempt"),
+            "publish_operation": publication.get("operation"),
+            "publish_acknowledged": publication.get("acknowledged"),
+            "publish_returned_record": publication.get("returned_record"),
+            "publish_status_code": publication.get("status_code"),
+            "finalize_attempt": finalize_attempt,
+            "attempt_index": record.get("attempt_index"),
+            **(exception_log_fields(error) if error is not None else {}),
         },
     )
 
@@ -1114,6 +1161,7 @@ class HarnessExecution:
                 previous.get("role") != "assistant" or previous.get("conversation_id") != conversation_id
                 or ((previous.get("metadata") or {}).get("orchestration") or {}).get("run_id") != self.record["id"]
             ):
+                _log_answer_not_confirmed(self.record, read_kind="answer_before_delivery", read_outcome="different")
                 raise HarnessExecutionError("message_not_saved")
             self._saved_model_metadata = {
                 key: previous[key] for key in _MODEL_METADATA_FIELDS
@@ -1394,9 +1442,9 @@ class HarnessExecution:
         except Exception as error:
             _log_failure("A saved outgoing action could not be displayed live.", self.record, error)
 
-    def _pending_action_payload(self):
+    def _pending_action_payload(self, record=None):
         try:
-            record = self._final_record or self.lease.read()
+            record = record or self._final_record or self.lease.read()
             action_ids = record.get("m365_pending_action_ids") or []
             if not action_ids:
                 return {}
@@ -1733,7 +1781,10 @@ class HarnessExecution:
                 self.record.get("user_message_id"), self.record.get("turn_id"), status,
             )
         except Exception as exc:
-            _log_failure("A question's planning status could not be settled.", self.record, exc)
+            _log_failure(
+                "A question's planning status could not be settled.", self.record, exc,
+                stage=_AFTER_CLOSE_QUESTION_SETTLE,
+            )
 
     def _finalize(self, result, error, *, refreshes=0):
         # Recovery is an application-owned store dependency, not an import-time dependency.
@@ -2113,13 +2164,26 @@ class HarnessExecution:
             return self._finalize(result, exc, refreshes=refreshes + 1)
         if latest_outputs != outputs or latest_artifacts != artifacts:
             return self._finalize(result, error, refreshes=refreshes + 1)
-        self.lease.publish_message(document)
-        saved = self.lease.message_container.read_item(
-            item=message_id, partition_key=self.record["conversation_id"],
-        )
+        publication = self.lease.publish_message(document)
+        published_at = time.monotonic()
+        confirmation = {
+            "read_kind": "answer_after_publish", "publication": publication, "published_at": published_at,
+            "finalize_attempt": refreshes + 1,
+        }
+        try:
+            saved = self.lease.message_container.read_item(
+                item=message_id, partition_key=self.record["conversation_id"],
+            )
+        except Exception as exc:
+            _log_answer_not_confirmed(
+                self.record, **confirmation, error=exc,
+                read_outcome="not_found" if isinstance(exc, CosmosResourceNotFoundError) else "failed",
+            )
+            raise
         if not publication_documents_match(
             document, {key: value for key, value in saved.items() if not key.startswith("_")},
         ):
+            _log_answer_not_confirmed(self.record, **confirmation, read_outcome="different")
             raise HarnessExecutionError("message_not_saved")
         # Publication preserves an administrator's earlier retraction of this reply.
         blocked = document.get("role") == "safety"
@@ -2127,7 +2191,7 @@ class HarnessExecution:
             answer, documents, web, tools = document["content"], [], [], []
             m365_citations = []
         checked = CHECK_METADATA in (document.get("metadata") or {})
-        self.lease.update({
+        saved_record = self.lease.update({
             "assistant_message_id": message_id, "message_saved": True, "finalization_status": "saved",
             "chat_content_checked_output": checked, "chat_content_output_pending": False,
         })
@@ -2143,22 +2207,11 @@ class HarnessExecution:
             self._mirror_to_shared_thread(saved)
             # Usage reporting counts plans like any other reply, once per run and model.
             log_plan_token_usage(self.record, usage_rows, status=status, message_id=message_id)
-        finalized = self.lease.close(release=True)
-        self._released = True
-        self._final_record = finalized
-        root_failure = next(
-            (failure for failure in failures if failure.get("code") != "dependency_unavailable"),
-            failures[0] if failures else None,
-        )
-        log_chat_execution_outcome(
-            execution_path="orchestration", status=status, outcome=outcome,
-            conversation_id=self.record["conversation_id"], run_id=self.record["id"],
-            turn_id=self.record.get("turn_id"), failure=root_failure,
-            application_version=getattr(getattr(self._bootstrap, "config", None), "VERSION", None),
-            attempt_index=finalized.get("attempt_index"), message_saved=True,
-        )
-        self._settle_question(status)
-        public = public_execution_fields(finalized)
+        # What the client is told is built from the record as the close saves it, before the
+        # close (from 1.0.9, item 34). Once the run is closed, nothing changes it: an error
+        # after the close is logged with its type and stage. On 0.261.490 an error after the
+        # close told the client that runs their saved records called completed had failed.
+        public = public_execution_fields({**saved_record, "execution_lease": None})
         frame = build_run_done_event(
             self.record["conversation_id"], message_id=message_id, run_id=self.record["id"],
             turn_id=self.record.get("turn_id"), full_content=answer, citations=documents,
@@ -2176,9 +2229,31 @@ class HarnessExecution:
         payload.update({
             "metadata": document.get("metadata") or {}, "role": document["role"],
             "replace_content": True, "blocked": blocked,
-            **self._pending_action_payload(),
+            # The saved record holds the run's outgoing actions as the close keeps them.
+            **self._pending_action_payload(saved_record),
         })
-        return [build_content_event(answer), serialize_sse(strip_private_chat_checks(payload))]
+        frames = [build_content_event(answer), serialize_sse(strip_private_chat_checks(payload))]
+        finalized = self.lease.close(release=True)
+        self._released = True
+        self._final_record = finalized
+        root_failure = next(
+            (failure for failure in failures if failure.get("code") != "dependency_unavailable"),
+            failures[0] if failures else None,
+        )
+        try:
+            log_chat_execution_outcome(
+                execution_path="orchestration", status=status, outcome=outcome,
+                conversation_id=self.record["conversation_id"], run_id=self.record["id"],
+                turn_id=self.record.get("turn_id"), failure=root_failure,
+                application_version=getattr(getattr(self._bootstrap, "config", None), "VERSION", None),
+                attempt_index=finalized.get("attempt_index"), message_saved=True,
+            )
+        except Exception as exc:
+            _log_failure(
+                "A closed run's outcome could not be logged.", self.record, exc, stage=_AFTER_CLOSE_OUTCOME_LOG,
+            )
+        self._settle_question(status)
+        return frames
 
     def _finish(self, result, error):
         try:
@@ -2227,12 +2302,20 @@ class HarnessExecution:
                 # The attempt store is application-owned and must remain deferred until execution.
                 from functions_chat_retry import set_retry_attempt_state
 
-                set_retry_attempt_state(
-                    self.lease.message_container, self.record["conversation_id"],
-                    self.record.get("user_message_id"), state,
-                    error=(self._final_record or {}).get("error") if state != "completed" else None,
-                    run_id=self.record["id"],
-                )
+                try:
+                    set_retry_attempt_state(
+                        self.lease.message_container, self.record["conversation_id"],
+                        self.record.get("user_message_id"), state,
+                        error=(self._final_record or {}).get("error") if state != "completed" else None,
+                        run_id=self.record["id"],
+                    )
+                except Exception as exc:
+                    # The run is closed and its frames are built: what the client is told
+                    # stays the saved outcome (from 1.0.9, item 34).
+                    _log_failure(
+                        "A retried question's attempt state could not be saved.", self.record, exc,
+                        stage=_AFTER_CLOSE_RETRY_STATE,
+                    )
         return list(self._frames)
 
     def credential_continuation_status(self, item):
