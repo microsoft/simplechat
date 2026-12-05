@@ -404,16 +404,22 @@ def _answer_visuals(step, settings, context):
     }
 
 
-# What the candidate holds where its author placed an image (from 0.261.553). From 1.0.8 the
-# check and its corrections read an image token where its author wrote it, as they read a
-# chart token (loop proposal, item 51): the server places the image there only after the
-# check. Before, the check read the image the server had put in the token's place, and was
-# told so; a correction could not put the token back.
+# What the candidate holds where its author placed an image (from 0.261.553). Under the claim
+# check (from 1.0.8) the check and its corrections read an image token where its author wrote
+# it, as they read a chart token (loop proposal, item 51): the server places the image there
+# only after the check. The check made on the whole answer still reads the image the server
+# put in the token's place, and is told so, as before; a correction cannot put the token back.
 IMAGE_REPRESENTATION = (
     'Each image of the answer is the token its author wrote, [[image:<asset id>]] or a Markdown '
     'image whose address begins asset:, where the image is to appear. When the answer is '
     'delivered the server puts each image named in images at its token, with its caption, and '
     'adds after the answer any image it holds no token for. A token states nothing to assess.'
+)
+IMAGE_PLACED_REPRESENTATION = (
+    'The server has already replaced each image token the author wrote with that image: a '
+    'Markdown image whose address begins asset:, followed by its caption. The candidate '
+    'therefore holds no image token. Where a token stood, and how it was written, is not '
+    'assessed.'
 )
 
 
@@ -1121,15 +1127,17 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 _compose_correction(error, outputs), native_audit_policy(audit_contract),
             ) if part)
 
-        def prepared_values(response, placed=True):
+        def prepared_values(response, placed=True, images_placed=None):
             """The declared outputs a reply holds, validated.
 
             ``placed`` is False for the text the answer check and its corrections read: a chart
             token stays where its author wrote it. The author was told to write the token, so
             a check that reads the chart the server puts there finds the token missing, and no
-            correction can put it back. From 1.0.8 an image token stays too (item 51); the
-            format validation still reads the images placed.
+            correction can put it back. ``images_placed`` is False where an image token stays
+            too: under the claim check, from 1.0.8 (item 51). It follows ``placed`` when not
+            given, and the format validation still reads the images placed.
             """
+            images_placed = placed if images_placed is None else images_placed
             if type(response) is not str or not response.strip():
                 if audit_contract:
                     raise NativeAuditAnswerError('native_answer_json_invalid')
@@ -1156,7 +1164,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             # its token, or after the content, with its AI-illustration caption, and may reference
             # no other image, even when none arrived. Content without image inputs is left to
             # Render, which resolves nothing else.
-            for specification in outputs if placed and (images or missing_images) else ():
+            for specification in outputs if images_placed and (images or missing_images) else ():
                 value = values[specification['name']]
                 if specification['kind'] == 'markdown-v1' and type(value) is str:
                     values[specification['name']] = place_image_tokens(value, titles)
@@ -1290,13 +1298,15 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         native_preparations[rendered] = preparation
         # A check saved before the claim check setting changed finishes under its own policy.
         check_policy = _saved_check_policy(saved_completeness, check_policy)
+        # Under the claim check an image token is read where its author wrote it (item 51).
+        tokens_read = check_policy.get(CLAIM_CHECK_POLICY_KEY) is True
         recheck()
         response = saved_completeness['original'] if saved_completeness else write()
         recheck()
         if check_policy['enabled']:
             def normalized_candidate(candidate):
                 try:
-                    prepared = prepared_values(candidate, placed=False)
+                    prepared = prepared_values(candidate, placed=False, images_placed=not tokens_read)
                 except ValueError:
                     return candidate
                 return prepared[outputs[0]['name']] if plain_text else json.dumps(prepared, ensure_ascii=False)
@@ -1467,7 +1477,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             'Assess the requested explanation and honest limitations against those facts.'
                         ),
                     } if audit_contract else {}),
-                    **({'image_representation': IMAGE_REPRESENTATION} if images else {}),
+                    **({'image_representation': (
+                        IMAGE_REPRESENTATION if tokens_read else IMAGE_PLACED_REPRESENTATION
+                    )} if images else {}),
                     'visual_requirements': _compose_visual_rules(step, {}),
                 },
                 evidence=completeness_evidence,

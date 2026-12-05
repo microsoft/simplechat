@@ -780,12 +780,14 @@ def test_an_image_token_is_read_where_its_author_wrote_it(runtime):
     print("Testing what the check reads of an image...")
     composition = runtime.composition
     assert "the token its author wrote" in composition.IMAGE_REPRESENTATION
-    # The text the check reads keeps each image token where it was written, as a chart token is
-    # kept; the images are placed in the answer that is delivered.
-    assert (
-        "for specification in outputs if placed and (images or missing_images) else ():"
-        in _source("functions_orchestration_composition.py")
-    )
+    # Under the claim check the text the check reads keeps each image token where it was
+    # written, as a chart token is kept; the images are placed in the answer that is delivered.
+    # The check made on the whole answer reads them placed, as before.
+    source = _source("functions_orchestration_composition.py")
+    assert "for specification in outputs if images_placed and (images or missing_images) else ():" in source
+    assert "tokens_read = check_policy.get(CLAIM_CHECK_POLICY_KEY) is True" in source
+    assert "prepared_values(candidate, placed=False, images_placed=not tokens_read)" in source
+    assert "holds no image token" in composition.IMAGE_PLACED_REPRESENTATION
     assert claims.unaccounted_parts(f"{FEE}\n[[image:asset_1]]\n![A page](asset:page_1.png)\n", [FEE]) == []
     print("Test passed!")
 
