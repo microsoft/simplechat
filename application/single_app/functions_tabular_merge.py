@@ -51,6 +51,7 @@ import zipfile
 from xml.etree import ElementTree
 
 from functions_ooxml_package_guard import UnreadablePackageError, first_unsafe_xml_part
+from functions_tabular_date_formats import DateFormatCandidates
 from functions_tabular_transformations import (
     TABULAR_VALUE_KINDS, tabular_cell_date, tabular_column_reading, tabular_number_readings,
     tabular_value_kind,
@@ -887,7 +888,9 @@ TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH = 120
 TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES = 24 * 1024
 
 
-def _column_values(value_kinds, two_readings, text_values, long_text, point_only=None, date_ranges=None):
+def _column_values(
+    value_kinds, two_readings, text_values, long_text, point_only=None, date_ranges=None, date_formats=None,
+):
     """What each column's cells hold, and the text that sits among a column's numbers.
 
     Counts for every column. For a column that holds numbers and also text, the distinct text
@@ -906,6 +909,12 @@ def _column_values(value_kinds, two_readings, text_values, long_text, point_only
         entry["reads_as"] = reading["reads_as"]
         if "decimal_mark" in reading:
             entry["decimal_mark"] = reading["decimal_mark"]
+        formats = (date_formats or {}).get(column)
+        if formats and reading["reads_as"] != "date":
+            # The formats of a closed list that read every filled cell of a column that does
+            # not read as ISO 8601 dates (from 1.0.7), as the decimal mark is reported. The
+            # program declares one in its dataset's date_formats; nothing here chooses.
+            entry["date_formats"] = formats
         if (date_ranges or {}).get(column):
             # The earliest and latest date the column's date cells write (from 0.261.546). A
             # question that says "yesterday" or "tonight" is read against today's date,
@@ -984,6 +993,8 @@ def prepare_tabular_source_context(
         two_readings = dict.fromkeys(columns, 0)
         point_only = dict.fromkeys(columns, 0)
         date_ranges = dict.fromkeys(columns)
+        # The date formats that still read every filled cell of each column; None once none does.
+        date_candidates = {column: DateFormatCandidates() for column in columns}
         # The distinct text a column holds, kept only while it is a short list: None once a
         # column has more distinct text values than can be listed.
         text_values = {column: {} for column in columns}
@@ -1010,6 +1021,11 @@ def prepare_tabular_source_context(
                 cell = row[column]
                 kind = tabular_value_kind(cell)
                 kinds[kind] += 1
+                candidates = date_candidates[column]
+                if candidates is not None:
+                    candidates.add(cell)
+                    if candidates.exhausted:
+                        date_candidates[column] = None
                 if kind in ("numeric_text", "comma_decimal_text"):
                     point, comma = tabular_number_readings(cell)
                     two_readings[column] += int(point is not None and comma is not None and point != comma)
@@ -1112,7 +1128,10 @@ def prepare_tabular_source_context(
             # What each column's cells hold, as the calculation reads them. numeric_text is
             # text that writes a number; text is a cell no numeric operation can read.
             "column_values": _column_values(
-                value_kinds, two_readings, text_values, long_text, point_only, date_ranges,
+                value_kinds, two_readings, text_values, long_text, point_only, date_ranges, {
+                    column: candidates.formats()
+                    for column, candidates in date_candidates.items() if candidates is not None
+                },
             ),
         }
         if len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 96 * 1024:
