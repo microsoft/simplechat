@@ -23,6 +23,7 @@ the step is told to copy them verbatim after the claims they support (0.261.303)
 Microsoft 365 answers avoid routine provenance introductions without losing disclosures (0.261.305).
 """
 
+import hashlib
 import json
 import logging
 import re
@@ -31,6 +32,10 @@ from copy import deepcopy
 from jsonschema import Draft202012Validator
 
 from content_screening.contracts import ScreeningError
+from functions_answer_gathering import (
+    ANSWER_AGAIN_POLICY, GATHER_POLICY, GATHER_STAGE, GATHERED_WRITE_POLICY, gather_response_format,
+    gather_statements, size_of, statements_as_pieces,
+)
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
@@ -74,8 +79,8 @@ from functions_orchestration_visuals import (
 )
 from functions_orchestration_workflow_context import resolve_turn_time_zone, workflow_answer_time_line
 from functions_task_completeness import (
-    ANSWER_CHECK_LIMITATION, answer_deliverable_with_gaps, check_and_correct, completeness_policy,
-    stated_gap_requirements,
+    ANSWER_CHECK_LIMITATION, CLAIM_CHECK_POLICY_KEY, answer_deliverable_with_gaps, check_and_correct,
+    check_measures, completeness_policy, stated_gap_requirements,
     fails_content_check, public_completeness_report,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
@@ -399,16 +404,115 @@ def _answer_visuals(step, settings, context):
     }
 
 
-# What the candidate holds where its author wrote an image token (from 0.261.553). The
-# server has already replaced each token before the candidate is checked, so a check that was
-# told only the author's rule ("place the token on its own line") found the token missing in
-# an answer that showed its image, twice in one test run.
+# What the candidate holds where its author placed an image (from 0.261.553). Under the claim
+# check (from 1.0.8) the check and its corrections read an image token where its author wrote
+# it, as they read a chart token (loop proposal, item 51): the server places the image there
+# only after the check. The check made on the whole answer still reads the image the server
+# put in the token's place, and is told so, as before; a correction cannot put the token back.
 IMAGE_REPRESENTATION = (
+    'Each image of the answer is the token its author wrote, [[image:<asset id>]] or a Markdown '
+    'image whose address begins asset:, where the image is to appear. When the answer is '
+    'delivered the server puts each image named in images at its token, with its caption, and '
+    'adds after the answer any image it holds no token for. A token states nothing to assess.'
+)
+IMAGE_PLACED_REPRESENTATION = (
     'The server has already replaced each image token the author wrote with that image: a '
     'Markdown image whose address begins asset:, followed by its caption. The candidate '
     'therefore holds no image token. Where a token stood, and how it was written, is not '
     'assessed.'
 )
+
+
+def _reply_tokens(invoke, model, copies):
+    """The reply length a call needs when its reply copies ``copies`` (from 1.0.8).
+
+    The binding's own reply length, and the length of the text the reply copies, within the
+    model's output limit (loop proposal, section 6.5, item 5). A call that copies nothing keeps
+    the binding's own. A reply cut at its length is still asked for again with a larger one.
+    """
+    base = getattr(invoke, 'output_tokens', None)
+    if not isinstance(copies, str) or type(base) is not int:
+        return base
+    # Context budgeting is an execution dependency, not a bootstrap dependency.
+    from functions_workflow_context import calculate_workflow_context_budget
+
+    sized = calculate_workflow_context_budget(
+        [{'role': 'assistant', 'content': copies}], model,
+        provider=getattr(invoke, 'provider', None), output_tokens=base,
+    )
+    wanted = base + sized['input_tokens']
+    limit = sized.get('max_output_tokens')
+    return min(wanted, limit) if type(limit) is int and limit > 0 else wanted
+
+
+def _saved_check_policy(saved_state, policy):
+    """The policy a saved check finishes under (decision 4 of section 6.7).
+
+    A check saved before the claim check setting changed finishes under the policy it was
+    saved with; any other difference is a check of something else, as before.
+    """
+    saved = saved_state.get('policy') if isinstance(saved_state, dict) else None
+    if not isinstance(saved, dict) or saved == policy:
+        return policy
+    other = lambda value: {key: item for key, item in value.items() if key != CLAIM_CHECK_POLICY_KEY}
+    return dict(saved) if other(saved) == other(policy) else policy
+
+
+def _answer_check_logged(step, context, state, *, retained=False, gathering=None):
+    """One record of what an answer's check and corrections came to (section 6.6; from 1.0.8).
+
+    Counts and closed codes only, for every check of an answer, whichever way it was made.
+    """
+    log_event(
+        '[ORCHESTRATION_EXECUTOR] Answer check measured.',
+        extra={
+            **workflow_log_context(
+                run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+            ),
+            'stage': 'task_completeness', 'retained_final_answer': retained,
+            **check_measures(state),
+            **_gathering_fields(gathering),
+        },
+    )
+
+
+def _contract_error_fields(error):
+    """Which rule a result contract error names and, for a calculation a compose step could not
+    answer from, which of its inputs, from which step and attempt (loop proposal, item 14; from
+    1.0.8). Closed codes, counts and a hashed step only."""
+    if not isinstance(error, ResultContractError):
+        return {}
+    fields = {}
+    if type(error.rule) is str and re.fullmatch(r'[a-z][a-z0-9_]{0,79}', error.rule):
+        fields['validation_rule'] = error.rule
+    diagnostics = error.diagnostics if isinstance(error.diagnostics, dict) else {}
+    if type(diagnostics.get('calculation_input')) is str:
+        fields['calculation_input'] = diagnostics['calculation_input']
+    if type(diagnostics.get('calculation_step_id')) is str and diagnostics['calculation_step_id']:
+        fields['producer_step_id_hash'] = hashlib.sha256(
+            diagnostics['calculation_step_id'].encode('utf-8', errors='replace'),
+        ).hexdigest()
+    for key in ('calculation_attempt_index', 'calculation_input_count'):
+        if type(diagnostics.get(key)) is int:
+            fields[key] = diagnostics[key]
+    if type(diagnostics.get('outputs_not_produced')) is str:
+        fields['outputs_not_produced'] = diagnostics['outputs_not_produced']
+    return fields
+
+
+def _gathering_fields(gathering):
+    """What writing an answer from its inputs took, in counts (section 6.5; from 1.0.8)."""
+    if not isinstance(gathering, dict):
+        return {}
+    return {
+        'answer_write_count': gathering.get('writes', 0),
+        'gather_round_count': gathering.get('rounds', 0),
+        'gather_call_count': gathering.get('calls', 0),
+        'gather_asked_again_count': gathering.get('asked_again', 0),
+        'divided_input_count': gathering.get('divided', 0),
+        'gathered_statement_count': gathering.get('statement_count', 0),
+    }
 
 
 def _step_scope(step, context):
@@ -594,7 +698,9 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 reader.recheck()
 
         recheck()
-        if sum(item.size_bytes for item in task.outputs) > MAX_VALUE_BYTES:
+        # A check made claim by claim gives the evidence to as many calls as it needs; each
+        # input is still read whole, within its own limit.
+        if policy.get(CLAIM_CHECK_POLICY_KEY) is not True and sum(item.size_bytes for item in task.outputs) > MAX_VALUE_BYTES:
             raise ResultContractError('result_requires_streaming')
         candidate = read_complete_input(readers[reference.output_name])
         evidence = {
@@ -607,24 +713,30 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
         store = getattr(context, 'completeness_store', None)
         binding = getattr(context, 'completeness_binding', None)
         saved = store.load_completeness(step['step_id'], binding=binding) if store is not None else None
+        policy = _saved_check_policy(saved, policy)
         invoke = context.invoke_prompt
+        model = getattr(invoke, 'model_metadata', None) or context.gpt_model or ''
         # Context budgeting is an execution dependency, not a bootstrap dependency.
         from functions_workflow_context import WorkflowContextBudgetError, calculate_workflow_context_budget
 
-        def invoke_check(messages, stage, *, response_format=None):
+        def invoke_check(messages, stage, *, response_format=None, copies=None):
             recheck()
+            reply_tokens = _reply_tokens(invoke, model, copies)
             audit = calculate_workflow_context_budget(
-                messages, getattr(invoke, 'model_metadata', None) or context.gpt_model or '',
-                provider=getattr(invoke, 'provider', None), output_tokens=getattr(invoke, 'output_tokens', None),
+                messages, model, provider=getattr(invoke, 'provider', None), output_tokens=reply_tokens,
             )
             if audit['decision'] != 'full_input':
                 raise WorkflowContextBudgetError(audit)
             reply = invoke(messages, stage=stage, metadata={
                 'run_id': context.run_id, 'step_id': step['step_id'], 'json_output': True,
                 **({'response_format': response_format} if response_format is not None else {}),
+                **({'output_tokens': reply_tokens} if copies is not None and type(reply_tokens) is int else {}),
             })
             recheck()
             return reply
+
+        # A call whose reply copies a text is given the length it needs (section 6.5).
+        invoke_check.reply_copies = True
 
         def checkpoint(value):
             value['model_binding'] = step.get('model_binding') or {'model_id': str(context.gpt_model or '')}
@@ -654,6 +766,8 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 '[ORCHESTRATION_EXECUTOR] Retained final-answer verification unavailable.',
             ),
         )
+        # A retained final answer is never corrected: its findings are reported with it.
+        _answer_check_logged(step, context, state, retained=True)
     except MixedSourceCancellationError:
         raise
     except Exception as error:
@@ -712,12 +826,26 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
 
     workflow_results_error = ()
     completeness_report = None
+    # What writing the answer took, for the run's log (section 6.5; from 1.0.8).
+    gathering = {'writes': 0, 'rounds': 0, 'calls': 0, 'asked_again': 0, 'divided': 0, 'statement_count': 0}
     try:
+        # Under the check made claim by claim the answer step writes from its inputs in as many
+        # calls as they need, and the check asks the original inputs (from 1.0.8). Without that
+        # check nothing asks the inputs after a gathering, so the answer is written in one call.
+        early_policy = completeness_policy(
+            settings, 'chat_orchestration', semantic_review=step['arguments'].get('semantic_review', 'auto'),
+        )
+        answer_by_claims = (
+            early_policy['enabled'] and early_policy.get('semantic_enabled', True)
+            and early_policy.get(CLAIM_CHECK_POLICY_KEY) is True
+        )
         with service.read_operation():
             readers = resolve_step_inputs(step, context)
             validate_tabular_requirement_readers(step, readers, service)
             recheck()
-            if sum(reader.reference.size_bytes for reader in readers.values()) > MAX_VALUE_BYTES:
+            # Each input is read whole, within its own limit. Their sum is a limit only of an
+            # answer written in one call.
+            if not answer_by_claims and sum(reader.reference.size_bytes for reader in readers.values()) > MAX_VALUE_BYTES:
                 raise ResultContractError('result_requires_streaming')
             # Generated images are placed by token; their descriptors are not source material.
             image_names = [name for name, reader in readers.items() if reader.result_kind == IMAGE_ASSET_KIND]
@@ -848,36 +976,45 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             messages.append({'role': 'system', 'content': time_line})
         if workflow_results_policy:
             messages.append({'role': 'system', 'content': workflow_results_policy})
+        user_payload = {
+            'request': context.user_request,
+            'instruction': step['arguments']['instruction'],
+            'inputs': model_inputs, 'outputs': outputs,
+            **({'native_audit_contract': audit_contract} if audit_contract else {}),
+            **({'profiles': profiles} if profiles else {}),
+            **({'unavailable_inputs': [
+                {'name': item['name'], 'reason': item['reason']} for item in missing
+            ]} if missing else {}),
+            **({'images': [
+                {
+                    'token': f"asset:{image['asset_id']}" if transform_context is not None
+                    else f"[[image:{image['asset_id']}]]",
+                    'title': image['title'],
+                } for image in images
+            ]} if images else {}),
+            **({'unavailable_images': [
+                {'name': item['name'], 'reason': item['reason']} for item in missing_images
+            ]} if missing_images else {}),
+            **({'existing_charts': build_existing_charts_note(charts)} if charts else {}),
+        }
         messages.append({
             'role': 'user',
-            'content': json.dumps({
-                'request': context.user_request,
-                'instruction': step['arguments']['instruction'],
-                'inputs': model_inputs, 'outputs': outputs,
-                **({'native_audit_contract': audit_contract} if audit_contract else {}),
-                **({'profiles': profiles} if profiles else {}),
-                **({'unavailable_inputs': [
-                    {'name': item['name'], 'reason': item['reason']} for item in missing
-                ]} if missing else {}),
-                **({'images': [
-                    {
-                        'token': f"asset:{image['asset_id']}" if transform_context is not None
-                        else f"[[image:{image['asset_id']}]]",
-                        'title': image['title'],
-                    } for image in images
-                ]} if images else {}),
-                **({'unavailable_images': [
-                    {'name': item['name'], 'reason': item['reason']} for item in missing_images
-                ]} if missing_images else {}),
-                **({'existing_charts': build_existing_charts_note(charts)} if charts else {}),
-            }, ensure_ascii=False, allow_nan=False, separators=(',', ':')),
+            'content': json.dumps(user_payload, ensure_ascii=False, allow_nan=False, separators=(',', ':')),
         })
-        audit = calculate_workflow_context_budget(
-            messages, getattr(invoke, 'model_metadata', None) or context.gpt_model or '',
-            provider=getattr(invoke, 'provider', None),
-            output_tokens=getattr(invoke, 'output_tokens', None),
-        )
-        if audit['decision'] != 'full_input':
+        model = getattr(invoke, 'model_metadata', None) or context.gpt_model or ''
+
+        def budget_of(request_messages, output_tokens=None):
+            return calculate_workflow_context_budget(
+                request_messages, model, provider=getattr(invoke, 'provider', None),
+                output_tokens=getattr(invoke, 'output_tokens', None) if output_tokens is None else output_tokens,
+            )
+
+        audit = budget_of(messages)
+        # An answer bound to the native evidence of a calculation, and a document transformation,
+        # are written from their whole inputs: their statements would not be the facts or the
+        # text they are bound to.
+        can_gather = answer_by_claims and not audit_contract and transform_context is None
+        if audit['decision'] != 'full_input' and not can_gather:
             raise WorkflowContextBudgetError(audit)
         metadata = {
             'run_id': context.run_id, 'step_id': step['step_id'],
@@ -889,6 +1026,86 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             metadata['json_output'] = True
         if audit_contract:
             metadata['response_format'] = native_audit_response_format(audit_contract)
+
+        def gather_call(payload, names):
+            # One gathering call: the request, the instruction and a group of inputs. Its reply
+            # is given the binding's own length, not the answer's (section 6.5, item 5).
+            gather_messages = [
+                {'role': 'system', 'content': GATHER_POLICY},
+                {'role': 'user', 'content': json.dumps({
+                    'request': context.user_request, 'instruction': step['arguments']['instruction'], **payload,
+                }, ensure_ascii=False, allow_nan=False, separators=(',', ':'))},
+            ]
+            gather_audit = budget_of(gather_messages)
+            if gather_audit['decision'] != 'full_input':
+                raise WorkflowContextBudgetError(gather_audit)
+            recheck()
+            reply = invoke(gather_messages, stage=GATHER_STAGE, metadata={
+                'run_id': context.run_id, 'step_id': step['step_id'], 'json_output': True,
+                'response_format': gather_response_format(names),
+            })
+            recheck()
+            return reply
+
+        def write(findings=None, previous=None):
+            """The answer step (section 6.5; from 1.0.8).
+
+            One call when the inputs fit it, which is the smallest case. Otherwise the answer is
+            written from the statements gathered from the inputs in as many calls as they need,
+            gathered again from the statements when those do not fit. ``findings`` are the
+            check's findings of requested items no claim of ``previous`` addressed: the inputs
+            are read for those items, and the reply is given the length of the answer it rewrites.
+            """
+            focus = [
+                finding['requested_item'] for finding in findings or ()
+                if isinstance(finding, dict) and isinstance(finding.get('requested_item'), str)
+            ]
+            statements = None
+            while True:
+                if statements is None and not findings:
+                    write_messages, write_audit, reply_tokens = messages, audit, None
+                else:
+                    payload = dict(user_payload)
+                    notes = []
+                    if statements is not None:
+                        payload.pop('inputs', None)
+                        payload['inputs_described'] = {
+                            name: {key: entry[key] for key in ('kind', 'completeness', 'source_coverage') if key in entry}
+                            for name, entry in model_inputs.items()
+                        }
+                        payload['gathered_statements'] = statements
+                        notes.append(GATHERED_WRITE_POLICY)
+                    if findings:
+                        payload['previous_answer'] = previous
+                        payload['missing_items'] = focus
+                        notes.append(ANSWER_AGAIN_POLICY)
+                    write_messages = [
+                        *messages[:-1], *({'role': 'system', 'content': note} for note in notes),
+                        {'role': 'user', 'content': json.dumps(
+                            payload, ensure_ascii=False, allow_nan=False, separators=(',', ':'),
+                        )},
+                    ]
+                    reply_tokens = _reply_tokens(invoke, model, previous) if findings else None
+                    write_audit = budget_of(write_messages, reply_tokens)
+                if write_audit['decision'] == 'full_input':
+                    gathering['writes'] += 1
+                    recheck()
+                    reply = invoke(write_messages, stage=ANSWER_COMPOSE_STAGE, metadata={
+                        **metadata, **({'output_tokens': reply_tokens} if type(reply_tokens) is int else {}),
+                    })
+                    recheck()
+                    return reply
+                if not can_gather:
+                    raise WorkflowContextBudgetError(write_audit)
+                material = model_inputs if statements is None else statements_as_pieces(statements)
+                gathered = gather_statements(material, gather_call, focus=focus, counts=gathering)
+                gathering['rounds'] += 1
+                if statements is not None and size_of(gathered) >= size_of(statements):
+                    # Gathering again left as much to write from as before: it would not end.
+                    raise ResultContractError('result_statements_not_smaller', rule='statements_not_smaller')
+                statements = gathered
+                gathering['statement_count'] = len(statements)
+
         titles = {image['asset_id']: image['title'] for image in images}
         native_preparations = {}
         native_validation_code = None
@@ -910,14 +1127,17 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 _compose_correction(error, outputs), native_audit_policy(audit_contract),
             ) if part)
 
-        def prepared_values(response, placed=True):
+        def prepared_values(response, placed=True, images_placed=None):
             """The declared outputs a reply holds, validated.
 
             ``placed`` is False for the text the answer check and its corrections read: a chart
             token stays where its author wrote it. The author was told to write the token, so
             a check that reads the chart the server puts there finds the token missing, and no
-            correction can put it back.
+            correction can put it back. ``images_placed`` is False where an image token stays
+            too: under the claim check, from 1.0.8 (item 51). It follows ``placed`` when not
+            given, and the format validation still reads the images placed.
             """
+            images_placed = placed if images_placed is None else images_placed
             if type(response) is not str or not response.strip():
                 if audit_contract:
                     raise NativeAuditAnswerError('native_answer_json_invalid')
@@ -944,7 +1164,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             # its token, or after the content, with its AI-illustration caption, and may reference
             # no other image, even when none arrived. Content without image inputs is left to
             # Render, which resolves nothing else.
-            for specification in outputs if images or missing_images else ():
+            for specification in outputs if images_placed and (images or missing_images) else ():
                 value = values[specification['name']]
                 if specification['kind'] == 'markdown-v1' and type(value) is str:
                     values[specification['name']] = place_image_tokens(value, titles)
@@ -1076,16 +1296,17 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         if rendered != saved_completeness[name]:
                             raise ResultContractError('result_value_invalid')
                         native_preparations[rendered] = preparation
+        # A check saved before the claim check setting changed finishes under its own policy.
+        check_policy = _saved_check_policy(saved_completeness, check_policy)
+        # Under the claim check an image token is read where its author wrote it (item 51).
+        tokens_read = check_policy.get(CLAIM_CHECK_POLICY_KEY) is True
         recheck()
-        response = (
-            saved_completeness['original'] if saved_completeness
-            else invoke(messages, stage=ANSWER_COMPOSE_STAGE, metadata=metadata)
-        )
+        response = saved_completeness['original'] if saved_completeness else write()
         recheck()
         if check_policy['enabled']:
             def normalized_candidate(candidate):
                 try:
-                    prepared = prepared_values(candidate, placed=False)
+                    prepared = prepared_values(candidate, placed=False, images_placed=not tokens_read)
                 except ValueError:
                     return candidate
                 return prepared[outputs[0]['name']] if plain_text else json.dumps(prepared, ensure_ascii=False)
@@ -1125,7 +1346,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 visual_rules = '' if chart_values_told['told'] else _compose_visual_rules(step, prepared)
                 return [visual_rules] if visual_rules else []
 
-            def invoke_check(check_messages, stage, *, response_format=None):
+            def invoke_check(check_messages, stage, *, response_format=None, copies=None):
                 recheck()
                 if audit_contract and stage == 'completeness_check':
                     check_messages = [
@@ -1133,19 +1354,26 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         if message['role'] == 'system' else message
                         for message in check_messages
                     ]
-                check_audit = calculate_workflow_context_budget(
-                    check_messages, getattr(invoke, 'model_metadata', None) or context.gpt_model or '',
-                    provider=getattr(invoke, 'provider', None),
-                    output_tokens=getattr(invoke, 'output_tokens', None),
-                )
+                # A call whose reply copies the answer (the listing of its claims, an edit, a
+                # correction) is given the length it needs (section 6.5; from 1.0.8).
+                reply_tokens = _reply_tokens(invoke, model, copies)
+                check_audit = budget_of(check_messages, reply_tokens)
                 if check_audit['decision'] != 'full_input':
                     raise WorkflowContextBudgetError(check_audit)
                 reply = invoke(check_messages, stage=stage, metadata={
                     **metadata, 'json_output': stage == 'completeness_check' or not plain_text or bool(audit_contract),
                     **({'response_format': response_format} if response_format is not None else {}),
+                    **({'output_tokens': reply_tokens} if copies is not None and type(reply_tokens) is int else {}),
                 })
                 recheck()
-                return normalized_candidate(reply) if stage == 'completeness_correct' else reply
+                return normalized_candidate(reply) if stage in ('completeness_correct', 'completeness_edit') else reply
+
+            invoke_check.reply_copies = True
+
+            def answer_again(current, findings):
+                # The answer step as a next attempt (section 6.4): given the requested items no
+                # claim of the answer addressed, it reads its inputs for them.
+                return normalized_candidate(write(findings=findings, previous=current))
 
             def save_completeness(state):
                 state['model_binding'] = step.get('model_binding') or {'model_id': str(context.gpt_model or '')}
@@ -1249,7 +1477,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             'Assess the requested explanation and honest limitations against those facts.'
                         ),
                     } if audit_contract else {}),
-                    **({'image_representation': IMAGE_REPRESENTATION} if images else {}),
+                    **({'image_representation': (
+                        IMAGE_REPRESENTATION if tokens_read else IMAGE_PLACED_REPRESENTATION
+                    )} if images else {}),
                     'visual_requirements': _compose_visual_rules(step, {}),
                 },
                 evidence=completeness_evidence,
@@ -1267,22 +1497,15 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     step, context, diagnostic,
                     '[ORCHESTRATION_EXECUTOR] Task completeness verification unavailable.',
                 ),
+                # Only the answer step that can write from its inputs again acts on a requested
+                # item no claim addressed; otherwise that finding is reported (section 6.4).
+                answer_again=answer_again if can_gather else None,
             )
-            if isinstance(completeness_state.get('claim_counts'), dict):
-                # The measures of a check made claim by claim: calls, claims by kind and
-                # findings by kind. Counts only.
-                log_event(
-                    '[ORCHESTRATION_EXECUTOR] Answer checked claim by claim.',
-                    extra={
-                        **workflow_log_context(
-                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
-                            step_id=step['step_id'],
-                        ),
-                        'check_status': completeness_state.get('status'),
-                        'corrections': completeness_state.get('corrections'),
-                        **completeness_state['claim_counts'],
-                    },
-                )
+            # The measures of section 6.6 for every checked answer: calls by stage, corrections
+            # by who made them, requirements by status, findings by kind, and what writing the
+            # answer took. Counts and codes only (replaces "Answer checked claim by claim.").
+            measures = check_measures(completeness_state)
+            _answer_check_logged(step, context, completeness_state, gathering=gathering)
             completeness_report = public_completeness_report(completeness_state)
             presentation_findings = _presentation_finding_count(completeness_state)
             if completeness_state['status'] == 'complete' and presentation_findings:
@@ -1362,6 +1585,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                                 1 for item in requirements if item.get('status') == status
                             ) for status in ('missing', 'unsupported', 'conflicting', 'uncertain')
                         },
+                        # Which way the answer was checked and, claim by claim, its findings by
+                        # kind (loop proposal, item 25; from 1.0.8).
+                        'checked_by_claims': measures.get('checked_by_claims', False),
+                        **{key: value for key, value in measures.items() if key.endswith('_finding_count')},
                         **({
                             'candidate_validation_code': candidate_validation['code'],
                             'candidate_rule_stated': candidate_validation['stated'],
@@ -1618,10 +1845,11 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         elif isinstance(exc, (ResultContractError, ValueError)):
             # A tabular requirement its inputs do not meet is met no better by the same
             # inputs again: the next attempt reuses every result before this step. The
-            # server does not start that attempt by itself (from 0.261.524).
+            # server does not start that attempt by itself (from 0.261.524). Inputs that need
+            # more gathering calls than a writing may make need as many again (from 1.0.8).
             failure = build_failure('result_invalid', repeats_on_retry=True if code in (
                 'result_tabular_sources_incomplete', 'result_tabular_records_incomplete',
-                'result_tabular_calculation_incomplete',
+                'result_tabular_calculation_incomplete', 'result_gather_call_limit',
             ) else None)
         else:
             failure = failure_from_exception(exc, answering=True)
@@ -1635,11 +1863,15 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 ),
                 'capability_id': step['capability_id'], 'error_type': type(exc).__name__,
                 'failure_code': failure['code'],
+                'attempt_index': producer.attempt_index,
                 **conversation_context_log_fields(exc),
                 **({'execution_code': code} if type(code) is str and code else {}),
                 **({'authority_reason': authority_reason} if type(authority_reason) is str and authority_reason else {}),
                 # An answer whose own input did not fit says by how much, as its check does.
                 **(context_budget_log_fields(exc.audit) if isinstance(exc, WorkflowContextBudgetError) else {}),
+                **_contract_error_fields(exc),
+                # What writing the answer took before it stopped (section 6.5; from 1.0.8).
+                **(_gathering_fields(gathering) if gathering['calls'] or gathering['writes'] else {}),
             },
         )
         return build_step_result(
