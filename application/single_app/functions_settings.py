@@ -1807,8 +1807,11 @@ def get_settings(use_cosmos=False, include_source=False):
         # it. Needs the two settings above.
         'enable_chat_orchestration_gather_again': True,
         # The answer check asks about each claim of the answer in turn (loop proposal,
-        # section 6.3). Off until a test run through the application has measured it.
-        'enable_chat_orchestration_claim_check': False,
+        # section 6.3), corrections act on its findings (6.4) and the answer step writes from
+        # its inputs in as many calls as they need (6.5). On from 1.0.8 by the project owner's
+        # decision; no test run had measured it. A deployment that saved this setting off
+        # keeps it off.
+        'enable_chat_orchestration_claim_check': True,
         # Keeps one record per message of what was done to answer it
         # (calls, findings, attempts, step outcomes) as codes and counts, with the
         # conversation's own run records.
