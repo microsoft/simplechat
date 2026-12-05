@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.6
+Version: 1.0.10
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -58,6 +58,10 @@ Recaptured in 1.0.11 (calculations the design deferred). Every difference is the
 program in the capability contracts: the stack step, a dataset's date_formats, and the grammar's
 text on stacking tables, declared date formats and a declared reading that contradicts the
 reading a column was found to have.
+
+Recaptured in 1.0.10 (the answer that reports a workflow proposal is told what its card
+shows). Every difference is a line number in a planner log site: functions_orchestration_schema.py
+and functions_orchestration_workflows.py gained lines above them.
 
 Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the planner's
 "request_calendar", which replaces "request_time_utc": the prompt sentence that describes it,

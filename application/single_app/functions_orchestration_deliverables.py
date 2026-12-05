@@ -1,12 +1,13 @@
 # functions_orchestration_deliverables.py
 """What the user asked to receive, and whether the plan can actually deliver each part.
 
-Version: 0.261.341
+Version: 1.0.10
 Implemented in: 0.261.138
 Document merge recipes added in: 0.261.245
 One-sheet or sheet-per-file question for spreadsheet merges added in: 0.261.246
 Gathered results and charts must reach the answer or a file, with chart delivery notes, in: 0.261.293
 Explicit compose visual omission checks shared with final delivery in: 0.261.341
+An answer that reports a workflow proposal is told what its card shows in: 1.0.10
 
 The planner lists its plan's deliverables first: the answer, files, images, charts, and
 diagrams the user asked for (``requested: explicit``) and anything it adds on its own
@@ -87,6 +88,13 @@ DELIVERABLE_KINDS = (KIND_ANSWER, KIND_FILE, KIND_IMAGE, KIND_CHART, KIND_DIAGRA
 # The workflow kind is accepted only where the server describes it; see _parse_deliverables.
 WORKFLOW_DELIVERABLE_KINDS = (*DELIVERABLE_KINDS, KIND_WORKFLOW)
 MAX_WORKFLOWS_PER_PLAN = 1
+# What became of a proposed workflow, as the answer that reports it is told
+# (``functions_orchestration_workflows.workflow_proposal_outcome``): the card after the answer
+# offers it for approval, shows why it cannot be created, or does not appear at all.
+PROPOSAL_OUTCOME_READY = 'ready'
+PROPOSAL_OUTCOME_UNAVAILABLE = 'unavailable'
+PROPOSAL_OUTCOME_NOT_PREPARED = 'not_prepared'
+PROPOSAL_OUTCOMES = (PROPOSAL_OUTCOME_READY, PROPOSAL_OUTCOME_UNAVAILABLE, PROPOSAL_OUTCOME_NOT_PREPARED)
 REQUESTED_EXPLICIT = 'explicit'
 REQUESTED_SUGGESTED = 'suggested'
 STATUS_PLANNED = 'planned'
@@ -1010,15 +1018,19 @@ def _deliverable_briefs(deliverables, steps, final_step):
                 for deliverable in deliverables
                 if deliverable['status'] == STATUS_UNAVAILABLE and deliverable['requested'] == REQUESTED_EXPLICIT
             )
-            # The answer never consumes a proposal; it is only told that a card follows it.
-            brief.extend(
-                _brief_entry(deliverable, 'workflow_proposal', enabled=any(
-                    producer.get('enabled', True) for producer in steps
-                    if deliverable['id'] in (producer.get('delivers') or ())
+            # The answer never consumes a proposal. It is told what the card after it shows: the
+            # outcome of the step named here, which the plan runs first (from 1.0.10).
+            for deliverable in deliverables:
+                if deliverable['kind'] != KIND_WORKFLOW or deliverable['status'] != STATUS_PLANNED:
+                    continue
+                producers = [
+                    producer for producer in steps if deliverable['id'] in (producer.get('delivers') or ())
+                ]
+                brief.append(_brief_entry(
+                    deliverable, 'workflow_proposal',
+                    enabled=any(producer.get('enabled', True) for producer in producers),
+                    step_id=producers[0]['step_id'] if producers else None,
                 ))
-                for deliverable in deliverables
-                if deliverable['kind'] == KIND_WORKFLOW and deliverable['status'] == STATUS_PLANNED
-            )
         if brief:
             step['deliverable_context'] = brief
 
@@ -1257,11 +1269,78 @@ def _rendered_output_guidance(entry, kind):
     )
 
 
-def compose_deliverable_guidance(step, images):
+def _reported_workflow_proposals(step, workflow_proposals):
+    """Each workflow proposal an answer step reports, with what became of it: ``(entry, outcome)``.
+
+    ``workflow_proposals`` maps a proposal step's id to its outcome. The plan runs every proposal
+    before any other step, so a reported proposal without an outcome breaks that contract.
+    """
+    reported = []
+    for entry in step.get('deliverable_context') or ():
+        if entry['relation'] != 'workflow_proposal' or not entry.get('enabled', True):
+            continue
+        outcome = (workflow_proposals or {}).get(entry.get('step_id'))
+        if not isinstance(outcome, dict) or outcome.get('status') not in PROPOSAL_OUTCOMES:
+            raise ResultContractError('result_workflow_proposal_outcome_missing')
+        reported.append((entry, outcome))
+    return reported
+
+
+def proposed_workflow_reports(step, workflow_proposals):
+    """What the card after an answer shows for each workflow it proposes, as closed values.
+
+    The answer-writing model reads these as ``proposed_workflows``, and the check of its answer
+    reads them as evidence. ``workflow_proposals`` maps a proposal step's id to its outcome.
+    """
+    reports = []
+    for entry, outcome in _reported_workflow_proposals(step, workflow_proposals):
+        report = {'description': entry['description'], 'status': outcome['status']}
+        if outcome['status'] == PROPOSAL_OUTCOME_UNAVAILABLE:
+            report.update(reason=outcome['reason'], reason_text=outcome['reason_text'])
+            if outcome.get('missing_actions'):
+                report['missing_actions'] = list(outcome['missing_actions'])
+        reports.append(report)
+    return reports
+
+
+def _workflow_proposal_guidance(entry, outcome):
+    description = entry['description'].rstrip('.')
+    if outcome['status'] == PROPOSAL_OUTCOME_READY:
+        return (
+            f"A card after this answer proposes a workflow: {description}. Nothing is "
+            'created or scheduled until the user approves it on that card. Do not say the workflow was '
+            'created, scheduled, or turned on, and leave its details to the card.'
+        )
+    if outcome['status'] == PROPOSAL_OUTCOME_UNAVAILABLE:
+        missing = outcome.get('missing_actions') or []
+        return ' '.join(part for part in (
+            f"A card after this answer shows the proposed workflow ({description}) as one that cannot "
+            f"be created as planned, for this reason: {outcome['reason_text']}",
+            (
+                f"A task in it needs these actions, which its runner does not have: {', '.join(missing)}."
+                if missing else ''
+            ),
+            'It is listed in proposed_workflows. The card offers no approval for it, so say that this '
+            'workflow cannot be created as planned, and why. The proposal was checked after this '
+            "step's instruction was written: where the instruction expects it to be ready, this outcome "
+            'holds. Do not say that it is ready for approval, or that it will be created, scheduled, or '
+            'turned on.',
+        ) if part)
+    return (
+        f"The user asked for {description}, which could not be prepared, so no card follows this answer. "
+        'Do not claim, promise, or apologize for it; a delivery note is added after the answer. '
+        'Deliver the rest of the request as well as you can.'
+    )
+
+
+def compose_deliverable_guidance(step, images, workflow_proposals=None):
     """System guidance for an answer step, from its deliverables and its bound images.
 
     ``images`` lists the generated images this step received as inputs, each a dict with
-    ``asset_id`` and ``title``. The guidance is built from structured plan data only.
+    ``asset_id`` and ``title``. ``workflow_proposals`` maps each proposal step's id to what became
+    of it (``functions_orchestration_workflows.workflow_proposal_outcome``); a step that reports a
+    proposal is told what the card after it shows (from 1.0.10). The guidance is built from
+    structured plan and run data only.
     """
     brief = step.get('deliverable_context') or []
     kinds = {
@@ -1304,15 +1383,8 @@ def compose_deliverable_guidance(step, images):
             'Do not claim, promise, or apologize for it; a delivery note is added after the answer. '
             'Deliver the rest of the request as well as you can.'
         )
-    proposals = [
-        entry for entry in brief if entry['relation'] == 'workflow_proposal' and entry.get('enabled', True)
-    ]
-    for entry in proposals:
-        lines.append(
-            f"A card after this answer proposes a workflow: {entry['description'].rstrip('.')}. Nothing is "
-            'created or scheduled until the user approves it on that card. Do not say the workflow was '
-            'created, scheduled, or turned on, and leave its details to the card.'
-        )
+    for entry, outcome in _reported_workflow_proposals(step, workflow_proposals):
+        lines.append(_workflow_proposal_guidance(entry, outcome))
     return ['\n'.join(lines)] if lines else []
 
 
