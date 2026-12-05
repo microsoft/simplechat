@@ -153,7 +153,7 @@ def test_classic_outcome_labels_a_finding_about_layout_alone(page):
         "Model-assisted answer completeness, separate from format validation.",
         "Summarize every message. — satisfied. ",
         "Separate each subject from its summary with a dash. — missing (layout only, not a gap in the "
-        "answer). Each subject is followed by a colon.",
+        + "answer). Each subject is followed by a colon.",
         # A requirement saved without an aspect is read as content.
         "Name the sender. — missing. Not named.",
     ])

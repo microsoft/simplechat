@@ -1,9 +1,11 @@
 # test_workflow_task_result_handoff.py
 """
 Functional regression for workflow result production, persistence, and handoff.
-Version: 0.261.454
+Version: 1.0.7
 Implemented in: 0.261.106
 Harness dependencies restored in: 0.261.234
+Run's Microsoft 365 time zone in the harness from: 1.0.7
+Run item upserts return SDK point responses from: 1.0.7
 
 Fictional inventory records pass through the production document analysis,
 artifact presentation, task dispatch, and sequence implementations. Only
@@ -28,6 +30,7 @@ from azure.core.exceptions import ServiceRequestError
 from test_document_analysis_lossless_artifacts import build_window, load_module_functions
 from test_workflow_result_store import FakeBlobService, FakeCosmosContainer
 from test_support.workflow_results import workflow_result_helpers
+from functions_m365_citations import m365_display_time_zone
 from functions_orchestration_execution_policy import generated_file_publication_allowed
 from functions_workflow_alert_safety import sanitize_workflow_alert_record
 from functions_workflow_result_store import WorkflowResultStore
@@ -49,10 +52,13 @@ ANALYSIS = APP_ROOT / "functions_document_analysis.py"
 
 
 class RunItemsContainer(FakeCosmosContainer):
+    """SDK-default run item writes: an item is keyed by its run, and upsert_item returns the
+    installed SDK's CosmosDict through the shared container's response, as its reads do."""
+
     def upsert_item(self, body):
         key = (body["run_id"], body["id"])
         self.records[key] = json.loads(json.dumps(body))
-        return json.loads(json.dumps(self.records[key]))
+        return self._response(self.records[key])
 
 
 def _load_production_functions(path, namespace):
@@ -225,6 +231,8 @@ def build_inventory_run(record_count=1, note_size=0, *, blob=True):
         # Real, dependency-free schedule rules used when a run entrypoint prepares its workflow.
         "WORKFLOW_SCHEDULED_TRIGGER_TYPES": WORKFLOW_SCHEDULED_TRIGGER_TYPES,
         "workflow_run_time_context": workflow_run_time_context,
+        # The real Microsoft 365 time zone scope a run holds for its steps.
+        "m365_display_time_zone": m365_display_time_zone,
     })
     runner.update({
         "_result_reads": loaded_refs,
