@@ -37,6 +37,43 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Codes, counts and times only: no message text, content or user identifier.
     *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_execution.py`, `functions_orchestration_recovery.py`, `functions_orchestration_artifacts.py`, `functions_orchestration_executor.py`, `functions_appinsights.py`)
 
+### **(v1.0.8)**
+
+#### New Features
+
+*   **Answers Are Corrected From What The Check Found**
+    *   The check of an answer made claim by claim gave its findings to a correction that rewrote the whole answer from all the evidence, which could fail on size like the check it replaced.
+    *   A claim no evidence supports, a claim a source contradicts and a conclusion that does not follow now go to an edit of the answer. The edit is given the answer and the findings but no evidence, so it has nothing to add a fact from, and whatever it writes is checked again. A requested item no claim addresses sends the answer step back to its inputs for that item. A broken format is corrected as before.
+    *   A finding that comes back unchanged after its correction ends the corrections. A claim whose wording did not change keeps its verdict, so only what changed is asked about again.
+    *   Every part of the answer is now accounted for by a claim, a heading, a citation or the answer's own structure. A part the check could not account for is reported, never edited, and the answer is delivered with a note that a final check could not confirm all of it.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+*   **Answers From Inputs Too Large For One Call**
+    *   An answer whose inputs did not fit one model call ended as an input too large (`result_input_too_large`).
+    *   The answer step now gathers what bears on the request from its inputs in as many calls as they need, dividing an input by its own structure when it alone does not fit, and writes the answer from what was gathered. The check still asks the original inputs, so anything gathered wrongly comes back as a finding.
+    *   Only a single input that cannot be divided and does not fit one call still ends that way. Inputs that would need more than 24 gathering calls end the step, and the server does not start the same attempt again by itself. An answer that carries a native audit table, and a document transformation, are written in one call as before.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_answer_gathering.py`, `functions_orchestration_composition.py`, `functions_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+*   **Checking Answers Claim By Claim Is On By Default**
+    *   **Check Answers Claim By Claim** (Admin Settings, Chat Orchestration) now covers the check, the corrections and the answer step above, and is on for a new installation. Where the Chat Orchestration settings were saved with it off, the saved choice stays: turn it on there.
+    *   It adds model calls to each checked answer: a listing, the calls that ask the evidence and, for each correction, an edit or a writing again. An answer whose inputs do not fit one call adds the calls that gather from them.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `chat-orchestration.html`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+*   **The Run's Log Says More When An Answer Or An Analysis Falls Short**
+    *   A calculation a compose step cannot answer from is logged with the rule it failed, which of its outputs, and which attempt of which step produced it, the step hashed. A partial document analysis logs how many sources it read and the findings its validator refused, by rule. An answer check that does not pass logs its findings by kind, and each checked answer logs its calls and corrections in counts.
+    *   No content and no user identifier is logged.
+    *   (Ref: `functions_orchestration_result_runtime.py`, `functions_document_analysis.py`, `functions_orchestration_composition.py`, `functions_appinsights.py`, `test_orchestration_answer_redesign.py`, `test_document_analysis_evidence_matching.py`)
+
+#### Bug Fixes
+
+*   **The Answer Check Reads An Image Token Where Its Author Wrote It**
+    *   The check read the answer after the server had put each generated image in its token's place, and was told so, so a correction could not put a token back.
+    *   With **Check Answers Claim By Claim** on, the check and its corrections read each image token where its author wrote it, as they read chart tokens. With it off, the check reads the images placed, as before.
+    *   (Ref: `functions_orchestration_composition.py`, `test_orchestration_answer_redesign.py`, `test_orchestration_run13_findings.py`)
+
 ### **(v1.0.7)**
 
 #### Bug Fixes
