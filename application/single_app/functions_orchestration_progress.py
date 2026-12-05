@@ -60,6 +60,8 @@ OUTCOME_RECOVERED = 'recovered'
 OUTCOME_NOT_RECOVERED = 'not_recovered'
 OUTCOME_STALLED = 'stalled'
 OUTCOME_ROUND_LIMIT = 'round_limit'
+# The planner's plan adds to the approved one: it is the person's to start (from 1.0.2).
+OUTCOME_NEEDS_APPROVAL = 'needs_approval'
 OUTCOME_AMBIGUOUS = 'ambiguous'
 
 OUTCOME_OFFERED = 'offered'
@@ -253,6 +255,10 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
     if record.get('status') != 'failed' or record.get('cancellation_requested_at'):
         return None, 'not_failed'
     revised = recovery.get('revised_plan_ready') is True
+    if revised and recovery.get('revised_plan_needs_approval') is True:
+        # The planner's plan adds a capability or a source to the approved plan. Scope
+        # growth waits for the person (decision of 18 November 2026; from 1.0.2).
+        return None, OUTCOME_NEEDS_APPROVAL
     may_revise = plan_revision_enabled(settings) and recovery.get('can_revise_plan') is True
     if revised:
         kind, recovery_id = 'available_information', RECOVERY_REVISE_PLAN

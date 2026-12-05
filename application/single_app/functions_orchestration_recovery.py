@@ -49,6 +49,7 @@ from functions_orchestration_plan_revisions import PlanRevisionError, read_revis
 from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_held
 from functions_orchestration_plan_successor import (
     PLAN_REVISION_ACCEPTED, PLAN_REVISION_NOT_ACCEPTED, WRITTEN_BY_PLANNER, check_successor_plan,
+    wider_scope,
 )
 from functions_orchestration_output_store import OutputError, build_output_cleanup_intent
 from functions_orchestration_registry import (
@@ -669,10 +670,16 @@ def _planner_revised_continuation_plan(record):
         if revision.get('plan_digest') != fingerprint(effective_plan(plan)):
             return None
         _steps, kept = revision_basis(record)
+        added = {}
         check_successor_plan(
             record['plan'], plan, kept,
             selected_document_ids=(record.get('seeds') or {}).get('document_ids') or (),
+            wider=added,
         )
+        # What the plan adds to the approved one is exactly what was saved with it for the
+        # person to approve: nothing for a plan inside the approved one.
+        if wider_scope(added) != wider_scope(revision.get('wider')):
+            return None
         if successor_reused_step_ids(record, plan) != kept:
             return None
     except (CheckpointError, PlanValidationError, ResultContractError, KeyError, TypeError, ValueError):
@@ -680,11 +687,29 @@ def _planner_revised_continuation_plan(record):
     return deepcopy(plan)
 
 
-def accepted_plan_revision(plan):
-    """What is saved on a failed attempt when the planner's revision of its plan is accepted."""
+def revised_plan_needs_approval(record):
+    """What the saved revision of a failed attempt's plan adds to the approved plan, or None.
+
+    A plan that adds a capability or a source is run only when the person says so (open
+    item 75, from 1.0.2). The server never starts it.
+    """
+    revision = record.get('plan_revision') if isinstance(record, dict) else None
+    if type(revision) is not dict or revision.get('status') != PLAN_REVISION_ACCEPTED:
+        return None
+    return wider_scope(revision.get('wider')) or None
+
+
+def accepted_plan_revision(plan, *, wider=None):
+    """What is saved on a failed attempt when the planner's revision of its plan is accepted.
+
+    ``wider`` is what the plan adds to the approved one. A plan that adds anything is
+    saved for the person's approval.
+    """
+    added = wider_scope(wider)
     return {
         'status': PLAN_REVISION_ACCEPTED, 'written_by': WRITTEN_BY_PLANNER, 'plan': deepcopy(plan),
         'plan_digest': fingerprint(effective_plan(plan)), 'at': _now().isoformat(),
+        **({'wider': added} if added else {}),
     }
 
 
@@ -906,6 +931,12 @@ def recovery_projection(record):
         **({'retry_scope': 'check'} if check_only else {}),
         **({'can_use_available_information': True} if can_use_available else {}),
         **({'revised_plan_ready': True} if revised_ready else {}),
+        # A revised plan that adds to the approved one waits for the person. The names of
+        # the capabilities and how many sources, never a document's own identifier.
+        **({'revised_plan_needs_approval': True, 'revised_plan_adds': {
+            'capabilities': list((revised_plan_needs_approval(record) or {}).get('capabilities') or ()),
+            'source_count': len((revised_plan_needs_approval(record) or {}).get('sources') or ()),
+        }} if revised_ready and revised_plan_needs_approval(record) else {}),
         **({'can_revise_plan': True} if can_revise else {}),
         **({'current_run_id': current} if current and current != run_id else {}),
     }
@@ -1776,6 +1807,12 @@ def prepare_retry(
     use_available = data.get('use_available_information', False)
     if use_available and recovery.get('can_use_available_information') is not True:
         raise RecoveryError('Available-information continuation is not eligible for this attempt.', recovery=recovery)
+    if server_continuation and use_available and recovery.get('revised_plan_needs_approval') is True:
+        # A plan wider than the approved one is the person's to start, never the server's.
+        raise RecoveryError(
+            'The revised plan adds to the approved plan and waits for approval.',
+            code='approval_required', recovery=recovery,
+        )
     if record.get('recovery_version') != data['expected_version'] or recovery.get('current_run_id'):
         raise RecoveryError(
             'The recovery state changed. Reload this run.', code='recovery_changed',

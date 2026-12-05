@@ -2,6 +2,32 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.2)**
+
+#### New Features
+
+*   **A Revised Plan That Needs More Than You Approved Waits For You**
+    *   When an attempt fails, the plan may be revised. A revised plan that reached for a capability or a source outside the plan you approved was refused, and the request ended there.
+    *   The planner is now told once, so it can write a plan inside what you approved, which runs without asking. A plan that still adds something is kept. The notice under the reply says what it adds, by capability and number of sources, and offers **Run the revised plan**. It runs only if you start it.
+    *   A plan that adds a step which acts outside the conversation is still refused.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_recovery.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `OrchestrationRecoveryNotice.tsx`, `test_orchestration_wider_plan_approval.py`, `ORCHESTRATION_PLANNED_WORK_1_0_2.md`)
+
+*   **A Message Sent While The Last One Is Still Being Worked On Waits Its Turn**
+    *   A request sent while the request before it was still being worked on in the same conversation was refused, and had to be sent again by hand.
+    *   The modern interface now holds it, says that it is waiting for the request before it to finish, and sends it when that request has finished. Stopping it ends the wait. After 20 minutes it is given back with the server's message.
+    *   (Ref: `application/v2_ui/src/lib/orchestration.ts`, `test_v2_orchestration_request_waits_its_turn.mjs`)
+
+#### Bug Fixes
+
+*   **A Step That Reads Documents No Longer Fails Because One File Is A Spreadsheet**
+    *   A document analysis or comparison step that was given a spreadsheet, or a file that cannot be read as text, beside documents it could read was refused whole.
+    *   It now reads the documents, and the files it did not read are counted and named with its result, so the answer can say so. A step with nothing it can read is refused as before.
+    *   (Ref: `functions_orchestration_adapters.py`, `test_orchestration_open_items_76_87.py`)
+
+*   **A Question Whose Plan You Approved Shows How Its Run Ended**
+    *   A question whose plan was approved by hand kept "waiting for review" as its saved status after its run had ended. It now says that the run started and how it ended, as a question whose plan the server started does.
+    *   (Ref: `functions_orchestration_planning.py`, `route_backend_orchestration.py`, `test_orchestration_open_items_76_87.py`)
+
 ### **(v1.0.1)**
 
 #### Bug Fixes
