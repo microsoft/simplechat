@@ -10427,7 +10427,7 @@
     },
     "application/single_app/functions_chat_retry.py::ChatAttemptStore._materialize_question": {
       "boundary": {
-        "sha256": "3c86963de876dbee7cc68cd0cefca25c8b6cafa4a4bb15c0f5b0675f5cce400f",
+        "sha256": "351b877729755a76cda85e05a2875440afe904f96b5271414d6056b156aed056",
         "points": [
           {
             "method": "read_item",
@@ -10447,10 +10447,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "normalized-strict",
-      "contract": "Normalize the question point before copying its body. ETag replacement merges response_attempt without losing the publication receipt, edits or selection; the acknowledged snapshot is removed rather than replayed after deletion. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Normalize the question point before copying its body. ETag replacement merges response_attempt without losing the publication receipt, edits or selection; the acknowledged snapshot is removed rather than replayed after deletion. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed for 1.0.2: the attempt state written on the question leaves out an earlier state's waiting mark, so the mark is only what the current record says. The read, the conditional replace and their order are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_chat_stream_stop_control.py::test_undispatched_admission_recovers_the_original_question_and_dispatches_once",
@@ -10469,7 +10469,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "normalized-strict",
       "contract": "The control replacement uses the observed ETag and normalizes its SDK response before terminal/outbox mutation. A conflict retries durable state; no cache or unavailable-store success substitutes for the CAS. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10491,7 +10491,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "normalized-strict",
       "contract": "Normalize created control/question responses before copying the admitted binding. An identical undispatched request recovers the original server IDs/question; fingerprint conflicts and the dispatch CAS still prevent a second execution. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10519,7 +10519,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "normalized-strict",
       "contract": "Pending-intent query rows are plain dictionaries. Created/CAS control documents are normalized before terminal projection; authenticated actor/destination binding, bounded expiry and observed completion decide the cancellation outcome. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10541,7 +10541,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "normalized-strict",
       "contract": "Normalize retained reply points before identity checks/return. A pending screened outbox uses create-only question-fenced publication; settled or receipted hard deletion is not recreated, and unexpected storage errors remain failures. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10564,7 +10564,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "normalized-strict",
       "contract": "Normalize the control point before defensive copies and JSON outbox handling, retaining _etag. Recheck actor, submission, canonical destination and recorded source binding after current object authorization. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10596,7 +10596,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "Conversation points are Mapping consumers for retry_threads and observed ETags. The current question/answer selection is fenced in the existing message partition; conversation publication CAS writes discard their response. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10633,7 +10633,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "Partitioned question/source/conversation CosmosDict values are checked using fields and nested plain metadata. The original ETag guards replacement and its SDK mapping is returned without changing strict domain contracts. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10660,7 +10660,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows remain plain messages; the partitioned conversation CosmosDict is checked through user_id/shared-backing fields and returned unchanged alongside the plain message. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10711,7 +10711,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "SDK message/conversation points supply identity, counters, source fingerprints and ETags. Conditional conversation writes discard responses; created or replayed question CosmosDict values return through mapping-compatible publication. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10753,7 +10753,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "normalized-strict",
       "contract": "Normalize SDK question/reply points before defensive batch-body copies. Question ETag replacement plus reply create are atomic in the actual message partition; existing immutable identities are verified without replacing edited, retracted or deleted bodies. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10776,7 +10776,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "Recovery consumes plain control query rows in the verified canonical partition, then re-reads normalized controls through the production store. Only pending question/outbox/destination projections are materialized; settled deletion is not an error or execution grant. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10799,7 +10799,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "The source question CosmosDict is read through deletion/metadata/content fields for fingerprint comparison; publishing retains the current plain query-row question return shape. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10820,7 +10820,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "Partitioned question query rows remain plain dictionaries; nested metadata/thread fields select exactly one nondeleted attempt and the chosen plain row is returned. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10841,7 +10841,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "The partitioned thread query is materialized as a list of plain query dictionaries, separate from SDK point response mappings. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10868,7 +10868,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows supply current body/ETag snapshots; normalized copies enter a conditional message-partition batch. A concurrent publisher touches the same question, forcing requery rather than stale selection; the selected point is returned to Mapping callers. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved feature branch review; the merged module/import fingerprint changed only outside this boundary.",
@@ -10896,7 +10896,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e29cd329423c142f66407e63bea4ddaf8d3fe767e470de70ffd62e770b8e84c0"
+        "module_sha256": "a30aef31d6cdc65520d0a184cdb5ed109372ba48eea49fd04bce063a29b26294"
       },
       "classification": "sdk-compatible",
       "contract": "The SDK question mapping is copied, its nested response-attempt state changed and its ETag used for conditional replace; the write response is discarded and the function returns None. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",

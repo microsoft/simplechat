@@ -348,6 +348,9 @@ def test_a_turn_that_stopped_for_a_form_is_recorded_as_waiting():
     assert "waiting_on" not in store._attempt_metadata({"state": "interrupted", "waiting_on": "other"})
     with pytest.raises(ValueError):
         store.finish_without_reply("interrupted", waiting_on="other")
+    # The mark is the current record's: an earlier state of the question does not keep it.
+    retry_source = open(os.path.join(str(APP_ROOT), "functions_chat_retry.py"), encoding="utf-8").read()
+    assert "if key != 'waiting_on'" in retry_source
 
     root = os.path.dirname(str(APP_ROOT))
     page = open(os.path.join(root, "v2_ui", "src", "lib", "chatRetryAttempts.ts"), encoding="utf-8").read()
