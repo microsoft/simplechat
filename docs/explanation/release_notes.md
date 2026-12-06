@@ -19,6 +19,20 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
 
+### **(v1.0.48)**
+
+#### Bug Fixes
+
+*   **Yamcs Functions Read Only The Instance The Action Is Configured For**
+    *   Every Yamcs function except `list_instances` took an optional `instance` argument. In a test run, a chat agent asked about a spacecraft's battery voltage passed the spacecraft's name as the instance. The server had no instance by that name, the call was refused, and the agent stopped without reading anything.
+    *   No Yamcs function takes an instance now. Each one reads the instance set on the action, as calls without the argument already did. The argument is gone from the tool schemas the chat agent and the orchestration action step build, and from the plugin's method list.
+    *   The refusal for an unknown instance argument is removed, because no call can name one. If a model still sends `instance`, Semantic Kernel answers that the argument is unexpected before the function runs, so nothing is read.
+    *   `list_instances` still lists the server's instances, and now also names the instance this action reads (`configured_instance`).
+    *   A parameter name that is neither a qualified name (`/SPACE/SYSTEM/Name`) nor a `NAMESPACE/NAME` alias, such as the test run's "Orbit-1 battery voltage", is now refused before anything is read, as the call's argument (`error_type: invalid_argument`, `code: parameter_name_not_qualified`). Before, it came back as a `validation` error, which an orchestration action step recorded as one the model could not correct. `get_parameter_values`, `describe_parameter` and `list_parameter_history` all check names this way.
+    *   To read another instance, add another Yamcs action. The agent then chooses the action, not an instance name. Both action editors say so in the instance field's help. Saved actions keep working unchanged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `yamcs_plugin.py`, `_plugin_modal.html`, `workspaceActionRegistry.ts`, `yamcs_plugin.additional_settings.schema.json`, `test_yamcs_no_instance_argument.py`, `test_yamcs_parameter_name_refusal.py`, `test_orchestration_run13_findings.py`, `YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md`)
+
 ### **(v1.0.47)**
 
 #### Bug Fixes
