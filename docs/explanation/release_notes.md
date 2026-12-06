@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.46)**
+
+#### Bug Fixes
+
+*   **A Calculation Filter That Keeps No Rows Says What The Data Holds**
+    *   In run 16 a question about "yesterday" resolved to 2026-12-05, while the data held one frozen day, 2026-11-15. The calculation's date filter kept 0 of 300 rows, and nothing told the answer which dates the data holds.
+    *   A filter that is given rows and keeps none now carries a typed observation with a closed code: `filter_outside_data_range` when what it asks lies past what its columns hold, otherwise `filter_matched_no_rows`.
+    *   For each column it compares with written values, the observation lists the values it asked for and, for dates, times and numbers, the column's earliest and latest (or lowest and highest) value. The range is read the way the comparison reads it, and a comparison without a declared type is read by how its column reads.
+    *   The observation is in the calculation's coverage, which the answer step reads whole. It is also in the step's record, bounded to 6,000 characters, and a plan revision now shows a step's saved observation. It replaces the untyped `kept_no_rows` note of 0.261.546.
+    *   The log and the turn ledger keep the code and counts only.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_plan_successor.py`, `test_orchestration_calculation_filter_range_statements.py`, `CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md`)
+*   **A Calculation Author's "That Operation Does Not Exist" Is Answered With The Grammar's Contracts Once**
+    *   An author's statement that no operation can compute a step was refuted only when it named an operation exactly. In run 16, 18 of 20 `calculation_program_invalid` runs ended on statements such as "no union or row stacking" and "no full outer join", while `stack` and `join` with `how: "full"` exist.
+    *   The first such statement now gets a typed finding, `statement_operation_unknown`, with every operation's contract, read from the schema: its parameters, which are required, and the values each closed one takes. No list maps words to operations.
+    *   A statement made after that stands, as before, so it is one round per step. A statement that names an operation exactly is refuted with that operation's contract, and column, dataset and limit statements are unchanged.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `test_orchestration_calculation_filter_range_statements.py`, `test_orchestration_relational_results.py`, `CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md`)
+
 ### **(v1.0.42)**
 
 #### Bug Fixes
