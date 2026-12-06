@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.25)**
+### **(v1.0.28)**
 
 #### Bug Fixes
 
@@ -12,6 +12,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A failed mirror of an answer is now logged with the run's other records, with the run's hashed ids. A question's mirror keeps the collaboration record.
     *   Codes, the error's type and its code location only: no message text or user identifier.
     *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)
+
+### **(v1.0.26)**
+
+#### Bug Fixes
+
+*   **Release 1.0.0 Is No Longer Filed Under Earlier Releases**
+    *   The release notes pages fold old 0.x releases into one "Earlier releases" page. The rule read only a release's minor number, so once the 1.0 line had more releases than the 12 the index shows, v1.0.0 (minor 0) was written to that page, described as "release notes for earlier versions: 1.0.0".
+    *   Only 0.x releases at or below 0.215 now count as earlier. 1.0 releases past the 12 on the index go to a 1.0 series page (`v1.0.md`), and the index links them there.
+    *   (Ref: `scripts/build_release_notes_pages.py`, `test_docs_release_notes_earlier_major_line.py`, `RELEASE_NOTES_EARLIER_RELEASES_MAJOR_LINE_FIX.md`)
 
 ### **(v1.0.23)**
 

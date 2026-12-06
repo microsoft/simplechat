@@ -20,7 +20,8 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.25 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,10 +32,10 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.6 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.4 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.3 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.2 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
-| v1.0.1 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
-| v1.0.0 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
+| v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
+| v1.0.2 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
+| v1.0.1 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
+| v1.0.0 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -445,7 +446,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.25)**
+### **(v1.0.28)**
 
 #### Bug Fixes
 
@@ -455,6 +456,15 @@ This page includes the latest release notes inline. Older release sections are s
     *   A failed mirror of an answer is now logged with the run's other records, with the run's hashed ids. A question's mirror keeps the collaboration record.
     *   Codes, the error's type and its code location only: no message text or user identifier.
     *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)
+
+### **(v1.0.26)**
+
+#### Bug Fixes
+
+*   **Release 1.0.0 Is No Longer Filed Under Earlier Releases**
+    *   The release notes pages fold old 0.x releases into one "Earlier releases" page. The rule read only a release's minor number, so once the 1.0 line had more releases than the 12 the index shows, v1.0.0 (minor 0) was written to that page, described as "release notes for earlier versions: 1.0.0".
+    *   Only 0.x releases at or below 0.215 now count as earlier. 1.0 releases past the 12 on the index go to a 1.0 series page (`v1.0.md`), and the index links them there.
+    *   (Ref: `scripts/build_release_notes_pages.py`, `test_docs_release_notes_earlier_major_line.py`, `RELEASE_NOTES_EARLIER_RELEASES_MAJOR_LINE_FIX.md`)
 
 ### **(v1.0.23)**
 
@@ -670,29 +680,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   This was off by default. It is now on for a new installation. Where the settings have already been saved, the saved choice stays: turn on **Gather again when the answer states a gap** in Admin Settings, Chat Orchestration.
     *   It adds planner calls and time to the requests it applies to. No test run has measured it yet.
     *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `test_orchestration_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
-
-### **(v1.0.3)**
-
-#### New Features
-
-*   **A Revised Plan That Needs More Than You Approved Waits For You**
-    *   When an attempt fails, the plan may be revised. A revised plan that reached for a capability or a source outside the plan you approved was refused, and the request ended there.
-    *   The planner is now told once, so it can write a plan inside what you approved, which runs without asking. A plan that still adds something is kept. The notice under the reply says what it adds, by capability and number of sources, and offers **Run the revised plan**. It runs only if you start it.
-    *   A plan that adds a step which acts outside the conversation is still refused.
-    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_recovery.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `OrchestrationRecoveryNotice.tsx`, `test_orchestration_wider_plan_approval.py`, `ORCHESTRATION_PLANNED_WORK_1_0_3.md`)
-
-*   **A Message Sent While The Last One Is Still Being Worked On Waits Its Turn**
-    *   A request sent while the request before it was still being worked on in the same conversation was refused, and had to be sent again by hand.
-    *   The modern interface now holds it, says that it is waiting for the request before it to finish, and sends it when that request has finished. Stopping it ends the wait. After 20 minutes it is given back with the server's message.
-    *   (Ref: `application/v2_ui/src/lib/orchestration.ts`, `test_v2_orchestration_request_waits_its_turn.mjs`)
-
-#### Bug Fixes
-
-*   **A Step That Reads Documents No Longer Fails Because One File Is A Spreadsheet**
-    *   A document analysis or comparison step that was given a spreadsheet, or a file that cannot be read as text, beside documents it could read was refused whole.
-    *   It now reads the documents, and the files it did not read are counted and named with its result, so the answer can say so. A step with nothing it can read is refused as before.
-    *   (Ref: `functions_orchestration_adapters.py`, `test_orchestration_open_items_76_87.py`)
-
-*   **A Question Whose Plan You Approved Shows How Its Run Ended**
-    *   A question whose plan was approved by hand kept "waiting for review" as its saved status after its run had ended. It now says that the run started and how it ended, as a question whose plan the server started does.
-    *   (Ref: `functions_orchestration_planning.py`, `route_backend_orchestration.py`, `test_orchestration_open_items_76_87.py`)

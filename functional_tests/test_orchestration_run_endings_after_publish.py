@@ -2,8 +2,8 @@
 # test_orchestration_run_endings_after_publish.py
 """
 Functional test for an error between a run's publish and its close.
-Version: 1.0.25
-Implemented in: 1.0.25
+Version: 1.0.28
+Implemented in: 1.0.28
 
 This test ensures that once a run's answer is published, read back and saved on the run's
 record, an error in a step that follows, before the run is closed, changes nothing the client
@@ -100,7 +100,7 @@ def _steps(monkeypatch, execution_module, execution, failing):
 
 
 def test_version_includes_the_publish_to_close_fix():
-    assert_app_version_at_least("1.0.25")
+    assert_app_version_at_least("1.0.28")
 
 
 @pytest.mark.parametrize("failing", list(STEPS))
@@ -140,7 +140,7 @@ def test_an_error_inside_the_conversation_refresh_is_logged_once_with_its_stage(
     _assert_completed(frames, harness)
     logged = _records(events, STEPS["conversation_touch"])
     # Logged once, by _finalize, with the step's stage and where the step raised. Before
-    # 1.0.25 the step logged it itself under the general stage "execution".
+    # 1.0.28 the step logged it itself under the general stage "execution".
     assert len(logged) == 1
     assert logged[0]["stage"] == "conversation_touch" and logged[0]["error_type"] == "RuntimeError"
     assert logged[0]["error_site"].startswith("functions_orchestration_execution.py:_touch_conversation:")
