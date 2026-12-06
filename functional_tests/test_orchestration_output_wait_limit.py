@@ -2,7 +2,7 @@
 # test_orchestration_output_wait_limit.py
 """
 Functional test for the limit on waiting for a file nothing is working on.
-Version: 1.0.19
+Version: 1.0.42
 Implemented in: 1.0.19
 
 This test ensures that a file step's file that has been due for an attempt, with no live lease
@@ -15,6 +15,11 @@ the run's own deadline still comes first. It checks the record of what a waiting
 which attempt), that it holds no name, content or identifier of the person, and that each field
 reaches telemetry as its value. The real output store and rendering service run with storage
 doubled, from the output lifecycle harness.
+
+From 1.0.42 the file's run is part of the rule: a live execution lease on the run holds the
+file, and the end of the run's last lease can start the clock later. The run here never holds
+a lease, so these cases are the file's own; test_orchestration_output_wait_run_lease.py covers
+the run's part.
 """
 
 import hashlib
@@ -77,12 +82,14 @@ def test_a_file_nothing_works_on_fails_at_its_wait_limit_and_says_what_it_waited
     assert {key: extra[key] for key in (
         "stage", "wait_kind", "output_format", "output_state", "claim_holder", "lease_live",
         "lease_remaining_seconds", "waited_seconds", "due_seconds", "wait_limit_seconds",
-        "run_attempt", "retry_due_seconds",
+        "run_attempt", "retry_due_seconds", "run_lease_live", "run_lease_ended_seconds",
     )} == {
         "stage": "output_wait_limit_reached", "wait_kind": "orchestration_output", "output_format": "json",
         "output_state": "waiting", "claim_holder": "none", "lease_live": False,
         "lease_remaining_seconds": None, "waited_seconds": 21, "due_seconds": 21, "wait_limit_seconds": 20,
         "run_attempt": 1, "retry_due_seconds": None,
+        # This harness's run holds no lease and has no write time: it adds nothing to the wait.
+        "run_lease_live": False, "run_lease_ended_seconds": None,
     }
     assert extra["output_id_hash"] == hashlib.sha256(output_id.encode("utf-8")).hexdigest()
     for private in (output_id, "json_file", "owner", "conversation-1", "run-1"):
@@ -174,17 +181,20 @@ def test_who_holds_the_claim_and_when_a_file_was_due():
     assert output_wait.claim_holder(record, None) == "unknown"
     assert output_wait.claim_holder({**record, "lease": {**lease, "run_claim_id": None}}, run) == "worker_claim"
     assert output_wait.claim_holder({**record, "lease": None}, run) == "none"
-    # Due since the latest of its last write, its lease's end and its retry time.
-    assert output_wait.output_due_since(record, now) == parse_time(lease["expires_at"])
+    # Due since the latest of its last write, its lease's end and its retry time, with a run that
+    # released its last lease before all of them (from 1.0.42 the run is part of the rule; see
+    # test_orchestration_output_wait_run_lease.py).
+    idle_run = {"execution_lease": None, "updated_at": "2030-01-01T00:05:00+00:00"}
+    assert output_wait.output_due_since(record, now, run=idle_run) == parse_time(lease["expires_at"])
     live = {**record, "lease": {**lease, "expires_at": "2030-01-01T00:11:00+00:00"}}
-    assert output_wait.output_due_since(live, now) is None
+    assert output_wait.output_due_since(live, now, run=idle_run) is None
     waiting = {"state": "retry_scheduled", "next_retry_at": "2030-01-01T00:12:00+00:00"}
-    assert output_wait.output_due_since(waiting, now) is None
+    assert output_wait.output_due_since(waiting, now, run=idle_run) is None
     for state in ("completed", "failed", "cancelled"):
-        assert output_wait.output_due_since({**record, "state": state}, now) is None
+        assert output_wait.output_due_since({**record, "state": state}, now, run=idle_run) is None
     # Due for 60 seconds: past the limit of two 29-second leases, not of two 30-second ones.
-    assert output_wait.output_wait_limit_reached(record, now, lease_seconds=29) is True
-    assert output_wait.output_wait_limit_reached(record, now, lease_seconds=30) is False
+    assert output_wait.output_wait_limit_reached(record, now, run=idle_run, lease_seconds=29) is True
+    assert output_wait.output_wait_limit_reached(record, now, run=idle_run, lease_seconds=30) is False
     print("Test passed!")
 
 

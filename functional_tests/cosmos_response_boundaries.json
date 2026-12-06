@@ -21044,7 +21044,7 @@
             "response": "consumed"
           }
         ],
-        "module_sha256": "84f5cbc4b964f97061a460fa58c62120807e9b7062bac517bfa9d761a4a0ad44"
+        "module_sha256": "e1ff44f243c22f066df8cc8dd56dc20ae574a1e9c9d2b40cbcff4950261b92dc"
       },
       "classification": "sdk-compatible",
       "contract": "Output point records normalize in _point before strict output validation; owner-injected conversation readers normalize before authorization.",
@@ -21065,7 +21065,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84f5cbc4b964f97061a460fa58c62120807e9b7062bac517bfa9d761a4a0ad44"
+        "module_sha256": "e1ff44f243c22f066df8cc8dd56dc20ae574a1e9c9d2b40cbcff4950261b92dc"
       },
       "classification": "normalized-strict",
       "contract": "Output point records normalize in _point before strict output validation; owner-injected conversation readers normalize before authorization.",
@@ -21086,7 +21086,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "84f5cbc4b964f97061a460fa58c62120807e9b7062bac517bfa9d761a4a0ad44"
+        "module_sha256": "e1ff44f243c22f066df8cc8dd56dc20ae574a1e9c9d2b40cbcff4950261b92dc"
       },
       "classification": "response-unused",
       "contract": "OrchestrationOutputStore.enroll_run_cleanup: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -21106,7 +21106,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84f5cbc4b964f97061a460fa58c62120807e9b7062bac517bfa9d761a4a0ad44"
+        "module_sha256": "e1ff44f243c22f066df8cc8dd56dc20ae574a1e9c9d2b40cbcff4950261b92dc"
       },
       "classification": "sdk-compatible",
       "contract": "Output point records normalize in _point before strict output validation; owner-injected conversation readers normalize before authorization.",
@@ -21127,7 +21127,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84f5cbc4b964f97061a460fa58c62120807e9b7062bac517bfa9d761a4a0ad44"
+        "module_sha256": "e1ff44f243c22f066df8cc8dd56dc20ae574a1e9c9d2b40cbcff4950261b92dc"
       },
       "classification": "sdk-compatible",
       "contract": "Output point records normalize in _point before strict output validation; owner-injected conversation readers normalize before authorization.",
