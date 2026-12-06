@@ -1,7 +1,7 @@
 # test_task_completeness_presentation_findings.py
 """
 Functional test for answer-check findings about layout alone.
-Version: 1.0.49
+Version: 1.0.51
 Implemented in: 1.0.6
 
 This test ensures that a finding about how an answer is laid out (a separator, punctuation,
@@ -364,7 +364,7 @@ def test_a_delivered_answer_names_its_content_gap_and_not_its_layout(harness, mo
     events = logged_events(monkeypatch)
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     drafts = ["Status: Evaluation.", "Status: Evaluation. Proposals due: 2027-02-15.", "Status: Evaluation, due 2027-02-15."]
-    # A correction replies as {"candidate": text} (from 1.0.49).
+    # A correction replies as {"candidate": text} (from 1.0.51).
     harness.create([compose_step()], replies=[
         drafts[0], step_review(drafts[0], details="missing"),
         json.dumps({"candidate": drafts[1]}), step_review(drafts[1], details="missing"),

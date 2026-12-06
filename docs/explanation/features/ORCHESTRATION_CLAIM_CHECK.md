@@ -1,8 +1,8 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.49
+Version: 1.0.51
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
-calls as its inputs need, on by default); 1.0.49 (the server numbers the answer's parts, items
+calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
 every finding goes back to the answer step, a correction may not empty a structure, a correction
 replies as an object, and only a contradiction withholds an answer)
@@ -31,7 +31,7 @@ History:
   correction, every part of the answer accounted for (6.7, decision 2), the answer step in as
   many calls as its inputs need (6.5), image tokens read where their author wrote them (item
   51), and the measures of 6.6.
-- 1.0.49 rebuilt the check after test run 16
+- 1.0.51 rebuilt the check after test run 16
   ([ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md](../fixes/ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md)).
   One call used to copy every claim of the answer and list the requested items from the
   planner's instruction. Copies that differed by a character were errors, the instruction's
@@ -110,7 +110,7 @@ is never a pass.
 
 ### The rules
 
-The server decides, from the calls' answers, whether each claim holds. From 1.0.49 the step's
+The server decides, from the calls' answers, whether each claim holds. From 1.0.51 the step's
 knowledge basis decides which kinds of claim need a supporting piece:
 
 | Knowledge basis | Needs a supporting piece |
@@ -126,7 +126,7 @@ knowledge basis decides which kinds of claim need a supporting piece:
 
 A requested item is met when a part of the answer addresses it: a claim, or a chart or image the
 answer places. Whether that claim holds is the claims' requirement. So a claim that does not
-hold is one finding and never also a missing item (from 1.0.49; before, the same sentence was
+hold is one finding and never also a missing item (from 1.0.51; before, the same sentence was
 counted as unsupported and its item as missing).
 
 ### What comes back
@@ -153,7 +153,7 @@ counted as unsupported and its item as missing).
 
 ### Which findings withhold an answer
 
-From 1.0.49, by the project owner's decision, under the check made claim by claim only a claim a
+From 1.0.51, by the project owner's decision, under the check made claim by claim only a claim a
 source contradicts withholds an answer. An answer whose check left only missing items,
 unsupported claims or uncertain requirements is delivered with the caveat after it ("A final
 check of this answer could not confirm all of it:" and one line per requirement). Under the
@@ -162,11 +162,11 @@ an unsupported or conflicting one withholds the answer.
 
 A retained final answer (a report a step other than the answer step wrote) is delivered with its
 caveat under the rule of the check that was made, as an answer the answer step wrote is. Before
-1.0.49 any finding withheld it.
+1.0.51 any finding withheld it.
 
 ### Corrections from findings
 
-Section 6.4. From 1.0.49 every finding goes back to the answer step, which writes the answer
+Section 6.4. From 1.0.51 every finding goes back to the answer step, which writes the answer
 again from its inputs. Before, a claim that did not hold went to an edit that was given no
 evidence, which removed what it could not confirm and left empty tables, charts and sections.
 
@@ -251,7 +251,7 @@ With the setting on, inputs of more than 8 MiB in total are no longer refused as
 Item 51; from 1.0.8, under the setting. The check made claim by claim, and its corrections, read
 each image token where its author wrote it, as chart tokens are read since 0.261.509, and are
 told that the server places each image at its token when the answer is delivered. The format
-validation still reads the images placed. From 1.0.49 a token is a part of its own, labeled
+validation still reads the images placed. From 1.0.51 a token is a part of its own, labeled
 `placed`, and it addresses what it shows. With the setting off, the check reads the images
 placed and is told so, as before.
 
@@ -260,9 +260,9 @@ placed and is told so, as before.
 Section 6.7 of the proposal lists seven open decisions. This build takes these:
 
 1. Who lists the claims: the server numbers the parts, and a call of the check labels them
-   (1.0.49). The answer step does not label its own.
+   (1.0.51). The answer step does not label its own.
 2. Every part of the answer is checked: the server's numbering puts every letter and digit in a
-   part, and the labels' format names every part (1.0.49; from 1.0.8 to 1.0.38 the server
+   part, and the labels' format names every part (1.0.51; from 1.0.8 to 1.0.38 the server
    confirmed by position that a listing's copies accounted for the answer).
 3. A single piece of evidence that does not fit one call is divided by its own structure.
    Only a part that cannot be divided and does not fit ends the check as one that could not
@@ -272,7 +272,7 @@ Section 6.7 of the proposal lists seven open decisions. This build takes these:
    turning the setting on or off does not restart a check part way through. Any other
    difference is a check of something else, as before (1.0.8).
 5. Saved workflows keep the existing check: the setting applies to chat orchestration only. A
-   saved workflow task's text correction replies as an object, as a chat's does (1.0.49).
+   saved workflow task's text correction replies as an object, as a chat's does (1.0.51).
 6. A check asks the evidence in at most 24 calls, and a writing of the answer gathers in at
    most 24 calls. A check that reaches its ceiling is one that could not be made. A writing
    that reaches it ends the step (`result_gather_call_limit`). Neither is divided further.
@@ -293,20 +293,20 @@ a harness detail record: it reaches telemetry only while
 | --- | --- |
 | `checked_by_claims`, `check_status`, `reason_code` | Which check was made, and how it ended |
 | `check_count`, `semantic_check_count`, `correction_count` | Checks made, those of them judged by a model, and corrections |
-| `whole_answer_call_count`, `items_call_count`, `labels_call_count`, `evidence_call_count`, `conclusion_call_count`, `check_call_count` | Model calls of the checks, by stage, and their sum (from 1.0.49 the items and labels calls replace `listing_call_count`) |
+| `whole_answer_call_count`, `items_call_count`, `labels_call_count`, `evidence_call_count`, `conclusion_call_count`, `check_call_count` | Model calls of the checks, by stage, and their sum (from 1.0.51 the items and labels calls replace `listing_call_count`) |
 | `correction_call_count` | Model calls of the correction given everything |
-| `format_correction_count`, `rewrite_correction_count`, `answer_correction_count` | Corrections by who made them (from 1.0.49 `edit_correction_count` and `edit_call_count` are gone) |
+| `format_correction_count`, `rewrite_correction_count`, `answer_correction_count` | Corrections by who made them (from 1.0.51 `edit_correction_count` and `edit_call_count` are gone) |
 | `requirement_<status>_count` | The last check's requirements by status |
 | `repeated_finding_count` | Findings that came back unchanged, when that ended the corrections |
-| `emptied_structure_count`, `emptied_returned` | Structures a correction left without content, and whether they went back to its author (1.0.49) |
+| `emptied_structure_count`, `emptied_returned` | Structures a correction left without content, and whether they went back to its author (1.0.51) |
 | `<kind>_finding_count` | Claim by claim: the last check's findings by kind |
-| `unit_count`, `item_count`, `claim_count`, `<kind>_claim_count`, `part_count`, `placed_count`, `continuation_count`, `label_call_count`, `carried_claim_count`, `asked_claim_count`, `rests_on_dropped_count`, `item_unreferenced_count`, `divided_piece_count` | Claim by claim: the last check's parts, labels and what it asked (1.0.49) |
+| `unit_count`, `item_count`, `claim_count`, `<kind>_claim_count`, `part_count`, `placed_count`, `continuation_count`, `label_call_count`, `carried_claim_count`, `asked_claim_count`, `rests_on_dropped_count`, `item_unreferenced_count`, `divided_piece_count` | Claim by claim: the last check's parts, labels and what it asked (1.0.51) |
 | `answer_write_count`, `gather_round_count`, `gather_call_count`, `gather_asked_again_count`, `divided_input_count`, `gathered_statement_count`, `candidate_reply_asked_again_count` | Writing the answer: writings (the first and each writing again), gathering rounds and calls, replies asked again, inputs divided, the statements of the last round, and replies that were not `{"candidate": text}` |
 
 Added to records that are always sent:
 
 - **`Answer check did not pass.`** (item 25): `checked_by_claims` and the findings by kind.
-- **`Answer delivered with unmet requirements stated.`**: from 1.0.49 also for a retained final
+- **`Answer delivered with unmet requirements stated.`**: from 1.0.51 also for a retained final
   answer (`retained_final_answer`).
 - **`Task completeness verification unavailable.`** and **`Retained final-answer verification
   unavailable.`**: `validation_rule` names why a check made claim by claim could not be made
@@ -334,7 +334,7 @@ decision. A deployment that saved the Chat Orchestration settings while the sett
 
 ### Files
 
-- `application/single_app/functions_claim_check.py` (1.0.4; rebuilt in 1.0.49)
+- `application/single_app/functions_claim_check.py` (1.0.4; rebuilt in 1.0.51)
 - `application/single_app/functions_answer_gathering.py` (new in 1.0.8)
 - `application/single_app/functions_task_completeness.py`
 - `application/single_app/functions_orchestration_composition.py`

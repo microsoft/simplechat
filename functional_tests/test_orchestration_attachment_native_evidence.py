@@ -1,12 +1,12 @@
 # test_orchestration_attachment_native_evidence.py
 """Real planning, inventory paging, retained evidence and composition regressions.
 
-Version: 1.0.49
+Version: 1.0.51
 Implemented in: 0.261.416
 Word-native comment routing and evidence delivery: 0.261.422
 Complete empty native inventory evidence status: 0.261.424
 Word disposition provenance export round-trip: 0.261.444
-Correction replies as {"candidate": text}: 1.0.49
+Correction replies as {"candidate": text}: 1.0.51
 Only external storage/model I/O is replaced; no provider calls are made.
 """
 
@@ -581,7 +581,7 @@ def test_word_evidence_does_not_bypass_repeated_unsupported_answer_findings(runt
     case = runtime.make([
         step, compose("answer", inputs={"comments": source_input("comments", "prepared")}),
     ], [
-        # A correction replies with the corrected answer as its one key, candidate (from 1.0.49).
+        # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
         candidate, assessment, json.dumps({"candidate": "The higher cap of 19500 was approved."}), assessment,
         json.dumps({"candidate": "The final approved policy cap is 19500."}), assessment,
     ], final_response=binding("answer"),

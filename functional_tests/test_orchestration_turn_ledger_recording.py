@@ -2,9 +2,9 @@
 # test_orchestration_turn_ledger_recording.py
 """
 Functional test for what a turn writes to its ledger.
-Version: 1.0.49
+Version: 1.0.51
 Implemented in: 0.261.501
-Correction replies as {"candidate": text}: 1.0.49
+Correction replies as {"candidate": text}: 1.0.51
 
 This test ensures that the planner, request resolution, a run, a step recovery and the next
 attempt each record in the turn's ledger through the real routes, that the record holds no
@@ -193,8 +193,12 @@ def test_a_turn_is_recorded_from_its_request_to_its_answer(real_http_harness, mo
     assert set(attempt) == {
         "run_id", "attempt_index", "retry_of_run_id", "superseded_by_run_id", "revision", "status",
         "outcome", "created_at", "started_at", "completed_at", "failure", "assistant_message_id", "plan",
-        "steps", "progress_ledger",
+        "steps", "progress_ledger", "approval",
     }
+    # Each attempt says how it was approved (from 1.0.50): the person approved this one themself.
+    approval = attempt["approval"]
+    assert (approval["mode"], approval["state"], approval["approver"]) == ("manual", "approved", "person")
+    assert approval["approved_at"] and approval["inherited_approval"] is None
     # A turn with no record, and a request with no conversation, are refused.
     missing = runtime.client.get(
         "/api/v2/orchestration/turns/another-turn/ledger", query_string={"conversation_id": "conversation-1"},
@@ -235,7 +239,7 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
     record = harness.create(
         steps=[compose_step()],
         replies=[
-            # A correction replies with the corrected answer as its one key, candidate (from 1.0.49).
+            # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
             "Evaluation", _answer_report("unsupported"), json.dumps({"candidate": "Evaluation first"}),
             _answer_report("unsupported"), json.dumps({"candidate": "Evaluation final"}), _answer_report("unsupported"),
             _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),

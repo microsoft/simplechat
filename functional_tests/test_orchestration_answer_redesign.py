@@ -3,9 +3,9 @@
 """
 Functional test for the answer redesign: corrections from the check's findings, every part of
 the answer labeled, and the answer step in as many calls as its inputs need.
-Version: 1.0.49
+Version: 1.0.51
 Implemented in: 1.0.8; every finding back to the answer step and the parts numbered by the
-server in 1.0.49
+server in 1.0.51
 
 This test ensures that every finding of the check goes back to the answer step, which has the
 evidence as its inputs, with what the check found in the answer's own words (a contradiction
@@ -210,7 +210,7 @@ def test_every_finding_goes_back_to_the_answer_step_with_what_the_check_found():
     ]
     # The answer step, whose inputs are the evidence, is given each finding in the answer's own
     # words: a contradiction with the source's wording and the piece it is in, a conclusion with
-    # the claims it rests on (from 1.0.49; before, an edit that was given no evidence). Each
+    # the claims it rests on (from 1.0.51; before, an edit that was given no evidence). Each
     # finding counts once: the items those claims address are not also missing.
     assert given == [(answer, [
         {"kind": "contradicted", "sentence": SUPPLIER, "source_wording": EVIDENCE["memo"], "pieces": ["memo"]},
@@ -305,7 +305,7 @@ def test_a_retained_final_answer_reports_its_findings_and_is_not_written_again()
         for finding in state["claim_findings"]
     ] == [("unsupported", VALUE), ("missing", "Who the supplier is")]
     # A claim no piece supports and an item nothing addresses are delivered with the caveat
-    # naming them; only a claim a source contradicts withholds an answer (from 1.0.49).
+    # naming them; only a claim a source contradicts withholds an answer (from 1.0.51).
     assert completeness.answer_deliverable_with_gaps(state)
     _result, state = _check(
         " ".join((SIGNED, SUPPLIER, VALUE)), Checker(), policy={**POLICY, "max_corrections": 0},
@@ -609,7 +609,7 @@ class StagedModel:
             ]})
         if stage == "orchestration_compose":
             answer = self.answers.pop(0)
-            # A rewrite of a text answer replies with the object it is asked for (from 1.0.49).
+            # A rewrite of a text answer replies with the object it is asked for (from 1.0.51).
             if metadata.get("response_format") == completeness.CANDIDATE_RESPONSE_FORMAT:
                 return json.dumps({"candidate": answer})
             return answer
@@ -814,7 +814,7 @@ def test_an_answer_an_input_contradicts_is_withheld_and_logs_its_findings_by_kin
 def test_an_answer_with_a_claim_no_input_supports_is_delivered_with_the_caveat(runtime, monkeypatch):
     print("Testing an answer whose claim no input supports...")
     result, _model, logs = _run(runtime, monkeypatch, RENEWS, [WRONG_FEE, WRONG_FEE], items=STAGED_ITEMS[:1])
-    # Only a claim an input contradicts withholds an answer (from 1.0.49): this one is delivered
+    # Only a claim an input contradicts withholds an answer (from 1.0.51): this one is delivered
     # with what its check left unmet stated after it.
     assert result["status"] == "completed", result
     assert result["message"].startswith(WRONG_FEE)

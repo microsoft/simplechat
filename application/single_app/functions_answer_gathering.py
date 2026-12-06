@@ -47,7 +47,7 @@ did not address, and statements of the answer the pieces were not found to hold.
 the pieces hold about each of them.
 Return only the JSON object the response format describes."""
 # What the writer is told when it writes from gathered statements, and when it writes again
-# after the check found something in its answer (section 6.4; from 1.0.49 every kind of finding,
+# after the check found something in its answer (section 6.4; from 1.0.51 every kind of finding,
 # before which only requested items no claim of the answer addressed).
 GATHERED_WRITE_POLICY = (
     'The named inputs did not fit one request. Their content is given as gathered_statements: '

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_proposal_answer_outcome.py
 """
 Functional test for an answer that reports a workflow proposal: it says what the card shows.
-Version: 1.0.49
+Version: 1.0.51
 Implemented in: 1.0.10
 
 This test ensures that the answer written in a turn that proposes a workflow is told what the
@@ -23,7 +23,7 @@ the answer is told so: the outcome follows what the proposal found, whichever ru
 
 The answer check can also be made claim by claim (``enable_chat_orchestration_claim_check``,
 1.0.4): one call lists what the person's request asks for, one labels the parts of the answer
-the server numbered (from 1.0.49), and others ask the pieces of evidence about each claim. The
+the server numbered (from 1.0.51), and others ask the pieces of evidence about each claim. The
 proposal reaches the listing as what the card after the answer shows, never as an item of the
 answer, and its outcome is one of the pieces, so a claim about the proposal is checked against
 what the card shows in that check too. The incident case runs with both checks.
@@ -422,7 +422,7 @@ def _checker(env, seen):
 def _claim_checker(env, seen):
     """The three replies of a check made claim by claim, each recording what its call was given.
 
-    The items are listed from the person's own request (from 1.0.49): the proposal is what the
+    The items are listed from the person's own request (from 1.0.51): the proposal is what the
     card after the answer shows, so it reaches that call as another step's deliverable and is
     never an item of this answer. The server numbers each sentence of the answer, and the
     labels name them by number: the one about the week addresses the request and is context,

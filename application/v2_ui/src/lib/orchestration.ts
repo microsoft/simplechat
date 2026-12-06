@@ -348,6 +348,21 @@ export function orchestrationTerminalStatus(event: RunStreamEvent): 'completed' 
 /** How a plan is approved before it runs, from `APPROVAL_MODES`. */
 export type ApprovalMode = 'manual' | 'timed' | 'auto';
 
+/**
+ * How a saved attempt was approved: a mode a person asks for, or `automatic_continuation` for an
+ * attempt the server started itself after a failed one (from 1.0.50). Nobody asks for that mode;
+ * the server records it, approved by `system`, under the approval a person gave an earlier attempt.
+ */
+export type RecordedApprovalMode = ApprovalMode | 'automatic_continuation';
+
+/** The approval a person gave that an automatic continuation runs under. */
+export interface OrchestrationInheritedApproval {
+    /** The run that holds that approval: the turn's first attempt, or a later one the person ran. */
+    run_id: string;
+    mode: ApprovalMode;
+    approved_at: string;
+}
+
 /** Where approval currently stands, from `APPROVAL_STATES`. */
 export type ApprovalState = 'pending' | 'approved' | 'rejected' | 'expired';
 
@@ -482,18 +497,20 @@ export interface OrchestrationApprovalFloor {
 
 /** The approval block, from `normalize_plan`'s `approval`. */
 export interface OrchestrationApproval {
-    mode: ApprovalMode;
+    mode: RecordedApprovalMode;
     /** Countdown length for timed mode; the countdown itself runs in the browser. */
     timeout_seconds: number;
     state: ApprovalState;
     /** ISO timestamp once approved, otherwise null. */
     approved_at: string | null;
-    /** User id once approved, otherwise null. */
+    /** User id once a person approved it, `system` for an automatic continuation, otherwise null. */
     approved_by: string | null;
     /** Set once the user narrows the plan; see `apply_plan_edits`. */
     edited: boolean;
     /** Present when the plan's work always waits for the user; see `planHasApprovalFloor`. */
     floor?: OrchestrationApprovalFloor;
+    /** For an automatic continuation only: the approval of the person's it continues under. */
+    inherited_approval?: OrchestrationInheritedApproval;
 }
 
 /**
@@ -1142,7 +1159,7 @@ export interface PersistedRunSummary extends OrchestrationAttempt {
     capabilities_used: string[];
     artifact_count: number;
     revision: number;
-    approval: { mode: ApprovalMode | null; state: ApprovalState | null };
+    approval: { mode: RecordedApprovalMode | null; state: ApprovalState | null };
 }
 
 /**

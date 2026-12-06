@@ -1,13 +1,13 @@
 # test_task_completeness_runtime.py
 """Real-module verification, correction, result eligibility and durable storage.
 
-Version: 1.0.49
+Version: 1.0.51
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418
 Same-route capability-aware JSON verification added in: 0.261.430
 Responses transport timeout regression added in: 0.261.434
 Incomplete-correction retention coverage added in: 0.261.445
 Corrections reply as {"candidate": text}, and a retained final report the check leaves with
-deliverable findings is delivered with its caveat: 1.0.49
+deliverable findings is delivered with its caveat: 1.0.51
 """
 
 import importlib
@@ -43,7 +43,7 @@ def report(status, quote="Evaluation", refs=None):
 
 
 def corrected(text):
-    """A correction's reply: the corrected answer as the value of its one key (from 1.0.49)."""
+    """A correction's reply: the corrected answer as the value of its one key (from 1.0.51)."""
     return json.dumps({"candidate": text})
 
 
@@ -659,7 +659,7 @@ def test_workflow_repairs_authoritative_open_json_without_reinvoking_agent(initi
 
 @pytest.mark.parametrize("plain_replies", [0, 1, 2])
 def test_workflow_text_correction_replies_with_the_candidate_object(initialized_application, monkeypatch, plain_replies):
-    """A saved workflow's correction of a text result replies {"candidate": text} (from 1.0.49).
+    """A saved workflow's correction of a text result replies {"candidate": text} (from 1.0.51).
 
     A plain reply is asked for once more with the rule it broke; a second ends the correction
     and the task keeps the result it had. Before, the reply was used as it came, so one in the
@@ -927,7 +927,7 @@ def test_retained_final_report_is_check_only_and_does_not_repeat_producer(harnes
     execution = harness.prepare()
     execution.execute()
     # A finding the answer step's own answer would be delivered with no longer withholds a
-    # retained final report: it is delivered with the caveat (from 1.0.49).
+    # retained final report: it is delivered with the caveat (from 1.0.51).
     assert harness.read()["status"] == "completed", harness.read().get("failure")
     row = stored_steps(harness)[0]
     assert row["task_completeness"]["status"] == ("complete" if verdict == "satisfied" else "incomplete")

@@ -2,9 +2,9 @@
 # test_orchestration_unfound_source_handling.py
 """
 Functional test for orchestrator unfound source information handling and linked PDF page coverage.
-Version: 1.0.49
+Version: 1.0.51
 Implemented in: 0.261.385
-Correction replies as {"candidate": text}: 1.0.49
+Correction replies as {"candidate": text}: 1.0.51
 
 This test ensures that when a user asks a question about a linked PDF or document
 and the searched content does not contain the requested information:
@@ -190,7 +190,7 @@ def test_completeness_and_compose_policies_accept_unfound_source_answer_with_cov
     step["arguments"]["knowledge_basis"] = "sources"
     harness.create(
         [step],
-        # A correction replies with the corrected answer as its one key, candidate (from 1.0.49).
+        # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
         replies=[initial_draft, missing_coverage_report, json.dumps({"candidate": corrected_answer}), satisfied_report],
         final_response=input_binding("prepare", "answer"),
     )
