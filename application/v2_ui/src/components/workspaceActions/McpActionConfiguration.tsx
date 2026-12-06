@@ -214,7 +214,7 @@ export function McpActionConfiguration(props: ActionConnectorProps) {
         ? null
         : discovery?.signature === currentDiscoverySignature && mcpFingerprints(discovery.result.fingerprints)
             ? null
-            : 'Discover and approve MCP tools after changing the endpoint, transport, template, or authentication.';
+            : 'Discover and approve MCP tools after changing the endpoint, transport, template, authentication, or agent selection context.';
     useConnectorValidity(props, 'mcp-configuration', [...Object.values(localErrors), pinningError].filter(Boolean).join(' ') || null);
     const fieldError = (key: string) => errors[`additionalFields.${key}`] || localErrors[`additionalFields.${key}`];
     const updateField = (key: string, value: unknown) => onChange((current) => updateConnectorFields(current, { [key]: value }));

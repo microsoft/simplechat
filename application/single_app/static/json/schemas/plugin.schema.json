@@ -16,6 +16,44 @@
       ],
       "description": "Supported authentication types for plugins."
     },
+    "AgentContext": {
+      "type": "object",
+      "description": "Optional author-provided context used only when an enabled action is presented to an agent for selection.",
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "The outcome this action is intended to provide."
+        },
+        "when_to_use": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "When this action is appropriate."
+        },
+        "when_to_avoid": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "When this action is not appropriate."
+        },
+        "prerequisites": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {"type": "string", "maxLength": 500},
+          "description": "Conditions that must be true before the action is used."
+        },
+        "side_effects": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Whether the action reads, writes, or has another user-visible effect."
+        },
+        "example": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "A short example of an appropriate request."
+        }
+      }
+    },
     "Plugin": {
       "type": "object",
       "additionalProperties": false,
@@ -46,6 +84,15 @@
         },
         "description": {
           "type": "string"
+        },
+        "agent_context": {
+          "$ref": "#/definitions/AgentContext"
+        },
+        "agent_context_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "readOnly": true,
+          "description": "Server-stamped SHA-256 hash of normalized agent_context."
         },
         "is_enabled": {
           "type": "boolean",

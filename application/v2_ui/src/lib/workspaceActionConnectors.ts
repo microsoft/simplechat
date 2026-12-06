@@ -692,6 +692,7 @@ export interface McpToolFingerprints {
     tools: Record<string, string>;
     prompts: Record<string, string>;
     discovered_at: string;
+    agent_context_hash?: string;
 }
 
 export function parseMcpTools(value: unknown): McpTool[] {
@@ -749,7 +750,10 @@ export function mcpFingerprints(value: unknown): McpToolFingerprints | null {
         typeof entry[0] === 'string' && typeof entry[1] === 'string'));
     const prompts = Object.fromEntries(Object.entries(value.prompts).filter((entry): entry is [string, string] =>
         typeof entry[0] === 'string' && typeof entry[1] === 'string'));
-    return { manifest_hash: value.manifest_hash, discovered_at: value.discovered_at, tools, prompts };
+    return {
+        manifest_hash: value.manifest_hash, discovered_at: value.discovered_at, tools, prompts,
+        ...(typeof value.agent_context_hash === 'string' ? { agent_context_hash: value.agent_context_hash } : {}),
+    };
 }
 
 export function mcpFingerprintChangeSummary(approved: unknown, current: unknown): {
@@ -798,6 +802,7 @@ export function mcpDiscoverySignature(draft: ActionConfiguration): string {
         auth_type: draft.auth.type,
         auth_identity: connectorText(draft.auth.identity),
         auth_key: connectorText(draft.auth.key),
+        agent_context: draft.agent_context ?? {},
         custom_headers: Object.fromEntries(Object.keys(headers).sort().map((name) => [name, connectorText(headers[name])])),
     });
 }

@@ -180,6 +180,7 @@ from functions_mcp_tool_pinning import (
     build_mcp_tool_fingerprints,
     validate_mcp_tool_pinning_for_save,
 )
+from functions_action_guidance import build_action_guidance_preview, stamp_agent_context_for_save
 from functions_mcp_destinations import (
     McpDestinationPolicyError,
     assert_mcp_destination_allowed,
@@ -836,6 +837,18 @@ def get_plugin_types(allowed_type_filter=None, m365_scope=None):
 
 bpap = Blueprint('admin_plugins', __name__)
 bpap.before_request(login_required_blueprint())
+
+
+@bpap.route('/api/plugins/action-guidance-preview', methods=['POST'])
+@swagger_route(security=get_auth_security())
+@login_required
+@user_required
+def preview_action_guidance():
+    """Return the server-normalized owner guidance without loading an action."""
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not isinstance(payload.get('action'), dict):
+        return jsonify({'error': 'An action configuration is required.'}), 400
+    return jsonify(build_action_guidance_preview(payload['action']))
 
 
 @bpap.errorhandler(McpConfigurationError)
@@ -2985,6 +2998,7 @@ def discover_mcp_tools():
         discovery_manifest.setdefault('metadata', {})
         discovery_manifest.setdefault('additionalFields', {})
         _apply_plugin_runtime_defaults(discovery_manifest)
+        stamp_agent_context_for_save(discovery_manifest)
         submitted_manifest = deepcopy(discovery_manifest)
         discovery_manifest = ScopedActionManifest(discovery_manifest, origin)
         _enforce_mcp_destination_policy(
@@ -3071,7 +3085,9 @@ def discover_mcp_tools():
         prompts = probe_result.get('prompts', []) if isinstance(probe_result, dict) else []
         fingerprints = probe_result.get('fingerprints') if isinstance(probe_result, dict) else None
         if not fingerprints:
-            fingerprints = build_mcp_tool_fingerprints(tools, prompts)
+            fingerprints = build_mcp_tool_fingerprints(
+                tools, prompts, agent_context_hash=discovery_manifest.get('agent_context_hash'),
+            )
         log_event(
             "[MCP_DISCOVERY] Completed",
             extra=_build_mcp_discovery_log_context(
