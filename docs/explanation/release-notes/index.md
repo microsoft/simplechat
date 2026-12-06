@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.48 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.47 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.46 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.11 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.9 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.8 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.7 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -465,6 +466,30 @@ This page includes the latest release notes inline. Older release sections are s
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `yamcs_plugin.py`, `_plugin_modal.html`, `workspaceActionRegistry.ts`, `yamcs_plugin.additional_settings.schema.json`, `test_yamcs_no_instance_argument.py`, `test_yamcs_parameter_name_refusal.py`, `test_orchestration_run13_findings.py`, `YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md`)
 
+### **(v1.0.47)**
+
+#### Bug Fixes
+
+*   **Ask AI Edits Diagrams And Charts With The Conversation's Model**
+    *   Ask AI on a Mermaid diagram or a chart in a chat reply always failed with "The diagram could not be updated" or "The chart could not be updated". It built its own client from the classic single chat model settings instead of the model connections chat uses, and it always sent `max_tokens` and `temperature`, which reasoning models refuse.
+    *   The edit now uses the model a chat turn from the same user would: the one the composer has selected, authorized for that user by chat's own resolver, or the default when none is selected. In a shared conversation it is the asking participant's own model. A model the user may not use is refused with "The selected model is unavailable. Choose an enabled model you can access."
+    *   The request's parameters come only from the model's declared reasoning capability: `max_completion_tokens` for a reasoning model, `max_tokens` and `temperature` for a non-reasoning one, and neither when the catalog declares nothing. No model name is examined, and a refused request is not retried.
+    *   When the provider refuses the edit, the log record has its HTTP status, error code, error type and parameter, and the model connection's provider and source: no message text, endpoint, key or deployment name. The reader sees only the generic message.
+    *   A reply cut off at the length limit is reported as such instead of as a broken diagram or chart, and the V2 fallback message now says "chart" for charts.
+    *   Not yet measured by a run in the deployed app.
+    *   (Ref: `functions_block_revision_assist.py`, `route_backend_chats.py`, `route_backend_collaboration.py`, `functions_appinsights.py`, `functions_image_instruction_options.py`, `chatStore.ts`, `Composer.tsx`, `test_block_assist_model_connection.py`, `ASK_AI_BLOCK_EDIT_MODEL_CONNECTION_FIX.md`)
+
+*   **Image Instructions Are Read With The Conversation's Model**
+    *   The step that turns an image instruction such as "make the background transparent" into rendering options used the classic single chat model settings. It now uses the same model as Ask AI on diagrams and charts: the one the composer has selected, authorized for the person asking, or the default.
+    *   The prompt always includes the options schema. Strict structured output is requested only when the model connection declares it, and the length options follow the declared reasoning capability.
+    *   When the instruction cannot be read, the edit still goes ahead without options, as before. The log now records why, with a short code and the provider's own error codes.
+    *   (Ref: `functions_model_connection_requests.py`, `functions_image_instruction_options.py`, `functions_image_edit.py`, `route_backend_chats.py`, `route_backend_collaboration.py`, `chatStore.ts`, `test_image_instruction_rendering_options.py`)
+
+*   **Model Catalog Declares Reasoning For The o-Series And GPT-4.1 Family**
+    *   Catalog revision 2 declares `reasoning` where the publisher's model page states it: on for o1, o3, o3-mini and o4-mini, off for gpt-4.1, gpt-4.1-mini and gpt-4.1-nano. These models now get explicit length options from Ask AI and the image instruction reader.
+    *   gpt-4o and gpt-4o-mini stay undeclared, because their pages do not say.
+    *   (Ref: `model_capabilities.json`, `model-catalog/release.json`, `MODEL_CAPABILITY_CATALOG.md`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `test_model_catalog_rebase_integration.py`)
+
 ### **(v1.0.46)**
 
 #### Bug Fixes
@@ -615,26 +640,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The comparison now keeps each reply's text without the spaces and line breaks around it, where the reply becomes its text, as the other comparison paths and document analysis already did. With one target the report is that text; with several it is the text of the reply that reduces them, trimmed the same way.
     *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
     *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
-
-### **(v1.0.11)**
-
-#### New Features
-
-*   **A Calculation Can Stack Tables That Have The Same Columns**
-    *   Two quarters of one export, or one report per region, could not be added together into one table: a calculation could only join tables.
-    *   A calculation can now append tables that have the same columns into one, and keeps which table each row came from, so a total can be given per table or for all of them.
-    *   Tables whose columns differ are not stacked. The calculation is told which tables differ and which columns each one lacks, holds twice or reads differently (a number in one table and a date in another), and corrects its program.
-    *   (Ref: `functions_tabular_relational.py`, `test_orchestration_calculation_stack_dates_readings.py`, `TABULAR_CALCULATION_STACKING_DATE_FORMATS_AND_READINGS.md`)
-
-*   **Dates Written Another Way Can Be Read In A Calculation**
-    *   A calculation read only dates written as 2026-03-15. A column of dates written 03/15/2026 or 15 Mar 2026 2:30 PM was not read as dates.
-    *   The preparation now lists, for each column, the date formats that read every one of its cells, as it already shows the decimal mark. The calculation declares the format the table uses, and every date in that column is then read with it: in a match by effective date, a comparison, the days between two dates, a date shifted by days, the earliest and latest date, and a running total in date order. When two formats both read every cell (01/02/2026), both are listed and the calculation chooses; nothing is guessed.
-    *   A cell the declared format does not read stops the calculation, which is told the column, the format and how many cells it does not read.
-    *   (Ref: `functions_tabular_date_formats.py`, `functions_tabular_relational.py`, `functions_tabular_merge.py`, `TABULAR_CALCULATION_STACKING_DATE_FORMATS_AND_READINGS.md`)
-
-#### Bug Fixes
-
-*   **A Calculation That Reads A Column Against How It Is Written Is Told So**
-    *   The preparation shows how each column is read: as numbers, dates, true or false, or text, and with which decimal mark. A calculation could still declare another reading, such as a total of a date column or a decimal comma over a column written with a decimal point, and the mistake surfaced later as a value that could not be read.
-    *   Such a declaration is now caught before the calculation reads the column. The calculation is told the column, how it is read and what it declared, and corrects its program. A column that reads correctly either way stays the calculation's choice.
-    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `test_tabular_relational_calculations.py`, `test_tabular_formatted_numbers_and_column_profile.py`)

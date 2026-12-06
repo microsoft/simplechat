@@ -78,6 +78,12 @@ export interface SelectedContextModel {
     model: string;
     label: string;
     limits: unknown;
+    /**
+     * The model picker's selection key, which `modelIdentityForSelection` turns into the model
+     * fields of a request. Ask AI on a diagram or chart sends those fields so the edit uses the
+     * model the next message would.
+     */
+    selectionKey: string;
 }
 
 export interface ContextTurn {

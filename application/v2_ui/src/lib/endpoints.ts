@@ -8,6 +8,7 @@
 import { api, apiUrl, request, uploadFile, ApiError, API_BASE, CREDENTIALS_MODE } from './apiClient';
 import { safeV2SourceUrl, v2ApiFetch } from './v2SourcePolicy';
 import type { SelectionFields } from './chatRequestSelection';
+import type { ModelIdentity } from './models';
 import type { OrchestrationPlanRequest } from './orchestration';
 import { buildDocumentListParams } from './documentExplorer';
 import { artifactDownloadPath, artifactFileName } from './generatedArtifacts';
@@ -631,10 +632,13 @@ export const setMessageBlockRevision = (
  *
  * `submission_id` is optional. The server stores it on both chat turns, and a second request
  * with the same id returns the stored result instead of calling the model again.
+ *
+ * The model fields are those of a chat request. The server binds that model for the reader, or
+ * the default model when none is named.
  */
 export const assistMessageBlockRevision = (
     messageId: string,
-    body: BlockRevisionTarget & {
+    body: BlockRevisionTarget & ModelIdentity & {
         instruction: string;
         original_source: string;
         expected_revision_count?: number;
@@ -723,7 +727,12 @@ export interface ImageRevisionResponse {
 }
 
 /** What an image revision request asks for. Only `ai` uses a mask. */
-export interface ImageRevisionRequest {
+/**
+ * An image revision request. With an instruction it carries the composer's model fields
+ * (`ModelIdentity`): the instruction is read for rendering options on that chat model, or on the
+ * default when they are absent.
+ */
+export interface ImageRevisionRequest extends ModelIdentity {
     conversation_id: string;
     origin?: ImageRevisionOrigin;
     /** Explicitly distinguish a source-image edit from prompt-only whole-image replacement. */
