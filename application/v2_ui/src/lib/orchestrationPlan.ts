@@ -98,7 +98,7 @@ export const TERMINAL_PLAN_STATUSES: readonly PlanStatus[] = [
 ];
 
 const APPROVAL_MODES: readonly ApprovalMode[] = ['manual', 'timed', 'auto'];
-/** The server's mode for an attempt it started itself after a failed one (from 1.0.43). */
+/** The server's mode for an attempt it started itself after a failed one (from 1.0.50). */
 export const AUTOMATIC_CONTINUATION_MODE = 'automatic_continuation';
 /** Every mode a saved approval can record: the ones a person asks for and the server's own. */
 const RECORDED_APPROVAL_MODES: readonly RecordedApprovalMode[] = [...APPROVAL_MODES, AUTOMATIC_CONTINUATION_MODE];
@@ -1266,7 +1266,7 @@ export function planRequiresApproval(plan: OrchestrationPlan): boolean {
         && plan.approval.state === 'pending';
 }
 
-/** Whether the server started this attempt itself, after a failed one (from 1.0.43). */
+/** Whether the server started this attempt itself, after a failed one (from 1.0.50). */
 export function isAutomaticContinuation(plan: OrchestrationPlan): boolean {
     return plan.approval.mode === AUTOMATIC_CONTINUATION_MODE;
 }

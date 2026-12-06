@@ -1008,7 +1008,7 @@ def _require_approval_floor(record, plan):
     ``normalize_plan`` saves such a plan as manual, and the run record copies that mode. A saved
     plan or run record that reads otherwise was changed after planning, so it is refused rather
     than run on its word. An attempt the server continues by itself carries the floor through
-    the approval it continues under, which the person gave by hand (from 1.0.43).
+    the approval it continues under, which the person gave by hand (from 1.0.50).
     """
     floor = plan_approval_floor(plan)
     if floor is None:
@@ -1039,7 +1039,7 @@ def claim_plan_run(
     The claim records who approved the run. The person who runs a plan approves it. The server
     starts, with ``server_continuation``, only an attempt it prepared to follow a failed one;
     that attempt keeps the approval it was prepared with, the server's under the approval the
-    person gave, and anything else is refused (from 1.0.43).
+    person gave, and anything else is refused (from 1.0.50).
     """
     record = read_revision_run(run_id, user_id, conversation_id)
     if record.get('requires_fresh_review') and not record.get('retry_of_run_id') and reviewed_regeneration is not True:

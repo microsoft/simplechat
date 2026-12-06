@@ -350,7 +350,7 @@ export type ApprovalMode = 'manual' | 'timed' | 'auto';
 
 /**
  * How a saved attempt was approved: a mode a person asks for, or `automatic_continuation` for an
- * attempt the server started itself after a failed one (from 1.0.43). Nobody asks for that mode;
+ * attempt the server started itself after a failed one (from 1.0.50). Nobody asks for that mode;
  * the server records it, approved by `system`, under the approval a person gave an earlier attempt.
  */
 export type RecordedApprovalMode = ApprovalMode | 'automatic_continuation';

@@ -2430,7 +2430,7 @@ class HarnessExecution:
             turn_ledger = self._open_turn_ledger()
             self.context.turn_ledger = turn_ledger
             # Which approval it runs under: its own, or for an attempt the server started
-            # itself, the one a person gave an earlier attempt (from 1.0.43).
+            # itself, the one a person gave an earlier attempt (from 1.0.50).
             turn_ledger.append(
                 "attempt", "server", "started", run_id=self.record["id"],
                 attempt=self.record.get("attempt_index") or 1,

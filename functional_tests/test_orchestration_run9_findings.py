@@ -2,7 +2,7 @@
 # test_orchestration_run9_findings.py
 """
 Functional test for the findings of the fifth test run (build 0.261.514).
-Version: 1.0.43
+Version: 1.0.50
 Implemented in: 0.261.524
 
 This test ensures that an evaluation finding names the field, the columns it reads and the rows

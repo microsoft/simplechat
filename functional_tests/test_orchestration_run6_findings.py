@@ -2,7 +2,7 @@
 # test_orchestration_run6_findings.py
 """
 Functional test for the 30 November 2026 second-run findings.
-Version: 1.0.43
+Version: 1.0.50
 Implemented in: 0.261.509
 
 This test ensures that a user settings document is copied as a plain dict without the Cosmos

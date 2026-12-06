@@ -294,7 +294,7 @@ export function OrchestrationPlanCard({
     const remainingSeconds = Math.ceil(remainingMs / 1000);
     // An attempt the server started itself after a failed one was approved by the server, under
     // the approval the person gave this turn, so nothing here asks them to approve it. Running it
-    // from here records them as its approver (from 1.0.43).
+    // from here records them as its approver (from 1.0.50).
     const continuedAutomatically = isAutomaticContinuation(plan);
 
     return (

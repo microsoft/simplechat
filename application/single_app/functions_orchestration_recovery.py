@@ -22,7 +22,7 @@ Conversation cleanup reports safe failure stages and hashed correlations without
 logging provider text or changing the fail-closed deletion policy (0.261.306).
 Lost-acknowledgement probes tolerate lossless Cosmos numeric round trips (0.261.380).
 A next attempt the server starts itself is prepared approved, by the server, under the approval
-a person gave an earlier attempt, and never waits for approval (1.0.43).
+a person gave an earlier attempt, and never waits for approval (1.0.50).
 """
 
 import logging
@@ -1851,7 +1851,7 @@ def prepare_retry(
             code='approval_required', recovery=recovery,
         )
     # The approval a person gave that an attempt the server starts continues under (from
-    # 1.0.43). An attempt that names none is not continued without the person.
+    # 1.0.50). An attempt that names none is not continued without the person.
     inherited = inherited_approval(record) if server_continuation is True else None
     if server_continuation is True and inherited is None:
         raise RecoveryError(
@@ -1928,7 +1928,7 @@ def prepare_retry(
     child_id = f'run_{uuid.uuid4().hex}'
     prepared_at = _now().isoformat()
     # An attempt the server starts itself is approved when it is prepared and never waits for
-    # anyone; one the person asked for waits for them to run it (from 1.0.43).
+    # anyone; one the person asked for waits for them to run it (from 1.0.50).
     child_status = 'approved' if server_continuation is True else 'awaiting_approval'
     child = run_store._strip_cosmos_metadata(deepcopy(record))
     for key in (
@@ -2042,7 +2042,7 @@ _HAND_BACK_TRIES = 4
 
 
 def hand_back_server_continuation(run_id, user_id, conversation_id, *, authorize):
-    """Give an attempt the server prepared, and could not start, to the person (from 1.0.43).
+    """Give an attempt the server prepared, and could not start, to the person (from 1.0.50).
 
     It becomes what a retry the person asks for is: saved, not started, and waiting for them to
     run it. The server's approval goes with the mark that the server is about to start it, so

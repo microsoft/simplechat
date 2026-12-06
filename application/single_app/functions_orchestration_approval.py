@@ -1,12 +1,12 @@
 # functions_orchestration_approval.py
 """Who approved an orchestration attempt, and which approval it runs under.
 
-Version: 1.0.43
-Implemented in: 1.0.43
+Version: 1.0.50
+Implemented in: 1.0.50
 
 A person approves a plan by running it: the claim that starts the run records them
 (``claim_plan_run``). When the server follows a failed attempt with the next one, nobody runs
-anything. The server prepares that attempt and starts it itself. Before 1.0.43 the attempt was
+anything. The server prepares that attempt and starts it itself. Before 1.0.50 the attempt was
 prepared as a retry waiting for the person's approval and then claimed as though the person had
 approved it, so its record named them as the approver of a run they never saw.
 

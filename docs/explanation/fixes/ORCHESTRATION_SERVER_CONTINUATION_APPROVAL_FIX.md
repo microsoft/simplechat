@@ -1,7 +1,7 @@
 # The Server's Next Attempt Records the Server as Its Approver
 
-Version: 1.0.43
-Fixed in: 1.0.43
+Version: 1.0.50
+Fixed in: 1.0.50
 
 Found in run 16 (build 1.0.28) and confirmed in the 1.0.28 source.
 
@@ -151,7 +151,7 @@ that waits for the person: status `awaiting_approval`, mode `manual`, state `pen
   `_release_server_continuation` and the export's attempt row.
 - `application/single_app/functions_orchestration_execution.py`: the `started` ledger entry.
 - `application/single_app/functions_orchestration_turn_ledger.py`: the two new entry fields.
-- `application/single_app/config.py`: version 1.0.43.
+- `application/single_app/config.py`: version 1.0.50.
 - `application/v2_ui/src/lib/orchestration.ts`, `application/v2_ui/src/lib/orchestrationPlan.ts`
   and `application/v2_ui/src/components/chat/OrchestrationPlanCard.tsx`.
 - `functional_tests/cosmos_response_boundaries.json`: `prepare_retry` re-reviewed. Its body

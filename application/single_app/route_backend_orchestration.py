@@ -827,7 +827,7 @@ def _prepare_execution_stream(
 
     ``server_continuation`` is set only when the server starts an attempt it prepared to follow
     a failed one. That claim keeps the approval the attempt was prepared with; every other claim
-    is the person running the plan, and records them as its approver (from 1.0.43).
+    is the person running the plan, and records them as its approver (from 1.0.50).
     """
     # Initialize the shared web/scheduler runner only after the run is authorized.
     from functions_orchestration_execution import HarnessExecutionError, prepare_harness_execution
@@ -2655,7 +2655,7 @@ def _release_server_continuation(record, user_id, conversation_id, refusal_code)
 
     It becomes what a prepared retry always was: saved, not started, and theirs to start.
     The mark that the server is about to start it is taken off, so no reader counts the turn
-    as going on through it, and so is the server's approval of it (from 1.0.43): it waits for
+    as going on through it, and so is the server's approval of it (from 1.0.50): it waits for
     the person's. Only an attempt that has not started changes. A failure here changes nothing
     else: the mark lapses by itself after the start grace, and a person who runs the attempt
     is recorded as its approver.
@@ -3159,7 +3159,7 @@ def _turn_attempt_row(record, authorize=None):
     found for every requirement (from 0.261.514).
 
     ``approval`` says who approved the attempt, the person or the server, and for an attempt
-    the server started itself, which approval of the person's it continued under (from 1.0.43).
+    the server started itself, which approval of the person's it continued under (from 1.0.50).
     """
     plan = record.get('plan')
     return {
