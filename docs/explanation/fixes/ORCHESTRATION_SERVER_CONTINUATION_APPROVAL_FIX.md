@@ -182,13 +182,17 @@ as the one it continues under.
 
 Before Development was merged in, 51 targeted files were run, one pytest process per file, and
 all passed. `test_orchestration_turn_ledger_recording.py` passed once it expected the export's
-new `approval` key. The files include `test_orchestration_server_continuation.py` and the turn ledger and
-progress ledger tests. They also cover wider plan approval, approval floor, continuation, plan
-revision, recovery, planning persistence, one-turn and conversation send. The rest are the
-workflow and harness route tests, the Cosmos response contract and search result integrity
-tests, and the run 7, 8, 12, 13 and 14 findings tests. `prepare_retry`'s evidence test in
-`test_task_completeness_runtime.py` passed too. After the merge, the changed and new tests ran
-again, with the Cosmos boundary and release notes tests.
+new `approval` key. The files include `test_orchestration_server_continuation.py` and the turn
+ledger and progress ledger tests. They also cover wider plan approval, approval floor,
+continuation, plan revision, recovery, planning persistence, one-turn and conversation send. The
+rest are the workflow and harness route tests, the Cosmos response contract and search result
+integrity tests, and the run 7, 8, 12, 13 and 14 findings tests. `prepare_retry`'s evidence test
+in `test_task_completeness_runtime.py` passed too.
+
+After Development (1.0.39) was merged in, 12 files ran again and all passed: the new and changed
+tests, the server continuation tests, the orchestration Cosmos response contract tests, the
+progress ledger and planning persistence tests, and the Cosmos boundary, release notes and
+version guard tests.
 
 The 12 V2 node test files that load the plan helpers pass (109 tests), and so does the V2 type
 check. `scripts/check_cosmos_response_boundaries.py` reports no gaps.
