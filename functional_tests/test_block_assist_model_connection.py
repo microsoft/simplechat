@@ -11,6 +11,8 @@ request's length and temperature options come from the bound model's declared re
 capability and never from its name, and that a provider's refusal reaches the log record with its
 HTTP status, its own error code, error type and rejected parameter, and the kind of model
 connection, while the reader is told only that the block could not be updated.
+A connection with explicit model routing is held to its route's capabilities, and the catalog
+declares reasoning for the o-series and the gpt-4.1 family only where the publisher states it.
 
 The personal and the shared route are the production handlers, extracted from their modules and
 run with the real assist module, the real revision helpers and the real ``log_event``. Only the
@@ -45,6 +47,7 @@ if str(APP_ROOT) not in sys.path:
 import functions_appinsights as telemetry  # noqa: E402
 import functions_assist_submissions as submissions  # noqa: E402
 import functions_block_revision_assist as assist  # noqa: E402
+import functions_model_connection_requests as connection_requests  # noqa: E402
 import functions_message_block_revisions as blocks  # noqa: E402
 
 
@@ -216,7 +219,7 @@ ROUTE_NAMES = {
     ),
     'BlockAssistError': assist.BlockAssistError,
     'normalize_instruction': assist.normalize_instruction,
-    'read_assist_model_selection': assist.read_assist_model_selection,
+    'read_model_selection': connection_requests.read_model_selection,
     'request_block_edit': assist.request_block_edit,
     'BLOCK_MAX_CHAT_CONTENT_LENGTH': blocks.MAX_CHAT_CONTENT_LENGTH,
     'BlockRevisionError': blocks.BlockRevisionError,
@@ -386,7 +389,7 @@ def test_the_request_names_the_model_and_chats_resolver_binds_it_for_the_reader(
         'agent_info': {'name': 'not a model field'},
     }
     with chat_resolver(resolve):
-        selection = assist.read_assist_model_selection(request_data)
+        selection = connection_requests.read_model_selection(request_data)
         bound = assist.resolve_assist_model(
             {'enable_multi_model_endpoints': True}, user_id='user-1', model_selection=selection,
         )
@@ -404,8 +407,8 @@ def test_the_request_names_the_model_and_chats_resolver_binds_it_for_the_reader(
     assert 'active_group_ids' not in default['seeds']
 
     # Only text values are read.
-    assert assist.read_assist_model_selection({'model_id': 42, 'model_endpoint_id': ['x']}) == {}
-    assert assist.read_assist_model_selection(None) == {}
+    assert connection_requests.read_model_selection({'model_id': 42, 'model_endpoint_id': ['x']}) == {}
+    assert connection_requests.read_model_selection(None) == {}
     print('Model resolution test passed!')
 
 
@@ -550,8 +553,43 @@ def test_the_assist_no_longer_reads_the_classic_chat_settings():
     assert not hasattr(assist, 'resolve_assist_client')
     for classic in ('gpt_model', 'azure_openai_gpt', 'enable_gpt_apim', 'AzureOpenAI'):
         assert classic not in source, f'block edits still read {classic}'
-    assert 'from functions_orchestration_models import resolve_orchestration_model' in source
+    # Block edits and the image rendering-options reader bind through one shared binder,
+    # which is chat's own resolver (1.0.40).
+    assert 'bind_user_chat_model(' in source
+    shared = (APP_ROOT / 'functions_model_connection_requests.py').read_text(encoding='utf-8-sig')
+    assert 'from functions_orchestration_models import resolve_orchestration_model' in shared
+    image_reader = (APP_ROOT / 'functions_image_instruction_options.py').read_text(encoding='utf-8-sig')
+    assert 'bind_user_chat_model(' in image_reader
     print('Classic client removal test passed!')
+
+
+def test_a_routed_connection_is_held_to_its_routes_capabilities():
+    """The capabilities a request is held to: the route's on a routed client, else the profile."""
+    profile = {'capabilities': {'reasoning': True, 'structuredOutput': True}}
+    routed = types.SimpleNamespace(
+        client=types.SimpleNamespace(_simplechat_route_policy={'capabilities': {'reasoning': False}}),
+        model_metadata=profile,
+    )
+    plain = types.SimpleNamespace(client=types.SimpleNamespace(), model_metadata=profile)
+    assert connection_requests.bound_model_capabilities(routed) == {'reasoning': False}
+    assert connection_requests.bound_model_capabilities(plain) == profile['capabilities']
+    assert connection_requests.bound_model_capabilities(types.SimpleNamespace()) == {}
+    assert assist.assist_completion_parameters(connection_requests.bound_model_capabilities(routed)) == {
+        'max_tokens': 4000, 'temperature': 0.2,
+    }
+
+
+def test_the_catalog_declares_reasoning_only_where_the_publisher_states_it():
+    """o-series models reason, the gpt-4.1 family does not, and gpt-4o stays undeclared."""
+    catalog = json.loads((APP_ROOT / 'static' / 'json' / 'model_capabilities.json').read_text(encoding='utf-8'))
+    records = {record['id']: record for record in catalog['models']}
+    for model_id, expected in (
+        ('o1', True), ('o3', True), ('o3-mini', True), ('o4-mini', True),
+        ('gpt-4.1', False), ('gpt-4.1-mini', False), ('gpt-4.1-nano', False),
+    ):
+        assert records[model_id]['capabilities']['reasoning'] is expected, model_id
+    for model_id in ('gpt-4o', 'gpt-4o-mini'):
+        assert 'reasoning' not in records[model_id].get('capabilities', {}), model_id
 
 
 def test_version_is_at_least_the_implementing_release():
@@ -559,6 +597,8 @@ def test_version_is_at_least_the_implementing_release():
 
 
 TESTS = (
+    test_a_routed_connection_is_held_to_its_routes_capabilities,
+    test_the_catalog_declares_reasoning_only_where_the_publisher_states_it,
     test_a_model_that_declares_reasoning_gets_a_completion_budget_and_no_temperature,
     test_a_model_that_declares_no_reasoning_gets_a_reply_budget_and_a_low_temperature,
     test_a_model_that_declares_neither_is_sent_neither,

@@ -29,6 +29,18 @@ could not be updated". This happened in personal conversations and in shared con
 
 ### Files modified
 
+- `application/single_app/functions_model_connection_requests.py` (new): the one place both
+  requests made for a person outside a chat turn (Ask AI on a diagram or chart, and the image
+  rendering-options reader) bind their model and choose their options.
+  - `read_model_selection(data)` reads the six model fields a chat request carries.
+  - `bind_user_chat_model(settings, *, user_id, model_selection=None)` hands chat's seeds to
+    `resolve_orchestration_model` and raises `ModelConnectionUnavailable` when it cannot bind.
+  - `bound_model_capabilities(binding)` returns the capabilities a request is held to: on a
+    connection with explicit model routing, the route's capabilities, which the client
+    enforces; otherwise the model's effective profile.
+  - `completion_parameters(capabilities, *, reply_budget, reasoning_budget, temperature)`,
+    `describe_model_connection`, `describe_provider_failure` and `reply_finish_reason` are
+    shared, so the two requests cannot drift apart.
 - `application/single_app/functions_block_revision_assist.py`
   - `resolve_assist_client` is removed from this module. `resolve_assist_model(settings, *,
     user_id, model_selection=None)` binds the model through chat's own resolver,
@@ -74,10 +86,26 @@ could not be updated". This happened in personal conversations and in shared con
 - `application/single_app/functions_appinsights.py`: `modelprovider`, `modelsource`,
   `providererrortype` and `providerparam` join `LOGGER_WORKFLOW_CODE_KEYS`, so those short code
   values reach the log record. Their values are lowercase tokens and nothing else passes.
-- `application/single_app/functions_image_instruction_options.py`: the classic client moved here
-  as `resolve_instruction_client`, because the image rendering-options reader still uses it.
-  Moving that reader to model connections needs a declared structured-output capability first,
-  so it is left as it was.
+- `application/single_app/functions_image_instruction_options.py`: the reader that turns an image
+  instruction such as "make the background transparent" into rendering options now binds the
+  requester's chat model the same way. The classic single-model client is gone from the code base.
+  - The system message always carries the options JSON schema. `response_format` (strict
+    `json_schema`) is added only when the bound connection declares `structuredOutput: true`,
+    so a routed connection that does not declare it is never sent one it would refuse.
+  - Length and sampling options follow the declared `reasoning`: `max_completion_tokens=8000`,
+    or `max_tokens=200` and `temperature=0`, or neither.
+  - A failed read still leaves the edit to proceed without options. It is now logged as a
+    WARNING with one closed code (`model_unavailable`, `provider_failed`, `reply_truncated`,
+    `reply_unusable`), the provider's codes and the connection's kind.
+  - `functions_image_edit.revise_image_message` takes `model_selection`, and the personal and
+    shared image revision routes and chat's image generation pass the request's model fields.
+    V2 sends the composer's model fields with an image instruction (`ImageRevisionRequest`).
+- `application/single_app/static/json/model_capabilities.json` and
+  `model-catalog/release.json` (catalog revision 2): `reasoning` is declared where the
+  publisher's model page states it: `true` for o1, o3, o3-mini and o4-mini, `false` for
+  gpt-4.1, gpt-4.1-mini and gpt-4.1-nano. gpt-4o and gpt-4o-mini stay undeclared because their
+  pages say neither. Reasoning-only stub records (gpt-4, gpt-4.5, gpt-35-turbo, o1-mini,
+  o1-preview, o3-pro) declare no capabilities and are unchanged.
 - V2 client (`application/v2_ui/src/`)
   - `components/chat/Composer.tsx` and `lib/contextUsage.ts`: the composer publishes its model
     picker selection key with the selected model. Nothing is published while an agent is
@@ -89,7 +117,8 @@ could not be updated". This happened in personal conversations and in shared con
   - `lib/endpoints.ts` and `lib/collaboration.ts`: the request body types include the model
     fields.
 - `functional_tests/cosmos_response_boundaries.json`: module digests of the owners in the two
-  route modules. No owner's own code changed.
+  route modules, and renewed reviews of `chat_api` and the two image revision routes, whose
+  only change passes the request's model fields to the options reader.
 - `application/single_app/config.py`: version 1.0.40.
 
 ### What chat does differently, and why it is not copied
@@ -108,8 +137,12 @@ supported client accepts (the Anthropic client then uses its own default output 
 - A model the user may not use is refused with HTTP 400 and the same message chat gives.
 - A provider refusal can be diagnosed from the log record: its HTTP status, error code, error
   type, parameter and the kind of model connection.
-- The catalog declares no `reasoning` for some older OpenAI models (for example gpt-4o, gpt-4.1
-  and the o-series). For those, Ask AI sends no length limit and no temperature.
+- The image rendering-options reader uses the requester's model too, with the same rules.
+- With catalog revision 2 installed, the o-series and gpt-4.1 family get explicit options.
+  gpt-4o, gpt-4o-mini and the reasoning-only stubs still declare no `reasoning`; Ask AI and the
+  options reader send them no length limit and no temperature.
+- On a connection with explicit model routing, the route's capabilities decide. A route that
+  does not declare `reasoning: true` gets `max_tokens` and `temperature`.
 
 ## Validation
 
@@ -127,12 +160,23 @@ supported client accepts (the Anthropic client then uses its own default output 
     response carries only the generic message and the code. The provider's message text, the
     endpoint host and the raw user id are not in the record.
   - A reply cut off at the length limit is `reply_truncated`.
-- Updated: `test_block_revision_assist.py`, `test_assist_thread_submission_id.py` and
-  `test_image_instruction_rendering_options.py` (the classic client's new home and its errors).
+  - A routed connection is held to its route's capabilities, and the catalog declares
+    `reasoning` for the o-series and gpt-4.1 family only.
+- `functional_tests/test_image_instruction_rendering_options.py` (rewritten): the requester and
+  their model reach the binder; the schema is always in the prompt; `response_format` only with
+  declared structured output, including on a routed connection whose route does not declare
+  it; options from declared reasoning; each failure code logged with the provider's codes; the
+  classic client is gone.
+- Updated: `test_block_revision_assist.py`, `test_assist_thread_submission_id.py` (the image
+  revision route passes the composer's model fields to the reader),
+  `test_image_chat_route_integration.py` and `test_model_catalog_rebase_integration.py` (the
+  seven declarations and nothing else).
 - Also run: `test_v2_chart_editor.py`, `test_v2_diagram_editor.py`, `test_v2_assist_thread.py`,
   `test_orchestration_failure_telemetry.py`, `test_message_block_revisions.py`,
   `test_context_usage_display_setting.py`, `test_orchestration_plan_reply_context_fill.py`,
-  `test_chat_stream_stop_control.py`, the V2 type check and
+  `test_chat_stream_stop_control.py`, the image edit, image route and V2 image editor tests,
+  the model catalog tests (publication lifecycle, signed updates, profiles, token evidence,
+  capability and reasoning resolution), the V2 type check and
   `scripts/check_cosmos_response_boundaries.py`.
 
 ### Before and after
@@ -143,3 +187,5 @@ supported client accepts (the Anthropic client then uses its own default output 
 | Model connection, non-reasoning model | Used the classic setting's model, or failed | Edited with `max_tokens` and `temperature` |
 | Selected model the user may not use | Selection ignored; the classic setting's model was used | HTTP 400, "The selected model is unavailable..." |
 | Provider refusal | Log said "Assist failed" with no detail | Log has status, code, type, parameter and connection kind |
+| Image instruction read | Classic setting's model, always strict structured output | Requester's model; structured output only when declared |
+| o-series, gpt-4.1 family in the catalog | `reasoning` undeclared | Declared from the publisher's page |

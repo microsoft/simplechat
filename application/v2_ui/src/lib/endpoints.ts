@@ -727,7 +727,12 @@ export interface ImageRevisionResponse {
 }
 
 /** What an image revision request asks for. Only `ai` uses a mask. */
-export interface ImageRevisionRequest {
+/**
+ * An image revision request. With an instruction it carries the composer's model fields
+ * (`ModelIdentity`): the instruction is read for rendering options on that chat model, or on the
+ * default when they are absent.
+ */
+export interface ImageRevisionRequest extends ModelIdentity {
     conversation_id: string;
     origin?: ImageRevisionOrigin;
     /** Explicitly distinguish a source-image edit from prompt-only whole-image replacement. */

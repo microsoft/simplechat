@@ -37,6 +37,18 @@ provider's status and codes for the log; what the reader sees stays generic.
 import json
 import re
 
+from functions_model_connection_requests import (
+    MODEL_SELECTION_FIELDS,
+    MODEL_UNAVAILABLE_MESSAGE,
+    ModelConnectionUnavailable,
+    bind_user_chat_model,
+    bound_model_capabilities,
+    completion_parameters,
+    describe_model_connection,
+    describe_provider_failure,
+    reply_finish_reason,
+)
+
 # Longer than this is not an editing instruction, it is a new diagram request.
 MAX_INSTRUCTION_LENGTH = 2000
 
@@ -60,10 +72,7 @@ ASSIST_REASONING_COMPLETION_BUDGET = 16000
 ASSIST_TEMPERATURE = 0.2
 
 # The request fields that name a model, the same ones a chat request carries.
-ASSIST_MODEL_SELECTION_FIELDS = (
-    'model_deployment', 'model_id', 'model_endpoint_id', 'model_provider',
-    'model_scope_type', 'model_scope_id',
-)
+ASSIST_MODEL_SELECTION_FIELDS = MODEL_SELECTION_FIELDS
 
 # Why an edit was not produced. Closed: the routes choose the HTTP status from the code, and the
 # code is what the log records.
@@ -90,13 +99,6 @@ ASSIST_ERROR_HTTP_STATUS = {
     ASSIST_ERROR_REPLY_TRUNCATED: 502,
     ASSIST_ERROR_REPLY_UNUSABLE: 502,
 }
-
-# The same words chat uses when a selected model cannot be bound.
-MODEL_UNAVAILABLE_MESSAGE = 'The selected model is unavailable. Choose an enabled model you can access.'
-
-# A provider's own code, error type or parameter name, or a model connection's provider or
-# source, as a log value: one lowercase token, never free text. Anything else is left out.
-_LOG_TOKEN_PATTERN = re.compile(r'[a-z][a-z0-9_]{0,79}')
 
 DIAGRAM_ASSIST_SYSTEM_PROMPT = (
     'You edit Mermaid diagrams.\n'
@@ -206,136 +208,32 @@ def normalize_instruction(value):
     return instruction
 
 
-def read_assist_model_selection(data):
-    """Return the model a request names, read from the fields a chat request uses.
-
-    Only text values are read. An empty result means the request named no model, and the
-    default is used: what a chat turn without a selection would get.
-    """
-    data = data if isinstance(data, dict) else {}
-    return {
-        field: data[field].strip()
-        for field in ASSIST_MODEL_SELECTION_FIELDS
-        if isinstance(data.get(field), str) and data[field].strip()
-    }
-
-
 def resolve_assist_model(settings, *, user_id, model_selection=None):
-    """Bind the model a chat turn from this user would use, through chat's own resolver.
-
-    The resolver authorizes the selection for ``user_id`` (a personal connection must be the
-    user's own, a group connection needs membership of that group), binds the default when
-    nothing is selected, and never substitutes another model for one that cannot be used. A
-    group connection is looked up in the group that owns it, which is the selection's scope.
+    """Bind the model a chat turn from this user would use; see ``bind_user_chat_model``.
 
     Returns the binding, which the caller closes. Any failure to bind is ``model_unavailable``.
     """
-    selection = read_assist_model_selection(model_selection)
-    seeds = {'model': selection or None, 'reasoning_effort': ''}
-    if selection.get('model_scope_type', '').lower() == 'group' and selection.get('model_scope_id'):
-        seeds['active_group_ids'] = [selection['model_scope_id']]
     try:
-        # Lazy: the resolver loads the model clients, which a request that fails validation
-        # never needs.
-        from functions_orchestration_models import resolve_orchestration_model
-
-        return resolve_orchestration_model(settings or {}, user_id=user_id, seeds=seeds)
-    except Exception as exc:
+        return bind_user_chat_model(settings, user_id=user_id, model_selection=model_selection)
+    except ModelConnectionUnavailable as exc:
         raise BlockAssistError(
-            MODEL_UNAVAILABLE_MESSAGE,
-            ASSIST_ERROR_MODEL_UNAVAILABLE,
-            {'exception_type': type(exc).__name__, 'model_requested': bool(selection)},
+            MODEL_UNAVAILABLE_MESSAGE, ASSIST_ERROR_MODEL_UNAVAILABLE, exc.details,
         ) from exc
-
-
-def declared_reasoning(capabilities):
-    """Return the model's declared ``reasoning`` capability: True, False, or None when unstated."""
-    value = capabilities.get('reasoning') if isinstance(capabilities, dict) else None
-    return value if isinstance(value, bool) else None
 
 
 def assist_completion_parameters(capabilities):
     """Return the length and sampling options for an edit, from declared capabilities only.
 
-    A model that declares it reasons spends hidden reasoning from its completion allowance and
-    accepts only its default temperature. A model that declares it does not reason takes the
-    long-standing ``max_tokens`` and a low temperature. A model that declares neither is sent
-    neither: its own defaults apply, and a reply it cuts short is reported as truncated rather
-    than stored. The model's name is never consulted.
+    See ``completion_parameters``: a reasoning model gets the completion budget, a model that
+    declares it does not reason gets the reply budget and the low temperature, and one that
+    declares neither is sent neither, so a reply it cuts short is reported as truncated.
     """
-    reasoning = declared_reasoning(capabilities)
-    if reasoning is True:
-        return {'max_completion_tokens': ASSIST_REASONING_COMPLETION_BUDGET}
-    if reasoning is False:
-        return {'max_tokens': ASSIST_MAX_TOKENS, 'temperature': ASSIST_TEMPERATURE}
-    return {}
-
-
-def _log_token(value):
-    """Return ``value`` as one lowercase log token, or None when it is not one."""
-    if not isinstance(value, str):
-        return None
-    token = value.strip().lower()
-    return token if _LOG_TOKEN_PATTERN.fullmatch(token) else None
-
-
-def describe_model_connection(binding):
-    """Return what kind of model connection served an edit, for the log.
-
-    The provider (such as ``aoai`` or ``custom``), how the model was chosen (``request``,
-    ``default`` or ``legacy``) and the declared reasoning capability that chose the request
-    options. Never the connection's address, its identifiers or the deployment name.
-    """
-    facts = {}
-    for field, value in (
-        ('model_provider', getattr(binding, 'provider', None)),
-        ('model_source', getattr(binding, 'source', None)),
-    ):
-        token = _log_token(value)
-        if token:
-            facts[field] = token
-    metadata = getattr(binding, 'model_metadata', None)
-    reasoning = declared_reasoning(metadata.get('capabilities') if isinstance(metadata, dict) else None)
-    if reasoning is not None:
-        facts['model_reasoning'] = reasoning
-    return facts
-
-
-def describe_provider_failure(exc):
-    """Return the log-safe facts of a failed model call: never the provider's message.
-
-    The provider's HTTP status, and its own error code, error type and the parameter it
-    rejected, each kept only as a single lowercase token. Codes are lowercased so a provider's
-    ``DeploymentNotFound`` is recorded as ``deploymentnotfound``; a numeric code repeats the
-    status and is left out.
-    """
-    facts = {'exception_type': type(exc).__name__}
-    status = getattr(exc, 'status_code', None)
-    if not (type(status) is int and 100 <= status <= 599):
-        status = getattr(getattr(exc, 'response', None), 'status_code', None)
-    if type(status) is int and 100 <= status <= 599:
-        facts['provider_status'] = status
-
-    body = getattr(exc, 'body', None)
-    detail = body.get('error', body) if isinstance(body, dict) else None
-    detail = detail if isinstance(detail, dict) else {}
-    for field, attribute in (
-        ('provider_code', 'code'),
-        ('provider_error_type', 'type'),
-        ('provider_param', 'param'),
-    ):
-        value = detail[attribute] if attribute in detail else getattr(exc, attribute, None)
-        token = _log_token(value)
-        if token:
-            facts[field] = token
-    return facts
-
-
-def _finish_reason(choice):
-    """Return a choice's finish reason as lowercase text, whatever form the client gave it in."""
-    reason = getattr(choice, 'finish_reason', None)
-    reason = getattr(reason, 'value', reason)
-    return reason.strip().lower() if isinstance(reason, str) else ''
+    return completion_parameters(
+        capabilities,
+        reply_budget=ASSIST_MAX_TOKENS,
+        reasoning_budget=ASSIST_REASONING_COMPLETION_BUDGET,
+        temperature=ASSIST_TEMPERATURE,
+    )
 
 
 def build_assist_messages(
@@ -508,7 +406,7 @@ def request_block_edit(
     """Ask the model for an edited block, returning its source and the raw reply.
 
     ``user_id`` is the reader asking, and ``model_selection`` the model their request names,
-    as ``read_assist_model_selection`` reads it. The model is bound through chat's resolver for
+    as ``read_model_selection`` reads it. The model is bound through chat's resolver for
     that reader and its request options come from its declared capabilities; see
     ``assist_completion_parameters``.
 
@@ -534,9 +432,9 @@ def request_block_edit(
 
     binding = resolve_assist_model(settings, user_id=user_id, model_selection=model_selection)
     try:
-        connection = describe_model_connection(binding)
-        metadata = binding.model_metadata if isinstance(binding.model_metadata, dict) else {}
-        parameters = assist_completion_parameters(metadata.get('capabilities'))
+        capabilities = bound_model_capabilities(binding)
+        connection = describe_model_connection(binding, capabilities)
+        parameters = assist_completion_parameters(capabilities)
         try:
             response = binding.client.chat.completions.create(
                 model=binding.deployment,
@@ -556,7 +454,7 @@ def request_block_edit(
     if not choices:
         raise BlockAssistError('The model returned no reply', ASSIST_ERROR_REPLY_UNUSABLE, connection)
 
-    finish_reason = _finish_reason(choices[0])
+    finish_reason = reply_finish_reason(choices[0])
     if finish_reason == 'length':
         # A cut-off diagram would be stored and then draw as an error, and a cut-off chart
         # would fail to parse with a message that blames the model's format.

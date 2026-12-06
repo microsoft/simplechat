@@ -1,9 +1,10 @@
 # test_model_catalog_rebase_integration.py
 """
 Offline regression tests for audited token and React V2 metadata coexistence.
-Version: 0.261.362
+Version: 1.0.40
 Implemented in: 0.261.122
 GPT-4o, GPT-4.1 and o-series token audit: 0.261.362
+Publisher-stated reasoning on the GPT-4.1 family and o-series: 1.0.40
 GPT-6 Astra token-evidenced record: 0.261.220
 GPT-6 Sol token-evidenced record: 0.261.221
 
@@ -36,6 +37,12 @@ from test_model_catalog_token_evidence import (
 from functions_embedding_policy import EmbeddingPolicyError, resolve_embedding_policy
 
 
+# Reasoning declared from the publisher's own model pages (1.0.40): o-series pages say the
+# model reasons; the GPT-4.1 pages say it does not. GPT-4o's pages say neither.
+PUBLISHER_STATED_REASONING = {
+    "o1": True, "o3": True, "o3-mini": True, "o4-mini": True,
+    "gpt-4.1": False, "gpt-4.1-mini": False, "gpt-4.1-nano": False,
+}
 OPERATION_ONLY_IDS = {
     "gpt-image-2", "gpt-image-1.5",
     "gpt-image-1", "gpt-image-1-mini", "dall-e-3",
@@ -242,7 +249,12 @@ class TestModelCatalogRebaseIntegration(unittest.TestCase):
                 record = self.models[model_id]
                 self.assertIn("tokenLimitEvidence", record)
                 self.assertNotIn("supportsStreaming", record["capabilities"])
-                self.assertNotIn("reasoning", record["capabilities"])
+                # Reasoning is declared only where the publisher's model page states it
+                # (1.0.40 review); every other audited record leaves it unknown.
+                if model_id in PUBLISHER_STATED_REASONING:
+                    self.assertIs(record["capabilities"]["reasoning"], PUBLISHER_STATED_REASONING[model_id])
+                else:
+                    self.assertNotIn("reasoning", record["capabilities"])
                 resolved = capabilities.get_model_catalog_capabilities(model_id)
                 for field, value in record["capabilities"].items():
                     self.assertIs(type(value), bool)

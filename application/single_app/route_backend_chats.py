@@ -603,9 +603,9 @@ from functions_message_block_revisions import (
 from functions_block_revision_assist import (
     BlockAssistError,
     normalize_instruction,
-    read_assist_model_selection,
     request_block_edit,
 )
+from functions_model_connection_requests import read_model_selection
 # Aliased where the names collide with the block revision vocabulary above. The two are
 # deliberately separate: a diagram revision stores text, an image revision stores a blob.
 from functions_message_image_revisions import (
@@ -21701,6 +21701,7 @@ def register_route_backend_chats(bp):
                     # rendering option, not prompt text, which only paints a checkerboard.
                     rendering_options = resolve_request_image_options(
                         settings, user_message, editing=bool(reference_sources),
+                        user_id=user_id, model_selection=read_model_selection(data),
                     )
                     if reference_sources:
                         generated_image_url = request_edited_image_source(
@@ -29892,7 +29893,7 @@ def register_route_backend_chats(bp):
                     ),
                     block_kind=block_kind,
                     user_id=user_id,
-                    model_selection=read_assist_model_selection(data),
+                    model_selection=read_model_selection(data),
                 )
             except BlockAssistError as ex:
                 # The provider's status and codes and the kind of model connection go to the
@@ -30156,6 +30157,8 @@ def register_route_backend_chats(bp):
                         partition_key=conversation_id,
                     ),
                     submission_id=submission_id,
+                    # An instruction is read on the asking reader's own chat model.
+                    model_selection=read_model_selection(data),
                 )
             except ImageRevisionConflictError as ex:
                 # A conflict found after the model call was found in the document read again

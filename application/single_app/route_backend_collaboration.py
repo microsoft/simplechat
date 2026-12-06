@@ -106,9 +106,9 @@ from functions_message_block_revisions import (
 from functions_block_revision_assist import (
     BlockAssistError,
     normalize_instruction,
-    read_assist_model_selection,
     request_block_edit,
 )
+from functions_model_connection_requests import read_model_selection
 # Aliased because the block revision module above exports the same origin names for its own
 # revisions, and the two vocabularies are deliberately separate.
 from functions_message_image_revisions import (
@@ -2405,7 +2405,7 @@ def register_route_backend_collaboration(bp):
                     ),
                     block_kind=block_kind,
                     user_id=current_user['user_id'],
-                    model_selection=read_assist_model_selection(data),
+                    model_selection=read_model_selection(data),
                 )
             except BlockAssistError as exc:
                 # The provider's status and codes and the kind of model connection go to the
@@ -2564,6 +2564,8 @@ def register_route_backend_collaboration(bp):
                         partition_key=loaded['source_conversation_id'],
                     ),
                     submission_id=submission_id,
+                    # An instruction is read on the asking participant's own chat model.
+                    model_selection=read_model_selection(data),
                 )
             except ImageRevisionConflictError as exc:
                 # A conflict found after the model call was found in the source read again then,

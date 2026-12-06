@@ -5206,6 +5206,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 ? { expected_current_revision_id: expectedCurrentRevisionId }
                 : {}),
             ...(submissionId ? { submission_id: submissionId } : {}),
+            // An instruction is read for rendering options on the model the next message would
+            // use, bound on the server for this reader, as Ask AI on a diagram does.
+            ...(instruction ? composerModelIdentity() : {}),
         };
 
         try {

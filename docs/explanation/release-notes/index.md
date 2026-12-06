@@ -462,6 +462,17 @@ This page includes the latest release notes inline. Older release sections are s
     *   Not yet measured by a run in the deployed app.
     *   (Ref: `functions_block_revision_assist.py`, `route_backend_chats.py`, `route_backend_collaboration.py`, `functions_appinsights.py`, `functions_image_instruction_options.py`, `chatStore.ts`, `Composer.tsx`, `test_block_assist_model_connection.py`, `ASK_AI_BLOCK_EDIT_MODEL_CONNECTION_FIX.md`)
 
+*   **Image Instructions Are Read With The Conversation's Model**
+    *   The step that turns an image instruction such as "make the background transparent" into rendering options used the classic single chat model settings. It now uses the same model as Ask AI on diagrams and charts: the one the composer has selected, authorized for the person asking, or the default.
+    *   The prompt always includes the options schema. Strict structured output is requested only when the model connection declares it, and the length options follow the declared reasoning capability.
+    *   When the instruction cannot be read, the edit still goes ahead without options, as before. The log now records why, with a short code and the provider's own error codes.
+    *   (Ref: `functions_model_connection_requests.py`, `functions_image_instruction_options.py`, `functions_image_edit.py`, `route_backend_chats.py`, `route_backend_collaboration.py`, `chatStore.ts`, `test_image_instruction_rendering_options.py`)
+
+*   **Model Catalog Declares Reasoning For The o-Series And GPT-4.1 Family**
+    *   Catalog revision 2 declares `reasoning` where the publisher's model page states it: on for o1, o3, o3-mini and o4-mini, off for gpt-4.1, gpt-4.1-mini and gpt-4.1-nano. These models now get explicit length options from Ask AI and the image instruction reader.
+    *   gpt-4o and gpt-4o-mini stay undeclared, because their pages do not say.
+    *   (Ref: `model_capabilities.json`, `model-catalog/release.json`, `MODEL_CAPABILITY_CATALOG.md`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `test_model_catalog_rebase_integration.py`)
+
 ### **(v1.0.38)**
 
 #### Bug Fixes
