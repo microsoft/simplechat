@@ -35,6 +35,7 @@ from flask import current_app
 from functions_debug import *
 from swagger_wrapper import swagger_route, get_auth_security
 from public_chat_scope_state import PublicChatScopeError
+from functions_document_readiness import documents_ready_required
 
 
 PENDING_GENERATED_ARTIFACT_NOTIFICATION_TYPES = [
@@ -203,6 +204,7 @@ def register_route_backend_public_documents(bp):
     @login_required
     @user_required
     @enabled_required('enable_public_workspaces')
+    @documents_ready_required
     def api_upload_public_document():
         user_id = get_current_user_id()
         if not user_id:

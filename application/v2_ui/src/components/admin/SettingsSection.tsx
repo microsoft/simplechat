@@ -154,6 +154,11 @@ export interface SettingsSectionProps {
     sectionLink?: (sectionId: string) => AdminSectionLink | null;
     /** Sections whose settings rely on this one. */
     dependents?: SectionDependent[];
+    /**
+     * A notice drawn above the section's settings, for a readiness answer that spans several
+     * sections -- Documents needs workspaces, AI Search, embeddings and Document Intelligence.
+     */
+    notice?: ReactNode;
     children?: ReactNode;
 }
 
@@ -419,6 +424,7 @@ export function SettingsSection({
     onNavigate,
     sectionLink,
     dependents,
+    notice,
     children,
 }: SettingsSectionProps) {
     const capability = useMemo(() => findCapabilityField(fields), [fields]);
@@ -655,6 +661,8 @@ export function SettingsSection({
                             sectionLink={sectionLink}
                         />
                     ))}
+
+                    {notice}
 
                     {capability ? (
                         <div className={clsx(emphasisOf(capability) ? 'mb-1' : 'mb-1 border-b border-edge-strong pb-2')}>

@@ -86,6 +86,7 @@ from types import SimpleNamespace
 import pytest
 
 from test_orchestration_harness_routes import modules  # noqa: F401
+from test_support.documents_ready import documents_ready_settings
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -96,7 +97,7 @@ MESSAGE = "Every Monday read my email and tell me what I should do this week."
 DEPLOYMENT = "golden-deployment"
 PLANNER_JSON = {"ensure_ascii": False, "separators": (",", ":"), "default": str}
 
-BASE_SETTINGS = {
+BASE_SETTINGS = documents_ready_settings({
     "enable_chat_orchestration": True,
     "chat_orchestration_enabled_capabilities": [],
     "enable_semantic_kernel": True,
@@ -110,7 +111,7 @@ BASE_SETTINGS = {
     "enable_source_review": False,
     "allow_user_workflows": True,
     "require_member_of_workflow_user": False,
-}
+})
 IDENTITY = {"user_email": "owner@example.com", "user_roles": ["User"], "user_enable_agents": True}
 AGENTS = [{
     "id": "agent-record-1", "name": "mail_helper", "display_name": "Mail helper",

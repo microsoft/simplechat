@@ -39,6 +39,7 @@ from functions_public_document_management import (
 )
 from swagger_wrapper import swagger_route, get_auth_security
 from utils_cache import invalidate_public_workspace_search_cache
+from functions_document_readiness import documents_ready_required
 
 
 def _public_document_management_boundary(function):
@@ -96,6 +97,7 @@ def register_route_backend_public_document_management(bp):
     @login_required
     @user_required
     @enabled_required("enable_public_workspaces")
+    @documents_ready_required
     @_public_document_management_boundary
     def api_scoped_public_document_upload(workspace_id):
         _public_management_query()

@@ -22,7 +22,7 @@ import { groupScope, publicScope, PERSONAL_SCOPE } from '../../lib/chatContext';
 import { isScreeningBusy } from '../../lib/contentScreening';
 import { ApiError, isAppSessionError } from '../../lib/apiClient';
 import type { CollaborationReceipt, DocumentCollaborationAdapter } from '../../lib/documentCollaboration';
-import { documentUploadUnavailable, sharedOperationRefusal } from '../../lib/documentAccessCopy';
+import { DOCUMENTS_NOT_READY, documentUploadUnavailable, sharedOperationRefusal } from '../../lib/documentAccessCopy';
 import { uploadInBatches } from '../../lib/documentUploadQueue';
 import { legacyUpdateNeeded } from '../../lib/documentLegacyUpgrade';
 import {
@@ -489,9 +489,12 @@ function ScopedDocumentExplorer({
         return colors;
     }, [classifications]);
 
+    // Uploads need workspaces, AI Search, an embedding model and Document Intelligence; the
+    // server refuses them otherwise, so the control is not offered.
+    const documentsReady = features?.documents_available === true;
     const availability = useMemo(
         () => ({
-            upload: operations.supported.has('upload'),
+            upload: operations.supported.has('upload') && documentsReady,
             tagDocuments: operations.supported.has('tag_documents'),
             manageTags: operations.supported.has('manage_tags'),
             editMetadata: operations.supported.has('edit_metadata'),
@@ -507,7 +510,7 @@ function ScopedDocumentExplorer({
             canReview: (document: WorkspaceDocument) => Boolean(collaboration
                 && !interactionDisabled && !busy && !loading && collaboration.allows('inspect', document)),
         }),
-        [isPersonal, operations, collaboration, canPerform, canChat, interactionDisabled, busy, loading, error, detailError, chatPending, downloadsEnabled, features],
+        [isPersonal, operations, collaboration, canPerform, canChat, interactionDisabled, busy, loading, error, detailError, chatPending, downloadsEnabled, features, documentsReady],
     );
 
     const orderedIds = useMemo(
@@ -1422,6 +1425,8 @@ function ScopedDocumentExplorer({
                     description={
                         filtered
                             ? undefined
+                            : !documentsReady
+                                ? DOCUMENTS_NOT_READY
                             : availability.upload || reader.scope.kind === 'personal'
                                 ? 'Upload a file to make it available for grounded chat.'
                                 : documentUploadUnavailable(reader.scope.kind, { status: workspaceStatus, advertised: operations.advertised })

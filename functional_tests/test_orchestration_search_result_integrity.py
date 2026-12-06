@@ -18,6 +18,7 @@ import pytest
 from test_orchestration_dependency_runtime import binding, compose, execute, runtime, source_input
 from test_orchestration_internal_analysis import internal
 from test_support.app_stubs import stubbed_config
+from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_results import source
 
 
@@ -394,7 +395,7 @@ def test_real_analyze_preserves_search_selection_coverage(internal, monkeypatch)
         for index in range(12)
     ]
     install_search(monkeypatch, hits)
-    settings = {'enable_user_workspace': True}
+    settings = documents_ready_settings()
     plan = schema.normalize_plan(
         {'run_id': 'run-1', 'steps': [
             search_step(),

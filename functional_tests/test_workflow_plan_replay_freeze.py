@@ -23,11 +23,12 @@ import pytest
 
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import input_binding
+from test_support.documents_ready import documents_ready_settings
 from test_support.versioning import assert_app_version_at_least
 
 
 OWNER = "owner"
-REPLAY_SETTINGS = {
+REPLAY_SETTINGS = documents_ready_settings({
     "enable_workflow_plan_replay": True,
     "enable_chat_orchestration": True,
     "allow_user_workflows": True,
@@ -37,7 +38,7 @@ REPLAY_SETTINGS = {
     "enable_image_generation": True,
     "enable_web_search": True,
     "chat_orchestration_enabled_capabilities": [],
-}
+})
 HOSTILE_TITLE = '<img src=x onerror="alert(1)">Step"\'</script>'
 
 
