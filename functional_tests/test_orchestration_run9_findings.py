@@ -2,7 +2,7 @@
 # test_orchestration_run9_findings.py
 """
 Functional test for the findings of the fifth test run (build 0.261.514).
-Version: 0.261.524
+Version: 1.0.43
 Implemented in: 0.261.524
 
 This test ensures that an evaluation finding names the field, the columns it reads and the rows
@@ -245,7 +245,7 @@ def test_the_plan_card_hides_its_approval_controls_once_the_server_started_the_r
     card = _read("..", "v2_ui", "src", "components", "chat", "OrchestrationPlanCard.tsx")
     assert "return status === 'planning' || status === 'running';" in card
     guard = card.index("if (serverIsStartingRun && !awaitingApproval && !held && !plan.requires_fresh_review")
-    assert card.index("const serverIsStartingRun") < guard < card.index("held ? 'Run' : 'Approve'")
+    assert card.index("const serverIsStartingRun") < guard < card.index("held || continuedAutomatically ? 'Run' : 'Approve'")
 
 
 def _totals(output_nullable=True):

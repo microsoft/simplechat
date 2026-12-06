@@ -2,7 +2,7 @@
 # test_orchestration_run6_findings.py
 """
 Functional test for the 30 November 2026 second-run findings.
-Version: 0.261.510
+Version: 1.0.43
 Implemented in: 0.261.509
 
 This test ensures that a user settings document is copied as a plain dict without the Cosmos
@@ -79,7 +79,7 @@ def test_the_plan_card_asks_for_no_approval_while_the_server_starts_the_run():
     # 0.261.524: the card also stays hidden once the server has marked the run running.
     assert "status === 'planning' || status === 'running'" in card
     guard = card.index("if (serverIsStartingRun && !awaitingApproval && !held && !plan.requires_fresh_review")
-    buttons = card.index("aria-label={held ? 'Run the saved plan' : 'Approve and run the plan'}")
+    buttons = card.index("aria-label={held || continuedAutomatically ? 'Run the saved plan' : 'Approve and run the plan'}")
     running = card.index("if (runInFlight || waiting) {")
     # After the running view, before the approval buttons, and it renders nothing.
     assert running < guard < buttons

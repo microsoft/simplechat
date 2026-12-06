@@ -35,6 +35,7 @@ import {
 import {
     applyPlanEdits,
     describeRunProgress,
+    isAutomaticContinuation,
     isPlanRunnable,
     isPlanTerminal,
     planBindingIssues,
@@ -291,6 +292,10 @@ export function OrchestrationPlanCard({
     const runnable = editedPlan ? isPlanRunnable(editedPlan) && !runBlocked : false;
     const bindingIssues = planBindingIssues(plan, edits);
     const remainingSeconds = Math.ceil(remainingMs / 1000);
+    // An attempt the server started itself after a failed one was approved by the server, under
+    // the approval the person gave this turn, so nothing here asks them to approve it. Running it
+    // from here records them as its approver (from 1.0.43).
+    const continuedAutomatically = isAutomaticContinuation(plan);
 
     return (
         <div className="my-3 rounded-2xl border border-edge-strong bg-surface-sunken p-3">
@@ -314,7 +319,11 @@ export function OrchestrationPlanCard({
                 <OrchestrationDeliverables plan={plan} edits={edits} compact />
             </div>
 
-            {plan.requires_fresh_review ? (
+            {continuedAutomatically ? (
+                <p role="status" className="mt-2 text-xs text-text-2">
+                    Started automatically after the last attempt did not finish, under the approval you gave this turn.
+                </p>
+            ) : plan.requires_fresh_review ? (
                 <p role="status" className="mt-2 text-xs text-text-2">
                     Fresh plan: review before running. Earlier completed actions are not undone and may be repeated.
                 </p>
@@ -392,10 +401,10 @@ export function OrchestrationPlanCard({
                         variant="primary"
                         disabled={!runnable}
                         onClick={() => void approveAndRunPlan({ conversationId, turnId })}
-                        aria-label={held ? 'Run the saved plan' : 'Approve and run the plan'}
+                        aria-label={held || continuedAutomatically ? 'Run the saved plan' : 'Approve and run the plan'}
                     >
                         <Check size={14} />
-                        {held ? 'Run' : 'Approve'}
+                        {held || continuedAutomatically ? 'Run' : 'Approve'}
                     </GlassButton>
                 </div>
             </div>

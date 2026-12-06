@@ -20,6 +20,7 @@ import type {
     Json,
     OrchestrationApproval,
     OrchestrationApprovalFloor,
+    OrchestrationInheritedApproval,
     OrchestrationDeliverable,
     OrchestrationDeliverableCheck,
     OrchestrationDeliverableKind,
@@ -41,6 +42,7 @@ import type {
     PlanComplexity,
     PlanEdits,
     PlanStatus,
+    RecordedApprovalMode,
     StepStatus,
 } from './orchestration';
 import { normalizeReasoningAdjustments } from './reasoning';
@@ -96,6 +98,10 @@ export const TERMINAL_PLAN_STATUSES: readonly PlanStatus[] = [
 ];
 
 const APPROVAL_MODES: readonly ApprovalMode[] = ['manual', 'timed', 'auto'];
+/** The server's mode for an attempt it started itself after a failed one (from 1.0.43). */
+export const AUTOMATIC_CONTINUATION_MODE = 'automatic_continuation';
+/** Every mode a saved approval can record: the ones a person asks for and the server's own. */
+const RECORDED_APPROVAL_MODES: readonly RecordedApprovalMode[] = [...APPROVAL_MODES, AUTOMATIC_CONTINUATION_MODE];
 const APPROVAL_STATES: readonly ApprovalState[] = [
     'pending',
     'approved',
@@ -452,18 +458,42 @@ function normalizeApprovalFloor(raw: unknown): OrchestrationApprovalFloor | unde
     return { mode: 'manual', reason: asString(source.reason) };
 }
 
+/**
+ * A regenerated plan waits for the person whatever mode was asked for. An automatic continuation
+ * of one keeps its own record: it was approved when the server prepared it, and nothing waits.
+ */
+function freshReviewApproval(approval: OrchestrationApproval, requiresFreshReview: boolean): OrchestrationApproval {
+    return requiresFreshReview && approval.mode !== AUTOMATIC_CONTINUATION_MODE
+        ? { ...approval, mode: 'manual' } : approval;
+}
+
+/** The approval an automatic continuation runs under, or nothing when it does not name one. */
+function normalizeInheritedApproval(raw: unknown): OrchestrationInheritedApproval | undefined {
+    const source = asRecord(raw);
+    const mode = APPROVAL_MODES.find((candidate) => candidate === source.mode);
+    if (!mode || typeof source.run_id !== 'string' || !source.run_id
+        || typeof source.approved_at !== 'string' || !source.approved_at) return undefined;
+    return { run_id: source.run_id, mode, approved_at: source.approved_at };
+}
+
 function normalizeApproval(raw: unknown): OrchestrationApproval {
     const source = asRecord(raw);
     const timeout = source.timeout_seconds;
     const floor = normalizeApprovalFloor(source.floor);
+    const mode = oneOf(source.mode, RECORDED_APPROVAL_MODES, 'manual');
+    const inherited = mode === AUTOMATIC_CONTINUATION_MODE
+        ? normalizeInheritedApproval(source.inherited_approval) : undefined;
     return {
-        mode: oneOf(source.mode, APPROVAL_MODES, 'manual'),
-        timeout_seconds: typeof timeout === 'number' && Number.isFinite(timeout) ? timeout : 10,
+        mode,
+        // An automatic continuation has no countdown: nobody is asked to approve it.
+        timeout_seconds: mode === AUTOMATIC_CONTINUATION_MODE ? 0
+            : typeof timeout === 'number' && Number.isFinite(timeout) ? timeout : 10,
         state: oneOf(source.state, APPROVAL_STATES, 'pending'),
         approved_at: typeof source.approved_at === 'string' ? source.approved_at : null,
         approved_by: typeof source.approved_by === 'string' ? source.approved_by : null,
         edited: asBoolean(source.edited, false),
         ...(floor ? { floor } : {}),
+        ...(inherited ? { inherited_approval: inherited } : {}),
     };
 }
 
@@ -559,8 +589,7 @@ export function normalizePlan(raw: unknown): OrchestrationPlan | null {
         ...(normalizeDeliverables(source.deliverables) ? { deliverables: normalizeDeliverables(source.deliverables) } : {}),
         ...(normalizePlanner(source.planner) ? { planner: normalizePlanner(source.planner) } : {}),
         ...(source.model_routing === 'auto' ? { model_routing: 'auto' as const } : {}),
-        approval: source.requires_fresh_review === true
-            ? { ...normalizeApproval(source.approval), mode: 'manual' } : normalizeApproval(source.approval),
+        approval: freshReviewApproval(normalizeApproval(source.approval), source.requires_fresh_review === true),
         validation: normalizeValidation(source.validation),
         status: oneOf(source.status, PLAN_STATUSES, 'awaiting_approval'),
     };
@@ -1229,10 +1258,17 @@ export function isPlanAwaitingApproval(plan: OrchestrationPlan): boolean {
  *
  * Auto mode is pre-approved on arrival, so it never does; manual and timed both wait, timed
  * included, because the countdown belongs to the browser -- the server leaves a timed plan
- * pending precisely so the user can stop the clock.
+ * pending precisely so the user can stop the clock. An automatic continuation never does
+ * either: the server approved it when it prepared it, under the approval the person gave.
  */
 export function planRequiresApproval(plan: OrchestrationPlan): boolean {
-    return plan.approval.mode !== 'auto' && plan.approval.state === 'pending';
+    return plan.approval.mode !== 'auto' && plan.approval.mode !== AUTOMATIC_CONTINUATION_MODE
+        && plan.approval.state === 'pending';
+}
+
+/** Whether the server started this attempt itself, after a failed one (from 1.0.43). */
+export function isAutomaticContinuation(plan: OrchestrationPlan): boolean {
+    return plan.approval.mode === AUTOMATIC_CONTINUATION_MODE;
 }
 
 /** Capabilities whose steps always wait for the user, mirroring the registry's `approval_floor`. */

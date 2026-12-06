@@ -60,6 +60,13 @@ from functions_document_analysis_results import AnalysisOptionsError, normalize_
 from functions_action_manifest import is_document_search_action
 from functions_web_iq import WebIQError, get_web_search_provider, resolve_web_iq_types
 from functions_schema_diagnostics import schema_error_location
+# The approval modes and states, re-exported: they are defined with the rest of the approval
+# record in functions_orchestration_approval, which imports nothing of the application's.
+from functions_orchestration_approval import (
+    APPROVAL_MODE_MANUAL, APPROVAL_MODE_TIMED, APPROVAL_MODE_AUTO, APPROVAL_MODES,
+    APPROVAL_STATE_PENDING, APPROVAL_STATE_APPROVED, APPROVAL_STATE_REJECTED, APPROVAL_STATE_EXPIRED,
+    APPROVAL_STATES,
+)
 from functions_orchestration_registry import (
     APPROVAL_FLOOR_MANUAL,
     CAPABILITY_ACTION_INVOKE,
@@ -161,22 +168,6 @@ STEP_STATUSES = (
     STEP_STATUS_CANCELLED,
 )
 
-# Approval.
-APPROVAL_MODE_MANUAL = 'manual'
-APPROVAL_MODE_TIMED = 'timed'
-APPROVAL_MODE_AUTO = 'auto'
-APPROVAL_MODES = (APPROVAL_MODE_MANUAL, APPROVAL_MODE_TIMED, APPROVAL_MODE_AUTO)
-
-APPROVAL_STATE_PENDING = 'pending'
-APPROVAL_STATE_APPROVED = 'approved'
-APPROVAL_STATE_REJECTED = 'rejected'
-APPROVAL_STATE_EXPIRED = 'expired'
-APPROVAL_STATES = (
-    APPROVAL_STATE_PENDING,
-    APPROVAL_STATE_APPROVED,
-    APPROVAL_STATE_REJECTED,
-    APPROVAL_STATE_EXPIRED,
-)
 
 # Complexity, as reported by triage.
 COMPLEXITY_TRIVIAL = 'trivial'
