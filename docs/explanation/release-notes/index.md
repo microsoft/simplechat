@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.6 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.4 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.3 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.2 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.1 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.0 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -445,6 +446,17 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.27)**
+
+#### New Features
+
+*   **Latest Features For SimpleChat 1.0.0, For Users And Admins**
+    *   Support > Latest Features and the Admin Latest Features section of Admin Settings gain a 1.0.0 tier that rolls up every feature shipped after v0.261.053, the modern interface included: 17 cards for users and 13 for admins. Bug fixes are left out.
+    *   Each card has a summary, why it matters, numbered steps to try it, shortcut links and 1280 x 720 screenshots. Enterprise Connections for Microsoft 365 has no screenshot yet, because the build the screenshots were taken from predates that tab; the media status page lists it.
+    *   The v0.261.001 cards move to the previous tier and the v0.250.001 cards join the archive. Saved visibility choices carry over, and the new user cards are visible by default.
+    *   The documentation site's 1.0.0 guides and images are generated from the same catalog by `scripts/build_latest_release_docs.py`, and the modern interface gets a matching icon for `bi-phone`, which the tier introduced, instead of the fallback sparkle.
+    *   (Ref: `support_menu_config.py`, `static/images/features/`, `latestFeatureIcons.ts`, `scripts/build_latest_release_docs.py`, `docs/_data/latest_release_features.yml`, `docs/latest-release/`, `docs/_data/media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `test_latest_features_v2_icon_coverage.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
+
 ### **(v1.0.26)**
 
 #### Bug Fixes
@@ -668,29 +680,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   This was off by default. It is now on for a new installation. Where the settings have already been saved, the saved choice stays: turn on **Gather again when the answer states a gap** in Admin Settings, Chat Orchestration.
     *   It adds planner calls and time to the requests it applies to. No test run has measured it yet.
     *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `test_orchestration_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
-
-### **(v1.0.3)**
-
-#### New Features
-
-*   **A Revised Plan That Needs More Than You Approved Waits For You**
-    *   When an attempt fails, the plan may be revised. A revised plan that reached for a capability or a source outside the plan you approved was refused, and the request ended there.
-    *   The planner is now told once, so it can write a plan inside what you approved, which runs without asking. A plan that still adds something is kept. The notice under the reply says what it adds, by capability and number of sources, and offers **Run the revised plan**. It runs only if you start it.
-    *   A plan that adds a step which acts outside the conversation is still refused.
-    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_recovery.py`, `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `OrchestrationRecoveryNotice.tsx`, `test_orchestration_wider_plan_approval.py`, `ORCHESTRATION_PLANNED_WORK_1_0_3.md`)
-
-*   **A Message Sent While The Last One Is Still Being Worked On Waits Its Turn**
-    *   A request sent while the request before it was still being worked on in the same conversation was refused, and had to be sent again by hand.
-    *   The modern interface now holds it, says that it is waiting for the request before it to finish, and sends it when that request has finished. Stopping it ends the wait. After 20 minutes it is given back with the server's message.
-    *   (Ref: `application/v2_ui/src/lib/orchestration.ts`, `test_v2_orchestration_request_waits_its_turn.mjs`)
-
-#### Bug Fixes
-
-*   **A Step That Reads Documents No Longer Fails Because One File Is A Spreadsheet**
-    *   A document analysis or comparison step that was given a spreadsheet, or a file that cannot be read as text, beside documents it could read was refused whole.
-    *   It now reads the documents, and the files it did not read are counted and named with its result, so the answer can say so. A step with nothing it can read is refused as before.
-    *   (Ref: `functions_orchestration_adapters.py`, `test_orchestration_open_items_76_87.py`)
-
-*   **A Question Whose Plan You Approved Shows How Its Run Ended**
-    *   A question whose plan was approved by hand kept "waiting for review" as its saved status after its run had ended. It now says that the run started and how it ended, as a question whose plan the server started does.
-    *   (Ref: `functions_orchestration_planning.py`, `route_backend_orchestration.py`, `test_orchestration_open_items_76_87.py`)
