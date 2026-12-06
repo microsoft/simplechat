@@ -85,7 +85,7 @@ from functions_orchestration_registry import (
     resolve_available_capability_ids,
 )
 from functions_orchestration_result_contracts import (
-    AVAILABLE_INFORMATION_POLICY, NARRATIVE_EXPORT_PROFILES,
+    AVAILABLE_INFORMATION_POLICY, NARRATIVE_EXPORT_PROFILES, EXTERNAL_INVOCATION_UNRESOLVED_REASON,
     EXTERNAL_SESSION_UNAVAILABLE_REASON, IMAGE_ASSET_KIND, InputBinding, InputSpec, OutputSpec, RecordColumn,
     ResultContractError, StepBindings, TaskResult, canonical_bytes, output_name, validate_input_bindings,
     is_narrative_output, uses_available_information,
@@ -3215,6 +3215,12 @@ FAILURE_MESSAGES = {
     'provider_failed': 'The service used by this step reported an error before returning results.',
     'provider_rate_limited': 'The service used by this step is over its request limit for the moment.',
     'provider_request_refused': 'The service used by this step would not run this request.',
+    # One of the step's requests was never answered and whether it started is unknown, so
+    # the step's other results were not used (from 1.0.23).
+    'provider_outcome_unknown': (
+        'The service used by this step did not answer one of its requests, so whether that '
+        "request started is unknown and this step's results were not used."
+    ),
     'connection_failed': 'This step could not connect to the service it uses.',
     'execution_interrupted': 'This step stopped unexpectedly. The underlying cause was not recorded.',
     'execution_expired': 'The execution lease expired before the worker recorded a final outcome.',
@@ -3587,6 +3593,10 @@ def access_failure(exc, *, capability_id=None, _depth=0):
     for reason in (getattr(exc, 'authority_reason', None), getattr(exc, 'code', None)):
         if type(reason) is str and reason == EXTERNAL_SESSION_UNAVAILABLE_REASON:
             return build_failure('external_session_required')
+        if type(reason) is str and reason == EXTERNAL_INVOCATION_UNRESOLVED_REASON:
+            # Not a refusal: one of the step's invocations has no closing record, so whether
+            # it started a run is unknown. The step is retried (from 1.0.23).
+            return build_failure('provider_outcome_unknown')
     cause = getattr(exc, '__cause__', None)
     if cause is not None and cause is not exc and _depth < 3:
         return access_failure(cause, capability_id=capability_id, _depth=_depth + 1)
@@ -3599,7 +3609,7 @@ def access_failure(exc, *, capability_id=None, _depth=0):
 # authorization and validation failures are never retried; they would fail the same way.
 TRANSIENT_FAILURE_CODES = frozenset({
     'provider_timeout', 'connection_failed', 'provider_failed', 'workflow_results_unavailable',
-    'provider_rate_limited',
+    'provider_rate_limited', 'provider_outcome_unknown',
 })
 # A request limit is counted over a minute. A step that met one waits that long before its
 # one retry in place: three attempts of one turn were made inside four minutes of a limit

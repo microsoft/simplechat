@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.4 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.3 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.2 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.1 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.1 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
 | v1.0.0 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -443,6 +444,20 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.23)**
+
+#### Bug Fixes
+
+*   **A Research Step Keeps Its Results When Its Last Search Fails Before It Starts**
+    *   Since 1.0.19, a research step keeps what its other searches returned when one search fails. One case was left: the last search could fail after the search agent was read but before its run was created. The step's kept results were then refused when they were committed, and the step was not tried again.
+    *   Each search a research step starts now ends with one record: the run it started, or a record that it started none. That second record is written only when the provider's state proves it: the search failed before its run was requested, or the service answered and refused every attempt, and the search's own thread holds no run.
+    *   A run found on that thread after its request failed is recorded and then stopped, since its output is not used.
+    *   When every search is closed, the step's kept results are committed, with the failed search reported as before.
+    *   When nothing proves what became of a search, for example a request that timed out without an answer, the step's results are not used. The step reports that the outcome is unknown and is tried again once.
+    *   Web IQ has no list of runs to read, so only its answers close a failed search: a search it answered ran, and one whose every request it refused, or that sent nothing, started none.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_external_configuration.py`, `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_schema.py`, `test_orchestration_external_configuration.py`, `test_orchestration_external_configuration_capture.py`, `test_orchestration_research_capture.py`, `ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md`)
+
 ### **(v1.0.19)**
 
 #### New Features
@@ -703,14 +718,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   A planner that returns a step that is not an object is told what it was. One request could not be planned because the finding named only the fields a step may have.
     *   The log records what changed in a conversation under a run, what a calculation's author said was missing and which check answered it, and the rule a file was refused for.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `functions_appinsights.py`)
-
-### **(v1.0.1)**
-
-#### Bug Fixes
-
-*   **A Failed Workspace Search No Longer Gets An Answer Without Your Documents**
-    *   In the V2 chat page, when workspace search failed, the reply came back as if the chosen workspace or document held nothing on the question, and it answered from general knowledge. No error was shown and nothing was logged. This happened with a group workspace or a group document selected, and the same handler served personal and public workspaces.
-    *   The turn now stops with "Workspace search failed" and the model is not asked to answer. The failure is logged with its error type, its message, and the scope that was searched. A turn that still has table evidence carries on with it, as before.
-    *   Search results that are removed because their document cannot be read, authorized or verified are now logged, with counts and reasons, so a search that found chunks and lost them can be told apart from one that found nothing.
-    *   No reindex is needed.
-    *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `test_chat_stream_workspace_search_failure.py`, `WORKSPACE_SEARCH_FAILURE_SILENT_IN_STREAMING_CHAT_FIX.md`)
