@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.45 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.9 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.8 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.7 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.6 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -448,6 +449,23 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.45)**
+
+#### Bug Fixes
+
+*   **The Answer Check Reads The Answer's Parts And The Person's Own Request**
+    *   In one test run, the check that reads an answer claim by claim passed 29 of its 448 checks and ended 137 of the run's 159 failed runs. Answers it let through could show a correction's raw JSON (`{"candidate": ...}`), empty charts, table columns and sections, or a caveat that listed the planner's own instruction lines as things the person asked for.
+    *   The server now numbers the answer's parts by the grammar of Markdown (each sentence, table cell, heading, fenced block, chart and image), or a JSON answer's values, and the check labels them by number. Nothing is copied, so a copy that differs by a character no longer ends the check, and every part is checked.
+    *   What the answer must cover comes from the person's own request and what the approved plan has this answer provide. The planner's instruction to the step is not read. What another step provides, a workflow proposal card and what cannot be provided here are not counted as missing.
+    *   Each finding counts once: a requested item is missing only when no part of the answer addresses it.
+    *   The step's knowledge basis decides what needs a supporting source. A general-knowledge answer's values need none; what the answer says the person or the conversation said always does.
+    *   Every finding goes back to the answer step, which writes the answer again from its inputs. It is given the earlier answer and each finding in the answer's own words, with the source's words for a contradiction. The edit that removed what it could not confirm is gone. A correction that leaves a chart, table column, section, list item or JSON value without content is returned once; if it empties one again, it is set aside and the earlier answer is kept.
+    *   A correction of a text answer replies with the object `{"candidate": text}`, which the server reads, in a chat and in a saved workflow. A reply that is not that object is asked for once more; a second ends the correction (`candidate_object_required`).
+    *   Only a claim a source contradicts withholds an answer. An answer with missing items, unsupported claims or uncertain requirements is delivered with the caveat after it, which names the person's words or the answer's. A report another step wrote is delivered with its caveat under the rule of the check that was made, where any finding used to withhold it.
+    *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
+
 ### **(v1.0.38)**
 
 #### Bug Fixes
@@ -651,13 +669,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The check read the answer after the server had put each generated image in its token's place, and was told so, so a correction could not put a token back.
     *   With **Check Answers Claim By Claim** on, the check and its corrections read each image token where its author wrote it, as they read chart tokens. With it off, the check reads the images placed, as before.
     *   (Ref: `functions_orchestration_composition.py`, `test_orchestration_answer_redesign.py`, `test_orchestration_run13_findings.py`)
-
-### **(v1.0.7)**
-
-#### Bug Fixes
-
-*   **Dependency Updates From Dependabot, In One Change**
-    *   Eleven Dependabot pull requests, all opened against `main`, are applied together on Development: GitHub Actions (CodeQL 4.39.5, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2, azure/login 3.1.0), the Python tool and build pins (cryptography 50.0.0, pytest 9.0.3, uv 0.13.4, pip 26.2, setuptools 84.1.0, wheel 0.46.2), the docs site gems (addressable 2.10.0, nokogiri 1.19.5, activesupport 8.0.5.2) and fast-xml-parser 5.12.0 for the Playwright workspace tests.
-    *   The Python locks and their release-evidence ledgers were regenerated with `lock_python_dependencies.py` instead of keeping Dependabot's hand-edited lock text. wheel 0.46 now depends on `packaging`, so the build lock gains `packaging==26.3`. The docs `Gemfile` pins follow the new `Gemfile.lock`.
-    *   The compiled gh-aw workflow keeps `gh-aw-actions/setup` 1.2.2, because the model catalog check recompiles it with gh-aw 1.2.2 and fails on any difference. Moving it needs a gh-aw upgrade and a recompile.
-    *   (Ref: `.github/workflows/`, `scripts/requirements-*.txt`, `scripts/*.lock.json`, `docker-customization/requirements-build.lock.*`, `docs/Gemfile`, `docs/Gemfile.lock`, `ui_tests/playwright-workspaces/package-lock.json`, `check_dependency_pins.py`)
