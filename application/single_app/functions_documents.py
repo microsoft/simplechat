@@ -11361,6 +11361,39 @@ def process_office_template(document_id, user_id, temp_file_path, original_filen
     return len(chunks), total_tokens, model_name
 
 
+def retain_pdf_image_source_without_enhanced_citations(temp_file_path, user_id, document_id, original_filename, update_callback, group_id=None, public_workspace_id=None):
+    """Keep a PDF or image source copy when Enhanced Citations is off, if storage is available.
+
+    The copy only lets the document switch between Standard and Enhanced extraction later
+    (validate_document_reprocess_source). It is optional: with Enhanced Citations off, startup does
+    not create the Blob client, so the upload goes on without a copy instead of failing.
+    Returns the stored blob path, or None when no copy was kept.
+    """
+    if current_extraction(document_id) is None and not CLIENTS.get("storage_account_office_docs_client"):
+        log_event(
+            "[ENHANCED_CITATIONS] Source copy skipped for a PDF or image upload: Enhanced Citations is off and no Blob Storage client is configured.",
+            extra={
+                "document_id": document_id,
+                "group_scope": group_id is not None,
+                "public_workspace_scope": public_workspace_id is not None,
+            },
+            level=logging.INFO,
+        )
+        update_callback(status="Enhanced citations disabled; source file not retained")
+        return None
+
+    return upload_to_blob(
+        temp_file_path=temp_file_path,
+        user_id=user_id,
+        document_id=document_id,
+        blob_filename=original_filename,
+        update_callback=update_callback,
+        group_id=group_id,
+        public_workspace_id=public_workspace_id,
+        mark_enhanced_citations=False,
+    )
+
+
 def process_di_document(document_id, user_id, temp_file_path, original_filename, file_ext, enable_enhanced_citations, update_callback, group_id=None, public_workspace_id=None, auto_extract_metadata=True, extraction_mode_override=None):
     """Processes documents supported by Azure Document Intelligence (PDF, Word, PPT, Image)."""
     is_group = group_id is not None
@@ -11501,21 +11534,15 @@ def process_di_document(document_id, user_id, temp_file_path, original_filename,
         update_callback(enhanced_citations=False, status="Enhanced citations disabled")
 
         if is_pdf or is_image:
-            args = {
-                "temp_file_path": temp_file_path,
-                "user_id": user_id,
-                "document_id": document_id,
-                "blob_filename": original_filename,
-                "update_callback": update_callback,
-                "mark_enhanced_citations": False,
-            }
-
-            if is_public_workspace:
-                args["public_workspace_id"] = public_workspace_id
-            elif is_group:
-                args["group_id"] = group_id
-
-            upload_to_blob(**args)
+            retain_pdf_image_source_without_enhanced_citations(
+                temp_file_path=temp_file_path,
+                user_id=user_id,
+                document_id=document_id,
+                original_filename=original_filename,
+                update_callback=update_callback,
+                group_id=group_id if is_group and not is_public_workspace else None,
+                public_workspace_id=public_workspace_id if is_public_workspace else None,
+            )
 
     if needs_pdf_file_chunking:
         try:
