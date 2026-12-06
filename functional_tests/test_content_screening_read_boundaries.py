@@ -4,6 +4,7 @@ Behavioral tests for search, native caches, and resumed source consumption.
 Version: 0.261.512
 Implemented in: 0.261.106
 Upload-only export checks covered in: 0.261.232
+Streams check sources at start and end, not per item, from: 1.0.38
 
 Executes the actual boundary function bodies with isolated fake dependencies.
 Azure Search, Cosmos, Blob Storage, and model providers are never contacted.
@@ -454,7 +455,12 @@ class ResumedEvidenceBoundaryTests(ScreeningAccessFixture):
         with self.assertRaises(DocumentHeldError):
             access.assert_evidence_available(evidence, "user-1")
 
-    def test_stream_stops_emitting_after_a_new_hold_and_closes_provider_stream(self):
+    def test_stream_hold_fails_at_stream_end_and_closes_provider_stream(self):
+        """Sources are checked when a stream starts and ends, never per streamed item.
+
+        The stream raises at its end, so the answer is not saved and the caller clears
+        the streamed text (see test_chat_stream_source_recheck_cost.py).
+        """
         source = {access.PROVENANCE_FIELD: access.document_provenance(self.document)}
         emitted = []
         closed = []
@@ -464,7 +470,7 @@ class ResumedEvidenceBoundaryTests(ScreeningAccessFixture):
                 try:
                     yield "already sent"
                     self.hold()
-                    yield "must be suppressed"
+                    yield "sent before the end-of-stream check"
                 finally:
                     closed.append(True)
 
@@ -478,7 +484,7 @@ class ResumedEvidenceBoundaryTests(ScreeningAccessFixture):
 
         with self.assertRaises(DocumentHeldError):
             asyncio.run(consume())
-        self.assertEqual(emitted, ["already sent"])
+        self.assertEqual(emitted, ["already sent", "sent before the end-of-stream check"])
         self.assertEqual(closed, [True])
 
 
