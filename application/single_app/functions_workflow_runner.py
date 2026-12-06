@@ -379,7 +379,8 @@ from semantic_kernel_loader import (
 )
 from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger, sanitize_plugin_invocation_value
 from functions_task_completeness import (
-    CompletenessError, MAX_PAYLOAD_BYTES, check_and_correct, completeness_policy, public_completeness_report,
+    CANDIDATE_RESPONSE_FORMAT, CompletenessError, MAX_PAYLOAD_BYTES, ask_for_candidate, candidate_messages,
+    check_and_correct, completeness_policy, public_completeness_report,
 )
 from semantic_kernel_plugins.plugin_invocation_thoughts import register_plugin_invocation_thought_callback
 
@@ -7569,6 +7570,17 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
         )
 
     def invoke(messages, stage, *, response_format=None):
+        if stage == 'completeness_correct' and output_kind == 'text':
+            # A correction of a text answer replies with the object {"candidate": text}, read
+            # by the server (from 1.0.45), as in a chat. A plain reply was used as it came, so
+            # one in the shape of its input was saved as the task's result.
+            return ask_for_candidate(
+                candidate_messages(messages),
+                lambda request: complete(request, stage, response_format=CANDIDATE_RESPONSE_FORMAT),
+            )
+        return complete(messages, stage, response_format=response_format)
+
+    def complete(messages, stage, *, response_format=None):
         recheck()
         if evidence_overflow:
             raise CompletenessError('completeness_context_limit')

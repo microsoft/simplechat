@@ -2,7 +2,7 @@
 # test_orchestration_workflow_proposal_answer_outcome.py
 """
 Functional test for an answer that reports a workflow proposal: it says what the card shows.
-Version: 1.0.10
+Version: 1.0.45
 Implemented in: 1.0.10
 
 This test ensures that the answer written in a turn that proposes a workflow is told what the
@@ -22,9 +22,11 @@ default model no other way. The same plan where Enterprise Connections serve ema
 the answer is told so: the outcome follows what the proposal found, whichever runner covers it.
 
 The answer check can also be made claim by claim (``enable_chat_orchestration_claim_check``,
-1.0.4): one call lists the answer's claims, and others ask the pieces of evidence about each one.
-The outcome is one of those pieces, so a claim about the proposal is checked against what the
-card shows in that check too. The incident case runs with both checks.
+1.0.4): one call lists what the person's request asks for, one labels the parts of the answer
+the server numbered (from 1.0.45), and others ask the pieces of evidence about each claim. The
+proposal reaches the listing as what the card after the answer shows, never as an item of the
+answer, and its outcome is one of the pieces, so a claim about the proposal is checked against
+what the card shows in that check too. The incident case runs with both checks.
 
 The answer decides readiness by the card's rule: the outcome cases below check each outcome
 against the card's own assessment of the same proposal, so the two cannot drift apart.
@@ -35,6 +37,7 @@ memory and the network is blocked.
 
 import importlib
 import json
+import re
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -112,7 +115,9 @@ UNAVAILABLE = {
 }
 NOT_PREPARED = {"status": "not_prepared", "reason": None, "reason_text": None, "missing_actions": []}
 # The response formats of the answer check's calls, one call or claim by claim.
-CHECK_FORMATS = {"task_completeness_assessment", "answer_claims", "claim_verdicts", "claim_conclusions"}
+CHECK_FORMATS = {
+    "task_completeness_assessment", "requested_items", "answer_part_labels", "claim_verdicts", "claim_conclusions",
+}
 
 
 @pytest.fixture
@@ -415,48 +420,51 @@ def _checker(env, seen):
 
 
 def _claim_checker(env, seen):
-    """The two replies of a check made claim by claim, each recording what its call was given.
+    """The three replies of a check made claim by claim, each recording what its call was given.
 
-    The listing lists each sentence of the answer as a claim, since every word of the answer
-    lies within a claim or a part (from 1.0.8). The sentence about the workflow addresses the
-    requested item; the one about the week is context, taken from the person's own message.
-    The call that asks the evidence finds the workflow sentence supported by the proposal's
-    outcome when that is one of its pieces, and finds nothing about it otherwise.
+    The items are listed from the person's own request (from 1.0.45): the proposal is what the
+    card after the answer shows, so it reaches that call as another step's deliverable and is
+    never an item of this answer. The server numbers each sentence of the answer, and the
+    labels name them by number: the one about the week addresses the request and is context,
+    taken from the person's own message; the last, about the workflow, is a source claim. The
+    call that asks the evidence finds the workflow sentence supported by the proposal's outcome
+    when that is one of its pieces, and finds nothing about it otherwise.
     """
-    about_workflow = []
-
-    def listing():
+    def given():
         payload = json.loads(env.model_calls[-1]["messages"][-1]["content"])
         seen.append(payload)
-        sentences = [line for line in payload["candidate"].splitlines() if line.strip()]
-        about_workflow.append(sentences[-1])
-        reply = {
-            "claims": [
-                {
-                    "id": f"claim-{index}", "text": sentence,
-                    "kind": "source" if sentence in about_workflow else "context",
-                    "addresses": ["workflow"] if sentence in about_workflow else [], "rests_on": [],
-                }
-                for index, sentence in enumerate(sentences, start=1)
-            ],
-            "parts": [],
-        }
-        if "items" not in payload:
-            reply["items"] = [{"id": "workflow", "text": "What became of the proposed Monday workflow"}]
-        return json.dumps(reply)
+        return payload
+
+    def items():
+        payload = given()
+        first = re.search(r"⟦(r\d+)⟧", payload["request"]).group(1)
+        return json.dumps({"items": [
+            {"what": "What to focus on this week", "request_parts": [first], "deliverables": []},
+        ]})
+
+    def labels():
+        payload = given()
+        last = payload["label"][-1]
+        return json.dumps({"labels": {
+            unit: {
+                "role": "source" if unit == last else "context",
+                "addresses": [] if unit == last else [item["id"] for item in payload["items"]],
+                "rests_on": [],
+            }
+            for unit in payload["label"]
+        }})
 
     def verdicts():
-        payload = json.loads(env.model_calls[-1]["messages"][-1]["content"])
-        seen.append(payload)
+        payload = given()
         replies = {}
         for claim in payload["claims"]:
-            piece = "proposed_workflows" if claim["text"] in about_workflow else "user_provided_content"
-            given = piece in payload["evidence"]
+            piece = "proposed_workflows" if claim["kind"] == "source" else "user_provided_content"
+            held = piece in payload["evidence"]
             replies[claim["id"]] = {
-                "verdict": "supports" if given else "silent", "piece": piece if given else "", "wording": "",
+                "verdict": "supports" if held else "silent", "piece": piece if held else "", "wording": "",
             }
         return json.dumps({"verdicts": replies})
-    return [listing, verdicts]
+    return [items, labels, verdicts]
 
 
 def _check_format(call):
@@ -559,8 +567,9 @@ def test_the_answer_its_check_and_the_card_agree_on_the_proposal(modules, wf, mo
     # evidence the claims are asked about, and the claim about the workflow holds on it.
     checks = [_check_format(call) for call in env.model_calls if _check_format(call) in CHECK_FORMATS]
     if claim_check:
-        assert checks == ["answer_claims", "claim_verdicts"] and len(seen) == 2
-        assert seen[1]["evidence"]["proposed_workflows"] == reports
+        assert checks == ["requested_items", "answer_part_labels", "claim_verdicts"] and len(seen) == 3
+        assert [entry["description"] for entry in seen[0]["other_steps_deliver"]] == [workflow["description"]]
+        assert seen[2]["evidence"]["proposed_workflows"] == reports
     else:
         assert checks == ["task_completeness_assessment"] and len(seen) == 1
         assert seen[0]["evidence"]["proposed_workflows"] == reports

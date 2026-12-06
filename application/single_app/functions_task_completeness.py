@@ -8,21 +8,22 @@ from copy import deepcopy
 
 from functions_claim_check import (
     ACTOR_ANSWER,
-    ACTOR_EDIT,
-    EDIT_POLICY,
+    CLAIM_CHECK_VERSION,
     FINDING_KINDS,
     LIMIT_CALLS,
     LIMIT_INPUT,
+    LIMIT_UNITS,
     MET_BY_ANSWER,
     MET_BY_NOT_MET,
     MET_BY_STATED_GAP,
     ClaimCheckError,
+    answer_findings,
     assess_claims,
     budget_refused,
-    call_model,
     correction_actor,
-    edit_findings,
+    emptied_structures,
     finding_identity,
+    json_candidate,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 
@@ -87,29 +88,57 @@ status use not_met.
 # (6.5). On by default from 1.0.8.
 CLAIM_CHECK_POLICY_KEY = "claim_check"
 CLAIM_CHECK_SETTING = "enable_chat_orchestration_claim_check"
-# The calls a check makes, by stage: the whole-answer check, and the three calls of a check
-# made claim by claim. Corrections are counted apart, by who made them.
+# The calls a check makes, by stage: the whole-answer check, and the four calls of a check
+# made claim by claim (from 1.0.45 the items and the labels of the answer's numbered parts
+# replace one listing that copied the answer). Corrections are counted apart, by who made them.
 CHECK_CALL_STAGES = (
-    ("whole_answer", "completeness_check"), ("listing", "completeness_claims"),
-    ("evidence", "completeness_claim_evidence"), ("conclusion", "completeness_claim_conclusions"),
+    ("whole_answer", "completeness_check"), ("items", "completeness_claim_items"),
+    ("labels", "completeness_claim_labels"), ("evidence", "completeness_claim_evidence"),
+    ("conclusion", "completeness_claim_conclusions"),
 )
-CORRECTION_CALL_STAGES = (("correction", "completeness_correct"), ("edit", "completeness_edit"))
+CORRECTION_CALL_STAGES = (("correction", "completeness_correct"),)
 # Who corrected an answer. The correction that existed before is given everything: it
 # corrects a broken format (``format``) and, where the check is made on the whole answer, the
-# answer's content (``rewrite``). Under the check made claim by claim the content goes to an
-# edit or back to the answer step (section 6.4).
+# answer's content (``rewrite``). Under the check made claim by claim the content goes back to
+# the answer step, which writes it again from its inputs (section 6.4; from 1.0.45 for every
+# finding, before which a claim that did not hold went to an edit given no evidence).
 ACTOR_FORMAT = "format"
 ACTOR_REWRITE = "rewrite"
-CORRECTION_ACTORS = (ACTOR_FORMAT, ACTOR_REWRITE, ACTOR_EDIT, ACTOR_ANSWER)
+CORRECTION_ACTORS = (ACTOR_FORMAT, ACTOR_REWRITE, ACTOR_ANSWER)
 # Why corrections ended with an answer whose check did not pass: a finding the last
 # correction was given came back unchanged (section 6.4).
 CORRECTION_REPEATED = "completeness_correction_repeated"
-# What a check made claim by claim keeps of its last listing, for the run's log.
+# Why a correction was not used (from 1.0.45): it left a structure of the answer without
+# content, again after it was told so once. The answer it corrected is kept.
+CORRECTION_EMPTIED = "completeness_correction_emptied"
+# What a check made claim by claim keeps of its last check, for the run's log.
 _CLAIM_COUNT_FIELDS = (
-    "item_count", "claim_count", "carried_claim_count", "asked_claim_count", "part_count",
-    "part_not_found_count", "structure_claim_count", "unaccounted_part_count", "divided_piece_count",
+    "unit_count", "item_count", "claim_count", "part_count", "placed_count", "continuation_count",
+    "label_call_count", "carried_claim_count", "asked_claim_count", "rests_on_dropped_count",
+    "item_unreferenced_count", "divided_piece_count",
     "source_claim_count", "absence_claim_count", "conclusion_claim_count", "context_claim_count",
     "general_claim_count",
+)
+# A correction of a text answer replies with one JSON object, whose candidate is the answer
+# (from 1.0.45). A plain reply had no edge the server could read: an edit that copied its
+# input's shape back, {"candidate": ...}, was saved and shown as the answer.
+CANDIDATE_RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "corrected_answer", "strict": True,
+        "schema": {
+            "type": "object", "additionalProperties": False, "required": ["candidate"],
+            "properties": {"candidate": {"type": "string"}},
+        },
+    },
+}
+CANDIDATE_REPLY_POLICY = (
+    "Reply with a JSON object with one key, candidate, whose value is the complete answer as text, "
+    "in the answer's own format."
+)
+CANDIDATE_REPLY_PROBLEM = (
+    "The last reply was not a JSON object with one key, candidate, holding the complete answer as "
+    "text. Reply with that object."
 )
 
 
@@ -132,9 +161,13 @@ _DIAGNOSTIC_RULES = frozenset({
     # From 1.0.6: a judgment of the whole-answer check without its fields or its aspect.
     "judgment_fields_invalid", "aspect_invalid",
     # From 1.0.8: why a check made claim by claim could not be made.
-    LIMIT_INPUT, LIMIT_CALLS, "not_json", "not_an_object", "lists_required", "too_many",
-    "item_invalid", "claim_invalid", "part_invalid", "verdicts_incomplete", "verdict_invalid",
-    "conclusions_incomplete", "conclusion_invalid", "nothing_requested",
+    LIMIT_INPUT, LIMIT_CALLS, "not_json", "not_an_object", "too_many",
+    "item_invalid", "verdicts_incomplete", "verdict_invalid",
+    "conclusions_incomplete", "conclusion_invalid",
+    # From 1.0.45: the items, the labels of the answer's numbered parts, the size of the
+    # answer, and a correction's reply that was not the object it is asked for.
+    LIMIT_UNITS, "items_required", "labels_incomplete", "label_invalid", "continuation_invalid",
+    "candidate_object_required",
 })
 _OPTIONAL_CHECKER_ERRORS = _REPAIRABLE_REPORT_CODES | {"completeness_checker_unavailable"}
 _EVIDENCE_BASIS_LABELS = {
@@ -232,7 +265,9 @@ contain it, report the source\nand page or excerpt coverage from the supplied ev
 total pages and pages inspected when available), and summarize what the inspected content
 actually covers as evidence of what was checked. Return ONLY the complete corrected answer in
 the original required format, without commentary or a verification report.
-Each deficiency's aspect says whether it concerns the answer's content or only its presentation."""
+Each deficiency's aspect says whether it concerns the answer's content or only its presentation.
+emptied, when present, lists structures of the answer that your last correction left without
+content; each names the structure and says what to do."""
 CORRECTION_POLICY += """
 For response_policy available_information, repair an unsupported assertion by removing it or
 stating precisely what cannot be established, never by inventing its support. Preserve the
@@ -621,9 +656,14 @@ def fails_content_check(finding):
 
 
 # What a check may leave unmet in an answer that is still delivered: something asked for that
-# is not there, or that the check could not settle. A claim the evidence does not support or
-# contradicts is never delivered.
+# is not there, or that the check could not settle. Under the check made on the whole answer a
+# claim the evidence does not support or contradicts is never delivered.
 DELIVERABLE_UNMET_STATUSES = frozenset(("missing", "uncertain"))
+# Under the check made claim by claim only a claim a source contradicts withholds an answer
+# (from 1.0.45). A claim no supplied piece supports is delivered, with the caveat naming it.
+CLAIM_CHECK_DELIVERABLE_STATUSES = frozenset(("missing", "uncertain", "unsupported"))
+# What the reply's caveat may list: every status an answer is delivered with.
+_NOTED_STATUSES = DELIVERABLE_UNMET_STATUSES | CLAIM_CHECK_DELIVERABLE_STATUSES
 ANSWER_CHECK_LIMITATION = "answer_check_requirements_unmet"
 UNMET_NOTE_HEADING = "A final check of this answer could not confirm all of it:"
 # What the reply says for each obligation the application itself defines. The check's own
@@ -657,8 +697,9 @@ def answer_deliverable_with_gaps(state):
     """Whether a check that did not pass leaves an answer that may be delivered with its gaps stated.
 
     The prepared answer passed its format rules, the check assessed this exact answer, and
-    every content requirement it left unmet is one of ``DELIVERABLE_UNMET_STATUSES``. A
-    presentation finding never withholds an answer.
+    every content requirement it left unmet is one of ``DELIVERABLE_UNMET_STATUSES``, or under
+    the check made claim by claim one of ``CLAIM_CHECK_DELIVERABLE_STATUSES``. A presentation
+    finding never withholds an answer.
     """
     if not isinstance(state, dict) or state.get("status") not in ("incomplete", "verification_unavailable"):
         return False
@@ -668,9 +709,14 @@ def answer_deliverable_with_gaps(state):
         or attempts[-1].get("candidate_sha256") != _digest(state.get("candidate"))
     ):
         return False
+    deliverable = (
+        CLAIM_CHECK_DELIVERABLE_STATUSES
+        if isinstance(state.get("policy"), dict) and state["policy"].get(CLAIM_CHECK_POLICY_KEY) is True
+        else DELIVERABLE_UNMET_STATUSES
+    )
     failing = [item for item in attempts[-1].get("deficiencies") or [] if fails_content_check(item)]
     return bool(failing) and all(
-        isinstance(item, dict) and item.get("status") in DELIVERABLE_UNMET_STATUSES for item in failing
+        isinstance(item, dict) and item.get("status") in deliverable for item in failing
     )
 
 
@@ -678,10 +724,12 @@ def unmet_requirements_note(reports):
     """What the reply says after an answer that was delivered with unmet requirements, or ''.
 
     ``reports`` are public completeness reports of the turn's steps. Each line says what
-    was asked for, never how the check reasoned about it (from 0.261.553): an obligation
-    the application defines has its own plain sentence, and one the check discovered is
-    stated as the requirement, flattened to one plain line. A presentation finding is not a
-    gap in what the answer says, so it is never listed (from 1.0.6).
+    was asked for, never how the check reasoned about it (from 0.261.553). Under the check made
+    claim by claim each requirement carries the line itself, ``shown``: closed words followed by
+    the person's own words or the answer's (from 1.0.45). Otherwise an obligation the
+    application defines has its own plain sentence, and one the check discovered is stated as
+    the requirement, flattened to one plain line. A presentation finding is not a gap in what
+    the answer says, so it is never listed (from 1.0.6).
     """
     lines = []
     for report in reports or ():
@@ -689,14 +737,64 @@ def unmet_requirements_note(reports):
             continue
         for item in report.get("requirements") or ():
             if (
-                isinstance(item, dict) and item.get("status") in DELIVERABLE_UNMET_STATUSES
+                isinstance(item, dict) and item.get("status") in _NOTED_STATUSES
                 and fails_content_check(item)
             ):
-                text = UNMET_NOTE_LINES.get(item.get("id")) or " ".join(str(item.get("requirement") or "").split())
-                text = text.replace("`", "'").replace("[", "(").replace("]", ")")[:400]
+                text = (
+                    (item.get("shown") if isinstance(item.get("shown"), str) else "")
+                    or UNMET_NOTE_LINES.get(item.get("id"))
+                    or " ".join(str(item.get("requirement") or "").split())
+                )
+                text = " ".join(text.split()).replace("`", "'").replace("[", "(").replace("]", ")")[:400]
                 if text and f"- {text}" not in lines:
                     lines.append(f"- {text}")
     return UNMET_NOTE_HEADING + "\n" + "\n".join(lines[:8]) if lines else ""
+
+
+def candidate_from_reply(reply):
+    """The answer a correction's reply holds: the value of its one key, candidate (from 1.0.45).
+
+    A reply that is not that object raises ``completeness_correction_invalid``; its author is
+    asked once more with the rule it broke, ``CANDIDATE_REPLY_PROBLEM``.
+    """
+    try:
+        value = json.loads(_strip_json_fences(reply)) if isinstance(reply, str) else reply
+    except ValueError:
+        value = None
+    if (
+        type(value) is not dict or set(value) != {"candidate"}
+        or type(value["candidate"]) is not str or not value["candidate"].strip()
+    ):
+        raise CompletenessError("completeness_correction_invalid", details={
+            "reply_rule": "candidate_object_required",
+        })
+    return value["candidate"]
+
+
+def candidate_messages(messages):
+    """``messages`` with the rule of the reply, ``CANDIDATE_REPLY_POLICY``, before the last."""
+    return [*messages[:-1], {"role": "system", "content": CANDIDATE_REPLY_POLICY}, messages[-1]]
+
+
+def ask_for_candidate(messages, ask, *, before_again=None):
+    """The answer one call's reply holds as the object ``{"candidate": text}`` (from 1.0.45).
+
+    ``ask(messages)`` makes the call and returns its reply. A reply that is not that object is
+    asked for once more, with the rule it broke (``CANDIDATE_REPLY_PROBLEM``) before the last
+    message, after ``before_again(messages)``, which may refuse the call; a second ends the
+    correction (``completeness_correction_invalid``). Every correction of a text answer replies
+    this way, in a chat and in a saved workflow. Before, a reply in the shape of its input was
+    saved and shown as the answer.
+    """
+    reply = ask(messages)
+    try:
+        return candidate_from_reply(reply)
+    except CompletenessError:
+        pass
+    again = [*messages[:-1], {"role": "system", "content": CANDIDATE_REPLY_PROBLEM}, messages[-1]]
+    if callable(before_again):
+        before_again(again)
+    return candidate_from_reply(ask(again))
 
 
 def public_completeness_report(state):
@@ -737,7 +835,10 @@ def public_completeness_report(state):
              "candidate_revision": state.get("candidate_revision", 0)},
         ],
         "requirements": [
-            {key: item[key] for key in ("id", "requirement", "status", "reason", "met_by", "aspect") if key in item}
+            {
+                key: item[key] for key in ("id", "requirement", "status", "reason", "met_by", "aspect", "shown")
+                if key in item
+            }
             for item in state.get("requirements", [])
         ],
     }
@@ -756,7 +857,7 @@ def public_completeness_report(state):
 def check_and_correct(
     candidate, *, instruction, contract, evidence, policy, invoke, validate,
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
-    evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None,
+    evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -765,12 +866,17 @@ def check_and_correct(
     ``validate(candidate)`` returns a list of safe deterministic deficiency codes.
     Checkpoint failures propagate: uncertainty about a durable write must stop generation.
 
-    Under the check made claim by claim the findings decide who corrects (section 6.4; from
-    1.0.8): a claim that does not hold goes to an edit, which is given the answer and the
-    findings and no evidence; a requested item no claim addresses goes to
-    ``answer_again(candidate, findings)``, the answer step writing the answer again from its
-    inputs for those items. Without ``answer_again`` that finding is reported and not acted on.
-    A finding the last correction was given that comes back unchanged ends the corrections.
+    Under the check made claim by claim every finding goes to ``answer_again(candidate,
+    findings)``, the answer step writing the answer again from its inputs (section 6.4; from
+    1.0.45, before which a claim that did not hold went to an edit given no evidence). Without
+    ``answer_again`` the findings are reported and not acted on. A finding the last correction
+    was given that comes back unchanged ends the corrections. ``server_owned`` are texts the
+    server wrote into the answer, which the claim check does not check.
+
+    A correction that leaves a structure of the answer without content (a fenced block, a table
+    column, the section under a heading, a list item) is not used: its author is given what it
+    emptied once, as a finding, and a correction that empties again is set aside with the answer
+    it corrected kept (``CORRECTION_EMPTIED``; from 1.0.45).
     """
     if not policy["enabled"]:
         return candidate, {"version": REPORT_VERSION, "status": "disabled", "policy": dict(policy)}
@@ -999,6 +1105,11 @@ def check_and_correct(
                     state["claim_check"] = record
                     save()
 
+                if state.get("claim_items") is not None and state.get("claim_items_version") != CLAIM_CHECK_VERSION:
+                    # Items listed by an earlier version of the check are not this one's: it lists
+                    # them again from the request (from 1.0.45). A record an earlier version saved
+                    # is neither resumed nor carried, by its version (functions_claim_check).
+                    state.pop("claim_items", None)
                 try:
                     requirements, record = assess_claims(
                         current, instruction=instruction, contract=contract, evidence=evidence,
@@ -1006,21 +1117,19 @@ def check_and_correct(
                         problem=payload.get("assessment_problem"),
                         obligations=NARRATIVE_OBLIGATIONS if narrative else (),
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
-                        items=state.get("claim_items"),
+                        items=state.get("claim_items"), server_owned=server_owned,
                     )
                 except ClaimCheckError as error:
-                    if error.code in _REPAIRABLE_REPORT_CODES:
-                        # The call that failed is asked again; the ones that finished stand.
-                        saved_claims = state.get("claim_check")
-                        if isinstance(saved_claims, dict) and saved_claims.get("listing") is None:
-                            state.pop("claim_check", None)
+                    # The call that failed is asked again; the ones that finished stand in the
+                    # record the check saved after each of them.
                     raise CompletenessError(error.code, details=error.details) from error
                 state["claim_counts"] = record["counts"]
                 state["claim_findings"] = record["findings"]
                 if state.get("claim_items") is None:
                     # What the request asks for is listed once: every later check of an answer
                     # to the same request is given the same items (from 1.0.8).
-                    state["claim_items"] = deepcopy(record["listing"]["items"])
+                    state["claim_items"] = deepcopy(record["items"])
+                    state["claim_items_version"] = CLAIM_CHECK_VERSION
                 return requirements
 
             try:
@@ -1107,52 +1216,62 @@ def check_and_correct(
         state["correction_actors"] = [*(state.get("correction_actors") or []), actor]
         state.pop("findings_given", None)
         save()
-        try:
-            if actor == ACTOR_EDIT:
-                # Given the answer and the findings, never the evidence: it has nothing to add
-                # a fact from, and whatever it adds is a new claim the next check asks about.
-                handed = edit_findings(findings)
-                edit_context = _serialize({
-                    "instruction": instruction,
-                    "contract": {key: value for key, value in contract.items() if key != "generation_policy"},
-                    "candidate": current, "findings": handed,
-                })
-                if len(edit_context.encode("utf-8")) > MAX_PAYLOAD_BYTES:
-                    raise CompletenessError("completeness_context_limit")
-                corrected = call_model(call, [
-                    {"role": "system", "content": EDIT_POLICY},
-                    {"role": "user", "content": edit_context},
-                ], "completeness_edit", copies=current)
-            elif actor == ACTOR_ANSWER:
-                # The answer step writes the answer again from its inputs, reading them for the
-                # items no claim addressed.
-                handed = [deepcopy(finding) for finding in findings if finding.get("kind") == "missing"]
-                corrected = answer_again(current, deepcopy(handed))
-            else:
-                handed = []
-                correction_context = _serialize({
-                    **request, "candidate": current, "deficiencies": deficiencies,
-                    "previous_attempts": [
-                        {key: value for key, value in attempt.items() if key != "candidate"}
-                        for attempt in state["attempts"][-MAX_CORRECTIONS:]
-                    ],
-                })
-                if len(correction_context.encode("utf-8")) > MAX_PAYLOAD_BYTES:
-                    raise CompletenessError("completeness_context_limit")
-                corrected = call([
-                    {"role": "system", "content": CORRECTION_POLICY},
-                    {"role": "user", "content": correction_context},
-                ], "completeness_correct")
+        # The answer step is given each finding: what is wrong and where, in the answer's own
+        # words, and for a contradiction the source's words (from 1.0.45).
+        handed = answer_findings(findings) if actor == ACTOR_ANSWER else []
+        as_json = json_candidate(contract)
+
+        def correct(emptied):
+            # One correction of the current answer. ``emptied`` are the structures the last
+            # correction of it left without content, given back to its author as findings.
+            if actor == ACTOR_ANSWER:
+                return answer_again(current, [*deepcopy(handed), *deepcopy(emptied)])
+            correction_context = _serialize({
+                **request, "candidate": current, "deficiencies": deficiencies,
+                "previous_attempts": [
+                    {key: value for key, value in attempt.items() if key != "candidate"}
+                    for attempt in state["attempts"][-MAX_CORRECTIONS:]
+                ],
+                **({"emptied": emptied} if emptied else {}),
+            })
+            if len(correction_context.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+                raise CompletenessError("completeness_context_limit")
+            # Its reply copies the answer, so where the call can be given the length that needs,
+            # it is (section 6.5).
+            return call([
+                {"role": "system", "content": CORRECTION_POLICY},
+                {"role": "user", "content": correction_context},
+            ], "completeness_correct", **({"copies": current} if call.reply_copies else {}))
+
+        def usable(corrected):
             if type(corrected) is not str or not corrected.strip():
                 raise CompletenessError("completeness_correction_invalid")
             if len(corrected.encode("utf-8")) > MAX_PAYLOAD_BYTES:
                 raise CompletenessError("completeness_context_limit")
+            return corrected
+
+        try:
+            corrected = usable(correct([]))
+            emptied = emptied_structures(current, corrected, json_text=as_json)
+            if emptied and not state.get("emptied_returned"):
+                # What a correction emptied goes back to its author once in a check, with what
+                # it was given (from 1.0.45). Before, an edit that removed what it could not
+                # confirm left empty charts, table columns and sections, and they were shown.
+                state["emptied_returned"] = True
+                state["emptied_structure_count"] = sum(finding["count"] for finding in emptied)
+                save()
+                corrected = usable(correct(emptied))
+                emptied = emptied_structures(current, corrected, json_text=as_json)
         except Exception as error:
             if callable(on_error):
                 on_error(type(error).__name__)
             if callable(on_diagnostic):
-                # A correction call that failed used to leave no record of what failed it.
-                rule = getattr(error, "code", None) or getattr(error, "validation_rule", None)
+                # A correction call that failed used to leave no record of what failed it. A reply
+                # that was not the object it is asked for names its rule (from 1.0.45).
+                rule = (
+                    getattr(error, "code", None) or getattr(error, "validation_rule", None)
+                    or (error.details.get("reply_rule") if isinstance(error, CompletenessError) else None)
+                )
                 on_diagnostic({
                     "error_type": type(error).__name__,
                     "validation_code": "completeness_correction_unavailable",
@@ -1162,13 +1281,22 @@ def check_and_correct(
                     **context_budget_log_fields(getattr(error, "audit", None)),
                 })
             return stop(str(error) if isinstance(error, CompletenessError) else "completeness_correction_unavailable")
+        if emptied:
+            # A correction that leaves a structure without content is set aside, and the answer
+            # it corrected is kept with its findings (from 1.0.45).
+            state.update(
+                status="incomplete", reason_code=CORRECTION_EMPTIED,
+                emptied_structure_count=sum(finding["count"] for finding in emptied),
+            )
+            save()
+            return current, state
         if corrected == current:
             state.update(status="incomplete", reason_code="completeness_no_progress")
             save()
             return current, state
         if current != state["original"]:
             state["attempts"][-1]["candidate"] = current
-        if actor in (ACTOR_EDIT, ACTOR_ANSWER):
+        if actor == ACTOR_ANSWER:
             # What this correction was given, by kind and wording, so a finding that comes
             # back unchanged ends the corrections.
             state["findings_given"] = [list(finding_identity(finding)) for finding in handed]
@@ -1210,6 +1338,11 @@ def check_measures(state):
         measures[f"requirement_{status}_count"] = sum(1 for item in requirements if item.get("status") == status)
     if type(state.get("repeated_finding_count")) is int:
         measures["repeated_finding_count"] = state["repeated_finding_count"]
+    if type(state.get("emptied_structure_count")) is int:
+        # The structures a correction left without content (from 1.0.45), and whether they
+        # went back to its author.
+        measures["emptied_structure_count"] = state["emptied_structure_count"]
+        measures["emptied_returned"] = state.get("emptied_returned") is True
     if measures["checked_by_claims"]:
         findings = [item for item in state.get("claim_findings") or () if isinstance(item, dict)]
         for kind in FINDING_KINDS:

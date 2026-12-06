@@ -42,11 +42,13 @@ dates and units exact. piece is the name of the piece it comes from. citations l
 values of that piece the statement rests on, copied exactly, or is empty.
 State also what a piece says about its own coverage, completeness and limits.
 Leave out only what does not bear on the request. Add nothing the pieces do not state.
-When focus is given, it lists requested items an earlier answer did not address: state everything
+When focus is given, it lists what a check found in an earlier answer: requested items the answer
+did not address, and statements of the answer the pieces were not found to hold. State everything
 the pieces hold about each of them.
 Return only the JSON object the response format describes."""
 # What the writer is told when it writes from gathered statements, and when it writes again
-# after the check found requested items no claim of its answer addressed (section 6.4).
+# after the check found something in its answer (section 6.4; from 1.0.45 every kind of finding,
+# before which only requested items no claim of the answer addressed).
 GATHERED_WRITE_POLICY = (
     'The named inputs did not fit one request. Their content is given as gathered_statements: '
     'each statement was taken from the input it names and bears on the request, and '
@@ -55,10 +57,17 @@ GATHERED_WRITE_POLICY = (
     'copy them as you would copy the input\'s own.'
 )
 ANSWER_AGAIN_POLICY = (
-    'previous_answer is an earlier answer to this request. A check found that no statement of it '
-    'that holds addresses the requested items listed in missing_items. Write the complete answer '
-    'again: address each missing item from what the inputs hold about it, or say that they do not '
-    'hold it, and keep each part of the earlier answer that the inputs support as it was written.'
+    'previous_answer is an earlier answer to this request, and findings lists what a check found in '
+    'it. Each finding has a kind. missing: no part of the answer addresses requested_item, which the '
+    'request asks for in the words of asked. unsupported: no input was found to hold sentence, a '
+    'statement of the answer, found at where when where is given. contradicted: an input states '
+    'otherwise than sentence; source_wording is that input\'s own words and pieces names it. '
+    'does_not_follow: the conclusion sentence does not follow from the statements in rests_on, for '
+    'the reason in why. emptied: the last rewrite left the structure it names without content; rule '
+    'says what was emptied and what to do. Write the complete answer again from the inputs: address '
+    'each missing item from what the inputs hold about it, or say that they do not hold it; write each '
+    'statement a finding names as the inputs establish it, or say that they do not establish it; and '
+    'keep every other part of the earlier answer as it was written.'
 )
 # Why a gathering reply could not be used, as the rule its author is told when asked once more.
 GATHER_PROBLEMS = {
