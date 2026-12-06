@@ -346,7 +346,8 @@ def test_no_telemetry_function_takes_an_instance_to_refuse(runtime):
                if any("kernel_function" in ast.unparse(decorator) for decorator in node.decorator_list)]
     assert len(offered) == 11
     assert all("instance" not in [argument.arg for argument in node.args.args] for node in offered)
-    # A function that refuses a call's arguments still says so with this type, for any action.
+    # A function that refuses a call's arguments says so with this type, for any action; from
+    # 1.0.44 Yamcs uses it for a parameter name it cannot address (test_yamcs_parameter_name_refusal.py).
     actions = _read("application", "single_app", "functions_orchestration_actions.py")
     assert "(error_type invalid_argument) performed nothing" in actions
 
@@ -370,7 +371,8 @@ def test_an_action_call_is_recorded_and_never_changes_its_result(runtime, monkey
         )
 
     call({"success": True, "rows": []})
-    call({"success": False, "error": "x", "error_type": "invalid_argument", "argument": "instance"})
+    call({"success": False, "error": "x", "error_type": "invalid_argument", "argument": "parameter",
+          "code": "parameter_name_not_qualified"})
     call({"success": False, "error": "x", "error_type": "Not A Token"}, name="Some Model Text")
     assert [extra["function_outcome"] for _, extra in logged] == ["returned", "error", "error"]
     assert logged[0][1]["function_name"] == "list_parameter_history" and logged[0][1]["plugin_type"] == "yamcs"

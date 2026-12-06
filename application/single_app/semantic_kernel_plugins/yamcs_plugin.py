@@ -481,6 +481,31 @@ class YamcsPlugin(BasePlugin):
         payload.update(extra)
         return payload
 
+    def _refused_parameter_names(self, argument: str, names: List[str]) -> Optional[Dict[str, Any]]:
+        """Refuse parameter names Yamcs cannot address, before anything is read.
+
+        Yamcs addresses a parameter by its qualified name (``/SPACE/SYSTEM/Name``) or by an
+        alias written ``NAMESPACE/NAME``; the yamcs client refuses any other name with a
+        ValueError. The plugin applies the same rule first and answers with a typed
+        refusal of the argument (``error_type: invalid_argument``), so the model can make
+        the call again with a qualified name from list_parameters.
+        """
+        stripped = [name.strip() for name in names]
+        # An empty name is left to the function, which reports the name as required.
+        unqualified = [name for name in stripped if name and not name.startswith("/") and "/" not in name]
+        if not unqualified:
+            return None
+        return self._error_response(
+            "Yamcs addresses a parameter by its qualified name, such as /SPACE/SYSTEM/Name, or "
+            "an alias written NAMESPACE/NAME. Nothing was read. list_parameters returns the "
+            "qualified names.",
+            error_type="invalid_argument",
+            code="parameter_name_not_qualified",
+            argument=argument,
+            names=unqualified,
+            instance=self.instance,
+        )
+
     def _run(self, operation_name: str, operation: Callable[[Any], Dict[str, Any]]) -> Dict[str, Any]:
         """Open a Yamcs client, run a read-only operation, and normalize failures."""
         client = None
@@ -656,6 +681,10 @@ class YamcsPlugin(BasePlugin):
         name="describe_parameter",
     )
     def describe_parameter(self, parameter: str) -> Dict[str, Any]:
+        refused = self._refused_parameter_names("parameter", [str(parameter or "")])
+        if refused is not None:
+            return refused
+
         def operation(client):
             parameter_name = str(parameter or "").strip()
             if not parameter_name:
@@ -714,6 +743,10 @@ class YamcsPlugin(BasePlugin):
         name="get_parameter_values",
     )
     def get_parameter_values(self, parameters: str, processor: str = "") -> Dict[str, Any]:
+        refused = self._refused_parameter_names("parameters", str(parameters or "").split(","))
+        if refused is not None:
+            return refused
+
         def operation(client):
             requested = [name.strip() for name in str(parameters or "").split(",") if name.strip()]
             if not requested:
@@ -757,6 +790,10 @@ class YamcsPlugin(BasePlugin):
         start: str = "",
         stop: str = "",
     ) -> Dict[str, Any]:
+        refused = self._refused_parameter_names("parameter", [str(parameter or "")])
+        if refused is not None:
+            return refused
+
         def operation(client):
             parameter_name = str(parameter or "").strip()
             if not parameter_name:

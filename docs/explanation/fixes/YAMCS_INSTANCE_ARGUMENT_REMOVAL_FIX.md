@@ -38,6 +38,12 @@ Orchestration was not affected in run 16, because its action steps never passed 
 This is not a name-mapping problem, so the fix is not a mapping from spacecraft names to
 instances. The argument is removed.
 
+The first call has a cause of its own. Yamcs addresses a parameter by its qualified name
+(`/SPACE/SYSTEM/Name`) or by an alias written `NAMESPACE/NAME`, and the Yamcs client refuses any
+other name with a `ValueError`. The plugin reported that as `error_type: validation`, with the
+client's message. An orchestration action step records `validation` as a finding the model
+cannot correct, though nothing was read and the call only needed a qualified name.
+
 ## Technical details
 
 ### Files modified
@@ -54,6 +60,12 @@ instances. The argument is removed.
     server's failure, with `error_type: yamcs`.
   - `list_instances` stays, for discovery. Its result now also carries `configured_instance`,
     the instance every other function reads.
+  - `get_parameter_values`, `describe_parameter` and `list_parameter_history` check each
+    parameter name before connecting (`_refused_parameter_names`). The rule is the client's
+    own: a name starts with `/` or contains `/`. A name of neither form is refused as the
+    call's argument, with `error_type: invalid_argument`, `code: parameter_name_not_qualified`,
+    the `argument`, the refused `names` and the instance. Nothing is read. An empty name is
+    still reported by the function as required.
 - `application/single_app/templates/_plugin_modal.html`,
   `application/v2_ui/src/lib/workspaceActionRegistry.ts` and
   `application/single_app/static/json/schemas/yamcs_plugin.additional_settings.schema.json`:
@@ -95,7 +107,9 @@ not function arguments, so no saved definition passes `instance`.
 ### The orchestration's refused-argument type
 
 `functions_orchestration_actions.py` still treats `error_type: invalid_argument` as a call that
-did nothing and may be made again. That contract is for any action. Yamcs no longer produces it.
+did nothing and may be made again. That contract is for any action. Yamcs no longer produces it
+for an instance. It produces it for a parameter name it cannot address, so the action step's
+ledger records that refusal as a call the model may make again, not as one it cannot correct.
 
 ### Impact
 
@@ -116,6 +130,13 @@ did nothing and may be made again. That contract is for any action. Yamcs no lon
   - A call that still carries `instance` reads nothing.
   - `list_instances` lists the server's instances, names the configured one and reads no
     instance.
+- `functional_tests/test_yamcs_parameter_name_refusal.py` (new)
+  - The run 16 first call, `get_parameter_values("Orbit-1 battery voltage")`, made through the
+    kernel, is refused as its `parameters` argument and reads nothing.
+  - `describe_parameter` and `list_parameter_history` refuse such a name the same way. One
+    unaddressable name in a list refuses the call and is the only one named.
+  - Qualified names and `NAMESPACE/NAME` aliases are read as before. An empty name is still
+    reported as required.
 - `functional_tests/test_orchestration_run13_findings.py`: the 0.261.553 refusal test is
   replaced by a check that no function takes an instance and the refusal helpers are gone.
 - Run against the old plugin, the new file fails three tests: the schemas offer `instance`, a
@@ -130,3 +151,4 @@ did nothing and may be made again. That contract is for any action. Yamcs no lon
 | `list_parameters(search="battery")` | Reads the configured instance | Unchanged |
 | `list_parameters(instance="orbit-1", search="battery")` | Server 404, refused as `invalid_argument`; the agent stopped | Not offered. Semantic Kernel answers that `instance` is unexpected, and nothing is read |
 | `list_instances()` | Instance rows | Instance rows and `configured_instance` |
+| `get_parameter_values("Orbit-1 battery voltage")` | Client `ValueError`, `error_type: validation`; recorded as not correctable in an action step | Refused before connecting: `invalid_argument`, `parameter_name_not_qualified`, `argument: parameters`; the model may call again |
