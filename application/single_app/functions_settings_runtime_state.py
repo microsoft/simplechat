@@ -1,8 +1,9 @@
 # functions_settings_runtime_state.py
 """Settings keys that record the application's own runtime state, not configuration.
 
-Version: 0.261.303
+Version: 1.0.54
 Implemented in: 0.261.303
+Presentation settings left out of run bindings: 1.0.54
 
 The settings document also holds values the application writes for itself while it
 runs: storage metadata that changes on every save, background monitor readings and
@@ -64,4 +65,58 @@ def configuration_settings(settings):
     return {
         key: value for key, value in (settings or {}).items()
         if not is_settings_runtime_state_key(key)
+    }
+
+
+# The Admin Settings group whose settings only shape what the pages show: branding, the
+# home page, colours, notices, terms and agreements, static pages and external links
+# (``admin_settings_nav.py``). No orchestration run reads any of them (from 1.0.54).
+PRESENTATION_NAV_GROUP = "appearance"
+
+# Every setting the sections of that group declare (``admin_settings_fields.py``). Kept here
+# because this module must not import the field registry, which loads configuration. A
+# functional test compares the two, so a setting added to or moved out of the group fails
+# the build until this list agrees.
+PRESENTATION_SETTING_KEYS = frozenset({
+    # Branding
+    "app_title", "show_logo", "show_app_title_in_navigation", "show_app_title_on_home_page",
+    "show_app_title_on_public_pages", "landing_page_logo_scale_percent", "custom_logo_base64",
+    "custom_logo_dark_base64", "custom_favicon_base64",
+    # Home page text
+    "landing_page_content_width", "landing_page_alignment", "enable_landing_page_editor",
+    "landing_page_text",
+    # Appearance
+    "ui_mode_policy", "ui_default_mode", "enable_dark_mode_default", "enable_left_nav_default",
+    "v2_color_scheme", "allow_user_custom_color_modes", "allow_user_theme_cards",
+    "require_readable_custom_colors", "v2_glass_opacity_percent",
+    # Classification banner
+    "classification_banner_enabled", "classification_banner_text", "classification_banner_color",
+    "classification_banner_text_color",
+    # Chat AI notice
+    "enable_ai_notice", "ai_notice_message", "ai_notice_frequency",
+    # Terms of use
+    "enable_terms_of_use", "terms_of_use_title", "terms_of_use_frequency", "terms_of_use_message",
+    "terms_of_use_decline_redirect_url", "terms_of_use_accept_button_text",
+    "terms_of_use_decline_button_text",
+    # User agreement
+    "enable_user_agreement", "user_agreement_apply_to", "user_agreement_text",
+    "enable_user_agreement_daily",
+    # Static pages and external links
+    "enable_custom_pages", "custom_pages_menu_name", "custom_pages_force_menu",
+    "enable_external_links", "external_links_menu_name", "external_links_force_menu", "external_links",
+})
+
+
+def execution_settings(settings):
+    """The settings an orchestration run is bound to: configuration that can change its work.
+
+    Storage metadata, runtime state and the presentation settings are left out. In run 17 an
+    administrator turned off the app title on public pages while runs were in flight, and
+    the next attempt of two turns was refused because its settings no longer matched the
+    failed attempt's (from 1.0.54). Every other setting an administrator saves stays in, so
+    a change to policy still stops saved work.
+    """
+    return {
+        key: value for key, value in configuration_settings(settings).items()
+        if key not in PRESENTATION_SETTING_KEYS
     }
