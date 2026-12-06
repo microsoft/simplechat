@@ -1,8 +1,8 @@
 # test_chat_model_catalog_classic_fallback.py
 """
 Functional test for the classic chat deployment in the model picker.
-Version: 1.0.30
-Implemented in: 1.0.30
+Version: 1.0.32
+Implemented in: 1.0.32
 
 0.261.x shipped with AI Connections for chat switched on by default. A deployment installed
 on it and configured through the classic Azure OpenAI GPT section (one endpoint, one selected

@@ -1,8 +1,8 @@
 # test_chat_scope_selector_sync.py
 """
 Functional test for chat scope selector synchronization.
-Version: 0.241.133
-Implemented in: 0.239.198; updated in 0.241.133 for Assigned Knowledge scope locks
+Version: 1.0.32
+Implemented in: 0.239.198; updated in 0.241.133 for Assigned Knowledge scope locks; updated in 1.0.32 for classic rows without an endpoint
 
 This test ensures that chat scope changes synchronize the agent and model
 selectors, that explicit scoped selections can narrow the workspace context,
@@ -163,7 +163,7 @@ def test_agent_and_model_selectors_use_preloaded_scope_catalogs():
     message_snippets = [
         'active_public_workspace_ids: scopes.publicWorkspaceIds,',
         'const selectionKey = selectedOption?.dataset?.selectionKey || selectedModel;',
-        'modelId = selectedOption?.dataset?.modelId || selectedOption?.value || null;',
+        'modelId = selectedOption?.dataset?.modelId || (modelEndpointId ? selectedOption?.value : null) || null;',
     ]
 
     missing = [
