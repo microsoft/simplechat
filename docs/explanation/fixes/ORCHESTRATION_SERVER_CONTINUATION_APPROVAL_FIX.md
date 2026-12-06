@@ -55,6 +55,11 @@ An attempt the server continues by itself gets its own approval record when it i
 
 It has no `timeout_seconds`, because nobody is asked.
 
+The module also defines the approval modes and states (`APPROVAL_MODES`, `APPROVAL_STATES` and
+their values), which `functions_orchestration_schema.py` imports and re-exports. It imports
+nothing of the application's, so the schema, recovery and plan revision modules can all import
+it without an import cycle.
+
 `inherited_approval` always names an approval a person gave. After an attempt the person ran,
 it is that attempt's approval. After an attempt the server started, it is the approval that
 attempt continued under. So every automatic attempt of a turn names the root attempt's
@@ -140,6 +145,8 @@ that waits for the person: status `awaiting_approval`, mode `manual`, state `pen
   `hand_back_server_continuation`.
 - `application/single_app/functions_orchestration_plan_revisions.py`: `claim_plan_run` and
   `_require_approval_floor`.
+- `application/single_app/functions_orchestration_schema.py`: imports the approval modes and
+  states from the new module and re-exports them.
 - `application/single_app/route_backend_orchestration.py`: the server's claim,
   `_release_server_continuation` and the export's attempt row.
 - `application/single_app/functions_orchestration_execution.py`: the `started` ledger entry.
@@ -154,6 +161,9 @@ that waits for the person: status `awaiting_approval`, mode `manual`, state `pen
   has `approval`.
 - `functional_tests/test_orchestration_conversation_context_routes.py`: its stand-in for the
   execution stream takes the new argument.
+- `functional_tests/test_orchestration_run6_findings.py` and
+  `functional_tests/test_orchestration_run9_findings.py`: they read the plan card's Run button
+  text, which now also covers an automatic continuation.
 - `docs/explanation/release_notes.md` and the generated release notes pages.
 
 ## Testing

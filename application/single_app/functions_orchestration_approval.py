@@ -26,11 +26,26 @@ back to them) records the person, as it always did.
 
 from copy import deepcopy
 
-from functions_orchestration_schema import (
-    APPROVAL_MODE_MANUAL, APPROVAL_MODES, APPROVAL_STATE_APPROVED, APPROVAL_STATE_PENDING,
+# The modes a person, a setting or a planner can ask for, and the states of an approval. This
+# module imports nothing of the application's, so the schema and every module that reads or
+# writes an approval can import it without an import cycle.
+APPROVAL_MODE_MANUAL = 'manual'
+APPROVAL_MODE_TIMED = 'timed'
+APPROVAL_MODE_AUTO = 'auto'
+APPROVAL_MODES = (APPROVAL_MODE_MANUAL, APPROVAL_MODE_TIMED, APPROVAL_MODE_AUTO)
+
+APPROVAL_STATE_PENDING = 'pending'
+APPROVAL_STATE_APPROVED = 'approved'
+APPROVAL_STATE_REJECTED = 'rejected'
+APPROVAL_STATE_EXPIRED = 'expired'
+APPROVAL_STATES = (
+    APPROVAL_STATE_PENDING,
+    APPROVAL_STATE_APPROVED,
+    APPROVAL_STATE_REJECTED,
+    APPROVAL_STATE_EXPIRED,
 )
 
-
+# A recorded mode only: APPROVAL_MODES does not hold it.
 APPROVAL_MODE_AUTOMATIC_CONTINUATION = 'automatic_continuation'
 APPROVER_SYSTEM = 'system'
 # Said in place of the person's id where an attempt's approver is shown to them.
