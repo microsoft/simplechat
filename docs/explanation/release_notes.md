@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.40)**
+### **(v1.0.47)**
 
 #### Bug Fixes
 
@@ -25,6 +25,19 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Catalog revision 2 declares `reasoning` where the publisher's model page states it: on for o1, o3, o3-mini and o4-mini, off for gpt-4.1, gpt-4.1-mini and gpt-4.1-nano. These models now get explicit length options from Ask AI and the image instruction reader.
     *   gpt-4o and gpt-4o-mini stay undeclared, because their pages do not say.
     *   (Ref: `model_capabilities.json`, `model-catalog/release.json`, `MODEL_CAPABILITY_CATALOG.md`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `test_model_catalog_rebase_integration.py`)
+
+### **(v1.0.42)**
+
+#### Bug Fixes
+
+*   **A File Is Not Failed While Its Run Is Working**
+    *   Since 1.0.19 a file that nothing works on for 240 seconds (two of its leases) is failed with `output_wait_limit`. The rule read only the file's own record. In the sixteenth test run a Word file was failed at 259 seconds while its run was still checking a parallel step's answer. Nothing could have made the file's attempt in that time: the run makes it under its own execution lease, and the scheduler claims the run before it makes one.
+    *   A live execution lease on the file's run now stops the clock, as a live lease on the file does. Otherwise the wait counts from the later of the moment the file became due and the end of the run's last lease. A run lease that expired with no successor is still caught.
+    *   The rule is applied to the file and its run as the failure's write reads them, and the write is conditional on both, so a claim of either made meanwhile keeps the file.
+    *   A run that needs the person's sign-in now makes the next attempt at each of its files that is due. The scheduler leaves all of such a run's files to it, but the run tried again only a file whose results named an external source, so its other files were never tried again.
+    *   The wait records gain `run_lease_live` and `run_lease_ended_seconds`: codes and durations only.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_output_store.py`, `functions_orchestration_rendering.py`, `test_orchestration_output_wait_run_lease.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_OUTPUT_WAIT_RUN_LEASE_FIX.md`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
 
 ### **(v1.0.38)**
 

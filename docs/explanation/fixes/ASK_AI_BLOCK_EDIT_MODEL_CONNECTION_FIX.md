@@ -1,7 +1,7 @@
 # Ask AI on Diagrams and Charts Uses the Chat Model Fix
 
-Version: 1.0.40
-Fixed in: 1.0.40
+Version: 1.0.47
+Fixed in: 1.0.47
 
 ## Issue
 
@@ -119,7 +119,7 @@ could not be updated". This happened in personal conversations and in shared con
 - `functional_tests/cosmos_response_boundaries.json`: module digests of the owners in the two
   route modules, and renewed reviews of `chat_api` and the two image revision routes, whose
   only change passes the request's model fields to the options reader.
-- `application/single_app/config.py`: version 1.0.40.
+- `application/single_app/config.py`: version 1.0.47.
 
 ### What chat does differently, and why it is not copied
 

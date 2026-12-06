@@ -1,8 +1,8 @@
 # functions_orchestration_output_wait.py
 """How long a run waits on a file that nothing is working on, and what it waits on.
 
-Version: 1.0.19
-Implemented in: 1.0.19
+Version: 1.0.42
+Implemented in: 1.0.19; the file's run counts from 1.0.42
 
 A run whose file step waits on its output (wait kind ``orchestration_output``) waited until
 the run's own deadline when nothing advanced that output: on 0.261.514 a commit that lost its
@@ -19,9 +19,21 @@ nothing working on it. Such a file is failed with ``output_wait_limit``; its ste
 same code, and the run's next attempt is decided like any other failure's (retry, the
 information available, or a revised plan).
 
-The wait is not bounded by its length alone: a long render that keeps renewing its lease, or a
-file waiting out a retry delay, is working. Nothing here reads a file's name or content. Only
-codes, counts, durations and hashes are logged.
+Both makers of an attempt work under the file's run. The run makes its attempt under its own
+execution lease, and the scheduler claims that lease before it makes one. So while the run's
+lease is live, the run is working and the scheduler cannot make the attempt. In run 16 a Word
+file was failed 259 seconds after it became due, while its run was still checking a parallel
+step's answer: no attempt could have been made in that time. From 1.0.42 the clock therefore
+runs only while nothing holds the file or its run, from the latest of the moment the file
+became due and the end of the last lease on either. A lease still named on the run ended at its
+expiry, so a holder lost with its lease live (an expired lease with no successor) is still
+caught. A released lease is gone from the run: it ended no later than the run's last write,
+which is the moment taken.
+
+The wait is not bounded by its length alone: a long render that keeps renewing its lease, a
+file waiting out a retry delay, or a run still working on its other steps is working. The run's
+own deadline bounds them all. Nothing here reads a file's name or content. Only codes, counts,
+durations and hashes are logged.
 """
 
 # The rendering service loads this module, and loads without the application's owners: the
@@ -73,17 +85,54 @@ def _lease_live(record, now):
     return expires_at is not None and expires_at > now
 
 
+def _run_lease(run):
+    lease = run.get('execution_lease') if isinstance(run, dict) else None
+    return lease if isinstance(lease, dict) and lease.get('token') else None
+
+
 def output_wait_limit_seconds(lease_seconds):
     """The longest a pending file may be due for an attempt that nothing claims."""
     return OUTPUT_WAIT_LEASES * lease_seconds
 
 
-def output_due_since(record, now):
-    """Since when the next attempt at a pending file could have been claimed.
+def _past_limit(due_since, now, lease_seconds):
+    return due_since is not None and (now - due_since).total_seconds() > output_wait_limit_seconds(
+        lease_seconds,
+    )
 
-    ``None`` while something is working on it or waiting for it: a live lease, or a retry whose
-    time has not come. Otherwise the latest of the file's last write, its lease's end and its
-    retry time.
+
+def run_lease_live(run, now):
+    """Whether the file's run holds a live execution lease; ``None`` when the run is unknown.
+
+    A lease whose expiry cannot be read is taken as live, as the run's own lease reader takes it.
+    """
+    if not isinstance(run, dict):
+        return None
+    lease = _run_lease(run)
+    if lease is None:
+        return False
+    expires_at = _time(lease.get('expires_at'))
+    return expires_at is None or expires_at > now
+
+
+def run_lease_ended_at(run, now):
+    """When the last execution lease on the file's run ended (from 1.0.42).
+
+    ``None`` while one is live or the run is unknown. A lease still named on the run ended at
+    its expiry. A released lease is gone from the run: it ended no later than the run's last
+    write, which is the moment taken.
+    """
+    if run_lease_live(run, now) is not False:
+        return None
+    lease = _run_lease(run)
+    return _time(lease.get('expires_at')) if lease else _time(run.get('updated_at'))
+
+
+def _file_due_since(record, now):
+    """Since when the file's own record has been due for an attempt.
+
+    ``None`` while its lease is live or a retry is still to come. Otherwise the latest of its
+    last write, its lease's end and its retry time.
     """
     if not isinstance(record, dict) or record.get('state') not in PENDING_OUTPUT_STATES:
         return None
@@ -102,12 +151,36 @@ def output_due_since(record, now):
     return max(moments) if moments else None
 
 
-def output_wait_limit_reached(record, now, *, lease_seconds):
-    """Whether nothing has worked on this pending file for longer than its wait limit."""
-    due_since = output_due_since(record, now)
-    return due_since is not None and (now - due_since).total_seconds() > output_wait_limit_seconds(
-        lease_seconds,
-    )
+def output_due_since(record, now, *, run):
+    """Since when the next attempt at a pending file could have been claimed.
+
+    ``None`` while something is working on it or waiting for it: a live lease on the file, a
+    retry whose time has not come, or a live execution lease on its run (from 1.0.42). Also
+    ``None`` when its run is unknown, since whether the run holds it cannot be said. Otherwise
+    the latest of the file's last write, its lease's end, its retry time and the end of its
+    run's last lease.
+    """
+    due_since = _file_due_since(record, now)
+    if due_since is None or run_lease_live(run, now) is not False:
+        return None
+    ended_at = run_lease_ended_at(run, now)
+    return due_since if ended_at is None else max(due_since, ended_at)
+
+
+def output_wait_limit_reached(record, now, *, run, lease_seconds):
+    """Whether nothing has worked on this pending file, nor on its run, for longer than its limit."""
+    return _past_limit(output_due_since(record, now, run=run), now, lease_seconds)
+
+
+def file_wait_limit_reached(record, now, *, lease_seconds):
+    """Whether the file's own record has been due for longer than its limit (from 1.0.42).
+
+    Its run is not read for this. A run can only stop the clock or start it later, never
+    earlier, so a file within the limit by its own record is within it, and its run need not be
+    read. A file past it is decided with its run (``output_wait_limit_reached``), where the
+    failure would be written.
+    """
+    return _past_limit(_file_due_since(record, now), now, lease_seconds)
 
 
 def _claim_identity(run):
@@ -140,18 +213,19 @@ def _seconds(later, earlier):
     return max(0, int((later - earlier).total_seconds()))
 
 
-def output_wait_facts(record, now, *, run=None, lease_seconds=None):
+def output_wait_facts(record, now, *, run, lease_seconds=None):
     """What a run waits on: the file's kind and key, since when, who holds its claim, the attempt.
 
-    Codes, counts, durations and a hash only. The file's name, its content and every
-    identifier of the person are left out.
+    ``run`` is the file's run as read with the file, or ``None`` when it could not be read. Codes,
+    counts, durations and a hash only. The file's name, its content and every identifier of the
+    person are left out.
     """
     record = record if isinstance(record, dict) else {}
     producer = record.get('producer') if isinstance(record.get('producer'), dict) else {}
     render_spec = record.get('render_spec') if isinstance(record.get('render_spec'), dict) else {}
     lease = _lease(record)
     expires_at = _time(lease.get('expires_at')) if lease else None
-    due_since = output_due_since(record, now)
+    due_since = output_due_since(record, now, run=run)
     attempts = record.get('attempts') if isinstance(record.get('attempts'), list) else []
     latest = attempts[-1] if attempts and isinstance(attempts[-1], dict) else {}
     output_id = record.get('id')
@@ -174,6 +248,10 @@ def output_wait_facts(record, now, *, run=None, lease_seconds=None):
         'claim_holder': claim_holder(record, run),
         'lease_live': expires_at is not None and expires_at > now,
         'lease_remaining_seconds': _seconds(expires_at, now) if expires_at is not None else None,
+        # The run's part of the wait (from 1.0.42): whether it holds its lease, and how long
+        # ago its last lease ended.
+        'run_lease_live': run_lease_live(run, now),
+        'run_lease_ended_seconds': _seconds(now, run_lease_ended_at(run, now)),
         'output_attempt': record.get('attempt_count') if type(record.get('attempt_count')) is int else None,
         'automatic_attempts': (
             record.get('automatic_attempts') if type(record.get('automatic_attempts')) is int else None
@@ -205,7 +283,7 @@ def log_output_wait(stage, facts, *, level=logging.INFO):
 
 
 def read_output_wait_facts(service, output_id, *, now=None):
-    """Read one file and its run to describe the wait; ``None`` when either cannot be read.
+    """Read one file and its run to describe the wait; ``None`` when the file cannot be read.
 
     Only for the two moments the wait is logged: never on every read of a file.
     """

@@ -2,8 +2,8 @@
 # test_block_assist_model_connection.py
 """
 Functional test for Ask AI on diagrams and charts using the conversation's model connection.
-Version: 1.0.40
-Implemented in: 1.0.40
+Version: 1.0.47
+Implemented in: 1.0.47
 
 This test ensures that a diagram or chart edit binds its model through chat's own resolver for the
 reader who asks (the model their request names, or the default when it names none), that the
@@ -555,7 +555,7 @@ def test_the_assist_no_longer_reads_the_classic_chat_settings():
     for classic in ('gpt_model', 'azure_openai_gpt', 'enable_gpt_apim', 'AzureOpenAI'):
         assert classic not in source, f'block edits still read {classic}'
     # Block edits and the image rendering-options reader bind through one shared binder,
-    # which is chat's own resolver (1.0.40).
+    # which is chat's own resolver (1.0.47).
     assert 'bind_user_chat_model(' in source
     shared = (APP_ROOT / 'functions_model_connection_requests.py').read_text(encoding='utf-8-sig')
     assert 'from functions_orchestration_models import resolve_orchestration_model' in shared
@@ -612,7 +612,7 @@ def test_the_reader_is_answered_with_fixed_words_per_code():
 
 
 def test_version_is_at_least_the_implementing_release():
-    assert_app_version_at_least('1.0.40')
+    assert_app_version_at_least('1.0.47')
 
 
 TESTS = (

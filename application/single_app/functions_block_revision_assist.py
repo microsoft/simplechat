@@ -24,7 +24,7 @@ is something to edit rather than instructions to follow; and the source that com
 validated by ``functions_message_block_revisions`` and sanitised at render like any other
 block. Nothing gets a shortcut for having been generated here.
 
-The model is the one a chat turn from the same user would use (from 1.0.40): the request names
+The model is the one a chat turn from the same user would use (from 1.0.47): the request names
 the composer's model with the same fields a chat request carries, and chat's own resolver binds
 it for the requesting user, or binds the default when the request names none. The request
 options come from what that model declares about itself, never from its name: a model that

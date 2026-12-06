@@ -15,7 +15,7 @@ returned, so nothing outside the image model's options can reach the request.
 
 Options the reader set explicitly always win: this only fills options the request left empty.
 
-The chat model is the one a chat turn from the same person would use (from 1.0.40), bound
+The chat model is the one a chat turn from the same person would use (from 1.0.47), bound
 through chat's own resolver as Ask AI on a diagram or chart binds it
 (``functions_model_connection_requests``). The prompt always carries the options schema, so any
 chat model can answer; a connection that declares structured output is also held to that schema

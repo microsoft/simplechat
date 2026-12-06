@@ -13,7 +13,7 @@ chat completion for the person asking. Both go through here, so they cannot drif
   status and its own error code, type and parameter as single tokens. Never a key, an address,
   a deployment name or the provider's message.
 
-Added in 1.0.40.
+Added in 1.0.47.
 """
 
 import re

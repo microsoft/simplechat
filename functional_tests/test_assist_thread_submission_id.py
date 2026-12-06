@@ -1,7 +1,7 @@
 # test_assist_thread_submission_id.py
 """
 Functional test for client submission ids on the scoped AI assist threads.
-Version: 1.0.40
+Version: 1.0.47
 Implemented in: 0.261.200
 Refs: microsoft/simplechat#1552
 
@@ -73,7 +73,7 @@ def _import_with_config(module_name, **config_values):
     return module
 
 
-# Since 1.0.40 the assist reads no config names; the stub stays so the import is isolated.
+# Since 1.0.47 the assist reads no config names; the stub stays so the import is isolated.
 block_assist = _import_with_config('functions_block_revision_assist')
 plan_revisions = _import_with_config(
     'functions_orchestration_plan_revisions',
@@ -645,7 +645,7 @@ class ImageRevisionContract:
         self.assertEqual(self.writes(), 1)
 
     def test_the_instruction_is_read_on_the_requesters_chat_model(self):
-        # Added in 1.0.40: the rendering-options reader is bound for the person asking, on the
+        # Added in 1.0.47: the rendering-options reader is bound for the person asking, on the
         # model their composer names, read from the same fields a chat request carries.
         status, payload = self.send(self.body(
             model_id='model-1', model_endpoint_id='endpoint-1', model_provider='aoai', model_deployment=7,

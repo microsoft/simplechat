@@ -2,9 +2,9 @@
 # test_block_revision_assist.py
 """
 Functional test for the scoped diagram edit request.
-Version: 1.0.40
+Version: 1.0.47
 Implemented in: 0.261.043
-Model binding through chat's resolver covered in: 1.0.40
+Model binding through chat's resolver covered in: 1.0.47
 
 This test ensures that asking the AI to change a diagram sends only that diagram's own
 context — never the conversation — and that whatever the model replies with is reduced to

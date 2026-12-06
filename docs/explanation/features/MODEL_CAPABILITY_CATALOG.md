@@ -16,9 +16,9 @@ response length is not the model's maximum output.
 
 **Declared tokenizers for OpenAI text models implemented in version: 0.261.495**
 
-**Publisher-stated `reasoning` for o-series and GPT-4.1 text records: 1.0.40**
+**Publisher-stated `reasoning` for o-series and GPT-4.1 text records: 1.0.47**
 
-- Current documentation version: **1.0.40**, coordinated with the application
+- Current documentation version: **1.0.47**, coordinated with the application
   version update in `application\single_app\config.py`.
 - Application version owner: `application\single_app\config.py`.
 - Catalog data contract: **schemaVersion 4**.
@@ -406,7 +406,7 @@ have not received a qualitative audit. Numeric evidence does not fabricate these
 flags. Tests continue to require the original 75 records' complete flags, and the
 nine newly audited records keep all their pre-existing capabilities unchanged.
 
-A 2026-12-06 review (1.0.40, catalog revision 2) declares `reasoning` on seven of
+A 2026-12-06 review (1.0.47, catalog revision 2) declares `reasoning` on seven of
 those nine records where the publisher's model page states it: `true` for o1, o3,
 o3-mini and o4-mini, whose pages describe them as reasoning models, and `false` for
 gpt-4.1, gpt-4.1-mini and gpt-4.1-nano, whose pages describe them as non-reasoning or
