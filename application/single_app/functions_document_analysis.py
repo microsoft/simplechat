@@ -17,8 +17,10 @@ from content_screening.contracts import ScreeningError
 from functions_appinsights import log_event, workflow_log_context
 from functions_debug import debug_print
 from functions_document_analysis_results import (
+    ADJUDICATED_ISSUE_CODES,
     EVIDENCE_MATCH_TIERS,
     EVIDENCE_MISS_REASONS,
+    STATED_GAP_CODES,
     analysis_response_shape_errors,
     apply_document_analysis_options,
     build_analysis_source,
@@ -1139,6 +1141,36 @@ def _log_analysis_validation_summary(final_result, evidence_matching, metrics, c
             issue_counts[code] = issue_counts.get(code, 0) + 1
     for code, count in sorted(issue_counts.items()):
         extra[f'issue_{code}_count'] = count
+    # How many sources the analysis read, and the findings its validator refused, counted by
+    # the rule that refused them (loop proposal item 26; from 1.0.8). A finding refused for a
+    # reason that is not a stated gap or an adjudication is what makes an analysis partial.
+    extra['source_count'] = coverage.get('assigned_sources', 0)
+    extra['read_source_count'] = coverage.get('completed_sources', 0)
+    settled = STATED_GAP_CODES | ADJUDICATED_ISSUE_CODES
+    # Sources that disagree on a finding's values leave it unresolved with the issue on the
+    # validation, not on the finding.
+    conflicted = {
+        issue.get('record_id') for issue in validation.get('issues') or []
+        if isinstance(issue, dict) and issue.get('code') == 'conflicting_values'
+    }
+    refused, refused_rules = 0, {}
+    for candidate in diagnostics.get('candidates') or []:
+        if not isinstance(candidate, dict) or candidate.get('resolution') != 'unresolved':
+            continue
+        codes = {
+            issue.get('code') for issue in (candidate.get('issues') or []) + (candidate.get('resolution_issues') or [])
+            if isinstance(issue, dict) and isinstance(issue.get('code'), str)
+            and re.fullmatch(r'[a-z][a-z0-9_]{0,60}', issue['code']) and issue['code'] not in settled
+        }
+        if candidate.get('record_id') in conflicted:
+            codes.add('conflicting_values')
+        if codes:
+            refused += 1
+            for code in codes:
+                refused_rules[code] = refused_rules.get(code, 0) + 1
+    extra['refused_finding_count'] = refused
+    for code, count in sorted(refused_rules.items()):
+        extra[f'refused_rule_{code}_count'] = count
     if (validation.get('semantics') or {}).get('mode') == SOURCE_OBSERVATIONS:
         subjects = {}
         for candidate in diagnostics.get('candidates') or []:

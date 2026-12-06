@@ -90,6 +90,11 @@ export interface OrchestrationRecovery {
     reused_step_ids: string[];
     requires_confirmation: boolean;
     can_use_available_information?: boolean;
+    /**
+     * The plan that would follow this attempt adds to the approved plan, so the server
+     * does not start it: the capabilities it adds, and how many sources.
+     */
+    revised_plan_adds?: { capabilities: string[]; source_count: number };
     /** Only a server-confirmed checker checkpoint may use the check-only recovery label. */
     retry_scope?: 'check' | 'step';
     /** The server's decision that the next attempt stays inside the approved plan and may start unasked. */
@@ -178,6 +183,13 @@ export function normalizeOrchestrationRecovery(value: unknown): OrchestrationRec
         // Missing replay-safety information must never silently authorize external effects.
         requires_confirmation: data.requires_confirmation !== false,
         ...(data.can_use_available_information === true ? { can_use_available_information: true } : {}),
+        ...(data.revised_plan_needs_approval === true ? {
+            revised_plan_adds: {
+                capabilities: ids(recordOf(data.revised_plan_adds).capabilities),
+                source_count: typeof recordOf(data.revised_plan_adds).source_count === 'number'
+                    ? recordOf(data.revised_plan_adds).source_count as number : 0,
+            },
+        } : {}),
         ...(data.retry_scope === 'check' || data.retry_scope === 'step' ? { retry_scope: data.retry_scope } : {}),
         ...(autoContinueKind ? { auto_continue: { kind: autoContinueKind } } : {}),
     };
@@ -1133,9 +1145,22 @@ export interface PersistedRunSummary extends OrchestrationAttempt {
     approval: { mode: ApprovalMode | null; state: ApprovalState | null };
 }
 
+/**
+ * A run paused on work that needs the person's session, with nothing advancing it (from 1.0.19).
+ *
+ * The request that started the run continues it on its server worker. When that worker is lost,
+ * the run read says so here, and the page asks the server to continue the run. `since` is the
+ * run's last write, so a page asks once for each quiet spell.
+ */
+export interface OrchestrationSessionContinuation {
+    due: boolean;
+    since?: string | null;
+}
+
 /** A stored run with its plan, from the detail route. Mirrors `_run_detail_row`. */
 export interface PersistedRun extends PersistedRunSummary {
     plan: Json;
+    session_continuation?: OrchestrationSessionContinuation;
 }
 
 /**
@@ -1195,6 +1220,29 @@ export async function fetchOrchestrationRun(
         options.signal,
     );
     return payload?.run ?? null;
+}
+
+/**
+ * Ask the server to continue this person's own paused run with the session as it is now.
+ *
+ * Only for a run whose read says `session_continuation.due` (from 1.0.19). The server claims the
+ * run as every continuation does, so a run already held, or taken first by another tab or by the
+ * request that started it, is refused and never continued twice. The continuation runs on the
+ * server's worker whether or not anything reads its stream, so the stream is not read here: the
+ * page follows the run through its saved state, as it follows any paused run.
+ *
+ * Resolves to the server's status code. Rejects only when the server could not be reached.
+ */
+export async function requestPausedRunContinuation(runId: string, conversationId: string): Promise<number> {
+    const response = await v2ApiFetch(apiUrl(`${ORCHESTRATION_RUNS_PATH}/${encodeURIComponent(runId)}/continue`), {
+        method: 'POST',
+        credentials: CREDENTIALS_MODE,
+        cache: 'no-store',
+        headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversation_id: conversationId }),
+    });
+    await response.body?.cancel().catch(() => undefined);
+    return response.status;
 }
 
 /** One stored run's steps, in execution order. */
@@ -1389,12 +1437,74 @@ async function openOrchestrationStream(
  * Aborting via `signal` resolves with `cancelled: true` rather than throwing, matching how the
  * chat transport treats a Stop press: it is a normal outcome, not a failure.
  */
+/** The server's refusal of a request sent while the turn before it is still being worked on. */
+export const TURN_IN_PROGRESS_CODE = 'turn_in_progress';
+/** How long a request waits between asking whether the turn before it has finished. */
+export const TURN_WAIT_INTERVAL_MS = 4000;
+/** How long a request waits its turn in all before it is given back to the person. */
+export const TURN_WAIT_LIMIT_MS = 20 * 60_000;
+export const TURN_WAIT_NOTE = 'Waiting for the request before this one to finish.';
+
+function waitFor(milliseconds: number, signal?: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+        if (signal?.aborted) {
+            resolve(false);
+            return;
+        }
+        const timer = setTimeout(() => {
+            signal?.removeEventListener('abort', stopped);
+            resolve(true);
+        }, milliseconds);
+        function stopped() {
+            clearTimeout(timer);
+            resolve(false);
+        }
+        signal?.addEventListener('abort', stopped, { once: true });
+    });
+}
+
+/**
+ * Plan one request. A request sent while the turn before it is still being worked on waits
+ * its turn here and is sent again when that turn has finished, instead of being given back
+ * to the person as an error (from 1.0.3). The server admits one turn of a conversation at a
+ * time and refuses the next with `turn_in_progress` before anything of it is saved, so
+ * sending it again repeats nothing. Stopping the request ends the wait.
+ */
 export async function planOrchestration(
     body: OrchestrationPlanRequest,
     handlers: PlanStreamHandlers,
     signal?: AbortSignal,
+    wait: { intervalMs?: number; limitMs?: number } = {},
 ): Promise<PlanStreamResult> {
-    return readPlanStream(ORCHESTRATION_PLAN_PATH, body, handlers, signal);
+    const interval = wait.intervalMs ?? TURN_WAIT_INTERVAL_MS;
+    const limit = wait.limitMs ?? TURN_WAIT_LIMIT_MS;
+    const started = Date.now();
+    let told = false;
+    for (;;) {
+        let waiting = false;
+        const result = await readPlanStream(ORCHESTRATION_PLAN_PATH, body, {
+            ...handlers,
+            onError: (message, error) => {
+                if (error?.code === TURN_IN_PROGRESS_CODE && !signal?.aborted
+                    && Date.now() - started + interval <= limit) {
+                    waiting = true;
+                    return;
+                }
+                handlers.onError?.(message, error);
+            },
+        }, signal);
+        if (!waiting) {
+            return result;
+        }
+        if (!told) {
+            // Said once, where planning progress is shown.
+            told = true;
+            handlers.onThought?.({ type: 'thought', step_type: 'orchestration_planning', content: TURN_WAIT_NOTE });
+        }
+        if (!await waitFor(interval, signal)) {
+            return { ...result, errored: false, cancelled: true };
+        }
+    }
 }
 
 export async function reviseOrchestrationPlan(

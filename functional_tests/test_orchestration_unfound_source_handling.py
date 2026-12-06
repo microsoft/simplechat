@@ -168,6 +168,7 @@ def test_completeness_and_compose_policies_accept_unfound_source_answer_with_cov
         "reason": "The manual does not contain that setting, so the answer must also state how many pages were inspected and what programs were found.",
         "evidence_refs": [],
         "answer_quote": "",
+        "aspect": "content",
     }]})
     corrected_answer = (
         "The provided Cycle Timer User Manual does not contain a program that alternates 10 seconds on and "
@@ -181,6 +182,7 @@ def test_completeness_and_compose_policies_accept_unfound_source_answer_with_cov
         "reason": "The answer accurately explains that the setting is not in the manual and cites all 5 of 5 inspected pages and the programs found.",
         "evidence_refs": [],
         "answer_quote": "I inspected all 5 of 5 pages in the manual",
+        "aspect": "content",
     }]})
 
     step = compose_step()

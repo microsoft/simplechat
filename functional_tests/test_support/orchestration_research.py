@@ -2,13 +2,14 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 0.261.502
+Version: 1.0.19
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
 Harness-boundary AST dependencies aligned in: 0.261.445
 Planner refusal-site helper seeded in: 0.261.495
 Section-built planner prompt and source matches seeded in: 0.261.497
+Accepted-plan record seeded (as disabled telemetry) in: 1.0.19
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -33,6 +34,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, ClassVar, Dict, Iterable, List, Optional
 from unittest.mock import patch
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from jsonschema import Draft202012Validator
 
 
@@ -200,6 +202,10 @@ def _definitions(filename, seed=None, names=None):
                 names={"exception_log_fields", "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT"},
             )["exception_log_fields"],
             "is_debug_enabled": lambda: False,
+            # The record of an accepted plan is telemetry only, which this evaluation disables
+            # (see ``log_event`` below); it never changes the plan. Its own behaviour is
+            # checked in test_orchestration_plan_shape_logging.py.
+            "log_accepted_plan": lambda *_args, **_kwargs: None,
             # The rule that decides whether the planner is asked again. It depends on nothing
             # but the standard library, so the real functions are loaded, not doubled.
             **_definitions("functions_orchestration_correction.py"),
@@ -305,6 +311,10 @@ def planner_runtime():
     context = _definitions("functions_orchestration_context.py", seed={
         **registry, "build_action_planner_projection": catalog["build_action_planner_projection"],
         "deepcopy": copy.deepcopy, "datetime": datetime, "timezone": timezone,
+        # The planner's calendar facts, loaded real: they need only the standard library.
+        **_definitions("functions_request_calendar.py", seed={
+            "timedelta": timedelta, "ZoneInfo": ZoneInfo, "ZoneInfoNotFoundError": ZoneInfoNotFoundError,
+        }),
         **_definitions(
             "public_source_policy.py",
             seed={
@@ -466,6 +476,9 @@ def case_inputs(runtime, suite, case):
         agents=request_context["agent_catalog"],
         memory_context=copy.deepcopy(case.get("memory_context")),
     )
-    if "request_time_utc" in context:
-        context["request_time_utc"] = "2026-09-07T12:00:00+00:00"
+    if "request_calendar" in context:
+        # A fixed moment, so a captured context does not change with the day it is captured on.
+        context["request_calendar"] = runtime.context["request_calendar"](
+            None, datetime(2026, 9, 7, 12, tzinfo=timezone.utc),
+        )
     return settings, request_context, context

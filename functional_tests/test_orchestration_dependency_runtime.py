@@ -1,7 +1,7 @@
 # test_orchestration_dependency_runtime.py
 """Real Gather / Reason / Render compiler, executor, composition, retained readers and checkpoints.
 
-Version: 0.261.380
+Version: 1.0.23
 Implemented in: 0.261.127
 Pending-Gather regression implemented in: 0.261.129
 Single orchestration contract updated in: 0.261.139
@@ -9,6 +9,7 @@ Partial-input refusal diagnostics implemented in: 0.261.191
 Missing signed-in session failure messages implemented in: 0.261.209
 Container-only retained-result reads covered in: 0.261.232
 Prepared-deck corrective validation covered in: 0.261.356
+An invocation with no closing record retried as an unknown outcome in: 1.0.23
 External model/search/storage I/O is isolated; no paid or provider calls.
 """
 
@@ -421,6 +422,47 @@ def test_composition_explains_a_missing_signed_in_session(runtime, monkeypatch, 
     assert logged['failure_code'] == code and logged['authority_reason'] == reason
 
 
+def test_an_unresolved_invocation_is_retried_once_as_an_unknown_outcome(runtime, monkeypatch):
+    """Version 1.0.23: a step one of whose invocations has no closing record is not refused.
+
+    Whether that invocation started a run is unknown, so the step reports an unknown outcome,
+    which is transient, and runs again once in place before the plan goes on without it.
+    """
+    from functions_orchestration_result_contracts import EXTERNAL_INVOCATION_UNRESOLVED_REASON
+    from functions_orchestration_results import ResultUnavailableError
+    case = runtime.make(
+        [{'step_id': 'search', 'capability_id': 'web_search', 'arguments': {'query': 'Find current facts.'}}],
+        settings={'enable_web_search': True}, available=['compose', 'web_search'],
+    )
+    # The executor offers web search again only when every server acquisition guard is present.
+    case.context.external_source_admission = lambda **kwargs: None
+    case.context.external_source_preflight = lambda **kwargs: None
+    case.context.capture_external_source_configuration = lambda *args, **kwargs: None
+    case.context.result_service.access.external_source_authorizer = lambda *args, **kwargs: None
+    monkeypatch.setattr(runtime.executor, '_TRANSIENT_RETRY_DELAY_SECONDS', 0)
+    logs = []
+    monkeypatch.setattr(
+        runtime.executor, 'log_event', lambda message, **kwargs: logs.append((message, kwargs.get('extra') or {})),
+    )
+    attempts = []
+
+    def unresolved(step, context, **kwargs):
+        attempts.append(step['step_id'])
+        raise ResultUnavailableError(EXTERNAL_INVOCATION_UNRESOLVED_REASON)
+
+    result = execute(runtime, case, get_adapter=lambda capability: unresolved)
+    assert attempts == ['search', 'search']
+    assert result['status'] == 'failed'
+    assert result['steps'][0]['failure']['code'] == result['failure']['code'] == 'provider_outcome_unknown'
+    assert runtime.schema.failure_is_transient(result['failure']) is True
+    assert runtime.schema.FAILURE_MESSAGES['provider_outcome_unknown'] in result['message']
+    assert case.model.calls == []
+    events = [extra for message, extra in logs if message.endswith('A dependency-bound step could not complete.')]
+    assert [(event['failure_code'], event['authority_reason']) for event in events] == [
+        ('provider_outcome_unknown', EXTERNAL_INVOCATION_UNRESOLVED_REASON),
+    ] * 2
+
+
 def test_access_failure_reads_only_stable_reason_codes(runtime):
     from functions_orchestration_invocation_capture import OrchestrationInvocationDeniedError
     from functions_orchestration_results import ResultUnavailableError
@@ -446,6 +488,12 @@ def test_access_failure_reads_only_stable_reason_codes(runtime):
     assert schema.access_failure(looping) == unavailable
     assert expected['message'] == schema.FAILURE_MESSAGES['external_session_required']
     assert SESSION_REASON not in expected['message']
+    # An invocation with no closing record is an unknown outcome, not a refusal (1.0.23); one
+    # whose record closes no open invocation is refused.
+    unknown = schema.build_failure('provider_outcome_unknown')
+    assert schema.access_failure(ResultUnavailableError('external_configuration_invocation_unresolved')) == unknown
+    assert schema.access_failure(ResultUnavailableError('external_configuration_invocation_unmatched')) == unavailable
+    assert 'external_configuration' not in unknown['message']
 
 
 def test_pending_work_is_waiting_not_a_successful_preview_or_synthesis(runtime):

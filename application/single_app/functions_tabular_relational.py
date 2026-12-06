@@ -20,6 +20,17 @@ import time
 from jsonschema import Draft202012Validator
 
 from functions_schema_diagnostics import innermost_schema_error, schema_error_location
+from functions_tabular_date_formats import (
+    DATE_FORMAT_ELEMENTS,
+    DATE_FORMAT_GRAMMAR,
+    DATE_FORMAT_MAX_LENGTH,
+    DATE_FORMAT_SEPARATORS,
+    DateFormatError,
+    compile_date_format,
+    date_formats_reading_every_cell,
+    iso_date_text,
+    read_date_with_format,
+)
 from functions_tabular_transformations import (
     TabularTransformationEvaluationError,
     TabularTransformationSpecError,
@@ -33,6 +44,7 @@ from functions_tabular_transformations import (
     tabular_column_reading,
     tabular_text_reads_only_with_a_point,
     tabular_value_kind,
+    tabular_value_reads_as,
     is_no_value,
     read_formatted_number,
     tabular_number_readings,
@@ -41,7 +53,9 @@ from functions_tabular_transformations import (
 
 RELATIONAL_VERSION = "tabular-relate-v1"
 RELATIONAL_VERSION_V2 = "tabular-relate-v2"
-MAX_RELATIONAL_STEPS = 32
+# One program over eight to ten tables reaches 32 steps: in one test run four programs were
+# exactly that long and five were returned for being longer (from 1.0.2).
+MAX_RELATIONAL_STEPS = 64
 MAX_RELATIONAL_SOURCES = 100
 # What the planner is told about columns and expressions. Both mirror the runtime below and are
 # pinned to it by functional tests, so they must change with it.
@@ -66,7 +80,12 @@ RELATIONAL_COLUMN_RULES = (
     "that row's cell; a measure without value_type reads numbers. A split step outputs its input "
     "columns and stepid.name: one row for each value of the cell at column, cut at delimiter "
     "and trimmed, so a cell that lists several values can be joined, filtered and counted value "
-    "by value. A row whose cell is empty is kept once with no value."
+    "by value. A row whose cell is empty is kept once with no value. A stack step appends the "
+    "rows of its inputs in their order. Each input column is named by the text after its first "
+    "dot; every input must hold the same names, each once, and no two inputs may read one of "
+    "them as different ones of number, date and boolean. It outputs stepid.<that name> for each, "
+    "in the first input's order, then stepid.name, which holds the input (dataset alias or step "
+    "id) each row came from. Inputs whose columns differ are a finding that names them."
 )
 RELATIONAL_EXPRESSION_GRAMMAR = (
     "Expressions (filter predicate, transform and output fields) are deterministic "
@@ -101,7 +120,15 @@ RELATIONAL_EXPRESSION_GRAMMAR = (
     "of day out, unit seconds reads the date and time. date_add is the date moved by a whole "
     "amount of the unit. Comparing with value_type date orders calendar days; value_type datetime "
     "orders the date and time. A date value without a time is read as its midnight. A field of "
-    "type date holds the calendar day only; a date and time is held in a field of type string."
+    "type date holds the calendar day only; a date and time is held in a field of type string. "
+    "A dataset declares the format of a column that writes dates another way in date_formats "
+    "(column_values[].date_formats in the preparation lists the formats that read every cell); "
+    "every cell of that column is then read under its format wherever a date is read, and a "
+    "cell the format does not read is a finding. "
+    "A reading the program declares for a column (comma_decimal_columns, a measure's value_type "
+    "or its default number, a comparison's value_type) that does not read every filled cell of "
+    "a column read as something else (column_values[].reads_as) is a finding; a column that "
+    "reads correctly either way is the program's to declare."
 )
 RELATIONAL_EXPRESSION_POINTER = "A deterministic expression; its grammar is in the relational_spec description."
 _NAME = {"type": "string", "pattern": r"^[A-Za-z][A-Za-z0-9_]{0,47}$"}
@@ -153,6 +180,21 @@ def relational_spec_schema():
                 "(1.250,00). Each such cell is read under that convention before any step; every "
                 "other column is read with a decimal point. Declare a column only when its cells "
                 "are written that way."
+            ),
+        },
+        "date_formats": {
+            "type": "array", "minItems": 1, "maxItems": 256,
+            "items": _object({
+                "column": _COLUMN,
+                "format": {"type": "string", "minLength": 1, "maxLength": DATE_FORMAT_MAX_LENGTH},
+            }, ["column", "format"]),
+            "description": (
+                "Native headers of this dataset whose cells write dates other than as ISO 8601, "
+                f"each with its format, built from {DATE_FORMAT_GRAMMAR} (03/15/2026 is "
+                "MM/DD/YYYY, 15 Mar 2026 2:30 PM is D MMM YYYY h:mm A). Each filled cell of such "
+                "a column is read under its format before any step; a cell the format does not "
+                "read is a finding. Declare a format only for a column whose cells are written "
+                "that way."
             ),
         },
     }, ["alias", "document_id"])
@@ -227,17 +269,41 @@ def relational_spec_schema():
         "delimiter": {"type": "string", "minLength": 1, "maxLength": MAX_SPLIT_DELIMITER_CHARS},
         "name": _NAME,
     }, ["id", "op", "input", "column", "delimiter", "name"])
+    stacking = _object({
+        "id": _NAME, "op": {"const": "stack"},
+        "inputs": {
+            "type": "array", "minItems": 2, "maxItems": MAX_RELATIONAL_SOURCES, "uniqueItems": True,
+            "items": _NAME,
+        },
+        "name": _NAME,
+    }, ["id", "op", "inputs", "name"])
     schema = _object({
         "version": {"enum": [RELATIONAL_VERSION, RELATIONAL_VERSION_V2]},
         "datasets": {"type": "array", "minItems": 1, "maxItems": MAX_RELATIONAL_SOURCES, "items": selector},
         "steps": {
             "type": "array", "minItems": 1, "maxItems": MAX_RELATIONAL_STEPS,
-            "items": {"oneOf": [join, filtering, deriving, projecting, aggregate, allocate, cumulative, splitting]},
+            "items": {"oneOf": [
+                join, filtering, deriving, projecting, aggregate, allocate, cumulative, splitting, stacking,
+            ]},
         },
         "result": _NAME, "output": _TRANSFORM,
     }, ["version", "datasets", "steps", "result", "output"])
     schema["description"] = f"{RELATIONAL_COLUMN_RULES} {RELATIONAL_EXPRESSION_GRAMMAR}"
     return schema
+
+
+def relational_operation_names():
+    """The operations a program step may name, read from the schema itself."""
+    return tuple(sorted(
+        item["properties"]["op"]["const"]
+        for item in relational_spec_schema()["properties"]["steps"]["items"]["oneOf"]
+    ))
+
+
+def relational_program_limits():
+    """The schema's limits on a program's own size, by the property each one bounds."""
+    properties = relational_spec_schema()["properties"]
+    return {name: properties[name]["maxItems"] for name in ("steps", "datasets")}
 
 
 _DETAIL_TOKEN = re.compile(r"[a-z][a-z0-9_]{0,79}")
@@ -349,16 +415,25 @@ def _precise_spec(value, columns=None, **detail):
     return normalized
 
 
-V2_OPERATIONS = ("allocate", "cumulative_sum", "split")
+V2_OPERATIONS = ("allocate", "cumulative_sum", "split", "stack")
 # A cell that holds several values is cut at this text. Longer than a few characters is not a
 # separator between values.
 MAX_SPLIT_DELIMITER_CHARS = 8
 
 
+def relational_step_inputs(step):
+    """The datasets and steps one step reads, in the order it names them."""
+    if step["op"] in ("join", "allocate"):
+        return [step["left"], step["right"]]
+    if step["op"] == "stack":
+        return list(step["inputs"])
+    return [step["input"]]
+
+
 def with_operation_version(value):
     """Return the program with the format version its operations determine.
 
-    The version is not a choice: a program that uses ``allocate`` or ``cumulative_sum`` is the
+    The version is not a choice: a program that uses an operation of ``V2_OPERATIONS`` is the
     second format and any other program is the first. Where a program may use either set, the
     server states the version instead of asking its author to restate what the operations
     already say. A value that is not a program with a list of step objects is returned
@@ -437,8 +512,7 @@ def result_datasets(spec):
     """The aliases of the declared datasets a normalized program's result derives from."""
     origins = {item["alias"]: {item["alias"]} for item in spec["datasets"]}
     for step in spec["steps"]:
-        inputs = [step["left"], step["right"]] if step["op"] in ("join", "allocate") else [step["input"]]
-        origins[step["id"]] = set().union(*(origins.get(item, set()) for item in inputs))
+        origins[step["id"]] = set().union(*(origins.get(item, set()) for item in relational_step_inputs(step)))
     return origins.get(spec["result"], set())
 
 
@@ -492,15 +566,14 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False, f
             raise TabularRelationalError(
                 "relational_selection_invalid", detail={"check": "document_ids_mismatch"},
             )
+        for dataset in datasets:
+            _check_date_formats(dataset, _require, fail)
         origins = {alias: {alias} for alias in aliases}
         namespaces = {alias: {alias} for alias in aliases}
         for position, step in enumerate(spec["steps"]):
             where = {"step_index": position, "step_op": step["op"]}
             name = step["id"]
-            inputs = (
-                [step["left"], step["right"]]
-                if step["op"] in ("join", "allocate") else [step["input"]]
-            )
+            inputs = relational_step_inputs(step)
             if not (
                 _require(name not in origins, check="duplicate_step_id", **where)
                 and _require(all(item in origins for item in inputs), check="unknown_input", **where)
@@ -541,6 +614,9 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False, f
                     _checked_spec(_predicate_spec(step["include_when"]), check="include_when", **where)
             elif step["op"] == "split":
                 next_namespaces = namespaces[inputs[0]] | {name}
+            elif step["op"] == "stack":
+                # Every column is renamed under the step, so its inputs may share ancestors.
+                next_namespaces = {name}
             elif step["op"] in ("derive", "project"):
                 _checked_spec(step["transform"], check="transform", **where)
                 next_namespaces = ({name} if step["op"] == "project"
@@ -595,6 +671,43 @@ def normalize_relational_spec(value, document_ids=None, *, allow_unread=False, f
         if isinstance(exc, TabularRelationalError):
             raise
         raise TabularRelationalError("relational_spec_invalid", detail={"check": "unexpected"}) from exc
+
+
+def _check_date_formats(dataset, require, fail):
+    """A dataset's declared date formats: each column once, read one way, by a valid format.
+
+    ``require`` and ``fail`` are the normalizer's, so a fault here is collected like any other.
+    """
+    alias = dataset["alias"]
+    declared = [item["column"] for item in dataset.get("date_formats") or ()]
+    require(
+        len(declared) == len(set(declared)), check="date_format_column_repeated",
+        feedback={
+            "dataset": alias,
+            "columns_declared_more_than_once": sorted({
+                column for column in declared if declared.count(column) > 1
+            })[:MODEL_FEEDBACK_MAX_NAMES],
+        },
+    )
+    both = sorted(set(dataset.get("comma_decimal_columns") or ()) & set(declared))
+    require(
+        not both, check="date_format_comma_decimal",
+        feedback={
+            "dataset": alias, "columns_declared_both_ways": both[:MODEL_FEEDBACK_MAX_NAMES],
+            "rule_broken": "A column is read as numbers with a decimal comma or as dates in a format, not both.",
+        },
+    )
+    for item in dataset.get("date_formats") or ():
+        try:
+            compile_date_format(item["format"])
+        except DateFormatError as exc:
+            fail(TabularRelationalError("relational_spec_invalid", detail={
+                "check": "date_format", "category": exc.rule,
+            }, feedback={
+                "dataset": alias, "column": item["column"], "format": item["format"],
+                "rule_broken": str(exc), "a_date_format_is": DATE_FORMAT_GRAMMAR,
+                "elements": list(DATE_FORMAT_ELEMENTS), "separators": list(DATE_FORMAT_SEPARATORS),
+            }))
 
 
 def _predicate_spec(expression):
@@ -674,6 +787,8 @@ class _Budget:
         self.bytes = 0
         # Aliases and step ids, and the running step's position, only to describe a missing column.
         self.prefixes = frozenset()
+        # The dataset aliases alone: where a column's date format can be declared.
+        self.datasets = frozenset()
         self.position = None
         # For the running step: fields and measures that met an empty cell, and in how many rows.
         self.empty_values = []
@@ -1151,6 +1266,17 @@ def _aggregate(step, table, budget):
     _require_columns(table.columns, [
         item["column"] for item in step["measures"] if "column" in item
     ], "aggregate_measure", budget, step)
+    # A sum, min or max states how it reads its column: its value_type, or numbers when it has
+    # none (from 1.0.11). One that contradicts the column's own reading is a finding before any
+    # group is formed.
+    contradiction = _reading_contradiction(table, [
+        (measure["column"], measure.get("value_type", "number"),
+         {"measure": measure["name"], "operation": measure["operation"]}, {"measure_index": index})
+        for index, measure in enumerate(step["measures"])
+        if measure["operation"] in ("sum", "min", "max") and "column" in measure
+    ], "aggregate_measure", budget)
+    if contradiction is not None:
+        raise contradiction
     groups = defaultdict(list)
     for row in table.rows:
         budget.check()
@@ -1361,10 +1487,294 @@ def _split(step, table, budget):
     }
 
 
+def _column_name_after_prefix(column):
+    """A column's name without its dataset alias or step id, which hold no dot."""
+    return column.split(".", 1)[1] if "." in column else column
+
+
+def _column_cells_reading(rows, column, budget=None):
+    """How the cells of one column read: counts by kind and the reading they decide.
+
+    The same function the preparation and the table load apply (``tabular_column_reading``),
+    over the cells as a step receives them.
+    """
+    kinds = dict.fromkeys(TABULAR_VALUE_KINDS, 0)
+    point_only = 0
+    for row in rows:
+        if budget is not None:
+            budget.check()
+        value = row.values[column]
+        kind = tabular_value_kind(value)
+        kinds[kind] += 1
+        if kind == "numeric_text":
+            point_only += int(tabular_text_reads_only_with_a_point(value))
+    return kinds, tabular_column_reading(kinds, point_only)
+
+
+# A stack's inputs may not read one column as two of these. Text, empty and mixed columns stack
+# with any: a code written as digits in one table and with letters in another is one column.
+_STACK_CONFLICTING_READINGS = frozenset({"number", "date", "boolean"})
+_KIND_FAMILY = {
+    "number": "number", "numeric_text": "number", "comma_decimal_text": "number",
+    "date_text": "date", "boolean": "boolean",
+}
+
+
+def _stack_reading(rows, column, budget):
+    """How one stack input reads one column, by ``tabular_column_reading``.
+
+    The scan stops at the first cell that makes the column text or mixed: such a column stacks
+    with any, so the rest of its cells cannot change the step. A column of numbers, dates or
+    booleans is read to its last cell.
+    """
+    kinds = dict.fromkeys(TABULAR_VALUE_KINDS, 0)
+    point_only, families = 0, set()
+    for row in rows:
+        budget.check()
+        value = row.values[column]
+        kind = tabular_value_kind(value)
+        if kind in ("text", "other"):
+            return "text_or_mixed"
+        kinds[kind] += 1
+        if kind in _KIND_FAMILY:
+            families.add(_KIND_FAMILY[kind])
+            if len(families) > 1:
+                return "text_or_mixed"
+        if kind == "numeric_text":
+            point_only += int(tabular_text_reads_only_with_a_point(value))
+    return tabular_column_reading(kinds, point_only)["reads_as"]
+
+
+def _stack_output_columns(step, first_columns):
+    return tuple(
+        f'{step["id"]}.{_column_name_after_prefix(column)}' for column in first_columns
+    ) + (f'{step["id"]}.{step["name"]}',)
+
+
+def _stack_shape_error(step, inputs, readings=None):
+    """The finding for stack inputs whose columns differ, or None when they hold the same ones.
+
+    ``inputs`` is ``[(input, columns)]`` in the step's order. ``readings`` maps an input to how
+    it reads each of its columns, by name, once its rows are known. The finding names every
+    input that differs and, for each, the columns it lacks, holds twice or reads differently.
+    """
+    named = [(name, [_column_name_after_prefix(column) for column in columns]) for name, columns in inputs]
+    every = list(dict.fromkeys(column for _name, names in named for column in names))
+    shared = [column for column in every if all(column in names for _name, names in named)]
+    read_differently = {}
+    for column in shared if readings else ():
+        definite = {
+            name: readings[name].get(column) for name, _names in named
+            if readings[name].get(column) in _STACK_CONFLICTING_READINGS
+        }
+        if len(set(definite.values())) > 1:
+            read_differently[column] = definite
+    differing, categories = [], []
+    for name, names in named:
+        entry = {"input": name}
+        lacks = [column for column in every if column not in names]
+        repeated = sorted({column for column in names if names.count(column) > 1})
+        if lacks:
+            entry["lacks"] = lacks[:MODEL_FEEDBACK_MAX_NAMES]
+            categories.append("lacks_columns")
+        if repeated:
+            entry["names_held_more_than_once"] = repeated[:MODEL_FEEDBACK_MAX_NAMES]
+            categories.append("names_repeat")
+        if step["name"] in names:
+            entry["holds_a_column_named_like_the_source_column"] = step["name"]
+            categories.append("source_name_taken")
+        reads = {column: held[name] for column, held in read_differently.items() if name in held}
+        if reads:
+            entry["reads_differently"] = [
+                {"column": column, "reads_as": reading} for column, reading in reads.items()
+            ][:MODEL_FEEDBACK_MAX_NAMES]
+            categories.append("reads_differently")
+        if len(entry) > 1:
+            differing.append(entry)
+    if not differing:
+        return None
+    return TabularRelationalError("relational_columns_differ", detail={
+        "check": "stack_columns", "role": "stack_input",
+        "category": next(
+            category for category in ("lacks_columns", "names_repeat", "source_name_taken", "reads_differently")
+            if category in categories
+        ),
+        "missing_count": len(differing), "value_count": len(named),
+    }, feedback={
+        "step": step["id"],
+        "inputs_that_differ": differing[:MODEL_FEEDBACK_MAX_NAMES],
+        "inputs_that_do_not_differ": [
+            name for name, _names in named if name not in {entry["input"] for entry in differing}
+        ][:MODEL_FEEDBACK_MAX_NAMES],
+        "columns_every_input_has": shared[:MODEL_FEEDBACK_MAX_NAMES],
+        "rule_broken": (
+            "A stack's inputs hold the same column names after their prefix, each once and none "
+            "named like its source column, and no two read one column as different ones of "
+            "number, date and boolean."
+        ),
+    })
+
+
+def _stack(step, tables, budget):
+    """The rows of tables that hold the same columns, one after another, each with its input.
+
+    Columns are matched by their name after the prefix, so two quarters of one export stack
+    whatever each dataset was called. Every row keeps its lineage, and the source column says
+    which input it came from by the program's own name for it, never a document's.
+    """
+    inputs = [(name, tables[name]) for name in step["inputs"]]
+    error = _stack_shape_error(step, [(name, table.columns) for name, table in inputs])
+    if error is None:
+        readings = {
+            name: {
+                _column_name_after_prefix(column): _stack_reading(table.rows, column, budget)
+                for column in table.columns
+            }
+            for name, table in inputs
+        }
+        error = _stack_shape_error(step, [(name, table.columns) for name, table in inputs], readings)
+    if error is not None:
+        raise error
+    first = [_column_name_after_prefix(column) for column in inputs[0][1].columns]
+    columns = _stack_output_columns(step, inputs[0][1].columns)
+    _require(len(columns) <= budget.limits.max_columns, "relational_column_limit")
+    rows = []
+    for name, table in inputs:
+        held = {_column_name_after_prefix(column): column for column in table.columns}
+        for row in table.rows:
+            budget.append(rows, RelationalRow({
+                **{f'{step["id"]}.{column}': row.values[held[column]] for column in first},
+                f'{step["id"]}.{step["name"]}': name,
+            }, row.lineage))
+            _require(len(rows) <= budget.limits.max_total_rows, "relational_row_limit")
+    return budget.table(columns, rows), {
+        "rows_from_each_input": {name: len(table.rows) for name, table in inputs},
+    }
+
+
+# The kind of reading each declared value_type is: a declaration of the column's own kind is
+# never a contradiction, whatever its cells hold.
+_DECLARED_READING_KIND = {"number": "number", "integer": "number", "date": "date", "datetime": "date"}
+_ESTABLISHED_READINGS = frozenset({"number", "date", "boolean", "text"})
+_TYPED_COMPARISONS = frozenset({"eq", "ne", "lt", "lte", "gt", "gte"})
+_READING_CONTRADICTED_RULE = (
+    "A reading the program declares for a column that reads as something else must read every "
+    "filled cell of it, or not be declared; a column that reads correctly either way is the "
+    "program's to declare."
+)
+
+
+def _direct_column(operand):
+    """The column an operand reads as it is, or None for anything computed."""
+    if isinstance(operand, dict) and set(operand) == {"source"}:
+        return operand["source"]
+    if isinstance(operand, dict) and operand.get("op") == "copy" and isinstance(operand.get("source"), str):
+        return operand["source"]
+    return None
+
+
+def _expression_declarations(node):
+    """``(column, declared reading, operation)`` for each comparison that states how a column reads.
+
+    Only a stated ``value_type`` is a declaration. Arithmetic and date operations imply their
+    reading; a cell they cannot read is their own finding, with its kind.
+    """
+    if isinstance(node, list):
+        for item in node:
+            yield from _expression_declarations(item)
+        return
+    if not isinstance(node, dict):
+        return
+    operation = node.get("op")
+    if operation in _TYPED_COMPARISONS and node.get("value_type") in _DECLARED_READING_KIND:
+        for side in ("left", "right"):
+            column = _direct_column(node.get(side))
+            if isinstance(column, str):
+                yield column, node["value_type"], operation
+    for item in node.values():
+        yield from _expression_declarations(item)
+
+
+def _transform_declarations(normalized, part):
+    """Every declared reading of a deterministic transform, with where it is declared."""
+    fields = part in ("transform", "output")
+    for index, field in enumerate(normalized.get("fields") or ()):
+        for column, reading, operation in _expression_declarations(field.get("expression")):
+            where = {"field": field["name"]} if fields else {"part": part}
+            yield column, reading, {**where, "operation": operation}, ({"field_index": index} if fields else {})
+
+
+def _reading_contradiction(table, declarations, role, budget):
+    """The finding for declared readings that contradict how their columns read, or None.
+
+    ``declarations`` holds ``(column, declared reading, declared by, detail)``. A declaration
+    contradicts its column when the column reads as something definite and of another kind,
+    and the declared reading does not read every filled cell. A column that is mixed or empty
+    has no reading to contradict; a cell it cannot read is the evaluation's finding.
+    """
+    readings, reads, found = {}, {}, []
+    for column, declared, declared_by, detail in declarations:
+        if column not in table.columns:
+            continue
+        if column not in readings:
+            readings[column] = _column_cells_reading(table.rows, column, budget)
+        kinds, reading = readings[column]
+        established = reading["reads_as"]
+        if established not in _ESTABLISHED_READINGS or established == _DECLARED_READING_KIND[declared]:
+            continue
+        if (column, declared) not in reads:
+            count = 0
+            for row in table.rows:
+                budget.check()
+                value = row.values[column]
+                count += int(not is_no_value(value) and tabular_value_reads_as(value, declared))
+            reads[(column, declared)] = count
+        filled = sum(kinds.values()) - kinds["blank"]
+        if reads[(column, declared)] == filled:
+            continue
+        entry = {
+            "column": column, "declared_reading": declared, "declared_by": declared_by,
+            "established_reading": {
+                "reads_as": established, "cells": {kind: count for kind, count in kinds.items() if count},
+            },
+            "filled_cells": filled, "cells_the_declared_reading_reads": reads[(column, declared)],
+        }
+        if declared in ("date", "datetime"):
+            formats = date_formats_reading_every_cell(row.values[column] for row in table.rows)
+            prefix = column.split(".", 1)[0]
+            if formats:
+                entry["date_formats_that_read_every_cell"] = formats
+                if prefix in budget.datasets:
+                    entry["declare_a_format_in"] = {
+                        "dataset": prefix, "column": _column_name_after_prefix(column),
+                    }
+        found.append((entry, detail))
+    if not found:
+        return None
+    first, detail = found[0]
+    return TabularRelationalError("relational_reading_contradicted", detail={
+        "check": "declared_reading", "role": role, "category": first["established_reading"]["reads_as"],
+        "expected_type": first["declared_reading"], "missing_count": len(found),
+        "value_count": first["filled_cells"],
+        "unreadable_value_count": first["filled_cells"] - first["cells_the_declared_reading_reads"],
+        **detail,
+    }, feedback={
+        "declarations_that_contradict_the_column_reading": [
+            entry for entry, _detail in found
+        ][:MODEL_FEEDBACK_MAX_NAMES],
+        "rule_broken": _READING_CONTRADICTED_RULE,
+    })
+
+
 def _cumulative_sum(step, table, budget):
     requested = [*step["partition_by"], step["order_by"], step["value"]]
     _require_columns(table.columns, requested, "cumulative_input", budget, step)
     predicate = _precise_spec(_predicate_spec(step["include_when"]), table.columns)
+    contradiction = _reading_contradiction(
+        table, list(_transform_declarations(predicate, "include_when")), "cumulative_include", budget,
+    )
+    if contradiction is not None:
+        raise contradiction
     output_columns = table.columns + (
         f'{step["id"]}.cumulative_value', f'{step["id"]}.cumulative_status',
     )
@@ -1649,6 +2059,18 @@ def check_relational_columns(spec, headers, *, findings=None):
                     f'{step["id"]}.allocated_amount', f'{step["id"]}.allocation_status',
                 )
             return
+        if operation == "stack":
+            # Inputs whose columns are all known are compared by name here; how each reads a
+            # column is known only from its rows, so that part waits for the run.
+            known = [(name, tables.get(name)) for name in step["inputs"]]
+            if all(columns is not None for _name, columns in known):
+                error = _stack_shape_error(step, known)
+                if error is not None:
+                    error.detail = safe_native_detail({**error.detail, **where})
+                    fail(error)
+                    return
+                tables[step["id"]] = _stack_output_columns(step, known[0][1])
+            return
         table = tables.get(step["input"])
         if table is None:
             return
@@ -1756,6 +2178,8 @@ def _evaluate_step_table(step, tables, budget, limits):
         details = {}
     elif step["op"] == "split":
         result, details = _split(step, tables[step["input"]], budget)
+    elif step["op"] == "stack":
+        result, details = _stack(step, tables, budget)
     else:
         table = tables[step["input"]]
         details = {}
@@ -1767,6 +2191,13 @@ def _evaluate_step_table(step, tables, budget, limits):
                 else _predicate_spec(step["predicate"])
             )
             normalized = _precise_spec(expression, table.columns)
+            contradiction = _reading_contradiction(
+                table,
+                list(_transform_declarations(normalized, "predicate" if step["op"] == "filter" else "transform")),
+                "filter_predicate" if step["op"] == "filter" else f'{step["op"]}_expression', budget,
+            )
+            if contradiction is not None:
+                raise contradiction
             columns = [] if step["op"] == "project" else list(table.columns)
             if step["op"] in ("derive", "project"):
                 columns.extend(f'{step["id"]}.{field["name"]}' for field in normalized["fields"])
@@ -1795,9 +2226,6 @@ def _evaluate_step_table(step, tables, budget, limits):
                 details = {"kept_no_rows": _kept_no_rows(step["predicate"], table)}
             result = budget.table(columns, rows)
     return result, details
-
-
-_TYPED_COMPARISONS = frozenset({"eq", "ne", "lt", "lte", "gt", "gte"})
 
 
 def _kept_no_rows(predicate, table):
@@ -1884,12 +2312,75 @@ def _size_limit_feedback(error, spec, tables, sources, diagnostics, budget, limi
         ],
     }
     if running is not None and len(diagnostics) <= position:
-        names = [running["left"], running["right"]] if running["op"] in ("join", "allocate") else [running["input"]]
+        names = relational_step_inputs(running)
         feedback["step_running_when_reached"] = {
             "step": running["id"], "op": running["op"],
             "rows_in_each_input": {name: len(tables[name].rows) for name in names if name in tables},
         }
     return feedback
+
+
+def _date_format_unread(alias, names, declared_formats, unread_dates, raw_rows, kinds, point_only):
+    """The finding for declared date columns with cells their format does not read.
+
+    For each column: its format, how many cells it did not read and what kinds they are, how
+    the column reads, and the formats of the preparation's closed list that read every cell.
+    No cell value.
+    """
+    described = []
+    for name in names:
+        counts = unread_dates[name]
+        described.append({
+            "column": name, "format": declared_formats[name], "rows": len(raw_rows),
+            "filled_cells": len(raw_rows) - counts["empty"], "cells_not_read": counts["unread"],
+            "empty_cells": counts["empty"],
+            "kinds_of_the_cells_not_read": dict(sorted(counts["kinds"].items())),
+            "reads_as": tabular_column_reading(kinds[name], point_only[name])["reads_as"],
+            "formats_that_read_every_cell": date_formats_reading_every_cell(
+                values[name] for _number, values in raw_rows
+            ),
+        })
+    first = unread_dates[names[0]]
+    return TabularRelationalError("relational_date_format_unread", detail={
+        "check": "date_format", "role": "date_format_column", "category": "declared_date_format",
+        "missing_count": len(names), "value_index": first["first"],
+        "unreadable_value_count": first["unread"], "value_count": len(raw_rows),
+    }, feedback={
+        "dataset": alias,
+        "columns_whose_cells_the_declared_format_does_not_read": described[:MODEL_FEEDBACK_MAX_NAMES],
+        "a_date_format_is": DATE_FORMAT_GRAMMAR,
+        "rule_broken": "Every filled cell of a column with a declared date format is written in that format.",
+    })
+
+
+def _comma_decimal_contradiction(alias, names, kinds, point_only):
+    """The finding for a decimal comma declared over columns some cell writes with a point only."""
+    described = []
+    for name in names:
+        counted = kinds[name]
+        reading = tabular_column_reading(counted, point_only[name])
+        described.append({
+            "column": name, "declared_reading": "decimal comma (comma_decimal_columns)",
+            "established_reading": {
+                "reads_as": reading["reads_as"],
+                **({"decimal_mark": "."} if not counted["comma_decimal_text"] else {}),
+                "cells": {kind: count for kind, count in counted.items() if count},
+            },
+            "filled_cells": sum(counted.values()) - counted["blank"],
+            "cells_only_a_decimal_point_reads": point_only[name],
+            "cells_only_a_decimal_comma_reads": counted["comma_decimal_text"],
+        })
+    first = described[0]
+    return TabularRelationalError("relational_reading_contradicted", detail={
+        "check": "declared_reading", "role": "comma_decimal_column",
+        "category": first["established_reading"]["reads_as"], "expected_type": "decimal_comma",
+        "missing_count": len(described), "value_count": first["filled_cells"],
+        "unreadable_value_count": first["cells_only_a_decimal_point_reads"],
+    }, feedback={
+        "dataset": alias,
+        "declarations_that_contradict_the_column_reading": described[:MODEL_FEEDBACK_MAX_NAMES],
+        "rule_broken": _READING_CONTRADICTED_RULE,
+    })
 
 
 def calculate_relational_sources(
@@ -1928,6 +2419,7 @@ def calculate_relational_sources(
     budget.prefixes = (
         frozenset(item["alias"] for item in spec["datasets"]) | frozenset(step["id"] for step in spec["steps"])
     )
+    budget.datasets = frozenset(item["alias"] for item in spec["datasets"])
     tables = {}
     sources = []
     total_rows = 0
@@ -1947,44 +2439,76 @@ def calculate_relational_sources(
             )
             if undeclared is not None:
                 raise undeclared
+            declared_formats = {item["column"]: item["format"] for item in selected.get("date_formats") or ()}
+            undeclared = _missing_columns_error(
+                qualified, [f"{alias}.{name}" for name in sorted(set(declared_formats) - set(columns))],
+                "date_format_column", budget.prefixes, {},
+            )
+            if undeclared is not None:
+                raise undeclared
+            date_formats = {name: compile_date_format(text) for name, text in declared_formats.items()}
             rows = []
             raw_rows = list(raw_rows)
             # The decimal mark the whole column determines (from 0.261.524), the same for
             # every program over this table. Only text cells can decide it.
             kinds = {name: dict.fromkeys(TABULAR_VALUE_KINDS, 0) for name in columns}
             point_only = dict.fromkeys(columns, 0)
-            for number, values in raw_rows:
+            # Each declared date column, read under its format before any step (from 1.0.11).
+            unread_dates = {
+                name: {"empty": 0, "unread": 0, "first": None, "kinds": defaultdict(int)} for name in date_formats
+            }
+            for position, (number, values) in enumerate(raw_rows):
                 budget.check()
                 _require(isinstance(values, dict) and set(values) == set(columns), "relational_schema_changed")
                 for name in columns:
                     cell = values[name]
                     kinds[name][tabular_value_kind(cell)] += 1
                     point_only[name] += int(isinstance(cell, str) and tabular_text_reads_only_with_a_point(cell))
+                for name, compiled in date_formats.items():
+                    cell, counts = values[name], unread_dates[name]
+                    if is_no_value(cell):
+                        counts["empty"] += 1
+                    elif read_date_with_format(cell, compiled) is None:
+                        counts["unread"] += 1
+                        counts["kinds"][tabular_value_kind(cell)] += 1
+                        counts["first"] = position if counts["first"] is None else counts["first"]
+            not_read = [name for name in date_formats if unread_dates[name]["unread"]]
+            if not_read:
+                raise _date_format_unread(
+                    alias, not_read, declared_formats, unread_dates, raw_rows, kinds, point_only,
+                )
+            # A decimal comma declared over a column that some cell writes with a point only
+            # contradicts how the column reads (from 1.0.11). Before, the first such cell ended
+            # the calculation with "Numeric value is invalid" and nothing else.
+            contradicted = [name for name in sorted(comma_decimal) if point_only[name]]
+            if contradicted:
+                raise _comma_decimal_contradiction(alias, contradicted, kinds, point_only)
             from_table = frozenset(
                 name for name in columns
                 if tabular_column_reading(kinds[name], point_only[name]).get("decimal_mark") == ","
-            ) - comma_decimal
+            ) - comma_decimal - frozenset(date_formats)
             comma_decimal = comma_decimal | from_table
             for number, values in raw_rows:
                 budget.check()
                 _require(isinstance(number, int) and not isinstance(number, bool) and number >= 1)
                 _require(set(values) == set(columns), "relational_schema_changed")
-                if comma_decimal:
+                if comma_decimal or date_formats:
                     # The declared reading, applied once. Text that writes no number at all is
-                    # left as it is. Text that writes a number only with a decimal point
-                    # contradicts the declaration, and is never read the other way instead.
+                    # left as it is. No column read with a comma holds a cell only a point
+                    # reads: that is the finding above.
                     values = dict(values)
                     for name in comma_decimal:
-                        point, declared = tabular_number_readings(values[name])
+                        _point, declared = tabular_number_readings(values[name])
                         if declared is not None:
                             values[name] = format(declared, "f")
-                        elif point is not None:
-                            contradiction = TabularTransformationEvaluationError("Numeric value is invalid")
-                            contradiction.detail = {
-                                "check": "dataset_read", "role": "comma_decimal_column",
-                                "category": "declared_decimal_mark", "expected_type": "number",
-                            }
-                            raise contradiction
+                    # A date in a declared format is held as the ISO 8601 text it writes, so a
+                    # join, a comparison, a date operation, a measure and a running total all
+                    # read it alike.
+                    for name, compiled in date_formats.items():
+                        if not is_no_value(values[name]):
+                            values[name] = iso_date_text(
+                                read_date_with_format(values[name], compiled), compiled.has_time,
+                            )
                 budget.append(rows, RelationalRow(
                     {f"{alias}.{name}": values[name] for name in columns},
                     ((alias, selected["document_id"], sheet or "", number),),
@@ -2001,6 +2525,9 @@ def calculate_relational_sources(
             "selection": {name: selected[name] for name in ("header_row", "cell_range", "table_id") if name in selected},
             **({"comma_decimal_columns": sorted(comma_decimal)} if comma_decimal else {}),
             **({"comma_decimal_columns_read_from_the_table": sorted(from_table)} if from_table else {}),
+            **({"date_formats": [
+                {"column": name, "format": text} for name, text in declared_formats.items()
+            ]} if declared_formats else {}),
             "schema_sha256": hashlib.sha256(json.dumps(list(columns)).encode()).hexdigest(),
         })
     diagnostics = []
@@ -2023,8 +2550,7 @@ def _evaluate_program(spec, tables, sources, total_rows, diagnostics, refused, b
         budget.check()
         budget.position = position
         if findings is not None:
-            inputs = [step["left"], step["right"]] if step["op"] in ("join", "allocate") else [step["input"]]
-            if refused.intersection(inputs):
+            if refused.intersection(relational_step_inputs(step)):
                 refused.add(step["id"])
                 continue
             try:
@@ -2050,6 +2576,11 @@ def _evaluate_program(spec, tables, sources, total_rows, diagnostics, refused, b
     output_notes = {}
     with _locating("output_evaluation", "output"):
         projection = _precise_spec(spec["output"], final.columns)
+        contradiction = _reading_contradiction(
+            final, list(_transform_declarations(projection, "output")), "output_expression", budget,
+        )
+        if contradiction is not None:
+            raise contradiction
         for index, row in enumerate(final.rows, 1):
             budget.check()
             try:

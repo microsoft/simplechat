@@ -8,6 +8,7 @@ import os
 import re
 import time
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import requests
 from azure.core.exceptions import AzureError
@@ -282,6 +283,25 @@ def normalize_web_iq_response(payload, kind, *, mode="text_only", max_results=10
     return citations
 
 
+def _close_failed_web_iq_invocation(invocation_capture, source_type, settings, envelope, *, ran, awaiting):
+    """Close a failed search's invocation with the record its requests prove, or leave it open.
+
+    Web IQ has no run list to read, so only its answers decide (from 1.0.23). A search it
+    answered ran, so the invocation's run closes it. With none run, a request it never answered
+    may still run: nothing proves the outcome, and the invocation stays open. Otherwise none was
+    sent, or each was refused, and ``not_started`` closes it.
+    """
+    phase = "run" if ran else None if awaiting else "not_started"
+    if phase is None:
+        return
+    try:
+        invocation_capture(source_type, settings=settings, source={**envelope, "phase": phase})
+    except Exception:
+        # The capture keeps this failure and ends the step with it; the caller raises the
+        # search's own error, which says what the provider reported.
+        return
+
+
 def search_web_iq(settings, query, result_types=None, cancel_requested=None,
                   invocation_capture=None, invocation_source_type="web"):
     """Retrieve bounded evidence; never follow provider redirects with credentials."""
@@ -295,28 +315,33 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
         raise InterruptedError("Web IQ search cancelled.")
     config = resolve_web_iq_credentials(settings)
     snapshot = web_iq_configuration_snapshot(settings, resolved_config=config)
+    # This record opens one invocation, named by its id, and one record closes it: its run,
+    # or not_started when nothing ran (from 1.0.23).
     envelope = {"version": "orchestration-external-acquisition-v1", "kind": "web_iq",
-                "phase": "definition", "configuration": snapshot, "result_types": selected}
+                "phase": "definition", "invocation": uuid4().hex, "configuration": snapshot,
+                "result_types": selected}
     if invocation_capture is not None:
         invocation_capture(invocation_source_type, settings=settings, source=envelope)
     headers = {"Content-Type": "application/json"}
     params = None
     credential = None
-    if config["authentication_type"] == "key":
-        headers["x-apikey"] = config["key"]
-    else:
-        try:
-            credential = ClientSecretCredential(config["tenant_id"], config["client_id"], config["client_secret"])
-        except ValueError:
-            raise WebIQError("invalid_authentication") from None
-        try:
-            headers["Authorization"] = f"Bearer {credential.get_token('https://api.microsoft.ai/.default').token}"
-        except AzureError:
-            credential.close()
-            raise WebIQError("authentication_failed") from None
-        params = {"APPID": config["app_id"]}
     citations, runs = [], []
+    # Whether the provider answered a search (it ran), and whether a request is still waiting
+    # for an answer, which may yet run; together they decide how a failed search closes.
+    ran = awaiting = closed = False
     try:
+        if config["authentication_type"] == "key":
+            headers["x-apikey"] = config["key"]
+        else:
+            try:
+                credential = ClientSecretCredential(config["tenant_id"], config["client_id"], config["client_secret"])
+            except ValueError:
+                raise WebIQError("invalid_authentication") from None
+            try:
+                headers["Authorization"] = f"Bearer {credential.get_token('https://api.microsoft.ai/.default').token}"
+            except AzureError:
+                raise WebIQError("authentication_failed") from None
+            params = {"APPID": config["app_id"]}
         with requests.Session() as session:
             for kind_index, kind in enumerate(selected):
                 if cancel_requested and cancel_requested():
@@ -333,9 +358,11 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
                     body["safeSearch"] = "strict"
                 for attempt in range(2):
                     try:
+                        awaiting = True
                         response = session.post(f"{WEB_IQ_ENDPOINT}/search/{RESULT_PATHS[kind]}",
                                                 headers=headers, params=params, json=body, timeout=(5, 20),
                                                 allow_redirects=False, stream=True)
+                        awaiting = False
                         with response:
                             if response.status_code in (429, 503) and attempt == 0:
                                 retry_after = response.headers.get("Retry-After", "1")
@@ -345,6 +372,7 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
                             elif response.status_code != 200:
                                 raise WebIQError("provider_http_error", provider_status=response.status_code)
                             else:
+                                ran = True
                                 content = bytearray()
                                 for chunk in response.iter_content(chunk_size=65536):
                                     if cancel_requested and cancel_requested():
@@ -392,8 +420,15 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
         if cancel_requested and cancel_requested():
             raise InterruptedError("Web IQ search cancelled.")
         if invocation_capture is not None:
+            closed = True
             invocation_capture(invocation_source_type, settings=settings,
                                source={**envelope, "phase": "run"})
+    except Exception:
+        if invocation_capture is not None and not closed:
+            _close_failed_web_iq_invocation(
+                invocation_capture, invocation_source_type, settings, envelope, ran=ran, awaiting=awaiting,
+            )
+        raise
     finally:
         if credential is not None:
             credential.close()

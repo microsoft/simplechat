@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 0.261.549
+Version: 1.0.6
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -52,6 +52,19 @@ that applies whatever the gated setting says:
 - workflow planning (proposals on): 17d2a5cc7 (min_interval_seconds 3600 -> 1, honor requested
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
 - run steps: 385966035 also adds response_policy to the compose steps of the executed plan.
+
+Recaptured in 1.0.11 (calculations the design deferred). Every difference is the calculation
+program in the capability contracts: the stack step, a dataset's date_formats, and the grammar's
+text on stacking tables, declared date formats and a declared reading that contradicts the
+reading a column was found to have.
+
+Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the planner's
+"request_calendar", which replaces "request_time_utc": the prompt sentence that describes it
+and the value in the planner's context.
+
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
+the step limit of a calculation program in the capability contracts (32 to 64) or a line
+number in a planner log site.
 
 Recaptured in 0.261.549 (findings of the eighth orchestration test run). Every difference is
 the calculation column rules in the capability contracts: the values allocation_status and
