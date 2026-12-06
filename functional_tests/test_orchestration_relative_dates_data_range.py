@@ -26,7 +26,6 @@ This test ensures that:
   its observation.
 """
 
-from copy import deepcopy
 import importlib
 import json
 import os
