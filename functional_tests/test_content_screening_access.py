@@ -5,7 +5,7 @@ Version: 0.261.190
 Implemented in: 0.261.106
 Same-name revision location ownership added in: 0.261.189 (the React V2 branch's 0.261.141)
 Provenance-authoritative revision checks and conflict reasons added in: 0.261.190 (the React V2 branch's 0.261.143)
-Request-source re-checks gated on the content screening toggle in: 1.0.29
+Request-source re-checks gated on the content screening toggle in: 1.0.38
 
 Uses fake Cosmos/Blob containers, injected canonical storage, and a local Flask
 test client. No Azure resources, credentials, or application startup are used.
@@ -219,7 +219,7 @@ class ScreeningAccessFixture(unittest.TestCase):
         self.document["content_screening"]["state"] = "pending_review"
 
     def enable_screening(self):
-        """Request-source re-checks run only while the admin toggle is on (1.0.29)."""
+        """Request-source re-checks run only while the admin toggle is on (1.0.38)."""
         sys.modules["functions_settings"] = fake_module(
             "functions_settings", get_settings=lambda: {"enable_content_screening": True},
         )

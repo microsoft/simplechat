@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** Chat answers stream at about one word per second
-- **Version:** 1.0.29
+- **Version:** 1.0.38
 - **Issue:** After upgrading from 0.261.053 to 1.0.x, chat answers streamed far slower. Measured on a test deployment without Redis:
 
   | Version | Time per streamed piece | Time to first answer text | ~350-word answer |
@@ -30,7 +30,7 @@
   - `assert_current_request_sources_available` still raises a failure already recorded in the request (no I/O). It re-reads sources only while `enable_content_screening` is on. The toggle is read once per request and kept on `flask.g`, because without Redis every settings read is a Cosmos read.
   - Each call is timed as the `source_recheck` phase when stream timing is active.
 - `application/single_app/functions_stream_timing.py`: the producer record gains `first_content_ms`.
-- `application/single_app/config.py`: version 1.0.29.
+- `application/single_app/config.py`: version 1.0.38.
 
 ### Behavior changes
 
@@ -65,7 +65,7 @@ This fix keeps the package. Removing it would be a separate change covering:
 - **After:** no source reads while streaming. The remaining per-piece cost without Redis is the replay write (about 11 ms per event, measured as `replay_append`).
 - Measured on the same test deployment (no Redis), the same six-case replay run twice per version:
 
-  | Measure | 1.0.23 | 1.0.29 |
+  | Measure | 1.0.23 | 1.0.38 |
   |---|---|---|
   | Time per streamed piece | 62–197 ms | 12–17 ms |
   | ~350-word answer, server time | 36.1–37.9 s | 10.6–12.8 s |

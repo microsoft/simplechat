@@ -251,7 +251,7 @@ class ChatVisionCurrentTurnTests(unittest.TestCase):
             self.assertEqual(len(parts), 1)
             self.assertIsNone(getattr(g, "content_screening_error", None))
             self.assertEqual(list(g.content_screening_sources), [provenance_key("ok-1")])
-            # Sources are re-read only while content screening is on (1.0.29); this
+            # Sources are re-read only while content screening is on (1.0.38); this
             # request's cached toggle turns it on so the kept image is rechecked.
             g.content_screening_enabled = True
             # The guard around the model call must not raise for the skipped images.

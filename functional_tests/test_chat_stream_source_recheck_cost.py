@@ -2,8 +2,8 @@
 # test_chat_stream_source_recheck_cost.py
 """
 Functional test for the chat stream source re-check slowdown fix.
-Version: 1.0.29
-Implemented in: 1.0.29
+Version: 1.0.38
+Implemented in: 1.0.38
 
 This test ensures that a streamed answer never re-reads its sources per chunk,
 that the request-source fence makes no reads while content screening is off,

@@ -4,7 +4,7 @@ Behavioral tests for search, native caches, and resumed source consumption.
 Version: 0.261.512
 Implemented in: 0.261.106
 Upload-only export checks covered in: 0.261.232
-Streams check sources at start and end, not per item, from: 1.0.29
+Streams check sources at start and end, not per item, from: 1.0.38
 
 Executes the actual boundary function bodies with isolated fake dependencies.
 Azure Search, Cosmos, Blob Storage, and model providers are never contacted.
