@@ -15,6 +15,30 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Not yet measured by a run in the deployed app.
     *   (Ref: `functions_orchestration_approval.py`, `functions_orchestration_recovery.py`, `functions_orchestration_plan_revisions.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `functions_orchestration_turn_ledger.py`, `orchestrationPlan.ts`, `OrchestrationPlanCard.tsx`, `test_orchestration_server_continuation_approval.py`, `test_v2_orchestration_automatic_continuation_approval.mjs`, `ORCHESTRATION_SERVER_CONTINUATION_APPROVAL_FIX.md`)
 
+### **(v1.0.47)**
+
+#### Bug Fixes
+
+*   **Ask AI Edits Diagrams And Charts With The Conversation's Model**
+    *   Ask AI on a Mermaid diagram or a chart in a chat reply always failed with "The diagram could not be updated" or "The chart could not be updated". It built its own client from the classic single chat model settings instead of the model connections chat uses, and it always sent `max_tokens` and `temperature`, which reasoning models refuse.
+    *   The edit now uses the model a chat turn from the same user would: the one the composer has selected, authorized for that user by chat's own resolver, or the default when none is selected. In a shared conversation it is the asking participant's own model. A model the user may not use is refused with "The selected model is unavailable. Choose an enabled model you can access."
+    *   The request's parameters come only from the model's declared reasoning capability: `max_completion_tokens` for a reasoning model, `max_tokens` and `temperature` for a non-reasoning one, and neither when the catalog declares nothing. No model name is examined, and a refused request is not retried.
+    *   When the provider refuses the edit, the log record has its HTTP status, error code, error type and parameter, and the model connection's provider and source: no message text, endpoint, key or deployment name. The reader sees only the generic message.
+    *   A reply cut off at the length limit is reported as such instead of as a broken diagram or chart, and the V2 fallback message now says "chart" for charts.
+    *   Not yet measured by a run in the deployed app.
+    *   (Ref: `functions_block_revision_assist.py`, `route_backend_chats.py`, `route_backend_collaboration.py`, `functions_appinsights.py`, `functions_image_instruction_options.py`, `chatStore.ts`, `Composer.tsx`, `test_block_assist_model_connection.py`, `ASK_AI_BLOCK_EDIT_MODEL_CONNECTION_FIX.md`)
+
+*   **Image Instructions Are Read With The Conversation's Model**
+    *   The step that turns an image instruction such as "make the background transparent" into rendering options used the classic single chat model settings. It now uses the same model as Ask AI on diagrams and charts: the one the composer has selected, authorized for the person asking, or the default.
+    *   The prompt always includes the options schema. Strict structured output is requested only when the model connection declares it, and the length options follow the declared reasoning capability.
+    *   When the instruction cannot be read, the edit still goes ahead without options, as before. The log now records why, with a short code and the provider's own error codes.
+    *   (Ref: `functions_model_connection_requests.py`, `functions_image_instruction_options.py`, `functions_image_edit.py`, `route_backend_chats.py`, `route_backend_collaboration.py`, `chatStore.ts`, `test_image_instruction_rendering_options.py`)
+
+*   **Model Catalog Declares Reasoning For The o-Series And GPT-4.1 Family**
+    *   Catalog revision 2 declares `reasoning` where the publisher's model page states it: on for o1, o3, o3-mini and o4-mini, off for gpt-4.1, gpt-4.1-mini and gpt-4.1-nano. These models now get explicit length options from Ask AI and the image instruction reader.
+    *   gpt-4o and gpt-4o-mini stay undeclared, because their pages do not say.
+    *   (Ref: `model_capabilities.json`, `model-catalog/release.json`, `MODEL_CAPABILITY_CATALOG.md`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `test_model_catalog_rebase_integration.py`)
+
 ### **(v1.0.46)**
 
 #### Bug Fixes
