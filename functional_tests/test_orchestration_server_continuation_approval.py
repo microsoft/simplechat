@@ -2,7 +2,7 @@
 # test_orchestration_server_continuation_approval.py
 """
 Functional test for the approval record of an attempt the server continues by itself.
-Version: 1.0.50
+Version: 1.0.56
 Implemented in: 1.0.50
 
 This test ensures that a next attempt the server starts after a failed one is created already
@@ -10,6 +10,10 @@ approved, by the server, under the approval the person gave the first attempt, a
 for approval; that the turn's ledger, its export and the run listing say so; that an attempt the
 server could not start goes back to the person as a retry waiting for them; and that a retry the
 person asks for still records the person as its approver.
+
+Updated in 1.0.56: the scripted corrections reply with the object {"candidate": text}, as every
+correction has since 1.0.51. Written against an earlier base, the plain-text rewrites ended the
+first attempt early and left its other replies to the next attempt, so the retry failed.
 """
 
 import importlib
@@ -29,9 +33,12 @@ from test_support.orchestration_harness_execution import compose_step, input_bin
 
 CONVERSATION = "conversation-1"
 LEDGER_SETTING = "enable_chat_orchestration_turn_ledger"
-# The first attempt fails its answer check every time; a later attempt finds it satisfied.
+# The first attempt fails its answer check every time; a later attempt finds it satisfied. A
+# correction replies with the object {"candidate": text} (from 1.0.51): a plain-text rewrite ended
+# the first attempt early and left its other replies to the retry.
 FAILING_REPLIES = [
-    "Evaluation", None, "Evaluation first", None, "Evaluation final", None,
+    "Evaluation", None, json.dumps({"candidate": "Evaluation first"}), None,
+    json.dumps({"candidate": "Evaluation final"}), None,
 ]
 
 
@@ -145,8 +152,8 @@ def test_the_server_continues_an_attempt_it_approved_under_the_persons_approval(
         replies=[
             *_failing_replies(),
             # One round inside the run: checked again, corrected twice, still incomplete.
-            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
-            "Evaluation fourth", _answer_report("unsupported"),
+            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
+            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
             # The attempt the server starts by itself checks the retained answer again.
             _answer_report("satisfied"),
         ],
@@ -276,8 +283,8 @@ def test_an_attempt_the_server_could_not_start_goes_back_to_the_person(real_http
         steps=[compose_step()],
         replies=[
             *_failing_replies(),
-            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
-            "Evaluation fourth", _answer_report("unsupported"),
+            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
+            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
             _answer_report("satisfied"),
         ],
         final_response=input_binding("prepare"),
