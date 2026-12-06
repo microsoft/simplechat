@@ -104,7 +104,8 @@ def test_document_intelligence_pdf_image_extraction_mode_contract():
     assert_contains(documents, "document_intelligence_extraction_mode_requested=document_intelligence_requested_mode", "document requested mode metadata update")
     assert_contains(documents, "document_intelligence_auto_reason=document_intelligence_auto_reason", "document Auto reason metadata update")
     assert_contains(documents, "extraction_mode=document_intelligence_extraction_mode", "document extractor call")
-    assert_contains(documents, '"mark_enhanced_citations": False', "source-only PDF/image blob persistence")
+    assert_contains(documents, "def retain_pdf_image_source_without_enhanced_citations", "source-only PDF/image blob persistence")
+    assert_contains(documents, "mark_enhanced_citations=False", "source-only PDF/image copy not marked as enhanced citations")
 
     assert_contains(chat_route, "get_effective_document_intelligence_pdf_image_extraction_mode(settings)", "chat upload mode lookup")
     assert_contains(chat_route, "extraction_mode = 'layout' if is_image_file else 'read'", "chat upload Auto fallback")
