@@ -17,6 +17,9 @@ from pathlib import Path
 import sys
 import unittest
 
+from azure.core import MatchConditions
+from azure.cosmos.exceptions import CosmosHttpResponseError
+
 sys.path.append(str(Path(__file__).resolve().parent))
 
 from test_content_screening_access import APP_ROOT, ScreeningAccessFixture, fake_module
@@ -25,6 +28,7 @@ from test_content_screening_access import APP_ROOT, ScreeningAccessFixture, fake
 from content_screening import access
 from content_screening.contracts import DocumentHeldError, ScreeningError
 from functions_stream_timing import PhaseTimings, StreamTiming
+from test_support.m365 import CosmosContainer
 
 ROUTE_PATH = APP_ROOT / "route_backend_chats.py"
 FENCE = "assert_current_request_sources_available"
@@ -149,13 +153,20 @@ class DisabledScreeningFenceTests(ScreeningAccessFixture):
         self.assertEqual(len(settings_reads), 1)
 
 
-class FakeMessages:
-    def __init__(self, on_write=None):
-        self.deleted = []
-        self.on_write = on_write
+class MessagesContainer(CosmosContainer):
+    """SDK-default point/write responses with ETags; deletes enforce IfNotModified."""
 
-    def delete_item(self, **kwargs):
-        self.deleted.append(kwargs)
+    def __init__(self, on_write=None):
+        super().__init__(partition_field="conversation_id")
+        self.on_write = on_write
+        self.deleted = []
+
+    def delete_item(self, item, partition_key, *, etag=None, match_condition=None):
+        current = self.read_item(item, partition_key)
+        if etag is not None and (match_condition != MatchConditions.IfNotModified or current["_etag"] != etag):
+            raise CosmosHttpResponseError(status_code=412, message="Conditional delete conflict.")
+        super().delete_item(item, partition_key)
+        self.deleted.append(item)
 
 
 class QuarantineStopTests(ScreeningAccessFixture):
@@ -166,11 +177,12 @@ class QuarantineStopTests(ScreeningAccessFixture):
             if isinstance(node, ast.FunctionDef) and node.name == "_persist_screened_assistant"
         )
 
-        def persist_chat_reply(_container, message):
+        def persist_chat_reply(container, message):
+            saved = container.create_item(body=message)
             persisted.append(message["id"])
             if messages.on_write:
                 messages.on_write()
-            return {**message, "_etag": "etag-1"}
+            return saved
 
         namespace = {
             FENCE: access.assert_current_request_sources_available,
@@ -183,7 +195,7 @@ class QuarantineStopTests(ScreeningAccessFixture):
             "ChatRetryError": RuntimeError,
             "MixedSourceCancellationError": RuntimeError,
             "ScreeningError": ScreeningError,
-            "MatchConditions": type("MatchConditions", (), {"IfNotModified": "if-not-modified"}),
+            "MatchConditions": MatchConditions,
         }
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(ROUTE_PATH), "exec"), namespace)
         return namespace["_persist_screened_assistant"]
@@ -193,7 +205,7 @@ class QuarantineStopTests(ScreeningAccessFixture):
 
     def test_hold_during_stream_prevents_the_save(self):
         self.enable_screening()
-        messages, persisted = FakeMessages(), []
+        messages, persisted = MessagesContainer(), []
         persist = self.persist_function(messages, persisted)
         with self.app.test_request_context():
             access.assert_document_available("document-1", user_id="user-1")
@@ -204,18 +216,19 @@ class QuarantineStopTests(ScreeningAccessFixture):
 
     def test_hold_seen_after_the_write_deletes_the_saved_answer(self):
         self.enable_screening()
-        messages, persisted = FakeMessages(on_write=self.hold), []
+        messages, persisted = MessagesContainer(on_write=self.hold), []
         persist = self.persist_function(messages, persisted)
         with self.app.test_request_context():
             access.assert_document_available("document-1", user_id="user-1")
             with self.assertRaises(DocumentHeldError):
                 persist(self.message(), "user-1")
         self.assertEqual(persisted, ["assistant-1"])
-        self.assertEqual([item["item"] for item in messages.deleted], ["assistant-1"])
+        self.assertEqual(messages.deleted, ["assistant-1"])
+        self.assertEqual(messages.items, {})
 
     def test_saves_normally_when_the_source_stays_available(self):
         self.enable_screening()
-        messages, persisted = FakeMessages(), []
+        messages, persisted = MessagesContainer(), []
         persist = self.persist_function(messages, persisted)
         with self.app.test_request_context():
             access.assert_document_available("document-1", user_id="user-1")
