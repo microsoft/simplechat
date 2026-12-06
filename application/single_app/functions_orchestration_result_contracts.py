@@ -45,7 +45,11 @@ REASON_CAPABILITIES = frozenset({
     "document_analyze", "document_compare", "tabular_analyze", "tabular_merge", "document_merge",
 })
 MAX_OUTPUTS = 32
-MAX_COLUMNS = 256
+# The columns one records result may declare. A calculation's output holds up to 500 fields
+# from 1.0.55 (RELATIONAL_OUTPUT_FIELDS_MAX in functions_tabular_relational); 256 here refused
+# a wider output when it was retained, after it had been computed. The names and types of the
+# columns are bounded again by the descriptor that holds them (MAX_DESCRIPTOR_BYTES).
+MAX_COLUMNS = 500
 MAX_BINDING_STEPS = 64
 MAX_DESCRIPTOR_BYTES = 128 * 1024
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
