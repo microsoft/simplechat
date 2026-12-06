@@ -106,6 +106,7 @@ from functions_message_block_revisions import (
 from functions_block_revision_assist import (
     BlockAssistError,
     normalize_instruction,
+    read_assist_model_selection,
     request_block_edit,
 )
 # Aliased because the block revision module above exports the same origin names for its own
@@ -2391,6 +2392,9 @@ def register_route_backend_collaboration(bp):
                     'replayed': True,
                 }), 200
             try:
+                # The model is the asking participant's own: the one their request names,
+                # bound for them, or the default when it names none. Never another
+                # participant's model.
                 result = request_block_edit(
                     get_settings(),
                     current_source,
@@ -2400,13 +2404,23 @@ def register_route_backend_collaboration(bp):
                         conversation_id, message_doc
                     ),
                     block_kind=block_kind,
+                    user_id=current_user['user_id'],
+                    model_selection=read_assist_model_selection(data),
                 )
             except BlockAssistError as exc:
+                # The provider's status and codes and the kind of model connection go to the
+                # log; the reader gets the generic message.
                 log_event(
-                    f'[COLLABORATION_BLOCK_REVISION] Assist failed for {message_id}: {exc}',
+                    f'[COLLABORATION_BLOCK_REVISION] Ask AI could not update the {block_noun}.',
+                    extra={
+                        'message_id': message_id,
+                        'user_id': current_user['user_id'],
+                        'conversation_id': conversation_id,
+                        **exc.log_fields(),
+                    },
                     level=logging.WARNING,
                 )
-                return jsonify({'error': str(exc)}), 502
+                return jsonify({'error': str(exc), 'code': exc.code}), exc.http_status
 
             try:
                 # The revision is written first, so a model reply that is not a storable diagram

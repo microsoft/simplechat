@@ -1,7 +1,7 @@
 # test_assist_thread_submission_id.py
 """
 Functional test for client submission ids on the scoped AI assist threads.
-Version: 0.261.200
+Version: 1.0.40
 Implemented in: 0.261.200
 Refs: microsoft/simplechat#1552
 
@@ -72,11 +72,8 @@ def _import_with_config(module_name, **config_values):
     return module
 
 
-block_assist = _import_with_config(
-    'functions_block_revision_assist',
-    AzureOpenAI=object,
-    cognitive_services_scope='https://cognitiveservices.azure.com/.default',
-)
+# Since 1.0.40 the assist reads no config names; the stub stays so the import is isolated.
+block_assist = _import_with_config('functions_block_revision_assist')
 plan_revisions = _import_with_config(
     'functions_orchestration_plan_revisions',
     cosmos_orchestration_runs_container=AtomicMemoryContainer('conversation_id'),
@@ -151,6 +148,7 @@ BLOCK_NAMES = {
     'validate_source_hash': blocks.validate_source_hash,
     'BlockAssistError': block_assist.BlockAssistError,
     'normalize_instruction': block_assist.normalize_instruction,
+    'read_assist_model_selection': block_assist.read_assist_model_selection,
 }
 
 IMAGE_NAMES = {
@@ -333,7 +331,9 @@ class BlockAssistContract:
         self.assertEqual(self.writes(), 0)
 
     def test_a_failed_edit_leaves_no_turn_and_its_retry_calls_the_model(self):
-        self.model_failures.append(block_assist.BlockAssistError('The model did not return a diagram'))
+        self.model_failures.append(block_assist.BlockAssistError(
+            'The model did not return a diagram', block_assist.ASSIST_ERROR_REPLY_UNUSABLE,
+        ))
         status, payload = self.send(self.body(submission_id='submission-1'))
         self.assertEqual(status, 502, payload)
         self.assertEqual(self.stored_chat(), [])

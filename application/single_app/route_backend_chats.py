@@ -603,6 +603,7 @@ from functions_message_block_revisions import (
 from functions_block_revision_assist import (
     BlockAssistError,
     normalize_instruction,
+    read_assist_model_selection,
     request_block_edit,
 )
 # Aliased where the names collide with the block revision vocabulary above. The two are
@@ -29873,6 +29874,8 @@ def register_route_backend_chats(bp):
                     'replayed': True,
                 }), 200
             try:
+                # The model a chat turn from this reader would use: the one their request
+                # names, bound for them, or the default when it names none.
                 result = request_block_edit(
                     get_settings(),
                     current_source,
@@ -29882,14 +29885,23 @@ def register_route_backend_chats(bp):
                         conversation_id, message_doc
                     ),
                     block_kind=block_kind,
+                    user_id=user_id,
+                    model_selection=read_assist_model_selection(data),
                 )
             except BlockAssistError as ex:
+                # The provider's status and codes and the kind of model connection go to the
+                # log; the reader gets the generic message.
                 log_event(
-                    f'[BLOCK_REVISION] Assist failed: {ex}',
-                    extra={'message_id': message_id, 'user_id': user_id},
+                    f'[BLOCK_REVISION] Ask AI could not update the {block_noun}.',
+                    extra={
+                        'message_id': message_id,
+                        'user_id': user_id,
+                        'conversation_id': conversation_id,
+                        **ex.log_fields(),
+                    },
                     level=logging.WARNING,
                 )
-                return jsonify({'error': str(ex)}), 502
+                return jsonify({'error': str(ex), 'code': ex.code}), ex.http_status
 
             current_user = get_current_user_info() or {}
             try:

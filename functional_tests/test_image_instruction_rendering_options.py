@@ -2,13 +2,16 @@
 # test_image_instruction_rendering_options.py
 """
 Functional test for image instructions reaching the rendering options.
-Version: 0.261.532
+Version: 1.0.40
 Implemented in: 0.261.532
+Reader's own chat client (moved from the block assist) covered in: 1.0.40
 
 This test ensures that an image instruction such as "make the background transparent" sets the
 image API's background option (the same option the editor's Controls set), that only values the
 selected image model offers can be returned, that explicit options win, that a failed read
 leaves the edit to proceed without options, and that editor edits ask for high input fidelity.
+The reader keeps the classic single chat deployment as its client; an unconfigured one is a
+failed read, not an error.
 """
 
 import os
@@ -94,6 +97,21 @@ class InstructionOptionTests(unittest.TestCase):
             )
         self.assertEqual(result, {"size": "", "quality": "", "background": ""})
         self.assertTrue(log.called)
+
+    def test_the_default_reader_needs_a_configured_chat_deployment(self):
+        config = types.ModuleType("config")
+        config.AzureOpenAI = object
+        config.cognitive_services_scope = "https://cognitiveservices.azure.com/.default"
+        with patch.dict(sys.modules, {"config": config}):
+            for settings in ({}, {"gpt_model": {}}, {"enable_gpt_apim": True}):
+                with self.assertRaisesRegex(ValueError, "configured"):
+                    options.resolve_instruction_client(settings)
+            with patch.object(options, "log_event") as log:
+                result = options.resolve_instruction_image_options(
+                    {}, "transparent background", CAPABILITY,
+                )
+        self.assertEqual(result, {"size": "", "quality": "", "background": ""})
+        self.assertEqual(log.call_args.kwargs["extra"], {"error_type": "ValueError"})
 
     def test_malformed_reply_is_ignored(self):
         client = FakeClient("not json")

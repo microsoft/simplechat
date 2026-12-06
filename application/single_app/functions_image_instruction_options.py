@@ -84,6 +84,66 @@ def parse_options_reply(reply, offered):
     }
 
 
+def resolve_instruction_client(settings):
+    """Create the chat client that reads an instruction, and return it with its deployment name.
+
+    This read uses the single chat deployment configured in the classic GPT settings, as it did
+    before diagram and chart edits moved to model connections in 1.0.40; it was moved here
+    unchanged from ``functions_block_revision_assist``, which no longer uses it. It asks for a
+    strict JSON schema reply, so moving it onto model connections first needs a rule for a
+    connection whose model does not declare structured output.
+    """
+    # Lazy: config builds its clients at import time, and only a read needs a client.
+    from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+
+    from config import AzureOpenAI, cognitive_services_scope
+
+    settings = settings or {}
+
+    if settings.get('enable_gpt_apim', False):
+        raw_models = settings.get('azure_apim_gpt_deployment', '') or ''
+        apim_models = [model.strip() for model in raw_models.split(',') if model.strip()]
+        if not apim_models:
+            raise ValueError('No chat deployment is configured')
+        client = AzureOpenAI(
+            api_version=settings.get('azure_apim_gpt_api_version'),
+            azure_endpoint=settings.get('azure_apim_gpt_endpoint'),
+            api_key=settings.get('azure_apim_gpt_subscription_key'),
+        )
+        return client, apim_models[0]
+
+    model = None
+    gpt_model_obj = settings.get('gpt_model', {}) or {}
+    if gpt_model_obj.get('selected'):
+        model = (gpt_model_obj['selected'][0] or {}).get('deploymentName')
+    if not model:
+        raise ValueError('No chat deployment is configured')
+
+    api_version = settings.get('azure_openai_gpt_api_version')
+    endpoint = settings.get('azure_openai_gpt_endpoint')
+
+    if settings.get('azure_openai_gpt_authentication_type') == 'managed_identity':
+        token_provider = get_bearer_token_provider(
+            DefaultAzureCredential(), cognitive_services_scope
+        )
+        client = AzureOpenAI(
+            api_version=api_version,
+            azure_endpoint=endpoint,
+            azure_ad_token_provider=token_provider,
+        )
+    else:
+        api_key = settings.get('azure_openai_gpt_key')
+        if not api_key:
+            raise ValueError('No chat credentials are configured')
+        client = AzureOpenAI(
+            api_version=api_version,
+            azure_endpoint=endpoint,
+            api_key=api_key,
+        )
+
+    return client, model
+
+
 def resolve_instruction_image_options(settings, instruction, capability, explicit=None, client_factory=None):
     """Return {'size', 'quality', 'background'} for an instruction, explicit values first.
 
@@ -105,12 +165,7 @@ def resolve_instruction_image_options(settings, instruction, capability, explici
         return resolved
 
     try:
-        if client_factory is None:
-            # The chat client is only needed when an instruction is read.
-            from functions_block_revision_assist import resolve_assist_client
-
-            client_factory = resolve_assist_client
-        client, model = client_factory(settings)
+        client, model = (client_factory or resolve_instruction_client)(settings)
         response = client.chat.completions.create(
             model=model,
             messages=[
