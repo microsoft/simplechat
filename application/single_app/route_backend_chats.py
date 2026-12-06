@@ -20,6 +20,7 @@ from agent_delegation_runtime import AgentExecution, conversation_usage_workspac
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
 from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.agents.runtime import InProcessRuntime
 from semantic_kernel.contents.chat_history import ChatHistory
@@ -458,6 +459,7 @@ from functions_chart_operations import (
     user_requested_chart_visualization,
 )
 from functions_conversation_cache import invalidate_conversation_cache_for_item
+from functions_agent_turn_scope import describe_agent_scope
 from functions_conversation_context import (
     CONVERSATION_CONTEXT_FUNCTION_NAME,
     CONVERSATION_CONTEXT_METADATA_TYPE,
@@ -856,6 +858,7 @@ def _get_conversation_context_agent_fields(agent):
             'agent_display_name': None,
             'agent_model': None,
             'agent_provider': None,
+            'agent_scope': None,
         }
     if isinstance(agent, dict):
         agent_name = agent.get('name') or agent.get('selected_agent')
@@ -880,6 +883,9 @@ def _get_conversation_context_agent_fields(agent):
         'agent_display_name': agent_display_name,
         'agent_model': agent_model,
         'agent_provider': agent_provider,
+        # What the agent may read, from its configuration (run 17: an agent told only its
+        # name asked for a handbook its own action could read).
+        'agent_scope': describe_agent_scope(agent),
     }
 
 
@@ -3983,6 +3989,78 @@ def maybe_create_assistant_file_generated_output(
             'xsd_validation_sha256': validation.get('sha256') if validation else None,
         })
     return output_metadata
+
+
+def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations):
+    """Finish an agent reply written after the person answered the agent's form.
+
+    The first part of the turn ran through the streaming chat route, which tells an agent that
+    the server serializes the requested CSV, DOCX, PDF, JSON or XML file after the reply. The
+    form's continuation used to save only the agent's text, so that promise was never kept: in
+    run 17 (NASA-02 turn 3) the agent wrote nothing and no CSV was made. This runs the same
+    file publication the streaming route runs, with the turn's own request and the citations
+    of both parts of the turn, and returns what the saved reply says.
+
+    Returns ``content``, the reply's ``metadata`` (generated files and a typed
+    ``agent_reply_outcome``) and nothing else; the caller saves the message.
+    """
+    user_message = str(user_message or '')
+    reply = str(reply or '')
+    owed_format = (
+        _resolve_generated_file_guidance_format(user_message, conversation_id, user_id)
+        if user_message else ''
+    )
+    analysis_artifacts, tabular_outputs = [], []
+    content = reply
+    if user_message:
+        generated = maybe_create_generated_file_output(
+            user_question=user_message,
+            assistant_content=reply,
+            conversation_id=conversation_id,
+            function_results=agent_citations,
+            existing_outputs=[],
+        )
+        if generated:
+            analysis_artifacts.append(generated)
+            if generated.get('output_format') == 'csv':
+                tabular_outputs.append(generated)
+        try:
+            assistant_file = maybe_create_assistant_file_generated_output(
+                user_question=user_message,
+                assistant_content=reply,
+                conversation_id=conversation_id,
+                existing_outputs=analysis_artifacts + tabular_outputs,
+                function_results=agent_citations,
+                user_id=user_id,
+            )
+        except XsdGeneratedOutputValidationError:
+            assistant_file = None
+        if assistant_file:
+            analysis_artifacts.append(assistant_file)
+            content = _build_assistant_file_output_handoff(assistant_file)
+        background_handoff = _build_active_tabular_background_handoff_content(tabular_outputs)
+        if background_handoff:
+            content = background_handoff
+        elif generated and not content.strip():
+            # The file is the deliverable; an agent that wrote no words still gets a reply
+            # that names it, as a file written from the reply does.
+            content = _build_assistant_file_output_handoff(generated)
+    file_created = bool(analysis_artifacts)
+    if not content.strip():
+        content = (
+            AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format=owed_format.upper())
+            if owed_format else AGENT_EMPTY_REPLY_NOTE
+        )
+    metadata = _build_generated_analysis_metadata(
+        generated_analysis_artifacts=analysis_artifacts,
+        generated_tabular_outputs=tabular_outputs,
+    )
+    metadata['agent_reply_outcome'] = {
+        'reply_written': bool(reply.strip()),
+        'owed_file_format': owed_format or None,
+        'file_created': file_created,
+    }
+    return {'content': content, 'metadata': metadata}
 
 
 def _safe_int(value, default=0):

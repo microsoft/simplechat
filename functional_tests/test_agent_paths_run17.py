@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+# test_agent_paths_run17.py
+"""
+Functional test for the run 17 agent-path fixes.
+Version: 1.0.59
+Implemented in: 1.0.59
+
+This test ensures that:
+- an agent's turn context states its scope as typed data: its description, the actions
+  attached to it (callable on every turn, whatever the chat's own search toggle) and its
+  assigned knowledge as counts and flags (AGT-01, AGT-03, AGT-06);
+- a reply written after the person answered the agent's form goes through the same file
+  publication as a first reply, so a CSV request ends with the file, or with a reply that says
+  the file could not be made (NASA-02 turn 3).
+"""
+
+import ast
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+SINGLE_APP_DIR = ROOT / "application" / "single_app"
+CHAT_ROUTE_FILE = SINGLE_APP_DIR / "route_backend_chats.py"
+sys.path.insert(0, str(SINGLE_APP_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE  # noqa: E402
+from functions_action_manifest import bind_action_origin  # noqa: E402
+from functions_agent_turn_scope import describe_agent_scope, describe_assigned_knowledge  # noqa: E402
+from functions_conversation_context import build_conversation_context_snapshot  # noqa: E402
+
+# The run 17 agent's record, reduced to what scope reads (no ids that name anything real).
+RUN17_AGENT = {
+    "name": "Exercise-Reviewer",
+    "is_global": False,
+    "is_group": False,
+    "other_settings": {"assigned_knowledge": {
+        "enabled": False, "document_ids": [], "tags": [], "web_sources": [],
+        "allow_user_workspace_context": False,
+        "allowed_user_workspace_actions": ["search", "analyze", "compare"],
+        "scopes": {"personal": False, "group_ids": [], "public_workspace_ids": []},
+    }},
+}
+
+
+class _ActionPlugin:
+    def __init__(self, manifest):
+        self.manifest = manifest
+
+    def search(self):
+        return None
+
+    def read(self):
+        return None
+
+
+class _BuiltInPlugin:
+    def now(self):
+        return None
+
+
+def _kernel():
+    manifest = bind_action_origin({
+        "id": "action-1", "name": "document_search", "type": "document_search",
+        "description": "Search and read documents in my personal workspace.",
+    }, "personal", "owner")
+    action = _ActionPlugin(manifest)
+    built_in = _BuiltInPlugin()
+
+    def plugin(instance, names):
+        return SimpleNamespace(functions={
+            name: SimpleNamespace(method=getattr(instance, name)) for name in names
+        })
+
+    return SimpleNamespace(plugins={
+        "document_search": plugin(action, ["search", "read"]),
+        "Time": plugin(built_in, ["now"]),
+    })
+
+
+def _agent():
+    return SimpleNamespace(
+        name="Exercise-Reviewer", display_name="Exercise Reviewer", deployment_name="model-1",
+        description="Reviews fictional exercise evidence.", kernel=_kernel(),
+        assigned_knowledge_scope=describe_assigned_knowledge(RUN17_AGENT),
+    )
+
+
+def test_assigned_knowledge_is_counts_and_flags():
+    knowledge = describe_assigned_knowledge(RUN17_AGENT)
+    assert knowledge == {
+        "enabled": False, "document_count": 0, "tag_count": 0, "personal_workspace": False,
+        "group_workspace_count": 0, "public_workspace_count": 0, "web_source_count": 0,
+        "user_workspace_context_allowed": False,
+    }
+    assigned = describe_assigned_knowledge({"other_settings": {"assigned_knowledge": {
+        "enabled": True, "document_ids": ["d1", "d2"], "tags": ["t"],
+        "scopes": {"personal": True, "group_ids": [], "public_workspace_ids": []},
+    }}})
+    assert assigned["enabled"] is True and assigned["document_count"] == 2 and assigned["personal_workspace"]
+    # Ids and tag values never enter the scope.
+    assert "d1" not in str(assigned) and "'t'" not in str(assigned)
+    assert describe_assigned_knowledge(None) is None
+
+
+def test_scope_lists_only_attached_actions_as_callable():
+    scope = describe_agent_scope(_agent())
+    assert scope["version"] == 1
+    assert scope["description"] == "Reviews fictional exercise evidence."
+    assert scope["actions"] == [{
+        "name": "document_search", "type": "document_search",
+        "description": "Search and read documents in my personal workspace.",
+        "callable": True, "functions": ["search", "read"],
+    }]
+    assert scope["assigned_knowledge"]["enabled"] is False
+    # A request-owned facade forwards to its agent; a plain dict is not a loaded agent.
+    facade = type("Facade", (), {"__init__": lambda self, agent: setattr(self, "agent", agent),
+                                 "__getattr__": lambda self, name: getattr(self.agent, name)})
+    assert describe_agent_scope(facade(_agent()))["actions"][0]["name"] == "document_search"
+    assert describe_agent_scope({"name": "x"}) is None
+    assert describe_agent_scope(None) is None
+
+
+def test_turn_context_carries_the_scope_beside_the_chats_own_search_state():
+    metadata = {"button_states": {"document_search": False},
+                "capability_usage": {"workspace": {"enabled": False, "selected_document_count": 0}}}
+    snapshot = build_conversation_context_snapshot(
+        metadata, application_version="1.0.59", agent_name="Exercise-Reviewer",
+        agent_display_name="Exercise Reviewer", agent_model="model-1",
+        agent_scope=describe_agent_scope(_agent()),
+    )
+    scope = snapshot["runtime"]["agent"]["scope"]
+    assert scope["actions"][0]["name"] == "document_search" and scope["actions"][0]["callable"] is True
+    assert snapshot["message_metadata"]["button_states"]["document_search"] is False
+    plain = build_conversation_context_snapshot(metadata, application_version="1.0.59")
+    assert "agent" not in plain["runtime"]
+
+
+def test_chat_route_passes_the_agent_scope_to_the_context():
+    source = CHAT_ROUTE_FILE.read_text(encoding="utf-8")
+    fields = source[source.index("def _get_conversation_context_agent_fields("):]
+    fields = fields[:fields.index("\ndef ")]
+    assert "'agent_scope': describe_agent_scope(agent)," in fields
+    assert "'agent_scope': None," in fields
+    loader = (SINGLE_APP_DIR / "semantic_kernel_loader.py").read_text(encoding="utf-8")
+    assert loader.count("agent_obj.assigned_knowledge_scope = describe_assigned_knowledge(agent_cfg)") == 2
+
+
+def _finalizer(generated=None, assistant_file=None, owed="csv", background=""):
+    calls = []
+    namespace = {
+        "AGENT_EMPTY_REPLY_NOTE": AGENT_EMPTY_REPLY_NOTE,
+        "AGENT_EMPTY_REPLY_NO_FILE_NOTE": AGENT_EMPTY_REPLY_NO_FILE_NOTE,
+        "XsdGeneratedOutputValidationError": type("XsdGeneratedOutputValidationError", (ValueError,), {}),
+        "_resolve_generated_file_guidance_format": lambda message, conversation_id, user_id: owed,
+        "maybe_create_generated_file_output": lambda **kwargs: calls.append(("file", kwargs)) or generated,
+        "maybe_create_assistant_file_generated_output": (
+            lambda **kwargs: calls.append(("assistant_file", kwargs)) or assistant_file
+        ),
+        "_build_active_tabular_background_handoff_content": lambda outputs: background,
+        "_build_generated_analysis_metadata": lambda generated_analysis_artifacts, generated_tabular_outputs: {
+            "generated_analysis_artifacts": list(generated_analysis_artifacts),
+            "generated_tabular_outputs": list(generated_tabular_outputs),
+        },
+    }
+    tree = ast.parse(CHAT_ROUTE_FILE.read_text(encoding="utf-8"), filename=str(CHAT_ROUTE_FILE))
+    nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+             and node.name in {"finalize_resumed_agent_reply", "_build_assistant_file_output_handoff"}]
+    assert len(nodes) == 2
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
+    return namespace["finalize_resumed_agent_reply"], calls
+
+
+def test_a_continued_csv_request_ends_with_the_file():
+    csv_file = {"output_format": "csv", "file_name": "exceptions.csv"}
+    finalize, calls = _finalizer(generated=csv_file)
+    citations = [{"function_name": "list_parameter_history"}]
+    finished = finalize(user_message="Put the exceptions in a CSV.", reply="", conversation_id="c1",
+                        user_id="owner", agent_citations=citations)
+    # The same publication as a first reply, with the turn's own request and citations.
+    assert calls[0][0] == "file" and calls[0][1]["user_question"] == "Put the exceptions in a CSV."
+    assert calls[0][1]["function_results"] is citations
+    assert '"exceptions.csv"' in finished["content"] and "CSV" in finished["content"]
+    assert finished["metadata"]["generated_tabular_outputs"] == [csv_file]
+    assert finished["metadata"]["agent_reply_outcome"] == {
+        "reply_written": False, "owed_file_format": "csv", "file_created": True,
+    }
+    # A written reply is kept beside the file.
+    finish_written, _ = _finalizer(generated=csv_file)
+    kept = finish_written(user_message="Put the exceptions in a CSV.", reply="Here are 5 rows.",
+                          conversation_id="c1", user_id="owner", agent_citations=[])
+    assert kept["content"] == "Here are 5 rows."
+
+
+def test_a_continued_request_whose_file_cannot_be_made_says_so():
+    finalize, _ = _finalizer(generated=None)
+    finished = finalize(user_message="Put the exceptions in a CSV.", reply="  ", conversation_id="c1",
+                        user_id="owner", agent_citations=[])
+    assert finished["content"] == AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format="CSV")
+    assert "CSV file this request asked for could not be made" in finished["content"]
+    assert finished["metadata"]["agent_reply_outcome"]["file_created"] is False
+    # No file asked for: the existing note.
+    plain, calls = _finalizer(owed="")
+    finished = plain(user_message="", reply="", conversation_id="c1", user_id="owner", agent_citations=[])
+    assert finished["content"] == AGENT_EMPTY_REPLY_NOTE and calls == []
+
+
+def test_the_continue_route_saves_the_finalized_reply():
+    source = (SINGLE_APP_DIR / "route_backend_user_input.py").read_text(encoding="utf-8")
+    assert "from route_backend_chats import _persist_screened_assistant, finalize_resumed_agent_reply" in source
+    body = source[source.index("written = str(result)"):source.index("saved = _persist_screened_assistant(")]
+    assert 'descriptor.get("interaction_payload")' in body
+    assert 'written = finished["content"]' in body
+    assert '**finished["metadata"], "user_input_answers": accepted_answers' in body
+
+
+if __name__ == "__main__":
+    tests = [
+        test_assigned_knowledge_is_counts_and_flags,
+        test_scope_lists_only_attached_actions_as_callable,
+        test_turn_context_carries_the_scope_beside_the_chats_own_search_state,
+        test_chat_route_passes_the_agent_scope_to_the_context,
+        test_a_continued_csv_request_ends_with_the_file,
+        test_a_continued_request_whose_file_cannot_be_made_says_so,
+        test_the_continue_route_saves_the_finalized_reply,
+    ]
+    failed = 0
+    for test in tests:
+        try:
+            test()
+            print(f"{test.__name__}: passed")
+        except Exception as error:
+            failed += 1
+            print(f"{test.__name__}: failed: {error}")
+    sys.exit(1 if failed else 0)

@@ -1,7 +1,7 @@
 # test_guided_user_input_routes.py
 """Functional tests for actor-private question routes and conditional continuation.
 
-Version: 0.261.411
+Version: 1.0.59
 Implemented in: 0.261.411
 Real route/state owners use SDK-default conditional documents; providers are local.
 """
@@ -199,7 +199,16 @@ def test_real_chat_route_reconstructs_and_continues_the_retained_sk_thread(route
         persisted.append(message)
         return message
 
-    monkeypatch.setitem(sys.modules, "route_backend_chats", module("route_backend_chats", _persist_screened_assistant=persist))
+    finalized = []
+
+    def finalize(**kwargs):
+        # The reply goes through the turn's file publication (from 1.0.59).
+        finalized.append(kwargs)
+        return {"content": kwargs["reply"], "metadata": {"agent_reply_outcome": {"file_created": False}}}
+
+    monkeypatch.setitem(sys.modules, "route_backend_chats", module(
+        "route_backend_chats", _persist_screened_assistant=persist, finalize_resumed_agent_reply=finalize,
+    ))
     monkeypatch.setitem(sys.modules, "functions_m365_runtime", module(
         "functions_m365_runtime", initialize_m365_chat_context=lambda *args: None,
         record_m365_pending=lambda error: error.payload, record_m365_auth_wait=lambda error: error.payload,
@@ -247,6 +256,9 @@ def test_real_chat_route_reconstructs_and_continues_the_retained_sk_thread(route
     assert len(persisted) == 1
     assert persisted[0]["metadata"]["user_input_answers"]["Who is this for?"] == "Partners"
     assert persisted[0]["metadata"]["token_usage"]["total_tokens"] >= 3
+    assert len(finalized) == 1 and finalized[0]["conversation_id"] == persisted[0]["conversation_id"]
+    assert persisted[0]["content"] == finalized[0]["reply"]
+    assert persisted[0]["metadata"]["agent_reply_outcome"] == {"file_created": False}
     repeated = routes.client.post(path + "/continue", json={"submission_id": "answer-once"}, headers=headers)
     assert repeated.status_code == 200
     assert routes.env.effects == ["completed-before-question", "after-answers"] and len(persisted) == 1

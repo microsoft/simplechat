@@ -2,6 +2,23 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.59)**
+
+#### Bug Fixes
+
+*   **An Agent Turn Continued After A Form Makes The Requested File**
+    *   In one test run, a person asked an agent for a CSV, the agent asked about the CSV's rows and columns in a form, and the continued turn ended with "The agent finished without writing a reply" and no file.
+    *   The first part of the turn tells the agent that the server makes the requested file after the reply. The continuation after a form saved only the agent's text and never made the file. It now runs the same file publication as a first reply, with the turn's own request and the results of both parts of the turn.
+    *   If the agent wrote nothing, the reply names the file that was made, or says that the requested file could not be made from the results the conversation holds. The saved reply records `agent_reply_outcome` (`reply_written`, `owed_file_format`, `file_created`), and so does the log record for an empty continuation.
+    *   (Ref: `route_backend_user_input.py`, `route_backend_chats.py` `finalize_resumed_agent_reply`, `agent_interaction_contracts.py`, `test_agent_paths_run17.py`, `test_guided_user_input_routes.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
+*   **An Agent Is Told Its Own Scope**
+    *   An agent's turn context named only the agent and its model, beside the chat's own search state. With document search off in the chat, an agent whose own action is also called `document_search` asked the person for a handbook its action could read, and an agent asked a question outside its purpose asked for files instead of saying so.
+    *   The turn context now carries `runtime.agent.scope`: the agent's description, each action attached to it (name, type, description and functions, marked callable), and its assigned knowledge as counts and flags. No document ids or tag values are included. The agent's instructions and the chat's search state are unchanged.
+    *   An agent's configuration can still keep it from its documents: an instruction to search only selected documents, or assigned knowledge that is off. The fix document says what to change for the agent in that test.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_agent_turn_scope.py`, `functions_conversation_context.py`, `semantic_kernel_loader.py`, `agent_logging_chat_completion.py`, `route_backend_chats.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
 ### **(v1.0.51)**
 
 #### Bug Fixes

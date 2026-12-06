@@ -6,6 +6,7 @@ order: 120
 category: Version History
 ---
 
+- [Agent Scope In The Turn Context And Files After A Form Fix](AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md)
 - [Yamcs Functions Read Only the Configured Instance Fix](YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md)
 - [Ask AI on Diagrams and Charts Uses the Chat Model Fix](ASK_AI_BLOCK_EDIT_MODEL_CONNECTION_FIX.md)
 - [Calculation Filter Range and Operation Statements Fix](CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md)

@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.59 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.48 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.19 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.18 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.16 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.11 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -454,6 +455,23 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.59)**
+
+#### Bug Fixes
+
+*   **An Agent Turn Continued After A Form Makes The Requested File**
+    *   In one test run, a person asked an agent for a CSV, the agent asked about the CSV's rows and columns in a form, and the continued turn ended with "The agent finished without writing a reply" and no file.
+    *   The first part of the turn tells the agent that the server makes the requested file after the reply. The continuation after a form saved only the agent's text and never made the file. It now runs the same file publication as a first reply, with the turn's own request and the results of both parts of the turn.
+    *   If the agent wrote nothing, the reply names the file that was made, or says that the requested file could not be made from the results the conversation holds. The saved reply records `agent_reply_outcome` (`reply_written`, `owed_file_format`, `file_created`), and so does the log record for an empty continuation.
+    *   (Ref: `route_backend_user_input.py`, `route_backend_chats.py` `finalize_resumed_agent_reply`, `agent_interaction_contracts.py`, `test_agent_paths_run17.py`, `test_guided_user_input_routes.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
+*   **An Agent Is Told Its Own Scope**
+    *   An agent's turn context named only the agent and its model, beside the chat's own search state. With document search off in the chat, an agent whose own action is also called `document_search` asked the person for a handbook its action could read, and an agent asked a question outside its purpose asked for files instead of saying so.
+    *   The turn context now carries `runtime.agent.scope`: the agent's description, each action attached to it (name, type, description and functions, marked callable), and its assigned knowledge as counts and flags. No document ids or tag values are included. The agent's instructions and the chat's search state are unchanged.
+    *   An agent's configuration can still keep it from its documents: an instruction to search only selected documents, or assigned knowledge that is off. The fix document says what to change for the agent in that test.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_agent_turn_scope.py`, `functions_conversation_context.py`, `semantic_kernel_loader.py`, `agent_logging_chat_completion.py`, `route_backend_chats.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
 ### **(v1.0.51)**
 
 #### Bug Fixes
@@ -609,45 +627,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Web IQ has no list of runs to read, so only its answers close a failed search: a search it answered ran, and one whose every request it refused, or that sent nothing, started none.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_external_configuration.py`, `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_schema.py`, `test_orchestration_external_configuration.py`, `test_orchestration_external_configuration_capture.py`, `test_orchestration_research_capture.py`, `ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md`)
-
-### **(v1.0.19)**
-
-#### New Features
-
-*   **A Paused Run Is Continued By Its Own Page**
-    *   Some Orchestrate runs pause on work that needs your sign-in. Only the server worker that started such a run could continue it. If that worker was lost during the pause (a restart, a deploy or a scale event), nothing continued the run, and it ended at its deadline as timed out.
-    *   Now, when nothing has advanced such a run for a minute, the run's page asks the server to continue it. The server uses your sign-in as it is at that moment, so a role removed during the pause is seen.
-    *   The server claims the run as it does for every continuation, so a run is never continued twice at once. This holds for two tabs, and for the page and the worker that started the run.
-    *   The scheduler still never continues these runs.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationController.ts`, `test_orchestration_paused_run_page_continuation.py`, `test_v2_paused_run_continuation.mjs`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-*   **One Record Of What Each Accepted Plan Reads**
-    *   The logs showed how each plan ended, but not what the planner had chosen to read.
-    *   Each plan the planner accepts, including a revised plan, is now recorded once. For each step, the record gives its capability and, as counts, the documents, tables, earlier results, actions and inputs from other steps it reads.
-    *   No document name, identifier or argument text is logged.
-    *   (Ref: `functions_orchestration_plan_shape.py`, `functions_orchestration_planner.py`, `test_orchestration_plan_shape_logging.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-#### Bug Fixes
-
-*   **A Research Step Keeps What Its Other Searches Returned**
-    *   A research step runs several web searches. One failed search ended the whole step, and what the other searches had found was lost. In one test run, a step ended this way twice.
-    *   The step now goes on with what the other searches returned. Each failed search is reported by its position and the provider's code, and the answer is told what that search would have found is missing.
-    *   The step fails only when no search returned anything. It then fails with the failure that has the longest wait, so a rate limit is waited out before the step is tried again.
-    *   Known limit: the last search can fail after the search agent was read but before its run was created. Then the step's kept results are refused when they are committed. Before this version, the step was tried again in that case. See the fix document.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_adapters.py`, `route_backend_chats.py`, `functions_orchestration_executor.py`, `test_orchestration_deep_research.py`, `test_orchestration_research_search_failures.py`, `ORCHESTRATION_RESEARCH_FAILED_SEARCH_FIX.md`)
-
-*   **A Run No Longer Waits Until Its Deadline On A File Nothing Is Working On**
-    *   In one test run, a run waited 49 minutes for a file that nothing was working on. The log did not say what the run was waiting on.
-    *   A file that is ready to be worked on, but that nothing claims for two of its leases (four minutes), now fails with its own code, `output_wait_limit`. Its step fails with that code. The run's next attempt is then decided as for any other failure, including by a revised plan.
-    *   A file whose render keeps renewing its lease, or that is waiting out a retry, is not limited.
-    *   The log now says what a waiting run is waiting on: the file (as a hash of its key), since when, who holds the claim of its attempt, and which attempt it is.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-*   **Each Offer Of A Next Attempt Is Recorded Once, Where It Is Decided**
-    *   An offer of a next attempt was recorded two or three times for the same run, and again when the conversation was opened later, so offers could not be counted.
-    *   Each record now says which path wrote it: the end of the attempt, a read of the run, or a retry request. It also gives the failed attempt's number and how long ago that attempt ended.
-    *   A read of the run records the offer only until the server's decision is saved on the run.
-    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_continuation_offer_paths.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
