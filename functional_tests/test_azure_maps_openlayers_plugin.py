@@ -1,7 +1,7 @@
 # test_azure_maps_openlayers_plugin.py
 """
 Functional test for the Azure Maps OpenLayers Semantic Kernel action.
-Version: 0.241.053
+Version: 1.0.52
 Implemented in: 0.241.053
 
 This test ensures that the Azure Maps action creates a secure inline map payload,
@@ -58,6 +58,15 @@ def _install_test_stubs():
     semantic_kernel_module.functions = semantic_kernel_functions_module
     sys.modules["semantic_kernel"] = semantic_kernel_module
     sys.modules["semantic_kernel.functions"] = semantic_kernel_functions_module
+
+    # The action also carries the shared map functions; this test covers the direct Azure Maps source.
+    kernel_plugin_module = types.ModuleType("semantic_kernel.functions.kernel_plugin")
+    kernel_plugin_module.KernelPlugin = type("KernelPlugin", (), {})
+    sys.modules["semantic_kernel.functions.kernel_plugin"] = kernel_plugin_module
+    shared_map_action_module = types.ModuleType("functions_shared_map_action")
+    shared_map_action_module.SHARED_MAP_FUNCTION_NAMES = ()
+    shared_map_action_module.SharedMapActionFunctions = type("SharedMapActionFunctions", (), {})
+    sys.modules["functions_shared_map_action"] = shared_map_action_module
 
     semantic_kernel_plugins_package = types.ModuleType("semantic_kernel_plugins")
     semantic_kernel_plugins_package.__path__ = []

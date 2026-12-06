@@ -2,9 +2,10 @@
 #!/usr/bin/env python3
 """
 Functional test pinning V1/V2 parity for the Admin Settings Actions tab.
-Version: 0.261.487
+Version: 1.0.52
 Implemented in: 0.261.074
 Global actions list in actions-config: 0.261.271
+Shared Map Server section: 1.0.52
 
 Two things in this tab are not ordinary settings, and both fail silently.
 
@@ -46,6 +47,7 @@ ACTIONS_SECTIONS = (
     "plugin-feature-toggles",
     "core-plugin-toggles",
     "actions-config",
+    "shared-map-server-card",
 )
 
 # Built-in action toggles that used to be declared under `actions-config` and now

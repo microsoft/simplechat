@@ -2,7 +2,7 @@
 # test_v2_inline_maps.py
 """
 Functional test for V2 interactive maps from Azure Maps action results.
-Version: 0.261.539
+Version: 1.0.52
 Implemented in: 0.261.223
 Tile token kept through tool-result redaction in: 0.261.224
 
@@ -134,9 +134,11 @@ def test_map_card_writes_action_output_only_as_text():
     """Labels, descriptions and attribution never reach an HTML sink, and tiles stay on the proxy."""
     print("Testing the map card's handling of action output...")
 
-    card = _read(CHAT_DIR / "InlineMapCard.tsx")
+    # The details popup lives in mapPopup.ts, shared with the shared map panel; it is checked as part of the card.
+    popup = _read(CHAT_DIR / "mapPopup.ts")
+    card = _read(CHAT_DIR / "InlineMapCard.tsx") + "\n" + popup
     helpers = _read(V2_SRC / "lib" / "inlineMaps.ts")
-    for name, source in (("InlineMapCard.tsx", card), ("inlineMaps.ts", helpers)):
+    for name, source in (("InlineMapCard.tsx and mapPopup.ts", card), ("inlineMaps.ts", helpers)):
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML", "document.write"):
             assert sink not in source, f"{name} must not use {sink}"
         assert "http://" not in source and "https://" not in source, f"{name} must not name an external URL"

@@ -1,0 +1,409 @@
+# functions_shared_maps.py
+"""SimpleChat's side of the shared map server: its settings, who a call acts for, and the HTTP client.
+
+The Azure Maps action has two map sources. ``azure_maps`` calls Azure Maps directly with the action's
+key and returns a self-contained map per message. ``shared_map_server`` keeps one persistent map per
+piece of work on SimpleChat's shared map server (``application/external_apps/map_server``), which
+agents add to in phases.
+
+SimpleChat owns users, groups and conversations, so it decides who a map call acts for and sends that
+as the actor context. The map server trusts the context only from a caller holding its app role, which
+SimpleChat proves with its managed identity. The scope follows the conversation: a group collaboration
+conversation acts in its group, anything else in the person's own scope.
+"""
+
+import base64
+import json
+import logging
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Dict, Iterator, Optional, Tuple
+from urllib.parse import quote
+
+import requests
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from azure.identity import DefaultAzureCredential
+
+from config import cosmos_conversations_container
+from functions_appinsights import log_event
+from functions_collaboration import (
+    build_conversation_participation_context,
+    get_collaboration_conversation_for_source,
+    is_group_collaboration_conversation,
+)
+from functions_group import find_group_by_id, get_user_role_in_group
+from functions_settings import get_settings
+from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
+
+
+SHARED_MAP_CHANGE_RENDER_TYPE = "shared_map_change"
+SHARED_MAP_TILE_ROUTE_PREFIX = "/api/shared-maps/tiles"
+
+ACTOR_HEADER = "X-Map-Actor"
+# The roles that can add content to a group workspace can also add to the group's maps.
+GROUP_WRITE_ROLES = ("Owner", "Admin", "DocumentManager")
+REQUEST_TIMEOUT_SECONDS = (5, 30)
+EVENT_STREAM_TIMEOUT_SECONDS = (5, 60)
+TOKEN_REFRESH_MARGIN_SECONDS = 300
+DISPLAY_NAME_MAX_LENGTH = 120
+
+
+class SharedMapError(Exception):
+    """A shared map call failed. ``message`` is safe to show to people and to the model."""
+
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def get_shared_map_server_config(settings: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, str]]:
+    """The map server's URL and token audience, or None when shared maps are off or not configured."""
+    settings = settings if settings is not None else get_settings()
+    if not (settings or {}).get("enable_shared_map_server"):
+        return None
+    try:
+        url = normalize_map_server_url(settings.get("shared_map_server_url"))
+        audience = normalize_map_server_audience(settings.get("shared_map_server_audience"))
+    except ValueError:
+        return None
+    if not url or not audience:
+        return None
+    return {"url": url, "audience": audience}
+
+
+def require_shared_map_server_config(settings: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+    config = get_shared_map_server_config(settings)
+    if config is None:
+        raise SharedMapError(
+            503,
+            "shared_maps_unavailable",
+            "The shared map server isn't turned on. An admin can turn it on in Admin Settings > Actions.",
+        )
+    return config
+
+
+@dataclass(frozen=True)
+class MapActor:
+    """Who a map call acts for, and the scope SimpleChat vouches for."""
+
+    user_id: str
+    scope: str
+    can_write: bool
+    conversation_id: str = ""
+    display_name: str = ""
+    message_id: str = ""
+    run_id: str = ""
+    agent_name: str = ""
+
+    def header_payload(self, *, write: bool) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "user_id": self.user_id,
+            "scope": self.scope,
+            "access": "write" if write and self.can_write else "read",
+        }
+        if self.display_name:
+            payload["display_name"] = self.display_name[:DISPLAY_NAME_MAX_LENGTH]
+        for name in ("conversation_id", "message_id", "run_id"):
+            value = getattr(self, name)
+            if value:
+                payload[name] = value
+        if self.agent_name:
+            payload["agent"] = {"name": self.agent_name[:DISPLAY_NAME_MAX_LENGTH]}
+        return payload
+
+
+def encode_actor(payload: Dict[str, Any]) -> str:
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _read_conversation(conversation_id: str) -> Dict[str, Any]:
+    try:
+        return cosmos_conversations_container.read_item(item=conversation_id, partition_key=conversation_id)
+    except CosmosResourceNotFoundError as exc:
+        raise SharedMapError(404, "conversation_not_found", "Conversation not found.") from exc
+
+
+def _conversation_group_id(conversation: Dict[str, Any], access: Dict[str, Any]) -> str:
+    """The group a conversation belongs to, when it's a group collaboration conversation."""
+    group_id = str(access.get("group_id") or "").strip()
+    if group_id:
+        return group_id
+    shared = access.get("collaboration_conversation")
+    if shared is None and access.get("is_collaboration_source"):
+        shared = get_collaboration_conversation_for_source(conversation)
+    if shared and is_group_collaboration_conversation(shared):
+        return str((shared.get("scope") or {}).get("group_id") or "").strip()
+    return ""
+
+
+def resolve_map_actor(
+    user_id: str,
+    conversation_id: str,
+    *,
+    display_name: str = "",
+    message_id: str = "",
+    run_id: str = "",
+    agent_name: str = "",
+) -> MapActor:
+    """Who a map call acts for in a conversation the person can open. Raises SharedMapError otherwise."""
+    user_id = str(user_id or "").strip()
+    conversation_id = str(conversation_id or "").strip()
+    if not user_id:
+        raise SharedMapError(401, "not_signed_in", "Sign in to use shared maps.")
+    if not conversation_id:
+        raise SharedMapError(400, "conversation_required", "Shared maps belong to a conversation.")
+    conversation = _read_conversation(conversation_id)
+    try:
+        access = build_conversation_participation_context(user_id, conversation)
+    except PermissionError as exc:
+        # The same answer as a missing conversation, so the response doesn't confirm it exists.
+        raise SharedMapError(404, "conversation_not_found", "Conversation not found.") from exc
+
+    group_id = _conversation_group_id(conversation, access)
+    if group_id:
+        role = str(access.get("group_role") or "").strip()
+        if not role:
+            role = get_user_role_in_group(find_group_by_id(group_id), user_id) or ""
+        if not role:
+            raise SharedMapError(404, "conversation_not_found", "Conversation not found.")
+        scope, can_write = f"group:{group_id}", role in GROUP_WRITE_ROLES
+    else:
+        scope, can_write = f"user:{user_id}", True
+
+    return MapActor(
+        user_id=user_id,
+        scope=scope,
+        can_write=can_write,
+        conversation_id=conversation_id,
+        display_name=str(display_name or "").strip(),
+        message_id=str(message_id or "").strip(),
+        run_id=str(run_id or "").strip(),
+        agent_name=str(agent_name or "").strip(),
+    )
+
+
+class _TokenSource:
+    """Tokens for the map server's audience from SimpleChat's own identity, reused until shortly before expiry."""
+
+    def __init__(self, credential: Optional[Any] = None):
+        self._credential = credential
+        self._lock = threading.Lock()
+        self._tokens: Dict[str, Tuple[str, float]] = {}
+
+    def token(self, audience: str) -> str:
+        with self._lock:
+            cached = self._tokens.get(audience)
+            if cached and cached[1] - TOKEN_REFRESH_MARGIN_SECONDS > time.time():
+                return cached[0]
+            if self._credential is None:
+                self._credential = DefaultAzureCredential()
+            access_token = self._credential.get_token(f"{audience}/.default")
+            self._tokens[audience] = (access_token.token, float(access_token.expires_on))
+            return access_token.token
+
+
+_DEFAULT_TOKENS = _TokenSource()
+
+
+class MapServerClient:
+    """Calls the shared map server for one actor. Every failure becomes a SharedMapError."""
+
+    def __init__(
+        self,
+        config: Dict[str, str],
+        *,
+        token_source: Optional[_TokenSource] = None,
+        session: Optional[Any] = None,
+    ):
+        self._base_url = config["url"]
+        self._audience = config["audience"]
+        self._tokens = token_source or _DEFAULT_TOKENS
+        self._session = session or requests
+
+    def _headers(self, actor: Optional[MapActor], *, write: bool) -> Dict[str, str]:
+        try:
+            token = self._tokens.token(self._audience)
+        except Exception as exc:
+            log_event(
+                "[SHARED_MAPS] Couldn't get a token for the map server.",
+                extra={"error_type": type(exc).__name__},
+                level=logging.ERROR,
+            )
+            raise SharedMapError(502, "map_server_auth", "SimpleChat couldn't sign in to the shared map server.") from exc
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        if actor is not None:
+            headers[ACTOR_HEADER] = encode_actor(actor.header_payload(write=write))
+        return headers
+
+    def _url(self, path: str) -> str:
+        return f"{self._base_url}{path}"
+
+    @staticmethod
+    def _error_from(response: Any) -> SharedMapError:
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        code = str((body or {}).get("error") or "map_server_error")
+        status = int(response.status_code)
+        if status in (401, 403) and code in ("unauthorized", "caller_not_allowed", "map_server_error"):
+            log_event(
+                "[SHARED_MAPS] The map server refused SimpleChat's identity.",
+                extra={"status": status, "error_code": code},
+                level=logging.ERROR,
+            )
+            return SharedMapError(502, "map_server_auth", "The shared map server didn't accept SimpleChat's identity.")
+        if status >= 500:
+            log_event(
+                "[SHARED_MAPS] The map server failed a request.",
+                extra={"status": status, "error_code": code},
+                level=logging.WARNING,
+            )
+            return SharedMapError(502, code, "The shared map server couldn't complete the request. Try again.")
+        # The map server writes its 4xx messages for people, and never includes stored data or exception text.
+        message = str((body or {}).get("message") or "The shared map server refused the request.")[:500]
+        return SharedMapError(status, code, message)
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        actor: Optional[MapActor],
+        *,
+        write: bool = False,
+        body: Optional[Dict[str, Any]] = None,
+        params: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        try:
+            response = self._session.request(
+                method,
+                self._url(path),
+                headers=self._headers(actor, write=write),
+                json=body,
+                params={key: value for key, value in (params or {}).items() if value not in (None, "")},
+                timeout=REQUEST_TIMEOUT_SECONDS,
+                allow_redirects=False,
+            )
+        except requests.RequestException as exc:
+            log_event(
+                "[SHARED_MAPS] The map server couldn't be reached.",
+                extra={"error_type": type(exc).__name__},
+                level=logging.WARNING,
+            )
+            raise SharedMapError(502, "map_server_unreachable", "The shared map server couldn't be reached.") from exc
+        if response.status_code >= 400:
+            raise self._error_from(response)
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise SharedMapError(502, "map_server_error", "The shared map server sent an unreadable answer.") from exc
+
+    # --- Maps -------------------------------------------------------------------------------------
+
+    def create_map(self, actor: MapActor, body: Dict[str, Any]) -> Dict[str, Any]:
+        return self.request("POST", "/v1/maps", actor, write=True, body=body)
+
+    def list_maps(self, actor: MapActor, conversation_id: str = "") -> Dict[str, Any]:
+        return self.request("GET", "/v1/maps", actor, params={"conversation_id": conversation_id})
+
+    def get_map(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
+        return self.request("GET", f"/v1/maps/{quote(map_id, safe='')}", actor)
+
+    def link_conversation(self, actor: MapActor, map_id: str, conversation_id: str) -> Dict[str, Any]:
+        return self.request(
+            "POST", f"/v1/maps/{quote(map_id, safe='')}/links", actor, write=True,
+            body={"conversation_id": conversation_id},
+        )
+
+    def start_phase(self, actor: MapActor, map_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        return self.request("POST", f"/v1/maps/{quote(map_id, safe='')}/phases", actor, write=True, body=body)
+
+    def add_features(self, actor: MapActor, map_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        return self.request("POST", f"/v1/maps/{quote(map_id, safe='')}/features:batch", actor, write=True, body=body)
+
+    def update_feature(self, actor: MapActor, map_id: str, feature_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        return self.request(
+            "PATCH", f"/v1/maps/{quote(map_id, safe='')}/features/{quote(feature_id, safe='')}", actor,
+            write=True, body=body,
+        )
+
+    def retract_feature(self, actor: MapActor, map_id: str, feature_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        return self.request(
+            "POST", f"/v1/maps/{quote(map_id, safe='')}/features/{quote(feature_id, safe='')}:retract", actor,
+            write=True, body=body,
+        )
+
+    def list_changes(self, actor: MapActor, map_id: str, *, since_version: int = 0, limit: int = 100) -> Dict[str, Any]:
+        return self.request(
+            "GET", f"/v1/maps/{quote(map_id, safe='')}/changes", actor,
+            params={"since_version": since_version, "limit": limit},
+        )
+
+    def snapshot(
+        self, actor: MapActor, map_id: str, *, as_of_version: Optional[int] = None, phases: str = ""
+    ) -> Dict[str, Any]:
+        return self.request(
+            "GET", f"/v1/maps/{quote(map_id, safe='')}/snapshot", actor,
+            params={"as_of_version": as_of_version, "phases": phases},
+        )
+
+    # --- Streams and tiles ------------------------------------------------------------------------
+
+    def open_events(self, actor: MapActor, map_id: str, *, since_version: Optional[int] = None, last_event_id: str = "") -> Any:
+        """The map's change events as an open streaming response. The caller closes it."""
+        headers = self._headers(actor, write=False)
+        headers["Accept"] = "text/event-stream"
+        if last_event_id.isdigit():
+            headers["Last-Event-ID"] = last_event_id
+        try:
+            response = self._session.request(
+                "GET",
+                self._url(f"/v1/maps/{quote(map_id, safe='')}/events"),
+                headers=headers,
+                params={} if since_version is None else {"since_version": since_version},
+                timeout=EVENT_STREAM_TIMEOUT_SECONDS,
+                stream=True,
+                allow_redirects=False,
+            )
+        except requests.RequestException as exc:
+            raise SharedMapError(502, "map_server_unreachable", "The shared map server couldn't be reached.") from exc
+        if response.status_code >= 400:
+            try:
+                raise self._error_from(response)
+            finally:
+                response.close()
+        return response
+
+    def tile(self, tileset: str, z: int, x: int, y: int) -> Tuple[bytes, str]:
+        try:
+            response = self._session.request(
+                "GET",
+                self._url(f"/v1/tiles/{quote(tileset, safe='')}/{int(z)}/{int(x)}/{int(y)}"),
+                headers=self._headers(None, write=False),
+                timeout=REQUEST_TIMEOUT_SECONDS,
+                allow_redirects=False,
+            )
+        except requests.RequestException as exc:
+            raise SharedMapError(502, "map_server_unreachable", "The shared map server couldn't be reached.") from exc
+        if response.status_code >= 400:
+            raise self._error_from(response)
+        media_type = str(response.headers.get("Content-Type") or "image/png").split(";")[0].strip().lower()
+        if media_type not in ("image/png", "image/jpeg", "image/webp"):
+            raise SharedMapError(502, "map_server_error", "The shared map server sent something other than a tile.")
+        return response.content, media_type
+
+
+def relay_event_stream(response: Any) -> Iterator[bytes]:
+    """Pass the map server's change events through unchanged, and close the upstream when the browser leaves."""
+    try:
+        for chunk in response.iter_content(chunk_size=None):
+            if chunk:
+                yield chunk
+    except requests.RequestException:
+        yield b"event: end\ndata: {}\n\n"
+    finally:
+        response.close()

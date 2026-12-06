@@ -41,6 +41,7 @@ import {
     StreamingPendingActions,
 } from './PendingActionSlots';
 import { InlineMapCards } from './InlineMapCard';
+import { SharedMapChangeCards } from './SharedMapChangeCard';
 import { ChatFilePreview } from './ChatFilePreview';
 import { GeneratedArtifactCard } from './GeneratedArtifactCard';
 import type { AgentCredentialRecovery, SavedAnalysisDescriptor } from '../../lib/types';
@@ -1263,6 +1264,10 @@ function MessageBubbleInner({
                                 citations={message.agent_citations}
                                 conversationId={message.conversation_id}
                             />
+                        )}
+                        {/* What the action changed on the conversation's shared map, with a way to open it. */}
+                        {masks.ranges.length === 0 && (
+                            <SharedMapChangeCards citations={message.agent_citations} />
                         )}
                         {(message.model_deployment_name || message.agent_display_name) && (
                             <p className="mt-2 flex items-center gap-1.5 text-[11px] text-text-3">

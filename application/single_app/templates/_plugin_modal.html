@@ -1148,11 +1148,27 @@
 
           <div id="azure-maps-config-section" class="d-none">
             <div class="alert alert-info mb-3">
-              <strong>Built-in action:</strong> This action prepares inline OpenLayers maps in chat and proxies Azure Maps raster tiles through SimpleChat.
-              Only the Azure Maps subscription key is required here.
+              <strong>Built-in action:</strong> Choose where the maps come from. Azure Maps draws a map inside each answer.
+              SimpleChat's shared map server keeps one live map per conversation that the agent builds up over phases.
             </div>
 
-            <div class="card border-0 shadow-sm mb-0">
+            <div class="card border-0 shadow-sm mb-3">
+              <div class="card-body p-3">
+                <div class="config-section-label">
+                  <i class="bi bi-signpost-split me-2"></i>Map Source
+                </div>
+                <div class="mb-0">
+                  <label for="azure-maps-source" class="form-label">Maps come from</label>
+                  <select class="form-select" id="azure-maps-source">
+                    <option value="azure_maps" selected>Azure Maps (a map in each answer)</option>
+                    <option value="shared_map_server">SimpleChat shared map server (one live map per conversation)</option>
+                  </select>
+                  <div class="form-text d-none" id="azure-maps-shared-source-help">The shared map server is set up by an admin under Admin Settings, Actions, Shared Map Server. It reaches Azure Maps with its own identity, so this action needs no key.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-0" id="azure-maps-credentials-card">
               <div class="card-body p-3">
                 <div class="config-section-label">
                   <i class="bi bi-geo-alt me-2"></i>Azure Maps Credentials

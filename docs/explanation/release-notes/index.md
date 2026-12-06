@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.52 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.47 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.46 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.11 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.9 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.8 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.7 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -451,6 +452,33 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.52)**
+
+#### New Features
+
+*   **Shared Maps: The Azure Maps Action Can Draw On A Persistent Map Server**
+    *   The Azure Maps action now has a **Map source**. **Azure Maps directly** works as before and needs a key. **SimpleChat shared map server** needs no key: the agent keeps one persistent map per conversation, adds to it in phases, updates or retracts places, and every change is versioned. It stays one action type with two sources.
+    *   The map server, from microsoft/simplechat PR 1638, now lives in `application/external_apps/map_server`. It is a FastAPI service with a Cosmos DB store, Entra ID app-role authentication (`MapServer.ActOnBehalf`), an Azure Maps tile proxy and a live change stream. This change supersedes PR 1638.
+    *   `deploy/Deploy-MapServer.ps1` deploys it next to an existing SimpleChat: it builds the image in SimpleChat's registry, registers the API and its app role for SimpleChat's identity, and deploys a container web app on SimpleChat's plan with its own `mapserver` database and, optionally, an Azure Maps account. It can be run again safely, and prints the URL and token audience to enter in Admin Settings.
+    *   A map takes the scope of its conversation. In a group collaboration conversation, Owners, Admins and Document Managers can change it and other members can view it; anyone who cannot open the conversation gets nothing. The map server checks the scope again.
+    *   Large additions are sent in batches of 40, and a place the map already holds from the same source record is skipped and counted.
+    *   (Ref: `application/external_apps/map_server/`, `functions_shared_maps.py`, `functions_shared_map_action.py`, `shared_map_settings.py`, `azure_maps_openlayers_plugin.py`, `functions_action_connection_tests.py`, `SHARED_MAP_SERVER_DESIGN.md`, `test_map_server_api.py`, `test_map_server_storage_tiles_events.py`, `test_shared_map_server_integration.py`)
+
+*   **Shared Map Server Settings**
+    *   Admin Settings, Actions has a **Shared Map Server** card with a switch, the map server URL and its token audience. The URL must use https (http only on localhost) with no query, fragment or credentials. Shared maps stay off until both values are set.
+    *   The action's **Test connection** fetches one tile through the map server when the shared source is chosen.
+    *   (Ref: `admin_settings_fields.py`, `route_frontend_admin_settings.py`, `templates/admin/_panes/actions.html`, `functions_settings.py`, `docs/admin/agents-actions.md`)
+
+#### User Interface Enhancements
+
+*   **Map Change Cards And A Live Map Panel**
+    *   Each change the agent makes to a shared map shows as a card in the reply: what changed, the phase, and the places' names.
+    *   In V2, the chat header has a map button, and the card opens a live map panel docked beside the chat or full screen. It has a timeline to see the map as of any version, phase toggles, a category legend, a list of places and the photo viewer. New changes arrive live and are highlighted.
+    *   In the classic UI, the card opens a full-page viewer at `/maps/<map_id>` with the same timeline, phases, legend and live updates.
+    *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
+    *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
+    *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
 ### **(v1.0.47)**
 
 #### Bug Fixes
@@ -625,26 +653,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The comparison now keeps each reply's text without the spaces and line breaks around it, where the reply becomes its text, as the other comparison paths and document analysis already did. With one target the report is that text; with several it is the text of the reply that reduces them, trimmed the same way.
     *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
     *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
-
-### **(v1.0.11)**
-
-#### New Features
-
-*   **A Calculation Can Stack Tables That Have The Same Columns**
-    *   Two quarters of one export, or one report per region, could not be added together into one table: a calculation could only join tables.
-    *   A calculation can now append tables that have the same columns into one, and keeps which table each row came from, so a total can be given per table or for all of them.
-    *   Tables whose columns differ are not stacked. The calculation is told which tables differ and which columns each one lacks, holds twice or reads differently (a number in one table and a date in another), and corrects its program.
-    *   (Ref: `functions_tabular_relational.py`, `test_orchestration_calculation_stack_dates_readings.py`, `TABULAR_CALCULATION_STACKING_DATE_FORMATS_AND_READINGS.md`)
-
-*   **Dates Written Another Way Can Be Read In A Calculation**
-    *   A calculation read only dates written as 2026-03-15. A column of dates written 03/15/2026 or 15 Mar 2026 2:30 PM was not read as dates.
-    *   The preparation now lists, for each column, the date formats that read every one of its cells, as it already shows the decimal mark. The calculation declares the format the table uses, and every date in that column is then read with it: in a match by effective date, a comparison, the days between two dates, a date shifted by days, the earliest and latest date, and a running total in date order. When two formats both read every cell (01/02/2026), both are listed and the calculation chooses; nothing is guessed.
-    *   A cell the declared format does not read stops the calculation, which is told the column, the format and how many cells it does not read.
-    *   (Ref: `functions_tabular_date_formats.py`, `functions_tabular_relational.py`, `functions_tabular_merge.py`, `TABULAR_CALCULATION_STACKING_DATE_FORMATS_AND_READINGS.md`)
-
-#### Bug Fixes
-
-*   **A Calculation That Reads A Column Against How It Is Written Is Told So**
-    *   The preparation shows how each column is read: as numbers, dates, true or false, or text, and with which decimal mark. A calculation could still declare another reading, such as a total of a date column or a decimal comma over a column written with a decimal point, and the mistake surfaced later as a value that could not be read.
-    *   Such a declaration is now caught before the calculation reads the column. The calculation is told the column, how it is read and what it declared, and corrects its program. A column that reads correctly either way stays the calculation's choice.
-    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `test_tabular_relational_calculations.py`, `test_tabular_formatted_numbers_and_column_profile.py`)

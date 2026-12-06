@@ -340,6 +340,34 @@ than as separate settings.
 
 Values outside the range are clamped on save rather than rejected.
 
+### Shared Map Server {#shared-map-server-card}
+
+Since **1.0.52**, the Azure Maps action can use SimpleChat's shared map server
+instead of Azure Maps directly. With it, each conversation gets one live map that
+agents add to over several turns, in phases, and people follow it in a panel
+beside the chat. Each action chooses its **Map source**; this section connects
+the deployment to the map server those actions use.
+
+Deploy the map server first with
+`application/external_apps/map_server/deploy/Deploy-MapServer.ps1`. It prints
+the URL and token audience to enter here, and gives SimpleChat's managed
+identity the map server's `MapServer.ActOnBehalf` role. The map server reaches
+Azure Maps with its own identity, so actions that use it hold no Azure Maps key.
+
+SimpleChat checks that a person can open the conversation before every map
+call, and the browser only ever talks to SimpleChat, which proxies map reads,
+live updates and tiles. See
+[Shared map server design](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/SHARED_MAP_SERVER_DESIGN.md)
+for how it's built.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. | Off | `enable_shared_map_server` |
+| Map server URL | Where SimpleChat reaches the map server. | Empty | `shared_map_server_url`; must use https (http only on localhost), with no query, fragment or credentials. Shared maps stay off until both this and the token audience are set. |
+| Token audience | The map server's application ID URI, which SimpleChat requests its token for. | Empty | `shared_map_server_audience`; a trailing `/.default` is removed. |
+
 ### Workspace Action Permissions {#plugin-feature-toggles}
 
 Shown only in Workspace Mode.

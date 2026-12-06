@@ -9,7 +9,7 @@ import {
     changeActionAuth, changeActionCredentialSource, changeActionField, selectActionIdentity,
     usesPersonalActionCredential,
 } from '../../lib/workspaceActionLogic';
-import { nativeActionDefinition, sqlConnectionMethod } from '../../lib/workspaceActionRegistry';
+import { nativeActionDefinition, sqlConnectionMethod, usesSharedMapServer } from '../../lib/workspaceActionRegistry';
 import type { ActionTypeDefinition } from '../../lib/workspaceAuthoring';
 import type { ActionConnectorProps } from '../../lib/workspaceActionTypes';
 
@@ -104,6 +104,15 @@ export function ActionAuthentication(props: ActionConnectorProps & { definition:
                 ? 'Uses the signed-in user’s permissions. No credentials or reusable identity are needed.'
                 : 'No connector credentials are required. Application and workspace authorization still apply.'}
         </p>
+    );
+
+    if (usesSharedMapServer(draft)) return (
+        <div className="space-y-5">
+            <p className="text-sm text-text-2">
+                No key is needed. SimpleChat reaches the shared map server with its own identity, and the map server reaches Azure Maps with its own.
+            </p>
+            <ActionConnectionCheck props={props} definition={definition} />
+        </div>
     );
 
     const keyLabel = draft.type === 'azure_maps_openlayers' ? 'Azure Maps subscription key' :

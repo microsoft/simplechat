@@ -13,6 +13,16 @@ const number = (key: string, label: string, min: number, max?: number): ActionFi
     field(key, label, { kind: 'number', min, max, step: 1 });
 const flag = (key: string, label: string, help?: string): ActionFieldDescriptor =>
     field(key, label, { kind: 'boolean', help });
+
+/** The Azure Maps action's two map sources: Azure Maps directly, or SimpleChat's shared map server. */
+export const AZURE_MAPS_SOURCE_DIRECT = 'azure_maps';
+export const AZURE_MAPS_SOURCE_SHARED_SERVER = 'shared_map_server';
+
+/** An Azure Maps action that uses the shared map server needs no key: the server has its own access. */
+export function usesSharedMapServer(draft: Pick<ActionConfiguration, 'type' | 'additionalFields'>): boolean {
+    return draft.type === 'azure_maps_openlayers'
+        && (draft.additionalFields ?? {}).map_source === AZURE_MAPS_SOURCE_SHARED_SERVER;
+}
 const choice = (key: string, label: string, values: (string | [string, string])[], extra: Partial<ActionFieldDescriptor> = {}) =>
     field(key, label, { kind: 'select', options: options(values), ...extra });
 
@@ -320,11 +330,19 @@ export const NATIVE_ACTION_TYPES: Record<string, ActionNativeDefinition> = {
         help: 'Send and receive messages from the configured Azure Storage Queue. Use the queue service endpoint, not the blob endpoint.',
     },
     azure_maps_openlayers: {
-        fields: [],
-        defaults: { endpoint: 'https://atlas.microsoft.com', auth: { type: 'key', key: '' } },
+        fields: [
+            choice('map_source', 'Map source', [
+                [AZURE_MAPS_SOURCE_DIRECT, 'Azure Maps (a map in each answer)'],
+                [AZURE_MAPS_SOURCE_SHARED_SERVER, 'SimpleChat shared map server (one live map per conversation)'],
+            ], {
+                required: true,
+                help: 'The shared map server keeps one map per conversation that the agent builds up over phases. An admin sets it up under Admin Settings, Actions, Shared Map Server.',
+            }),
+        ],
+        defaults: { endpoint: 'https://atlas.microsoft.com', auth: { type: 'key', key: '' }, additionalFields: { map_source: AZURE_MAPS_SOURCE_DIRECT } },
         identityTypes: [],
         testPath: '/api/plugins/test-azure-maps-connection',
-        help: 'Geocode locations, plan routes, and render maps with Azure Maps. The API endpoint is https://atlas.microsoft.com.',
+        help: 'Render maps in chat. With Azure Maps, each answer gets its own map and the action needs an Azure Maps key. With the shared map server, each conversation gets one live map the agent adds to over time.',
     },
     document_search: {
         fields: documentSearchFields,

@@ -293,4 +293,30 @@
                         </div>
                     {% endif %}
                 </div>
+
+                <!-- Shared map server: a map source for the Azure Maps action -->
+                <div class="card p-3 mb-4" id="shared-map-server-card">
+                    <h5 class="card-title">
+                        <i class="bi bi-map me-2"></i>Shared Map Server
+                    </h5>
+                    <p class="text-muted small">
+                        SimpleChat's shared map server keeps one persistent map per piece of work, which agents add to in phases while people follow one live map. Deploy it with <code>application/external_apps/map_server/deploy/Deploy-MapServer.ps1</code>, enter the URL and token audience it prints, then set an Azure Maps action's map source to <strong>SimpleChat shared map server</strong>. SimpleChat calls it with its own managed identity, so no key is stored here.
+                    </p>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_shared_map_server" name="enable_shared_map_server" {% if settings.enable_shared_map_server %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_shared_map_server">Enable Shared Map Server</label>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <label class="form-label" for="shared_map_server_url">Map server URL</label>
+                            <input class="form-control" type="url" id="shared_map_server_url" name="shared_map_server_url" value="{{ settings.shared_map_server_url or '' }}" placeholder="https://my-simplechat-mapserver.azurewebsites.net" autocomplete="off">
+                            <div class="form-text">The URL the deploy script prints. It must use https.</div>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="shared_map_server_audience">Token audience</label>
+                            <input class="form-control" type="text" id="shared_map_server_audience" name="shared_map_server_audience" value="{{ settings.shared_map_server_audience or '' }}" placeholder="api://00000000-0000-0000-0000-000000000000" autocomplete="off">
+                            <div class="form-text">The map server's application ID URI. SimpleChat's identity needs its MapServer.ActOnBehalf role.</div>
+                        </div>
+                    </div>
+                </div>
             </div>
