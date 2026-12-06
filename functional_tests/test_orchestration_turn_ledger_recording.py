@@ -2,7 +2,7 @@
 # test_orchestration_turn_ledger_recording.py
 """
 Functional test for what a turn writes to its ledger.
-Version: 0.261.501
+Version: 1.0.50
 Implemented in: 0.261.501
 
 This test ensures that the planner, request resolution, a run, a step recovery and the next
@@ -192,8 +192,12 @@ def test_a_turn_is_recorded_from_its_request_to_its_answer(real_http_harness, mo
     assert set(attempt) == {
         "run_id", "attempt_index", "retry_of_run_id", "superseded_by_run_id", "revision", "status",
         "outcome", "created_at", "started_at", "completed_at", "failure", "assistant_message_id", "plan",
-        "steps", "progress_ledger",
+        "steps", "progress_ledger", "approval",
     }
+    # Each attempt says how it was approved (from 1.0.50): the person approved this one themself.
+    approval = attempt["approval"]
+    assert (approval["mode"], approval["state"], approval["approver"]) == ("manual", "approved", "person")
+    assert approval["approved_at"] and approval["inherited_approval"] is None
     # A turn with no record, and a request with no conversation, are refused.
     missing = runtime.client.get(
         "/api/v2/orchestration/turns/another-turn/ledger", query_string={"conversation_id": "conversation-1"},
