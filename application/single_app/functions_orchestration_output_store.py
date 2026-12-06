@@ -848,7 +848,7 @@ class OrchestrationOutputStore:
         if (lease.get("run_token"), lease.get("run_claim_id")) != self._run_claim_identity(run):
             raise OutputConflictError("run_claim_replaced")
 
-    def _mutate(self, output_id, change, *, claim=None, live=True, stopping=False, check=None):
+    def _mutate(self, output_id, change, *, claim=None, live=True, stopping=False, check=None, admit=None):
         for _ in range(8):
             record = self.get(output_id)
             if claim is not None:
@@ -856,6 +856,10 @@ class OrchestrationOutputStore:
             run = self.current_run(record, live=live, stopping=stopping)
             if claim is not None:
                 self._owns_run(record, run)
+            if admit is not None and not admit(deepcopy(record), deepcopy(run)):
+                # Decided on the file and its run as this write reads them (from 1.0.42): the
+                # change no longer applies, so nothing is written.
+                return record
             replacement = change(deepcopy(record))
             if replacement is None:
                 return record
@@ -1049,7 +1053,14 @@ class OrchestrationOutputStore:
 
         return self._mutate(claim.output_id, change, claim=claim)
 
-    def fail(self, output_id, *, code, retryable, retry_delay=0, claim=None):
+    def fail(self, output_id, *, code, retryable, retry_delay=0, claim=None, admit=None):
+        """Fail the file's current attempt.
+
+        ``admit(record, run)``, when given, is asked with the file and its run as this write
+        reads them whether the failure still applies (from 1.0.42); ``False`` leaves the file as
+        it is. The write is conditional on both, so a claim of either made after the question
+        was asked is read on the next try, and asked about again.
+        """
         if type(code) is not str or not re.fullmatch(r"[a-z][a-z0-9_]{0,79}", code):
             raise OutputError("output_error_invalid")
         if (
@@ -1092,7 +1103,7 @@ class OrchestrationOutputStore:
                 )
             return record
 
-        return self._mutate(output_id, change, claim=claim, live=False)
+        return self._mutate(output_id, change, claim=claim, live=False, admit=admit)
 
     def manual_retry(self, output_id, request_id, *, check):
         safe_identity(request_id)
