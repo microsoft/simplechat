@@ -158,6 +158,7 @@ from functions_orchestration_memory import (
 )
 from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
+from functions_orchestration_approval import approval_run_id
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_turn_ledger import ledger_scope, open_turn_ledger
@@ -2428,10 +2429,14 @@ class HarnessExecution:
             # This attempt in the turn's ledger: its start, every step, and how it ended.
             turn_ledger = self._open_turn_ledger()
             self.context.turn_ledger = turn_ledger
+            # Which approval it runs under: its own, or for an attempt the server started
+            # itself, the one a person gave an earlier attempt (from 1.0.50).
             turn_ledger.append(
                 "attempt", "server", "started", run_id=self.record["id"],
                 attempt=self.record.get("attempt_index") or 1,
                 follows_run_id=self.record.get("retry_of_run_id"),
+                approval_mode=(self.record.get("approval") or {}).get("mode"),
+                approval_run_id=approval_run_id(self.record),
             )
             try:
                 with ledger_scope(turn_ledger, run_id=self.record["id"]):

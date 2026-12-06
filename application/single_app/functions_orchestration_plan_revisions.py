@@ -39,6 +39,9 @@ from functions_conversation_references import (
     ConversationReferenceError,
     normalize_conversation_references,
 )
+from functions_orchestration_approval import (
+    approval_meets_floor, automatic_continuation_recorded, person_approval,
+)
 from functions_orchestration_events import merge_reasoning_adjustments
 from functions_orchestration_registry import (
     required_capability_ids, resolve_admitted_export_catalog,
@@ -1004,13 +1007,14 @@ def _require_approval_floor(record, plan):
 
     ``normalize_plan`` saves such a plan as manual, and the run record copies that mode. A saved
     plan or run record that reads otherwise was changed after planning, so it is refused rather
-    than run on its word.
+    than run on its word. An attempt the server continues by itself carries the floor through
+    the approval it continues under, which the person gave by hand (from 1.0.50).
     """
     floor = plan_approval_floor(plan)
     if floor is None:
         return
     if any(
-        not isinstance(approval, dict) or approval.get('mode') != floor['mode']
+        not approval_meets_floor(approval, floor)
         for approval in (record.get('approval'), plan.get('approval'))
     ):
         raise PlanRevisionError(
@@ -1024,12 +1028,18 @@ def claim_plan_run(
     run_id, user_id, conversation_id, *, plan_id=None, expected_version=None,
     edits=None, conversation_context=None, result_alias_resolver=None,
     export_catalog=None, composition_profiles=None, settings=None, reviewed_regeneration=False,
+    server_continuation=False,
 ):
     """Atomically turn a current pre-execution plan into the one executable run.
 
     Optional catalogs and profiles describe current server admission, not saved
     permissions. They validate the frozen plan before any execution lease write.
     The start and deadline use server settings and share that same conditional write.
+
+    The claim records who approved the run. The person who runs a plan approves it. The server
+    starts, with ``server_continuation``, only an attempt it prepared to follow a failed one;
+    that attempt keeps the approval it was prepared with, the server's under the approval the
+    person gave, and anything else is refused (from 1.0.50).
     """
     record = read_revision_run(run_id, user_id, conversation_id)
     if record.get('requires_fresh_review') and not record.get('retry_of_run_id') and reviewed_regeneration is not True:
@@ -1078,14 +1088,19 @@ def claim_plan_run(
             'This plan changed after its generated calculation policy was admitted. Ask for a new plan.',
             code='prepared_calculation_required',
         )
+    if server_continuation is True and not automatic_continuation_recorded(record):
+        raise PlanRevisionError(
+            'This attempt was not prepared for the server to start. Review it and run it yourself.',
+            code='approval_required',
+        )
     _require_approval_floor(record, plan)
     started_at = _now()
     now = started_at.isoformat()
     plan['status'] = 'running'
-    plan['approval'] = {
-        **(plan.get('approval') or {}), 'state': 'approved',
-        'approved_at': now, 'approved_by': user_id,
-    }
+    plan['approval'] = (
+        deepcopy(record['approval']) if server_continuation is True
+        else person_approval(plan.get('approval'), user_id, now)
+    )
     summary = summarize_plan(plan)
     updates = {
         'plan': plan, 'plan_summary': summary, 'approval': deepcopy(plan['approval']),

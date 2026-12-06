@@ -29,6 +29,50 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
 
+### **(v1.0.51)**
+
+#### Bug Fixes
+
+*   **The Answer Check Reads The Answer's Parts And The Person's Own Request**
+    *   In one test run, the check that reads an answer claim by claim passed 29 of its 448 checks and ended 137 of the run's 159 failed runs. Answers it let through could show a correction's raw JSON (`{"candidate": ...}`), empty charts, table columns and sections, or a caveat that listed the planner's own instruction lines as things the person asked for.
+    *   The server now numbers the answer's parts by the grammar of Markdown (each sentence, table cell, heading, fenced block, chart and image), or a JSON answer's values, and the check labels them by number. Nothing is copied, so a copy that differs by a character no longer ends the check, and every part is checked.
+    *   What the answer must cover comes from the person's own request and what the approved plan has this answer provide. The planner's instruction to the step is not read. What another step provides, a workflow proposal card and what cannot be provided here are not counted as missing.
+    *   Each finding counts once: a requested item is missing only when no part of the answer addresses it.
+    *   The step's knowledge basis decides what needs a supporting source. A general-knowledge answer's values need none; what the answer says the person or the conversation said always does.
+    *   Every finding goes back to the answer step, which writes the answer again from its inputs. It is given the earlier answer and each finding in the answer's own words, with the source's words for a contradiction. The edit that removed what it could not confirm is gone. A correction that leaves a chart, table column, section, list item or JSON value without content is returned once; if it empties one again, it is set aside and the earlier answer is kept.
+    *   A correction of a text answer replies with the object `{"candidate": text}`, which the server reads, in a chat and in a saved workflow. A reply that is not that object is asked for once more; a second ends the correction (`candidate_object_required`).
+    *   Only a claim a source contradicts withholds an answer. An answer with missing items, unsupported claims or uncertain requirements is delivered with the caveat after it, which names the person's words or the answer's. A report another step wrote is delivered with its caveat under the rule of the check that was made, where any finding used to withhold it.
+    *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
+
+### **(v1.0.50)**
+
+#### Bug Fixes
+
+*   **The Server's Next Attempt Records the Server as Its Approver**
+    *   When an attempt failed, the server could start the next attempt by itself. That attempt's record said the person approved it by hand. It was created as a manual retry waiting for approval (`awaiting_approval`, mode `manual`, the plan's countdown), and when the server started it, `approved_by` became the signed-in person.
+    *   It now has its own approval record, written when the server prepares it: mode `automatic_continuation`, state `approved` from the start and `approved_by` `system`. Its `inherited_approval` gives the run, mode and time of the approval a person gave that it continues under. It never waits for approval, and no request, setting or planner can ask for that mode.
+    *   The server starts only an attempt recorded that way, and a failed attempt that names no approval a person gave is not continued. The gates are unchanged: a revised plan that adds to the approved plan, a needed confirmation, or an external action run again still waits for the person. Approval floors and conversation sends still need the person's own manual approval.
+    *   A retry the person asks for records the person as before. So does an attempt the server prepared that the person runs first. An attempt the server could not start goes back to the person as a manual retry, without the server's approval.
+    *   The turn ledger's `started` entry adds `approval_mode` and `approval_run_id`. The turn record export adds each attempt's `approval`, with `approver` `person` or `system` and no user ids. In the V2 interface such an attempt has no countdown and nothing to approve. Its plan card says it started automatically under the approval given this turn.
+    *   Not yet measured by a run in the deployed app.
+    *   (Ref: `functions_orchestration_approval.py`, `functions_orchestration_recovery.py`, `functions_orchestration_plan_revisions.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `functions_orchestration_turn_ledger.py`, `orchestrationPlan.ts`, `OrchestrationPlanCard.tsx`, `test_orchestration_server_continuation_approval.py`, `test_v2_orchestration_automatic_continuation_approval.mjs`, `ORCHESTRATION_SERVER_CONTINUATION_APPROVAL_FIX.md`)
+
+### **(v1.0.48)**
+
+#### Bug Fixes
+
+*   **Yamcs Functions Read Only The Instance The Action Is Configured For**
+    *   Every Yamcs function except `list_instances` took an optional `instance` argument. In a test run, a chat agent asked about a spacecraft's battery voltage passed the spacecraft's name as the instance. The server had no instance by that name, the call was refused, and the agent stopped without reading anything.
+    *   No Yamcs function takes an instance now. Each one reads the instance set on the action, as calls without the argument already did. The argument is gone from the tool schemas the chat agent and the orchestration action step build, and from the plugin's method list.
+    *   The refusal for an unknown instance argument is removed, because no call can name one. If a model still sends `instance`, Semantic Kernel answers that the argument is unexpected before the function runs, so nothing is read.
+    *   `list_instances` still lists the server's instances, and now also names the instance this action reads (`configured_instance`).
+    *   A parameter name that is neither a qualified name (`/SPACE/SYSTEM/Name`) nor a `NAMESPACE/NAME` alias, such as the test run's "Orbit-1 battery voltage", is now refused before anything is read, as the call's argument (`error_type: invalid_argument`, `code: parameter_name_not_qualified`). Before, it came back as a `validation` error, which an orchestration action step recorded as one the model could not correct. `get_parameter_values`, `describe_parameter` and `list_parameter_history` all check names this way.
+    *   To read another instance, add another Yamcs action. The agent then chooses the action, not an instance name. Both action editors say so in the instance field's help. Saved actions keep working unchanged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `yamcs_plugin.py`, `_plugin_modal.html`, `workspaceActionRegistry.ts`, `yamcs_plugin.additional_settings.schema.json`, `test_yamcs_no_instance_argument.py`, `test_yamcs_parameter_name_refusal.py`, `test_orchestration_run13_findings.py`, `YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md`)
+
 ### **(v1.0.47)**
 
 #### Bug Fixes

@@ -286,7 +286,10 @@ export const NATIVE_ACTION_TYPES: Record<string, ActionNativeDefinition> = {
     yamcs: {
         fields: [
             endpoint('Yamcs server URL'),
-            field('instance', 'Yamcs instance', { required: true }),
+            field('instance', 'Yamcs instance', {
+                required: true,
+                help: 'Every function of this action reads this instance. To read another instance, add another Yamcs action.',
+            }),
             field('processor', 'Processor'),
             flag('tls_verify', 'Verify TLS certificates', 'Disable only for an internal ground segment using a self-signed certificate.'),
             { ...flag('read_only', 'Read-only access', 'Yamcs actions never issue commands or change parameter/link state.'), readOnly: true },

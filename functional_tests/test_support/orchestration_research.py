@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 1.0.19
+Version: 1.0.50
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -10,6 +10,7 @@ Harness-boundary AST dependencies aligned in: 0.261.445
 Planner refusal-site helper seeded in: 0.261.495
 Section-built planner prompt and source matches seeded in: 0.261.497
 Accepted-plan record seeded (as disabled telemetry) in: 1.0.19
+Approval modes and states seeded from the approval module in: 1.0.50
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -162,6 +163,14 @@ def _definitions(filename, seed=None, names=None):
                 name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
                 if name in ("source_coverage", "source_coverage_review")
             },
+            # The approval modes and states are constants of the approval module (from 1.0.50).
+            **_definitions(
+                "functions_orchestration_approval.py",
+                names={
+                    "APPROVAL_MODE_AUTO", "APPROVAL_MODE_MANUAL", "APPROVAL_MODE_TIMED", "APPROVAL_MODES",
+                    "APPROVAL_STATE_APPROVED", "APPROVAL_STATE_PENDING",
+                },
+            ),
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
             "Draft202012Validator": _OfflineDraftValidator,

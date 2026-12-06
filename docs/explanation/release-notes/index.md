@@ -21,6 +21,9 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.52 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.48 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.47 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.46 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -29,9 +32,9 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.19 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
+| v1.0.18 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
+| v1.0.16 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.11 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.9 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.8 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -479,6 +482,50 @@ This page includes the latest release notes inline. Older release sections are s
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
 
+### **(v1.0.51)**
+
+#### Bug Fixes
+
+*   **The Answer Check Reads The Answer's Parts And The Person's Own Request**
+    *   In one test run, the check that reads an answer claim by claim passed 29 of its 448 checks and ended 137 of the run's 159 failed runs. Answers it let through could show a correction's raw JSON (`{"candidate": ...}`), empty charts, table columns and sections, or a caveat that listed the planner's own instruction lines as things the person asked for.
+    *   The server now numbers the answer's parts by the grammar of Markdown (each sentence, table cell, heading, fenced block, chart and image), or a JSON answer's values, and the check labels them by number. Nothing is copied, so a copy that differs by a character no longer ends the check, and every part is checked.
+    *   What the answer must cover comes from the person's own request and what the approved plan has this answer provide. The planner's instruction to the step is not read. What another step provides, a workflow proposal card and what cannot be provided here are not counted as missing.
+    *   Each finding counts once: a requested item is missing only when no part of the answer addresses it.
+    *   The step's knowledge basis decides what needs a supporting source. A general-knowledge answer's values need none; what the answer says the person or the conversation said always does.
+    *   Every finding goes back to the answer step, which writes the answer again from its inputs. It is given the earlier answer and each finding in the answer's own words, with the source's words for a contradiction. The edit that removed what it could not confirm is gone. A correction that leaves a chart, table column, section, list item or JSON value without content is returned once; if it empties one again, it is set aside and the earlier answer is kept.
+    *   A correction of a text answer replies with the object `{"candidate": text}`, which the server reads, in a chat and in a saved workflow. A reply that is not that object is asked for once more; a second ends the correction (`candidate_object_required`).
+    *   Only a claim a source contradicts withholds an answer. An answer with missing items, unsupported claims or uncertain requirements is delivered with the caveat after it, which names the person's words or the answer's. A report another step wrote is delivered with its caveat under the rule of the check that was made, where any finding used to withhold it.
+    *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
+
+### **(v1.0.50)**
+
+#### Bug Fixes
+
+*   **The Server's Next Attempt Records the Server as Its Approver**
+    *   When an attempt failed, the server could start the next attempt by itself. That attempt's record said the person approved it by hand. It was created as a manual retry waiting for approval (`awaiting_approval`, mode `manual`, the plan's countdown), and when the server started it, `approved_by` became the signed-in person.
+    *   It now has its own approval record, written when the server prepares it: mode `automatic_continuation`, state `approved` from the start and `approved_by` `system`. Its `inherited_approval` gives the run, mode and time of the approval a person gave that it continues under. It never waits for approval, and no request, setting or planner can ask for that mode.
+    *   The server starts only an attempt recorded that way, and a failed attempt that names no approval a person gave is not continued. The gates are unchanged: a revised plan that adds to the approved plan, a needed confirmation, or an external action run again still waits for the person. Approval floors and conversation sends still need the person's own manual approval.
+    *   A retry the person asks for records the person as before. So does an attempt the server prepared that the person runs first. An attempt the server could not start goes back to the person as a manual retry, without the server's approval.
+    *   The turn ledger's `started` entry adds `approval_mode` and `approval_run_id`. The turn record export adds each attempt's `approval`, with `approver` `person` or `system` and no user ids. In the V2 interface such an attempt has no countdown and nothing to approve. Its plan card says it started automatically under the approval given this turn.
+    *   Not yet measured by a run in the deployed app.
+    *   (Ref: `functions_orchestration_approval.py`, `functions_orchestration_recovery.py`, `functions_orchestration_plan_revisions.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `functions_orchestration_turn_ledger.py`, `orchestrationPlan.ts`, `OrchestrationPlanCard.tsx`, `test_orchestration_server_continuation_approval.py`, `test_v2_orchestration_automatic_continuation_approval.mjs`, `ORCHESTRATION_SERVER_CONTINUATION_APPROVAL_FIX.md`)
+
+### **(v1.0.48)**
+
+#### Bug Fixes
+
+*   **Yamcs Functions Read Only The Instance The Action Is Configured For**
+    *   Every Yamcs function except `list_instances` took an optional `instance` argument. In a test run, a chat agent asked about a spacecraft's battery voltage passed the spacecraft's name as the instance. The server had no instance by that name, the call was refused, and the agent stopped without reading anything.
+    *   No Yamcs function takes an instance now. Each one reads the instance set on the action, as calls without the argument already did. The argument is gone from the tool schemas the chat agent and the orchestration action step build, and from the plugin's method list.
+    *   The refusal for an unknown instance argument is removed, because no call can name one. If a model still sends `instance`, Semantic Kernel answers that the argument is unexpected before the function runs, so nothing is read.
+    *   `list_instances` still lists the server's instances, and now also names the instance this action reads (`configured_instance`).
+    *   A parameter name that is neither a qualified name (`/SPACE/SYSTEM/Name`) nor a `NAMESPACE/NAME` alias, such as the test run's "Orbit-1 battery voltage", is now refused before anything is read, as the call's argument (`error_type: invalid_argument`, `code: parameter_name_not_qualified`). Before, it came back as a `validation` error, which an orchestration action step recorded as one the model could not correct. `get_parameter_values`, `describe_parameter` and `list_parameter_history` all check names this way.
+    *   To read another instance, add another Yamcs action. The agent then chooses the action, not an instance name. Both action editors say so in the instance field's help. Saved actions keep working unchanged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `yamcs_plugin.py`, `_plugin_modal.html`, `workspaceActionRegistry.ts`, `yamcs_plugin.additional_settings.schema.json`, `test_yamcs_no_instance_argument.py`, `test_yamcs_parameter_name_refusal.py`, `test_orchestration_run13_findings.py`, `YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md`)
+
 ### **(v1.0.47)**
 
 #### Bug Fixes
@@ -590,66 +637,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Web IQ has no list of runs to read, so only its answers close a failed search: a search it answered ran, and one whose every request it refused, or that sent nothing, started none.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_external_configuration.py`, `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_schema.py`, `test_orchestration_external_configuration.py`, `test_orchestration_external_configuration_capture.py`, `test_orchestration_research_capture.py`, `ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md`)
-
-### **(v1.0.19)**
-
-#### New Features
-
-*   **A Paused Run Is Continued By Its Own Page**
-    *   Some Orchestrate runs pause on work that needs your sign-in. Only the server worker that started such a run could continue it. If that worker was lost during the pause (a restart, a deploy or a scale event), nothing continued the run, and it ended at its deadline as timed out.
-    *   Now, when nothing has advanced such a run for a minute, the run's page asks the server to continue it. The server uses your sign-in as it is at that moment, so a role removed during the pause is seen.
-    *   The server claims the run as it does for every continuation, so a run is never continued twice at once. This holds for two tabs, and for the page and the worker that started the run.
-    *   The scheduler still never continues these runs.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationController.ts`, `test_orchestration_paused_run_page_continuation.py`, `test_v2_paused_run_continuation.mjs`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-*   **One Record Of What Each Accepted Plan Reads**
-    *   The logs showed how each plan ended, but not what the planner had chosen to read.
-    *   Each plan the planner accepts, including a revised plan, is now recorded once. For each step, the record gives its capability and, as counts, the documents, tables, earlier results, actions and inputs from other steps it reads.
-    *   No document name, identifier or argument text is logged.
-    *   (Ref: `functions_orchestration_plan_shape.py`, `functions_orchestration_planner.py`, `test_orchestration_plan_shape_logging.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-#### Bug Fixes
-
-*   **A Research Step Keeps What Its Other Searches Returned**
-    *   A research step runs several web searches. One failed search ended the whole step, and what the other searches had found was lost. In one test run, a step ended this way twice.
-    *   The step now goes on with what the other searches returned. Each failed search is reported by its position and the provider's code, and the answer is told what that search would have found is missing.
-    *   The step fails only when no search returned anything. It then fails with the failure that has the longest wait, so a rate limit is waited out before the step is tried again.
-    *   Known limit: the last search can fail after the search agent was read but before its run was created. Then the step's kept results are refused when they are committed. Before this version, the step was tried again in that case. See the fix document.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_adapters.py`, `route_backend_chats.py`, `functions_orchestration_executor.py`, `test_orchestration_deep_research.py`, `test_orchestration_research_search_failures.py`, `ORCHESTRATION_RESEARCH_FAILED_SEARCH_FIX.md`)
-
-*   **A Run No Longer Waits Until Its Deadline On A File Nothing Is Working On**
-    *   In one test run, a run waited 49 minutes for a file that nothing was working on. The log did not say what the run was waiting on.
-    *   A file that is ready to be worked on, but that nothing claims for two of its leases (four minutes), now fails with its own code, `output_wait_limit`. Its step fails with that code. The run's next attempt is then decided as for any other failure, including by a revised plan.
-    *   A file whose render keeps renewing its lease, or that is waiting out a retry, is not limited.
-    *   The log now says what a waiting run is waiting on: the file (as a hash of its key), since when, who holds the claim of its attempt, and which attempt it is.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-*   **Each Offer Of A Next Attempt Is Recorded Once, Where It Is Decided**
-    *   An offer of a next attempt was recorded two or three times for the same run, and again when the conversation was opened later, so offers could not be counted.
-    *   Each record now says which path wrote it: the end of the attempt, a read of the run, or a retry request. It also gives the failed attempt's number and how long ago that attempt ended.
-    *   A read of the run records the offer only until the server's decision is saved on the run.
-    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_continuation_offer_paths.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-### **(v1.0.18)**
-
-#### Bug Fixes
-
-*   **A Refused File Says What Wrote Its Content**
-    *   From 1.0.9, content a compose step writes for a Word or PDF file is checked when it is written, and a rule it breaks goes back to its author. A report written by a document analysis or comparison is not checked then, because nothing can correct it: an analysis report is assembled from the saved findings with no model call, and a comparison report is one model call, made once.
-    *   Such a report is kept as written, and its file step refuses it under the file's rule, as before. The planner is given the rule with the step that wrote the report.
-    *   The log record of a file step that did not produce its file now names the capability that wrote its content (`compose`, `document_analyze`, `document_compare`), so a run's refused files can be counted by what wrote them. A code only: no content.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_executor.py`, `test_orchestration_analysis_comparison_report_rules.py`, `ORCHESTRATION_ANALYSIS_AND_COMPARISON_REPORT_RULES_FIX.md`)
-
-### **(v1.0.16)**
-
-#### Bug Fixes
-
-*   **A Document Comparison Completes When Its Reply Ends With A Line Break**
-    *   In Orchestrate, a document comparison step failed when a pairwise comparison reply started or ended with a space or a line break, as a model reply may. The comparison kept the reply as written, and its saved result does not accept a comparison text with a space at either end (`result_identity_invalid`), so the step failed before any report existed.
-    *   The comparison now keeps each reply's text without the spaces and line breaks around it, where the reply becomes its text, as the other comparison paths and document analysis already did. With one target the report is that text; with several it is the text of the reply that reduces them, trimmed the same way.
-    *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
-    *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
