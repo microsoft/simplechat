@@ -1,7 +1,7 @@
 # Empty Model Picker With Only the Classic Chat Deployment
 
-Version: 1.0.32
-Fixed in: 1.0.32
+Version: 1.0.39
+Fixed in: 1.0.39
 
 ## Issue
 
@@ -55,7 +55,7 @@ The other two suspects were ruled out:
   - They now fall back to the value only when the option has an endpoint. The V2 client
     already sent a deployment only for such a row (`buildModelIdentity`).
 - `functional_tests/test_chat_model_catalog_classic_fallback.py`: new test.
-- `application/single_app/config.py`: version 1.0.32.
+- `application/single_app/config.py`: version 1.0.39.
 
 ### Behaviour
 

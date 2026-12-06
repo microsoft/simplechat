@@ -1,8 +1,8 @@
 # test_chat_scope_selector_sync.py
 """
 Functional test for chat scope selector synchronization.
-Version: 1.0.32
-Implemented in: 0.239.198; updated in 0.241.133 for Assigned Knowledge scope locks; updated in 1.0.32 for classic rows without an endpoint
+Version: 1.0.39
+Implemented in: 0.239.198; updated in 0.241.133 for Assigned Knowledge scope locks; updated in 1.0.39 for classic rows without an endpoint
 
 This test ensures that chat scope changes synchronize the agent and model
 selectors, that explicit scoped selections can narrow the workspace context,

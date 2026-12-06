@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.9 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.8 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.6 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.6 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.2 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -447,6 +448,18 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.38)**
+
+#### Bug Fixes
+
+*   **Chat Answers Stream At Full Speed Again**
+    *   Since 1.0, answers streamed at about one word per second. On every streamed piece, the chat stream re-read each source document used in the request, with its group or public workspace record, from Cosmos DB. This happened even with content screening off. The cost grew with the number of sources.
+    *   The chat stream loops no longer check sources per piece, and agent model streams check once when they start and once when they end. While content screening is off, the request's source check does no reads; it still stops an answer when a source failure was already recorded in the request. The content screening setting is read once per request.
+    *   With content screening on, a source held during an answer is caught when the stream ends or when the answer is saved. The answer is not saved, and the text already shown is cleared.
+    *   Measured on a test deployment without Redis: 12–17 ms per streamed piece, down from 62–197 ms, and a ~350-word answer in about 11–13 s instead of about 37 s.
+    *   Stream timing now reports the source check time and the time to the first answer text (`first_content_ms`).
+    *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `functions_stream_timing.py`, `test_chat_stream_source_recheck_cost.py`, `CHAT_STREAM_SOURCE_RECHECK_SLOWDOWN_FIX.md`)
+
 ### **(v1.0.28)**
 
 #### Bug Fixes
@@ -648,31 +661,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The Python locks and their release-evidence ledgers were regenerated with `lock_python_dependencies.py` instead of keeping Dependabot's hand-edited lock text. wheel 0.46 now depends on `packaging`, so the build lock gains `packaging==26.3`. The docs `Gemfile` pins follow the new `Gemfile.lock`.
     *   The compiled gh-aw workflow keeps `gh-aw-actions/setup` 1.2.2, because the model catalog check recompiles it with gh-aw 1.2.2 and fails on any difference. Moving it needs a gh-aw upgrade and a recompile.
     *   (Ref: `.github/workflows/`, `scripts/requirements-*.txt`, `scripts/*.lock.json`, `docker-customization/requirements-build.lock.*`, `docs/Gemfile`, `docs/Gemfile.lock`, `ui_tests/playwright-workspaces/package-lock.json`, `check_dependency_pins.py`)
-
-### **(v1.0.6)**
-
-#### Bug Fixes
-
-*   **The Planner Knows Today's Date And The Weeks Around It**
-    *   One Orchestrate run planned "this week" from "Monday, December 1, 2026", a Tuesday. The planner was given only the UTC time and counted the week out itself, and the user's time zone reached it only while a workflow feature was on.
-    *   The planner is now given the time zone, the local time, today's date and weekday, and every date of the previous, current and next week, Monday to Sunday, in the user's zone, or in UTC, named as such, when there is none.
-    *   The planning route keeps the browser's time zone with every turn. Plan edits and revisions read the zone saved with the run, and a workflow task planned from chat uses its schedule's zone.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_request_calendar.py`, `functions_orchestration_context.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `test_orchestration_request_calendar.py`, `ORCHESTRATION_WEEK_BOUNDS_AND_LAYOUT_FINDINGS_FIX.md`)
-
-*   **A Layout Finding Never Fails The Answer Check**
-    *   An answer that followed the user's saved memory and left out the em dashes of the mail result's layout was marked incomplete over the separator alone, and was delivered ending with "A final check of this answer could not confirm all of it".
-    *   Each judgment of the answer check now says whether it is about content or only about layout. A layout finding never fails the check and never asks for a correction on its own. It goes to the author with a content correction, and the reply never names it.
-    *   A check saved before this version is read as content, as it was then.
-    *   The V2 run details and the classic workflow details mark a layout finding "(layout only, not a gap in the answer)", and a check that passes with one is logged.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_task_completeness.py`, `functions_orchestration_composition.py`, `completeness.js`, `TaskCompletenessDetails.tsx`, `test_task_completeness_presentation_findings.py`, `ORCHESTRATION_WEEK_BOUNDS_AND_LAYOUT_FINDINGS_FIX.md`)
-
-*   **Microsoft 365 Times In The User's Time Zone**
-    *   With every workflow feature off, an Orchestrate turn that read the user's Microsoft 365 calendar or mail showed every time in UTC. The calendar and mail tools also read a date or time written without a UTC offset as UTC, so for a user in Los Angeles, Monday ran from 4 PM on Sunday to 4 PM on Monday: a meeting at 7:30 PM on Monday was left out, and Sunday evening's were listed.
-    *   Every run now gets the time zone saved with its turn, whatever workflow features are on, and its Microsoft 365 steps show their times in it. With every workflow feature off, nothing else reads it.
-    *   `get_my_events` and `get_my_messages` read a bound without a UTC offset in the user's zone. As an end, a date alone includes that whole day, also when a clock change makes it 23 or 25 hours long. A result's coverage gives its times with the zone's offset and names the zone. Microsoft Graph is still sent UTC.
-    *   Without a time zone, the tools read and show UTC, and each result names UTC as its zone. A workflow run outside chat orchestration still sets no zone, so its results name UTC too.
-    *   A workflow task run through chat uses its schedule's zone. Classic chat already showed these times in the browser's zone and now reads dates without an offset in that zone too.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `functions_m365_citations.py`, `msgraph_plugin.py`, `test_m365_mail_calendar_user_time_zone.py`, `test_orchestration_execution_user_time_zone.py`, `ORCHESTRATION_M365_USER_TIME_ZONE_FIX.md`)
