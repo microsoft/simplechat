@@ -231,6 +231,10 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # before it was written (create or replace), and what the check after a file was staged
     # did not find.
     "renderercode", "readkind", "readoutcome", "publishoperation", "stagingcheck",
+    # Added in 1.0.40: the kind of model connection behind an Ask AI block edit (its provider
+    # and whether the request, the default or the classic settings chose it), and the error
+    # type and parameter name a provider gave when it refused that edit's request.
+    "modelprovider", "modelsource", "providererrortype", "providerparam",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({

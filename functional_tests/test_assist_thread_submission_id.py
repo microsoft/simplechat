@@ -1,7 +1,7 @@
 # test_assist_thread_submission_id.py
 """
 Functional test for client submission ids on the scoped AI assist threads.
-Version: 0.261.200
+Version: 1.0.40
 Implemented in: 0.261.200
 Refs: microsoft/simplechat#1552
 
@@ -58,6 +58,7 @@ if str(APP_ROOT) not in sys.path:
 
 import functions_assist_submissions as submissions  # noqa: E402
 import functions_image_edit as image_edit  # noqa: E402
+import functions_image_instruction_options as instruction_options  # noqa: E402
 import functions_message_block_revisions as blocks  # noqa: E402
 import functions_message_image_revisions as images  # noqa: E402
 
@@ -72,11 +73,8 @@ def _import_with_config(module_name, **config_values):
     return module
 
 
-block_assist = _import_with_config(
-    'functions_block_revision_assist',
-    AzureOpenAI=object,
-    cognitive_services_scope='https://cognitiveservices.azure.com/.default',
-)
+# Since 1.0.40 the assist reads no config names; the stub stays so the import is isolated.
+block_assist = _import_with_config('functions_block_revision_assist')
 plan_revisions = _import_with_config(
     'functions_orchestration_plan_revisions',
     cosmos_orchestration_runs_container=AtomicMemoryContainer('conversation_id'),
@@ -151,6 +149,7 @@ BLOCK_NAMES = {
     'validate_source_hash': blocks.validate_source_hash,
     'BlockAssistError': block_assist.BlockAssistError,
     'normalize_instruction': block_assist.normalize_instruction,
+    'read_model_selection': __import__('functions_model_connection_requests').read_model_selection,
 }
 
 IMAGE_NAMES = {
@@ -163,6 +162,7 @@ IMAGE_NAMES = {
     'resolve_current_image_revision': images.resolve_current_revision,
     'resolve_image_message_content': images.resolve_image_message_content,
     'serialize_image_revisions': images.serialize_image_revisions,
+    'read_model_selection': __import__('functions_model_connection_requests').read_model_selection,
     # _read_expected_revision_count raises the block vocabulary's error on both routes.
     'BlockRevisionError': blocks.BlockRevisionError,
     'AIConnectionError': FakeImageServiceError,
@@ -333,7 +333,9 @@ class BlockAssistContract:
         self.assertEqual(self.writes(), 0)
 
     def test_a_failed_edit_leaves_no_turn_and_its_retry_calls_the_model(self):
-        self.model_failures.append(block_assist.BlockAssistError('The model did not return a diagram'))
+        self.model_failures.append(block_assist.BlockAssistError(
+            'The model did not return a diagram', block_assist.ASSIST_ERROR_REPLY_UNUSABLE,
+        ))
         status, payload = self.send(self.body(submission_id='submission-1'))
         self.assertEqual(status, 502, payload)
         self.assertEqual(self.stored_chat(), [])
@@ -569,6 +571,18 @@ class ImageRevisionContract:
             patcher = patch.object(image_edit, name, replacement)
             patcher.start()
             self.addCleanup(patcher.stop)
+        # The rendering-options reader binds the requester's chat model; these tests are about
+        # submission ids, so it records what it was asked and reads no options.
+        self.options_requests = []
+        patcher = patch.object(
+            instruction_options, 'resolve_instruction_image_options', self.resolve_instruction_image_options,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def resolve_instruction_image_options(self, settings, instruction, capability, explicit=None, **kwargs):
+        self.options_requests.append({'instruction': instruction, **copy.deepcopy(kwargs)})
+        return {'size': '', 'quality': '', 'background': '', **(explicit or {})}
 
     def request_image_edit(self, settings, source_image, prompt, **kwargs):
         self.model_requests.append({'prompt': prompt, **copy.deepcopy(kwargs)})
@@ -628,6 +642,21 @@ class ImageRevisionContract:
         self.assertEqual(replay['model_deployment_name'], first['model_deployment_name'])
         self.assertEqual(len(self.model_requests), 1)
         self.assertEqual(self.writes(), 1)
+
+    def test_the_instruction_is_read_on_the_requesters_chat_model(self):
+        # Added in 1.0.40: the rendering-options reader is bound for the person asking, on the
+        # model their composer names, read from the same fields a chat request carries.
+        status, payload = self.send(self.body(
+            model_id='model-1', model_endpoint_id='endpoint-1', model_provider='aoai', model_deployment=7,
+        ))
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(len(self.options_requests), 1)
+        request = self.options_requests[0]
+        self.assertEqual(request['instruction'], 'Make the chair blue.')
+        self.assertEqual(request['model_selection'], {
+            'model_id': 'model-1', 'model_endpoint_id': 'endpoint-1', 'model_provider': 'aoai',
+        })
+        self.assertTrue(request['user_id'])
 
     def test_a_reused_id_with_a_different_message_is_refused(self):
         self.send(self.body(submission_id='submission-1'))

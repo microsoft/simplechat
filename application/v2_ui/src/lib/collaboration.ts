@@ -27,6 +27,7 @@ import type {
     MembershipRole,
 } from './types';
 import type { MaskAction, MaskedRange, MaskSelection } from './masking';
+import type { ModelIdentity } from './models';
 import type {
     BlockRevisionAssistResponse,
     BlockRevisionResponse,
@@ -357,10 +358,11 @@ export const setCollaborationBlockRevision = (
         body,
     );
 
+/** The model fields name the asking reader's model, as on the personal route. */
 export const assistCollaborationBlockRevision = (
     conversationId: string,
     messageId: string,
-    body: {
+    body: ModelIdentity & {
         block_kind: string;
         block_index: number;
         source_hash: string;

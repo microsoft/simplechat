@@ -1145,20 +1145,34 @@ export function Composer({
         activeModelSelection,
     );
 
-    // The context ring measures against the model the next message will use. An agent runs
-    // on its own model, which the composer does not know, so nothing is published then.
+    // The context ring measures against the model the next message will use, and Ask AI on a
+    // diagram or chart edits with it. An agent runs on its own model, which the composer does
+    // not know, so nothing is published then.
     const setContextModel = useContextUsageStore((state) => state.setSelectedModel);
     const contextModelName = selectedModel?.deployment_name || '';
     const contextModelLabel = selectedModel?.display_name || contextModelName;
     const contextModelLimits = selectedModel?.context_limits;
+    const contextModelSelectionKey = activeModelSelection || '';
     useEffect(() => {
         setContextModel(
             agentActive || !contextModelName
                 ? null
-                : { model: contextModelName, label: contextModelLabel, limits: contextModelLimits },
+                : {
+                      model: contextModelName,
+                      label: contextModelLabel,
+                      limits: contextModelLimits,
+                      selectionKey: contextModelSelectionKey,
+                  },
         );
         return () => setContextModel(null);
-    }, [agentActive, contextModelName, contextModelLabel, contextModelLimits, setContextModel]);
+    }, [
+        agentActive,
+        contextModelName,
+        contextModelLabel,
+        contextModelLimits,
+        contextModelSelectionKey,
+        setContextModel,
+    ]);
 
     // Storage identity is deliberately separate from the authorized model's policy.
     const reasoningKey = reasoningModelKey(

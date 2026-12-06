@@ -108,6 +108,7 @@ from functions_block_revision_assist import (
     normalize_instruction,
     request_block_edit,
 )
+from functions_model_connection_requests import read_model_selection
 # Aliased because the block revision module above exports the same origin names for its own
 # revisions, and the two vocabularies are deliberately separate.
 from functions_message_image_revisions import (
@@ -2391,6 +2392,9 @@ def register_route_backend_collaboration(bp):
                     'replayed': True,
                 }), 200
             try:
+                # The model is the asking participant's own: the one their request names,
+                # bound for them, or the default when it names none. Never another
+                # participant's model.
                 result = request_block_edit(
                     get_settings(),
                     current_source,
@@ -2400,13 +2404,23 @@ def register_route_backend_collaboration(bp):
                         conversation_id, message_doc
                     ),
                     block_kind=block_kind,
+                    user_id=current_user['user_id'],
+                    model_selection=read_model_selection(data),
                 )
             except BlockAssistError as exc:
+                # The provider's status and codes and the kind of model connection go to the
+                # log; the reader gets the generic message.
                 log_event(
-                    f'[COLLABORATION_BLOCK_REVISION] Assist failed for {message_id}: {exc}',
+                    f'[COLLABORATION_BLOCK_REVISION] Ask AI could not update the {block_noun}.',
+                    extra={
+                        'message_id': message_id,
+                        'user_id': current_user['user_id'],
+                        'conversation_id': conversation_id,
+                        **exc.log_fields(),
+                    },
                     level=logging.WARNING,
                 )
-                return jsonify({'error': str(exc)}), 502
+                return jsonify({'error': str(exc), 'code': exc.code}), exc.http_status
 
             try:
                 # The revision is written first, so a model reply that is not a storable diagram
@@ -2550,6 +2564,8 @@ def register_route_backend_collaboration(bp):
                         partition_key=loaded['source_conversation_id'],
                     ),
                     submission_id=submission_id,
+                    # An instruction is read on the asking participant's own chat model.
+                    model_selection=read_model_selection(data),
                 )
             except ImageRevisionConflictError as exc:
                 # A conflict found after the model call was found in the source read again then,

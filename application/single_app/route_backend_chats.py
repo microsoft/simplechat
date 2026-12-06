@@ -605,6 +605,7 @@ from functions_block_revision_assist import (
     normalize_instruction,
     request_block_edit,
 )
+from functions_model_connection_requests import read_model_selection
 # Aliased where the names collide with the block revision vocabulary above. The two are
 # deliberately separate: a diagram revision stores text, an image revision stores a blob.
 from functions_message_image_revisions import (
@@ -21700,6 +21701,7 @@ def register_route_backend_chats(bp):
                     # rendering option, not prompt text, which only paints a checkerboard.
                     rendering_options = resolve_request_image_options(
                         settings, user_message, editing=bool(reference_sources),
+                        user_id=user_id, model_selection=read_model_selection(data),
                     )
                     if reference_sources:
                         generated_image_url = request_edited_image_source(
@@ -29879,6 +29881,8 @@ def register_route_backend_chats(bp):
                     'replayed': True,
                 }), 200
             try:
+                # The model a chat turn from this reader would use: the one their request
+                # names, bound for them, or the default when it names none.
                 result = request_block_edit(
                     get_settings(),
                     current_source,
@@ -29888,14 +29892,23 @@ def register_route_backend_chats(bp):
                         conversation_id, message_doc
                     ),
                     block_kind=block_kind,
+                    user_id=user_id,
+                    model_selection=read_model_selection(data),
                 )
             except BlockAssistError as ex:
+                # The provider's status and codes and the kind of model connection go to the
+                # log; the reader gets the generic message.
                 log_event(
-                    f'[BLOCK_REVISION] Assist failed: {ex}',
-                    extra={'message_id': message_id, 'user_id': user_id},
+                    f'[BLOCK_REVISION] Ask AI could not update the {block_noun}.',
+                    extra={
+                        'message_id': message_id,
+                        'user_id': user_id,
+                        'conversation_id': conversation_id,
+                        **ex.log_fields(),
+                    },
                     level=logging.WARNING,
                 )
-                return jsonify({'error': str(ex)}), 502
+                return jsonify({'error': str(ex), 'code': ex.code}), ex.http_status
 
             current_user = get_current_user_info() or {}
             try:
@@ -30144,6 +30157,8 @@ def register_route_backend_chats(bp):
                         partition_key=conversation_id,
                     ),
                     submission_id=submission_id,
+                    # An instruction is read on the asking reader's own chat model.
+                    model_selection=read_model_selection(data),
                 )
             except ImageRevisionConflictError as ex:
                 # A conflict found after the model call was found in the document read again
