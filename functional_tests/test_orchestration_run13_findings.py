@@ -2,9 +2,9 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.44
+Version: 1.0.48
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
-instance refusal retired in 1.0.44
+instance refusal retired in 1.0.48
 
 This test ensures that a loop over rows reads the run at most once per interval to ask whether it was
 stopped, while a step boundary still asks every time; that a plan over its budget is told the
@@ -13,7 +13,7 @@ which rule and which names do not exist; that a program with a property its sche
 define is told the property's name; that the reply states what was asked for and not the
 check's reasoning; that the answer check is told what the other steps of the plan deliver;
 that actions are named to the planner by short labels and restored; that no telemetry
-function takes an instance argument, so none is left to refuse (until 1.0.44 an instance the
+function takes an instance argument, so none is left to refuse (until 1.0.48 an instance the
 server did not have was refused as a request); that an attempt that fails the same steps
 again for another reason is followed by another plan; and that a revised or edited plan is
 told what its earlier results are.
@@ -333,7 +333,7 @@ def test_actions_are_named_to_the_planner_and_restored(runtime):
 def test_no_telemetry_function_takes_an_instance_to_refuse(runtime):
     # From 0.261.553 an instance argument the telemetry server did not have was refused as a
     # request. In run 16 a chat agent passed the spacecraft's name as the instance and stopped
-    # at that refusal, so from 1.0.44 no function takes an instance: each reads the one the
+    # at that refusal, so from 1.0.48 no function takes an instance: each reads the one the
     # action is configured for, and nothing is left to refuse. The schemas and the reads are
     # covered in test_yamcs_no_instance_argument.py.
     import ast
@@ -347,7 +347,7 @@ def test_no_telemetry_function_takes_an_instance_to_refuse(runtime):
     assert len(offered) == 11
     assert all("instance" not in [argument.arg for argument in node.args.args] for node in offered)
     # A function that refuses a call's arguments says so with this type, for any action; from
-    # 1.0.44 Yamcs uses it for a parameter name it cannot address (test_yamcs_parameter_name_refusal.py).
+    # 1.0.48 Yamcs uses it for a parameter name it cannot address (test_yamcs_parameter_name_refusal.py).
     actions = _read("application", "single_app", "functions_orchestration_actions.py")
     assert "(error_type invalid_argument) performed nothing" in actions
 

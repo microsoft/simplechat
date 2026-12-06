@@ -49,7 +49,7 @@ class YamcsPlugin(BasePlugin):
     Every function reads the one Yamcs instance the action is configured for
     (``additionalFields.instance``). The instance is configuration, never a function
     argument: a model that was offered one passed the spacecraft's name as the instance
-    and stopped at the refusal, so from 1.0.44 no function takes one. An agent that reads
+    and stopped at the refusal, so from 1.0.48 no function takes one. An agent that reads
     several instances is given one Yamcs action per instance, so it chooses an action and
     never types an instance name.
     """

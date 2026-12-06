@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for the Yamcs refusal of parameter names it cannot address.
-Version: 1.0.44
-Implemented in: 1.0.44
+Version: 1.0.48
+Implemented in: 1.0.48
 
 This test ensures that a Yamcs function given a parameter name that is neither a qualified
 name nor a NAMESPACE/NAME alias refuses that argument before anything is read, with a typed

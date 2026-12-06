@@ -748,6 +748,14 @@ def _record_step_ended(context, step, record, result):
         )
 
 
+def _recorded_observation_codes():
+    """The observation codes a step record keeps."""
+    # Imported here: the calculation engine is loaded where a calculation runs.
+    from functions_tabular_relational import FILTER_OBSERVATION_CODES
+
+    return (RESEARCH_SEARCH_FAILED, *FILTER_OBSERVATION_CODES)
+
+
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
     result = result if isinstance(result, dict) else {}
     record = {
@@ -785,9 +793,11 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
     observation = result.get('observation')
-    if isinstance(observation, dict) and observation.get('code') == RESEARCH_SEARCH_FAILED:
+    if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
         # Which of a research step's searches returned nothing, by position and the provider's
-        # code (from 1.0.19). Server-only: public_step_record does not name it.
+        # code (from 1.0.19), and which of a calculation's filters kept none of their rows,
+        # with what they asked for and what the data holds (from 1.0.46). A plan revision reads
+        # it. Server-only: public_step_record does not name it.
         record['observation'] = deepcopy(observation)
     record['role'] = step['role']
     task = result.get('task_result')

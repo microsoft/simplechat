@@ -3,7 +3,7 @@
 Implemented in version: **0.250.212**
 Personal service/proxy credential sources implemented in: **0.261.333**,
 recorded in `application/single_app/config.py`.
-Functions read only the configured instance (no `instance` argument) from: **1.0.44**.
+Functions read only the configured instance (no `instance` argument) from: **1.0.48**.
 
 Related config.py version update: `application/single_app/config.py` is **0.250.212** for this implementation.
 
@@ -72,14 +72,14 @@ Every function reads the one Yamcs instance the action is configured for
 (`additionalFields.instance`), and each result reports it as `instance`. No function takes an
 `instance` argument, so a model cannot send a read to another instance, or mistake a
 spacecraft's name for one. An agent that needs several instances is given one Yamcs action per
-instance and chooses between the actions. Before 1.0.44 every function except `list_instances`
+instance and chooses between the actions. Before 1.0.48 every function except `list_instances`
 took an optional `instance` argument; see the
 [instance argument fix](../fixes/YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md).
 
 ### Parameter names
 
 Yamcs addresses a parameter by its qualified name, such as `/YSS/SIMULATOR/BatteryVoltage1`, or
-by an alias written `NAMESPACE/NAME`. From 1.0.44, `get_parameter_values`, `describe_parameter`
+by an alias written `NAMESPACE/NAME`. From 1.0.48, `get_parameter_values`, `describe_parameter`
 and `list_parameter_history` check each name before anything is read. A name of neither form,
 such as `battery voltage`, is refused as the call's argument: `error_type: invalid_argument`,
 `code: parameter_name_not_qualified`, the `argument` and the refused `names`. The model can then

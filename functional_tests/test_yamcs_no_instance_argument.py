@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for the Yamcs action functions without an instance argument.
-Version: 1.0.44
-Implemented in: 1.0.44
+Version: 1.0.48
+Implemented in: 1.0.48
 
 This test ensures that no Yamcs function offers the model an instance argument: not in the
 tool schemas the chat agent and the orchestration action step build from the plugin, not in

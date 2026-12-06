@@ -1,7 +1,7 @@
 # Yamcs Functions Read Only the Configured Instance
 
-Version: 1.0.44
-Fixed in: 1.0.44
+Version: 1.0.48
+Fixed in: 1.0.48
 
 ## Issue
 
@@ -75,7 +75,7 @@ cannot correct, though nothing was read and the call only needed a qualified nam
 - `docs/explanation/features/YAMCS_ACTION.md` and `docs/reference/actions/yamcs.md`: the
   function and configuration descriptions. `ORCHESTRATION_NINTH_RUN_FINDINGS_FIX.md` notes
   that its refusal is superseded.
-- `application/single_app/config.py`: version 1.0.44.
+- `application/single_app/config.py`: version 1.0.48.
 
 ### Where the model sees the functions
 
