@@ -71,6 +71,10 @@ _MESSAGES = {
     "native_query_name_unknown": (
         "The step's row expression names something that is not a column of the table it reads."
     ),
+    "native_filter_outside_data_range": (
+        "The step selected values outside the range its columns hold, so no row was kept. "
+        "No empty result was published."
+    ),
     "native_storage_unavailable": STORAGE_FAILURE_MESSAGE,
     "native_retention_failed": "The complete native output could not be retained. No preview was substituted.",
     "native_cancelled": "Native computation was canceled.",
@@ -113,6 +117,21 @@ class NativeOrchestrationBridgeError(ValueError):
         # Content-free location tokens; they are re-sanitized wherever they are logged or described.
         self.detail = dict(detail or {})
         super().__init__(_MESSAGES[code])
+
+
+class FilterOutsideDataRangeError(NativeOrchestrationBridgeError):
+    """A step whose filters kept no row because what they ask lies outside the data (from 1.0.58).
+
+    ``observation`` is the typed filter observation (``filter_outside_data_range``): each
+    compared column, the values asked for and the range the column holds. The step fails
+    with it, before any result is published, and its planner is given it when the plan is
+    revised. Run 17 (FAA-02): three turns asked for 2026-12-05 over data dated 2026-11-15,
+    each kept 0 of 300 rows, and each completed as an empty result nobody was asked about.
+    """
+
+    def __init__(self, observation):
+        super().__init__("native_filter_outside_data_range")
+        self.observation = observation
 
 
 @dataclass(frozen=True)
@@ -605,6 +624,7 @@ def _failure(step, exc, stage, context=None):
         else "ownership_lost" if code == "native_guard_unavailable"
         else "analysis_result_not_saved" if code == "native_retention_failed"
         else "source_schema_mismatch" if code == "native_source_schema_mismatch"
+        else "filter_outside_data_range" if code == "native_filter_outside_data_range"
         else STORAGE_FAILURE_CODE if code == "native_storage_unavailable"
         else "result_invalid"
     )
@@ -641,6 +661,12 @@ def _failure(step, exc, stage, context=None):
         # is the planner's revision of it, which is told this message (from 0.261.553).
         result["failure"]["repeats_on_retry"] = True
         result["failure"]["message"] = _MESSAGES[code]
+    if code == "native_filter_outside_data_range":
+        # The values the step selects are the plan's, and the data does not hold them: the
+        # same plan keeps no row again. The planner's revision is given the observation,
+        # which the step record keeps (from 1.0.58).
+        result["failure"]["repeats_on_retry"] = True
+        result = _with_step_observation(result, exc.observation, step, context)
     calculation_cause = None
     if _failure_rule(exc) in {"lowering_call_limit", "lowering_call_uncertain", *_REPLY_INCOMPLETE_RULES}:
         calculation_cause = "generation_incomplete"
@@ -832,7 +858,17 @@ def _retained_summary(task):
     )
 
 
-def _retain(native, context, service, producer, snapshots, binding, cancel_requested, input_fingerprint):
+def _retain(
+    native, context, service, producer, snapshots, binding, cancel_requested, input_fingerprint,
+    zero_rows=None,
+):
+    """Persist a complete native result.
+
+    ``zero_rows`` is ``(step, observe)`` for a step whose row expression may keep no row:
+    when its records output holds none, ``observe()`` gives the filter observation of what
+    the expression asked and what the table holds, before anything is published (from
+    1.0.58). Outside the data range, the step fails with it; otherwise the result carries it.
+    """
     from functions_native_analysis_results import NativeTabularResultReader
 
     _validate_wait({"kind": NATIVE_WAIT_KIND, "handle": native.get("handle")}, producer)
@@ -848,6 +884,7 @@ def _retain(native, context, service, producer, snapshots, binding, cancel_reque
     counts = []
     limitations = []
     summary = None
+    record_count = None
     for name, kind in expected.items():
         reader = readers[name]
         if (
@@ -869,6 +906,8 @@ def _retain(native, context, service, producer, snapshots, binding, cancel_reque
                 raise NativeOrchestrationBridgeError("native_result_invalid")
             summary = value["summary"]
         outputs.append(NamedOutput(name, kind, value, complete, columns))
+        if name == "records":
+            record_count = complete.actual_count
         coverage["outputs"][name] = complete.to_dict()
         counts.append(complete.coverage)
         limitations.extend(complete.limitations)
@@ -880,6 +919,11 @@ def _retain(native, context, service, producer, snapshots, binding, cancel_reque
                      tuple(dict.fromkeys(limitations))),
     ))
     _check_cancel(cancel_requested)
+    observation = None
+    if zero_rows is not None and record_count == 0:
+        observation = zero_rows[1]()
+        _refuse_outside_data_range(observation, record_count)
+        _check_cancel(cancel_requested)
     guard_token = _guard(context, service, producer)
     options = {"input_fingerprint": input_fingerprint} if input_fingerprint is not None else {}
     task = service.persist_task_result(
@@ -887,10 +931,14 @@ def _retain(native, context, service, producer, snapshots, binding, cancel_reque
         origin="grounded", source_policy=binding.source_policy, guard_token=guard_token, **options,
     )
     _check_cancel(cancel_requested)
-    return _step_result(status="completed", summary=summary or _retained_summary(task), task_result=task)
+    result = _step_result(status="completed", summary=summary or _retained_summary(task), task_result=task)
+    return _with_step_observation(result, observation, zero_rows[0], context) if observation else result
 
 
-def _finish(native, context, service, producer, snapshots, binding, cancel_requested, input_fingerprint):
+def _finish(
+    native, context, service, producer, snapshots, binding, cancel_requested, input_fingerprint,
+    zero_rows=None,
+):
     if type(native) is not dict:
         raise NativeOrchestrationBridgeError("native_result_invalid")
     status = native.get("status")
@@ -904,7 +952,70 @@ def _finish(native, context, service, producer, snapshots, binding, cancel_reque
         raise NativeOrchestrationBridgeError("native_execution_failed")
     if status != "completed":
         raise NativeOrchestrationBridgeError("native_result_invalid")
-    return _retain(native, context, service, producer, snapshots, binding, cancel_requested, input_fingerprint)
+    return _retain(
+        native, context, service, producer, snapshots, binding, cancel_requested, input_fingerprint,
+        zero_rows=zero_rows,
+    )
+
+
+# The native operations whose records are the rows a row expression keeps.
+_ROW_EXPRESSION_OPERATIONS = frozenset({"query", "transform"})
+
+
+def _zero_rows_observer(step, context, manifest, settings, producer, binding, cancel_requested):
+    """``(step, observe)`` for ``_retain``, or None for a step without a row expression (from 1.0.58).
+
+    ``observe()`` reads the selected table once more, only when the expression kept no row,
+    and returns the filter observation the relational engine gives a filter
+    (``filter_conditions_observation``): each column the expression compares with a value it
+    writes, and what that column holds. None when the table has no row, and when the
+    calculation's reader cannot read this file the native query read (a sheet it does not
+    open, a format it does not read): that is logged, and the result is kept as it was.
+    """
+    if binding.native_operation not in _ROW_EXPRESSION_OPERATIONS:
+        return None
+    arguments = step.get("arguments") if isinstance(step.get("arguments"), dict) else {}
+    expression = arguments.get("query_expression")
+    if not isinstance(expression, str) or not expression.strip():
+        return None
+
+    def observe():
+        from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+        from functions_tabular_csv_query import tabular_csv_query_conditions
+        from functions_tabular_merge import TabularMergeError, read_tabular_source_records
+        from functions_tabular_relational import RelationalRow, filter_conditions_observation
+
+        try:
+            sources = build_tabular_merge_sources(
+                manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
+            )
+            with read_tabular_source_records(
+                sources[0], sheet=arguments.get("selected_sheet"), limits=tabular_merge_limits(settings),
+                cancel_requested=cancel_requested,
+            ) as (columns, records, _selected):
+                condition = tabular_csv_query_conditions(expression, columns)
+                rows = tuple(RelationalRow(values, ()) for _number, values in records)
+        except (TabularMergeError, ValueError) as exc:
+            log_event(
+                "[ORCHESTRATION_NATIVE] A row expression that kept no row could not be observed.",
+                extra={
+                    **workflow_log_context(
+                        run_id=getattr(context, "run_id", None),
+                        conversation_id=getattr(context, "conversation_id", None),
+                        step_id=step.get("step_id"),
+                    ),
+                    "stage": "tabular_query_observation", "error_type": type(exc).__name__,
+                    "reason": getattr(exc, "code", None) if isinstance(getattr(exc, "code", None), str) else None,
+                },
+                level=logging.WARNING,
+            )
+            return None
+        if not rows:
+            return None
+        found = filter_conditions_observation(condition, rows, step.get("step_id"))
+        return _calculation_observation({"steps": [{"observation": found}], "output_rows": 0})
+
+    return step, observe
 
 
 def _execute_relational(step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested):
@@ -943,6 +1054,7 @@ def _execute_relational(step, context, service, producer, manifest, snapshots, b
     checks = ("complete_authorized_tables", "validated_relational_operations", "precise_decimal_values",
               "declared_match_cardinality", "exact_row_lineage")
     count = len(calculated["records"])
+    _refuse_outside_data_range(_calculation_observation(calculated["coverage"]), count)
     complete = Completeness("complete", count, count, coverage, "valid", checks, ())
     columns = tuple(RecordColumn.from_dict(column) for column in calculated["columns"])
     outputs = [
@@ -1132,9 +1244,28 @@ def _with_calculation_observation(result, coverage, step, context):
 
     Codes and counts only in the log and the ledger: never a column, a value or a range.
     """
+    return _with_step_observation(result, _calculation_observation(coverage), step, context)
+
+
+def _refuse_outside_data_range(observation, record_count):
+    """Raise ``FilterOutsideDataRangeError`` for a step that kept no row because of it (from 1.0.58).
+
+    A filter that keeps no row while what it asks lies inside the data is an answer ("no
+    flight was delayed that long") and the step completes with its observation, as from
+    1.0.46. One whose values the data cannot hold has selected the wrong thing, so the
+    step's result is not published as an empty answer: before, it was, and the observation
+    went only to the answer, which read an empty result as "nothing matched".
+    """
+    from functions_tabular_relational import FILTER_OUTSIDE_DATA_RANGE
+
+    if record_count == 0 and isinstance(observation, dict) and observation.get("code") == FILTER_OUTSIDE_DATA_RANGE:
+        raise FilterOutsideDataRangeError(observation)
+
+
+def _with_step_observation(result, observation, step, context):
+    """``result`` with a filter observation, logged and in the ledger, or as it was for None."""
     from functions_orchestration_turn_ledger import ledger_of
 
-    observation = _calculation_observation(coverage)
     if observation is None:
         return result
     filters = observation.get("filters")
@@ -2707,6 +2838,7 @@ def _execute_prepared_relational(
         "precise_decimal_values", "declared_match_cardinality", "exact_row_lineage",
     )
     count = len(calculated["records"])
+    _refuse_outside_data_range(_calculation_observation(calculated["coverage"]), count)
     complete = Completeness("complete", count, count, coverage, "valid", checks, ())
     outputs = [
         NamedOutput(
@@ -2913,6 +3045,7 @@ def execute_native_orchestration_step(
             return _finish(
                 result.get("native_compute_result"), context, service, producer,
                 snapshots, binding, cancel_requested, input_fingerprint,
+                zero_rows=_zero_rows_observer(step, context, manifest, settings, producer, binding, cancel_requested),
             )
     except Exception as exc:
         return _failure(step, exc, stage, context)
@@ -2922,12 +3055,12 @@ def resume_native_orchestration_step(
     step, context, pending_result, *, settings, user_id, emit=None, cancel_requested=None, binding=None,
 ):
     """Read one original handle once; never plan, select a model, or submit work."""
-    del settings, emit
+    del emit
     stage = "resume"
     try:
         _check_cancel(cancel_requested)
         service, producer = _runtime(step, context, user_id, binding)
-        _, snapshots = _sources(step, context, service, require_current=binding.source_policy == "current")
+        manifest, snapshots = _sources(step, context, service, require_current=binding.source_policy == "current")
         pending = pending_result.get("task_result") if type(pending_result) is dict else None
         if (
             type(pending) is not TaskResult or pending.producer != producer
@@ -2975,6 +3108,9 @@ def resume_native_orchestration_step(
         with orchestration_file_policy(allow_generated_files=False):
             return _finish(
                 native, context, service, producer, snapshots, binding, cancel_requested, input_fingerprint,
+                zero_rows=_zero_rows_observer(
+                    step, context, manifest, settings, producer, binding, cancel_requested,
+                ),
             )
     except Exception as exc:
         return _failure(step, exc, stage, context)
