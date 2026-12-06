@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.57)**
+
+#### Bug Fixes
+
+*   **A Document Action Reads the Whole Native Inventory of Each Selected Document**
+    *   In one test run, a review of a PDF against a checklist said three times that only 30 of the PDF's 94 native records were read. A PDF's native inventory comes in pages of about 14 KB, each with a cursor for the next. The action's model read the checklist and the PDF's first page, then ended its reply without passing the cursor back. With the PDF selected alone, it read all four pages.
+    *   When the action's reply ends while an inventory it began has records left, the server now hands the model a typed finding, `native_inventory_continuation_pending`, listing each unfinished inventory with its document, section, records read from the start, total and resume cursor. The model reads the rest and replies again.
+    *   The model is asked again only while each reply reads more and function calls remain. Otherwise the step keeps what was returned, the finding is recorded in the turn ledger with outcome `ceiling`, and the answer states the native coverage as before.
+    *   Logging: `Unfinished native inventory returned to the action.` and `Native inventory left unfinished by the action.` (with `outcome` `no_progress` or `function_call_limit`). Neither carries a document id, cursor or record content.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_native_audit.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_INVENTORY_CONTINUATION_FIX.md`)
+
 ### **(v1.0.51)**
 
 #### Bug Fixes

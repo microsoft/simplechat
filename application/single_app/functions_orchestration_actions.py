@@ -43,6 +43,7 @@ from functions_chart_operations import (
     normalize_chart_kind,
 )
 from functions_m365_approvals import M365PolicyError
+from functions_native_audit import native_page_chain_state
 from functions_orchestration_invocation_capture import require_invocation_capture
 from functions_orchestration_turn_ledger import (
     FINDING_ASKED_AGAIN, FINDING_CEILING, FINDING_NOT_CORRECTABLE, record_in_step,
@@ -445,6 +446,58 @@ def _compact_value(value):
     return str(value)[:80]
 
 
+def _track_native_inventory_page(native_chains, invocation):
+    """Keep a native report page under its inventory: document, section and source bytes.
+
+    Only the paged native inventories (``native_inspection`` for PDF/PPTX, ``excel_inspection``
+    for workbooks) are kept; a report without one has no continuation to follow.
+    """
+    if getattr(invocation.function, 'name', '') != DOCUMENT_NATIVE_INSPECTION_FUNCTION:
+        return
+    value = invocation.result.value
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError):
+            return
+    document_id = invocation.arguments.get('document_id')
+    if not isinstance(value, dict) or not isinstance(document_id, str) or not document_id:
+        return
+    for kind in ('native_inspection', 'excel_inspection'):
+        inspection = value.get(kind)
+        page = inspection.get('page') if isinstance(inspection, dict) else None
+        if not isinstance(page, dict) or type(page.get('records')) is not list:
+            continue
+        key = (
+            document_id, kind, str(page.get('section') or ''), str(page.get('source_sha256') or ''),
+            page.get('native_slide_number') if type(page.get('native_slide_number')) is int else None,
+        )
+        native_chains.setdefault(key, []).append(deepcopy(page))
+
+
+def _pending_native_inventories(native_chains):
+    """Each native inventory this step began and did not finish, with where it resumes.
+
+    An inventory is pending when its pages, read from the first record, stop before its last
+    record and the last page that continued it carries a cursor. One with no such page (it was
+    never read from its start) has no cursor to give and is left to the answer's coverage.
+    """
+    pending = []
+    for (document_id, _kind, section, _source, slide), pages in native_chains.items():
+        state = native_page_chain_state(pages)
+        if state['complete'] or not state['resume_cursor']:
+            continue
+        pending.append({
+            'document_id': document_id, 'native_section': section,
+            **({'native_slide_number': slide} if slide is not None else {}),
+            'total_records': state['total_records'],
+            'returned_records_from_start': state['returned_records_from_start'],
+            'pages_read': state['pages_in_chain'],
+            'native_cursor': state['resume_cursor'],
+        })
+    return pending
+
+
 def _describe_retrieved(retrieved):
     """Shapes of the gathered results, so the chart sub-step can choose fields by name."""
     described = []
@@ -838,6 +891,8 @@ async def invoke_action(
         failure = None
         request_corrections = 0
         call_findings = 0
+        # Native inventory pages this step's reader returned, by document, section and source.
+        native_chains = {}
         call_lock = asyncio.Lock()
         limit = get_max_auto_invoke_attempts(current_settings)
 
@@ -1111,6 +1166,8 @@ async def invoke_action(
                     )
                     raise failure
                 _note_function_result(context, invocation, call_index, manifest)
+                if bound_ids and invocation.result is not None:
+                    _track_native_inventory_page(native_chains, invocation)
                 if invocation.result is not None:
                     outputs.append(invocation.result.value)
                     retrieved.append({
@@ -1278,7 +1335,7 @@ async def invoke_action(
                     service.get_chat_message_contents(history, execution_settings, kernel=kernel), frame,
                 )
                 if calls or call_findings or failure is not None or cancel_requested():
-                    return answered
+                    return await follow_native_inventories(answered)
                 call_findings += 1
                 for message in answered or []:
                     history.add_message(message)
@@ -1312,9 +1369,88 @@ async def invoke_action(
                     },
                 )
                 require_budget()
-                return await await_agent_operation(
+                answered = await await_agent_operation(
                     service.get_chat_message_contents(history, execution_settings, kernel=kernel), frame,
                 )
+                return await follow_native_inventories(answered)
+
+            async def follow_native_inventories(answered):
+                """Return an unfinished native inventory to the model until it is read or stops.
+
+                A native report is paged: the reader returns a byte-bounded page and a cursor. A
+                reply that ends while a selected document's inventory has a cursor the model has
+                not followed would leave the step with part of that document (FAA-11, run 17:
+                30 of 94 records when two documents were selected). The model is handed that fact
+                as data, with each unfinished inventory's resume cursor, and replies again. It is
+                asked again only while each reply continues some inventory and function calls
+                remain; otherwise the step keeps what was returned, and the answer's native
+                coverage states how much that is.
+                """
+                last_progress = None
+                while failure is None and not cancel_requested():
+                    pending = _pending_native_inventories(native_chains)
+                    if not pending:
+                        return answered
+                    progress = tuple(
+                        (item['document_id'], item['native_section'], item['returned_records_from_start'],
+                         item['pages_read'])
+                        for item in pending
+                    )
+                    remaining = limit - calls
+                    finding = {
+                        'error_code': 'native_inventory_continuation_pending',
+                        'validation_rule': 'native_inventory_read_complete',
+                        'unfinished_inventories': pending,
+                        'function_calls_remaining': max(remaining, 0),
+                        'previous_reply_superseded': True,
+                    }
+                    log_fields = {
+                        **workflow_log_context(
+                            conversation_id=getattr(context, 'conversation_id', None),
+                            turn_id=getattr(context, 'turn_id', None), run_id=getattr(context, 'run_id', None),
+                            step_id=m365_origin.get('step_id') if isinstance(m365_origin, dict) else None,
+                        ),
+                        'stage': 'document_action_read', 'validation_code': 'native_inventory_continuation_pending',
+                        'unfinished_inventory_count': len(pending),
+                        'bound_document_count': len(bound_ids),
+                        # Sums over the unfinished inventories; each one's own counts are in the finding.
+                        'returned_records_from_start': sum(item['returned_records_from_start'] for item in pending),
+                        'total_records': sum(item['total_records'] or 0 for item in pending),
+                        'function_calls_started': calls, 'function_call_limit': limit,
+                    }
+                    if remaining <= 0 or progress == last_progress:
+                        # The model read nothing more after being told, or no call is left.
+                        record_in_step(
+                            context, 'action_model', 'finding', finding,
+                            code='native_inventory_continuation_pending',
+                            rule='native_inventory_read_complete', outcome=FINDING_CEILING,
+                        )
+                        log_event(
+                            '[ORCHESTRATION_ADAPTERS] Native inventory left unfinished by the action.',
+                            level=logging.WARNING,
+                            extra={**log_fields, 'outcome': (
+                                'function_call_limit' if remaining <= 0 else 'no_progress'
+                            )},
+                        )
+                        return answered
+                    last_progress = progress
+                    for message in answered or []:
+                        history.add_message(message)
+                    history.add_user_message(json.dumps({'finding': finding}))
+                    record_in_step(
+                        context, 'action_model', 'finding', finding,
+                        code='native_inventory_continuation_pending',
+                        rule='native_inventory_read_complete', new=True, outcome=FINDING_ASKED_AGAIN,
+                    )
+                    log_event(
+                        '[ORCHESTRATION_ADAPTERS] Unfinished native inventory returned to the action.',
+                        level=logging.WARNING, extra=log_fields,
+                    )
+                    require_budget()
+                    answered = await await_agent_operation(
+                        service.get_chat_message_contents(history, execution_settings, kernel=kernel), frame,
+                    )
+                return answered
 
             descriptor = _continuation.get()
             credential_journal = None
