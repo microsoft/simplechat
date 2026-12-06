@@ -75,11 +75,12 @@ def test_a_missing_name_is_still_reported_as_required(plugin):
 
 def test_the_orchestration_ledger_records_the_refusal_as_one_the_model_may_correct(plugin):
     # The action step's ledger asks the model again only for this error type.
-    source = open(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "application", "single_app",
-                     "functions_orchestration_actions.py"),
-        encoding="utf-8",
-    ).read()
+    path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "application", "single_app",
+        "functions_orchestration_actions.py",
+    )
+    with open(path, encoding="utf-8") as handle:
+        source = handle.read()
     assert "FUNCTION_REFUSED_ARGUMENTS = 'invalid_argument'" in source
     assert plugin.get_parameter_values(IN_WORDS)["error_type"] == "invalid_argument"
 
