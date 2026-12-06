@@ -1,7 +1,7 @@
 # A Filter That Keeps No Rows Says What the Data Holds, and an Operation Statement Gets the Contracts Once
 
-Version: 1.0.41
-Fixed in: 1.0.41
+Version: 1.0.46
+Fixed in: 1.0.46
 
 Two findings of run 16, a 184-turn test of build 1.0.28 on 2026-12-06. Both are in the
 calculation path: the relational engine (`functions_tabular_relational.py`) and the step that
@@ -195,7 +195,7 @@ the list are exactly the case that needs the catalog.
   calculation observation codes (`_recorded_observation_codes`).
 - `application/single_app/functions_orchestration_plan_successor.py`:
   `PlanRevision.context()` shows a step's saved observation.
-- `application/single_app/config.py`: version 1.0.41.
+- `application/single_app/config.py`: version 1.0.46.
 
 No prompt text, plan schema or relational grammar text changed.
 

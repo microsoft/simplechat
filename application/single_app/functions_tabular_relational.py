@@ -320,7 +320,7 @@ def _parameter_contract(schema):
 def relational_operation_contracts():
     """Every operation a program step may name, with its parameters, read from the schema itself.
 
-    From 1.0.41. For each operation: the parameters a step of it takes, which of them are
+    From 1.0.46. For each operation: the parameters a step of it takes, which of them are
     required, and the values each closed one takes (``join`` ``how`` is left, inner, anti or
     full). In one test run 18 of 20 calculations that ended unwritten did so on the author's
     statement that the grammar had no operation for what it needed, such as stacking rows or
@@ -2267,7 +2267,7 @@ def _evaluate_step_table(step, tables, budget, limits):
     return result, details
 
 
-# What a filter that keeps none of the rows it is given says about them (from 1.0.41), in the
+# What a filter that keeps none of the rows it is given says about them (from 1.0.46), in the
 # step's coverage and from there in the step result. The code is closed. Outside the data
 # range: what the filter asks of a row lies past what its columns hold, so no row could meet
 # it. Matched no rows: anything else.
@@ -2382,7 +2382,7 @@ def _outside_range(leaf, reading, lowest, highest):
 
 
 def _filter_observation(step, normalized, table):
-    """The typed observation of a filter that kept none of the rows it was given (from 1.0.41).
+    """The typed observation of a filter that kept none of the rows it was given (from 1.0.46).
 
     For each column the filter compares with values the program writes: the values it asks
     for and, for a column that reads as dates, times or numbers, the lowest and highest value

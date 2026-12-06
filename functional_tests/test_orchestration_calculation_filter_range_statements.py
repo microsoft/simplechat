@@ -2,8 +2,8 @@
 # test_orchestration_calculation_filter_range_statements.py
 """
 Functional test for the zero-match filter observation and the operation statement contracts.
-Version: 1.0.41
-Implemented in: 1.0.41
+Version: 1.0.46
+Implemented in: 1.0.46
 
 This test ensures that a calculation filter which keeps none of the rows it is given carries
 a typed observation with a closed code, the values it asked for and the lowest and highest

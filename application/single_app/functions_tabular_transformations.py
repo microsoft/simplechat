@@ -1117,7 +1117,7 @@ TABULAR_ORDERED_COMPARISON_TYPES = ("number", "integer", "date", "datetime")
 
 
 def read_tabular_comparison_value(value, value_type):
-    """A value as a calculation's comparison with an ordered ``value_type`` reads it (from 1.0.41).
+    """A value as a calculation's comparison with an ordered ``value_type`` reads it (from 1.0.46).
 
     A Decimal for number and integer, a calendar day for date, an instant for datetime: the
     reading the comparison itself applies, so a range stated in it orders values as the

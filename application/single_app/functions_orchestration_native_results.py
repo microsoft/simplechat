@@ -1039,7 +1039,7 @@ def _result_profile(calculated):
     step, records returned, and for each output field how many records hold no value and
     how many different values there are. No cell value, except that a filter which kept no
     rows carries its observation: a closed code, the values it asked for and the range of
-    each column it compared (from 1.0.41; ``kept_no_rows`` from 0.261.546 before).
+    each column it compared (from 1.0.46; ``kept_no_rows`` from 0.261.546 before).
 
     From 0.261.549 an output field of numbers also states its lowest and highest, and a field
     of short text with few different values states each value and how many records hold it.
@@ -1087,7 +1087,7 @@ def _observation_chars(observation):
 def _calculation_observation(coverage):
     """The step result's record of a calculation's filters that kept none of their rows, or None.
 
-    From 1.0.41. Each filter's observation is in the coverage the answer reads, by its step.
+    From 1.0.46. Each filter's observation is in the coverage the answer reads, by its step.
     The step record carries them to a plan revision, which reads saved step rows and not the
     coverage. A record over ``CALCULATION_OBSERVATION_MAX_CHARS`` keeps each column's range
     and leaves out the values asked for; past that, the codes and counts.
@@ -1572,7 +1572,7 @@ STATEMENT_NAME_CHARS = 200
 
 
 def _operation_contracts_were_given(told):
-    """Whether this step's author has been given every operation's contract (from 1.0.41)."""
+    """Whether this step's author has been given every operation's contract (from 1.0.46)."""
     return any(
         isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
         and item.get("check") == "statement_operation_unknown"
@@ -1598,7 +1598,7 @@ def _judge_author_statement(program, source_headers, told):
     step has reached. Anything else is refuted with what the schema or the preparation holds.
 
     An operation is named in the author's words, and its name says nothing of what it means.
-    From 1.0.41 an operation the schema names is refuted with that operation's contract, and
+    From 1.0.46 an operation the schema names is refuted with that operation's contract, and
     the first statement of any other gets every operation's contract
     (``statement_operation_unknown``): the operations it could mean, with no list that maps
     words to operations. A statement made after that stands. Before, any name but an exact

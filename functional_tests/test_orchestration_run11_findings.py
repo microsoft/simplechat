@@ -263,7 +263,7 @@ def test_a_date_columns_range_is_shown_and_a_filter_that_keeps_nothing_says_what
     result = run(spec, {"flights": content})
     assert result["records"] == []
     # What the filter asked of each column, and what those columns hold where they read as
-    # dates or numbers (1.0.41: an observation with a closed code; text is listed without a
+    # dates or numbers (1.0.46: an observation with a closed code; text is listed without a
     # range). The day it asked for is past the days the table holds.
     assert result["coverage"]["steps"][0]["observation"] == {
         "code": "filter_outside_data_range", "step": "yesterday", "rows_given": 4, "rows_kept": 0,

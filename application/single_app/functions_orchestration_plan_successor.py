@@ -322,7 +322,7 @@ class PlanRevision:
             entry = {'step_id': step_id, 'capability_id': step.get('capability_id')}
             failure = row.get('failure') if isinstance(row.get('failure'), dict) else {}
             # What the step's record observed, typed and with its closed code: for a calculation,
-            # its filters that kept no rows and what the data holds (from 1.0.41).
+            # its filters that kept no rows and what the data holds (from 1.0.46).
             observed = _finding_shown(row.get('observation'))
             observed = {'observation': observed} if observed else {}
             if step_id in self.kept:

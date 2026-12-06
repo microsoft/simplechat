@@ -2,12 +2,12 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.41
+Version: 1.0.46
 Implemented in: 1.0.2
 Where a refusal is in the report added in: 1.0.9
 A failed search that does not end its step added in: 1.0.19
 A thread that could not be read is told from a thread with no run in: 1.0.23
-An operation the schema does not name is first given every operation's contract in: 1.0.41
+An operation the schema does not name is first given every operation's contract in: 1.0.46
 
 This test ensures that a calculation author's statement that no program can be written is
 checked against the schema and the preparation, that a file refused for its content names
@@ -85,7 +85,7 @@ def test_an_authors_statement_is_checked_against_the_schema_and_the_preparation(
         check, feedback = _judged(said)
         assert check == "statement_names_nothing" and feedback["kinds"] == list(native.STATEMENT_KINDS)
 
-    # What neither holds stands, as the fact that was checked. From 1.0.41 an operation the
+    # What neither holds stands, as the fact that was checked. From 1.0.46 an operation the
     # schema does not name is first answered with every operation's contract, and the
     # statement stands once its author has been given them.
     check, feedback = _judged({"missing": "operation", "name": "pivot"})

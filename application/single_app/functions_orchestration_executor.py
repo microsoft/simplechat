@@ -796,7 +796,7 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
         # Which of a research step's searches returned nothing, by position and the provider's
         # code (from 1.0.19), and which of a calculation's filters kept none of their rows,
-        # with what they asked for and what the data holds (from 1.0.41). A plan revision reads
+        # with what they asked for and what the data holds (from 1.0.46). A plan revision reads
         # it. Server-only: public_step_record does not name it.
         record['observation'] = deepcopy(observation)
     record['role'] = step['role']

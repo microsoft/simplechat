@@ -243,7 +243,7 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # 1.0.2: the author's statement that no program can be written names one thing, and
         # the server checks the name against the schema and the preparation.
         "statement_refuted", "statement_stands", "statement_unnamed", "statement_at_review",
-        # 1.0.41: an operation named in the author's own words is given every operation's
+        # 1.0.46: an operation named in the author's own words is given every operation's
         # contract once; a statement after that stands, in whatever words.
         "statement_paraphrased",
     ],
@@ -616,13 +616,13 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert "rejected_program" not in second
                 assert second["rejection"]["feedback"]["operation"] == "join"
                 assert "join" in second["rejection"]["feedback"]["operations"]
-                # 1.0.41: with the contract of the operation it named.
+                # 1.0.46: with the contract of the operation it named.
                 contract = second["rejection"]["feedback"]["contract"]
                 assert contract["operation"] == "join"
                 assert "full" in contract["parameters"]["how"]["enum"]
                 assert "relational_statement_refuted" in second["instructions"]
             elif mutation == "statement_stands":
-                # The schema has no such operation. From 1.0.41 the first statement is given
+                # The schema has no such operation. From 1.0.46 the first statement is given
                 # every operation's contract, once; the same statement after that stands, the
                 # author is not asked again, and the same plan is not run again.
                 assert result["status"] == "failed", result
