@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.9 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.8 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.7 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.6 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -448,6 +449,19 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.42)**
+
+#### Bug Fixes
+
+*   **A File Is Not Failed While Its Run Is Working**
+    *   Since 1.0.19 a file that nothing works on for 240 seconds (two of its leases) is failed with `output_wait_limit`. The rule read only the file's own record. In the sixteenth test run a Word file was failed at 259 seconds while its run was still checking a parallel step's answer. Nothing could have made the file's attempt in that time: the run makes it under its own execution lease, and the scheduler claims the run before it makes one.
+    *   A live execution lease on the file's run now stops the clock, as a live lease on the file does. Otherwise the wait counts from the later of the moment the file became due and the end of the run's last lease. A run lease that expired with no successor is still caught.
+    *   The rule is applied to the file and its run as the failure's write reads them, and the write is conditional on both, so a claim of either made meanwhile keeps the file.
+    *   A run that needs the person's sign-in now makes the next attempt at each of its files that is due. The scheduler leaves all of such a run's files to it, but the run tried again only a file whose results named an external source, so its other files were never tried again.
+    *   The wait records gain `run_lease_live` and `run_lease_ended_seconds`: codes and durations only.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_output_store.py`, `functions_orchestration_rendering.py`, `test_orchestration_output_wait_run_lease.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_OUTPUT_WAIT_RUN_LEASE_FIX.md`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
+
 ### **(v1.0.38)**
 
 #### Bug Fixes
@@ -651,13 +665,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The check read the answer after the server had put each generated image in its token's place, and was told so, so a correction could not put a token back.
     *   With **Check Answers Claim By Claim** on, the check and its corrections read each image token where its author wrote it, as they read chart tokens. With it off, the check reads the images placed, as before.
     *   (Ref: `functions_orchestration_composition.py`, `test_orchestration_answer_redesign.py`, `test_orchestration_run13_findings.py`)
-
-### **(v1.0.7)**
-
-#### Bug Fixes
-
-*   **Dependency Updates From Dependabot, In One Change**
-    *   Eleven Dependabot pull requests, all opened against `main`, are applied together on Development: GitHub Actions (CodeQL 4.39.5, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2, azure/login 3.1.0), the Python tool and build pins (cryptography 50.0.0, pytest 9.0.3, uv 0.13.4, pip 26.2, setuptools 84.1.0, wheel 0.46.2), the docs site gems (addressable 2.10.0, nokogiri 1.19.5, activesupport 8.0.5.2) and fast-xml-parser 5.12.0 for the Playwright workspace tests.
-    *   The Python locks and their release-evidence ledgers were regenerated with `lock_python_dependencies.py` instead of keeping Dependabot's hand-edited lock text. wheel 0.46 now depends on `packaging`, so the build lock gains `packaging==26.3`. The docs `Gemfile` pins follow the new `Gemfile.lock`.
-    *   The compiled gh-aw workflow keeps `gh-aw-actions/setup` 1.2.2, because the model catalog check recompiles it with gh-aw 1.2.2 and fails on any difference. Moving it needs a gh-aw upgrade and a recompile.
-    *   (Ref: `.github/workflows/`, `scripts/requirements-*.txt`, `scripts/*.lock.json`, `docker-customization/requirements-build.lock.*`, `docs/Gemfile`, `docs/Gemfile.lock`, `ui_tests/playwright-workspaces/package-lock.json`, `check_dependency_pins.py`)
