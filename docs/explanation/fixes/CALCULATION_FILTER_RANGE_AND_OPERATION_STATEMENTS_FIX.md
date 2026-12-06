@@ -225,6 +225,8 @@ No prompt text, plan schema or relational grammar text changed.
   - `statement_refuted` checks the `join` contract.
 - `functional_tests/test_orchestration_run11_findings.py`: the 0.261.546 test now reads
   `observation`.
+- `functional_tests/test_orchestration_run15_findings.py`: a "pivot" statement first gets
+  every operation's contract, and stands once they were given.
 
 ## Validation
 

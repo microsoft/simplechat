@@ -2,11 +2,12 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.23
+Version: 1.0.41
 Implemented in: 1.0.2
 Where a refusal is in the report added in: 1.0.9
 A failed search that does not end its step added in: 1.0.19
 A thread that could not be read is told from a thread with no run in: 1.0.23
+An operation the schema does not name is first given every operation's contract in: 1.0.41
 
 This test ensures that a calculation author's statement that no program can be written is
 checked against the schema and the preparation, that a file refused for its content names
@@ -84,8 +85,16 @@ def test_an_authors_statement_is_checked_against_the_schema_and_the_preparation(
         check, feedback = _judged(said)
         assert check == "statement_names_nothing" and feedback["kinds"] == list(native.STATEMENT_KINDS)
 
-    # What neither holds stands, as the fact that was checked.
-    assert _judged({"missing": "operation", "name": "pivot"}) == {"missing": "operation", "name": "pivot"}
+    # What neither holds stands, as the fact that was checked. From 1.0.41 an operation the
+    # schema does not name is first answered with every operation's contract, and the
+    # statement stands once its author has been given them.
+    check, feedback = _judged({"missing": "operation", "name": "pivot"})
+    assert check == "statement_operation_unknown" and feedback["statement_stands_when_made_again"] is True
+    assert {item["operation"] for item in feedback["operation_contracts"]} == set(relational_operation_names())
+    contracts_given = [{"category": native.STATEMENT_REFUTED, "check": "statement_operation_unknown"}]
+    assert _judged({"missing": "operation", "name": "pivot"}, contracts_given) == {
+        "missing": "operation", "name": "pivot",
+    }
     assert _judged({"missing": "column", "name": "tax"}) == {"missing": "column", "name": "tax"}
     assert _judged({"missing": "dataset", "name": "refunds"}) == {"missing": "dataset", "name": "refunds"}
     reached = [{
