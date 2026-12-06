@@ -2,10 +2,10 @@
 # test_orchestration_claim_check.py
 """
 Functional test for the check of an answer claim by claim.
-Version: 1.0.45
+Version: 1.0.49
 Implemented in: 1.0.4; corrections from findings and the setting on by default in 1.0.8;
 server-numbered parts, items from the person's request, findings counted once, support by
-knowledge basis, every finding back to the answer step and emptied structures in 1.0.45
+knowledge basis, every finding back to the answer step and emptied structures in 1.0.49
 Checker stand-in returns an aspect from: 1.0.6
 
 This test ensures that the server divides an answer into numbered parts by the grammar of
@@ -252,7 +252,7 @@ def test_an_answer_whose_claims_all_hold_passes_in_four_small_calls():
 def test_each_kind_of_claim_is_decided_by_its_own_rule():
     print("Testing the rules that decide whether a claim holds...")
     # A claim no piece supports is one finding, in its own words. The item it addresses is
-    # addressed, so it is not also missing (from 1.0.45).
+    # addressed, so it is not also missing (from 1.0.49).
     requirements, record = _assess(Model(verdicts={"u1": {"contract_file": "supports"}}))
     assert requirements["supported_claims"]["status"] == "unsupported"
     assert SUPPLIER in requirements["supported_claims"]["reason"]
@@ -292,7 +292,7 @@ def test_each_kind_of_claim_is_decided_by_its_own_rule():
     }]
     assert record["counts"]["does_not_follow_finding_count"] == 1
 
-    # Which claims need a supporting piece follows the step's knowledge basis (from 1.0.45).
+    # Which claims need a supporting piece follows the step's knowledge basis (from 1.0.49).
     general_answer = f"{ANSWER} Northwind makes paper."
     general = {**LABELS, "u5": ("general", [], [])}
     requirements, _record = _assess(Model(labels=general), answer=general_answer)
@@ -556,7 +556,7 @@ def test_every_finding_goes_back_to_the_answer_step():
     model = Model(labels=_corrected_labels, verdicts={"u1": {"contract_file": "supports"}})
     answer, state = _check(model, checkpoint=states.append, answer_again=answer_again)
     assert answer == CORRECTED and state["status"] == "complete" and state["corrections"] == 1
-    # The finding in the answer's own words; the answer step has its inputs (from 1.0.45).
+    # The finding in the answer's own words; the answer step has its inputs (from 1.0.49).
     assert given == [(ANSWER, [{"kind": "unsupported", "sentence": SUPPLIER}])]
     assert state["correction_actors"] == ["answer"]
     # The items are listed once; only the sentence that changed is asked again.
@@ -591,7 +591,7 @@ def test_only_a_contradicted_claim_withholds_an_answer():
     answer, state = _check(Model(verdicts={"u1": {"contract_file": "supports"}}))
     assert answer == ANSWER and state["status"] == "incomplete"
     assert state["reason_code"] == "completeness_requirements_unmet"
-    # An unsupported claim is delivered, with the caveat naming it (from 1.0.45).
+    # An unsupported claim is delivered, with the caveat naming it (from 1.0.49).
     assert completeness.answer_deliverable_with_gaps(state) is True
     report = {**completeness.public_completeness_report(state), "delivered_with_gaps": True}
     assert completeness.unmet_requirements_note([report]) == (

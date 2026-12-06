@@ -1,7 +1,7 @@
 # Orchestration Claim Check Redesign Fix
 
-Version: 1.0.45
-Fixed in: 1.0.45
+Version: 1.0.49
+Fixed in: 1.0.49
 
 ## Issue
 
@@ -213,7 +213,7 @@ it.
   `functional_tests/test_workflow_runtime_integration.py` (15): passed unchanged.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
 
-| | Before (1.0.28) | After (1.0.45) |
+| | Before (1.0.28) | After (1.0.49) |
 | --- | --- | --- |
 | What a check reads of the answer | Copies one call made of its claims | Parts the server numbered |
 | A copy that differs by a character | The check could not be made | Nothing is copied |

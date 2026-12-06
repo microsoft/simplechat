@@ -20,7 +20,9 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.45 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.49 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.47 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.46 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -30,8 +32,8 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.9 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.11 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
+| v1.0.9 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.8 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.7 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.6 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -450,7 +452,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.45)**
+### **(v1.0.49)**
 
 #### Bug Fixes
 
@@ -466,6 +468,48 @@ This page includes the latest release notes inline. Older release sections are s
     *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
+
+### **(v1.0.47)**
+
+#### Bug Fixes
+
+*   **Ask AI Edits Diagrams And Charts With The Conversation's Model**
+    *   Ask AI on a Mermaid diagram or a chart in a chat reply always failed with "The diagram could not be updated" or "The chart could not be updated". It built its own client from the classic single chat model settings instead of the model connections chat uses, and it always sent `max_tokens` and `temperature`, which reasoning models refuse.
+    *   The edit now uses the model a chat turn from the same user would: the one the composer has selected, authorized for that user by chat's own resolver, or the default when none is selected. In a shared conversation it is the asking participant's own model. A model the user may not use is refused with "The selected model is unavailable. Choose an enabled model you can access."
+    *   The request's parameters come only from the model's declared reasoning capability: `max_completion_tokens` for a reasoning model, `max_tokens` and `temperature` for a non-reasoning one, and neither when the catalog declares nothing. No model name is examined, and a refused request is not retried.
+    *   When the provider refuses the edit, the log record has its HTTP status, error code, error type and parameter, and the model connection's provider and source: no message text, endpoint, key or deployment name. The reader sees only the generic message.
+    *   A reply cut off at the length limit is reported as such instead of as a broken diagram or chart, and the V2 fallback message now says "chart" for charts.
+    *   Not yet measured by a run in the deployed app.
+    *   (Ref: `functions_block_revision_assist.py`, `route_backend_chats.py`, `route_backend_collaboration.py`, `functions_appinsights.py`, `functions_image_instruction_options.py`, `chatStore.ts`, `Composer.tsx`, `test_block_assist_model_connection.py`, `ASK_AI_BLOCK_EDIT_MODEL_CONNECTION_FIX.md`)
+
+*   **Image Instructions Are Read With The Conversation's Model**
+    *   The step that turns an image instruction such as "make the background transparent" into rendering options used the classic single chat model settings. It now uses the same model as Ask AI on diagrams and charts: the one the composer has selected, authorized for the person asking, or the default.
+    *   The prompt always includes the options schema. Strict structured output is requested only when the model connection declares it, and the length options follow the declared reasoning capability.
+    *   When the instruction cannot be read, the edit still goes ahead without options, as before. The log now records why, with a short code and the provider's own error codes.
+    *   (Ref: `functions_model_connection_requests.py`, `functions_image_instruction_options.py`, `functions_image_edit.py`, `route_backend_chats.py`, `route_backend_collaboration.py`, `chatStore.ts`, `test_image_instruction_rendering_options.py`)
+
+*   **Model Catalog Declares Reasoning For The o-Series And GPT-4.1 Family**
+    *   Catalog revision 2 declares `reasoning` where the publisher's model page states it: on for o1, o3, o3-mini and o4-mini, off for gpt-4.1, gpt-4.1-mini and gpt-4.1-nano. These models now get explicit length options from Ask AI and the image instruction reader.
+    *   gpt-4o and gpt-4o-mini stay undeclared, because their pages do not say.
+    *   (Ref: `model_capabilities.json`, `model-catalog/release.json`, `MODEL_CAPABILITY_CATALOG.md`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `test_model_catalog_rebase_integration.py`)
+
+### **(v1.0.46)**
+
+#### Bug Fixes
+
+*   **A Calculation Filter That Keeps No Rows Says What The Data Holds**
+    *   In run 16 a question about "yesterday" resolved to 2026-12-05, while the data held one frozen day, 2026-11-15. The calculation's date filter kept 0 of 300 rows, and nothing told the answer which dates the data holds.
+    *   A filter that is given rows and keeps none now carries a typed observation with a closed code: `filter_outside_data_range` when what it asks lies past what its columns hold, otherwise `filter_matched_no_rows`.
+    *   For each column it compares with written values, the observation lists the values it asked for and, for dates, times and numbers, the column's earliest and latest (or lowest and highest) value. The range is read the way the comparison reads it, and a comparison without a declared type is read by how its column reads.
+    *   The observation is in the calculation's coverage, which the answer step reads whole. It is also in the step's record, bounded to 6,000 characters, and a plan revision now shows a step's saved observation. It replaces the untyped `kept_no_rows` note of 0.261.546.
+    *   The log and the turn ledger keep the code and counts only.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_plan_successor.py`, `test_orchestration_calculation_filter_range_statements.py`, `CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md`)
+*   **A Calculation Author's "That Operation Does Not Exist" Is Answered With The Grammar's Contracts Once**
+    *   An author's statement that no operation can compute a step was refuted only when it named an operation exactly. In run 16, 18 of 20 `calculation_program_invalid` runs ended on statements such as "no union or row stacking" and "no full outer join", while `stack` and `join` with `how: "full"` exist.
+    *   The first such statement now gets a typed finding, `statement_operation_unknown`, with every operation's contract, read from the schema: its parameters, which are required, and the values each closed one takes. No list maps words to operations.
+    *   A statement made after that stands, as before, so it is one round per step. A statement that names an operation exactly is refuted with that operation's contract, and column, dataset and limit statements are unchanged.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `test_orchestration_calculation_filter_range_statements.py`, `test_orchestration_relational_results.py`, `CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md`)
 
 ### **(v1.0.42)**
 
@@ -599,50 +643,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The comparison now keeps each reply's text without the spaces and line breaks around it, where the reply becomes its text, as the other comparison paths and document analysis already did. With one target the report is that text; with several it is the text of the reply that reduces them, trimmed the same way.
     *   The saved result's rules are unchanged, so saved runs, and runs recovered with them, read as before, and a result saved by this version reads on an earlier one.
     *   (Ref: `functions_document_comparison.py`, `test_orchestration_comparison_reply_whitespace.py`, `ORCHESTRATION_COMPARISON_REPLY_WHITESPACE_FIX.md`)
-
-### **(v1.0.11)**
-
-#### New Features
-
-*   **A Calculation Can Stack Tables That Have The Same Columns**
-    *   Two quarters of one export, or one report per region, could not be added together into one table: a calculation could only join tables.
-    *   A calculation can now append tables that have the same columns into one, and keeps which table each row came from, so a total can be given per table or for all of them.
-    *   Tables whose columns differ are not stacked. The calculation is told which tables differ and which columns each one lacks, holds twice or reads differently (a number in one table and a date in another), and corrects its program.
-    *   (Ref: `functions_tabular_relational.py`, `test_orchestration_calculation_stack_dates_readings.py`, `TABULAR_CALCULATION_STACKING_DATE_FORMATS_AND_READINGS.md`)
-
-*   **Dates Written Another Way Can Be Read In A Calculation**
-    *   A calculation read only dates written as 2026-03-15. A column of dates written 03/15/2026 or 15 Mar 2026 2:30 PM was not read as dates.
-    *   The preparation now lists, for each column, the date formats that read every one of its cells, as it already shows the decimal mark. The calculation declares the format the table uses, and every date in that column is then read with it: in a match by effective date, a comparison, the days between two dates, a date shifted by days, the earliest and latest date, and a running total in date order. When two formats both read every cell (01/02/2026), both are listed and the calculation chooses; nothing is guessed.
-    *   A cell the declared format does not read stops the calculation, which is told the column, the format and how many cells it does not read.
-    *   (Ref: `functions_tabular_date_formats.py`, `functions_tabular_relational.py`, `functions_tabular_merge.py`, `TABULAR_CALCULATION_STACKING_DATE_FORMATS_AND_READINGS.md`)
-
-#### Bug Fixes
-
-*   **A Calculation That Reads A Column Against How It Is Written Is Told So**
-    *   The preparation shows how each column is read: as numbers, dates, true or false, or text, and with which decimal mark. A calculation could still declare another reading, such as a total of a date column or a decimal comma over a column written with a decimal point, and the mistake surfaced later as a value that could not be read.
-    *   Such a declaration is now caught before the calculation reads the column. The calculation is told the column, how it is read and what it declared, and corrects its program. A column that reads correctly either way stays the calculation's choice.
-    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `test_tabular_relational_calculations.py`, `test_tabular_formatted_numbers_and_column_profile.py`)
-
-### **(v1.0.9)**
-
-#### New Features
-
-*   **Word And PDF Content Is Checked When It Is Written**
-    *   A Word or PDF file whose content broke one of the file's rules was refused only when the file was rendered, after the content was kept. The planner was told the rule, but the content's author was not.
-    *   Content prepared for a Word or PDF file is now laid out with that file's own rules when it is written. A rule it breaks goes back to its author with the file's format, the rule, where in the content it is and the measurements, for the same bounded correction a slide deck gets. Content still refused once the correction is spent is kept, and its file step refuses it under the same rule.
-    *   A size rule, such as a table with more columns than Word allows, is now a refusal of the content, so the same content is not rendered again unchanged.
-    *   **Check Word and PDF content when it is written** (Admin Settings, Chat Orchestration) is on by default. It adds the time of one render for each such file. Off, the rules apply only when the file is rendered.
-    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_composition.py`, `functions_office_file_renderers.py`, `admin_settings_fields.py`, `test_orchestration_prepared_file_content_check.py`, `ORCHESTRATION_FILES_AND_RUN_ENDINGS_FIX.md`)
-
-#### Bug Fixes
-
-*   **A Finished Run Is Reported As It Was Saved**
-    *   An error raised after a run was closed, for example while its outcome was logged, made the page report the run as failed with its message not saved, although the answer was saved and the run's record said it had completed.
-    *   What the page is told is now built from the record as it is saved, before the run is closed. An error after that is logged with its stage and changes nothing the page is told.
-    *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_close.py`, `ORCHESTRATION_FILES_AND_RUN_ENDINGS_FIX.md`)
-
-*   **File Renders And Answer Publication Can Be Traced From The Log**
-    *   A render attempt's record now holds the time of each part of the render (reading the content, the content check, layout, writing the file, storing it and the checks around it), the file's format, size and counts, and for a refused file the rule, where it is, the measurements and the renderer's own code. A file not found after it was stored says whether the file or its message was missing.
-    *   An answer that is not confirmed when it is read back after it was published is logged with which read it was, how it ended, its status code, the time since the publish and how the publish ended.
-    *   Codes, counts and times only: no message text, content or user identifier.
-    *   (Ref: `functions_orchestration_rendering.py`, `functions_orchestration_execution.py`, `functions_orchestration_recovery.py`, `functions_orchestration_artifacts.py`, `functions_orchestration_executor.py`, `functions_appinsights.py`)

@@ -7,7 +7,7 @@ supported". That call is the first to fail when the evidence is large, and one v
 all claims gives a correction nothing to act on.
 
 Here the server numbers the parts of the answer and asks small, closed questions about them,
-and it combines the answers by fixed rules. From 1.0.45 nothing is copied: before, one call
+and it combines the answers by fixed rules. From 1.0.49 nothing is copied: before, one call
 copied every claim's words out of the answer, and a copy that differed by a character was an
 error of the check, and a word it left out was a part nothing checked.
 
@@ -20,7 +20,7 @@ error of the check, and a word it left out was a part nothing checked.
 2. Items. One call reads the person's request, divided the same way, and the deliverables the
    approved plan gives this answer, and lists what the answer must provide. Each item names the
    parts of the request or the deliverables it comes from. The planner's instruction to the
-   step is not read: before 1.0.45 the items came from it, and lines such as "Create a
+   step is not read: before 1.0.49 the items came from it, and lines such as "Create a
    self-contained Markdown answer" were checked as requests and shown to people. Items are
    listed once for a request.
 3. Labels. Calls of at most ``MAX_LABEL_UNITS`` parts give each part its role (a kind of claim,
@@ -33,7 +33,7 @@ error of the check, and a word it left out was a part nothing checked.
    claims it rests on.
 
 The step's knowledge basis decides which claims need a supporting piece (``decide``; from
-1.0.45, before which a claim's kind alone did, so values a general-knowledge answer was given
+1.0.49, before which a claim's kind alone did, so values a general-knowledge answer was given
 were unsupported). A requested item is missing only when no part of the answer addresses it,
 so a claim that does not hold is one finding and never also a missing item. One call per kind
 is the smallest case of the same procedure: there is no other path. Nothing here reads the
@@ -41,7 +41,7 @@ wording of an answer to decide anything, and an error in any call is an error of
 never a pass.
 
 Every finding goes back to the answer step, which writes the answer again from its inputs
-(section 6.4). Before 1.0.45 a claim that did not hold went to an edit that was given no
+(section 6.4). Before 1.0.49 a claim that did not hold went to an edit that was given no
 evidence: it removed what it could not confirm and left empty tables, charts and sections
 behind. A correction that empties a structure of the answer is now a finding of its own
 (``emptied_structures``). After a correction a claim whose wording did not change keeps its
@@ -54,7 +54,7 @@ import re
 from collections import Counter
 from copy import deepcopy
 
-# 3 from 1.0.45: the server numbers the parts of the answer, and items come from the person's
+# 3 from 1.0.49: the server numbers the parts of the answer, and items come from the person's
 # request. A record saved under an earlier version is not used for a check made under 3.
 CLAIM_CHECK_VERSION = 3
 # How a satisfied requirement was met. The answer check reads these from here.
@@ -64,15 +64,15 @@ MET_BY_NOT_MET = "not_met"
 CLAIM_KINDS = ("source", "absence", "conclusion", "context", "general")
 # The parts of an answer that state nothing true or false.
 PART_KINDS = ("heading", "connective", "citation", "address")
-# The rest of the part before it, in the same block, which the numbering divided (from 1.0.45).
+# The rest of the part before it, in the same block, which the numbering divided (from 1.0.49).
 CONTINUATION = "continuation"
 UNIT_ROLES = (*CLAIM_KINDS, *PART_KINDS, CONTINUATION)
 # A chart or an image the server places at a token. It provides what it shows and states
-# nothing the evidence is asked about (from 1.0.45).
+# nothing the evidence is asked about (from 1.0.49).
 PLACED = "placed"
 VERDICTS = ("supports", "contradicts", "silent")
 FINDING_KINDS = ("missing", "unsupported", "contradicted", "does_not_follow")
-# A finding about a correction, not about the answer it corrected (from 1.0.45).
+# A finding about a correction, not about the answer it corrected (from 1.0.49).
 EMPTIED = "emptied"
 # Who acts on a check's findings: the answer step, writing the answer again from its inputs.
 ACTOR_ANSWER = "answer"
@@ -107,7 +107,7 @@ _NEEDS_SUPPORT = {
 }
 _NEEDS_SUPPORT_SOURCES = frozenset(("source", "context", "general"))
 # What a requirement the check left unmet says to the person, in closed words followed by the
-# person's own words or the answer's (from 1.0.45). Never the planner's instruction.
+# person's own words or the answer's (from 1.0.49). Never the planner's instruction.
 SHOWN_MISSING = "Part of what you asked for may not be covered"
 SHOWN_UNSUPPORTED = "Some statements could not be confirmed against the sources"
 SHOWN_CONTRADICTED = "A source states otherwise than"
@@ -184,7 +184,7 @@ REPLY_PROBLEMS = {
     "conclusion_invalid": "Each judgment needs follows, true or false, and a reason.",
 }
 
-# What a correction can leave without content (from 1.0.45), and what its author is told.
+# What a correction can leave without content (from 1.0.49), and what its author is told.
 EMPTIED_RULES = {
     "fence": "A fenced block, such as a chart or a diagram, that held content holds none.",
     "table_column": "A table column that held values holds none.",
@@ -599,7 +599,7 @@ def empty_structures(candidate, *, json_text=False):
 
 
 def emptied_structures(before, after, *, json_text=False):
-    """The structures a correction left without content, as findings of its own (from 1.0.45).
+    """The structures a correction left without content, as findings of its own (from 1.0.49).
 
     A structure counts when the corrected answer has more of it without content than the answer
     it corrected. A structure removed with what it held is not one.
@@ -944,7 +944,7 @@ def _listed(texts, limit=3):
 
 def claim_findings(claims, outcomes, items, addressed):
     """Each claim that does not hold and each requested item no part of the answer addresses:
-    what the check found, in the answer's own words. Each is one finding (from 1.0.45): an item
+    what the check found, in the answer's own words. Each is one finding (from 1.0.49): an item
     a claim addresses is not missing, whether or not that claim holds."""
     findings = []
     by_id = {claim["id"]: claim for claim in claims}
@@ -986,7 +986,7 @@ def correction_actor(findings):
     """Who acts on a check's findings (section 6.4), or None when nothing can act on them.
 
     Every finding goes to the answer step, which writes the answer again from its inputs: it
-    is given the evidence a claim is checked against (from 1.0.45).
+    is given the evidence a claim is checked against (from 1.0.49).
     """
     kinds = {finding.get("kind") for finding in findings or () if isinstance(finding, dict)}
     return ACTOR_ANSWER if kinds & set(FINDING_KINDS) else None
@@ -1025,7 +1025,7 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
     With ``obligations`` (the application's three for an answer written from what is
     available) the result is those three. Without them it is one requirement per requested item
     and one for the claims. An item's requirement says only whether a part of the answer
-    addresses it; whether what addresses it holds is the claims' requirement (from 1.0.45).
+    addresses it; whether what addresses it holds is the claims' requirement (from 1.0.49).
     ``shown`` is what a requirement left unmet says to the person.
     """
     findings = claim_findings(claims, outcomes, items, addressed)

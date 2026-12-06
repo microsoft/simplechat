@@ -372,6 +372,7 @@ def revise_image_message(
     reload_message=None,
     operation='',
     submission_id=None,
+    model_selection=None,
 ):
     """Produce a new version of an image message and store it, mutating ``message_doc``.
 
@@ -395,6 +396,10 @@ def revise_image_message(
     result's ``submission`` says whether the request repeats that exchange or reused its id for a
     different instruction, and ``message`` holds what was stored. The image generated for it is
     left unused.
+
+    ``model_selection`` is the chat model the request names, as ``read_model_selection`` reads
+    it. An instruction is read for rendering options on that model, bound for ``author_id``,
+    the person asking, or on the default when it names none.
     """
     from functions_message_image_revisions import (
         ORIGIN_AI,
@@ -466,6 +471,7 @@ def revise_image_message(
         rendering = resolve_instruction_image_options(
             settings, normalized_instruction, capability,
             explicit={'size': size, 'quality': quality, 'background': background},
+            user_id=author_id, model_selection=model_selection,
         )
         size, quality, background = rendering['size'], rendering['quality'], rendering['background']
     elif revision_origin == ORIGIN_PROMPT:

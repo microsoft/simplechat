@@ -7572,7 +7572,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     def invoke(messages, stage, *, response_format=None):
         if stage == 'completeness_correct' and output_kind == 'text':
             # A correction of a text answer replies with the object {"candidate": text}, read
-            # by the server (from 1.0.45), as in a chat. A plain reply was used as it came, so
+            # by the server (from 1.0.49), as in a chat. A plain reply was used as it came, so
             # one in the shape of its input was saved as the task's result.
             return ask_for_candidate(
                 candidate_messages(messages),

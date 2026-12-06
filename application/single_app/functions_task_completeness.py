@@ -89,7 +89,7 @@ status use not_met.
 CLAIM_CHECK_POLICY_KEY = "claim_check"
 CLAIM_CHECK_SETTING = "enable_chat_orchestration_claim_check"
 # The calls a check makes, by stage: the whole-answer check, and the four calls of a check
-# made claim by claim (from 1.0.45 the items and the labels of the answer's numbered parts
+# made claim by claim (from 1.0.49 the items and the labels of the answer's numbered parts
 # replace one listing that copied the answer). Corrections are counted apart, by who made them.
 CHECK_CALL_STAGES = (
     ("whole_answer", "completeness_check"), ("items", "completeness_claim_items"),
@@ -100,7 +100,7 @@ CORRECTION_CALL_STAGES = (("correction", "completeness_correct"),)
 # Who corrected an answer. The correction that existed before is given everything: it
 # corrects a broken format (``format``) and, where the check is made on the whole answer, the
 # answer's content (``rewrite``). Under the check made claim by claim the content goes back to
-# the answer step, which writes it again from its inputs (section 6.4; from 1.0.45 for every
+# the answer step, which writes it again from its inputs (section 6.4; from 1.0.49 for every
 # finding, before which a claim that did not hold went to an edit given no evidence).
 ACTOR_FORMAT = "format"
 ACTOR_REWRITE = "rewrite"
@@ -108,7 +108,7 @@ CORRECTION_ACTORS = (ACTOR_FORMAT, ACTOR_REWRITE, ACTOR_ANSWER)
 # Why corrections ended with an answer whose check did not pass: a finding the last
 # correction was given came back unchanged (section 6.4).
 CORRECTION_REPEATED = "completeness_correction_repeated"
-# Why a correction was not used (from 1.0.45): it left a structure of the answer without
+# Why a correction was not used (from 1.0.49): it left a structure of the answer without
 # content, again after it was told so once. The answer it corrected is kept.
 CORRECTION_EMPTIED = "completeness_correction_emptied"
 # What a check made claim by claim keeps of its last check, for the run's log.
@@ -120,7 +120,7 @@ _CLAIM_COUNT_FIELDS = (
     "general_claim_count",
 )
 # A correction of a text answer replies with one JSON object, whose candidate is the answer
-# (from 1.0.45). A plain reply had no edge the server could read: an edit that copied its
+# (from 1.0.49). A plain reply had no edge the server could read: an edit that copied its
 # input's shape back, {"candidate": ...}, was saved and shown as the answer.
 CANDIDATE_RESPONSE_FORMAT = {
     "type": "json_schema",
@@ -164,7 +164,7 @@ _DIAGNOSTIC_RULES = frozenset({
     LIMIT_INPUT, LIMIT_CALLS, "not_json", "not_an_object", "too_many",
     "item_invalid", "verdicts_incomplete", "verdict_invalid",
     "conclusions_incomplete", "conclusion_invalid",
-    # From 1.0.45: the items, the labels of the answer's numbered parts, the size of the
+    # From 1.0.49: the items, the labels of the answer's numbered parts, the size of the
     # answer, and a correction's reply that was not the object it is asked for.
     LIMIT_UNITS, "items_required", "labels_incomplete", "label_invalid", "continuation_invalid",
     "candidate_object_required",
@@ -660,7 +660,7 @@ def fails_content_check(finding):
 # claim the evidence does not support or contradicts is never delivered.
 DELIVERABLE_UNMET_STATUSES = frozenset(("missing", "uncertain"))
 # Under the check made claim by claim only a claim a source contradicts withholds an answer
-# (from 1.0.45). A claim no supplied piece supports is delivered, with the caveat naming it.
+# (from 1.0.49). A claim no supplied piece supports is delivered, with the caveat naming it.
 CLAIM_CHECK_DELIVERABLE_STATUSES = frozenset(("missing", "uncertain", "unsupported"))
 # What the reply's caveat may list: every status an answer is delivered with.
 _NOTED_STATUSES = DELIVERABLE_UNMET_STATUSES | CLAIM_CHECK_DELIVERABLE_STATUSES
@@ -726,7 +726,7 @@ def unmet_requirements_note(reports):
     ``reports`` are public completeness reports of the turn's steps. Each line says what
     was asked for, never how the check reasoned about it (from 0.261.553). Under the check made
     claim by claim each requirement carries the line itself, ``shown``: closed words followed by
-    the person's own words or the answer's (from 1.0.45). Otherwise an obligation the
+    the person's own words or the answer's (from 1.0.49). Otherwise an obligation the
     application defines has its own plain sentence, and one the check discovered is stated as
     the requirement, flattened to one plain line. A presentation finding is not a gap in what
     the answer says, so it is never listed (from 1.0.6).
@@ -752,7 +752,7 @@ def unmet_requirements_note(reports):
 
 
 def candidate_from_reply(reply):
-    """The answer a correction's reply holds: the value of its one key, candidate (from 1.0.45).
+    """The answer a correction's reply holds: the value of its one key, candidate (from 1.0.49).
 
     A reply that is not that object raises ``completeness_correction_invalid``; its author is
     asked once more with the rule it broke, ``CANDIDATE_REPLY_PROBLEM``.
@@ -777,7 +777,7 @@ def candidate_messages(messages):
 
 
 def ask_for_candidate(messages, ask, *, before_again=None):
-    """The answer one call's reply holds as the object ``{"candidate": text}`` (from 1.0.45).
+    """The answer one call's reply holds as the object ``{"candidate": text}`` (from 1.0.49).
 
     ``ask(messages)`` makes the call and returns its reply. A reply that is not that object is
     asked for once more, with the rule it broke (``CANDIDATE_REPLY_PROBLEM``) before the last
@@ -868,7 +868,7 @@ def check_and_correct(
 
     Under the check made claim by claim every finding goes to ``answer_again(candidate,
     findings)``, the answer step writing the answer again from its inputs (section 6.4; from
-    1.0.45, before which a claim that did not hold went to an edit given no evidence). Without
+    1.0.49, before which a claim that did not hold went to an edit given no evidence). Without
     ``answer_again`` the findings are reported and not acted on. A finding the last correction
     was given that comes back unchanged ends the corrections. ``server_owned`` are texts the
     server wrote into the answer, which the claim check does not check.
@@ -876,7 +876,7 @@ def check_and_correct(
     A correction that leaves a structure of the answer without content (a fenced block, a table
     column, the section under a heading, a list item) is not used: its author is given what it
     emptied once, as a finding, and a correction that empties again is set aside with the answer
-    it corrected kept (``CORRECTION_EMPTIED``; from 1.0.45).
+    it corrected kept (``CORRECTION_EMPTIED``; from 1.0.49).
     """
     if not policy["enabled"]:
         return candidate, {"version": REPORT_VERSION, "status": "disabled", "policy": dict(policy)}
@@ -1107,7 +1107,7 @@ def check_and_correct(
 
                 if state.get("claim_items") is not None and state.get("claim_items_version") != CLAIM_CHECK_VERSION:
                     # Items listed by an earlier version of the check are not this one's: it lists
-                    # them again from the request (from 1.0.45). A record an earlier version saved
+                    # them again from the request (from 1.0.49). A record an earlier version saved
                     # is neither resumed nor carried, by its version (functions_claim_check).
                     state.pop("claim_items", None)
                 try:
@@ -1217,7 +1217,7 @@ def check_and_correct(
         state.pop("findings_given", None)
         save()
         # The answer step is given each finding: what is wrong and where, in the answer's own
-        # words, and for a contradiction the source's words (from 1.0.45).
+        # words, and for a contradiction the source's words (from 1.0.49).
         handed = answer_findings(findings) if actor == ACTOR_ANSWER else []
         as_json = json_candidate(contract)
 
@@ -1255,7 +1255,7 @@ def check_and_correct(
             emptied = emptied_structures(current, corrected, json_text=as_json)
             if emptied and not state.get("emptied_returned"):
                 # What a correction emptied goes back to its author once in a check, with what
-                # it was given (from 1.0.45). Before, an edit that removed what it could not
+                # it was given (from 1.0.49). Before, an edit that removed what it could not
                 # confirm left empty charts, table columns and sections, and they were shown.
                 state["emptied_returned"] = True
                 state["emptied_structure_count"] = sum(finding["count"] for finding in emptied)
@@ -1267,7 +1267,7 @@ def check_and_correct(
                 on_error(type(error).__name__)
             if callable(on_diagnostic):
                 # A correction call that failed used to leave no record of what failed it. A reply
-                # that was not the object it is asked for names its rule (from 1.0.45).
+                # that was not the object it is asked for names its rule (from 1.0.49).
                 rule = (
                     getattr(error, "code", None) or getattr(error, "validation_rule", None)
                     or (error.details.get("reply_rule") if isinstance(error, CompletenessError) else None)
@@ -1283,7 +1283,7 @@ def check_and_correct(
             return stop(str(error) if isinstance(error, CompletenessError) else "completeness_correction_unavailable")
         if emptied:
             # A correction that leaves a structure without content is set aside, and the answer
-            # it corrected is kept with its findings (from 1.0.45).
+            # it corrected is kept with its findings (from 1.0.49).
             state.update(
                 status="incomplete", reason_code=CORRECTION_EMPTIED,
                 emptied_structure_count=sum(finding["count"] for finding in emptied),
@@ -1339,7 +1339,7 @@ def check_measures(state):
     if type(state.get("repeated_finding_count")) is int:
         measures["repeated_finding_count"] = state["repeated_finding_count"]
     if type(state.get("emptied_structure_count")) is int:
-        # The structures a correction left without content (from 1.0.45), and whether they
+        # The structures a correction left without content (from 1.0.49), and whether they
         # went back to its author.
         measures["emptied_structure_count"] = state["emptied_structure_count"]
         measures["emptied_returned"] = state.get("emptied_returned") is True

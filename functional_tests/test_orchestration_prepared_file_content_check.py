@@ -2,7 +2,7 @@
 # test_orchestration_prepared_file_content_check.py
 """
 Functional test for Word and PDF content checked when it is written, and the record of a render.
-Version: 1.0.45
+Version: 1.0.49
 Implemented in: 1.0.9
 
 This test ensures that content prepared for a Word or PDF file is held to that file's own
@@ -75,7 +75,7 @@ def _satisfied():
 
 
 def _candidate(text):
-    """A correction the answer check asked for, as its author returns it from 1.0.45."""
+    """A correction the answer check asked for, as its author returns it from 1.0.49."""
     return json.dumps({"candidate": text})
 
 

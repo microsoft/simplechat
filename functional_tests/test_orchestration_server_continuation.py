@@ -2,9 +2,9 @@
 # test_orchestration_server_continuation.py
 """
 Functional test for the server-side next attempt after a failed orchestration run.
-Version: 1.0.45
+Version: 1.0.49
 Implemented in: 0.261.462
-Correction replies as {"candidate": text}: 1.0.45
+Correction replies as {"candidate": text}: 1.0.49
 
 This test ensures that a failed attempt is followed by its next one on the server, after the
 browser's response has ended and without any request from a page, and that nothing is started
@@ -100,7 +100,7 @@ def test_the_server_starts_nothing_when_the_setting_is_off(real_http_harness):
     record = harness.create(
         steps=[compose_step()],
         replies=[
-            # A correction replies with the corrected answer as its one key, candidate (from 1.0.45).
+            # A correction replies with the corrected answer as its one key, candidate (from 1.0.49).
             "Evaluation", _answer_report("unsupported"), json.dumps({"candidate": "Evaluation first"}),
             _answer_report("unsupported"), json.dumps({"candidate": "Evaluation final"}), _answer_report("unsupported"),
         ],

@@ -2,9 +2,9 @@
 # test_orchestration_turn_ledger_recording.py
 """
 Functional test for what a turn writes to its ledger.
-Version: 1.0.45
+Version: 1.0.49
 Implemented in: 0.261.501
-Correction replies as {"candidate": text}: 1.0.45
+Correction replies as {"candidate": text}: 1.0.49
 
 This test ensures that the planner, request resolution, a run, a step recovery and the next
 attempt each record in the turn's ledger through the real routes, that the record holds no
@@ -235,7 +235,7 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
     record = harness.create(
         steps=[compose_step()],
         replies=[
-            # A correction replies with the corrected answer as its one key, candidate (from 1.0.45).
+            # A correction replies with the corrected answer as its one key, candidate (from 1.0.49).
             "Evaluation", _answer_report("unsupported"), json.dumps({"candidate": "Evaluation first"}),
             _answer_report("unsupported"), json.dumps({"candidate": "Evaluation final"}), _answer_report("unsupported"),
             _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),

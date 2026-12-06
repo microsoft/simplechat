@@ -6,7 +6,7 @@ Qualified preparation-only calculation answers added in: 0.261.446
 Proposed workflows reach the answer and its check as what their cards show in: 1.0.10
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
 Charts drawn upstream reach the model as their placement tokens in: 0.261.293
-Every claim-check finding returns to the answer step, with its reply as {"candidate": text}, in: 1.0.45
+Every claim-check finding returns to the answer step, with its reply as {"candidate": text}, in: 1.0.49
 No retrieval, file-format inference, upload, publication, or implicit sibling inputs.
 
 Answer-writing steps receive saved memory, the resolved conversation references, the
@@ -526,23 +526,23 @@ def _gathering_fields(gathering):
         'gather_asked_again_count': gathering.get('asked_again', 0),
         'divided_input_count': gathering.get('divided', 0),
         'gathered_statement_count': gathering.get('statement_count', 0),
-        # A rewrite or a correction whose reply was not the object it is asked for (from 1.0.45).
+        # A rewrite or a correction whose reply was not the object it is asked for (from 1.0.49).
         'candidate_reply_asked_again_count': gathering.get('candidate_asked_again', 0),
     }
 
 
-# What the plan gives an answer that the claim check lists requested items from (from 1.0.45).
+# What the plan gives an answer that the claim check lists requested items from (from 1.0.49).
 _OWN_RELATIONS = ('delivers', 'rendered_as', 'images')
 _OTHER_RELATIONS = ('delivers', 'rendered_as')
 
 
 def _claim_scope(step, context):
-    """What the claim check lists an answer's requested items from (from 1.0.45).
+    """What the claim check lists an answer's requested items from (from 1.0.49).
 
     The person's own request; what the approved plan has this answer provide, by deliverable id;
     what other steps of the plan provide, and the card after the answer that shows a proposed
     workflow; and what the person asked for that cannot be provided here, which a note after the
-    answer states. Never the instruction the planner wrote for the step: before 1.0.45 the items
+    answer states. Never the instruction the planner wrote for the step: before 1.0.49 the items
     came from it, and lines such as "Create a self-contained Markdown answer" were checked as
     requests and shown to people. Given to every step, the final one too.
     """
@@ -854,7 +854,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
     checked = {**result, 'task_completeness': public_completeness_report(state)}
     if state['status'] != 'complete' and answer_deliverable_with_gaps(state):
         # Delivered with what the check left unmet stated after it, as a composed answer is
-        # (from 1.0.45). Before, any finding withheld a retained final answer.
+        # (from 1.0.49). Before, any finding withheld a retained final answer.
         checked['task_completeness']['delivered_with_gaps'] = True
         log_event(
             '[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated.',
@@ -1146,7 +1146,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             return reply
 
         def ask_candidate(request_messages, ask, audit_of):
-            """One call whose reply is the object ``{"candidate": text}`` (from 1.0.45).
+            """One call whose reply is the object ``{"candidate": text}`` (from 1.0.49).
 
             A reply that is not that object is asked for once more with the rule it broke, when
             the call still fits its model; a second ends the correction
@@ -1166,7 +1166,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             One call when the inputs fit it, which is the smallest case. Otherwise the answer is
             written from the statements gathered from the inputs in as many calls as they need,
             gathered again from the statements when those do not fit. ``findings`` are what the
-            check found in ``previous``, every kind of finding from 1.0.45 (before, only requested
+            check found in ``previous``, every kind of finding from 1.0.49 (before, only requested
             items no claim addressed): the inputs are read for what they name, and the reply is
             given the length of the answer it rewrites. A rewrite of a text answer replies with
             the object ``{"candidate": text}``.
@@ -1524,7 +1524,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         for message in check_messages
                     ]
                 # A correction of a text answer replies with the object {"candidate": text}
-                # (from 1.0.45), as a rewrite by the answer step does.
+                # (from 1.0.49), as a rewrite by the answer step does.
                 wrapped = stage == 'completeness_correct' and plain_text and not audit_contract
                 if wrapped:
                     check_messages = candidate_messages(check_messages)
@@ -1559,7 +1559,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
 
             def answer_again(current, findings):
                 # The answer step as a next attempt (section 6.4): given what the check found in
-                # the answer, every kind of finding from 1.0.45, it writes the answer again from
+                # the answer, every kind of finding from 1.0.49, it writes the answer again from
                 # its inputs, reading them for what the findings name.
                 return normalized_candidate(write(findings=findings, previous=current))
 
@@ -1653,7 +1653,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     } if getattr(context, 'completeness_final_step', None) == step['step_id'] else {}),
                     **_step_scope(step, context),
                     # The claim check lists what the answer must provide from the person's request
-                    # and the plan's deliverables, for every step (from 1.0.45).
+                    # and the plan's deliverables, for every step (from 1.0.49).
                     **(_claim_scope(step, context) if check_policy.get(CLAIM_CHECK_POLICY_KEY) is True else {}),
                 },
                 contract={
@@ -1694,7 +1694,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 ),
                 # The answer step acts on every finding of the claim check, written from its inputs
                 # in one call or, where it can gather, in as many as they need (section 6.4; from
-                # 1.0.45, before which only a step that could gather acted, and only on items).
+                # 1.0.49, before which only a step that could gather acted, and only on items).
                 answer_again=answer_again,
                 # The evidence table the server appends to a native audit answer is the server's
                 # own text, which the claim check does not number or check.
@@ -1726,7 +1726,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             # and the files that depend on it are made. Before 0.261.510 it was withheld with
             # them. A broken format still withholds it, and so does a claim a source contradicts;
             # under the check made on the whole answer an unsupported claim does too. Under the
-            # claim check an unsupported claim is delivered with the caveat naming it (1.0.45).
+            # claim check an unsupported claim is delivered with the caveat naming it (1.0.49).
             delivered_with_gaps = answer_deliverable_with_gaps(completeness_state)
             if delivered_with_gaps:
                 completeness_report['delivered_with_gaps'] = True
