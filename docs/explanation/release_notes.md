@@ -2,6 +2,22 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.56)**
+
+#### Bug Fixes
+
+*   **The Answer Check No Longer Questions Correct Answers For Its Own Reasons**
+    *   In test run 17, 30 delivered answers ended with "A final check of this answer could not confirm all of it:", and many of them were correct.
+    *   A slide deck's schema version, slide count, layout names and box measurements were checked as claims and listed with their internal paths. Only the fields an output's own schema marks as content are now checked: the deck's titles, notes, text, table cells and image and diagram descriptions. Validation is unchanged. A caveat never shows a JSON path or field name.
+    *   A proposal the person asked for, such as a site layout, is its own kind of claim. It rests on the claims it uses, as a conclusion does, and is not looked for in the sources.
+    *   A statement about the run's own work, such as "the internal memo was left unchanged", is checked against the run's record (its plan steps, their states and the files it made), not the sources. If it cannot be confirmed, the caveat says so in its own sentence.
+    *   Images, charts and files the run delivers with an answer count toward what the person asked for. An illustration that was made and shown is no longer reported as possibly not covered.
+    *   Questions and other parts written for the reader can be what was asked for. An answer whose requested "questions to ask next" were all there is no longer reported as missing them.
+    *   A sentence the planner told the answer step to state is still checked against the step's inputs; only text the server writes is left out.
+    *   Logging: `Answer check measured.` adds `proposal_claim_count`, `work_claim_count`, `delivered_count` and `delivered_item_count`. Records saved by the previous version of the check are not reused.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_generated_export_registry.py`, `test_orchestration_answer_check_caveats.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md`)
+
 ### **(v1.0.51)**
 
 #### Bug Fixes

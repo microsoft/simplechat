@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.48 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.19 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.18 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.16 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.11 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -454,6 +455,22 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.56)**
+
+#### Bug Fixes
+
+*   **The Answer Check No Longer Questions Correct Answers For Its Own Reasons**
+    *   In test run 17, 30 delivered answers ended with "A final check of this answer could not confirm all of it:", and many of them were correct.
+    *   A slide deck's schema version, slide count, layout names and box measurements were checked as claims and listed with their internal paths. Only the fields an output's own schema marks as content are now checked: the deck's titles, notes, text, table cells and image and diagram descriptions. Validation is unchanged. A caveat never shows a JSON path or field name.
+    *   A proposal the person asked for, such as a site layout, is its own kind of claim. It rests on the claims it uses, as a conclusion does, and is not looked for in the sources.
+    *   A statement about the run's own work, such as "the internal memo was left unchanged", is checked against the run's record (its plan steps, their states and the files it made), not the sources. If it cannot be confirmed, the caveat says so in its own sentence.
+    *   Images, charts and files the run delivers with an answer count toward what the person asked for. An illustration that was made and shown is no longer reported as possibly not covered.
+    *   Questions and other parts written for the reader can be what was asked for. An answer whose requested "questions to ask next" were all there is no longer reported as missing them.
+    *   A sentence the planner told the answer step to state is still checked against the step's inputs; only text the server writes is left out.
+    *   Logging: `Answer check measured.` adds `proposal_claim_count`, `work_claim_count`, `delivered_count` and `delivered_item_count`. Records saved by the previous version of the check are not reused.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_generated_export_registry.py`, `test_orchestration_answer_check_caveats.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md`)
+
 ### **(v1.0.51)**
 
 #### Bug Fixes
@@ -609,45 +626,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Web IQ has no list of runs to read, so only its answers close a failed search: a search it answered ran, and one whose every request it refused, or that sent nothing, started none.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_external_configuration.py`, `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_schema.py`, `test_orchestration_external_configuration.py`, `test_orchestration_external_configuration_capture.py`, `test_orchestration_research_capture.py`, `ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md`)
-
-### **(v1.0.19)**
-
-#### New Features
-
-*   **A Paused Run Is Continued By Its Own Page**
-    *   Some Orchestrate runs pause on work that needs your sign-in. Only the server worker that started such a run could continue it. If that worker was lost during the pause (a restart, a deploy or a scale event), nothing continued the run, and it ended at its deadline as timed out.
-    *   Now, when nothing has advanced such a run for a minute, the run's page asks the server to continue it. The server uses your sign-in as it is at that moment, so a role removed during the pause is seen.
-    *   The server claims the run as it does for every continuation, so a run is never continued twice at once. This holds for two tabs, and for the page and the worker that started the run.
-    *   The scheduler still never continues these runs.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationController.ts`, `test_orchestration_paused_run_page_continuation.py`, `test_v2_paused_run_continuation.mjs`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-*   **One Record Of What Each Accepted Plan Reads**
-    *   The logs showed how each plan ended, but not what the planner had chosen to read.
-    *   Each plan the planner accepts, including a revised plan, is now recorded once. For each step, the record gives its capability and, as counts, the documents, tables, earlier results, actions and inputs from other steps it reads.
-    *   No document name, identifier or argument text is logged.
-    *   (Ref: `functions_orchestration_plan_shape.py`, `functions_orchestration_planner.py`, `test_orchestration_plan_shape_logging.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-#### Bug Fixes
-
-*   **A Research Step Keeps What Its Other Searches Returned**
-    *   A research step runs several web searches. One failed search ended the whole step, and what the other searches had found was lost. In one test run, a step ended this way twice.
-    *   The step now goes on with what the other searches returned. Each failed search is reported by its position and the provider's code, and the answer is told what that search would have found is missing.
-    *   The step fails only when no search returned anything. It then fails with the failure that has the longest wait, so a rate limit is waited out before the step is tried again.
-    *   Known limit: the last search can fail after the search agent was read but before its run was created. Then the step's kept results are refused when they are committed. Before this version, the step was tried again in that case. See the fix document.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_adapters.py`, `route_backend_chats.py`, `functions_orchestration_executor.py`, `test_orchestration_deep_research.py`, `test_orchestration_research_search_failures.py`, `ORCHESTRATION_RESEARCH_FAILED_SEARCH_FIX.md`)
-
-*   **A Run No Longer Waits Until Its Deadline On A File Nothing Is Working On**
-    *   In one test run, a run waited 49 minutes for a file that nothing was working on. The log did not say what the run was waiting on.
-    *   A file that is ready to be worked on, but that nothing claims for two of its leases (four minutes), now fails with its own code, `output_wait_limit`. Its step fails with that code. The run's next attempt is then decided as for any other failure, including by a revised plan.
-    *   A file whose render keeps renewing its lease, or that is waiting out a retry, is not limited.
-    *   The log now says what a waiting run is waiting on: the file (as a hash of its key), since when, who holds the claim of its attempt, and which attempt it is.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-*   **Each Offer Of A Next Attempt Is Recorded Once, Where It Is Decided**
-    *   An offer of a next attempt was recorded two or three times for the same run, and again when the conversation was opened later, so offers could not be counted.
-    *   Each record now says which path wrote it: the end of the attempt, a read of the run, or a retry request. It also gives the failed attempt's number and how long ago that attempt ended.
-    *   A read of the run records the offer only until the server's decision is saved on the run.
-    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_continuation_offer_paths.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
