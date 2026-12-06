@@ -2,24 +2,30 @@
 # test_orchestration_answer_redesign.py
 """
 Functional test for the answer redesign: corrections from the check's findings, every part of
-the answer accounted for, and the answer step in as many calls as its inputs need.
-Version: 1.0.8
-Implemented in: 1.0.8
+the answer labeled, and the answer step in as many calls as its inputs need.
+Version: 1.0.45
+Implemented in: 1.0.8; every finding back to the answer step and the parts numbered by the
+server in 1.0.45
 
-This test ensures that a claim that does not hold goes to an edit that is given no evidence,
-that a requested item no claim addresses sends the answer step back to its inputs, that a
-finding that comes back unchanged ends the corrections, that a claim keeps its verdict only
-while its wording and the evidence are unchanged, that a part of the answer no claim accounts
-for is listed again once and then reported, that an answer whose inputs do not fit one call is
-written from statements gathered in as many calls as they need while the check asks the
-original inputs, that image tokens are read where their author wrote them, and that every new
-log field reaches telemetry as its value (loop proposal, sections 6.4 to 6.7 and items 14,
-25, 26, 51 and 73).
+This test ensures that every finding of the check goes back to the answer step, which has the
+evidence as its inputs, with what the check found in the answer's own words (a contradiction
+with the source's wording, a conclusion with the claims it rests on), that each finding counts
+once, that a requested item no part of the answer addresses sends the answer step back to its
+inputs for it, that a finding that comes back unchanged ends the corrections, that a claim keeps
+its verdict only while its wording and the evidence are unchanged, that the server numbers every
+part of the answer and each is labeled, a labels reply that leaves one out being asked once
+more, that an answer whose inputs do not fit one call is written from statements gathered in as
+many calls as they need while the check asks the original inputs, that a rewrite of a text
+answer replies with the object {"candidate": text}, that a claim no input supports is delivered
+with the caveat while one an input contradicts is not, that image tokens are read where their
+author wrote them, and that every new log field reaches telemetry as its value (loop proposal,
+sections 6.4 to 6.7 and items 14, 25, 26, 51 and 73).
 """
 import hashlib
 import importlib
 import json
 import os
+import re
 import sys
 from types import SimpleNamespace
 
@@ -48,31 +54,42 @@ CONTOSO = "The supplier is Contoso."
 NO_VALUE = "The files do not state what the contract is worth."
 NOTHING_MORE = "The files state nothing more."
 STRAY = "Ask me if you need the full file."
-# What the check quotes of it: a run of the answer from its first to its last letter or digit.
-STRAY_RUN = "Ask me if you need the full file"
+HEADING = "Contract"
 EVIDENCE = {
     "contract_file": "Signed on 3 March. The supplier is to be confirmed.",
     "memo": "The supplier is Contoso.",
 }
-INSTRUCTION = {"instruction": "Say when the contract was signed, who the supplier is and what it is worth."}
+REQUEST = "When was the contract signed? Who is the supplier? What is it worth?"
+# The planner's instruction travels with the person's request; the items are listed from the request.
+INSTRUCTION = {
+    "instruction": "Say when the contract was signed, who the supplier is and what it is worth.",
+    "approved_request": REQUEST,
+}
 CONTRACT = {"knowledge_basis": "sources", "generation_policy": "Write a short answer."}
+# What the check lists the request as asking for, each naming the part of the request it is
+# from. The server numbers them i1 to i3.
 ITEMS = (
-    ("item_1", "When the contract was signed"), ("item_2", "Who the supplier is"),
-    ("item_3", "What the contract is worth"),
+    {"what": "When the contract was signed", "request_parts": ["r1"]},
+    {"what": "Who the supplier is", "request_parts": ["r2"]},
+    {"what": "What the contract is worth", "request_parts": ["r3"]},
 )
-# Each claim the check can list: its kind, what it addresses, and what the evidence says of it.
+# Each claim the answers below can make: its kind, the items it addresses, the claims it rests
+# on, and what the evidence says of it.
 CLAIMS = {
-    SIGNED: {"kind": "source", "addresses": ["item_1"], "evidence": ("contract_file", "supports")},
-    SUPPLIER: {"kind": "source", "addresses": ["item_2"], "evidence": ("memo", "contradicts")},
-    VALUE: {"kind": "source", "addresses": ["item_3"]},
+    SIGNED: {"kind": "source", "addresses": ["i1"], "evidence": ("contract_file", "supports")},
+    SUPPLIER: {"kind": "source", "addresses": ["i2"], "evidence": ("memo", "contradicts")},
+    VALUE: {"kind": "source", "addresses": ["i3"]},
     IN_FORCE: {"kind": "conclusion", "addresses": [], "rests_on": [SIGNED]},
-    NAMED: {"kind": "source", "addresses": ["item_2"], "evidence": ("memo", "supports")},
-    CONTOSO: {"kind": "source", "addresses": ["item_2"], "evidence": ("memo", "supports")},
-    NO_VALUE: {"kind": "absence", "addresses": ["item_3"]},
+    NAMED: {"kind": "source", "addresses": ["i2"], "evidence": ("memo", "supports")},
+    CONTOSO: {"kind": "source", "addresses": ["i2"], "evidence": ("memo", "supports")},
+    NO_VALUE: {"kind": "absence", "addresses": ["i3"]},
     NOTHING_MORE: {"kind": "absence", "addresses": []},
 }
+# The parts of an answer that are not claims, by their role.
+PARTS = {STRAY: "address", HEADING: "heading"}
 POLICY = completeness.completeness_policy({completeness.CLAIM_CHECK_SETTING: True}, "chat_orchestration")
 MEASURED = "[ORCHESTRATION_EXECUTOR] Answer check measured."
+DELIVERED = "[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated."
 
 
 def _source(*parts):
@@ -98,37 +115,46 @@ def _refused():
     return error
 
 
+def _units(marked):
+    """The text of each part a labels call was given, by its id, as the server numbered them."""
+    units, _marked = claims.number_answer(re.sub(r"⟦u\d+⟧", "", marked))
+    return {unit["id"]: unit["text"] for unit in units}
+
+
+def _label(text, ids):
+    if text in PARTS:
+        return {"role": PARTS[text], "addresses": [], "rests_on": []}
+    claim = CLAIMS[text]
+    return {
+        "role": claim["kind"], "addresses": claim["addresses"],
+        "rests_on": [ids[other] for other in claim.get("rests_on", ()) if other in ids],
+    }
+
+
 class Checker:
     """The answer check's model calls, answered from the claims this test defines."""
 
-    def __init__(self, *, items=ITEMS, follows=False, edits=None, parts=(), late_parts=()):
+    def __init__(self, *, items=ITEMS, follows=False, corrections=None, unlabeled=0):
         self.items = items
         self.follows = follows
-        self.edits = dict(edits or {})
-        self.parts = parts
-        # Parts only a listing that is asked again returns.
-        self.late_parts = late_parts
+        self.corrections = dict(corrections or {})
+        # How many labels replies leave out the last part they were asked to label.
+        self.unlabeled = unlabeled
         self.calls = []
 
     def __call__(self, messages, stage, *, response_format=None, copies=None):
         payload = json.loads(messages[-1]["content"])
         self.calls.append((stage, payload))
-        if stage == "completeness_claims":
-            candidate = payload["candidate"]
-            found = sorted((text for text in CLAIMS if text in candidate), key=candidate.find)
-            ids = {text: str(index) for index, text in enumerate(found, start=1)}
-            parts = [*self.parts, *(self.late_parts if "listing_problem" in payload else ())]
-            reply = {
-                "claims": [{
-                    "id": ids[text], "text": text, "kind": CLAIMS[text]["kind"],
-                    "addresses": CLAIMS[text]["addresses"],
-                    "rests_on": [ids[other] for other in CLAIMS[text].get("rests_on", ()) if other in ids],
-                } for text in found],
-                "parts": [{"text": text, "kind": kind} for text, kind in parts if text in candidate],
-            }
-            if "items" not in payload:
-                reply["items"] = [{"id": identifier, "text": text} for identifier, text in self.items]
-            return json.dumps(reply)
+        if stage == "completeness_claim_items":
+            return json.dumps({"items": [dict(item) for item in self.items]})
+        if stage == "completeness_claim_labels":
+            texts = _units(payload["answer"])
+            ids = {text: unit_id for unit_id, text in texts.items()}
+            labeled = list(payload["label"])
+            if self.unlabeled:
+                self.unlabeled -= 1
+                labeled = labeled[:-1]
+            return json.dumps({"labels": {unit_id: _label(texts[unit_id], ids) for unit_id in labeled}})
         if stage == "completeness_claim_evidence":
             verdicts = {}
             for claim in payload["claims"]:
@@ -145,8 +171,8 @@ class Checker:
                 item["id"]: {"follows": self.follows, "reason": "" if self.follows else "It does not follow."}
                 for item in payload["conclusions"]
             }})
-        if stage in ("completeness_edit", "completeness_correct"):
-            return self.edits[payload["candidate"]]
+        if stage == "completeness_correct":
+            return self.corrections[payload["candidate"]]
         raise AssertionError(f"Unexpected stage {stage}")
 
     def stages(self):
@@ -164,54 +190,59 @@ def _check(answer, model, *, policy=POLICY, evidence=EVIDENCE, answer_again=None
     )
 
 
-def test_a_claim_that_does_not_hold_goes_to_an_edit_that_is_given_no_evidence():
-    print("Testing the edit of claims that do not hold...")
+def test_every_finding_goes_back_to_the_answer_step_with_what_the_check_found():
+    print("Testing that the answer step is given every finding...")
     answer = " ".join((SIGNED, SUPPLIER, VALUE, IN_FORCE))
-    edited = " ".join((SIGNED, NAMED, NO_VALUE))
-    model = Checker(edits={answer: edited})
-    result, state = _check(answer, model)
-    assert result == edited and state["status"] == "complete" and state["corrections"] == 1
-    assert state["correction_actors"] == ["edit"]
+    again = " ".join((SIGNED, NAMED, NO_VALUE))
+    model = Checker()
+    given = []
+
+    def answer_again(current, findings):
+        given.append((current, findings))
+        return again
+
+    result, state = _check(answer, model, answer_again=answer_again)
+    assert result == again and state["status"] == "complete" and state["corrections"] == 1
+    assert state["correction_actors"] == ["answer"]
     assert model.stages() == [
-        "completeness_claims", "completeness_claim_evidence", "completeness_claim_conclusions",
-        "completeness_edit", "completeness_claims", "completeness_claim_evidence",
+        "completeness_claim_items", "completeness_claim_labels", "completeness_claim_evidence",
+        "completeness_claim_conclusions", "completeness_claim_labels", "completeness_claim_evidence",
     ]
-    [edit] = model.payloads("completeness_edit")
-    # The edit is given the answer and what is wrong with it, never the evidence: a
-    # contradiction with the source's wording, a conclusion with the claims it rests on.
-    assert set(edit) == {"instruction", "contract", "candidate", "findings"}
-    assert "generation_policy" not in edit["contract"]
-    assert edit["findings"] == [
-        {"kind": "contradicted", "sentence": SUPPLIER, "source_wording": EVIDENCE["memo"]},
+    # The answer step, whose inputs are the evidence, is given each finding in the answer's own
+    # words: a contradiction with the source's wording and the piece it is in, a conclusion with
+    # the claims it rests on (from 1.0.45; before, an edit that was given no evidence). Each
+    # finding counts once: the items those claims address are not also missing.
+    assert given == [(answer, [
+        {"kind": "contradicted", "sentence": SUPPLIER, "source_wording": EVIDENCE["memo"], "pieces": ["memo"]},
         {"kind": "unsupported", "sentence": VALUE},
         {"kind": "does_not_follow", "sentence": IN_FORCE, "rests_on": [SIGNED], "why": "It does not follow."},
-    ]
-    # The edited answer is listed against the same items, and only its new claims are asked about.
-    second_listing = model.payloads("completeness_claims")[1]
-    assert [item["id"] for item in second_listing["items"]] == ["item_1", "item_2", "item_3"]
+    ])]
+    # The answer written again is labeled against the same items, and only its new claims are asked about.
+    assert [item["id"] for item in model.payloads("completeness_claim_labels")[1]["items"]] == ["i1", "i2", "i3"]
     assert [claim["text"] for claim in model.payloads("completeness_claim_evidence")[1]["claims"]] == [NAMED, NO_VALUE]
     assert state["claim_counts"]["carried_claim_count"] == 1 and state["claim_counts"]["asked_claim_count"] == 2
     measures = completeness.check_measures(state)
     assert {key: measures[key] for key in (
         "checked_by_claims", "check_status", "check_count", "semantic_check_count", "correction_count",
-        "whole_answer_call_count", "listing_call_count", "evidence_call_count", "conclusion_call_count",
-        "check_call_count", "correction_call_count", "edit_call_count", "edit_correction_count",
-        "answer_correction_count", "format_correction_count", "requirement_satisfied_count",
-        "unsupported_finding_count",
+        "whole_answer_call_count", "items_call_count", "labels_call_count", "evidence_call_count",
+        "conclusion_call_count", "check_call_count", "correction_call_count", "answer_correction_count",
+        "format_correction_count", "rewrite_correction_count", "requirement_satisfied_count",
+        "contradicted_finding_count", "unsupported_finding_count", "missing_finding_count",
     )} == {
         "checked_by_claims": True, "check_status": "complete", "check_count": 2, "semantic_check_count": 2,
-        "correction_count": 1, "whole_answer_call_count": 0, "listing_call_count": 2, "evidence_call_count": 2,
-        "conclusion_call_count": 1, "check_call_count": 5, "correction_call_count": 0, "edit_call_count": 1,
-        "edit_correction_count": 1, "answer_correction_count": 0, "format_correction_count": 0,
-        "requirement_satisfied_count": 3, "unsupported_finding_count": 0,
+        "correction_count": 1, "whole_answer_call_count": 0, "items_call_count": 1, "labels_call_count": 2,
+        "evidence_call_count": 2, "conclusion_call_count": 1, "check_call_count": 6, "correction_call_count": 0,
+        "answer_correction_count": 1, "format_correction_count": 0, "rewrite_correction_count": 0,
+        "requirement_satisfied_count": 4, "contradicted_finding_count": 0, "unsupported_finding_count": 0,
+        "missing_finding_count": 0,
     }
-    # An edit that changes nothing ends the corrections.
-    _result, state = _check(answer, Checker(edits={answer: answer}))
+    # An answer written again that changes nothing ends the corrections.
+    _result, state = _check(answer, Checker(), answer_again=lambda current, findings: current)
     assert state["status"] == "incomplete" and state["reason_code"] == "completeness_no_progress"
     print("Test passed!")
 
 
-def test_a_requested_item_no_claim_addresses_sends_the_answer_step_back_to_its_inputs():
+def test_a_requested_item_no_part_addresses_sends_the_answer_step_back_to_its_inputs():
     print("Testing that a missing item goes back to the answer step...")
     answer = " ".join((SIGNED, NO_VALUE))
     again = " ".join((SIGNED, CONTOSO, NO_VALUE))
@@ -224,8 +255,8 @@ def test_a_requested_item_no_claim_addresses_sends_the_answer_step_back_to_its_i
 
     result, state = _check(answer, model, answer_again=answer_again)
     assert result == again and state["status"] == "complete" and state["correction_actors"] == ["answer"]
-    assert given == [(answer, [{"kind": "missing", "requested_item": "Who the supplier is", "item_id": "item_2"}])]
-    assert "completeness_edit" not in model.stages()
+    # The item in the check's words, and what the person asked in their own.
+    assert given == [(answer, [{"kind": "missing", "requested_item": "Who the supplier is", "asked": "Who is the supplier?"}])]
     # The claims it kept keep their verdicts: only the new sentence is asked about.
     assert [claim["text"] for claim in model.payloads("completeness_claim_evidence")[-1]["claims"]] == [CONTOSO]
     assert completeness.check_measures(state)["answer_correction_count"] == 1
@@ -240,14 +271,13 @@ def test_a_requested_item_no_claim_addresses_sends_the_answer_step_back_to_its_i
 
 def test_a_finding_that_comes_back_unchanged_ends_the_corrections():
     print("Testing that a repeated finding ends the corrections...")
-    answer = " ".join((SIGNED, VALUE))
-    edited = " ".join((SIGNED, VALUE, NOTHING_MORE))
-    model = Checker(edits={answer: edited})
-    result, state = _check(answer, model)
-    assert result == edited and state["status"] == "incomplete"
+    answer = " ".join((SIGNED, CONTOSO, VALUE))
+    again = " ".join((SIGNED, CONTOSO, VALUE, NOTHING_MORE))
+    result, state = _check(answer, Checker(), answer_again=lambda current, findings: again)
+    assert result == again and state["status"] == "incomplete"
     assert state["reason_code"] == completeness.CORRECTION_REPEATED and state["repeated_finding_count"] == 1
     # The allowance was two corrections: the second would have been given the same finding.
-    assert state["corrections"] == 1 and model.stages().count("completeness_edit") == 1
+    assert state["corrections"] == 1 and state["policy"]["max_corrections"] == 2
     assert completeness.check_measures(state)["repeated_finding_count"] == 1
 
     # The same holds for an item the answer step was sent back for.
@@ -259,16 +289,28 @@ def test_a_finding_that_comes_back_unchanged_ends_the_corrections():
     print("Test passed!")
 
 
-def test_a_retained_final_answer_reports_its_findings_and_is_not_edited():
+def test_a_retained_final_answer_reports_its_findings_and_is_not_written_again():
     print("Testing the check of an answer that cannot be corrected...")
+
+    def forbidden(current, findings):
+        raise AssertionError("A retained final answer is never written again.")
+
     answer = " ".join((SIGNED, VALUE))
     model = Checker()
-    result, state = _check(answer, model, policy={**POLICY, "max_corrections": 0})
-    assert result == answer and state["status"] == "incomplete"
-    assert "completeness_edit" not in model.stages()
-    assert {"kind": "unsupported", "sentence": VALUE, "claim_kind": "source"} in state["claim_findings"]
-    # An unsupported claim withholds the answer; nothing edits it.
-    assert not completeness.answer_deliverable_with_gaps(state)
+    result, state = _check(answer, model, policy={**POLICY, "max_corrections": 0}, answer_again=forbidden)
+    assert result == answer and state["status"] == "incomplete" and state["corrections"] == 0
+    assert "completeness_correct" not in model.stages()
+    assert [
+        (finding["kind"], finding.get("sentence") or finding.get("requested_item"))
+        for finding in state["claim_findings"]
+    ] == [("unsupported", VALUE), ("missing", "Who the supplier is")]
+    # A claim no piece supports and an item nothing addresses are delivered with the caveat
+    # naming them; only a claim a source contradicts withholds an answer (from 1.0.45).
+    assert completeness.answer_deliverable_with_gaps(state)
+    _result, state = _check(
+        " ".join((SIGNED, SUPPLIER, VALUE)), Checker(), policy={**POLICY, "max_corrections": 0},
+    )
+    assert state["status"] == "incomplete" and not completeness.answer_deliverable_with_gaps(state)
     # This is the policy the check of a retained final answer runs under.
     assert (
         "policy = {**completeness_policy(settings, 'chat_orchestration'), 'max_corrections': 0}"
@@ -281,7 +323,7 @@ def test_a_broken_format_is_corrected_as_before_with_all_the_evidence():
     print("Testing the correction of a format...")
     answer = "Not the declared format."
     fixed = " ".join((SIGNED, CONTOSO, NO_VALUE))
-    model = Checker(edits={answer: fixed})
+    model = Checker(corrections={answer: fixed})
     result, state = _check(
         answer, model, validate=lambda candidate: ["The declared output format is invalid."] if candidate == answer else [],
     )
@@ -294,41 +336,52 @@ def test_a_broken_format_is_corrected_as_before_with_all_the_evidence():
     print("Test passed!")
 
 
-def test_every_part_of_the_answer_is_accounted_for_or_reported():
-    print("Testing that every part of an answer is accounted for...")
-    # Markdown structure and the server's placement tokens need nothing; a heading does.
+def test_every_part_of_the_answer_is_numbered_by_the_server_and_labeled():
+    print("Testing that every part of an answer is labeled...")
+    # The server finds the parts by the grammar of Markdown; a token that places a chart or an
+    # image is a part of its own, which is labeled as placed. Nothing is copied by a model.
     text = (
-        f"## Contract\n1. {SIGNED}\n2. {CONTOSO}\n[[image:asset_1]]\n"
+        f"## {HEADING}\n1. {SIGNED}\n2. {CONTOSO}\n[[image:asset_1]]\n"
         "![The signed page](asset:photo_1.png)\n[[chart:totals]]\n"
     )
-    assert [text[start:end] for start, end in claims.unaccounted_parts(text, [SIGNED, CONTOSO])] == ["Contract"]
-    assert claims.unaccounted_parts(text, [SIGNED, CONTOSO, "Contract"]) == []
-    # In records and JSON outputs the keys, punctuation and nulls are structure; values are not.
+    units, _marked = claims.number_answer(text)
+    assert [(unit["id"], unit["text"], unit.get("placed")) for unit in units] == [
+        ("u1", HEADING, None), ("u2", SIGNED, None), ("u3", CONTOSO, None), ("u4", "[[image:asset_1]]", "image"),
+        ("u5", "![The signed page](asset:photo_1.png)", "image"), ("u6", "[[chart:totals]]", "chart"),
+    ]
+    # In records and JSON outputs each value is a part, with its path; keys, punctuation and
+    # nulls are structure.
     value = json.dumps({"rows": [{"region": "North", "total": 1200, "note": None, "closed": True}]})
-    runs = claims.unaccounted_parts(value, ["North"], json_text=True)
-    assert [value[start:end] for start, end in runs] == ["1200", "true"]
-    assert claims.unaccounted_parts(value, ["North", "1200", "true"], json_text=True) == []
+    units, _marked = claims.number_answer(value, json_text=True)
+    assert [(unit["text"], unit["where"]) for unit in units] == [
+        ("North", {"path": "rows[0].region"}), ("1200", {"path": "rows[0].total"}),
+        ("true", {"path": "rows[0].closed"}),
+    ]
 
-    # A part the listing left out is listed again once, with the part quoted.
+    # Each part is labeled; one that is not a claim is labeled by its own role.
     answer = " ".join((SIGNED, CONTOSO, NO_VALUE, STRAY))
-    model = Checker(late_parts=[(STRAY, "address")])
+    model = Checker()
     _result, state = _check(answer, model)
     assert state["status"] == "complete" and state["claim_findings"] == []
-    problem = model.payloads("completeness_claims")[1]["listing_problem"]
-    assert problem["rule"] == "parts_not_accounted_for" and problem["unaccounted_parts"] == [STRAY_RUN]
-    # Left out again, it is a finding of its own kind: reported, never edited.
-    model = Checker()
-    result, state = _check(answer, model)
-    assert model.stages() == ["completeness_claims", "completeness_claims", "completeness_claim_evidence"]
-    assert result == answer and state["status"] == "incomplete"
-    assert state["reason_code"] == "completeness_requirements_unmet" and state["corrections"] == 0
-    assert state["claim_findings"] == [{"kind": "unaccounted", "part": STRAY_RUN}]
-    assert {"id": "answer_accounted_for", "status": "uncertain"}.items() <= next(
-        item for item in state["requirements"] if item["id"] == "answer_accounted_for"
-    ).items()
-    assert completeness.answer_deliverable_with_gaps(state)
-    measures = completeness.check_measures(state)
-    assert measures["unaccounted_finding_count"] == 1 and measures["unaccounted_part_count"] == 1
+    assert model.payloads("completeness_claim_labels")[0]["label"] == ["u1", "u2", "u3", "u4"]
+    assert state["claim_counts"]["claim_count"] == 3 and state["claim_counts"]["part_count"] == 1
+    # A labels reply that leaves a part out is asked once more with the rule it broke; the
+    # items listed before it are not listed again.
+    model = Checker(unlabeled=1)
+    _result, state = _check(answer, model)
+    assert state["status"] == "complete"
+    assert model.stages() == [
+        "completeness_claim_items", "completeness_claim_labels", "completeness_claim_labels",
+        "completeness_claim_evidence",
+    ]
+    assert model.payloads("completeness_claim_labels")[1]["problem"] == {
+        "rule": "labels_incomplete", "explanation": claims.REPLY_PROBLEMS["labels_incomplete"],
+    }
+    # Left out again, the check cannot be made, and the log says why.
+    diagnostics = []
+    _result, state = _check(answer, Checker(unlabeled=2), diagnostics=diagnostics)
+    assert state["status"] == "verification_unavailable" and state["reason_code"] == "completeness_report_invalid"
+    assert [diagnostic.get("validation_rule") for diagnostic in diagnostics] == ["labels_incomplete"] * 2
     print("Test passed!")
 
 
@@ -398,11 +451,11 @@ def test_a_check_that_would_need_more_calls_than_it_may_make_says_so():
 
 
 def test_a_claim_keeps_its_verdict_only_while_its_wording_and_the_evidence_are_unchanged():
-    print("Testing the verdicts carried across an edit...")
+    print("Testing the verdicts carried across a correction...")
     _requirements, record = claims.assess_claims(
         " ".join((SIGNED, VALUE)), instruction=INSTRUCTION, contract=CONTRACT, evidence=EVIDENCE, invoke=Checker(),
     )
-    items = record["listing"]["items"]
+    items = record["items"]
     again = Checker()
     _requirements, carried = claims.assess_claims(
         " ".join((SIGNED, CONTOSO)), instruction=INSTRUCTION, contract=CONTRACT, evidence=EVIDENCE,
@@ -410,6 +463,8 @@ def test_a_claim_keeps_its_verdict_only_while_its_wording_and_the_evidence_are_u
     )
     assert carried["counts"]["carried_claim_count"] == 1 and carried["counts"]["asked_claim_count"] == 1
     assert [claim["text"] for claim in again.payloads("completeness_claim_evidence")[0]["claims"]] == [CONTOSO]
+    # The items are given, not listed again.
+    assert "completeness_claim_items" not in again.stages()
     # Evidence that changed asks every claim again.
     changed = {**EVIDENCE, "memo": "The supplier is Contoso from 1 April."}
     _requirements, fresh = claims.assess_claims(
@@ -418,26 +473,28 @@ def test_a_claim_keeps_its_verdict_only_while_its_wording_and_the_evidence_are_u
     )
     assert fresh["counts"]["carried_claim_count"] == 0
 
-    # A wording an earlier listing held twice is asked again; a conclusion that rests on the
-    # same claims keeps its verdict and the judgement that it follows.
+    # A wording an earlier check held twice is asked again; a conclusion that rests on the same
+    # claims keeps its verdict and the judgement that it follows.
     verdict = {"verdict": "supports", "piece": "contract_file", "wording": ""}
     prior = {
-        "version": claims.CLAIM_CHECK_VERSION, "evidence_digest": "digest", "listing": {"claims": [
-            {"id": "claim_1", "text": SIGNED, "kind": "source", "rests_on": []},
-            {"id": "claim_2", "text": SIGNED, "kind": "source", "rests_on": []},
-            {"id": "claim_3", "text": IN_FORCE, "kind": "conclusion", "rests_on": ["claim_1"]},
-        ]},
-        "verdicts": {"call": {"claim_1": verdict, "claim_2": verdict, "claim_3": {**verdict, "verdict": "silent"}}},
-        "conclusions": {"claim_3": {"follows": True, "reason": ""}},
+        "version": claims.CLAIM_CHECK_VERSION, "evidence_digest": "digest", "claims": [
+            {"id": "u1", "text": SIGNED, "kind": "source", "rests_on": []},
+            {"id": "u2", "text": SIGNED, "kind": "source", "rests_on": []},
+            {"id": "u3", "text": IN_FORCE, "kind": "conclusion", "rests_on": ["u1"]},
+        ],
+        "verdicts": [{"u1": verdict, "u2": verdict, "u3": {**verdict, "verdict": "silent"}}],
+        "conclusions": {"u3": {"follows": True, "reason": ""}},
     }
-    listing = {"claims": [
-        {"id": "claim_1", "text": SIGNED, "kind": "source", "rests_on": []},
-        {"id": "claim_2", "text": IN_FORCE, "kind": "conclusion", "rests_on": ["claim_1"]},
-    ]}
-    sets, conclusions = claims.carried_verdicts(prior, listing, "digest")
-    assert sets == [{"claim_2": {**verdict, "verdict": "silent"}}]
-    assert conclusions == {"claim_2": {"follows": True, "reason": ""}}
-    assert claims.carried_verdicts(prior, listing, "another digest") == ([], {})
+    now = [
+        {"id": "u1", "text": SIGNED, "kind": "source", "rests_on": []},
+        {"id": "u2", "text": IN_FORCE, "kind": "conclusion", "rests_on": ["u1"]},
+    ]
+    sets, conclusions = claims.carried_verdicts(prior, now, "digest")
+    assert sets == [{"u2": {**verdict, "verdict": "silent"}}]
+    assert conclusions == {"u2": {"follows": True, "reason": ""}}
+    assert claims.carried_verdicts(prior, now, "another digest") == ([], {})
+    # A record an earlier version of the check saved carries nothing.
+    assert claims.carried_verdicts({**prior, "version": claims.CLAIM_CHECK_VERSION - 1}, now, "digest") == ([], {})
     print("Test passed!")
 
 
@@ -518,26 +575,31 @@ RENEWS = "The contract renews on 1 July."
 WRONG_FEE = "The renewal fee is 5,000 euros."
 FEE_ITEM = "The renewal fee"
 RENEWS_ITEM = "The renewal date"
-STAGED_CLAIMS = {FEE: "item_1", RENEWS: "item_2", WRONG_FEE: "item_1"}
+# The request of the runtime's turn: both items are listed from its one sentence, r1.
+RUN_REQUEST = "Prepare the requested content."
+STAGED_ITEMS = ({"what": FEE_ITEM, "request_parts": ["r1"]}, {"what": RENEWS_ITEM, "request_parts": ["r1"]})
+STAGED_CLAIMS = {FEE: "i1", RENEWS: "i2", WRONG_FEE: "i1"}
+# A claim and the fact that says otherwise, where an input states it.
+STAGED_CONTRADICTIONS = {WRONG_FEE: FEE}
 
 
 class StagedModel:
     """The content-generation endpoint of a run, answering each call by its stage."""
 
-    def __init__(self, budget, answers, *, items=(("item_1", FEE_ITEM), ("item_2", RENEWS_ITEM)), edits=None):
+    def __init__(self, budget, answers, *, items=STAGED_ITEMS):
         self.model_metadata = budget
         self.output_tokens = 512
         self.provider = "openai"
         self.usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
         self.answers = list(answers)
         self.items = items
-        self.edits = dict(edits or {})
         self.calls = []
 
     def __call__(self, messages, **kwargs):
         stage = kwargs.get("stage")
+        metadata = kwargs.get("metadata") or {}
         payload = json.loads(messages[-1]["content"])
-        self.calls.append((stage, payload, kwargs.get("metadata") or {}))
+        self.calls.append((stage, payload, metadata))
         for key, value in (("prompt_tokens", 7), ("completion_tokens", 3), ("total_tokens", 10)):
             self.usage[key] += value
         if stage == "compose_gather":
@@ -546,25 +608,34 @@ class StagedModel:
                 for name, value in payload["pieces"].items() for fact in (FEE, RENEWS) if fact in json.dumps(value)
             ]})
         if stage == "orchestration_compose":
-            return self.answers.pop(0)
-        if stage == "completeness_claims":
-            candidate = payload["candidate"]
-            listed = [text for text in STAGED_CLAIMS if text in candidate]
-            reply = {"claims": [
-                {"id": str(index), "text": text, "kind": "source", "addresses": [STAGED_CLAIMS[text]], "rests_on": []}
-                for index, text in enumerate(listed, start=1)
-            ], "parts": []}
-            if "items" not in payload:
-                reply["items"] = [{"id": identifier, "text": text} for identifier, text in self.items]
-            return json.dumps(reply)
+            answer = self.answers.pop(0)
+            # A rewrite of a text answer replies with the object it is asked for (from 1.0.45).
+            if metadata.get("response_format") == completeness.CANDIDATE_RESPONSE_FORMAT:
+                return json.dumps({"candidate": answer})
+            return answer
+        if stage == "completeness_claim_items":
+            return json.dumps({"items": [dict(item) for item in self.items]})
+        if stage == "completeness_claim_labels":
+            texts = _units(payload["answer"])
+            return json.dumps({"labels": {
+                unit_id: {"role": "source", "addresses": [STAGED_CLAIMS[texts[unit_id]]], "rests_on": []}
+                for unit_id in payload["label"]
+            }})
         if stage == "completeness_claim_evidence":
             verdicts = {}
             for claim in payload["claims"]:
-                piece = next((name for name, value in payload["evidence"].items() if claim["text"] in json.dumps(value)), "")
-                verdicts[claim["id"]] = {"verdict": "supports" if piece else "silent", "piece": piece, "wording": ""}
+                stated = STAGED_CONTRADICTIONS.get(claim["text"])
+                against = next((
+                    name for name, value in payload["evidence"].items() if stated and stated in json.dumps(value)
+                ), "")
+                piece = against or next((
+                    name for name, value in payload["evidence"].items() if claim["text"] in json.dumps(value)
+                ), "")
+                verdicts[claim["id"]] = {
+                    "verdict": "contradicts" if against else "supports" if piece else "silent",
+                    "piece": piece, "wording": stated if against else "",
+                }
             return json.dumps({"verdicts": verdicts})
-        if stage == "completeness_edit":
-            return self.edits.get(payload["candidate"], payload["candidate"])
         raise AssertionError(f"Unexpected stage {stage}")
 
     def payloads(self, stage):
@@ -635,19 +706,23 @@ def test_an_answer_whose_inputs_do_not_fit_one_call_is_written_from_gathered_sta
         names = [name for payload in writing for name in payload["pieces"]]
         assert names and all(name.startswith("facts (part ") for name in names)
         assert "".join(payload["pieces"][name]["value"] for payload in writing for name in payload["pieces"]) == record
-    # The second writing was sent back for the item no claim of the first addressed: it read the
-    # record for it, was given the answer it rewrites, and a reply long enough to hold it.
+    # The second writing was sent back for the item no part of the first addressed: it read the
+    # record for it, was given the answer it rewrites with the finding, and a reply long enough
+    # to hold it, which it gave as {"candidate": text}.
     assert all(payload["focus"] == [RENEWS_ITEM] for payload in gathers if "focus" in payload)
-    assert writes[1]["previous_answer"] == first and writes[1]["missing_items"] == [RENEWS_ITEM]
+    assert writes[1]["previous_answer"] == first
+    assert writes[1]["findings"] == [{"kind": "missing", "requested_item": RENEWS_ITEM, "asked": RUN_REQUEST}]
     assert "previous_answer" not in writes[0]
     write_metadata = [metadata for stage, _payload, metadata in model.calls if stage == "orchestration_compose"]
     assert "output_tokens" not in write_metadata[0] and write_metadata[1]["output_tokens"] > model.output_tokens
+    assert "response_format" not in write_metadata[0]
+    assert write_metadata[1]["response_format"] == completeness.CANDIDATE_RESPONSE_FORMAT
 
     # Each check asked the record itself, never the statements, and the second asked only
     # about the claim the first had not.
     checks = []
     for stage, payload, _metadata in model.calls:
-        if stage == "completeness_claims":
+        if stage == "completeness_claim_labels":
             checks.append([])
         elif stage == "completeness_claim_evidence":
             checks[-1].append(payload)
@@ -658,20 +733,23 @@ def test_an_answer_whose_inputs_do_not_fit_one_call_is_written_from_gathered_sta
         ) == record
     assert {claim["text"] for payload in checks[0] for claim in payload["claims"]} == {FEE}
     assert {claim["text"] for payload in checks[1] for claim in payload["claims"]} == {RENEWS}
+    # The items were listed once, from the person's request.
+    [items_call] = model.payloads("completeness_claim_items")
+    assert items_call["request"] == f"⟦r1⟧{RUN_REQUEST}"
 
     # One record of what the check and the writing took, every field sent as its value.
     [measured] = [extra for message, extra in logs if message == MEASURED]
     assert {key: measured[key] for key in (
         "answer_write_count", "gather_round_count", "gather_call_count", "divided_input_count",
-        "gathered_statement_count", "answer_correction_count", "listing_call_count", "evidence_call_count",
-        "carried_claim_count", "missing_finding_count", "check_status", "checked_by_claims",
-        "retained_final_answer",
+        "gathered_statement_count", "answer_correction_count", "items_call_count", "labels_call_count",
+        "evidence_call_count", "carried_claim_count", "missing_finding_count", "check_status",
+        "checked_by_claims", "retained_final_answer", "candidate_reply_asked_again_count",
     )} == {
         "answer_write_count": 2, "gather_round_count": 2, "gather_call_count": len(gathers),
         "divided_input_count": 2, "gathered_statement_count": 2, "answer_correction_count": 1,
-        "listing_call_count": 2, "evidence_call_count": sum(len(asked) for asked in checks),
+        "items_call_count": 1, "labels_call_count": 2, "evidence_call_count": sum(len(asked) for asked in checks),
         "carried_claim_count": 1, "missing_finding_count": 0, "check_status": "complete",
-        "checked_by_claims": True, "retained_final_answer": False,
+        "checked_by_claims": True, "retained_final_answer": False, "candidate_reply_asked_again_count": 0,
     }
     fields = _measured_fields(measured)
     assert _sent_as_values(MEASURED, fields) == fields
@@ -710,20 +788,40 @@ def test_a_writing_that_reaches_its_ceiling_of_gathering_calls_is_not_started_ag
     print("Test passed!")
 
 
-def test_an_answer_check_that_does_not_pass_logs_its_findings_by_kind(runtime, monkeypatch):
+def test_an_answer_an_input_contradicts_is_withheld_and_logs_its_findings_by_kind(runtime, monkeypatch):
     print("Testing the record of an answer check that did not pass...")
-    result, _model, logs = _run(runtime, monkeypatch, FEE, [WRONG_FEE], items=(("item_1", FEE_ITEM),))
+    result, model, logs = _run(runtime, monkeypatch, FEE, [WRONG_FEE, WRONG_FEE], items=STAGED_ITEMS[:1])
     assert result["status"] == "failed"
+    # The answer step was given the input's own words, and wrote the same answer again.
+    assert model.payloads("orchestration_compose")[1]["findings"] == [{
+        "kind": "contradicted", "sentence": WRONG_FEE, "source_wording": FEE, "pieces": ["facts"],
+    }]
     [failed] = [extra for message, extra in logs if message.endswith("Answer check did not pass.")]
     assert failed["failure_code"] == "completeness_incomplete" and failed["checked_by_claims"] is True
-    assert failed["unsupported_finding_count"] == 1 and failed["missing_finding_count"] == 1
-    assert failed["requirement_unsupported_count"] == 1
+    # The finding counts once: the item the claim addresses is not also missing.
+    assert failed["contradicted_finding_count"] == 1 and failed["missing_finding_count"] == 0
+    assert failed["requirement_conflicting_count"] == 1
+    assert not [message for message, _extra in logs if message == DELIVERED]
     [measured] = [extra for message, extra in logs if message == MEASURED]
-    # The edit changed nothing: the corrections ended there.
-    assert measured["reason_code"] == "completeness_no_progress" and measured["edit_correction_count"] == 1
-    assert measured["edit_call_count"] == 1 and measured["answer_write_count"] == 1
+    # The answer written again changed nothing: the corrections ended there.
+    assert measured["reason_code"] == "completeness_no_progress" and measured["answer_correction_count"] == 1
+    assert measured["answer_write_count"] == 2 and measured["correction_call_count"] == 0
     fields = _measured_fields(measured)
     assert _sent_as_values(MEASURED, fields) == fields
+    print("Test passed!")
+
+
+def test_an_answer_with_a_claim_no_input_supports_is_delivered_with_the_caveat(runtime, monkeypatch):
+    print("Testing an answer whose claim no input supports...")
+    result, _model, logs = _run(runtime, monkeypatch, RENEWS, [WRONG_FEE, WRONG_FEE], items=STAGED_ITEMS[:1])
+    # Only a claim an input contradicts withholds an answer (from 1.0.45): this one is delivered
+    # with what its check left unmet stated after it.
+    assert result["status"] == "completed", result
+    assert result["message"].startswith(WRONG_FEE)
+    [delivered] = [extra for message, extra in logs if message == DELIVERED]
+    assert delivered["check_status"] == "incomplete" and delivered["reason_code"] == "completeness_no_progress"
+    assert delivered["unmet_requirement_count"] == 1
+    assert not [message for message, _extra in logs if message.endswith("Answer check did not pass.")]
     print("Test passed!")
 
 
@@ -808,7 +906,11 @@ def test_an_image_token_is_read_where_its_author_wrote_it(runtime):
     assert "tokens_read = check_policy.get(CLAIM_CHECK_POLICY_KEY) is True" in source
     assert "prepared_values(candidate, placed=False, images_placed=not tokens_read)" in source
     assert "holds no image token" in composition.IMAGE_PLACED_REPRESENTATION
-    assert claims.unaccounted_parts(f"{FEE}\n[[image:asset_1]]\n![A page](asset:page_1.png)\n", [FEE]) == []
+    # Each token is a part of its own, labeled as placed.
+    units, _marked = claims.number_answer(f"{FEE}\n[[image:asset_1]]\n![A page](asset:page_1.png)\n")
+    assert [(unit["text"], unit.get("placed")) for unit in units] == [
+        (FEE, None), ("[[image:asset_1]]", "image"), ("![A page](asset:page_1.png)", "image"),
+    ]
     print("Test passed!")
 
 

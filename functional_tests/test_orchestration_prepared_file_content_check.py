@@ -2,7 +2,7 @@
 # test_orchestration_prepared_file_content_check.py
 """
 Functional test for Word and PDF content checked when it is written, and the record of a render.
-Version: 1.0.9
+Version: 1.0.45
 Implemented in: 1.0.9
 
 This test ensures that content prepared for a Word or PDF file is held to that file's own
@@ -72,6 +72,11 @@ def _satisfied():
         "id": "details", "requirement": "Include the evaluation status.", "status": "satisfied",
         "reason": "", "evidence_refs": [], "answer_quote": SENTENCE, "aspect": "content",
     }]})
+
+
+def _candidate(text):
+    """A correction the answer check asked for, as its author returns it from 1.0.45."""
+    return json.dumps({"candidate": text})
 
 
 def _capture(monkeypatch):
@@ -244,7 +249,7 @@ def test_the_answer_check_returns_a_file_refusal_while_a_correction_remains(harn
     print("Testing the file refusal inside the answer check...")
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     events = _capture(monkeypatch)
-    _plan(harness, "docx", [WIDE, GOOD, _satisfied()])
+    _plan(harness, "docx", [WIDE, _candidate(GOOD), _satisfied()])
 
     harness.prepare().execute()
 
@@ -268,7 +273,7 @@ def test_the_answer_check_keeps_refused_content_once_its_corrections_are_spent(h
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.settings["chat_orchestration_completeness_max_corrections"] = 1
     events = _capture(monkeypatch)
-    _plan(harness, "docx", [WIDE, WIDER, _satisfied()])
+    _plan(harness, "docx", [WIDE, _candidate(WIDER), _satisfied()])
 
     harness.prepare().execute()
 

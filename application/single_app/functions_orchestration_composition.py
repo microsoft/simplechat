@@ -6,6 +6,7 @@ Qualified preparation-only calculation answers added in: 0.261.446
 Proposed workflows reach the answer and its check as what their cards show in: 1.0.10
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
 Charts drawn upstream reach the model as their placement tokens in: 0.261.293
+Every claim-check finding returns to the answer step, with its reply as {"candidate": text}, in: 1.0.45
 No retrieval, file-format inference, upload, publication, or implicit sibling inputs.
 
 Answer-writing steps receive saved memory, the resolved conversation references, the
@@ -80,15 +81,16 @@ from functions_orchestration_visuals import (
 )
 from functions_orchestration_workflow_context import resolve_turn_time_zone, workflow_answer_time_line
 from functions_task_completeness import (
-    ANSWER_CHECK_LIMITATION, CLAIM_CHECK_POLICY_KEY, answer_deliverable_with_gaps, check_and_correct,
-    check_measures, completeness_policy, stated_gap_requirements,
+    ANSWER_CHECK_LIMITATION, CANDIDATE_REPLY_POLICY, CANDIDATE_RESPONSE_FORMAT,
+    CLAIM_CHECK_POLICY_KEY, answer_deliverable_with_gaps, ask_for_candidate,
+    candidate_messages, check_and_correct, check_measures, completeness_policy, stated_gap_requirements,
     fails_content_check, public_completeness_report,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 from functions_native_audit import (
     NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_REVIEW_POLICY, NativeAuditAnswerError,
     decode_native_audit_answer, native_audit_contract, native_audit_model_inputs,
-    native_audit_policy, native_audit_response_format,
+    native_audit_policy, native_audit_response_format, render_native_audit,
 )
 
 
@@ -524,6 +526,63 @@ def _gathering_fields(gathering):
         'gather_asked_again_count': gathering.get('asked_again', 0),
         'divided_input_count': gathering.get('divided', 0),
         'gathered_statement_count': gathering.get('statement_count', 0),
+        # A rewrite or a correction whose reply was not the object it is asked for (from 1.0.45).
+        'candidate_reply_asked_again_count': gathering.get('candidate_asked_again', 0),
+    }
+
+
+# What the plan gives an answer that the claim check lists requested items from (from 1.0.45).
+_OWN_RELATIONS = ('delivers', 'rendered_as', 'images')
+_OTHER_RELATIONS = ('delivers', 'rendered_as')
+
+
+def _claim_scope(step, context):
+    """What the claim check lists an answer's requested items from (from 1.0.45).
+
+    The person's own request; what the approved plan has this answer provide, by deliverable id;
+    what other steps of the plan provide, and the card after the answer that shows a proposed
+    workflow; and what the person asked for that cannot be provided here, which a note after the
+    answer states. Never the instruction the planner wrote for the step: before 1.0.45 the items
+    came from it, and lines such as "Create a self-contained Markdown answer" were checked as
+    requests and shown to people. Given to every step, the final one too.
+    """
+    own = [entry for entry in step.get('deliverable_context') or () if isinstance(entry, dict)]
+    own_ids = {entry.get('id') for entry in own}
+    delivers = [
+        {key: entry[key] for key in ('id', 'relation', 'kind', 'requested', 'description', 'format', 'quantity')
+         if key in entry}
+        for entry in own
+        if entry.get('relation') in _OWN_RELATIONS and entry.get('enabled', True) is not False
+        and isinstance(entry.get('id'), str) and isinstance(entry.get('description'), str)
+    ]
+    others = []
+
+    def add(entry):
+        item = {'kind': entry.get('kind'), 'description': entry['description']}
+        if item not in others:
+            others.append(item)
+
+    for entry in own:
+        if entry.get('relation') == 'workflow_proposal' and isinstance(entry.get('description'), str):
+            add(entry)
+    for other in getattr(context, 'plan_steps', None) or ():
+        if not isinstance(other, dict) or other.get('step_id') == step['step_id'] or other.get('enabled') is False:
+            continue
+        for entry in other.get('deliverable_context') or ():
+            if (
+                isinstance(entry, dict) and entry.get('relation') in _OTHER_RELATIONS
+                and isinstance(entry.get('description'), str) and entry.get('id') not in own_ids
+            ):
+                add(entry)
+    unavailable = list(dict.fromkeys(
+        entry['description'] for entry in own
+        if entry.get('relation') == 'unavailable' and isinstance(entry.get('description'), str)
+    ))
+    return {
+        'approved_request': context.user_request,
+        'this_step_delivers': delivers,
+        **({'other_steps_deliver': others[:40]} if others else {}),
+        **({'not_available': unavailable[:40]} if unavailable else {}),
     }
 
 
@@ -764,6 +823,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 'approved_request': context.user_request,
                 'approved_plan_scope': context.completeness_plan_scope,
                 'scope_rule': 'Only enabled approved work is required. Do not restore disabled work.',
+                **(_claim_scope(step, context) if policy.get(CLAIM_CHECK_POLICY_KEY) is True else {}),
             },
             contract={'kind': reference.kind, 'knowledge_basis': 'sources_only',
                       'immutable_report': True,
@@ -792,6 +852,25 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
             },
         )
     checked = {**result, 'task_completeness': public_completeness_report(state)}
+    if state['status'] != 'complete' and answer_deliverable_with_gaps(state):
+        # Delivered with what the check left unmet stated after it, as a composed answer is
+        # (from 1.0.45). Before, any finding withheld a retained final answer.
+        checked['task_completeness']['delivered_with_gaps'] = True
+        log_event(
+            '[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(
+                    conversation_id=context.conversation_id, run_id=context.run_id, step_id=step['step_id'],
+                ),
+                'stage': 'task_completeness', 'retained_final_answer': True,
+                'check_status': state.get('status'), 'reason_code': state.get('reason_code'),
+                'unmet_requirement_count': sum(
+                    1 for item in checked['task_completeness'].get('requirements') or ()
+                    if item.get('status') != 'satisfied'
+                ),
+            },
+        )
+        return checked
     if state['status'] != 'complete':
         failure = build_failure(
             'completeness_incomplete' if state['status'] == 'incomplete' else 'completeness_unavailable',
@@ -1066,19 +1145,38 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             recheck()
             return reply
 
+        def ask_candidate(request_messages, ask, audit_of):
+            """One call whose reply is the object ``{"candidate": text}`` (from 1.0.45).
+
+            A reply that is not that object is asked for once more with the rule it broke, when
+            the call still fits its model; a second ends the correction
+            (``completeness_correction_invalid``).
+            """
+            def before_again(again):
+                gathering['candidate_asked_again'] = gathering.get('candidate_asked_again', 0) + 1
+                retry_audit = audit_of(again)
+                if retry_audit['decision'] != 'full_input':
+                    raise WorkflowContextBudgetError(retry_audit)
+
+            return ask_for_candidate(request_messages, ask, before_again=before_again)
+
         def write(findings=None, previous=None):
             """The answer step (section 6.5; from 1.0.8).
 
             One call when the inputs fit it, which is the smallest case. Otherwise the answer is
             written from the statements gathered from the inputs in as many calls as they need,
-            gathered again from the statements when those do not fit. ``findings`` are the
-            check's findings of requested items no claim of ``previous`` addressed: the inputs
-            are read for those items, and the reply is given the length of the answer it rewrites.
+            gathered again from the statements when those do not fit. ``findings`` are what the
+            check found in ``previous``, every kind of finding from 1.0.45 (before, only requested
+            items no claim addressed): the inputs are read for what they name, and the reply is
+            given the length of the answer it rewrites. A rewrite of a text answer replies with
+            the object ``{"candidate": text}``.
             """
-            focus = [
-                finding['requested_item'] for finding in findings or ()
-                if isinstance(finding, dict) and isinstance(finding.get('requested_item'), str)
-            ]
+            focus = list(dict.fromkeys(
+                text for finding in findings or () if isinstance(finding, dict)
+                for text in (finding.get('requested_item'), finding.get('sentence'))
+                if isinstance(text, str) and text.strip()
+            ))
+            wrapped = bool(findings) and plain_text and not audit_contract
             statements = None
             while True:
                 if statements is None and not findings:
@@ -1096,8 +1194,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         notes.append(GATHERED_WRITE_POLICY)
                     if findings:
                         payload['previous_answer'] = previous
-                        payload['missing_items'] = focus
+                        payload['findings'] = findings
                         notes.append(ANSWER_AGAIN_POLICY)
+                    if wrapped:
+                        notes.append(CANDIDATE_REPLY_POLICY)
                     write_messages = [
                         *messages[:-1], *({'role': 'system', 'content': note} for note in notes),
                         {'role': 'user', 'content': json.dumps(
@@ -1107,13 +1207,23 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     reply_tokens = _reply_tokens(invoke, model, previous) if findings else None
                     write_audit = budget_of(write_messages, reply_tokens)
                 if write_audit['decision'] == 'full_input':
-                    gathering['writes'] += 1
-                    recheck()
-                    reply = invoke(write_messages, stage=ANSWER_COMPOSE_STAGE, metadata={
+                    write_metadata = {
                         **metadata, **({'output_tokens': reply_tokens} if type(reply_tokens) is int else {}),
-                    })
-                    recheck()
-                    return reply
+                        **({'json_output': True, 'response_format': CANDIDATE_RESPONSE_FORMAT} if wrapped else {}),
+                    }
+
+                    def ask(request_messages):
+                        gathering['writes'] += 1
+                        recheck()
+                        reply = invoke(request_messages, stage=ANSWER_COMPOSE_STAGE, metadata=write_metadata)
+                        recheck()
+                        return reply
+
+                    if wrapped:
+                        return ask_candidate(
+                            write_messages, ask, lambda request_messages: budget_of(request_messages, reply_tokens),
+                        )
+                    return ask(write_messages)
                 if not can_gather:
                     raise WorkflowContextBudgetError(write_audit)
                 material = model_inputs if statements is None else statements_as_pieces(statements)
@@ -1413,25 +1523,44 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         if message['role'] == 'system' else message
                         for message in check_messages
                     ]
-                # A call whose reply copies the answer (the listing of its claims, an edit, a
-                # correction) is given the length it needs (section 6.5; from 1.0.8).
+                # A correction of a text answer replies with the object {"candidate": text}
+                # (from 1.0.45), as a rewrite by the answer step does.
+                wrapped = stage == 'completeness_correct' and plain_text and not audit_contract
+                if wrapped:
+                    check_messages = candidate_messages(check_messages)
+                    response_format = CANDIDATE_RESPONSE_FORMAT
+                # A call whose reply copies the answer (a correction) is given the length it needs
+                # (section 6.5; from 1.0.8).
                 reply_tokens = _reply_tokens(invoke, model, copies)
-                check_audit = budget_of(check_messages, reply_tokens)
-                if check_audit['decision'] != 'full_input':
-                    raise WorkflowContextBudgetError(check_audit)
-                reply = invoke(check_messages, stage=stage, metadata={
-                    **metadata, 'json_output': stage == 'completeness_check' or not plain_text or bool(audit_contract),
+                check_metadata = {
+                    **metadata,
+                    'json_output': stage == 'completeness_check' or not plain_text or bool(audit_contract) or wrapped,
                     **({'response_format': response_format} if response_format is not None else {}),
                     **({'output_tokens': reply_tokens} if copies is not None and type(reply_tokens) is int else {}),
-                })
-                recheck()
-                return normalized_candidate(reply) if stage in ('completeness_correct', 'completeness_edit') else reply
+                }
+
+                def audit_of(request_messages):
+                    return budget_of(request_messages, reply_tokens)
+
+                def ask(request_messages):
+                    reply = invoke(request_messages, stage=stage, metadata=check_metadata)
+                    recheck()
+                    return reply
+
+                check_audit = audit_of(check_messages)
+                if check_audit['decision'] != 'full_input':
+                    raise WorkflowContextBudgetError(check_audit)
+                if wrapped:
+                    return normalized_candidate(ask_candidate(check_messages, ask, audit_of))
+                reply = ask(check_messages)
+                return normalized_candidate(reply) if stage == 'completeness_correct' else reply
 
             invoke_check.reply_copies = True
 
             def answer_again(current, findings):
-                # The answer step as a next attempt (section 6.4): given the requested items no
-                # claim of the answer addressed, it reads its inputs for them.
+                # The answer step as a next attempt (section 6.4): given what the check found in
+                # the answer, every kind of finding from 1.0.45, it writes the answer again from
+                # its inputs, reading them for what the findings name.
                 return normalized_candidate(write(findings=findings, previous=current))
 
             def save_completeness(state):
@@ -1523,6 +1652,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'scope_rule': 'Only enabled approved work is required. Do not restore disabled work.',
                     } if getattr(context, 'completeness_final_step', None) == step['step_id'] else {}),
                     **_step_scope(step, context),
+                    # The claim check lists what the answer must provide from the person's request
+                    # and the plan's deliverables, for every step (from 1.0.45).
+                    **(_claim_scope(step, context) if check_policy.get(CLAIM_CHECK_POLICY_KEY) is True else {}),
                 },
                 contract={
                     'outputs': outputs, 'profiles': profiles, 'knowledge_basis': basis,
@@ -1560,9 +1692,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     step, context, diagnostic,
                     '[ORCHESTRATION_EXECUTOR] Task completeness verification unavailable.',
                 ),
-                # Only the answer step that can write from its inputs again acts on a requested
-                # item no claim addressed; otherwise that finding is reported (section 6.4).
-                answer_again=answer_again if can_gather else None,
+                # The answer step acts on every finding of the claim check, written from its inputs
+                # in one call or, where it can gather, in as many as they need (section 6.4; from
+                # 1.0.45, before which only a step that could gather acted, and only on items).
+                answer_again=answer_again,
+                # The evidence table the server appends to a native audit answer is the server's
+                # own text, which the claim check does not number or check.
+                server_owned=(render_native_audit(audit_contract),) if audit_contract else (),
             )
             # The measures of section 6.6 for every checked answer: calls by stage, corrections
             # by who made them, requirements by status, findings by kind, and what writing the
@@ -1588,7 +1724,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 )
             # An answer the check found something missing from is delivered with that stated,
             # and the files that depend on it are made. Before 0.261.510 it was withheld with
-            # them. An unsupported or contradicted claim, or a broken format, still withholds it.
+            # them. A broken format still withholds it, and so does a claim a source contradicts;
+            # under the check made on the whole answer an unsupported claim does too. Under the
+            # claim check an unsupported claim is delivered with the caveat naming it (1.0.45).
             delivered_with_gaps = answer_deliverable_with_gaps(completeness_state)
             if delivered_with_gaps:
                 completeness_report['delivered_with_gaps'] = True
