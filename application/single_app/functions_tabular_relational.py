@@ -2300,9 +2300,12 @@ def _filter_conditions(node, columns):
     ``lt``, ``lte``, ``gt`` or ``gte`` with the column on one side and a value on the other, or
     ``in`` with the column and its values. Anything else (``not``, ``case``, two columns, a
     computed value) is a leaf no range answers.
+
+    Each node is a pair: ``("all" | "any", [nodes])``, ``("compare", leaf)`` or
+    ``("other", None)``.
     """
     if not isinstance(node, dict):
-        return ("other",)
+        return ("other", None)
     operation = node.get("op")
     if operation in ("all", "any"):
         return (operation, [_filter_conditions(item, columns) for item in node.get("values") or ()])
@@ -2321,7 +2324,7 @@ def _filter_conditions(node, columns):
         values = [_written_value(item) for item in node.get("values") or ()]
         if column in columns and values and all(value is not _NOT_WRITTEN for value in values):
             return ("compare", {"column": column, "operation": "in", "values": values, "value_type": ""})
-    return ("other",)
+    return ("other", None)
 
 
 def _condition_leaves(condition):
