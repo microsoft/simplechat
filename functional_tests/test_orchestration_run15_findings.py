@@ -2,9 +2,11 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.9
+Version: 1.0.23
 Implemented in: 1.0.2
 Where a refusal is in the report added in: 1.0.9
+A failed search that does not end its step added in: 1.0.19
+A thread that could not be read is told from a thread with no run in: 1.0.23
 
 This test ensures that a calculation author's statement that no program can be written is
 checked against the schema and the preparation, that a file refused for its content names
@@ -287,14 +289,30 @@ def test_a_web_search_failure_is_classed_by_the_providers_own_code():
                     yield run
             return items()
 
-    thread = type("T", (), {"id": "thread-1"})()
+    class Unreadable:
+        def list(self, **_kwargs):
+            async def items():
+                raise ConnectionResetError("PRIVATE provider text")
+                yield
+            return items()
+
+    def codes(runs, thread):
+        return runtime._run_error_codes(asyncio.run(runtime._read_latest_run(runs, thread))[1])
+
+    thread = "thread-1"
     runs = Runs(Run("rate_limit_exceeded"))
-    assert asyncio.run(runtime._last_run_error(runs, thread)) == {"code": "rate_limit_exceeded", "status": "failed"}
+    read, latest = asyncio.run(runtime._read_latest_run(runs, thread))
+    assert read is True and runtime._run_error_codes(latest) == {"code": "rate_limit_exceeded", "status": "failed"}
     assert runs.asked == ("thread-1", 1, "desc")
-    assert asyncio.run(runtime._last_run_error(Runs(Run("A sentence, not a code.")), thread)) == {"status": "failed"}
-    assert asyncio.run(runtime._last_run_error(Runs(), thread)) is None
-    assert asyncio.run(runtime._last_run_error(runs, None)) is None
-    assert asyncio.run(runtime._last_run_error(object(), thread)) is None
+    assert codes(Runs(Run("A sentence, not a code.")), thread) == {"status": "failed"}
+    assert runtime._run_error_codes(None) is None
+    # A thread read with no run is told from one that could not be read (from 1.0.23): only
+    # the first can prove that a failed invocation started no run.
+    assert asyncio.run(runtime._read_latest_run(Runs(), thread)) == (True, None)
+    assert asyncio.run(runtime._read_latest_run(Unreadable(), thread)) == (False, None)
+    assert asyncio.run(runtime._read_latest_run(runs, None)) == (False, None)
+    assert asyncio.run(runtime._read_latest_run(runs, "")) == (False, None)
+    assert asyncio.run(runtime._read_latest_run(object(), thread)) == (False, None)
 
     error = RuntimeError("Run failed with status: failed")
     error.provider_run_error = {"code": "rate_limit_exceeded", "status": "failed"}
@@ -307,7 +325,15 @@ def test_a_web_search_failure_is_classed_by_the_providers_own_code():
     # the search ended by returning or by raising, and classes its failure as a search step does.
     chats = _source("route_backend_chats.py")
     research = chats[chats.index("def perform_research_web_searches("):chats.index("def perform_web_search(")]
-    assert research.count(".web_search_run = web_search_runs[-1]") == 2
+    # A search that raised still carries what the provider said. One that returned failed no
+    # longer ends the step (from 1.0.19): its codes go with its result, and only a failure the
+    # capture recorded ends the step there. A Web IQ discovery that cannot run at all within
+    # the search budget is still refused before any search, as before.
+    searches = research[research.index("for query_index, query_item in enumerate(planned_queries"):]
+    assert searches.count(".web_search_run = web_search_runs[-1]") == 1
+    assert "invocation_capture.require_valid()" in searches and "invocation_capture.refuse()" not in searches
+    assert research.count("invocation_capture.refuse()") == 1
+    assert "'status', 'provider_status', 'provider_code', 'provider_timeout'," in searches
     adapter = _source("functions_orchestration_adapters.py")
     step = adapter[adapter.index("def run_deep_research("):]
     assert "run = getattr(exc, 'web_search_run', None)" in step and "failure = _web_search_failure(run)" in step

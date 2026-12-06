@@ -64,6 +64,8 @@ OUTPUT_UNAVAILABLE_MESSAGES = {
 OUTPUT_FAILURE_MESSAGES = {
     "output_step_time_limit": "This file was stopped because its step reached the time limit.",
     "output_deadline_exceeded": "This file was stopped because the run reached its time limit.",
+    # Nothing claimed its next attempt for two of its leases (from 1.0.19).
+    "output_wait_limit": "This file was stopped because nothing was working on it any more.",
     "output_render_interrupted": (
         "This file was not finished: the work on it stopped before the file was saved."
     ),

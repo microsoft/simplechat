@@ -31840,20 +31840,28 @@ def perform_research_web_searches(
             raise
         if invocation_capture is not None:
             if success is not True:
-                try:
-                    invocation_capture.refuse()
-                except Exception as refused:
-                    # What the provider reported for the search that failed, for the step
-                    # to class its failure by. Before 1.0.2 the step ended "could not
-                    # complete" whatever the provider had said.
-                    refused.web_search_run = web_search_runs[-1] if web_search_runs else None
-                    raise
+                # One failed search no longer ends a research step (from 1.0.19): the step
+                # keeps what its other searches returned and reports this one by its
+                # position and the provider's code. A denial or a cancellation the capture
+                # recorded still ends the step here.
+                invocation_capture.require_valid()
             capture_planner()
+        failed_run = (
+            web_search_runs[-1]
+            if success is False and len(web_search_runs) > runs_before else None
+        )
         query_results.append({
             'query_index': query_index,
             'success': success is not False,
             'messages': system_messages_for_augmentation[messages_start:],
             'citations': web_search_citations_list[citations_start:],
+            # What the provider reported for a failed search, as codes only: never its text.
+            **({'run': {
+                key: failed_run.get(key) for key in (
+                    'status', 'provider_status', 'provider_code', 'provider_timeout',
+                    'provider_connection', 'error_type',
+                )
+            }} if isinstance(failed_run, dict) else {}),
         })
 
     return {

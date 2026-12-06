@@ -55,6 +55,7 @@ from functions_mixed_source_orchestration import (
     MixedSourceCancellationError,
 )
 from functions_orchestration_adapters import (
+    RESEARCH_SEARCH_FAILED,
     get_adapter as _default_get_adapter,
     resolve_context_source_manifest,
 )
@@ -64,6 +65,9 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
+from functions_orchestration_output_wait import (
+    STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
+)
 from functions_orchestration_progress import ProgressLedger, gather_again_admitted
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
@@ -780,6 +784,11 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
+    observation = result.get('observation')
+    if isinstance(observation, dict) and observation.get('code') == RESEARCH_SEARCH_FAILED:
+        # Which of a research step's searches returned nothing, by position and the provider's
+        # code (from 1.0.19). Server-only: public_step_record does not name it.
+        record['observation'] = deepcopy(observation)
     record['role'] = step['role']
     task = result.get('task_result')
     if task is not None:
@@ -1369,6 +1378,21 @@ def _dependency_file_outcomes(context, *, settings, user_id):
     return service.list_public_outputs(context.run_id), service.committed_artifacts(context.run_id)
 
 
+def _log_output_wait_started(context, output_id, *, settings, user_id):
+    """Record what a file step starts waiting on (from 1.0.19). Never changes the wait.
+
+    Before, a run that waited on a file to its deadline left no record of the file, since when,
+    who held its attempt or which attempt it was (item 70).
+    """
+    try:
+        service = _context_rendering_service(context, settings=settings, user_id=user_id)
+    except Exception:
+        return
+    facts = read_output_wait_facts(service, output_id)
+    if facts is not None:
+        log_output_wait(STAGE_WAIT_STARTED, facts)
+
+
 def _render_dependency_step(
     step, context, *, settings, user_id, emit=None, cancel_requested=None, saved_result=None,
 ):
@@ -1433,6 +1457,8 @@ def _render_dependency_step(
     result = _validate_render_step_result(step, result)
     if result['status'] == STEP_STATUS_WAITING:
         wait = result['wait']
+        if saved_result is None:
+            _log_output_wait_started(context, wait['output_id'], settings=settings, user_id=user_id)
         result['wait'] = {'kind': 'orchestration_output', 'output_id': wait['output_id']}
         if wait.get('error_code') is not None:
             result['wait']['error_code'] = wait['error_code']
