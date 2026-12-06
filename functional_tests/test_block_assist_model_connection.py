@@ -218,6 +218,7 @@ ROUTE_NAMES = {
         jsonify({'error': message}), 500
     ),
     'BlockAssistError': assist.BlockAssistError,
+    'assist_reader_message': assist.assist_reader_message,
     'normalize_instruction': assist.normalize_instruction,
     'read_model_selection': connection_requests.read_model_selection,
     'request_block_edit': assist.request_block_edit,
@@ -592,11 +593,30 @@ def test_the_catalog_declares_reasoning_only_where_the_publisher_states_it():
         assert 'reasoning' not in records[model_id].get('capabilities', {}), model_id
 
 
+def test_the_reader_is_answered_with_fixed_words_per_code():
+    """A route answers with words chosen by code, never the exception's own text."""
+    expected = {
+        'invalid_request': 'The chart cannot be edited with this request',
+        'model_unavailable': 'The selected model is unavailable. Choose an enabled model you can access.',
+        'provider_failed': 'The chart could not be updated',
+        'reply_truncated': "The model's reply ended before the chart was complete",
+        'reply_unusable': 'The model did not return a usable chart',
+    }
+    assert set(expected) == set(assist.ASSIST_ERROR_CODES)
+    for code, words in expected.items():
+        assert assist.assist_reader_message(code, 'simplechart') == words
+    assert assist.assist_reader_message('reply_unusable', 'mermaid') == 'The model did not return a usable diagram'
+    for route in ('route_backend_chats.py', 'route_backend_collaboration.py'):
+        source = (APP_ROOT / route).read_text(encoding='utf-8-sig')
+        assert "'error': str(ex), 'code'" not in source and "'error': str(exc), 'code'" not in source
+
+
 def test_version_is_at_least_the_implementing_release():
     assert_app_version_at_least('1.0.40')
 
 
 TESTS = (
+    test_the_reader_is_answered_with_fixed_words_per_code,
     test_a_routed_connection_is_held_to_its_routes_capabilities,
     test_the_catalog_declares_reasoning_only_where_the_publisher_states_it,
     test_a_model_that_declares_reasoning_gets_a_completion_budget_and_no_temperature,

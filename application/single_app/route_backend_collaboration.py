@@ -105,6 +105,7 @@ from functions_message_block_revisions import (
 )
 from functions_block_revision_assist import (
     BlockAssistError,
+    assist_reader_message,
     normalize_instruction,
     request_block_edit,
 )
@@ -2420,7 +2421,9 @@ def register_route_backend_collaboration(bp):
                     },
                     level=logging.WARNING,
                 )
-                return jsonify({'error': str(exc), 'code': exc.code}), exc.http_status
+                return jsonify({
+                    'error': assist_reader_message(exc.code, block_kind), 'code': exc.code,
+                }), exc.http_status
 
             try:
                 # The revision is written first, so a model reply that is not a storable diagram

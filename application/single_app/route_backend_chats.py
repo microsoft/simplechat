@@ -602,6 +602,7 @@ from functions_message_block_revisions import (
 )
 from functions_block_revision_assist import (
     BlockAssistError,
+    assist_reader_message,
     normalize_instruction,
     request_block_edit,
 )
@@ -29908,7 +29909,9 @@ def register_route_backend_chats(bp):
                     },
                     level=logging.WARNING,
                 )
-                return jsonify({'error': str(ex), 'code': ex.code}), ex.http_status
+                return jsonify({
+                    'error': assist_reader_message(ex.code, block_kind), 'code': ex.code,
+                }), ex.http_status
 
             current_user = get_current_user_info() or {}
             try:

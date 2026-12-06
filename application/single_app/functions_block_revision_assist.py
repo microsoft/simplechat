@@ -100,6 +100,16 @@ ASSIST_ERROR_HTTP_STATUS = {
     ASSIST_ERROR_REPLY_UNUSABLE: 502,
 }
 
+# What the reader is told for each code, by block noun. A route answers with these fixed words,
+# never with the exception's own text, so nothing raised beneath it can reach the response.
+ASSIST_READER_MESSAGES = {
+    ASSIST_ERROR_INVALID_REQUEST: 'The {noun} cannot be edited with this request',
+    ASSIST_ERROR_MODEL_UNAVAILABLE: MODEL_UNAVAILABLE_MESSAGE,
+    ASSIST_ERROR_PROVIDER_FAILED: 'The {noun} could not be updated',
+    ASSIST_ERROR_REPLY_TRUNCATED: "The model's reply ended before the {noun} was complete",
+    ASSIST_ERROR_REPLY_UNUSABLE: 'The model did not return a usable {noun}',
+}
+
 DIAGRAM_ASSIST_SYSTEM_PROMPT = (
     'You edit Mermaid diagrams.\n'
     '\n'
@@ -196,6 +206,13 @@ class BlockAssistError(RuntimeError):
     def log_fields(self):
         """The properties a route logs for this failure."""
         return {'failure_code': self.code, **self.details}
+
+
+def assist_reader_message(code, block_kind):
+    """Return the fixed words a reader is shown for a failed block edit with ``code``."""
+    noun = 'chart' if block_kind == 'simplechart' else 'diagram'
+    template = ASSIST_READER_MESSAGES.get(code, ASSIST_READER_MESSAGES[ASSIST_ERROR_PROVIDER_FAILED])
+    return template.format(noun=noun)
 
 
 def normalize_instruction(value):

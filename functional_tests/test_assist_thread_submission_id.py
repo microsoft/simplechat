@@ -148,6 +148,7 @@ BLOCK_NAMES = {
     'validate_block_kind': blocks.validate_block_kind,
     'validate_source_hash': blocks.validate_source_hash,
     'BlockAssistError': block_assist.BlockAssistError,
+    'assist_reader_message': block_assist.assist_reader_message,
     'normalize_instruction': block_assist.normalize_instruction,
     'read_model_selection': __import__('functions_model_connection_requests').read_model_selection,
 }
