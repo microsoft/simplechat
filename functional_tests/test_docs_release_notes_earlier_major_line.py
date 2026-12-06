@@ -2,8 +2,8 @@
 # test_docs_release_notes_earlier_major_line.py
 """
 Functional test for the earlier-releases rule of the release notes pages.
-Version: 1.0.22
-Implemented in: 1.0.22
+Version: 1.0.26
+Implemented in: 1.0.26
 
 scripts/build_release_notes_pages.py folds old 0.x releases into
 earlier-releases.md. The rule read only the minor number, so once the 1.0 line

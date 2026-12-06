@@ -1,7 +1,7 @@
 # Release 1.0.0 Filed Under Earlier Releases
 
-Version: 1.0.22
-Fixed in: 1.0.22
+Version: 1.0.26
+Fixed in: 1.0.26
 
 ## Issue
 
@@ -31,7 +31,7 @@ the 1.0.20 change.
 - `docs/explanation/release-notes/`: regenerated. Development had no `earlier-releases.md`,
   and the rebuild writes none, since every remaining 0.x series is above the cutoff.
 - `functional_tests/test_docs_release_notes_earlier_major_line.py`: new test.
-- `application/single_app/config.py`: version 1.0.22.
+- `application/single_app/config.py`: version 1.0.26.
 
 ## Validation
 
@@ -40,4 +40,4 @@ the 1.0.20 change.
 - `test_docs_release_notes_integrity.py` and `test_docs_published_references.py` pass on the
   regenerated pages.
 - Before: with 13 releases on the 1.0 line, the rebuild wrote `earlier-releases.md` holding
-  only v1.0.0. After: with this change's 1.0.22 entry (the 13th), v1.0.0 is on `v1.0.md`.
+  only v1.0.0. After: with 15 releases on the 1.0 line (this change's 1.0.26 included), the three oldest, v1.0.0 among them, are on `v1.0.md`.

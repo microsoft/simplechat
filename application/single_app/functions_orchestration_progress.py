@@ -27,6 +27,7 @@ Implemented in: 0.261.457
 """
 
 import logging
+from datetime import datetime, timezone
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_registry import (
@@ -67,6 +68,14 @@ OUTCOME_AMBIGUOUS = 'ambiguous'
 OUTCOME_OFFERED = 'offered'
 STAGE_CONTINUATION = 'automatic_continuation'
 STAGE_CONTINUATION_OFFER = 'automatic_continuation_offer'
+
+# Which path recorded an offer of a run's next attempt (from 1.0.19), so duplicates can be
+# counted (item 23). The end of the failed attempt's stream is where the server decides; a
+# read of the run, including one when the conversation is opened again, only reports that
+# decision; a retry request is the page asking for the next attempt.
+OFFER_PATH_STREAM_END = 'stream_end'
+OFFER_PATH_RUN_READ = 'run_read'
+OFFER_PATH_RETRY_REQUEST = 'retry_request'
 
 _LOG_PREFIX = '[ORCHESTRATION_PROGRESS]'
 _OFFERS_LOGGED = set()
@@ -356,32 +365,66 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
     return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
 
 
-def log_continuation_offer(decision, reason, record, recovery):
-    """Record once what the server told the client about a failed attempt: offered, or why not.
+def continuation_decided(record):
+    """Whether the server's own decision about this failed attempt is saved on it.
 
-    The run detail is read many times; each (run, answer) pair is logged once per worker. An
-    attempt that is still live, or a setting that is off, is not an answer and is not logged.
+    The end of the attempt's stream saves it: the next attempt it started
+    (``latest_attempt_run_id``) or that it is not going on (``server_continuation_ended_at``).
+    """
+    return isinstance(record, dict) and bool(
+        record.get('latest_attempt_run_id') or record.get('server_continuation_ended_at')
+    )
+
+
+def log_continuation_offer(decision, reason, record, recovery, *, path=OFFER_PATH_RUN_READ):
+    """Record what the server told the client about a failed attempt: offered, or why not.
+
+    The end of the attempt's stream records its decision once. A read of the run records it
+    only until that decision is saved on the run (from 1.0.19): before, every read recorded it
+    again, two or three times for one run and again when the conversation was opened later.
+    Reads are still recorded once per (run, answer) pair on each worker. An attempt that is
+    still live, or a setting that is off, is not an answer and is not logged.
     """
     if reason in ('disabled', 'not_failed') or (recovery or {}).get('reason_code') == 'execution_live':
         return
-    key = (record.get('id'), OUTCOME_OFFERED if decision else reason)
-    if key in _OFFERS_LOGGED:
-        return
-    if len(_OFFERS_LOGGED) >= _OFFERS_LOGGED_LIMIT:
-        _OFFERS_LOGGED.clear()
-    _OFFERS_LOGGED.add(key)
+    if path != OFFER_PATH_STREAM_END:
+        if continuation_decided(record):
+            return
+        key = (record.get('id'), OUTCOME_OFFERED if decision else reason)
+        if key in _OFFERS_LOGGED:
+            return
+        if len(_OFFERS_LOGGED) >= _OFFERS_LOGGED_LIMIT:
+            _OFFERS_LOGGED.clear()
+        _OFFERS_LOGGED.add(key)
     log_automatic_continuation(
         decision, reason, record, stage=STAGE_CONTINUATION_OFFER,
         outcome=OUTCOME_OFFERED if decision else reason, recovery_reason=(recovery or {}).get('reason_code'),
+        path=path,
     )
+
+
+def _seconds_since(value):
+    """Whole seconds since a saved time, or ``None`` when it is not one."""
+    try:
+        moment = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return max(0, int((datetime.now(timezone.utc) - moment).total_seconds()))
 
 
 def log_automatic_continuation(
     decision, reason, record, *, successor_run_id=None, stage=STAGE_CONTINUATION, outcome=None,
-    recovery_reason=None,
+    recovery_reason=None, path=None,
 ):
-    """One ledger line per automatic successor, or per refusal of one. Server codes only."""
+    """One ledger line per automatic successor, or per refusal of one. Server codes only.
+
+    ``offer_path`` says which path recorded it, with the failed attempt's number and how long
+    after it ended, so duplicates can be counted (from 1.0.19).
+    """
     failure = record.get('failure') if isinstance(record.get('failure'), dict) else {}
+    attempt = record.get('attempt_index')
     log_event(
         f'{_LOG_PREFIX} Progress recorded.',
         level=logging.INFO if decision else logging.WARNING,
@@ -395,6 +438,9 @@ def log_automatic_continuation(
             'progress_outcome': outcome or (OUTCOME_APPLIED if decision else reason),
             'recovery_reason': recovery_reason,
             'round': (decision or {}).get('round'), 'round_limit': (decision or {}).get('round_limit'),
+            'offer_path': path,
+            'failed_attempt': attempt if type(attempt) is int else 1,
+            'failed_attempt_age_seconds': _seconds_since(record.get('completed_at')),
         },
     )
 

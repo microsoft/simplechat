@@ -57,6 +57,7 @@ Source-aware action admission and format rechecks added in: 0.261.437
 import inspect
 import json
 import logging
+import re
 from copy import deepcopy
 
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
@@ -75,6 +76,7 @@ from functions_orchestration_result_contracts import (
 )
 from functions_orchestration_result_runtime import retain_document_search_result, source_selection_provenance
 from functions_orchestration_timing import OrchestrationExecutionStopped
+from functions_orchestration_turn_ledger import ledger_of
 from functions_mixed_source_orchestration import (
     AUTHORIZATION_STATUS_AUTHORIZED,
     MixedSourceCancellationError,
@@ -119,6 +121,8 @@ from functions_orchestration_schema import (
     build_step_result,
     build_failure,
     failure_from_exception,
+    failure_is_transient,
+    transient_retry_wait_seconds,
 )
 from functions_orchestration_visuals import (
     agent_visual_note,
@@ -1680,6 +1684,101 @@ def _web_search_failure(run):
     return build_failure('provider_failed')
 
 
+# A research step whose searches did not all return results (from 1.0.19). Before, the first
+# failed search ended the step and what the other searches had found was lost (item 92).
+RESEARCH_SEARCH_FAILED = 'research_search_failed'
+_PROVIDER_CODE = re.compile(r'[a-z][a-z0-9_]{0,63}')
+_NO_RESEARCH_EVIDENCE_NOTE = (
+    'Research returned no usable evidence for this request. Do not present '
+    'current information or requested details as verified by research.'
+)
+
+
+def _failed_research_search(query_result):
+    """One failed research search as its position and codes: never the provider's text."""
+    run = query_result.get('run') if isinstance(query_result.get('run'), dict) else {}
+    failure = _web_search_failure(run)
+    provider_code = run.get('provider_code')
+    provider_status = run.get('provider_status')
+    return {
+        'position': query_result.get('query_index'),
+        'code': failure['code'],
+        'provider_code': (
+            provider_code if isinstance(provider_code, str) and _PROVIDER_CODE.fullmatch(provider_code)
+            else None
+        ),
+        'provider_status': (
+            provider_status if type(provider_status) is int and 400 <= provider_status <= 599 else None
+        ),
+        'failure': failure,
+    }
+
+
+def _research_search_note(failed, total):
+    """What the answer and its check are told about one search that returned nothing."""
+    return (
+        f"Research search {failed['position']} of {total} returned no results: "
+        f"{failed['failure']['message']} What that search would have found is missing from "
+        'this research.'
+    )
+
+
+def _research_search_observation(failed_searches, total):
+    """The step result's record of its failed searches, by position and code."""
+    return {
+        'code': RESEARCH_SEARCH_FAILED,
+        'search_count': total,
+        'failed_search_count': len(failed_searches),
+        'failed_searches': [
+            {key: failed[key] for key in ('position', 'code', 'provider_code', 'provider_status')}
+            for failed in failed_searches
+        ],
+    }
+
+
+def _research_failure(failed_searches):
+    """The failure of a research step none of whose searches returned anything it can use.
+
+    A failure that passes is preferred, and of those the one the schema waits longest for: a
+    step that met a request limit on one search and another error on the next is retried
+    after the limit, as one web search step is. Otherwise the first search's failure.
+    """
+    passing = [failed['failure'] for failed in failed_searches if failure_is_transient(failed['failure'])]
+    if passing:
+        return max(passing, key=lambda failure: transient_retry_wait_seconds(failure, 0))
+    return failed_searches[0]['failure']
+
+
+def _record_failed_searches(step, context, failed_searches, total, *, kept):
+    """Log each failed research search and add one observation to the turn's ledger.
+
+    ``kept`` says whether the step goes on with what its other searches returned. Positions,
+    counts and codes only: never a query, the provider's text or a result.
+    """
+    correlation = workflow_log_context(
+        run_id=_ctx(context, 'run_id'), conversation_id=_ctx(context, 'conversation_id'),
+        step_id=(step or {}).get('step_id'),
+    )
+    for failed in failed_searches:
+        log_event(
+            f'{_LOG_PREFIX} A research search returned no results.',
+            extra={
+                **correlation, 'capability_id': CAPABILITY_DEEP_RESEARCH,
+                'search_position': failed['position'], 'search_count': total,
+                'failure_code': failed['code'], 'provider_code': failed['provider_code'],
+                'provider_status': failed['provider_status'], 'step_kept_results': kept,
+            },
+            level=logging.WARNING,
+        )
+    ledger_of(context).append(
+        'step', 'server', 'observation', run_id=_ctx(context, 'run_id'),
+        step_id=(step or {}).get('step_id'), capability_id=CAPABILITY_DEEP_RESEARCH,
+        code=RESEARCH_SEARCH_FAILED, rule=failed_searches[0]['code'], count=len(failed_searches),
+        outcome='kept' if kept else 'failed',
+    )
+    return _research_search_observation(failed_searches, total)
+
+
 def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
     arguments = _arguments(step)
     query = _step_user_request(arguments.get('query'), context)
@@ -2102,6 +2201,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
     search_notes = []
     search_citations = []
     query_results = []
+    failed_searches = []
     if settings.get('enable_web_search'):
         # Lazy for the same circular-import boundary as run_web_search.
         from route_backend_chats import build_web_search_query_text, perform_research_web_searches
@@ -2170,6 +2270,8 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
         query_results = search_result['query_results']
         for query_result in query_results:
             if not query_result['success']:
+                # A failed search's messages hold the provider's error text: never evidence.
+                failed_searches.append(_failed_research_search(query_result))
                 continue
             search_notes.extend(
                 _text(message.get('content'))
@@ -2191,6 +2293,33 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 },
                 level=logging.WARNING if query_plan.get('error') else logging.INFO,
             )
+
+    # A failed search no longer ends the step (from 1.0.19, item 92). Each is reported by its
+    # position and the provider's code, and the step goes on with what its other searches
+    # returned. When no search returned anything, the step fails with what the provider said,
+    # as a web search step does, before any page is reviewed, and the planner's revision sees
+    # which searches failed.
+    successful_queries = sum(item['success'] for item in query_results)
+    observation = None
+    if failed_searches:
+        kept = bool(search_notes or search_citations)
+        observation = _record_failed_searches(step, context, failed_searches, len(query_results), kept=kept)
+        if not kept:
+            failure = _research_failure(failed_searches)
+            failed_result = build_step_result(
+                status=STEP_STATUS_FAILED,
+                summary=(
+                    f'Completed {successful_queries} of {len(query_results)} research searches. '
+                    f"{failure['message']}"
+                ),
+                error=failure['message'], failure=failure,
+                notes=[
+                    *(_research_search_note(failed, len(query_results)) for failed in failed_searches),
+                    _NO_RESEARCH_EVIDENCE_NOTE,
+                ],
+            )
+            failed_result['observation'] = observation
+            return failed_result
 
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before reviewing research sources.')
@@ -2256,6 +2385,8 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
         found_summary='Reviewed {count} source(s) for the research question.',
     )
     if finalized['status'] == STEP_STATUS_FAILED:
+        if observation is not None:
+            finalized['observation'] = observation
         return finalized
 
     citations_by_url = {citation['url']: citation for citation in search_citations}
@@ -2263,17 +2394,20 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
         citations_by_url[citation['url']] = {**citation, **citations_by_url.get(citation['url'], {})}
     finalized['citations'] = list(citations_by_url.values())
     finalized['notes'] = _string_list(finalized['notes'] + search_notes)
-    successful_queries = sum(item['success'] for item in query_results)
     if query_results:
         finalized['summary'] = (
             f'Completed {successful_queries} of {len(query_results)} research searches. '
             f"{finalized['summary']}"
         )
+    if observation is not None:
+        # The answer and its check are told which searches are missing, so a gap is seen and
+        # can be gathered again; what the other searches found is kept.
+        finalized['notes'] = _string_list(finalized['notes'] + [
+            _research_search_note(failed, len(query_results)) for failed in failed_searches
+        ])
+        finalized['observation'] = observation
     if not finalized['notes'] and not finalized['citations']:
-        finalized['notes'] = [
-            'Research returned no usable evidence for this request. Do not present '
-            'current information or requested details as verified by research.'
-        ]
+        finalized['notes'] = [_NO_RESEARCH_EVIDENCE_NOTE]
         if query_results and not successful_queries:
             finalized['status'] = STEP_STATUS_FAILED
             finalized['error'] = 'Research searches did not return usable sources.'
