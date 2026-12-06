@@ -15,6 +15,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_output_store.py`, `functions_orchestration_rendering.py`, `test_orchestration_output_wait_run_lease.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_OUTPUT_WAIT_RUN_LEASE_FIX.md`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
 
+### **(v1.0.38)**
+
+#### Bug Fixes
+
+*   **Chat Answers Stream At Full Speed Again**
+    *   Since 1.0, answers streamed at about one word per second. On every streamed piece, the chat stream re-read each source document used in the request, with its group or public workspace record, from Cosmos DB. This happened even with content screening off. The cost grew with the number of sources.
+    *   The chat stream loops no longer check sources per piece, and agent model streams check once when they start and once when they end. While content screening is off, the request's source check does no reads; it still stops an answer when a source failure was already recorded in the request. The content screening setting is read once per request.
+    *   With content screening on, a source held during an answer is caught when the stream ends or when the answer is saved. The answer is not saved, and the text already shown is cleared.
+    *   Measured on a test deployment without Redis: 12–17 ms per streamed piece, down from 62–197 ms, and a ~350-word answer in about 11–13 s instead of about 37 s.
+    *   Stream timing now reports the source check time and the time to the first answer text (`first_content_ms`).
+    *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `functions_stream_timing.py`, `test_chat_stream_source_recheck_cost.py`, `CHAT_STREAM_SOURCE_RECHECK_SLOWDOWN_FIX.md`)
+
 ### **(v1.0.28)**
 
 #### Bug Fixes
