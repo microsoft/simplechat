@@ -15,9 +15,9 @@ import {
     ConnectorFeedbackPanel, OpenApiActionAuthentication, OpenApiActionConfiguration,
 } from '../../components/workspaceActions/OpenApiActionConfiguration';
 import { McpActionAuthentication, McpActionConfiguration } from '../../components/workspaceActions/McpActionConfiguration';
-import { ApiError } from '../../lib/apiClient';
+import { ApiError, api } from '../../lib/apiClient';
 import {
-    agentEditorReturnPath, GLOBAL_AGENT_RETURN_SCOPE, isRecord, type ActionConfiguration, type ActionTypeDefinition,
+    agentEditorReturnPath, GLOBAL_AGENT_RETURN_SCOPE, type ActionConfiguration, type ActionTypeDefinition,
 } from '../../lib/workspaceAuthoring';
 import { queueCreatedWorkspaceAction, useWorkspaceEditorDraft } from '../../lib/workspaceEditorDrafts';
 import {
@@ -29,7 +29,7 @@ import {
 } from '../../lib/workspaceActionServices';
 import { PERSONAL_ACTION_WORKBENCH, IdentitiesNotPermittedError, type ActionWorkbenchAdapter } from '../../lib/actionWorkbench';
 import {
-    connectorFeedback, openApiInformation, validateConnectorAuthentication, validateConnectorConfiguration, type ConnectorFeedback,
+    connectorFeedback, validateConnectorAuthentication, validateConnectorConfiguration, type ConnectorFeedback,
 } from '../../lib/workspaceActionConnectors';
 import type { ActionConnectorProps, ActionIdentity } from '../../lib/workspaceActionTypes';
 import { isGroupActionTestScope } from '../../lib/workspaceActionTypes';
@@ -100,23 +100,10 @@ function ActionEditor({ resourceId, scope, returnTo, adapter }: { resourceId: st
     const [validating, setValidating] = useState(false);
     const validationController = useRef<AbortController | null>(null);
     const [validatedDraft, setValidatedDraft] = useState<ActionConfiguration | null>(null);
+    const [guidancePreview, setGuidancePreview] = useState<string | null>(null);
+    const [guidancePreviewLoading, setGuidancePreviewLoading] = useState(false);
     const agentContext = draft.agent_context ?? {};
-    const allowedMcpTools = new Set(Array.isArray(draft.additionalFields.allowed_tool_names)
-        ? draft.additionalFields.allowed_tool_names.filter((name): name is string => typeof name === 'string' && Boolean(name.trim()))
-        : []);
-    const suppliedMcpTools = Array.isArray(draft.additionalFields.mcp_tools)
-        ? draft.additionalFields.mcp_tools.filter(isRecord).filter((tool) => {
-            const originalName = typeof tool.original_name === 'string' ? tool.original_name : '';
-            const functionName = typeof tool.function_name === 'string' ? tool.function_name : '';
-            return !allowedMcpTools.size || allowedMcpTools.has(originalName) || allowedMcpTools.has(functionName);
-        })
-        : [];
-    const allowedOpenApiOperations = new Set(Array.isArray(draft.additionalFields.allowed_operations)
-        ? draft.additionalFields.allowed_operations.filter((operation): operation is string => typeof operation === 'string' && Boolean(operation.trim()))
-        : []);
-    const suppliedOpenApiOperations = draft.additionalFields.openapi_operations_disabled_all === true ? []
-        : openApiInformation(draft.additionalFields.openapi_spec_content).operations.filter((operation) =>
-            !allowedOpenApiOperations.size || allowedOpenApiOperations.has(operation.key));
+    const guidancePreviewInput = JSON.stringify({ name: draft.name, agent_context: agentContext });
     const updateAgentContext = (key: keyof NonNullable<ActionConfiguration['agent_context']>, value: string | string[]) => {
         setDraft((current) => {
             const next = { ...(current.agent_context ?? {}), [key]: value };
@@ -131,6 +118,32 @@ function ActionEditor({ resourceId, scope, returnTo, adapter }: { resourceId: st
             return { ...current, agent_context: next };
         });
     };
+
+    useEffect(() => {
+        const previewAction = { name: draft.name, agent_context: agentContext };
+        if (!Object.keys(agentContext).length) {
+            setGuidancePreview(null);
+            setGuidancePreviewLoading(false);
+            return;
+        }
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => {
+            setGuidancePreviewLoading(true);
+            void api.post<{ preview?: string }>('/api/plugins/action-guidance-preview', {
+                action: previewAction,
+            }, controller.signal).then((response) => {
+                if (!controller.signal.aborted) setGuidancePreview(response.preview || null);
+            }).catch(() => {
+                if (!controller.signal.aborted) setGuidancePreview(null);
+            }).finally(() => {
+                if (!controller.signal.aborted) setGuidancePreviewLoading(false);
+            });
+        }, 250);
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [guidancePreviewInput]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -417,35 +430,13 @@ function ActionEditor({ resourceId, scope, returnTo, adapter }: { resourceId: st
                         onChange={(event) => updateAgentContext('example', event.target.value)} />
                 </ActionField>
                 <details className="rounded-lg border border-edge bg-surface-1 p-3 text-xs text-text-2">
-                    <summary className="cursor-pointer font-medium text-text-1">Metadata supplied to assigned agents</summary>
+                    <summary className="cursor-pointer font-medium text-text-1">Server-rendered owner guidance preview</summary>
                     <div className="mt-3 space-y-2 break-words">
-                        <p><span className="font-medium">Description:</span> {draft.description || 'No description.'}</p>
-                        {agentContext.purpose ? <p><span className="font-medium">Purpose:</span> {agentContext.purpose}</p> : null}
-                        {agentContext.when_to_use ? <p><span className="font-medium">Use when:</span> {agentContext.when_to_use}</p> : null}
-                        {agentContext.when_to_avoid ? <p><span className="font-medium">Avoid when:</span> {agentContext.when_to_avoid}</p> : null}
-                        {agentContext.prerequisites?.length ? <p><span className="font-medium">Prerequisites:</span> {agentContext.prerequisites.join('; ')}</p> : null}
-                        {agentContext.side_effects ? <p><span className="font-medium">Side effects:</span> {agentContext.side_effects}</p> : null}
-                        {agentContext.example ? <p><span className="font-medium">Example:</span> {agentContext.example}</p> : null}
-                        {suppliedMcpTools.length ? <div><span className="font-medium">Enabled MCP tools:</span><ul className="mt-1 list-disc space-y-1 pl-5">
-                            {suppliedMcpTools.map((tool) => {
-                                const name = typeof tool.function_name === 'string' ? tool.function_name : tool.original_name;
-                                const description = typeof tool.description === 'string' ? tool.description : '';
-                                const inputProperties = isRecord(tool.input_schema) && isRecord(tool.input_schema.properties)
-                                    ? Object.keys(tool.input_schema.properties) : [];
-                                const outputProperties = isRecord(tool.output_schema) && isRecord(tool.output_schema.properties)
-                                    ? Object.keys(tool.output_schema.properties) : [];
-                                return <li key={String(name)}><span className="font-medium">{String(name)}</span>{description ? ` — ${description}` : ''}
-                                    {inputProperties.length ? ` Inputs: ${inputProperties.join(', ')}.` : ''}
-                                    {outputProperties.length ? ` Output: ${outputProperties.join(', ')}.` : ''}</li>;
-                            })}
-                        </ul></div> : null}
-                        {suppliedOpenApiOperations.length ? <div><span className="font-medium">Enabled OpenAPI operations:</span><ul className="mt-1 list-disc space-y-1 pl-5">
-                            {suppliedOpenApiOperations.map((operation) => <li key={operation.key}>
-                                <span className="font-medium">{operation.key}</span>{operation.summary || operation.description ? ` — ${operation.summary || operation.description}` : ''}
-                                {operation.parameters.length ? ` Inputs: ${operation.parameters.map((parameter) => parameter.name).join(', ')}.` : ''}
-                                {operation.responses.length ? ` Output: HTTP ${operation.responses.join(', ')}.` : ''}
-                            </li>)}
-                        </ul></div> : null}
+                        <p>Only owner-authored guidance is previewed. Remote MCP and OpenAPI text remains in tool definitions and is never added to agent instructions.</p>
+                        <p>Callable function names are included only after the action is enabled, authorized, and successfully loaded.</p>
+                        {guidancePreviewLoading ? <p>Rendering server preview…</p> : null}
+                        {guidancePreview ? <pre className="whitespace-pre-wrap font-sans text-text-1">{guidancePreview}</pre>
+                            : <p>No owner guidance is configured.</p>}
                     </div>
                 </details>
             </div>

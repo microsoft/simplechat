@@ -88,6 +88,12 @@
         "agent_context": {
           "$ref": "#/definitions/AgentContext"
         },
+        "agent_context_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "readOnly": true,
+          "description": "Server-stamped SHA-256 hash of normalized agent_context."
+        },
         "is_enabled": {
           "type": "boolean",
           "description": "False when the action is hidden from runtime use but retained for admin management.",

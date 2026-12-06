@@ -57,6 +57,8 @@ export interface ActionConfiguration extends WorkspaceAction {
         side_effects?: string;
         example?: string;
     };
+    /** Server-stamped integrity hash; clients never write it. */
+    agent_context_hash?: string;
     is_enabled?: boolean;
 }
 
@@ -166,14 +168,14 @@ export function sameEditorValue(left: unknown, right: unknown): boolean {
         keys.every((key) => Object.hasOwn(right, key) && sameEditorValue(left[key], right[key]));
 }
 
-const MANAGED_FIELDS = new Set(['user_id', 'last_updated', 'modified_at', 'modified_by', 'created_at', 'created_by', 'is_global', 'is_group', 'group_id']);
+const MANAGED_FIELDS = new Set(['user_id', 'last_updated', 'modified_at', 'modified_by', 'created_at', 'created_by', 'is_global', 'is_group', 'group_id', 'agent_context_hash']);
 
 /**
  * Fields the server stamps on a stored record and never accepts back, in `updates` or
  * `removed_paths`. Global records carry the ones the classic global saves write. The global editor
  * adapters strip them from both sides of the diff, so no editor change can emit them.
  */
-const SERVER_STAMPED_FIELDS = ['scope', 'scope_id', 'scope_type', 'updated_at', 'updated_by', 'owner_id', 'owner_user_id'];
+const SERVER_STAMPED_FIELDS = ['scope', 'scope_id', 'scope_type', 'updated_at', 'updated_by', 'owner_id', 'owner_user_id', 'agent_context_hash'];
 
 export function withoutServerStampedFields<T extends object>(record: T): T {
     const clone = { ...(record as Record<string, unknown>) };
