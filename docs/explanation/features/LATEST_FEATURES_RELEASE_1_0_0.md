@@ -6,7 +6,7 @@ SimpleChat 1.0.0 gets its own tier in both Latest Features catalogs: the user-fa
 
 Each card follows the existing pattern: a summary, details, why it matters, numbered "How To Try It" steps, shortcut links, and screenshots.
 
-Implemented in version: **1.0.24**
+Implemented in version: **1.0.27**
 
 ## Dependencies
 
