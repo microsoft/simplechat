@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.44 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.9 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.8 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.7 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.6 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -448,6 +449,20 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.44)**
+
+#### Bug Fixes
+
+*   **Yamcs Functions Read Only The Instance The Action Is Configured For**
+    *   Every Yamcs function except `list_instances` took an optional `instance` argument. In a test run, a chat agent asked about a spacecraft's battery voltage passed the spacecraft's name as the instance. The server had no instance by that name, the call was refused, and the agent stopped without reading anything.
+    *   No Yamcs function takes an instance now. Each one reads the instance set on the action, as calls without the argument already did. The argument is gone from the tool schemas the chat agent and the orchestration action step build, and from the plugin's method list.
+    *   The refusal for an unknown instance argument is removed, because no call can name one. If a model still sends `instance`, Semantic Kernel answers that the argument is unexpected before the function runs, so nothing is read.
+    *   `list_instances` still lists the server's instances, and now also names the instance this action reads (`configured_instance`).
+    *   A parameter name that is neither a qualified name (`/SPACE/SYSTEM/Name`) nor a `NAMESPACE/NAME` alias, such as the test run's "Orbit-1 battery voltage", is now refused before anything is read, as the call's argument (`error_type: invalid_argument`, `code: parameter_name_not_qualified`). Before, it came back as a `validation` error, which an orchestration action step recorded as one the model could not correct. `get_parameter_values`, `describe_parameter` and `list_parameter_history` all check names this way.
+    *   To read another instance, add another Yamcs action. The agent then chooses the action, not an instance name. Both action editors say so in the instance field's help. Saved actions keep working unchanged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `yamcs_plugin.py`, `_plugin_modal.html`, `workspaceActionRegistry.ts`, `yamcs_plugin.additional_settings.schema.json`, `test_yamcs_no_instance_argument.py`, `test_yamcs_parameter_name_refusal.py`, `test_orchestration_run13_findings.py`, `YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md`)
+
 ### **(v1.0.38)**
 
 #### Bug Fixes
@@ -651,13 +666,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The check read the answer after the server had put each generated image in its token's place, and was told so, so a correction could not put a token back.
     *   With **Check Answers Claim By Claim** on, the check and its corrections read each image token where its author wrote it, as they read chart tokens. With it off, the check reads the images placed, as before.
     *   (Ref: `functions_orchestration_composition.py`, `test_orchestration_answer_redesign.py`, `test_orchestration_run13_findings.py`)
-
-### **(v1.0.7)**
-
-#### Bug Fixes
-
-*   **Dependency Updates From Dependabot, In One Change**
-    *   Eleven Dependabot pull requests, all opened against `main`, are applied together on Development: GitHub Actions (CodeQL 4.39.5, setup-python 7.1.0, upload-artifact 7.0.2, download-artifact 8.0.2, azure/login 3.1.0), the Python tool and build pins (cryptography 50.0.0, pytest 9.0.3, uv 0.13.4, pip 26.2, setuptools 84.1.0, wheel 0.46.2), the docs site gems (addressable 2.10.0, nokogiri 1.19.5, activesupport 8.0.5.2) and fast-xml-parser 5.12.0 for the Playwright workspace tests.
-    *   The Python locks and their release-evidence ledgers were regenerated with `lock_python_dependencies.py` instead of keeping Dependabot's hand-edited lock text. wheel 0.46 now depends on `packaging`, so the build lock gains `packaging==26.3`. The docs `Gemfile` pins follow the new `Gemfile.lock`.
-    *   The compiled gh-aw workflow keeps `gh-aw-actions/setup` 1.2.2, because the model catalog check recompiles it with gh-aw 1.2.2 and fails on any difference. Moving it needs a gh-aw upgrade and a recompile.
-    *   (Ref: `.github/workflows/`, `scripts/requirements-*.txt`, `scripts/*.lock.json`, `docker-customization/requirements-build.lock.*`, `docs/Gemfile`, `docs/Gemfile.lock`, `ui_tests/playwright-workspaces/package-lock.json`, `check_dependency_pins.py`)

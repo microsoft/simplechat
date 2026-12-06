@@ -3,6 +3,7 @@
 Implemented in version: **0.250.212**
 Personal service/proxy credential sources implemented in: **0.261.333**,
 recorded in `application/single_app/config.py`.
+Functions read only the configured instance (no `instance` argument) from: **1.0.44**.
 
 Related config.py version update: `application/single_app/config.py` is **0.250.212** for this implementation.
 
@@ -53,7 +54,7 @@ Supported Semantic Kernel functions, all read-only:
 
 | Function | Purpose |
 | --- | --- |
-| `list_instances` | List Yamcs instances available on the server |
+| `list_instances` | List Yamcs instances available on the server, for discovery; the result names the configured instance as `configured_instance` |
 | `list_links` | List data links with status and packet counts |
 | `list_parameters` | List mission database parameters, filterable by name text or parameter type |
 | `describe_parameter` | Describe one parameter, including type, units, and enumerations |
@@ -64,6 +65,26 @@ Supported Semantic Kernel functions, all read-only:
 | `list_packets` | Read archived telemetry packet metadata |
 | `list_alarms` | Read archived alarms |
 | `execute_archive_sql` | Run a guarded read-only archive SQL statement; disabled by default |
+
+### Instance
+
+Every function reads the one Yamcs instance the action is configured for
+(`additionalFields.instance`), and each result reports it as `instance`. No function takes an
+`instance` argument, so a model cannot send a read to another instance, or mistake a
+spacecraft's name for one. An agent that needs several instances is given one Yamcs action per
+instance and chooses between the actions. Before 1.0.44 every function except `list_instances`
+took an optional `instance` argument; see the
+[instance argument fix](../fixes/YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md).
+
+### Parameter names
+
+Yamcs addresses a parameter by its qualified name, such as `/YSS/SIMULATOR/BatteryVoltage1`, or
+by an alias written `NAMESPACE/NAME`. From 1.0.44, `get_parameter_values`, `describe_parameter`
+and `list_parameter_history` check each name before anything is read. A name of neither form,
+such as `battery voltage`, is refused as the call's argument: `error_type: invalid_argument`,
+`code: parameter_name_not_qualified`, the `argument` and the refused `names`. The model can then
+find the qualified name with `list_parameters` and call again. An orchestration action step
+records this refusal as a call the model may make again.
 
 ### Endpoint handling
 
@@ -83,7 +104,7 @@ Every retrieval is bounded before it reaches an agent:
 ## Configuration Options
 
 - `server_url`: Yamcs server base URL including port. TLS is derived from the scheme.
-- `instance`: default Yamcs instance, for example `simulator`.
+- `instance`: the Yamcs instance every function reads, for example `simulator`. To read another instance, add another Yamcs action.
 - `processor`: processor used for live parameter reads; defaults to `realtime`.
 - `auth_method`: `username_password`, `api_key`, `bearer_token`, or `none`.
 - `tls_verify`: verify the server TLS certificate; defaults to `true`.
