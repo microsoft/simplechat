@@ -638,6 +638,8 @@ def test_a_held_input_still_blocks_its_own_tasks_model_call(monkeypatch):
         return {"id": document_id, "user_id": user_id, "version": 1}
 
     monkeypatch.setattr(screening_access, "_read_authorized_document", read_document)
+    # A source is re-read before a model call only while content screening is on (1.0.29).
+    monkeypatch.setattr(screening_access, "_content_screening_enabled", lambda _flask: True)
 
     def dispatch(workflow, *args, **kwargs):
         if workflow["active_task"]["id"] == "explain":
