@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.8 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.6 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.4 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.2 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.1 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -457,6 +458,17 @@ This page includes the latest release notes inline. Older release sections are s
     *   Codes, the error's type and its code location only: no message text or user identifier.
     *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)
 
+### **(v1.0.27)**
+
+#### New Features
+
+*   **Latest Features For SimpleChat 1.0.0, For Users And Admins**
+    *   Support > Latest Features and the Admin Latest Features section of Admin Settings gain a 1.0.0 tier that rolls up every feature shipped after v0.261.053, the modern interface included: 17 cards for users and 13 for admins. Bug fixes are left out.
+    *   Each card has a summary, why it matters, numbered steps to try it, shortcut links and 1280 x 720 screenshots. Enterprise Connections for Microsoft 365 has no screenshot yet, because the build the screenshots were taken from predates that tab; the media status page lists it.
+    *   The v0.261.001 cards move to the previous tier and the v0.250.001 cards join the archive. Saved visibility choices carry over, and the new user cards are visible by default.
+    *   The documentation site's 1.0.0 guides and images are generated from the same catalog by `scripts/build_latest_release_docs.py`, and the modern interface gets a matching icon for `bi-phone`, which the tier introduced, instead of the fallback sparkle.
+    *   (Ref: `support_menu_config.py`, `static/images/features/`, `latestFeatureIcons.ts`, `scripts/build_latest_release_docs.py`, `docs/_data/latest_release_features.yml`, `docs/latest-release/`, `docs/_data/media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `test_latest_features_v2_icon_coverage.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
+
 ### **(v1.0.26)**
 
 #### Bug Fixes
@@ -664,19 +676,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   A workflow task run through chat uses its schedule's zone. Classic chat already showed these times in the browser's zone and now reads dates without an offset in that zone too.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `functions_m365_citations.py`, `msgraph_plugin.py`, `test_m365_mail_calendar_user_time_zone.py`, `test_orchestration_execution_user_time_zone.py`, `ORCHESTRATION_M365_USER_TIME_ZONE_FIX.md`)
-
-### **(v1.0.4)**
-
-#### New Features
-
-*   **Answers Can Be Checked Claim By Claim**
-    *   The check of an answer sent the request, every piece of gathered evidence and the whole answer in one model call, and returned one verdict for whether every claim was supported. That call was the first to fail when the evidence was large, and one verdict gave a correction nothing to act on.
-    *   With **Check Answers Claim By Claim** on (Admin Settings, Chat Orchestration; off by default), the check lists what the request asks for and every claim the answer makes, asks the evidence about each claim in as many calls as the evidence needs, and decides by fixed rules whether each claim holds. A claim no evidence supports, a claim a source contradicts, a conclusion that does not follow and a requested item no claim addresses are returned with the sentence, and the correction is given them.
-    *   It adds at least one model call to each checked answer. Corrections and the answer step are unchanged. It has not been measured in a test run, which is why it is off.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `admin_settings_fields.py`, `test_orchestration_claim_check.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
-
-*   **Gathering Again When An Answer States A Gap Is On By Default**
-    *   When the check of an answer reports that the answer could only say that something you asked for was not in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands.
-    *   This was off by default. It is now on for a new installation. Where the settings have already been saved, the saved choice stays: turn on **Gather again when the answer states a gap** in Admin Settings, Chat Orchestration.
-    *   It adds planner calls and time to the requests it applies to. No test run has measured it yet.
-    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `test_orchestration_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
