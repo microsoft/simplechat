@@ -9,7 +9,7 @@
     },
     "instance": {
       "type": "string",
-      "description": "Default Yamcs instance name, for example simulator."
+      "description": "Yamcs instance every function of this action reads, for example simulator. To read another instance, add another Yamcs action."
     },
     "processor": {
       "type": "string",

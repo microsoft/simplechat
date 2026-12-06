@@ -2,8 +2,9 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.8
-Implemented in: 0.261.553; the image wording under the claim check in 1.0.8
+Version: 1.0.44
+Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
+instance refusal retired in 1.0.44
 
 This test ensures that a loop over rows reads the run at most once per interval to ask whether it was
 stopped, while a step boundary still asks every time; that a plan over its budget is told the
@@ -11,10 +12,11 @@ counts, so a smaller plan is a new finding; that a refused expression says which
 which rule and which names do not exist; that a program with a property its schema does not
 define is told the property's name; that the reply states what was asked for and not the
 check's reasoning; that the answer check is told what the other steps of the plan deliver;
-that actions are named to the planner by short labels and restored; that an instance
-argument the telemetry server does not have is refused as a request; that an attempt that
-fails the same steps again for another reason is followed by another plan; and that a
-revised or edited plan is told what its earlier results are.
+that actions are named to the planner by short labels and restored; that no telemetry
+function takes an instance argument, so none is left to refuse (until 1.0.44 an instance the
+server did not have was refused as a request); that an attempt that fails the same steps
+again for another reason is followed by another plan; and that a revised or edited plan is
+told what its earlier results are.
 """
 
 import io
@@ -328,34 +330,23 @@ def test_actions_are_named_to_the_planner_and_restored(runtime):
     assert "ActionNames.of(by_name, [" in planner
 
 
-def test_an_instance_the_server_does_not_have_is_refused_as_a_request(runtime):
-    # The plugin's three methods, compiled from its source: importing the module needs the
-    # telemetry client and the application's logger, which this file's fixtures replace.
+def test_no_telemetry_function_takes_an_instance_to_refuse(runtime):
+    # From 0.261.553 an instance argument the telemetry server did not have was refused as a
+    # request. In run 16 a chat agent passed the spacecraft's name as the instance and stopped
+    # at that refusal, so from 1.0.44 no function takes an instance: each reads the one the
+    # action is configured for, and nothing is left to refuse. The schemas and the reads are
+    # covered in test_yamcs_no_instance_argument.py.
     import ast
-    import textwrap
-    from typing import Any, Dict
 
     tree = ast.parse(_read("application", "single_app", "semantic_kernel_plugins", "yamcs_plugin.py"))
     owner = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "YamcsPlugin")
-    wanted = [node for node in owner.body if isinstance(node, ast.FunctionDef)
-              and node.name in ("_resolve_instance", "_refused_instance", "_error_response")]
-    assert len(wanted) == 3
-    scope = {"Any": Any, "Dict": Dict}
-    body = chr(10).join(textwrap.indent(ast.unparse(node), "    ") for node in wanted)
-    exec("class YamcsPlugin:" + chr(10) + body, scope)
-    plugin = scope["YamcsPlugin"]()
-    plugin.instance = "exercise"
-    not_found = types.SimpleNamespace(response=types.SimpleNamespace(status_code=404))
-    assert plugin._resolve_instance("Orbit-1") == "Orbit-1"
-    refused = plugin._refused_instance(not_found, "list_parameter_history")
-    assert refused["error_type"] == "invalid_argument" and refused["argument"] == "instance"
-    assert refused["success"] is False and refused["source_read_performed"] is False
-    assert "list_instances" in refused["supported_choices"] and "Orbit-1" not in str(refused)
-    assert plugin._resolve_instance("") == "exercise"
-    assert plugin._refused_instance(not_found, "list_parameter_history") is None, "the configured instance"
-    plugin._resolve_instance("Orbit-1")
-    unavailable = types.SimpleNamespace(response=types.SimpleNamespace(status_code=503))
-    assert plugin._refused_instance(unavailable, "list_parameter_history") is None, "an outage is not a request"
+    methods = {node.name: node for node in owner.body if isinstance(node, ast.FunctionDef)}
+    assert not {"_resolve_instance", "_refused_instance"} & set(methods)
+    offered = [node for node in methods.values()
+               if any("kernel_function" in ast.unparse(decorator) for decorator in node.decorator_list)]
+    assert len(offered) == 11
+    assert all("instance" not in [argument.arg for argument in node.args.args] for node in offered)
+    # A function that refuses a call's arguments still says so with this type, for any action.
     actions = _read("application", "single_app", "functions_orchestration_actions.py")
     assert "(error_type invalid_argument) performed nothing" in actions
 

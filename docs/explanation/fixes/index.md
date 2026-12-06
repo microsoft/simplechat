@@ -6,6 +6,7 @@ order: 120
 category: Version History
 ---
 
+- [Yamcs Functions Read Only the Configured Instance Fix](YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md)
 - [PDF and Image Uploads With Enhanced Citations Off Fix](PDF_IMAGE_UPLOAD_WITHOUT_ENHANCED_CITATIONS_FIX.md)
 - [Streamed Chat Action Recovery Continue Fix](STREAM_ACTION_RECOVERY_CONTINUE_FIX.md)
 - [CodeQL Alert and Contract Check Fix](CODEQL_ALERT_AND_CONTRACT_CHECK_FIX.md)
