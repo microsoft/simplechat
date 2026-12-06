@@ -81,7 +81,9 @@ was refused at planning.
   back before any check. A label the request does not have is refused by the plan's check.
 - An instance argument the telemetry server does not have is refused as a request: the
   argument, that nothing was read, and what to do instead. The argument's description says
-  to leave it empty for the configured instance.
+  to leave it empty for the configured instance. (Superseded in 1.0.48: no telemetry
+  function takes an instance argument any more. See
+  [the instance argument fix](YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md).)
 - The action step's instructions say that a call refused for its arguments performed
   nothing and may be made again with corrected arguments.
 - Every function call of an action step is logged by its code-owned names, and an error
