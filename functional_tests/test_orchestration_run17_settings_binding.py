@@ -24,6 +24,7 @@ This test ensures that:
 import ast
 import importlib
 import importlib.util
+import json
 import logging
 import os
 import sys
@@ -142,8 +143,8 @@ def _failing_turn(harness):
         steps=[compose_step()],
         replies=[
             *_failing_replies(),
-            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
-            "Evaluation fourth", _answer_report("unsupported"),
+            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
+            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
             _answer_report("satisfied"),
         ],
         final_response=input_binding("prepare"),

@@ -54,7 +54,9 @@ Warnings and errors from these loggers still reach Application Insights. The app
 - A `checkpoint_storage_unavailable` refusal is still handed back as `awaiting_approval`.
 - The Azure SDK loggers are at WARNING after `setup_appinsights_logging`.
 
-These files still pass: `test_orchestration_settings_runtime_state_binding.py` (16), `test_orchestration_run8_findings.py` (10) and `test_orchestration_server_continuation.py` (10). In `test_orchestration_server_continuation_approval.py`, 6 pass and 1 fails (`test_a_retry_the_person_asks_for_still_records_the_person`). It fails the same way on the unchanged base commit on this machine. The Cosmos boundary inventory has no gaps; only module digests were refreshed.
+These files still pass: `test_orchestration_settings_runtime_state_binding.py` (16), `test_orchestration_run8_findings.py` (10) and `test_orchestration_server_continuation.py` (10).
+
+`test_orchestration_server_continuation_approval.py` failed on Development itself, because its scripted corrections replied in plain text. Since 1.0.51 a correction must reply with the object `{"candidate": text}`. A plain-text reply ended the first attempt early and left its other replies to the retry. Its scripted corrections, and those of the new test, now reply with that object, and all 7 of its tests pass. The Cosmos boundary inventory has no gaps; only module digests were refreshed.
 
 ## Validation
 
