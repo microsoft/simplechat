@@ -1,8 +1,8 @@
 # test_agent_loaded_action_context.py
 """Offline contracts for trusted action-selection context.
 
-Version: 1.0.24
-Implemented in: 1.0.1
+Version: 1.0.29
+Implemented in: 1.0.29
 """
 
 import ast

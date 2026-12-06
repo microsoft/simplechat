@@ -22,6 +22,10 @@ LATEST_INLINE_RELEASES = 12
 INDEX_INLINE_BUDGET_RATIO = 0.5
 MAX_RELEASES_PER_PAGE = 40
 MAX_PAGE_BYTES = 250 * 1024
+# Only the 0.x line is folded into earlier-releases.md: a 0.x release whose
+# minor number is at or below this cutoff counts as earlier. Releases on any
+# later major line always get their own series pages.
+EARLIER_MAJOR = 0
 EARLIER_MINOR_CUTOFF = 215
 GENERATED_BANNER = (
     "<!-- Generated from docs/explanation/release_notes.md by "
@@ -173,7 +177,8 @@ def version_sort_key(version: str) -> tuple[int, int, int]:
 
 
 def is_earlier_release(release: ReleaseSection) -> bool:
-    return int(release.minor_series.split(".")[1]) <= EARLIER_MINOR_CUTOFF
+    major, minor = series_sort_key(release.minor_series)
+    return major == EARLIER_MAJOR and minor <= EARLIER_MINOR_CUTOFF
 
 
 def make_slug(page_name: str) -> str:

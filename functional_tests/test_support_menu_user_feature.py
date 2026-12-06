@@ -3,8 +3,8 @@
 """
 Functional test for support menu sidebar visibility, access behavior, and
 latest-feature image preview support.
-Version: 0.260.001
-Implemented in: 0.240.061; 0.240.085; 0.241.002; 0.241.164; 0.241.165; 0.241.166; 0.241.167; 0.260.001
+Version: 1.0.27
+Implemented in: 0.240.061; 0.240.085; 0.241.002; 0.241.164; 0.241.165; 0.241.166; 0.241.167; 0.260.001; 1.0.27
 
 This test ensures the Support menu renders for signed-in app users when enabled,
 the sidebar and top-nav templates expose the expected links, and the user-facing
@@ -120,7 +120,7 @@ def test_support_menu_settings_defaults_and_persistence():
         "'id': 'multi_workspace_scope_management'",
         "'id': 'chat_document_and_tag_filtering'",
         "'label': 'Previous Release Features'",
-        "'release_version': '0.239.001 - 0.241.007'",
+        "'release_version': '0.239.001 - 0.250.001'",
         "'href': 'https://microsoft.github.io/simplechat/latest-release/export-conversation/'",
         "'path': 'images/features/conversation_export.png'",
         "'path': 'images/features/conversation_export_type_option.png'",
@@ -186,7 +186,7 @@ def test_latest_features_user_media_overrides_admin_preview():
     })
     visible_current = next(group for group in visible_groups if group['id'] == 'current_release')
 
-    assert visible_current['release_version'] == '0.261.001', 'Current user-facing Latest Features tier should be v0.261.001'
+    assert visible_current['release_version'] == '1.0.0', 'Current user-facing Latest Features tier should be v1.0.0'
     assert len(visible_current['features']) == len(current_ids), 'Every current-release card should be exposed when visibility is opted in'
 
     visible_by_id = {feature['id']: feature for feature in visible_current['features']}
@@ -194,13 +194,13 @@ def test_latest_features_user_media_overrides_admin_preview():
 
     for feature in visible_current['features']:
         feature_id = feature['id']
-        assert feature_id.startswith('release_260_'), f'Current user-facing feature should use a release_260 id: {feature_id}'
+        assert feature_id.startswith('release_100_'), f'Current user-facing feature should use a release_100 id: {feature_id}'
         images = feature.get('images', [])
         assert images, f'Expected at least one current-release screenshot for {feature_id}'
         assert feature.get('image') == images[0]['path'], f'Primary user image mismatch for {feature_id}'
         for image in images:
             image_path = image['path'].replace('images/features/', '')
-            assert image['path'].startswith('images/features/release_260_'), f'Current user screenshot should use release_260 asset names: {image["path"]}'
+            assert image['path'].startswith('images/features/release_100_'), f'Current user screenshot should use release_100 asset names: {image["path"]}'
             assert image.get('caption'), f'Missing image caption for {feature_id}'
             assert image.get('label'), f'Missing image label for {feature_id}'
             assert os.path.exists(os.path.join(FEATURE_IMAGE_DIR, image_path)), f'Missing user screenshot asset: {image["path"]}'

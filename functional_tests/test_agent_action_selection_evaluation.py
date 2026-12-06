@@ -1,8 +1,8 @@
 # test_agent_action_selection_evaluation.py
 """Keep focused action-selection evaluation fixtures runnable without cloud access.
 
-Version: 1.0.24
-Implemented in: 1.0.24
+Version: 1.0.29
+Implemented in: 1.0.29
 """
 
 import json
