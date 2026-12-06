@@ -6,6 +6,7 @@ order: 120
 category: Version History
 ---
 
+- [Calculation Filter Range and Operation Statements Fix](CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md)
 - [PDF and Image Uploads With Enhanced Citations Off Fix](PDF_IMAGE_UPLOAD_WITHOUT_ENHANCED_CITATIONS_FIX.md)
 - [Streamed Chat Action Recovery Continue Fix](STREAM_ACTION_RECOVERY_CONTINUE_FIX.md)
 - [CodeQL Alert and Contract Check Fix](CODEQL_ALERT_AND_CONTRACT_CHECK_FIX.md)

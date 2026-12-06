@@ -39,9 +39,11 @@ from functions_tabular_transformations import (
     get_tabular_transformation_model_fields,
     get_tabular_transformation_source_references,
     normalize_tabular_transformation_spec,
+    read_tabular_comparison_value,
     TABULAR_AGGREGATE_VALUE_TYPES,
     TABULAR_VALUE_KINDS,
     tabular_column_reading,
+    tabular_comparison_value_text,
     tabular_text_reads_only_with_a_point,
     tabular_value_kind,
     tabular_value_reads_as,
@@ -298,6 +300,43 @@ def relational_operation_names():
         item["properties"]["op"]["const"]
         for item in relational_spec_schema()["properties"]["steps"]["items"]["oneOf"]
     ))
+
+
+# What an operation's contract keeps of the schema: what each parameter is, the values it
+# takes and its bounds. Text patterns and lengths are left out.
+_CONTRACT_KEYWORDS = ("type", "const", "enum", "minItems", "maxItems", "minimum", "maximum", "description")
+
+
+def _parameter_contract(schema):
+    kept = {key: deepcopy(schema[key]) for key in _CONTRACT_KEYWORDS if key in schema}
+    if isinstance(schema.get("items"), dict):
+        kept["items"] = _parameter_contract(schema["items"])
+    if isinstance(schema.get("properties"), dict):
+        kept["properties"] = {name: _parameter_contract(value) for name, value in schema["properties"].items()}
+        kept["required"] = list(schema.get("required") or ())
+    return kept
+
+
+def relational_operation_contracts():
+    """Every operation a program step may name, with its parameters, read from the schema itself.
+
+    From 1.0.41. For each operation: the parameters a step of it takes, which of them are
+    required, and the values each closed one takes (``join`` ``how`` is left, inner, anti or
+    full). In one test run 18 of 20 calculations that ended unwritten did so on the author's
+    statement that the grammar had no operation for what it needed, such as stacking rows or
+    a full outer join, and both were in it. An author who states that is given these once.
+    """
+    contracts = []
+    for item in relational_spec_schema()["properties"]["steps"]["items"]["oneOf"]:
+        contracts.append({
+            "operation": item["properties"]["op"]["const"],
+            "parameters": {
+                name: _parameter_contract(value)
+                for name, value in item["properties"].items() if name not in ("id", "op")
+            },
+            "required": [name for name in item["required"] if name not in ("id", "op")],
+        })
+    return sorted(contracts, key=lambda contract: contract["operation"])
 
 
 def relational_program_limits():
@@ -2223,56 +2262,206 @@ def _evaluate_step_table(step, tables, budget, limits):
                 {"field": name, "rows": count, "of": len(table.rows)} for name, count in notes.items()
             ]
             if step["op"] == "filter" and table.rows and not rows:
-                details = {"kept_no_rows": _kept_no_rows(step["predicate"], table)}
+                details = {"observation": _filter_observation(step, normalized, table)}
             result = budget.table(columns, rows)
     return result, details
 
 
-def _kept_no_rows(predicate, table):
-    """What a filter that kept none of its rows compared, and what those columns hold.
+# What a filter that keeps none of the rows it is given says about them (from 1.0.41), in the
+# step's coverage and from there in the step result. The code is closed. Outside the data
+# range: what the filter asks of a row lies past what its columns hold, so no row could meet
+# it. Matched no rows: anything else.
+FILTER_OUTSIDE_DATA_RANGE = "filter_outside_data_range"
+FILTER_MATCHED_NO_ROWS = "filter_matched_no_rows"
+FILTER_OBSERVATION_CODES = (FILTER_OUTSIDE_DATA_RANGE, FILTER_MATCHED_NO_ROWS)
+# The reading a range is stated in: a comparison's own ordered value_type, or for a comparison
+# without one, how its column reads (a date column as instants, so times are kept).
+_RANGE_READING = {"number": "number", "integer": "number", "date": "date", "datetime": "datetime"}
+_COLUMN_RANGE_READING = {"number": "number", "date": "datetime"}
+_RANGE_NAMES = {"number": ("lowest", "highest"), "date": ("earliest", "latest"), "datetime": ("earliest", "latest")}
+# What a comparison asks of its column when the column is written on its right.
+_COLUMN_ON_THE_RIGHT = {"eq": "eq", "ne": "ne", "lt": "gt", "lte": "gte", "gt": "lt", "gte": "lte"}
+_NOT_WRITTEN = object()
 
-    For each input column the predicate compares as a date or a number: the earliest and
-    latest date, or the lowest and highest number, among the rows it was given (from
-    0.261.546). A filter on a date outside the table's dates returned nothing, and the
-    result its author reviewed gave a row count of zero and no reason.
+
+def _written_value(operand):
+    """The value an operand writes in the program, or ``_NOT_WRITTEN`` for one read or computed."""
+    if isinstance(operand, dict):
+        operand = operand["value"] if set(operand) == {"value"} else _NOT_WRITTEN
+    if operand is None or isinstance(operand, (dict, list)):
+        return _NOT_WRITTEN
+    return operand
+
+
+def _filter_conditions(node, columns):
+    """What a filter predicate asks of a row, as a tree of ``all`` and ``any``.
+
+    A leaf is a comparison of one column with values the program writes: ``eq``, ``ne``,
+    ``lt``, ``lte``, ``gt`` or ``gte`` with the column on one side and a value on the other, or
+    ``in`` with the column and its values. Anything else (``not``, ``case``, two columns, a
+    computed value) is a leaf no range answers.
+
+    Each node is a pair: ``("all" | "any", [nodes])``, ``("compare", leaf)`` or
+    ``("other", None)``.
     """
-    compared = {}
+    if not isinstance(node, dict):
+        return ("other", None)
+    operation = node.get("op")
+    if operation in ("all", "any"):
+        return (operation, [_filter_conditions(item, columns) for item in node.get("values") or ()])
+    if operation in _TYPED_COMPARISONS:
+        for side, other, asks in (
+            ("left", "right", operation), ("right", "left", _COLUMN_ON_THE_RIGHT[operation]),
+        ):
+            column, value = _direct_column(node.get(side)), _written_value(node.get(other))
+            if column in columns and value is not _NOT_WRITTEN:
+                return ("compare", {
+                    "column": column, "operation": asks, "values": [value],
+                    "value_type": node.get("value_type") or "",
+                })
+    elif operation == "in":
+        column = _direct_column(node.get("value"))
+        values = [_written_value(item) for item in node.get("values") or ()]
+        if column in columns and values and all(value is not _NOT_WRITTEN for value in values):
+            return ("compare", {"column": column, "operation": "in", "values": values, "value_type": ""})
+    return ("other", None)
 
-    def visit(node):
-        if isinstance(node, list):
-            for item in node:
-                visit(item)
-        elif isinstance(node, dict):
-            kind = node.get("value_type")
-            if node.get("op") in _TYPED_COMPARISONS and kind in ("date", "datetime", "number", "integer"):
-                for side in (node.get("left"), node.get("right")):
-                    if isinstance(side, dict) and set(side) == {"source"} and side["source"] in table.columns:
-                        compared.setdefault(side["source"], "date" if kind in ("date", "datetime") else "number")
-            for item in node.values():
-                visit(item)
 
-    visit(predicate)
-    described = []
-    for column, kind in list(compared.items())[:MAX_RELATIONAL_STEPS]:
-        read, empty = [], 0
-        for position, row in enumerate(table.rows):
+def _condition_leaves(condition):
+    if condition[0] == "compare":
+        yield condition[1]
+    elif condition[0] in ("all", "any"):
+        for item in condition[1]:
+            yield from _condition_leaves(item)
+
+
+def _excluded(condition):
+    """Whether no row could meet what a filter asks, from its columns' ranges alone."""
+    if condition[0] == "compare":
+        return condition[1].get("outside_data_range") is True
+    if condition[0] == "all":
+        return any(_excluded(item) for item in condition[1])
+    if condition[0] == "any":
+        return bool(condition[1]) and all(_excluded(item) for item in condition[1])
+    return False
+
+
+def _read_in(value, reading):
+    """``value`` in an ordered reading, or None where that reading does not read it."""
+    try:
+        return read_tabular_comparison_value(value, reading)
+    except (TabularTransformationEvaluationError, TypeError, ValueError, ArithmeticError):
+        return None
+
+
+def _outside_range(leaf, reading, lowest, highest):
+    """Whether no value from ``lowest`` to ``highest`` meets one comparison, or None when unknown.
+
+    A comparison with an ordered value_type is ordered in that reading. One without (text
+    equality, ``in``) compares written values, and only equality is answered: a cell equal to
+    a written value reads as the same date or number, so a value past the range is in no row.
+    """
+    operation, typed = leaf["operation"], leaf["value_type"] in _RANGE_READING
+    if not typed and operation not in ("eq", "in"):
+        return None
+    if typed and operation not in ("eq", "lt", "lte", "gt", "gte"):
+        return None
+    read = [_read_in(value, reading) for value in leaf["values"]]
+    if any(value is None for value in read):
+        return None
+    try:
+        if operation in ("eq", "in"):
+            return all(value < lowest or value > highest for value in read)
+        value = read[0]
+        return {
+            "lt": lowest >= value, "lte": lowest > value, "gt": highest <= value, "gte": highest < value,
+        }[operation]
+    except TypeError:
+        # An instant with a time zone offset and one without cannot be ordered.
+        return None
+
+
+def _filter_observation(step, normalized, table):
+    """The typed observation of a filter that kept none of the rows it was given (from 1.0.41).
+
+    For each column the filter compares with values the program writes: the values it asks
+    for and, for a column that reads as dates, times or numbers, the lowest and highest value
+    its cells hold, in the reading the comparison used. Run 16 (FAA-02): a filter on a day the
+    data does not hold kept 0 of 300 rows, and nothing told the answer which days it holds.
+    Before, ``kept_no_rows`` (from 0.261.546) gave the range of typed comparisons only, with
+    no code, and nothing past the calculation's own coverage read it.
+    """
+    condition = _filter_conditions(normalized["fields"][0]["expression"], set(table.columns))
+    groups, reads_as = {}, {}
+    for leaf in _condition_leaves(condition):
+        reading = _RANGE_READING.get(leaf["value_type"])
+        if reading is None:
+            if leaf["column"] not in reads_as:
+                reads_as[leaf["column"]] = _column_cells_reading(table.rows, leaf["column"])[1]["reads_as"]
+            reading = _COLUMN_RANGE_READING.get(reads_as[leaf["column"]], reads_as[leaf["column"]])
+        groups.setdefault((leaf["column"], reading), []).append(leaf)
+    ranged = {
+        key: {"lowest": None, "highest": None, "read": 0, "empty": 0, "not_read": 0, "unordered": False}
+        for key in groups if key[1] in _RANGE_NAMES
+    }
+    for row in table.rows:
+        for (column, reading), held in ranged.items():
             value = row.values[column]
             if is_no_value(value):
-                empty += 1
+                held["empty"] += 1
                 continue
+            found = _read_in(value, reading)
+            if found is None:
+                held["not_read"] += 1
+                continue
+            held["read"] += 1
             try:
-                found = _date(value) if kind == "date" else _decimal(value, role="filter_range", position=position)
-            except TabularRelationalError:
-                continue
-            if found is not None:
-                read.append(found)
-        entry = {"column": column, "compared_as": kind, "rows_read": len(read), "empty_cells": empty}
-        if read and kind == "date":
-            entry["earliest_date"], entry["latest_date"] = min(read).isoformat(), max(read).isoformat()
-        elif read:
-            entry["lowest"], entry["highest"] = format(min(read), "f"), format(max(read), "f")
-        described.append(entry)
-    return {"of": len(table.rows), "columns_compared": described}
+                held["lowest"] = found if held["lowest"] is None else min(held["lowest"], found)
+                held["highest"] = found if held["highest"] is None else max(held["highest"], found)
+            except TypeError:
+                # An instant with a time zone offset and one without cannot be ordered.
+                held["unordered"] = True
+    for (column, reading), asked in groups.items():
+        held = ranged.get((column, reading))
+        if held is not None and held["read"] and not held["unordered"]:
+            for leaf in asked:
+                outside = _outside_range(leaf, reading, held["lowest"], held["highest"])
+                if outside is not None:
+                    leaf["outside_data_range"] = outside
+    described = []
+    for (column, reading), asked in list(groups.items())[:MODEL_FEEDBACK_MAX_NAMES]:
+        asks = []
+        for leaf in asked:
+            entry = {"operation": leaf["operation"]}
+            if leaf["operation"] == "in":
+                entry["values"] = leaf["values"][:MODEL_FEEDBACK_MAX_NAMES]
+                if len(leaf["values"]) > MODEL_FEEDBACK_MAX_NAMES:
+                    entry["value_count"] = len(leaf["values"])
+            else:
+                entry["value"] = leaf["values"][0]
+            if leaf["value_type"]:
+                entry["value_type"] = leaf["value_type"]
+            if "outside_data_range" in leaf:
+                entry["outside_data_range"] = leaf["outside_data_range"]
+            asks.append(entry)
+        item = {"column": column, "read_as": reading, "filter_asks": asks}
+        held = ranged.get((column, reading))
+        if held is not None:
+            if held["read"] and not held["unordered"]:
+                low, high = _RANGE_NAMES[reading]
+                item["data_range"] = {
+                    low: tabular_comparison_value_text(held["lowest"]),
+                    high: tabular_comparison_value_text(held["highest"]),
+                }
+            elif held["unordered"]:
+                item["instants_mix_time_zone_offsets"] = True
+            item.update(cells_read=held["read"], empty_cells=held["empty"], cells_not_read=held["not_read"])
+        described.append(item)
+    return {
+        "code": FILTER_OUTSIDE_DATA_RANGE if _excluded(condition) else FILTER_MATCHED_NO_ROWS,
+        "step": step["id"], "rows_given": len(table.rows), "rows_kept": 0,
+        "columns_compared": described,
+    }
 
 
 def relational_program_findings(value, document_ids=None, headers=None, *, allow_unread=False):
