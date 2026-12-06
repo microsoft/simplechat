@@ -1113,6 +1113,36 @@ def _coerce_comparison_value(value, value_type, precise=False):
     return value
 
 
+TABULAR_ORDERED_COMPARISON_TYPES = ("number", "integer", "date", "datetime")
+
+
+def read_tabular_comparison_value(value, value_type):
+    """A value as a calculation's comparison with an ordered ``value_type`` reads it (from 1.0.41).
+
+    A Decimal for number and integer, a calendar day for date, an instant for datetime: the
+    reading the comparison itself applies, so a range stated in it orders values as the
+    comparison did. Raises ``TabularTransformationEvaluationError`` for a value it does not read.
+    """
+    if value_type not in TABULAR_ORDERED_COMPARISON_TYPES:
+        raise TabularTransformationEvaluationError("Comparison value type is not ordered")
+    return _coerce_comparison_value(value, value_type, precise=True)
+
+
+def tabular_comparison_value_text(value):
+    """The text a value read by ``read_tabular_comparison_value`` writes.
+
+    An instant as the table reader writes a date cell (a midnight without an offset is the
+    date alone), a day as ISO 8601 and a number as its exact decimal text.
+    """
+    if isinstance(value, datetime):
+        return _moment_text(value)
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    return str(value)
+
+
 def _decimal_to_json_value(value, precise=False):
     if value == value.to_integral_value():
         if precise and value.copy_abs() > TABULAR_TRANSFORMATION_MAX_JSON_INTEGER:

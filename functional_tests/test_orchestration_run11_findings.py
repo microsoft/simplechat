@@ -262,19 +262,28 @@ def test_a_date_columns_range_is_shown_and_a_filter_that_keeps_nothing_says_what
     }
     result = run(spec, {"flights": content})
     assert result["records"] == []
-    # What the filter compared as a date or a number, and what those columns hold. A
-    # comparison of text is not listed.
-    assert result["coverage"]["steps"][0]["kept_no_rows"] == {"of": 4, "columns_compared": [
-        {"column": "flights.day", "compared_as": "date", "rows_read": 3, "empty_cells": 1,
-         "earliest_date": "2026-11-10", "latest_date": "2026-11-15"},
-        {"column": "flights.delay", "compared_as": "number", "rows_read": 3, "empty_cells": 0,
-         "lowest": "5", "highest": "30"},
-    ]}
+    # What the filter asked of each column, and what those columns hold where they read as
+    # dates or numbers (1.0.41: an observation with a closed code; text is listed without a
+    # range). The day it asked for is past the days the table holds.
+    assert result["coverage"]["steps"][0]["observation"] == {
+        "code": "filter_outside_data_range", "step": "yesterday", "rows_given": 4, "rows_kept": 0,
+        "columns_compared": [
+            {"column": "flights.day", "read_as": "date", "filter_asks": [
+                {"operation": "eq", "value": "2026-12-01", "value_type": "date", "outside_data_range": True},
+            ], "data_range": {"earliest": "2026-11-10", "latest": "2026-11-15"},
+             "cells_read": 3, "empty_cells": 1, "cells_not_read": 0},
+            {"column": "flights.delay", "read_as": "number", "filter_asks": [
+                {"operation": "gt", "value": 15, "value_type": "number", "outside_data_range": False},
+            ], "data_range": {"lowest": "5", "highest": "30"},
+             "cells_read": 3, "empty_cells": 0, "cells_not_read": 1},
+            {"column": "flights.id", "read_as": "text", "filter_asks": [{"operation": "eq", "value": "A"}]},
+        ],
+    }
     # The author reads it in the result it reviews, and a filter that keeps a row says nothing.
     native = importlib.import_module("functions_orchestration_native_results")
-    assert native._result_profile(result)["rows_after_each_step"][0]["kept_no_rows"]["of"] == 4
+    assert native._result_profile(result)["rows_after_each_step"][0]["observation"]["rows_given"] == 4
     spec["steps"][0]["predicate"]["values"][0]["right"] = {"value": "2026-11-10"}
-    assert "kept_no_rows" not in run(spec, {"flights": content})["coverage"]["steps"][0]
+    assert "observation" not in run(spec, {"flights": content})["coverage"]["steps"][0]
 
 
 def test_the_log_keeps_the_new_codes(monkeypatch, caplog):

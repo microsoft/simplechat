@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.41 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.9 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.8 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.6 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.6 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.2 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -447,6 +448,24 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.41)**
+
+#### Bug Fixes
+
+*   **A Calculation Filter That Keeps No Rows Says What The Data Holds**
+    *   In run 16 a question about "yesterday" resolved to 2026-12-05, while the data held one frozen day, 2026-11-15. The calculation's date filter kept 0 of 300 rows, and nothing told the answer which dates the data holds.
+    *   A filter that is given rows and keeps none now carries a typed observation with a closed code: `filter_outside_data_range` when what it asks lies past what its columns hold, otherwise `filter_matched_no_rows`.
+    *   For each column it compares with written values, the observation lists the values it asked for and, for dates, times and numbers, the column's earliest and latest (or lowest and highest) value. The range is read the way the comparison reads it, and a comparison without a declared type is read by how its column reads.
+    *   The observation is in the calculation's coverage, which the answer step reads whole. It is also in the step's record, bounded to 6,000 characters, and a plan revision now shows a step's saved observation. It replaces the untyped `kept_no_rows` note of 0.261.546.
+    *   The log and the turn ledger keep the code and counts only.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_plan_successor.py`, `test_orchestration_calculation_filter_range_statements.py`, `CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md`)
+*   **A Calculation Author's "That Operation Does Not Exist" Is Answered With The Grammar's Contracts Once**
+    *   An author's statement that no operation can compute a step was refuted only when it named an operation exactly. In run 16, 18 of 20 `calculation_program_invalid` runs ended on statements such as "no union or row stacking" and "no full outer join", while `stack` and `join` with `how: "full"` exist.
+    *   The first such statement now gets a typed finding, `statement_operation_unknown`, with every operation's contract, read from the schema: its parameters, which are required, and the values each closed one takes. No list maps words to operations.
+    *   A statement made after that stands, as before, so it is one round per step. A statement that names an operation exactly is refuted with that operation's contract, and column, dataset and limit statements are unchanged.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `test_orchestration_calculation_filter_range_statements.py`, `test_orchestration_relational_results.py`, `CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md`)
+
 ### **(v1.0.28)**
 
 #### Bug Fixes
@@ -648,31 +667,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The Python locks and their release-evidence ledgers were regenerated with `lock_python_dependencies.py` instead of keeping Dependabot's hand-edited lock text. wheel 0.46 now depends on `packaging`, so the build lock gains `packaging==26.3`. The docs `Gemfile` pins follow the new `Gemfile.lock`.
     *   The compiled gh-aw workflow keeps `gh-aw-actions/setup` 1.2.2, because the model catalog check recompiles it with gh-aw 1.2.2 and fails on any difference. Moving it needs a gh-aw upgrade and a recompile.
     *   (Ref: `.github/workflows/`, `scripts/requirements-*.txt`, `scripts/*.lock.json`, `docker-customization/requirements-build.lock.*`, `docs/Gemfile`, `docs/Gemfile.lock`, `ui_tests/playwright-workspaces/package-lock.json`, `check_dependency_pins.py`)
-
-### **(v1.0.6)**
-
-#### Bug Fixes
-
-*   **The Planner Knows Today's Date And The Weeks Around It**
-    *   One Orchestrate run planned "this week" from "Monday, December 1, 2026", a Tuesday. The planner was given only the UTC time and counted the week out itself, and the user's time zone reached it only while a workflow feature was on.
-    *   The planner is now given the time zone, the local time, today's date and weekday, and every date of the previous, current and next week, Monday to Sunday, in the user's zone, or in UTC, named as such, when there is none.
-    *   The planning route keeps the browser's time zone with every turn. Plan edits and revisions read the zone saved with the run, and a workflow task planned from chat uses its schedule's zone.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_request_calendar.py`, `functions_orchestration_context.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `test_orchestration_request_calendar.py`, `ORCHESTRATION_WEEK_BOUNDS_AND_LAYOUT_FINDINGS_FIX.md`)
-
-*   **A Layout Finding Never Fails The Answer Check**
-    *   An answer that followed the user's saved memory and left out the em dashes of the mail result's layout was marked incomplete over the separator alone, and was delivered ending with "A final check of this answer could not confirm all of it".
-    *   Each judgment of the answer check now says whether it is about content or only about layout. A layout finding never fails the check and never asks for a correction on its own. It goes to the author with a content correction, and the reply never names it.
-    *   A check saved before this version is read as content, as it was then.
-    *   The V2 run details and the classic workflow details mark a layout finding "(layout only, not a gap in the answer)", and a check that passes with one is logged.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_task_completeness.py`, `functions_orchestration_composition.py`, `completeness.js`, `TaskCompletenessDetails.tsx`, `test_task_completeness_presentation_findings.py`, `ORCHESTRATION_WEEK_BOUNDS_AND_LAYOUT_FINDINGS_FIX.md`)
-
-*   **Microsoft 365 Times In The User's Time Zone**
-    *   With every workflow feature off, an Orchestrate turn that read the user's Microsoft 365 calendar or mail showed every time in UTC. The calendar and mail tools also read a date or time written without a UTC offset as UTC, so for a user in Los Angeles, Monday ran from 4 PM on Sunday to 4 PM on Monday: a meeting at 7:30 PM on Monday was left out, and Sunday evening's were listed.
-    *   Every run now gets the time zone saved with its turn, whatever workflow features are on, and its Microsoft 365 steps show their times in it. With every workflow feature off, nothing else reads it.
-    *   `get_my_events` and `get_my_messages` read a bound without a UTC offset in the user's zone. As an end, a date alone includes that whole day, also when a clock change makes it 23 or 25 hours long. A result's coverage gives its times with the zone's offset and names the zone. Microsoft Graph is still sent UTC.
-    *   Without a time zone, the tools read and show UTC, and each result names UTC as its zone. A workflow run outside chat orchestration still sets no zone, so its results name UTC too.
-    *   A workflow task run through chat uses its schedule's zone. Classic chat already showed these times in the browser's zone and now reads dates without an offset in that zone too.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `functions_m365_citations.py`, `msgraph_plugin.py`, `test_m365_mail_calendar_user_time_zone.py`, `test_orchestration_execution_user_time_zone.py`, `ORCHESTRATION_M365_USER_TIME_ZONE_FIX.md`)

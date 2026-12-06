@@ -960,8 +960,11 @@ def _execute_relational(step, context, service, producer, manifest, snapshots, b
         origin="grounded", source_policy=binding.source_policy, guard_token=token, **options,
     )
     _check_cancel(cancel_requested)
-    return _step_result(status="completed", summary=f"Calculated and retained {count:,} records from {len(snapshots)} files.",
-                        task_result=task)
+    return _with_calculation_observation(
+        _step_result(status="completed", summary=f"Calculated and retained {count:,} records from {len(snapshots)} files.",
+                     task_result=task),
+        calculated["coverage"], step, context,
+    )
 
 
 def _told(finding):
@@ -1035,7 +1038,8 @@ def _result_profile(calculated):
     Counts and the author's own names only: rows read from each dataset, rows after each
     step, records returned, and for each output field how many records hold no value and
     how many different values there are. No cell value, except that a filter which kept no
-    rows states the range of each column it compared (``kept_no_rows``, from 0.261.546).
+    rows carries its observation: a closed code, the values it asked for and the range of
+    each column it compared (from 1.0.41; ``kept_no_rows`` from 0.261.546 before).
 
     From 0.261.549 an output field of numbers also states its lowest and highest, and a field
     of short text with few different values states each value and how many records hold it.
@@ -1069,6 +1073,92 @@ def _result_profile(calculated):
         "records_returned": len(records),
         "output_fields": fields,
     }
+
+
+# The most a calculation step's observation holds in its step record, which is saved in the
+# run and read whole by a plan revision (as much as it shows of one finding).
+CALCULATION_OBSERVATION_MAX_CHARS = 6000
+
+
+def _observation_chars(observation):
+    return len(json.dumps(observation, ensure_ascii=False, default=str))
+
+
+def _calculation_observation(coverage):
+    """The step result's record of a calculation's filters that kept none of their rows, or None.
+
+    From 1.0.41. Each filter's observation is in the coverage the answer reads, by its step.
+    The step record carries them to a plan revision, which reads saved step rows and not the
+    coverage. A record over ``CALCULATION_OBSERVATION_MAX_CHARS`` keeps each column's range
+    and leaves out the values asked for; past that, the codes and counts.
+    """
+    from functions_tabular_relational import (
+        FILTER_MATCHED_NO_ROWS, FILTER_OBSERVATION_CODES, FILTER_OUTSIDE_DATA_RANGE,
+    )
+
+    filters = [
+        deepcopy(item["observation"]) for item in (coverage or {}).get("steps") or ()
+        if isinstance(item, dict) and isinstance(item.get("observation"), dict)
+        and item["observation"].get("code") in FILTER_OBSERVATION_CODES
+    ]
+    if not filters:
+        return None
+    outside = sum(1 for item in filters if item["code"] == FILTER_OUTSIDE_DATA_RANGE)
+    observation = {
+        "code": FILTER_OUTSIDE_DATA_RANGE if outside else FILTER_MATCHED_NO_ROWS,
+        "records_returned": coverage.get("output_rows"),
+        "filters": filters,
+    }
+    if _observation_chars(observation) > CALCULATION_OBSERVATION_MAX_CHARS:
+        observation["filters"] = [
+            {**item, "columns_compared": [
+                {name: value for name, value in column.items() if name != "filter_asks"}
+                for column in item.get("columns_compared") or ()
+            ]}
+            for item in filters
+        ]
+        observation["values_asked_not_kept"] = "larger_than_a_step_record_carries"
+    if _observation_chars(observation) > CALCULATION_OBSERVATION_MAX_CHARS:
+        observation = {
+            "code": observation["code"], "records_returned": observation["records_returned"],
+            "filter_count": len(filters), "outside_data_range_count": outside,
+            "detail_not_kept": "larger_than_a_step_record_carries",
+        }
+    return observation
+
+
+def _with_calculation_observation(result, coverage, step, context):
+    """``result`` with the observation of filters that kept no rows, logged and in the ledger.
+
+    Codes and counts only in the log and the ledger: never a column, a value or a range.
+    """
+    from functions_orchestration_turn_ledger import ledger_of
+
+    observation = _calculation_observation(coverage)
+    if observation is None:
+        return result
+    filters = observation.get("filters")
+    count = len(filters) if isinstance(filters, list) else observation.get("filter_count")
+    log_event(
+        "[ORCHESTRATION_NATIVE] A calculation filter kept none of the rows it was given.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step["step_id"],
+            ),
+            "stage": "tabular_calculation", "observation_code": observation["code"],
+            "filter_count": count, "record_count": observation.get("records_returned"),
+            "observation_complete": "detail_not_kept" not in observation
+            and "values_asked_not_kept" not in observation,
+        },
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step["step_id"], capability_id=step.get("capability_id"),
+        code=observation["code"], count=count,
+    )
+    return {**result, "observation": observation}
 
 
 def _earlier_findings(told, correction):
@@ -1481,6 +1571,15 @@ STATEMENT_KINDS = ("operation", "column", "dataset", "limit")
 STATEMENT_NAME_CHARS = 200
 
 
+def _operation_contracts_were_given(told):
+    """Whether this step's author has been given every operation's contract (from 1.0.41)."""
+    return any(
+        isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
+        and item.get("check") == "statement_operation_unknown"
+        for item in told or ()
+    )
+
+
 def _limit_was_reached(told, name):
     """Whether a program of this step was returned for being longer than the named limit."""
     return any(
@@ -1497,9 +1596,18 @@ def _judge_author_statement(program, source_headers, told):
     What stands is the statement with the fact that was checked: an operation the schema does
     not have, a column or dataset the preparation does not hold, or a limit a program of this
     step has reached. Anything else is refuted with what the schema or the preparation holds.
+
+    An operation is named in the author's words, and its name says nothing of what it means.
+    From 1.0.41 an operation the schema names is refuted with that operation's contract, and
+    the first statement of any other gets every operation's contract
+    (``statement_operation_unknown``): the operations it could mean, with no list that maps
+    words to operations. A statement made after that stands. Before, any name but an exact
+    one stood: run 16 had "union" and "full outer join" statements while ``stack`` and
+    ``join`` how full existed.
     """
     from functions_tabular_relational import (
-        TabularRelationalError, relational_operation_names, relational_program_limits,
+        TabularRelationalError, relational_operation_contracts, relational_operation_names,
+        relational_program_limits,
     )
 
     said = program.get("cannot_be_written") if isinstance(program, dict) else None
@@ -1525,7 +1633,18 @@ def _judge_author_statement(program, source_headers, told):
     if kind == "operation":
         operations = relational_operation_names()
         if name in operations:
-            raise refuted("statement_operation_exists", operation=name, operations=list(operations))
+            raise refuted(
+                "statement_operation_exists", operation=name, operations=list(operations),
+                contract=next(
+                    contract for contract in relational_operation_contracts() if contract["operation"] == name
+                ),
+            )
+        if not _operation_contracts_were_given(told):
+            raise refuted(
+                "statement_operation_unknown", operation=name,
+                operation_contracts=relational_operation_contracts(),
+                statement_stands_when_made_again=True,
+            )
     elif kind == "dataset":
         if name in (source_headers or {}):
             raise refuted("statement_dataset_exists", dataset=name, datasets=sorted(source_headers))
@@ -2238,6 +2357,8 @@ def _execute_prepared_relational(
                             "statement_kind": said.get("missing") if isinstance(said, dict)
                             and said.get("missing") in STATEMENT_KINDS else "not_named",
                             "after_result_review": (correction or {}).get("category") == RESULT_REVIEW,
+                            # Whether the author had been given every operation's contract.
+                            "after_operation_contracts": _operation_contracts_were_given(told),
                         }
                         try:
                             named = _judge_author_statement(program, source_headers, told)
@@ -2610,9 +2731,12 @@ def _execute_prepared_relational(
         step["step_id"], {**state, "phase": "retained", "completion_confirmed": True},
         binding=checkpoint_binding, input_fingerprint=fingerprint,
     )
-    return _step_result(
-        status="completed", summary=f"Calculated and retained {count:,} prepared records.",
-        task_result=task,
+    return _with_calculation_observation(
+        _step_result(
+            status="completed", summary=f"Calculated and retained {count:,} prepared records.",
+            task_result=task,
+        ),
+        calculated["coverage"], step, context,
     )
 
 

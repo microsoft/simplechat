@@ -321,6 +321,10 @@ class PlanRevision:
             row = self.rows.get(step_id) or {}
             entry = {'step_id': step_id, 'capability_id': step.get('capability_id')}
             failure = row.get('failure') if isinstance(row.get('failure'), dict) else {}
+            # What the step's record observed, typed and with its closed code: for a calculation,
+            # its filters that kept no rows and what the data holds (from 1.0.41).
+            observed = _finding_shown(row.get('observation'))
+            observed = {'observation': observed} if observed else {}
             if step_id in self.kept:
                 completed.append({
                     **entry, 'result': 'partial' if row.get('status') == 'partial' else 'complete',
@@ -328,13 +332,14 @@ class PlanRevision:
                         {'name': output.get('name'), 'kind': output.get('kind')}
                         for output in step.get('outputs') or () if isinstance(output, dict)
                     ],
+                    **observed,
                 })
             elif row.get('status') == 'failed' and failure.get('code') != 'dependency_unavailable':
                 public = safe_failure(failure)
                 shown = _finding_shown(self.findings.get(step_id))
                 failed.append({
                     **entry, 'failure': {name: public[name] for name in _FAILURE_FIELDS if name in public},
-                    **({'finding': shown} if shown else {}),
+                    **({'finding': shown} if shown else {}), **observed,
                 })
             else:
                 not_run.append({
@@ -344,6 +349,7 @@ class PlanRevision:
                         else 'a_step_it_reads_did_not_complete'
                         if failure.get('code') == 'dependency_unavailable' else 'did_not_start'
                     ),
+                    **observed,
                 })
         return {
             'approved_plan': approved,

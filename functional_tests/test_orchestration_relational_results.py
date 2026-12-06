@@ -243,6 +243,9 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # 1.0.2: the author's statement that no program can be written names one thing, and
         # the server checks the name against the schema and the preparation.
         "statement_refuted", "statement_stands", "statement_unnamed", "statement_at_review",
+        # 1.0.41: an operation named in the author's own words is given every operation's
+        # contract once; a statement after that stands, in whatever words.
+        "statement_paraphrased",
     ],
 )
 def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(monkeypatch, mutation):
@@ -436,6 +439,14 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 }})
             if mutation == "statement_unnamed":
                 return json.dumps({"cannot_be_written": {"reason": "It cannot be done."}})
+            if mutation == "statement_paraphrased":
+                return json.dumps({"cannot_be_written": {
+                    "missing": "operation", "name": "union (row stacking)",
+                    "reason": "The relational grammar has no union or row stacking.",
+                } if len(calls) == 1 else {
+                    "missing": "operation", "name": "full outer join",
+                    "reason": "There is no full outer join.",
+                }})
             if len(calls) <= faulty_replies:
                 faulty = deepcopy(spec)
                 if mutation.startswith("evaluation"):
@@ -605,13 +616,26 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert "rejected_program" not in second
                 assert second["rejection"]["feedback"]["operation"] == "join"
                 assert "join" in second["rejection"]["feedback"]["operations"]
+                # 1.0.41: with the contract of the operation it named.
+                contract = second["rejection"]["feedback"]["contract"]
+                assert contract["operation"] == "join"
+                assert "full" in contract["parameters"]["how"]["enum"]
                 assert "relational_statement_refuted" in second["instructions"]
             elif mutation == "statement_stands":
-                # The schema has no such operation: the statement stands, the author is not
-                # asked again, and the same plan is not run again.
+                # The schema has no such operation. From 1.0.41 the first statement is given
+                # every operation's contract, once; the same statement after that stands, the
+                # author is not asked again, and the same plan is not run again.
                 assert result["status"] == "failed", result
-                assert len(calls) == 1 and not checked
-                assert [item["statement_kind"] for item in stated] == ["operation"]
+                assert len(calls) == 2
+                assert [(item["statement_check"], item["after_operation_contracts"]) for item in checked] == [
+                    ("statement_operation_unknown", False),
+                ]
+                feedback = prompts[1]["rejection"]["feedback"]
+                assert feedback["operation"] == "pivot" and feedback["statement_stands_when_made_again"] is True
+                assert {item["operation"] for item in feedback["operation_contracts"]} >= {"join", "stack"}
+                assert [(item["statement_kind"], item["after_operation_contracts"]) for item in stated] == [
+                    ("operation", True),
+                ]
                 assert result["failure"]["calculation_cause"] == "calculation_program_invalid"
                 assert result["failure"].get("calculation_revisable") is not True
                 assert len(commits(runtime)) == initial_commits
@@ -621,6 +645,35 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert state["last_failure"]["feedback"] == {
                     "author_reason": "A pivot is needed.", "missing": "operation", "name": "pivot",
                 }
+            elif mutation == "statement_paraphrased":
+                # "union" and "full outer join" are no operation's name. The first statement is
+                # given every operation's contract, among them stack and join with how full;
+                # the second, in other words, stands.
+                assert result["status"] == "failed", result
+                assert len(calls) == 2
+                assert [(item["statement_check"], item["after_operation_contracts"]) for item in checked] == [
+                    ("statement_operation_unknown", False),
+                ]
+                feedback = prompts[1]["rejection"]["feedback"]
+                assert feedback["operation"] == "union (row stacking)"
+                assert feedback["author_reason"] == "The relational grammar has no union or row stacking."
+                contracts = {item["operation"]: item for item in feedback["operation_contracts"]}
+                assert contracts["stack"]["required"] == ["inputs", "name"]
+                assert "full" in contracts["join"]["parameters"]["how"]["enum"]
+                assert [(item["statement_kind"], item["after_operation_contracts"]) for item in stated] == [
+                    ("operation", True),
+                ]
+                assert result["failure"]["calculation_cause"] == "calculation_program_invalid"
+                state = checkpoint_store.load_lowering_state(
+                    "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert state["last_failure"]["feedback"] == {
+                    "author_reason": "There is no full outer join.", "missing": "operation",
+                    "name": "full outer join",
+                }
+                # The author's words are not logged, nor the contracts it was given.
+                logged = json.dumps(failures, default=str)
+                assert "row stacking" not in logged and "outer join" not in logged and "anti" not in logged
             elif mutation == "statement_unnamed":
                 # A statement that names nothing the server can check is returned once; the
                 # same statement again is the same finding, which ends the step.
