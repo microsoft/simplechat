@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.8 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.7 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.6 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.4 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.2 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.1 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -446,6 +447,17 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.28)**
+
+#### Bug Fixes
+
+*   **A Step After An Answer Is Published Cannot Report It As Failed**
+    *   After a run's answer was published and its record saved, three steps ran before the run was closed: refreshing the conversation's cited documents, mirroring the answer to a shared conversation and reporting token usage. An error one of them did not catch itself, such as a module it could not load, saved the run as failed and told the page its message was not saved, although the answer was published.
+    *   Each of the three steps now runs inside its own guard. An error is logged with its type, where it was raised and the step's stage (`conversation_touch`, `shared_thread_mirror`, `usage_report`). The next step still runs, and the page is told the saved outcome.
+    *   A failed mirror of an answer is now logged with the run's other records, with the run's hashed ids. A question's mirror keeps the collaboration record.
+    *   Codes, the error's type and its code location only: no message text or user identifier.
+    *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)
+
 ### **(v1.0.27)**
 
 #### New Features
@@ -664,19 +676,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   A workflow task run through chat uses its schedule's zone. Classic chat already showed these times in the browser's zone and now reads dates without an offset in that zone too.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `functions_m365_citations.py`, `msgraph_plugin.py`, `test_m365_mail_calendar_user_time_zone.py`, `test_orchestration_execution_user_time_zone.py`, `ORCHESTRATION_M365_USER_TIME_ZONE_FIX.md`)
-
-### **(v1.0.4)**
-
-#### New Features
-
-*   **Answers Can Be Checked Claim By Claim**
-    *   The check of an answer sent the request, every piece of gathered evidence and the whole answer in one model call, and returned one verdict for whether every claim was supported. That call was the first to fail when the evidence was large, and one verdict gave a correction nothing to act on.
-    *   With **Check Answers Claim By Claim** on (Admin Settings, Chat Orchestration; off by default), the check lists what the request asks for and every claim the answer makes, asks the evidence about each claim in as many calls as the evidence needs, and decides by fixed rules whether each claim holds. A claim no evidence supports, a claim a source contradicts, a conclusion that does not follow and a requested item no claim addresses are returned with the sentence, and the correction is given them.
-    *   It adds at least one model call to each checked answer. Corrections and the answer step are unchanged. It has not been measured in a test run, which is why it is off.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `admin_settings_fields.py`, `test_orchestration_claim_check.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
-
-*   **Gathering Again When An Answer States A Gap Is On By Default**
-    *   When the check of an answer reports that the answer could only say that something you asked for was not in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands.
-    *   This was off by default. It is now on for a new installation. Where the settings have already been saved, the saved choice stays: turn on **Gather again when the answer states a gap** in Admin Settings, Chat Orchestration.
-    *   It adds planner calls and time to the requests it applies to. No test run has measured it yet.
-    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `test_orchestration_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
