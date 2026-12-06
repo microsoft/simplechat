@@ -16768,6 +16768,10 @@ def register_route_backend_chats(bp):
                 if not accepted:
                     return False
 
+            if timing and isinstance(payload, dict) and payload.get('content') and (
+                direct_content or set(payload) <= {'content', 'submission_id'}
+            ):
+                timing.mark_first_content()
             pushed = stream_bridge.push(event_text)
             # A detached HTTP consumer may still reattach to the persisted event.
             return True if direct_content else pushed
@@ -16794,6 +16798,8 @@ def register_route_backend_chats(bp):
         def stream_worker():
             g.chat_retry_question = retry_question
             g.chat_destination_lease = destination_lease
+            # Source re-checks time themselves as the producer's source_recheck phase.
+            g.stream_producer_timing = timing.producer if timing else None
             report = timing.report_on_exit("producer", timing.producer) if timing else nullcontext()
             with report, m365_action_card_events(publish_pending_action):
                 event_iterator = None
@@ -27687,7 +27693,6 @@ def register_route_backend_chats(bp):
                                             except StopIteration:
                                                 break
 
-                                            assert_current_request_sources_available(user_id)
                                             response_metadata = getattr(response, 'metadata', None)
                                             if isinstance(response_metadata, dict):
                                                 usage = response_metadata.get('usage')
@@ -28058,8 +28063,7 @@ def register_route_backend_chats(bp):
                             phases = getattr(stream_session, "_producer_timing", None)
                             chunks = phases.iterate(stream, "sdk_next") if phases else stream
                             for chunk in chunks:
-                                assert_current_request_sources_available(user_id)
-                                delta = chunk.choices[0].delta if chunk.choices else None
+                                delta =chunk.choices[0].delta if chunk.choices else None
                                 chunk_content = normalize_chat_completion_text(getattr(delta, 'content', None))
                                 direct_publish = bool(
                                     chunk_content and not suppress_streamed_file_payload
@@ -28555,7 +28559,9 @@ def register_route_backend_chats(bp):
                     return
                 except ScreeningError as error:
                     accumulated_content = ""
-                    yield f"data: {json.dumps({'error': error.public_message, 'error_code': error.code, 'status_code': error.status_code})}\n\n"
+                    # Sources are checked at step boundaries, not per chunk, so text may
+                    # already be on the page: clear it rather than leave it there.
+                    yield f"data: {json.dumps({'error': error.public_message, 'error_code': error.code, 'status_code': error.status_code, 'replace_content': True, 'content': '', 'full_content': '', 'message_persisted': False})}\n\n"
                     return
                 except MixedSourceCancellationError:
                     if mixed_source_manifest:
