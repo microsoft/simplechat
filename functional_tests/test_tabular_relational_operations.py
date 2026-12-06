@@ -19,7 +19,6 @@ Run 17 regressions: TRIB-04 and TRE-14 (supersession chains), TRE-14 (ranking), 
 """
 
 from copy import deepcopy
-from dataclasses import replace
 from datetime import date, timedelta
 import importlib
 import json
@@ -40,7 +39,7 @@ from functions_tabular_relational import (  # noqa: E402
     RELATIONAL_OUTPUT_FIELD_NAME_BYTES, RELATIONAL_OUTPUT_FIELDS_MAX, RELATIONAL_OUTPUT_WRITTEN_FIELDS_MAX,
     RELATIONAL_SCHEMA_REPORTED_NAMES, RELATIONAL_STATUS_VALUES, RULES_NOT_DEFINED_OBSERVATION, V2_OPERATIONS,
     RelationalRow,
-    RelationalTable, TabularRelationalError, _Budget, _STEP_EVALUATORS, _ntile, check_relational_columns,
+    RelationalTable, TabularRelationalError, _Budget, _STEP_EVALUATORS, _ntile,
     normalize_relational_spec, relational_operation_contracts, relational_operation_names,
     relational_program_findings, relational_spec_schema, with_operation_version,
 )
