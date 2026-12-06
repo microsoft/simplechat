@@ -1,8 +1,9 @@
 # test_v2_orchestration_approval_persistence.py
 """
 Functional regressions for account-level orchestration approval preferences.
-Version: 0.261.101
+Version: 1.0.43
 Implemented in: 0.261.101
+Approval modes read from functions_orchestration_approval.py in: 1.0.43
 
 Exercise the real settings route with isolated authentication/storage dependencies,
 its approval vocabulary, and the real TypeScript resolver and preference store.
@@ -29,7 +30,7 @@ SETTING = "orchestrationApprovalMode"
 
 
 def _approval_modes():
-    source = APP_ROOT / "functions_orchestration_schema.py"
+    source = APP_ROOT / "functions_orchestration_approval.py"
     names = {"APPROVAL_MODE_MANUAL", "APPROVAL_MODE_TIMED", "APPROVAL_MODE_AUTO", "APPROVAL_MODES"}
     assignments = [
         node for node in ast.parse(source.read_text(encoding="utf-8")).body

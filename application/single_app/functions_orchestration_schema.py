@@ -60,12 +60,11 @@ from functions_document_analysis_results import AnalysisOptionsError, normalize_
 from functions_action_manifest import is_document_search_action
 from functions_web_iq import WebIQError, get_web_search_provider, resolve_web_iq_types
 from functions_schema_diagnostics import schema_error_location
-# The approval modes and states, re-exported: they are defined with the rest of the approval
-# record in functions_orchestration_approval, which imports nothing of the application's.
+# The approval modes and states are defined with the rest of the approval record in
+# functions_orchestration_approval, which imports nothing of the application's.
 from functions_orchestration_approval import (
-    APPROVAL_MODE_MANUAL, APPROVAL_MODE_TIMED, APPROVAL_MODE_AUTO, APPROVAL_MODES,
-    APPROVAL_STATE_PENDING, APPROVAL_STATE_APPROVED, APPROVAL_STATE_REJECTED, APPROVAL_STATE_EXPIRED,
-    APPROVAL_STATES,
+    APPROVAL_MODE_AUTO, APPROVAL_MODE_MANUAL, APPROVAL_MODES, APPROVAL_STATE_APPROVED,
+    APPROVAL_STATE_PENDING,
 )
 from functions_orchestration_registry import (
     APPROVAL_FLOOR_MANUAL,

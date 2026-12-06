@@ -56,7 +56,7 @@ An attempt the server continues by itself gets its own approval record when it i
 It has no `timeout_seconds`, because nobody is asked.
 
 The module also defines the approval modes and states (`APPROVAL_MODES`, `APPROVAL_STATES` and
-their values), which `functions_orchestration_schema.py` imports and re-exports. It imports
+their values). `functions_orchestration_schema.py` imports the ones it uses from it. It imports
 nothing of the application's, so the schema, recovery and plan revision modules can all import
 it without an import cycle.
 
@@ -164,6 +164,11 @@ that waits for the person: status `awaiting_approval`, mode `manual`, state `pen
 - `functional_tests/test_orchestration_run6_findings.py` and
   `functional_tests/test_orchestration_run9_findings.py`: they read the plan card's Run button
   text, which now also covers an automatic continuation.
+- `functional_tests/test_support/orchestration_research.py` and
+  `functional_tests/test_v2_orchestration_approval_persistence.py`: they build the approval
+  modes from the approval module's source.
+- `functional_tests/test_support/orchestration_workflow_handoff_off_golden.json`: recaptured. Every
+  difference is a line number in a log site of the schema module.
 - `docs/explanation/release_notes.md` and the generated release notes pages.
 
 ## Testing
