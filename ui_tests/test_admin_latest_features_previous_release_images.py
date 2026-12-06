@@ -1,8 +1,8 @@
 # test_admin_latest_features_previous_release_images.py
 """
 UI test for admin Latest Features previous-release images and optional media.
-Version: 1.0.21
-Implemented in: 0.241.002; 0.250.028; 0.250.036; 0.260.001; 1.0.21
+Version: 1.0.24
+Implemented in: 0.241.002; 0.250.028; 0.250.036; 0.260.001; 1.0.24
 
 This test ensures the admin Latest Features page can expand the Previous
 Release Features section and open one of its thumbnails in the shared image
