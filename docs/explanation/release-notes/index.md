@@ -20,7 +20,9 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.20 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.25 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.23 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.19 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.18 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.16 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.11 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -30,8 +32,8 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.6 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.4 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.3 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.2 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.1 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.2 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
+| v1.0.1 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
 | v1.0.0 | [Earlier releases]({{ '/explanation/release-notes/earlier-releases/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -443,7 +445,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.20)**
+### **(v1.0.25)**
 
 #### Bug Fixes
 
@@ -453,6 +455,62 @@ This page includes the latest release notes inline. Older release sections are s
     *   A failed mirror of an answer is now logged with the run's other records, with the run's hashed ids. A question's mirror keeps the collaboration record.
     *   Codes, the error's type and its code location only: no message text or user identifier.
     *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)
+
+### **(v1.0.23)**
+
+#### Bug Fixes
+
+*   **A Research Step Keeps Its Results When Its Last Search Fails Before It Starts**
+    *   Since 1.0.19, a research step keeps what its other searches returned when one search fails. One case was left: the last search could fail after the search agent was read but before its run was created. The step's kept results were then refused when they were committed, and the step was not tried again.
+    *   Each search a research step starts now ends with one record: the run it started, or a record that it started none. That second record is written only when the provider's state proves it: the search failed before its run was requested, or the service answered and refused every attempt, and the search's own thread holds no run.
+    *   A run found on that thread after its request failed is recorded and then stopped, since its output is not used.
+    *   When every search is closed, the step's kept results are committed, with the failed search reported as before.
+    *   When nothing proves what became of a search, for example a request that timed out without an answer, the step's results are not used. The step reports that the outcome is unknown and is tried again once.
+    *   Web IQ has no list of runs to read, so only its answers close a failed search: a search it answered ran, and one whose every request it refused, or that sent nothing, started none.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_external_configuration.py`, `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_schema.py`, `test_orchestration_external_configuration.py`, `test_orchestration_external_configuration_capture.py`, `test_orchestration_research_capture.py`, `ORCHESTRATION_RESEARCH_INVOCATION_CLOSE_FIX.md`)
+
+### **(v1.0.19)**
+
+#### New Features
+
+*   **A Paused Run Is Continued By Its Own Page**
+    *   Some Orchestrate runs pause on work that needs your sign-in. Only the server worker that started such a run could continue it. If that worker was lost during the pause (a restart, a deploy or a scale event), nothing continued the run, and it ended at its deadline as timed out.
+    *   Now, when nothing has advanced such a run for a minute, the run's page asks the server to continue it. The server uses your sign-in as it is at that moment, so a role removed during the pause is seen.
+    *   The server claims the run as it does for every continuation, so a run is never continued twice at once. This holds for two tabs, and for the page and the worker that started the run.
+    *   The scheduler still never continues these runs.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationController.ts`, `test_orchestration_paused_run_page_continuation.py`, `test_v2_paused_run_continuation.mjs`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
+
+*   **One Record Of What Each Accepted Plan Reads**
+    *   The logs showed how each plan ended, but not what the planner had chosen to read.
+    *   Each plan the planner accepts, including a revised plan, is now recorded once. For each step, the record gives its capability and, as counts, the documents, tables, earlier results, actions and inputs from other steps it reads.
+    *   No document name, identifier or argument text is logged.
+    *   (Ref: `functions_orchestration_plan_shape.py`, `functions_orchestration_planner.py`, `test_orchestration_plan_shape_logging.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
+
+#### Bug Fixes
+
+*   **A Research Step Keeps What Its Other Searches Returned**
+    *   A research step runs several web searches. One failed search ended the whole step, and what the other searches had found was lost. In one test run, a step ended this way twice.
+    *   The step now goes on with what the other searches returned. Each failed search is reported by its position and the provider's code, and the answer is told what that search would have found is missing.
+    *   The step fails only when no search returned anything. It then fails with the failure that has the longest wait, so a rate limit is waited out before the step is tried again.
+    *   Known limit: the last search can fail after the search agent was read but before its run was created. Then the step's kept results are refused when they are committed. Before this version, the step was tried again in that case. See the fix document.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_adapters.py`, `route_backend_chats.py`, `functions_orchestration_executor.py`, `test_orchestration_deep_research.py`, `test_orchestration_research_search_failures.py`, `ORCHESTRATION_RESEARCH_FAILED_SEARCH_FIX.md`)
+
+*   **A Run No Longer Waits Until Its Deadline On A File Nothing Is Working On**
+    *   In one test run, a run waited 49 minutes for a file that nothing was working on. The log did not say what the run was waiting on.
+    *   A file that is ready to be worked on, but that nothing claims for two of its leases (four minutes), now fails with its own code, `output_wait_limit`. Its step fails with that code. The run's next attempt is then decided as for any other failure, including by a revised plan.
+    *   A file whose render keeps renewing its lease, or that is waiting out a retry, is not limited.
+    *   The log now says what a waiting run is waiting on: the file (as a hash of its key), since when, who holds the claim of its attempt, and which attempt it is.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
+
+*   **Each Offer Of A Next Attempt Is Recorded Once, Where It Is Decided**
+    *   An offer of a next attempt was recorded two or three times for the same run, and again when the conversation was opened later, so offers could not be counted.
+    *   Each record now says which path wrote it: the end of the attempt, a read of the run, or a retry request. It also gives the failed attempt's number and how long ago that attempt ended.
+    *   A read of the run records the offer only until the server's decision is saved on the run.
+    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `test_orchestration_continuation_offer_paths.py`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
 
 ### **(v1.0.18)**
 
@@ -638,48 +696,3 @@ This page includes the latest release notes inline. Older release sections are s
 *   **A Question Whose Plan You Approved Shows How Its Run Ended**
     *   A question whose plan was approved by hand kept "waiting for review" as its saved status after its run had ended. It now says that the run started and how it ended, as a question whose plan the server started does.
     *   (Ref: `functions_orchestration_planning.py`, `route_backend_orchestration.py`, `test_orchestration_open_items_76_87.py`)
-
-### **(v1.0.2)**
-
-#### Bug Fixes
-
-*   **A Calculation Is Not Given Up On Because Its Author Said So**
-    *   In the last test run a calculation's author said that no program could be written in 24 of 47 calculations, and the step ended there. Eleven of those requests were calculated on a later attempt.
-    *   The author now names what is missing: an operation, a column, a dataset or a limit. The server checks the name. A statement the program schema or the prepared tables contradict goes back to the author as a finding, with what they hold. A statement that checks out stands, and the plan is revised as before.
-    *   A calculation program may hold 64 steps (32 before). Programs over eight to ten tables were reaching the limit.
-    *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `test_orchestration_run15_findings.py`, `test_orchestration_relational_results.py`, `ORCHESTRATION_ELEVENTH_RUN_FINDINGS_FIX.md`)
-
-*   **A Word Or PDF File Refused For Its Content Says Why**
-    *   A report the renderer refused was reported as invalid data, whichever of its rules the content had broken, and the next attempt rendered the same content again. Two requests lost their Word file on every attempt.
-    *   A refusal now names its rule, such as a table whose rows differ in cell count, a tag that is not supported or a link to a place the file does not have, with names and counts and none of the content's text.
-    *   The plan is revised from that rule: the content is written again and the file is made from the new content. A revised plan that renders the refused content again is not accepted.
-    *   (Ref: `functions_office_file_renderers.py`, `functions_orchestration_rendering.py`, `functions_orchestration_executor.py`, `functions_orchestration_plan_successor.py`, `route_backend_orchestration.py`, `functions_orchestration_schema.py`)
-
-*   **Web Search Failures Are Read By The Provider's Own Code**
-    *   A failed web search was tried again at once, whatever the provider had said. Two requests failed three attempts inside four minutes.
-    *   The provider's code for a failed search is now read. A request limit waits a minute before the search is made again. A request the provider will not run is not sent again under the same plan.
-    *   A Deep Research step whose search failed reports the provider's failure. It was reported as an operation that could not complete.
-    *   Every failed search is logged with the provider's status and code.
-    *   (Ref: `foundry_agent_runtime.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `route_backend_chats.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`)
-
-*   **An Agent's Form No Longer Shows The Turn As Interrupted**
-    *   When an agent asked for input in chat, the page said the response was interrupted above the form. The answer written after the form was listed before the first question, and one was saved empty.
-    *   A turn that stopped for a form is recorded as waiting. The answer after a form, and after a credential request, carries the time the conversation is ordered by. An answer that holds nothing says that the agent wrote no reply.
-    *   While the form is continuing the work, it says so and shows no "Continue saved work" button.
-    *   (Ref: `route_backend_user_input.py`, `route_backend_action_credentials.py`, `functions_chat_retry.py`, `route_backend_chats.py`, `chatRetryAttempts.ts`, `UserInputCards.tsx`)
-
-*   **Smaller Orchestration Fixes**
-    *   A planner that returns a step that is not an object is told what it was. One request could not be planned because the finding named only the fields a step may have.
-    *   The log records what changed in a conversation under a run, what a calculation's author said was missing and which check answered it, and the rule a file was refused for.
-    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `functions_appinsights.py`)
-
-### **(v1.0.1)**
-
-#### Bug Fixes
-
-*   **A Failed Workspace Search No Longer Gets An Answer Without Your Documents**
-    *   In the V2 chat page, when workspace search failed, the reply came back as if the chosen workspace or document held nothing on the question, and it answered from general knowledge. No error was shown and nothing was logged. This happened with a group workspace or a group document selected, and the same handler served personal and public workspaces.
-    *   The turn now stops with "Workspace search failed" and the model is not asked to answer. The failure is logged with its error type, its message, and the scope that was searched. A turn that still has table evidence carries on with it, as before.
-    *   Search results that are removed because their document cannot be read, authorized or verified are now logged, with counts and reasons, so a search that found chunks and lost them can be told apart from one that found nothing.
-    *   No reindex is needed.
-    *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `test_chat_stream_workspace_search_failure.py`, `WORKSPACE_SEARCH_FAILURE_SILENT_IN_STREAMING_CHAT_FIX.md`)

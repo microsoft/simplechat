@@ -1,9 +1,10 @@
 # test_orchestration_external_configuration.py
 """
 Functional tests for opaque external invocation-configuration attestation.
-Version: 0.261.139
+Version: 1.0.23
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
+Each invocation opened by its definition closes with one record in: 1.0.23
 
 Use real source-review normalization and configuration contracts. Owner metadata
 I/O is doubled; no source fetch, model/tool invocation or client initialization.
@@ -77,7 +78,11 @@ def web_settings():
     }
 
 
-def foundry_evidence(phase="run"):
+# The id an engine gives one invocation; each new invocation has its own (1.0.23).
+INVOCATION = "0" * 31 + "1"
+
+
+def foundry_evidence(phase="run", invocation=INVOCATION):
     settings = web_settings()["web_search_agent"]["other_settings"]["azure_ai_foundry"]
     definition = {
         "id": "agent-remote", "model": "model-deployment", "instructions": "Use verified search results.",
@@ -92,6 +97,8 @@ def foundry_evidence(phase="run"):
         "foundry_settings": deepcopy(settings), "definition": definition,
         "overrides": {"max_completion_tokens": 2000},
     }
+    if phase != "current":
+        result["invocation"] = invocation
     if phase == "run":
         result["run"] = {
             **{key: value for key, value in definition.items() if key != "id"},
@@ -99,6 +106,15 @@ def foundry_evidence(phase="run"):
             "max_completion_tokens": 2000,
         }
     return result
+
+
+def opening(source):
+    """The definition record that opened the invocation a run or closing record belongs to."""
+    value = deepcopy(source)
+    value["phase"] = "definition"
+    value.pop("run", None)
+    value.pop("request", None)
+    return value
 
 
 def pinned_foundry_evidence(phase="pinned"):
@@ -149,6 +165,7 @@ def current_source(source):
     value["phase"] = "current"
     value.pop("run", None)
     value.pop("request", None)
+    value.pop("invocation", None)
     for name in ("web", "foundry"):
         if value.get(name) is not None:
             value[name] = current_source(value[name])
@@ -409,18 +426,132 @@ class ExternalConfigurationTests(unittest.TestCase):
         self.assertEqual(metadata.call_count, 2)
 
     def test_each_new_foundry_invocation_requires_its_own_matching_run(self):
+        """Each new invocation needs its own matching run, or its own proof that none was started."""
         settings = web_settings()
         proof = self.attestor(read_current_source=lambda *_args, **_kwargs: foundry_evidence("current"))
         owner = producer("web_search")
-        proof.capture("web", producer=owner, settings=settings, source=foundry_evidence())
-        proof.capture("web", producer=owner, settings=settings, source=foundry_evidence("definition"))
-        with self.assertRaises(ResultUnavailableError):
-            proof.for_admission("web", producer=owner, settings=settings)
-        another = foundry_evidence()
+        first = foundry_evidence()
+        proof.capture("web", producer=owner, settings=settings, source=opening(first))
+        proof.capture("web", producer=owner, settings=settings, source=first)
+        verified = proof.for_admission("web", producer=owner, settings=settings)
+        # A new invocation opens. Until it closes nothing is admitted, and the reason is that its
+        # outcome is unknown: its definition no longer withdraws what the first run verified.
+        another = foundry_evidence(invocation="0" * 31 + "2")
         another["run"].update(id="another-run", thread_id="another-thread")
+        proof.capture("web", producer=owner, settings=settings, source=opening(another))
+        with self.assertRaises(ResultUnavailableError) as caught:
+            proof.for_admission("web", producer=owner, settings=settings)
+        assert caught.exception.code == "external_configuration_invocation_unresolved"
         proof.capture("web", producer=owner, settings=settings, source=another)
         admitted = proof.for_admission("web", producer=owner, settings=settings)
         self.assertIs(type(admitted), ExternalSourceConfiguration)
+        assert admitted == verified
+        # Its second half (1.0.23): an invocation its engine proves started no run closes with
+        # not_started, and the configuration the earlier runs verified is admitted again.
+        unstarted = foundry_evidence("not_started", invocation="0" * 31 + "3")
+        proof.capture("web", producer=owner, settings=settings, source=opening(unstarted))
+        with self.assertRaises(ResultUnavailableError) as caught:
+            proof.for_admission("web", producer=owner, settings=settings)
+        assert caught.exception.code == "external_configuration_invocation_unresolved"
+        proof.capture("web", producer=owner, settings=settings, source=unstarted)
+        assert proof.for_admission("web", producer=owner, settings=settings) == verified
+        # A later observation of a run that closed its invocation repeats that close.
+        proof.capture("web", producer=owner, settings=settings, source=another)
+        assert proof.for_admission("web", producer=owner, settings=settings) == verified
+
+    def test_not_started_alone_never_verifies_a_configuration(self):
+        settings = web_settings()
+        proof = self.attestor(read_current_source=lambda *_args, **_kwargs: foundry_evidence("current"))
+        owner = producer("web_search")
+        unstarted = foundry_evidence("not_started")
+        proof.capture("web", producer=owner, settings=settings, source=opening(unstarted))
+        proof.capture("web", producer=owner, settings=settings, source=unstarted)
+        with self.assertRaises(ResultUnavailableError) as caught:
+            proof.for_admission("web", producer=owner, settings=settings)
+        assert caught.exception.code == "external_configuration_capture_required"
+
+    def test_a_closing_record_must_close_one_open_invocation(self):
+        settings = web_settings()
+        second = "0" * 31 + "2"
+        cases = {
+            "run_never_opened": [foundry_evidence()],
+            "not_started_never_opened": [foundry_evidence("not_started")],
+            "opened_twice": [foundry_evidence("definition"), foundry_evidence("definition")],
+            "closed_twice": [
+                foundry_evidence("definition"), foundry_evidence("not_started"), foundry_evidence("not_started"),
+            ],
+            "not_started_after_its_run": [
+                foundry_evidence("definition"), foundry_evidence(), foundry_evidence("not_started"),
+            ],
+            "run_after_not_started": [
+                foundry_evidence("definition"), foundry_evidence("not_started"), foundry_evidence(),
+            ],
+            "another_invocations_close": [
+                foundry_evidence("definition"), foundry_evidence("not_started", invocation=second),
+            ],
+        }
+        for name, records in cases.items():
+            with self.subTest(case=name):
+                proof = self.attestor(read_current_source=lambda *_args, **_kwargs: foundry_evidence("current"))
+                owner = producer("web_search")
+                proof.capture("web", producer=owner, settings=settings)
+                for record in records[:-1]:
+                    proof.capture("web", producer=owner, settings=settings, source=record)
+                with self.assertRaises(ResultUnavailableError) as caught:
+                    proof.capture("web", producer=owner, settings=settings, source=records[-1])
+                assert caught.exception.code == "external_configuration_invocation_unmatched"
+                # The refusal is kept: the step's later records and its admission repeat it.
+                with self.assertRaises(ResultUnavailableError) as caught:
+                    proof.for_admission("web", producer=owner, settings=settings)
+                assert caught.exception.code == "external_configuration_invocation_unmatched"
+        for value in (None, "", "0" * 31, "0" * 31 + "G", 1):
+            with self.subTest(invocation=value):
+                record = foundry_evidence("definition")
+                record["invocation"] = value
+                with self.assertRaises(ExternalConfigurationServiceError):
+                    self.attestor().capture("web", producer=producer("web_search"), settings=settings, source=record)
+
+    def test_a_closing_record_keeps_the_configuration_check(self):
+        settings = web_settings()
+        proof = self.attestor(read_current_source=lambda *_args, **_kwargs: foundry_evidence("current"))
+        owner = producer("web_search")
+        first = foundry_evidence()
+        proof.capture("web", producer=owner, settings=settings, source=opening(first))
+        proof.capture("web", producer=owner, settings=settings, source=first)
+        second = foundry_evidence("definition", invocation="0" * 31 + "2")
+        proof.capture("web", producer=owner, settings=settings, source=second)
+        changed = foundry_evidence("not_started", invocation="0" * 31 + "2")
+        changed["definition"]["instructions"] = "A different search policy."
+        with self.assertRaises(ResultUnavailableError) as caught:
+            proof.capture("web", producer=owner, settings=settings, source=changed)
+        assert caught.exception.code == "external_configuration_invocation_changed"
+        with self.assertRaises(ResultUnavailableError) as caught:
+            proof.for_admission("web", producer=owner, settings=settings)
+        assert caught.exception.code == "external_configuration_invocation_changed"
+
+    def test_a_new_attempt_of_the_step_starts_its_invocations_again(self):
+        """A step retried in place keeps its producer; its root record ends the earlier attempt."""
+        settings = web_settings()
+        proof = self.attestor(read_current_source=lambda *_args, **_kwargs: foundry_evidence("current"))
+        owner = producer("web_search")
+        proof.capture("web", producer=owner, settings=settings)
+        first = foundry_evidence()
+        proof.capture("web", producer=owner, settings=settings, source=opening(first))
+        proof.capture("web", producer=owner, settings=settings, source=first)
+        proof.capture("web", producer=owner, settings=settings, source=foundry_evidence("definition", invocation="0" * 31 + "2"))
+        with self.assertRaises(ResultUnavailableError) as caught:
+            proof.for_admission("web", producer=owner, settings=settings)
+        assert caught.exception.code == "external_configuration_invocation_unresolved"
+        # The retry's root record: the open invocation belonged to the attempt that ended, and the
+        # retry verifies its configuration with a run of its own.
+        proof.capture("web", producer=owner, settings=settings)
+        with self.assertRaises(ResultUnavailableError) as caught:
+            proof.for_admission("web", producer=owner, settings=settings)
+        assert caught.exception.code == "external_configuration_capture_required"
+        retried = foundry_evidence(invocation="0" * 31 + "3")
+        proof.capture("web", producer=owner, settings=settings, source=opening(retried))
+        proof.capture("web", producer=owner, settings=settings, source=retried)
+        self.assertIs(type(proof.for_admission("web", producer=owner, settings=settings)), ExternalSourceConfiguration)
 
     def test_foundry_run_mismatch_or_missing_snapshot_cannot_poison_a_success_into_authority(self):
         for field, value in (
@@ -432,6 +563,7 @@ class ExternalConfigurationTests(unittest.TestCase):
                 settings = web_settings()
                 proof = self.attestor(read_current_source=lambda *_args, **_kwargs: foundry_evidence("current"))
                 owner = producer("web_search")
+                proof.capture("web", producer=owner, settings=settings, source=foundry_evidence("definition"))
                 proof.capture("web", producer=owner, settings=settings, source=foundry_evidence())
                 changed = foundry_evidence()
                 changed["run"][field] = value
@@ -448,10 +580,14 @@ class ExternalConfigurationTests(unittest.TestCase):
         proof = self.attestor()
         owner = producer("web_search")
         first = foundry_evidence()
+        proof.capture("web", producer=owner, settings=web_settings(), source=opening(first))
         proof.capture("web", producer=owner, settings=web_settings(), source=first)
-        changed = foundry_evidence()
+        changed = foundry_evidence(invocation="0" * 31 + "2")
         changed["definition"]["instructions"] = "A different search policy."
         changed["run"]["instructions"] = changed["definition"]["instructions"]
+        with self.assertRaises(ResultUnavailableError) as caught:
+            proof.capture("web", producer=owner, settings=web_settings(), source=opening(changed))
+        assert caught.exception.code == "external_configuration_invocation_changed"
         with self.assertRaises(ResultUnavailableError):
             proof.capture("web", producer=owner, settings=web_settings(), source=changed)
         with self.assertRaises(ResultUnavailableError):
@@ -570,6 +706,9 @@ class ExternalConfigurationTests(unittest.TestCase):
                 if web_enabled:
                     with self.assertRaises(ResultUnavailableError):
                         proof.selector_for(owner)
+                    proof.capture(
+                        "deep_research", producer=owner, settings=settings, source=foundry_evidence("definition"),
+                    )
                     proof.capture("deep_research", producer=owner, settings=settings, source=foundry_evidence())
                 current_payload = {
                     "version": EXTERNAL_ACQUISITION_VERSION, "kind": "deep_research", "phase": "current",
@@ -631,6 +770,7 @@ class ExternalConfigurationTests(unittest.TestCase):
         evidence["overrides"]["temperature"] = 0
         evidence["run"]["temperature"] = 0.0
         proof = self.attestor()
+        proof.capture("web", producer=producer("web_search"), settings=web_settings(), source=opening(evidence))
         proof.capture("web", producer=producer("web_search"), settings=web_settings(), source=evidence)
         selector = proof.selector_for(producer("web_search"))
         self.assertIsNone(selector)
@@ -695,6 +835,7 @@ class ExternalConfigurationTests(unittest.TestCase):
         self.assertEqual(run_value, evidence["run"])
         evidence.update(definition=definition_value, run=run_value)
         proof = self.attestor()
+        proof.capture("web", producer=producer("web_search"), settings=web_settings(), source=opening(evidence))
         proof.capture("web", producer=producer("web_search"), settings=web_settings(), source=evidence)
         with self.assertRaises(ResultUnavailableError):
             foundry_definition_snapshot(Agent({"id": "agent-remote", "model": "deployment"}))
@@ -733,6 +874,7 @@ class ExternalConfigurationTests(unittest.TestCase):
         current_metadata = current_source(source)
         proof = self.attestor(read_current_source=lambda *_args, **_kwargs: deepcopy(current_metadata))
         owner = producer("web_search")
+        proof.capture("web", producer=owner, settings=web_settings(), source=opening(source))
         proof.capture("web", producer=owner, settings=web_settings(), source=source)
         configuration = proof.for_admission("web", producer=owner, settings=web_settings())
         self.assertIs(type(configuration), ExternalSourceConfiguration)
@@ -801,6 +943,7 @@ class ExternalConfigurationTests(unittest.TestCase):
             source["definition"][field] = 0
             source["request"][field] = 0.0
         proof = self.attestor()
+        proof.capture("web", producer=producer("web_search"), settings=web_settings(), source=opening(source))
         proof.capture("web", producer=producer("web_search"), settings=web_settings(), source=source)
         selector = proof.selector_for(producer("web_search"))
         self.assertIsNone(selector)
@@ -858,6 +1001,7 @@ class ExternalConfigurationTests(unittest.TestCase):
         metadata = current_source(source)
         proof = self.attestor(read_current_source=lambda *_args, **_kwargs: metadata)
         owner = producer("web_search")
+        proof.capture("web", producer=owner, settings=web_settings(), source=opening(source))
         proof.capture("web", producer=owner, settings=web_settings(), source=source)
         changed = deepcopy(source)
         changed["request"]["instructions"] = "Changed after configuration capture."
@@ -889,6 +1033,10 @@ class ExternalConfigurationTests(unittest.TestCase):
                 read_current_source=lambda *_args, **_kwargs: deepcopy(metadata),
             )
             access = world.provider(read_configuration=proof.current, configuration_admitter=proof.for_admission)
+            proof.capture(
+                "web", producer=world.fixture.producer, settings=world.settings,
+                source=pinned_foundry_evidence("definition"),
+            )
             proof.capture("web", producer=world.fixture.producer, settings=world.settings, source=pinned_foundry_evidence())
             aliases = world.admit(access)
             saved = world.persist(world.service(access, aliases), aliases)
@@ -917,6 +1065,7 @@ class ExternalConfigurationTests(unittest.TestCase):
             proof.capture("web", producer=actual_producer, settings=world.settings)
             with self.assertRaises(ResultUnavailableError):
                 world.admit(access)
+            proof.capture("web", producer=actual_producer, settings=world.settings, source=foundry_evidence("definition"))
             proof.capture("web", producer=actual_producer, settings=world.settings, source=foundry_evidence())
             aliases = world.admit(access)
             results = world.service(access, aliases)
@@ -991,6 +1140,7 @@ with (
         "read_current_source": lambda *args, **kwargs: fixtures.current_source(source),
     }
     original = module.OrchestrationExternalConfigurationAttestor(**callbacks)
+    original.capture("web", producer=producer, settings=settings, source=fixtures.opening(source))
     original.capture("web", producer=producer, settings=settings, source=source)
     captured = original.for_admission("web", producer=producer, settings=settings)
     restarted = module.OrchestrationExternalConfigurationAttestor(**callbacks)
