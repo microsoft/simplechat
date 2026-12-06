@@ -159,7 +159,8 @@ class MapEngine:
                 await asyncio.sleep(random.uniform(0.005, 0.02) * (attempt + 1))
                 continue
             return {"map_id": map_id, "version": version, "change_id": change["id"], **plan.result}
-        LOGGER.warning(f"[MAP_SERVER] A write kept conflicting and gave up (map {map_id}, action {action}).")
+        # The action is one of the engine's own names; the map ID comes from the request path, so it stays out of the log.
+        LOGGER.warning("[MAP_SERVER] A write kept conflicting and gave up (action %s).", action)
         raise conflict("map_busy", "The map kept changing while saving. Try again.")
 
     def _change_doc(

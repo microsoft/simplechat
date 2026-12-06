@@ -17,6 +17,8 @@ from flask import Response, jsonify, request, stream_with_context
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_shared_maps import (
+    MAP_ID_PATTERN,
+    TILESET_PATTERN,
     MapServerClient,
     SharedMapError,
     get_shared_map_server_config,
@@ -27,9 +29,7 @@ from functions_shared_maps import (
 from swagger_wrapper import get_auth_security, swagger_route
 
 
-MAP_ID_PATTERN = re.compile(r"^map-[0-9a-f]{20}$")
 CONVERSATION_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:@-]{1,128}$")
-TILESET_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 PHASES_PATTERN = re.compile(r"^(P\d{1,3})(,P\d{1,3}){0,49}$")
 MAX_TILE_ZOOM = 22
 MAX_CHANGES_PAGE = 500

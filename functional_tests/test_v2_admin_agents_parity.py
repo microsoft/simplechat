@@ -2,7 +2,7 @@
 # test_v2_admin_agents_parity.py
 """
 Functional test pinning V1/V2 parity for the Admin Settings Agents & Actions group.
-Version: 0.261.557
+Version: 1.0.52
 Implemented in: 0.261.074
 Global Agents and Global Actions sections: 0.261.271
 Enterprise Connections tab: 0.261.557
@@ -57,6 +57,7 @@ DECLARED_PANES = {
         "plugin-feature-toggles",
         "core-plugin-toggles",
         "actions-config",
+        "shared-map-server-card",
     ),
     "enterprise-connections": ("m365-enterprise-connection", "m365-retrieval-configuration"),
     "inbound-mcp": ("inbound-mcp-configuration",),

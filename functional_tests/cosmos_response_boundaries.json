@@ -7914,7 +7914,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "070da61e7fa3af266141063cb925771a236ee210c0e073a093485ba17770227f"
+        "module_sha256": "db50b5f93f4f1974f762eb8e49df2341b660f689017d084214441ef3490623f7"
       },
       "classification": "not-cosmos",
       "tests": [],
@@ -25082,7 +25082,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "acffee2c5f969094729accf82148346e2a6574aa273499cb2faf3459e3a45638"
+        "module_sha256": "8ffc6aa70a67e26f25ae13c3bccd14acc18bed14d4c964283d8b61b7cf771ae4"
       },
       "classification": "sdk-compatible",
       "evidence_scope": "owner-runtime",

@@ -265,6 +265,7 @@ def normalize_style(raw: Dict[str, Any], kind: str) -> Dict[str, Any]:
             try:
                 style["line_width"] = max(MIN_LINE_WIDTH, min(MAX_LINE_WIDTH, int(float(raw_width))))
             except (TypeError, ValueError):
+                # A width that isn't a number is left out, so the viewer uses its default width.
                 pass
     if kind == "area":
         fill = normalize_color(raw_style.get("fill_color") or raw.get("fill_color"))

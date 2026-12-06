@@ -162,13 +162,15 @@ class _StaticTokens:
 
 
 class _TestClientSession:
-    """`requests`-style calls answered by the map server app in memory. Counts feature batches."""
+    """`requests`-style calls answered by the map server app in memory. Counts requests and feature batches."""
 
     def __init__(self, client):
         self._client = client
         self.batches = 0
+        self.requests = 0
 
     def request(self, method, url, *, headers=None, json=None, params=None, timeout=None, allow_redirects=False, stream=False):
+        self.requests += 1
         if url.endswith("/features:batch"):
             self.batches += 1
         return self._client.request(method, url, headers=headers, json=json, params=params)
@@ -295,6 +297,23 @@ def test_action_builds_a_shared_map_against_the_map_server():
         assert len(snapshot["markers"]) == 91
         assert {phase["id"]: phase["feature_count"] for phase in snapshot["phases"]} == {"P1": 90, "P2": 1}
         assert client.snapshot(actor, map_id, as_of_version=version_after_add)["phases"][0]["feature_count"] == 90
+
+        # Only IDs in the map server's own forms go into a map server URL; anything else is refused before a request.
+        errors = modules.functions_shared_maps.SharedMapError
+        requests_before = session.requests
+        for bad_map in ("../../v1/tiles", "map-1", "map-0123456789abcdef0123/../x", "https://elsewhere.example"):
+            with pytest.raises(errors) as refused:
+                client.snapshot(actor, bad_map)
+            assert refused.value.code == "invalid_map_id", bad_map
+        for bad_feature in ("../changes", "F-1", "F-0001?x=1"):
+            with pytest.raises(errors) as refused:
+                client.update_feature(actor, map_id, bad_feature, {"changes": {}})
+            assert refused.value.code == "invalid_feature_id", bad_feature
+        with pytest.raises(errors):
+            client.tile("../../v1/maps", 0, 0, 0)
+        assert session.requests == requests_before
+        retracted = action.retract_map_feature(feature_id="../../admin", reason="x")
+        assert (retracted["success"], retracted["error_type"]) == (False, "invalid_feature_id"), retracted
     print("Shared map functions passed!")
 
 
@@ -325,8 +344,11 @@ def test_routes_are_secured_and_registered():
         decorators = [line.strip() for line in block.group(1).strip().splitlines()]
         assert decorators == ["@swagger_route(security=get_auth_security())", "@login_required", "@user_required"], decorators
     assert 'methods=["GET"]' in source and "POST" not in source, "the browser only reads shared maps"
-    for pattern in ('MAP_ID_PATTERN = re.compile(r"^map-[0-9a-f]{20}$")', "TILESET_PATTERN", "PHASES_PATTERN"):
+    # The routes check IDs with the same patterns the map server client enforces on every URL it builds.
+    for pattern in ("MAP_ID_PATTERN.fullmatch", "TILESET_PATTERN.fullmatch", "PHASES_PATTERN"):
         assert pattern in source, pattern
+    client_source = (APP_DIR / "functions_shared_maps.py").read_text(encoding="utf-8")
+    assert 'MAP_ID_PATTERN = re.compile(r"^map-[0-9a-f]{20}$")' in client_source
 
     app_source = (APP_DIR / "app.py").read_text(encoding="utf-8")
     assert "register_route_backend_shared_maps" in app_source

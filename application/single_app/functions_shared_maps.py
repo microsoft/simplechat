@@ -15,6 +15,7 @@ conversation acts in its group, anything else in the person's own scope.
 import base64
 import json
 import logging
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -47,6 +48,10 @@ REQUEST_TIMEOUT_SECONDS = (5, 30)
 EVENT_STREAM_TIMEOUT_SECONDS = (5, 60)
 TOKEN_REFRESH_MARGIN_SECONDS = 300
 DISPLAY_NAME_MAX_LENGTH = 120
+# The map server's own ID formats. Only values in these forms go into a map server URL path.
+MAP_ID_PATTERN = re.compile(r"^map-[0-9a-f]{20}$")
+FEATURE_ID_PATTERN = re.compile(r"^F-\d{4,7}$")
+TILESET_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 class SharedMapError(Exception):
@@ -243,6 +248,20 @@ class MapServerClient:
         return f"{self._base_url}{path}"
 
     @staticmethod
+    def _segment(value: str, pattern: "re.Pattern[str]", code: str, message: str) -> str:
+        """One path segment of a map server URL, only when it has the map server's own ID format."""
+        text = str(value or "")
+        if not pattern.fullmatch(text):
+            raise SharedMapError(400, code, message)
+        return quote(text, safe="")
+
+    def _map(self, map_id: str) -> str:
+        return self._segment(map_id, MAP_ID_PATTERN, "invalid_map_id", "That isn't a shared map ID.")
+
+    def _feature(self, feature_id: str) -> str:
+        return self._segment(feature_id, FEATURE_ID_PATTERN, "invalid_feature_id", "Feature IDs look like F-0001.")
+
+    @staticmethod
     def _error_from(response: Any) -> SharedMapError:
         try:
             body = response.json()
@@ -311,35 +330,35 @@ class MapServerClient:
         return self.request("GET", "/v1/maps", actor, params={"conversation_id": conversation_id})
 
     def get_map(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
-        return self.request("GET", f"/v1/maps/{quote(map_id, safe='')}", actor)
+        return self.request("GET", f"/v1/maps/{self._map(map_id)}", actor)
 
     def link_conversation(self, actor: MapActor, map_id: str, conversation_id: str) -> Dict[str, Any]:
         return self.request(
-            "POST", f"/v1/maps/{quote(map_id, safe='')}/links", actor, write=True,
+            "POST", f"/v1/maps/{self._map(map_id)}/links", actor, write=True,
             body={"conversation_id": conversation_id},
         )
 
     def start_phase(self, actor: MapActor, map_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
-        return self.request("POST", f"/v1/maps/{quote(map_id, safe='')}/phases", actor, write=True, body=body)
+        return self.request("POST", f"/v1/maps/{self._map(map_id)}/phases", actor, write=True, body=body)
 
     def add_features(self, actor: MapActor, map_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
-        return self.request("POST", f"/v1/maps/{quote(map_id, safe='')}/features:batch", actor, write=True, body=body)
+        return self.request("POST", f"/v1/maps/{self._map(map_id)}/features:batch", actor, write=True, body=body)
 
     def update_feature(self, actor: MapActor, map_id: str, feature_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
         return self.request(
-            "PATCH", f"/v1/maps/{quote(map_id, safe='')}/features/{quote(feature_id, safe='')}", actor,
+            "PATCH", f"/v1/maps/{self._map(map_id)}/features/{self._feature(feature_id)}", actor,
             write=True, body=body,
         )
 
     def retract_feature(self, actor: MapActor, map_id: str, feature_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
         return self.request(
-            "POST", f"/v1/maps/{quote(map_id, safe='')}/features/{quote(feature_id, safe='')}:retract", actor,
+            "POST", f"/v1/maps/{self._map(map_id)}/features/{self._feature(feature_id)}:retract", actor,
             write=True, body=body,
         )
 
     def list_changes(self, actor: MapActor, map_id: str, *, since_version: int = 0, limit: int = 100) -> Dict[str, Any]:
         return self.request(
-            "GET", f"/v1/maps/{quote(map_id, safe='')}/changes", actor,
+            "GET", f"/v1/maps/{self._map(map_id)}/changes", actor,
             params={"since_version": since_version, "limit": limit},
         )
 
@@ -347,7 +366,7 @@ class MapServerClient:
         self, actor: MapActor, map_id: str, *, as_of_version: Optional[int] = None, phases: str = ""
     ) -> Dict[str, Any]:
         return self.request(
-            "GET", f"/v1/maps/{quote(map_id, safe='')}/snapshot", actor,
+            "GET", f"/v1/maps/{self._map(map_id)}/snapshot", actor,
             params={"as_of_version": as_of_version, "phases": phases},
         )
 
@@ -362,7 +381,7 @@ class MapServerClient:
         try:
             response = self._session.request(
                 "GET",
-                self._url(f"/v1/maps/{quote(map_id, safe='')}/events"),
+                self._url(f"/v1/maps/{self._map(map_id)}/events"),
                 headers=headers,
                 params={} if since_version is None else {"since_version": since_version},
                 timeout=EVENT_STREAM_TIMEOUT_SECONDS,
@@ -382,7 +401,7 @@ class MapServerClient:
         try:
             response = self._session.request(
                 "GET",
-                self._url(f"/v1/tiles/{quote(tileset, safe='')}/{int(z)}/{int(x)}/{int(y)}"),
+                self._url(f"/v1/tiles/{self._segment(tileset, TILESET_PATTERN, "invalid_tileset", "Unknown tile set.")}/{int(z)}/{int(x)}/{int(y)}"),
                 headers=self._headers(None, write=False),
                 timeout=REQUEST_TIMEOUT_SECONDS,
                 allow_redirects=False,

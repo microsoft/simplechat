@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Offline functional tests for trusted outbound MCP execution context.
-Version: 0.261.485
+Version: 1.0.52
 Implemented in: 0.261.029
 
 Exercise real normalization, destination/preconfiguration policy, descriptors,
@@ -188,6 +188,8 @@ class McpAuthorizationContextTests(unittest.TestCase):
             AZURE_MAPS_DEFAULT_TILESET_ID="test",
             AZURE_MAPS_DEFAULT_VIEW="Auto",
             AZURE_MAPS_TILE_API_VERSION="test",
+            AZURE_MAPS_SOURCE_SHARED_SERVER="shared_map_server",
+            get_azure_maps_source=lambda _manifest: "azure_maps",
         )
         self.tester = importlib.import_module("functions_action_connection_tests")
 

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for MCP action manifest workflow.
-Version: 0.261.029
+Version: 1.0.52
 Implemented in: 0.241.103
 Updated in: 0.261.029
 
@@ -58,6 +58,9 @@ sys.modules.setdefault(
     types.SimpleNamespace(
         AZURE_MAPS_DEFAULT_ENDPOINT="https://atlas.microsoft.com",
         AZURE_MAPS_PLUGIN_TYPE="azure_maps_openlayers",
+        # These tests save Azure Maps actions only with the direct source.
+        AZURE_MAPS_SOURCE_SHARED_SERVER="shared_map_server",
+        get_azure_maps_source=lambda _manifest: "azure_maps",
     ),
 )
 sys.modules.setdefault(
