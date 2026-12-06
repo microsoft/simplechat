@@ -68,10 +68,14 @@ FINDING_NOT_CORRECTABLE = 'not_correctable'
 _LOG_PREFIX = '[ORCHESTRATION_LEDGER]'
 _CODE = re.compile(r'[a-z][a-z0-9_]{0,79}')
 _DIGEST = re.compile(r'[a-f0-9]{64}')
+# ``approval_run_id`` and ``approval_mode``: the run whose approval an attempt runs under, and
+# that approval's mode. An attempt the server started itself runs under the approval a person
+# gave an earlier attempt, and records ``automatic_continuation`` (from 1.0.43).
 _IDENTIFIER_FIELDS = (
     'run_id', 'step_id', 'capability_id', 'follows_run_id', 'producer_step_id', 'producer_capability_id',
+    'approval_run_id',
 )
-_CODE_FIELDS = ('code', 'rule', 'outcome', 'recovery')
+_CODE_FIELDS = ('code', 'rule', 'outcome', 'recovery', 'approval_mode')
 _COUNT_FIELDS = ('calls', 'reply_budget', 'attempt', 'round', 'round_limit', 'count', 'ceiling')
 # ``detail``: whether what an author was told held more than the rule it broke.
 _FLAG_FIELDS = ('new', 'reused', 'detail')
