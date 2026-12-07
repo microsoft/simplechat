@@ -67,7 +67,11 @@ Developers can use the dedicated [local development guide](https://microsoft.git
 
 ## Architecture
 
-![SimpleChat architecture: users reach the front end application, optionally through Front Door; it uses Azure Cosmos DB and Azure OpenAI, with optional Search, Document Intelligence, Speech, Video Indexer, Redis, Content Safety, storage, monitoring, agents and actions](./docs/images/architecture.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/simplechat-1-0-architecture-dark.png 1x, ./docs/images/simplechat-1-0-architecture-dark-2x.png 2x">
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/simplechat-1-0-architecture-light.png 1x, ./docs/images/simplechat-1-0-architecture-light-2x.png 2x">
+  <img alt="SimpleChat architecture: users sign in with Microsoft Entra ID and reach the SimpleChat application on Azure App Service, optionally through Front Door. It requires Azure Cosmos DB and an AI connection for chat models, and can use Azure AI Search, Document Intelligence, Video Indexer, Speech, Redis Cache, Content Safety, Application Insights, storage, File Sync sources, agents and actions such as Microsoft 365, Functions, SQL, OpenAPI, MCP servers and web search." src="./docs/images/simplechat-1-0-architecture-light-2x.png" width="1280">
+</picture>
 
 Read the [architecture](https://microsoft.github.io/simplechat/explanation/architecture/) for application, data, identity, and outbound-service boundaries.
 
