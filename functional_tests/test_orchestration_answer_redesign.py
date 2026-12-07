@@ -3,9 +3,9 @@
 """
 Functional test for the answer redesign: corrections from the check's findings, every part of
 the answer labeled, and the answer step in as many calls as its inputs need.
-Version: 1.0.51
+Version: 1.0.83
 Implemented in: 1.0.8; every finding back to the answer step and the parts numbered by the
-server in 1.0.51
+server in 1.0.51; a contradicted claim delivered with the difference stated in 1.0.83
 
 This test ensures that every finding of the check goes back to the answer step, which has the
 evidence as its inputs, with what the check found in the answer's own words (a contradiction
@@ -17,9 +17,9 @@ part of the answer and each is labeled, a labels reply that leaves one out being
 more, that an answer whose inputs do not fit one call is written from statements gathered in as
 many calls as they need while the check asks the original inputs, that a rewrite of a text
 answer replies with the object {"candidate": text}, that a claim no input supports is delivered
-with the caveat while one an input contradicts is not, that image tokens are read where their
-author wrote them, and that every new log field reaches telemetry as its value (loop proposal,
-sections 6.4 to 6.7 and items 14, 25, 26, 51 and 73).
+with the caveat and one an input contradicts with the difference stated, that image tokens are
+read where their author wrote them, and that every new log field reaches telemetry as its value
+(loop proposal, sections 6.4 to 6.7 and items 14, 25, 26, 51 and 73).
 """
 import hashlib
 import importlib
@@ -305,12 +305,15 @@ def test_a_retained_final_answer_reports_its_findings_and_is_not_written_again()
         for finding in state["claim_findings"]
     ] == [("unsupported", VALUE), ("missing", "Who the supplier is")]
     # A claim no piece supports and an item nothing addresses are delivered with the caveat
-    # naming them; only a claim a source contradicts withholds an answer (from 1.0.51).
+    # naming them (from 1.0.51), and a claim a source contradicts with the difference stated
+    # (from 1.0.83; before, it withheld the answer).
     assert completeness.answer_deliverable_with_gaps(state)
     _result, state = _check(
         " ".join((SIGNED, SUPPLIER, VALUE)), Checker(), policy={**POLICY, "max_corrections": 0},
     )
-    assert state["status"] == "incomplete" and not completeness.answer_deliverable_with_gaps(state)
+    assert state["status"] == "incomplete" and completeness.answer_deliverable_with_gaps(state)
+    [claims_hold] = [item for item in state["requirements"] if item["status"] == "conflicting"]
+    assert claims_hold["differences"] == [f'The answer says "{SUPPLIER}"; a source says "{EVIDENCE["memo"]}".']
     # This is the policy the check of a retained final answer runs under.
     assert (
         "policy = {**completeness_policy(settings, 'chat_orchestration'), 'max_corrections': 0}"
@@ -788,21 +791,30 @@ def test_a_writing_that_reaches_its_ceiling_of_gathering_calls_is_not_started_ag
     print("Test passed!")
 
 
-def test_an_answer_an_input_contradicts_is_withheld_and_logs_its_findings_by_kind(runtime, monkeypatch):
-    print("Testing the record of an answer check that did not pass...")
+def test_an_answer_an_input_contradicts_is_delivered_with_the_difference_and_logs_its_findings_by_kind(
+    runtime, monkeypatch,
+):
+    print("Testing the record of an answer delivered with a difference...")
     result, model, logs = _run(runtime, monkeypatch, FEE, [WRONG_FEE, WRONG_FEE], items=STAGED_ITEMS[:1])
-    assert result["status"] == "failed"
+    # A contradiction is not a failure (decided 2026-12-07, from 1.0.83): after the correction
+    # round the answer is delivered, and the reply states the difference after it. Before, the
+    # step failed and the turn started another attempt that checked the same answer again.
+    assert result["status"] == "completed", result
+    assert result["message"].startswith(WRONG_FEE)
     # The answer step was given the input's own words, and wrote the same answer again.
     assert model.payloads("orchestration_compose")[1]["findings"] == [{
         "kind": "contradicted", "sentence": WRONG_FEE, "source_wording": FEE, "pieces": ["facts"],
     }]
-    [failed] = [extra for message, extra in logs if message.endswith("Answer check did not pass.")]
-    assert failed["failure_code"] == "completeness_incomplete" and failed["checked_by_claims"] is True
-    # The finding counts once: the item the claim addresses is not also missing.
-    assert failed["contradicted_finding_count"] == 1 and failed["missing_finding_count"] == 0
-    assert failed["requirement_conflicting_count"] == 1
-    assert not [message for message, _extra in logs if message == DELIVERED]
+    assert len(model.payloads("orchestration_compose")) == 2
+    assert not [message for message, _extra in logs if message.endswith("Answer check did not pass.")]
+    [delivered] = [extra for message, extra in logs if message == DELIVERED]
+    assert delivered["check_status"] == "incomplete" and delivered["reason_code"] == "completeness_no_progress"
+    assert delivered["difference_count"] == 1 and delivered["unmet_requirement_count"] == 1
     [measured] = [extra for message, extra in logs if message == MEASURED]
+    assert measured["checked_by_claims"] is True
+    # The finding counts once: the item the claim addresses is not also missing.
+    assert measured["contradicted_finding_count"] == 1 and measured["missing_finding_count"] == 0
+    assert measured["requirement_conflicting_count"] == 1
     # The answer written again changed nothing: the corrections ended there.
     assert measured["reason_code"] == "completeness_no_progress" and measured["answer_correction_count"] == 1
     assert measured["answer_write_count"] == 2 and measured["correction_call_count"] == 0
@@ -814,8 +826,8 @@ def test_an_answer_an_input_contradicts_is_withheld_and_logs_its_findings_by_kin
 def test_an_answer_with_a_claim_no_input_supports_is_delivered_with_the_caveat(runtime, monkeypatch):
     print("Testing an answer whose claim no input supports...")
     result, _model, logs = _run(runtime, monkeypatch, RENEWS, [WRONG_FEE, WRONG_FEE], items=STAGED_ITEMS[:1])
-    # Only a claim an input contradicts withholds an answer (from 1.0.51): this one is delivered
-    # with what its check left unmet stated after it.
+    # An answer is delivered with what its check left unmet stated after it (from 1.0.51; a
+    # claim an input contradicts is delivered too from 1.0.83).
     assert result["status"] == "completed", result
     assert result["message"].startswith(WRONG_FEE)
     [delivered] = [extra for message, extra in logs if message == DELIVERED]
