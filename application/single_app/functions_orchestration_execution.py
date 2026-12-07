@@ -150,6 +150,9 @@ from functions_orchestration_executor import RunContext, execute_plan
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCancelledError, OrchestrationInvocationControlError,
 )
+from functions_orchestration_model_failures import (
+    ModelProviderUnavailableError, log_model_provider_failure, model_provider_failure,
+)
 from functions_orchestration_memory import (
     OrchestrationMemoryError,
     load_orchestration_memory,
@@ -286,7 +289,7 @@ def _is_invocation_cancellation(error):
 def _failure(error):
     if _is_invocation_cancellation(error):
         return build_failure("user_cancelled")
-    if isinstance(error, (CheckpointError, HarnessExecutionError)):
+    if isinstance(error, (CheckpointError, HarnessExecutionError, ModelProviderUnavailableError)):
         return safe_failure(error.failure)
     if isinstance(error, (
         ConversationContextError, OrchestrationMemoryError, PermissionError,
@@ -528,7 +531,12 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 )
             except Exception as exc:
                 transient_check = stage == "completeness_check" and is_transient_model_error(exc)
-                if transient_check or isinstance(exc, (OpenAIError, AzureError)):
+                # A rate limit, an outage, a timeout or a lost connection passes: the step that
+                # made this request settles as failed with its typed code and is retried after
+                # the provider's wait (from 1.0.89). Before, it ended the turn as model_failed
+                # and left the step running (run 18: FDA-11).
+                provider = None if transient_check else model_provider_failure(exc)
+                if transient_check or provider is not None or isinstance(exc, (OpenAIError, AzureError)):
                     log_event(
                         "[ORCHESTRATION] The answer model request failed.",
                         level=logging.WARNING,
@@ -536,6 +544,9 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                     )
                     if transient_check:
                         raise CompletenessError("completeness_checker_unavailable") from exc
+                    if provider is not None:
+                        log_model_provider_failure(provider, stage=stage)
+                        raise ModelProviderUnavailableError.from_failure(provider, stage=stage) from exc
                     raise HarnessExecutionError("model_failed", rule="request_failed", stage=stage) from exc
                 raise
             usage = getattr(response, "usage", None)

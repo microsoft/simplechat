@@ -36,6 +36,7 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_schema import failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
+from functions_task_completeness import CORRECTION_REPEATED
 
 REACTIVE_LOOP_SETTING = 'enable_chat_orchestration_reactive_loop'
 # A failed attempt the server goes on from is presented as part of one turn, not as its end.
@@ -210,6 +211,41 @@ def partial_input_accepted(context, step_id, producer_step_id):
     return isinstance(accepted, set) and (step_id, producer_step_id) in accepted
 
 
+def correction_repeated(step):
+    """Whether this saved step's answer check ended on a finding its correction was already given.
+
+    The check's own report says so (``completeness_correction_repeated``). The prepared answer
+    is unchanged, so checking it again returns the same finding, and the check stops at once
+    without a correction (run 18: USFS-03, ARMY-10, FDA-10 and TRE-10, from 1.0.89).
+    """
+    report = step.get('task_completeness') if isinstance(step, dict) else None
+    return (
+        step.get('status') == 'failed' if isinstance(step, dict) else False
+    ) and isinstance(report, dict) and report.get('reason_code') == CORRECTION_REPEATED
+
+
+def repeated_correction_finding(step):
+    """What the planner is told about such a step: the check's findings, as the run saved them.
+
+    Each requirement the answer did not meet, with its status and what the check found. None
+    for any other step.
+    """
+    if not correction_repeated(step):
+        return None
+    unmet = [
+        {
+            'requirement': item.get('requirement'), 'status': item.get('status'),
+            'what_the_check_found': item.get('reason'),
+        }
+        for item in step['task_completeness'].get('requirements') or ()
+        if isinstance(item, dict) and item.get('status') != 'satisfied'
+    ]
+    return {
+        'author': 'planner', 'code': CORRECTION_REPEATED,
+        'detail': {'the_answer_check_returned_these_again_after_a_correction': unmet},
+    }
+
+
 def _failed_steps(record):
     return frozenset(
         (step.get('step_id'), (step.get('failure') or {}).get('code'))
@@ -332,11 +368,14 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
     if any(
         isinstance(step, dict) and step.get('status') == 'failed'
-        and (step.get('failure') or {}).get('repeats_on_retry') is True
+        and ((step.get('failure') or {}).get('repeats_on_retry') is True or correction_repeated(step))
         for step in record.get('execution_steps') or []
     ):
         # A step said the same inputs fail the same way, such as a file refused for its content.
         # The server does not start that attempt by itself; the person may still ask for it.
+        # An answer whose check returned a finding its correction was already given is the
+        # same: checking that answer again returns the same finding (from 1.0.89). The plan
+        # that follows is the server's own or the planner's, which is given the findings.
         return answer_instead('repeats')
     if rounds >= limit:
         return None, OUTCOME_ROUND_LIMIT
@@ -349,6 +388,21 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         before = _failed_steps(parent)
         if failed and failed == before and not _failed_transiently(record):
             return answer_instead(OUTCOME_STALLED)
+        if (
+            kind == 'retry' and failed and _failed_transiently(record)
+            and {step_id for step_id, _ in failed} == {step_id for step_id, _ in before}
+            and recovery.get('can_use_available_information') is True
+        ):
+            # The same steps stayed unavailable on a provider condition on two attempts, each
+            # after its retries in place, and the server has a plan that answers from what
+            # the attempt completed: a web search left out, or a file's content written as the
+            # reply. That plan follows, not the approved one a third time (from 1.0.89). In
+            # run 18 one web search failed on all three attempts and the turn ended with no
+            # answer although the documents had been analyzed (OWEB-02).
+            return {
+                'kind': 'available_information', 'recovery': RECOVERY_CONTINUE_AVAILABLE,
+                'round': rounds + 1, 'round_limit': limit,
+            }, None
         if (
             failed and {step_id for step_id, _ in failed} == {step_id for step_id, _ in before}
             and not _failed_transiently(record)

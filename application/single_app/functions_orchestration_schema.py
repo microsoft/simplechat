@@ -83,6 +83,7 @@ from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION,
     GENERAL_KNOWLEDGE_BASES,
     admitted_export_pairs,
+    answer_without_when_unavailable_capability_ids,
     approval_floor_capability_ids,
     get_capability,
     get_capability_document_limit,
@@ -878,6 +879,100 @@ def completed_work_answer_plan(raw, *, retained):
         {'id': item['id'], 'description': item.get('description') or ''}
         for item in raw.get('deliverables') or () if type(item) is dict and item.get('id') in undelivered
     ]
+    return plan
+
+
+# What a compose step is told when steps it read stayed unavailable and were left out (1.0.89).
+# The steps are named by their capabilities' labels, from the registry.
+UNAVAILABLE_SOURCE_ANSWER_NOTE = (
+    'These planned steps stayed unavailable after they were retried, so their results are not '
+    'supplied: {labels}. Answer from the supplied results, and say that these results were not '
+    'available for this answer.'
+)
+
+
+def unavailable_gather_answer_plan(raw, *, retained, unavailable):
+    """The approved plan answered without steps that stayed unavailable, or None.
+
+    For an attempt whose only failed steps are of a capability an answer may be written
+    without (``answer_without_when_unavailable``: web search), each failed on a provider
+    condition that passes after its retries. In run 18 one web search failed on all three
+    attempts of a turn, and the turn ended with no answer although the documents it was to
+    be read with had been analyzed (OWEB-02).
+
+    The plan this returns is derived from the approved one and nothing else, so the same
+    attempt always gives the same plan. Every completed step stays exactly as it was. The
+    unavailable steps are left out. Each compose step that read them reads its other inputs
+    only, answers from what is available, and is told which planned steps were not available
+    (by their capabilities' labels), so the answer says so. It adds no capability and no
+    source. Every other step that did not complete must be a compose step or a file made
+    from one; anything else gives None, and so does a compose step that read nothing but the
+    unavailable steps.
+    """
+    if type(raw) is not dict or type(raw.get('steps')) is not list:
+        return None
+    unavailable = {value for value in unavailable or () if isinstance(value, str)}
+    retained = {value for value in retained or () if isinstance(value, str)}
+    steps = [step for step in raw['steps'] if type(step) is dict]
+    allowed = answer_without_when_unavailable_capability_ids()
+    remaining = [step for step in steps if step.get('enabled', True) and step.get('step_id') not in retained]
+    remaining_ids = {step.get('step_id') for step in remaining}
+    if not unavailable or not unavailable <= remaining_ids or unavailable & retained:
+        return None
+    labels = []
+    for step in remaining:
+        if step.get('step_id') in unavailable:
+            if step.get('capability_id') not in allowed:
+                return None
+            label = (get_capability(step['capability_id']) or {}).get('label') or step['capability_id']
+            if label not in labels:
+                labels.append(label)
+        elif step.get('capability_id') not in (CAPABILITY_COMPOSE, 'render_file'):
+            return None
+    note = UNAVAILABLE_SOURCE_ANSWER_NOTE.format(labels='; '.join(labels))
+    plan = deepcopy(raw)
+    plan['steps'] = [
+        step for step in plan['steps'] if not (type(step) is dict and step.get('step_id') in unavailable)
+    ]
+    answered = set()
+    for step in plan['steps']:
+        if type(step) is not dict or step.get('step_id') not in remaining_ids:
+            continue
+        inputs = step.get('inputs') if type(step.get('inputs')) is dict else {}
+        dropped = {
+            name for name, value in inputs.items()
+            if type(value) is dict and ((value.get('binding') or {}).get('step_id') in unavailable)
+        }
+        if dropped and step.get('capability_id') != CAPABILITY_COMPOSE:
+            return None
+        if dropped:
+            kept = {name: value for name, value in inputs.items() if name not in dropped}
+            if not kept:
+                return None
+            step['inputs'] = kept
+            arguments = step.get('arguments') if type(step.get('arguments')) is dict else {}
+            instruction = str(arguments.get('instruction') or '').strip()
+            step['arguments'] = {
+                **arguments, 'instruction': f'{instruction} {note}'.strip(),
+            }
+            answered.add(step['step_id'])
+        step['depends_on'] = [
+            value for value in step.get('depends_on') or () if value not in unavailable
+        ]
+    if not answered:
+        return None
+    plan = available_information_plan(plan, step_ids=answered)
+    approval = deepcopy(plan.get('approval'))
+    try:
+        # The checks a saved plan gets before it runs, with nothing further edited.
+        plan = apply_plan_edits(plan, {})
+    except (PlanValidationError, ResultContractError, KeyError, TypeError, ValueError):
+        return None
+    if approval is None:
+        plan.pop('approval', None)
+    else:
+        plan['approval'] = approval
+    plan['outputs'] = build_plan_outputs(plan)
     return plan
 
 
@@ -3404,16 +3499,19 @@ FAILURE_MESSAGES = {
     'result_not_ready': 'Required computation is still pending. Its result is not ready to consume.',
     'result_commit_unconfirmed': 'The producer stopped before its retained completion checkpoint was confirmed. Its work will not be repeated automatically.',
     'result_partial': 'Required work produced only an explicitly limited partial result.',
+    # A calculation of any kind, not only a financial one (from 1.0.88: run 18A showed
+    # "financial" on a gate turnaround-time calculation).
     'calculation_program_invalid': (
-        'The complete calculation could not be expressed by a valid deterministic program. '
-        'No financial result was published.'
+        'The complete calculation could not be expressed by a valid deterministic program, so no '
+        'calculated result was published.'
     ),
     'generation_incomplete': (
         'The calculation program generation did not complete, so no unverified calculation was used.'
     ),
+    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply (from 1.0.88).
     'calculation_rule_undefined': (
         "The selected sources don't define a rule this calculation needs, such as how to value an "
-        'item or which threshold applies. No result was published. Say which rule to use and ask again.'
+        'item or which threshold applies, so no result was published.'
     ),
     'relationship_grain_invalid': (
         'The declared relationship did not match the complete source grains. Valid split or '
@@ -3562,9 +3660,13 @@ def _m365_approval_id(value):
 def build_failure(
     code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
     approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
-    render_refusal=None,
+    render_refusal=None, retry_after_seconds=None,
 ):
-    """Only application-owned text may cross a failure boundary."""
+    """Only application-owned text may cross a failure boundary.
+
+    ``retry_after_seconds`` is the wait a provider asked for before the request is made again,
+    in whole seconds (from 1.0.89). It is kept only on a failure that passes.
+    """
     code = code if code in FAILURE_MESSAGES else 'step_failed'
     result = {'code': code, 'message': FAILURE_MESSAGES[code]}
     if step_id:
@@ -3598,6 +3700,11 @@ def build_failure(
     if refusal:
         # The rule a renderer refused a file's content for: names and counts only.
         result['render_refusal'] = refusal
+    if (
+        type(retry_after_seconds) is int and 0 < retry_after_seconds <= MAX_PROVIDER_RETRY_AFTER_SECONDS
+        and failure_is_transient(result)
+    ):
+        result['retry_after_seconds'] = retry_after_seconds
     return result
 
 
@@ -3633,6 +3740,7 @@ def safe_failure(value, *, step_id=None, capability_id=None):
         calculation_revisable=value.get('calculation_revisable'),
         repeats_on_retry=value.get('repeats_on_retry'),
         render_refusal=value.get('render_refusal'),
+        retry_after_seconds=value.get('retry_after_seconds'),
     )
 
 
@@ -3696,6 +3804,9 @@ TRANSIENT_FAILURE_CODES = frozenset({
 RATE_LIMIT_FAILURE_CODES = frozenset({'provider_rate_limited'})
 RATE_LIMIT_RETRY_WAIT_SECONDS = 60
 TRANSIENT_PROVIDER_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
+# The longest provider Retry-After a failure keeps (from 1.0.89). It is the same bound the
+# model endpoint diagnostics read it with.
+MAX_PROVIDER_RETRY_AFTER_SECONDS = 300
 
 
 def failure_is_transient(failure):
@@ -3708,8 +3819,15 @@ def failure_is_transient(failure):
 
 
 def transient_retry_wait_seconds(failure, default):
-    """How long a step waits before its retry in place: a minute for a request limit."""
+    """How long a step waits before its retry in place.
+
+    The wait the provider asked for, where it gave one (from 1.0.89); otherwise a minute for a
+    request limit, and ``default`` for any other failure.
+    """
     failure = failure if isinstance(failure, dict) else {}
+    asked = failure.get('retry_after_seconds')
+    if type(asked) is int and 0 < asked <= MAX_PROVIDER_RETRY_AFTER_SECONDS and failure_is_transient(failure):
+        return asked
     limited = failure.get('code') in RATE_LIMIT_FAILURE_CODES or (
         failure.get('code') == 'provider_http_error' and failure.get('provider_status') == 429
     )
@@ -3748,6 +3866,15 @@ ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this an
 # Failures that say what a delivered answer left out: its note states them (from 1.0.86).
 ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
 
+# What the person can do about a failure, by code. It is said only in the reply of the attempt
+# that failed (``failure_causes``), never in the step's own failure (from 1.0.88). A step's
+# failure is shown in the step list as it happens, before the server decides whether another
+# attempt follows by itself. The reply is held back when one does (``turn_continues``). In run
+# 18A, "Say which rule to use and ask again" showed on attempts the server then retried.
+FAILURE_NEXT_STEPS = {
+    'calculation_rule_undefined': 'Say which rule to use and ask again.',
+}
+
 
 def failure_heading(*, partial=False, cancelled=False):
     """The one sentence that opens a reply whose run did not complete."""
@@ -3764,7 +3891,11 @@ def failure_causes(failures):
     """
     stated = [safe_failure(value) for value in failures or []]
     causes = [failure for failure in stated if failure.get('code') != 'dependency_unavailable'] or stated
-    return list(dict.fromkeys(failure['message'] for failure in causes))
+    return list(dict.fromkeys(
+        f"{failure['message']} {FAILURE_NEXT_STEPS[failure['code']]}" if failure['code'] in FAILURE_NEXT_STEPS
+        else failure['message']
+        for failure in causes
+    ))
 
 
 def failure_explanation(failures, *, partial=False, cancelled=False, answered=False):
