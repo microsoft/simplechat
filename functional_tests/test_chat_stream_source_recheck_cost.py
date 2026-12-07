@@ -88,7 +88,7 @@ class GuardedStreamTests(ScreeningAccessFixture):
         validations = []
 
         class Service:
-            async def _inner_get_streaming_chat_message_contents(inner_self):
+            async def _inner_get_streaming_chat_message_contents(self):
                 for index in range(50):
                     yield index
 
@@ -105,7 +105,7 @@ class GuardedStreamTests(ScreeningAccessFixture):
         self.enable_screening()
 
         class Service:
-            async def _inner_get_streaming_chat_message_contents(inner_self):
+            async def _inner_get_streaming_chat_message_contents(self):
                 for index in range(50):
                     yield index
 
