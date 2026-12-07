@@ -4,6 +4,14 @@ import { escapeHtml } from "./chat-utils.js";
 
 const AZURE_MAPS_RENDER_TYPE = "azure_maps_openlayers";
 const AZURE_MAPS_TILE_PROXY_PATH = "/api/azure-maps/tile";
+const SHARED_MAP_CHANGE_RENDER_TYPE = "shared_map_change";
+const SHARED_MAP_ID_PATTERN = /^map-[0-9a-f]{20}$/;
+const SHARED_MAP_PHASE_COLOR_PATTERN = /^#[0-9a-f]{3,8}$/i;
+// The Azure Maps action's functions when it uses SimpleChat's shared map server. They return change
+// cards, not maps, so their stored results are never fetched as maps.
+const SHARED_MAP_FUNCTION_NAMES = new Set([
+    "open_map", "start_phase", "add_to_map", "update_map_feature", "retract_map_feature", "get_map_summary", "show_map",
+]);
 
 function toFiniteNumber(value) {
     const numericValue = Number(value);
@@ -254,6 +262,9 @@ async function hydrateAzureMapsCitation(conversationId, artifactId) {
 }
 
 async function resolveAzureMapsVisualization(citation, conversationId) {
+    if (SHARED_MAP_FUNCTION_NAMES.has(String(citation?.function_name || ""))) {
+        return null;
+    }
     const shouldPreferArtifact = Boolean(citation?.artifact_id && conversationId);
 
     if (shouldPreferArtifact) {
@@ -538,6 +549,110 @@ function createMapCard(result, messageId, index) {
     };
 }
 
+function sharedMapChangeHeadline(change) {
+    const phase = change.phase && typeof change.phase === "object" ? change.phase : null;
+    switch (change.action) {
+        case "create_map":
+            return "Created the shared map";
+        case "start_phase":
+            return phase ? `Started phase ${phase.id}: ${phase.name || phase.id}` : "Started a new phase";
+        case "update_feature":
+            return "Updated a feature";
+        case "retract_feature":
+            return "Retracted a feature";
+        case "show":
+            return "Showed the shared map";
+        default: {
+            const parts = [];
+            if (Number(change.added) > 0) parts.push(`Added ${Number(change.added)}`);
+            if (Number(change.updated) > 0) parts.push(`updated ${Number(change.updated)}`);
+            if (Number(change.skipped) > 0) parts.push(`skipped ${Number(change.skipped)} already there`);
+            return parts.length ? parts.join(", ") : "No new features";
+        }
+    }
+}
+
+// What the action changed on the conversation's shared map, with a link to the map at that version.
+// Every word on the card is action output, so it is written only with textContent.
+function createSharedMapChangeCard(citation, conversationId) {
+    const result = getCitationResult(citation);
+    const change = result?.render_type === SHARED_MAP_CHANGE_RENDER_TYPE && result.success !== false ? result.shared_map : null;
+    if (!change || !SHARED_MAP_ID_PATTERN.test(String(change.map_id || "")) || !conversationId) {
+        return null;
+    }
+    const version = Number(change.version);
+    const card = document.createElement("section");
+    card.className = "shared-map-change-card card border-0 shadow-sm p-2 mt-2";
+
+    const header = document.createElement("div");
+    header.className = "d-flex align-items-start gap-2";
+    const icon = document.createElement("i");
+    icon.className = "bi bi-map text-primary mt-1";
+    icon.setAttribute("aria-hidden", "true");
+    const copy = document.createElement("div");
+    copy.className = "flex-grow-1 text-truncate";
+    const title = document.createElement("div");
+    title.className = "fw-semibold text-truncate";
+    title.textContent = String(change.title || "Shared map");
+    const headline = document.createElement("div");
+    headline.className = "small text-muted";
+    headline.textContent = sharedMapChangeHeadline(change);
+    copy.append(title, headline);
+    header.append(icon, copy);
+
+    const phase = change.phase && typeof change.phase === "object" ? change.phase : null;
+    if (phase && /^P\d{1,3}$/.test(String(phase.id || ""))) {
+        const chip = document.createElement("span");
+        chip.className = "badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-1";
+        const dot = document.createElement("span");
+        dot.className = "rounded-circle d-inline-block";
+        dot.style.width = "0.5rem";
+        dot.style.height = "0.5rem";
+        dot.style.backgroundColor = SHARED_MAP_PHASE_COLOR_PATTERN.test(String(phase.color || "")) ? phase.color : "#4dabf7";
+        const phaseName = document.createElement("span");
+        phaseName.textContent = `${phase.id} · ${phase.name || phase.id}`;
+        chip.append(dot, phaseName);
+        header.append(chip);
+    }
+    card.append(header);
+
+    const labels = Array.isArray(change.labels) ? change.labels.map((label) => String(label || "").trim()).filter(Boolean).slice(0, 5) : [];
+    if (labels.length) {
+        const labelLine = document.createElement("div");
+        labelLine.className = "small text-muted text-truncate ps-4";
+        labelLine.textContent = labels.join(" · ");
+        card.append(labelLine);
+    }
+
+    const footer = document.createElement("div");
+    footer.className = "d-flex flex-wrap align-items-center gap-2 small text-muted ps-4 mt-1";
+    const versionLabel = document.createElement("span");
+    versionLabel.textContent = Number.isFinite(version) && version > 0 ? `Version ${version}` : "";
+    footer.append(versionLabel);
+    const link = (label, withVersion, className) => {
+        const query = new URLSearchParams({ conversation_id: conversationId });
+        if (withVersion && Number.isFinite(version) && version > 0) {
+            query.set("version", String(version));
+        }
+        const anchor = document.createElement("a");
+        anchor.className = className;
+        anchor.href = `/maps/${encodeURIComponent(change.map_id)}?${query.toString()}`;
+        anchor.target = "_blank";
+        anchor.rel = "noopener";
+        anchor.textContent = label;
+        return anchor;
+    };
+    const actions = document.createElement("span");
+    actions.className = "ms-auto d-flex gap-2";
+    actions.append(
+        link("Open map at this point", true, "btn btn-sm btn-link p-0"),
+        link("Open live map", false, "btn btn-sm btn-outline-primary py-0"),
+    );
+    footer.append(actions);
+    card.append(footer);
+    return card;
+}
+
 export async function renderInlineAzureMaps(messageElement, agentCitations = [], messageId = "", conversationId = "") {
     if (!messageElement) {
         return;
@@ -548,7 +663,7 @@ export async function renderInlineAzureMaps(messageElement, agentCitations = [],
         return;
     }
 
-    container.querySelectorAll(".inline-map-card").forEach((card) => card.remove());
+    container.querySelectorAll(".inline-map-card, .shared-map-change-card").forEach((card) => card.remove());
 
     if (!Array.isArray(agentCitations) || agentCitations.length === 0) {
         container.classList.toggle("d-none", container.children.length === 0);
@@ -559,6 +674,11 @@ export async function renderInlineAzureMaps(messageElement, agentCitations = [],
     let renderedCount = 0;
     for (let index = 0; index < agentCitations.length; index += 1) {
         const citation = agentCitations[index];
+        const changeCard = createSharedMapChangeCard(citation, conversationId);
+        if (changeCard) {
+            container.appendChild(changeCard);
+            continue;
+        }
         const result = await resolveAzureMapsVisualization(citation, conversationId);
         if (!result) {
             continue;
