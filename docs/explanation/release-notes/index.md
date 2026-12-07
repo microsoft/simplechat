@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.55 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.51 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -498,6 +499,20 @@ This page includes the latest release notes inline. Older release sections are s
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
 
+### **(v1.0.76)**
+
+#### Bug Fixes
+
+*   **Security Updates For Open Dependabot Alerts**
+    *   Application Python packages: cryptography 50.0.0 (from 46.0.7), urllib3 2.8.0, filelock 4.3.0, dnspython 2.9.2, soupsieve 4.0.0, oauthlib 4.0.1 and OpenTelemetry 1.45.2 / 0.66b2 (from 1.43.0 / 0.64b0). These close alerts for the OpenSSL bundled in cryptography wheels, certificate path building, urllib3 proxy TLS and unbounded chunk reads, filelock lock-file races, and denial-of-service issues in dnspython, soupsieve and OpenTelemetry header parsing.
+    *   Moving those packages needed three direct upgrades: msal 1.39.0 (1.33.0 capped cryptography below 48), snowflake-connector-python 4.8.1 (4.7.3 capped filelock below 4) and azure-monitor-opentelemetry 1.8.12 (1.8.9 pinned OpenTelemetry 1.43).
+    *   The bulk loader and database seeder move to msal 1.39.0 and cryptography 50.0.0.
+    *   V2 front end: react-router-dom 7.18.3 (from 6.30.6; no 6.x release has the fixes), vite 6.4.4 and source-map-js 1.2.2. The router setup needed no code change.
+    *   Playwright workspace tests: `@azure/identity` 4.14.1, which brings `@azure/msal-node` 7.2.3.
+    *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
+    *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
+    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)
+
 ### **(v1.0.75)**
 
 #### New Features
@@ -662,37 +677,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Logging: `Answer check measured.` adds `proposal_claim_count`, `work_claim_count`, `delivered_count` and `delivered_item_count`. Records saved by the previous version of the check are not reused.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_generated_export_registry.py`, `test_orchestration_answer_check_caveats.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md`)
-
-### **(v1.0.55)**
-
-#### New Features
-
-*   **Calculations Rank, Window, Pivot, Allocate In Order And Follow Supersession Chains**
-    *   In one test run, `calculation_program_invalid` ended 16 of 23 failed runs. Several asked for a calculation the program grammar could not express: the latest approved document in a chain of supersessions, the largest exceptions per group, and an accepted quantity given to invoice lines in order up to what each billed.
-    *   Nine step operations are added: `sort`, `rank` (row_number, rank, dense_rank, ntile), `top_n`, `distinct`, `window` (lag, lead, running and framed sum, average, min, max, count, first and last value), `unpivot`, `pivot`, `allocate_sequential` and `resolve_chain`.
-    *   `resolve_chain` follows a chain to any depth. The latest member is the deepest one for which the program's `eligible` condition holds, so a draft or a member not yet effective does not replace the one before it. Each row keeps its chain's first member, its depth and its path. A branched chain or a cycle is marked and counted, never resolved by a guess.
-    *   `allocate_sequential` gives each amount to its lines in the declared order (numeric order for numbers). Each line takes up to its capacity and the rest carries on, with exact decimals. An unknown capacity makes that line and every later line of the event unknown.
-    *   Joins add `semi` and the `alphanumeric_casefold` key normalization (INV-001 matches inv 001). Aggregates add average, median, percentile, sample standard deviation and list measures, and a `where` condition on any measure.
-    *   Expressions add these functions:
-        *   `date_trunc` and `date_part`;
-        *   `months` and `weekdays` units for `date_add` and `date_diff`;
-        *   `lower`, `upper`, `trim`, `length`, `concat` and `substring`;
-        *   `contains`, `starts_with` and `ends_with`;
-        *   `abs`, `least` and `greatest`.
-    *   Each operation has a contract read from the schema and typed findings that go back to the program's author. Each is evaluated deterministically under the work limit, the time limit and stop checks. A program that uses any of these parts is `tabular-relate-v2`, which the server derives.
-    *   Eighteen operations in all, not fifty: the schema each authoring call reads grew from 17,000 to 34,000 characters going from 9 operations to 18, and the remaining cases compose from these. The fix document lists what was left out and why.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `test_tabular_relational_operations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
-
-#### Bug Fixes
-
-*   **A Wide Output, An Empty Non-Null Field And A Missing Business Rule Are Findings The Program's Author Can Act On**
-    *   **Output width.** An output may name inputs to carry whole (`output.carry`). Carried columns are not written into the program, so they cost the author's reply nothing. Written fields are at most 200; written and carried together at most 500. Past that, `relational_output_too_wide` says what was written and carried, and why: every record is read whole by the steps after it. A calculation table may hold 500 columns, up from 256.
-    *   **The result store.** A kept result held at most 256 columns, so a wider output would have been computed and then refused when it was kept. It now holds 500. Field names and types are saved with the step's result and with each step that reads it, so a field list past 48 KB, or a name past 256 bytes, is a finding before any file is read.
-    *   **Every operation in a schema finding.** A schema finding listed at most 12 allowed names, so an author who misnamed an operation was shown 12 of the 18. A calculation program's findings, and the planner's correction of a calculation step's arguments, now list all of them.
-    *   **Wide inputs.** An expression over a table of more than 200 columns was refused before it was read, because the bound on the fields a transform writes also bounded the columns it reads. It no longer is.
-    *   **Non-null fields.** An output field the program declares `nullable: false` no longer stops at the first record without a value. Every such field is counted with its records without a value and the columns it reads. The finding, `relational_output_null`, says the declaration is the program's own and how to correct it.
-    *   **Missing rules.** A program can state a business rule the sources do not define, such as a valuation basis or a threshold, in `rules_not_defined`. It computes everything else, and the rule reaches the answer as a stated gap and a plan revision as a step observation (`calculation_rules_not_defined`).
-    *   **Missing rules, stated by the author.** An author can also say `missing: "rule"`. The first time, it is given that contract. Said again, the statement stands: the step ends with its own cause, `calculation_rule_undefined`. That cause asks the person for the rule and is not retried automatically.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_result_contracts.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_operations.py`, `test_tabular_relational_calculations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
