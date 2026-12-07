@@ -24,7 +24,12 @@ from functions_azure_endpoint_validation import (
     validate_azure_monitor_query_endpoint,
     validate_azure_queue_endpoint,
 )
-from functions_azure_maps import AZURE_MAPS_DEFAULT_ENDPOINT, AZURE_MAPS_PLUGIN_TYPE
+from functions_azure_maps import (
+    AZURE_MAPS_DEFAULT_ENDPOINT,
+    AZURE_MAPS_PLUGIN_TYPE,
+    AZURE_MAPS_SOURCE_SHARED_SERVER,
+    get_azure_maps_source,
+)
 from functions_blob_storage_operations import (
     BLOB_STORAGE_PLUGIN_TYPE,
     derive_blob_endpoint_from_connection_string,
@@ -590,7 +595,7 @@ class PluginHealthChecker:
                 errors.append(f"Azure Maps plugin requires an 'endpoint' field (use {AZURE_MAPS_DEFAULT_ENDPOINT})")
             if auth.get('type') != 'key':
                 errors.append("Azure Maps plugin requires auth.type='key'")
-            if not auth.get('key'):
+            if not auth.get('key') and get_azure_maps_source(manifest) != AZURE_MAPS_SOURCE_SHARED_SERVER:
                 errors.append("Azure Maps plugin requires auth.key with an Azure Maps subscription key")
         
         return len(errors) == 0, errors

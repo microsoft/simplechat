@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.46 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -464,6 +465,33 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.75)**
+
+#### New Features
+
+*   **Shared Maps: The Azure Maps Action Can Draw On A Persistent Map Server**
+    *   The Azure Maps action now has a **Map source**. **Azure Maps directly** works as before and needs a key. **SimpleChat shared map server** needs no key: the agent keeps one persistent map per conversation, adds to it in phases, updates or retracts places, and every change is versioned. It stays one action type with two sources.
+    *   The map server, from microsoft/simplechat PR 1638, now lives in `application/external_apps/map_server`. It is a FastAPI service with a Cosmos DB store, Entra ID app-role authentication (`MapServer.ActOnBehalf`), an Azure Maps tile proxy and a live change stream. This change supersedes PR 1638.
+    *   `deploy/Deploy-MapServer.ps1` deploys it next to an existing SimpleChat: it builds the image in SimpleChat's registry, registers the API and its app role for SimpleChat's identity, and deploys a container web app on SimpleChat's plan with its own `mapserver` database and, optionally, an Azure Maps account. It can be run again safely, and prints the URL and token audience to enter in Admin Settings.
+    *   A map takes the scope of its conversation. In a group collaboration conversation, Owners, Admins and Document Managers can change it and other members can view it; anyone who cannot open the conversation gets nothing. The map server checks the scope again.
+    *   Large additions are sent in batches of 40, and a place the map already holds from the same source record is skipped and counted.
+    *   (Ref: `application/external_apps/map_server/`, `functions_shared_maps.py`, `functions_shared_map_action.py`, `shared_map_settings.py`, `azure_maps_openlayers_plugin.py`, `functions_action_connection_tests.py`, `SHARED_MAP_SERVER_DESIGN.md`, `test_map_server_api.py`, `test_map_server_storage_tiles_events.py`, `test_shared_map_server_integration.py`)
+
+*   **Shared Map Server Settings**
+    *   Admin Settings, Actions has a **Shared Map Server** card with a switch, the map server URL and its token audience. The URL must use https (http only on localhost) with no query, fragment or credentials. Shared maps stay off until both values are set.
+    *   The action's **Test connection** fetches one tile through the map server when the shared source is chosen.
+    *   (Ref: `admin_settings_fields.py`, `route_frontend_admin_settings.py`, `templates/admin/_panes/actions.html`, `functions_settings.py`, `docs/admin/agents-actions.md`)
+
+#### User Interface Enhancements
+
+*   **Map Change Cards And A Live Map Panel**
+    *   Each change the agent makes to a shared map shows as a card in the reply: what changed, the phase, and the places' names.
+    *   In V2, the chat header has a map button, and the card opens a live map panel docked beside the chat or full screen. It has a timeline to see the map as of any version, phase toggles, a category legend, a list of places and the photo viewer. New changes arrive live and are highlighted.
+    *   In the classic UI, the card opens a full-page viewer at `/maps/<map_id>` with the same timeline, phases, legend and live updates.
+    *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
+    *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
+    *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
 ### **(v1.0.74)**
 
 #### Bug Fixes
@@ -652,16 +680,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
-
-### **(v1.0.50)**
-
-#### Bug Fixes
-
-*   **The Server's Next Attempt Records the Server as Its Approver**
-    *   When an attempt failed, the server could start the next attempt by itself. That attempt's record said the person approved it by hand. It was created as a manual retry waiting for approval (`awaiting_approval`, mode `manual`, the plan's countdown), and when the server started it, `approved_by` became the signed-in person.
-    *   It now has its own approval record, written when the server prepares it: mode `automatic_continuation`, state `approved` from the start and `approved_by` `system`. Its `inherited_approval` gives the run, mode and time of the approval a person gave that it continues under. It never waits for approval, and no request, setting or planner can ask for that mode.
-    *   The server starts only an attempt recorded that way, and a failed attempt that names no approval a person gave is not continued. The gates are unchanged: a revised plan that adds to the approved plan, a needed confirmation, or an external action run again still waits for the person. Approval floors and conversation sends still need the person's own manual approval.
-    *   A retry the person asks for records the person as before. So does an attempt the server prepared that the person runs first. An attempt the server could not start goes back to the person as a manual retry, without the server's approval.
-    *   The turn ledger's `started` entry adds `approval_mode` and `approval_run_id`. The turn record export adds each attempt's `approval`, with `approver` `person` or `system` and no user ids. In the V2 interface such an attempt has no countdown and nothing to approve. Its plan card says it started automatically under the approval given this turn.
-    *   Not yet measured by a run in the deployed app.
-    *   (Ref: `functions_orchestration_approval.py`, `functions_orchestration_recovery.py`, `functions_orchestration_plan_revisions.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `functions_orchestration_turn_ledger.py`, `orchestrationPlan.ts`, `OrchestrationPlanCard.tsx`, `test_orchestration_server_continuation_approval.py`, `test_v2_orchestration_automatic_continuation_approval.mjs`, `ORCHESTRATION_SERVER_CONTINUATION_APPROVAL_FIX.md`)

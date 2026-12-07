@@ -4,7 +4,7 @@ import {
     EDITOR_SECRET_MASK, editorName, isRecord, pointerPart, sameEditorValue,
     type ActionConfiguration, type ActionTypeDefinition, type AuthoringResource, type EditorSchema,
 } from './workspaceAuthoring';
-import { nativeActionDefinition, sqlConnectionMethod, usesDirectBlobConnectionString } from './workspaceActionRegistry';
+import { nativeActionDefinition, sqlConnectionMethod, usesDirectBlobConnectionString, usesSharedMapServer } from './workspaceActionRegistry';
 import type { ActionIdentity } from './workspaceActionTypes';
 
 export const ACTION_AUTHORING_UNAVAILABLE =
@@ -598,7 +598,7 @@ export function validateActionDraft(
         }
         if (draft.auth.type === 'servicePrincipal') {
             requireField('/auth/identity', 'Client ID'); requireField('/auth/tenantId', 'Tenant ID'); requireField('/auth/key', 'Client secret');
-        } else if (['key', 'connection_string', 'username_password', 'basic'].includes(draft.auth.type)) {
+        } else if (['key', 'connection_string', 'username_password', 'basic'].includes(draft.auth.type) && !usesSharedMapServer(draft)) {
             requireField('/auth/key', 'Credential');
             if (['username_password', 'basic'].includes(draft.auth.type)) requireField('/auth/identity', 'Username');
         }
