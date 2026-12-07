@@ -56,7 +56,7 @@ def paged(native_action, monkeypatch):
     plugin_module = importlib.import_module("semantic_kernel_plugins.document_search_plugin")
     selection = importlib.import_module("functions_workflow_document_selection")
     state.pages_served = []
-    state.page_for = lambda start: native_page(start)
+    state.page_for = native_page
 
     def native(**kwargs):
         identifier = kwargs.get("document_id")
