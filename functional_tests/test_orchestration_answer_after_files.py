@@ -18,7 +18,7 @@ renderers); only the answering model is replaced by offline replies.
 import json
 from copy import deepcopy
 
-from test_orchestration_deliverables import _compose_call, _deliverable, _file_bytes, _normalize, _store
+from test_orchestration_deliverables import _deliverable, _file_bytes, _normalize, _store
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import input_binding
 from test_support.versioning import assert_app_version_at_least
