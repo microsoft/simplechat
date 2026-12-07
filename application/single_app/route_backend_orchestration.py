@@ -154,7 +154,8 @@ from functions_orchestration_checkpoints import (
 )
 from functions_orchestration_approval import attempt_approval_row
 from functions_orchestration_recovery import (
-    ExecutionLease, RecoveryError, accepted_plan_revision, checkpoint_store, hand_back_server_continuation,
+    ExecutionLease, RecoveryError, accepted_plan_revision, checkpoint_store, close_server_continuation,
+    hand_back_server_continuation,
     prepare_retry, public_execution_fields, recovery_projection, refused_plan_revision, request_cancellation,
     revision_basis, successor_reused_step_ids, validate_resume,
     reconcile_for_reading,
@@ -2650,7 +2651,14 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
     return plan is not None
 
 
-def _release_server_continuation(record, user_id, conversation_id, refusal_code):
+# The refusals of execution admission that the same attempt meets every time it is run, by
+# ``(code, reason_code)``: the attempt's saved context (its plan, request, settings, model or
+# catalogs) no longer matches the attempt it continues, which only a new plan resolves. A
+# refusal that can pass later, such as storage that could not be read, is not one (1.0.61).
+ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT = frozenset({('recovery_unavailable', 'recovery_changed')})
+
+
+def _release_server_continuation(record, user_id, conversation_id, refusal_code, reason_code=None):
     """Hand an attempt the server prepared and could not start back to the person.
 
     It becomes what a prepared retry always was: saved, not started, and theirs to start.
@@ -2659,17 +2667,24 @@ def _release_server_continuation(record, user_id, conversation_id, refusal_code)
     the person's. Only an attempt that has not started changes. A failure here changes nothing
     else: the mark lapses by itself after the start grace, and a person who runs the attempt
     is recorded as its approver.
+
+    An attempt admission refused because its saved context changed is never handed back:
+    running it would be refused again, so it ends as a failed attempt (from 1.0.61).
     """
     if not isinstance(record, dict) or record.get('started_at') or not record.get('id'):
         return
+    # Admission refused the attempt because its saved context no longer matches it. Running
+    # it again is refused the same way, so it ends instead of waiting for a person (1.0.61).
+    closes = (refusal_code, reason_code) in ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT
     try:
-        outcome = hand_back_server_continuation(
+        outcome = (close_server_continuation if closes else hand_back_server_continuation)(
             record['id'], user_id, conversation_id,
             authorize=lambda: _authorize_context_conversation(conversation_id, user_id),
         )
     except Exception as exc:
         outcome = type(exc).__name__
     log_event(
+        '[ORCHESTRATION_RUNS] An attempt the server could not start was ended.' if closes else
         '[ORCHESTRATION_RUNS] An attempt the server could not start was left for the person.',
         level=logging.WARNING, extra={
             **workflow_log_context(
@@ -2677,6 +2692,7 @@ def _release_server_continuation(record, user_id, conversation_id, refusal_code)
             ),
             'stage': 'automatic_continuation',
             'validation_code': refusal_code if isinstance(refusal_code, str) else None,
+            'validation_rule': reason_code if isinstance(reason_code, str) else None,
             'release_outcome': outcome,
         },
     )
@@ -3035,7 +3051,9 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 )
                 # An attempt the server prepared and could not start is the person's to start,
                 # and no reader counts the turn as going on through it.
-                _release_server_continuation(child, user_id, conversation_id, refusal.get('code'))
+                _release_server_continuation(
+                    child, user_id, conversation_id, refusal.get('code'), refusal.get('reason_code'),
+                )
             else:
                 if one_turn_enabled(settings):
                     # The next attempt is admitted, so the failed one is no longer the turn's
@@ -5222,7 +5240,12 @@ def register_route_backend_orchestration(bp):
                     'producer_capability_id': exc.producer_capability_id,
                 },
             )
-            return jsonify({'error': 'Saved progress or access changed. Create a new plan.', 'code': 'recovery_unavailable'}), 409
+            # The checkpoint's own code says which of those it was (from 1.0.61): the server ends
+            # an attempt of its own that can never pass, and hands back one that can.
+            return jsonify({
+                'error': 'Saved progress or access changed. Create a new plan.', 'code': 'recovery_unavailable',
+                'reason_code': exc.code,
+            }), 409
         except ConversationContextError as exc:
             # Which message of the plan's saved conversation is not what it was, by what
             # happened to it and whose it is. Not logged before 0.261.514.
