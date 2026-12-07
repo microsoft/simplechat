@@ -17,8 +17,9 @@ Test run 18A (build 1.0.64) had 18 such failures, against 10 in run 18. Two case
 
 **Why each case failed.** Both are recorded from the saved runs:
 
-- **The Excel worksheet.** On all three attempts the claim check gave the requirement "Every claim of the answer holds against what it was written from" the verdict `conflicting`. In the first two attempts the claim was a status code from the source table. In the third, it was a sentence saying some fields remain unknown until they are validated. The answer passed its format rules every time and met every requested item. Only the contradiction verdict withheld it, and with it the workbook.
+- **The Excel worksheet.** On all three attempts the claim check gave the requirement "Every claim of the answer holds against what it was written from" the verdict `conflicting`. In the first two attempts the contradicted claim was one identifier-style term. In the third, it was a sentence saying some fields remain unknown until they are validated. The answer passed its format rules every time and met every requested item. Only the contradiction verdict withheld it, and with it the workbook.
 - **The Word review copy.** All three attempts were withheld by one `conflicting` verdict, on the sentence "All twelve kits are fully accepted in the supplied review file."
+- **The telemetry agrees.** Every "Answer check did not pass." record of both turns has `requirement_conflicting_count` 1 and `deterministic_status` passed. On each attempt the check failed, was checked once more inside the attempt (`recheck_answer`), and failed again.
 
 Since 1.0.83 (decided 2026-12-07), a contradiction under the claim check is delivered with the difference stated, so these two turns no longer depend on this fix alone. This fix covers every check verdict on the last attempt.
 
