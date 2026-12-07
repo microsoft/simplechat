@@ -2,8 +2,8 @@
 # test_document_readiness_gate.py
 """
 Functional test for the Documents readiness gate.
-Version: 1.0.68
-Implemented in: 1.0.68
+Version: 1.0.70
+Implemented in: 1.0.70
 
 This test ensures that workspace documents count as usable only when a workspace is on and
 Azure AI Search, an embedding model and Document Intelligence are all configured; that each

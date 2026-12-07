@@ -15,7 +15,7 @@ In the V2 chat the Documents control was always shown, whatever the settings. In
 - the classic chat checked only the workspace switches;
 - the upload routes checked only their own workspace switch.
 
-**Version.** 1.0.68
+**Version.** 1.0.70
 
 ## Technical details
 

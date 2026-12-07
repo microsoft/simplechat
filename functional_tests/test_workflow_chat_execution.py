@@ -20,7 +20,7 @@ from threading import Barrier
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
-from uuid import uuid4
+import uuid
 
 import pytest
 
@@ -332,7 +332,7 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
         }
         run = {
             "version": configuration.EXTERNAL_ACQUISITION_VERSION,
-            "kind": "foundry", "phase": "run", "invocation": uuid4().hex,
+            "kind": "foundry", "phase": "run", "invocation": uuid.uuid4().hex,
             "endpoint": settings["endpoint"], "api_version": settings["api_version"],
             "foundry_settings": settings, "definition": definition, "overrides": overrides,
             "run": {

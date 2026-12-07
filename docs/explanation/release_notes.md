@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.68)**
+### **(v1.0.70)**
 
 #### Bug Fixes
 
@@ -26,6 +26,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Once any of the four parts is set up, the V2 workspace, AI Search, Embeddings and Document Intelligence sections show a checklist of all four, each marked met or missing, with what to do and a link to its section.
     *   It shares its requirement row with "Chat with this dashboard" and reads a new admin-only route, `GET /api/v2/admin/document-readiness`. It refreshes after each save.
     *   (Ref: `DocumentReadinessCard.tsx`, `ReadinessRequirementRow.tsx`, `DashboardChat.tsx`, `AdminSettingsPage.tsx`, `SettingsSection.tsx`, `route_backend_v2.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
+### **(v1.0.69)**
+
+#### Bug Fixes
+
+*   **CodeQL Findings From The Development To Staging Merge**
+    *   `foundry_agent_runtime.py`, `functions_web_iq.py` and `test_workflow_chat_execution.py` import `uuid` and call `uuid.uuid4()`, so a patched `uuid.uuid4` is seen there too.
+    *   `functions_orchestration_rendering.py` no longer imports `logging` a second time inside a function.
+    *   In the research capture tests, `_fail_the_last_search` returns an empty list of reads on both of its paths. The guarded-stream test doubles in `test_chat_stream_source_recheck_cost.py` name their first parameter `self`.
+    *   The Cosmos boundary reviews for the two changed modules are kept: only their import fingerprints changed.
+    *   (Ref: `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_rendering.py`, `test_workflow_chat_execution.py`, `test_orchestration_research_capture.py`, `test_chat_stream_source_recheck_cost.py`, `cosmos_response_boundaries.json`)
 
 ### **(v1.0.67)**
 
