@@ -31,7 +31,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE  # noqa: E402
 from functions_action_manifest import bind_action_origin  # noqa: E402
-from functions_agent_turn_scope import describe_agent_scope, describe_assigned_knowledge  # noqa: E402
+from functions_agent_turn_scope import describe_agent_scope  # noqa: E402
+from functions_assigned_knowledge import describe_assigned_knowledge  # noqa: E402
 from functions_conversation_context import build_conversation_context_snapshot  # noqa: E402
 from semantic_kernel.contents import ChatMessageContent, FunctionCallContent  # noqa: E402
 # Loaded before the question runtime's fixtures lay stub logging modules over the app's.

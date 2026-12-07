@@ -16,7 +16,6 @@ inferred from the request's text.
 """
 
 from functions_action_manifest import get_action_origin
-from functions_assigned_knowledge import get_agent_assigned_knowledge
 
 AGENT_SCOPE_VERSION = 1
 # Bounds for the scope inside the turn context; the context itself is bounded again.
@@ -28,30 +27,6 @@ MAX_SCOPE_TEXT = 600
 def _text(value, limit=MAX_SCOPE_TEXT):
     text = str(value or "").strip()
     return text if len(text) <= limit else f"{text[:limit]}... [truncated]"
-
-
-def describe_assigned_knowledge(agent_config):
-    """The agent's assigned knowledge as counts and flags; never document ids or tag values."""
-    if not isinstance(agent_config, dict):
-        return None
-    if agent_config.get("is_group"):
-        agent_scope, group_id = "group", agent_config.get("group_id")
-    elif agent_config.get("is_global"):
-        agent_scope, group_id = "global", None
-    else:
-        agent_scope, group_id = "personal", None
-    knowledge = get_agent_assigned_knowledge(agent_config, agent_scope=agent_scope, group_id=group_id)
-    scopes = knowledge.get("scopes") or {}
-    return {
-        "enabled": bool(knowledge.get("enabled")),
-        "document_count": len(knowledge.get("document_ids") or []),
-        "tag_count": len(knowledge.get("tags") or []),
-        "personal_workspace": bool(scopes.get("personal")),
-        "group_workspace_count": len(scopes.get("group_ids") or []),
-        "public_workspace_count": len(scopes.get("public_workspace_ids") or []),
-        "web_source_count": len(knowledge.get("web_sources") or []),
-        "user_workspace_context_allowed": bool(knowledge.get("allow_user_workspace_context")),
-    }
 
 
 def _attached_actions(kernel):

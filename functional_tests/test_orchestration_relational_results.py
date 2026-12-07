@@ -1,8 +1,9 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 0.261.514
+Version: 1.0.55
 Implemented in: 0.261.437; 0.261.446
+A statement that stands names an operation the schema lacks (pivot is one from 1.0.55) in: 1.0.55
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
 Previous attempt's program carried forward, incomplete replies asked again added in: 0.261.478
@@ -435,7 +436,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 }})
             if mutation == "statement_stands":
                 return json.dumps({"cannot_be_written": {
-                    "missing": "operation", "name": "pivot", "reason": "A pivot is needed.",
+                    "missing": "operation", "name": "fuzzy match", "reason": "A fuzzy match is needed.",
                 }})
             if mutation == "statement_unnamed":
                 return json.dumps({"cannot_be_written": {"reason": "It cannot be done."}})
@@ -631,7 +632,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                     ("statement_operation_unknown", False),
                 ]
                 feedback = prompts[1]["rejection"]["feedback"]
-                assert feedback["operation"] == "pivot" and feedback["statement_stands_when_made_again"] is True
+                assert feedback["operation"] == "fuzzy match" and feedback["statement_stands_when_made_again"] is True
                 assert {item["operation"] for item in feedback["operation_contracts"]} >= {"join", "stack"}
                 assert [(item["statement_kind"], item["after_operation_contracts"]) for item in stated] == [
                     ("operation", True),
@@ -643,7 +644,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                     "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
                 )
                 assert state["last_failure"]["feedback"] == {
-                    "author_reason": "A pivot is needed.", "missing": "operation", "name": "pivot",
+                    "author_reason": "A fuzzy match is needed.", "missing": "operation", "name": "fuzzy match",
                 }
             elif mutation == "statement_paraphrased":
                 # "union" and "full outer join" are no operation's name. The first statement is

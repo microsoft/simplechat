@@ -128,7 +128,6 @@ from functions_personal_actions import (
 from functions_personal_agents import get_personal_agent, get_personal_agents, ensure_migration_complete as ensure_agents_migration_complete
 from functions_governance import ensure_governance_access, filter_actions_by_action_type_access, filter_governed_global_actions_for_user
 from functions_agent_payload import can_agent_use_default_multi_endpoint_model
-from functions_agent_turn_scope import describe_assigned_knowledge
 from agent_credential_contracts import AgentCredentialReentryRequired
 from functions_workspace_identities import (
     WORKSPACE_IDENTITY_SCOPE_GLOBAL,
@@ -2667,6 +2666,9 @@ def load_single_agent_for_kernel(
             }
             # Don't pass plugins to agent since they're already loaded in kernel
             agent_obj = LoggingChatCompletionAgent(**kwargs)
+            # Imported here as build_assigned_knowledge_runtime_filters is: the knowledge module
+            # reaches the chat routes, which import this loader.
+            from functions_assigned_knowledge import describe_assigned_knowledge
             agent_obj.assigned_knowledge_scope = describe_assigned_knowledge(agent_cfg)
             if invocation_capture is not None:
                 if agent_obj.instructions != agent_config["instructions"]:
@@ -3739,6 +3741,9 @@ def load_semantic_kernel(kernel: Kernel, settings):
                     if agent_config.get("actions_to_load"):
                         kwargs["plugins"] = agent_config["actions_to_load"]
                     agent_obj = LoggingChatCompletionAgent(**kwargs)
+                    # Imported here as build_assigned_knowledge_runtime_filters is: the knowledge module
+                    # reaches the chat routes, which import this loader.
+                    from functions_assigned_knowledge import describe_assigned_knowledge
                     agent_obj.assigned_knowledge_scope = describe_assigned_knowledge(agent_cfg)
                     
                     # PATCH: Badge global agents

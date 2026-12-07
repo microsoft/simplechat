@@ -31,7 +31,7 @@ class LoggingChatCompletionAgent(ChatCompletionAgent):
     api_version: str | None = Field(default=None)
     model_token_budget: ModelTokenBudget | None = Field(default=None, exclude=True)
     construction_profile: Literal["agent-core", "per-user", "global"] = Field(default="agent-core", exclude=True)
-    # The agent's assigned knowledge as counts and flags (functions_agent_turn_scope), set by the
+    # The agent's assigned knowledge as counts and flags (functions_assigned_knowledge), set by the
     # loader from the agent's record so the agent's turn context can state what it may read.
     assigned_knowledge_scope: dict | None = Field(default=None, exclude=True)
 

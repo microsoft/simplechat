@@ -81,8 +81,12 @@ saved in the continuation's `interaction_payload`) and the citations of both par
 ### Typed agent scope
 
 `functions_agent_turn_scope.py` states an agent's scope from its configuration. The loader sets each
-local agent's `assigned_knowledge_scope` from its record, and the chat route adds
-`runtime.agent.scope` to the turn context:
+local agent's `assigned_knowledge_scope` from its record with `describe_assigned_knowledge`, which
+sits in `functions_assigned_knowledge.py` beside the other readers of an agent's assigned knowledge.
+The scope module imports only the action manifest helpers, so it is in no import cycle; the loader
+imports the describer where it uses it, as it already imports
+`build_assigned_knowledge_runtime_filters`, because the knowledge module reaches the chat routes.
+The chat route adds `runtime.agent.scope` to the turn context:
 
 - `description`: the agent's description.
 - `actions`: each action attached to the agent, read from its trusted manifest (name, type,
@@ -139,6 +143,7 @@ are the next thing to look at, with that run's evidence.
 ## Files Changed
 
 - `application/single_app/functions_agent_turn_scope.py` (new)
+- `application/single_app/functions_assigned_knowledge.py` (`describe_assigned_knowledge`)
 - `application/single_app/agent_logging_chat_completion.py` (`assigned_knowledge_scope` field)
 - `application/single_app/semantic_kernel_loader.py` (sets the field at both construction sites)
 - `application/single_app/functions_conversation_context.py` (`agent_scope` in the snapshot)
