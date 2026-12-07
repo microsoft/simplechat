@@ -11,7 +11,7 @@ history is not sent.
 
 An administrator now decides which applies, and the notice users see says so.
 
-- **Version:** 1.0.77
+- **Version:** 1.0.91
 - **Dependencies:** Web Search (Foundry or Web IQ provider), Chat Orchestration (V2 interface)
 
 ## Technical Specifications
@@ -43,6 +43,16 @@ selected rather than typed (file and document answers, prompt snapshots), becaus
 can carry details from earlier in the conversation. The check is in code, in
 `run_web_search()` and `run_deep_research()` in `functions_orchestration_adapters.py`; it
 does not depend on the planner following an instruction.
+
+### Workflows
+
+A workflow task runs through the same orchestration steps, so the setting applies to it.
+A task's request is not just its instructions: the workflow appends the earlier task's
+output, file sync context and the run time. With the switch off, the search sends only the
+task's own instructions. The task sets `web_search_request` on the run record (from
+`task_search_query`, captured before anything is appended), and the search steps use it in
+place of the message. The earlier task's output never goes to the search provider as raw
+text.
 
 ### User notice
 

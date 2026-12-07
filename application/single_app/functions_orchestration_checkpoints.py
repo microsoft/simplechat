@@ -261,6 +261,9 @@ def _context_binding_payload(context, plan, settings):
     inputs = {key: getattr(context, key, None) for key in INPUT_FIELDS}
     if getattr(context, 'analysis_result_contexts', None):
         inputs['analysis_result_contexts'] = context.analysis_result_contexts
+    # Only when a workflow set it, so every other run keeps its fingerprint (from 1.0.91).
+    if getattr(context, 'web_search_request', None):
+        inputs['web_search_request'] = context.web_search_request
     return {
         'plan': effective_plan(plan),
         'inputs': inputs,

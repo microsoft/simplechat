@@ -2,8 +2,8 @@
 # test_web_search_orchestration_context_setting.py
 """
 Functional test for the orchestration web search conversation context setting.
-Version: 1.0.77
-Implemented in: 1.0.77
+Version: 1.0.91
+Implemented in: 1.0.91
 
 This test ensures that an orchestrated web search sends only the user's current
 message unless an administrator turns on enable_chat_orchestration_web_search_context,
@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 SETTING_KEY = "enable_chat_orchestration_web_search_context"
-IMPLEMENTED_IN_VERSION = "1.0.77"
+IMPLEMENTED_IN_VERSION = "1.0.91"
 
 
 def _read(path):
@@ -111,6 +111,25 @@ def test_adapters_read_the_setting_before_sending_a_query():
     assert "_web_search_context_allowed(settings)" in research_step
 
 
+def test_workflow_tasks_search_with_their_own_instructions():
+    """A workflow task's request carries the earlier task's output; its search must not."""
+    workflow_execution = _read(APP_DIR / "functions_workflow_chat_execution.py")
+    assert '"web_search_request": str(workflow.get("task_search_query") or "").strip() or request' in (
+        workflow_execution
+    )
+    runner = _read(APP_DIR / "functions_workflow_runner.py")
+    builder = runner[runner.index("def _build_workflow_task_execution_workflow("):]
+    builder = builder[:builder.index("\ndef ", 1)]
+    # Captured before the earlier output and other context blocks are appended.
+    assert builder.index("task_search_query = task_instructions") < builder.index(
+        "[Previous workflow task output]"
+    )
+    runs = _read(APP_DIR / "functions_orchestration_runs.py")
+    assert "'web_search_request'," in runs
+    execution = _read(APP_DIR / "functions_orchestration_execution.py")
+    assert execution.count('web_search_request=self.record.get("web_search_request")') == 2
+
+
 def test_v2_bootstrap_uses_the_notice_resolver():
     """The SPA's notice comes from the resolver, not straight from the stored text."""
     route = _read(APP_DIR / "route_backend_v2.py")
@@ -125,6 +144,7 @@ if __name__ == "__main__":
         test_notice_follows_the_setting_while_it_keeps_the_built_in_wording,
         test_setting_defaults_to_current_message_only_everywhere,
         test_adapters_read_the_setting_before_sending_a_query,
+        test_workflow_tasks_search_with_their_own_instructions,
         test_v2_bootstrap_uses_the_notice_resolver,
     ]
     failed = 0

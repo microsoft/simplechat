@@ -1,11 +1,11 @@
 # test_orchestration_deep_research.py
 """
 Functional tests for bounded multi-query research in orchestration.
-Version: 1.0.77
+Version: 1.0.91
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 A failed search keeps the other searches' results in: 1.0.19
-Conversation context in searches only when an administrator allows it, in: 1.0.77
+Conversation context in searches only when an administrator allows it, in: 1.0.91
 
 Exercise the real adapter, shared search loop, query generator, and result contracts
 with model/search/page-fetch seams replaced. No Azure services or web pages are called.
@@ -254,7 +254,7 @@ class DeepResearchTests(unittest.TestCase):
 
     def test_follow_up_discovery_uses_resolved_request_without_forwarding_history(self):
         # The resolved request carries conversation context, so it is searched only when an
-        # administrator allows that (from 1.0.77); the default is covered further down.
+        # administrator allows that (from 1.0.91); the default is covered further down.
         self.settings['enable_chat_orchestration_web_search_context'] = True
         resolved = 'Find current roots artists with the stylistic range already requested.'
         self.context.user_message = 'Find more like those.'
@@ -635,6 +635,21 @@ class DeepResearchTests(unittest.TestCase):
         self.assertEqual(
             self.search_calls[0]['web_search_query_text'], f'{self.message}\nSeattle',
         )
+
+    def test_workflow_task_searches_with_its_own_instructions_not_the_earlier_output(self):
+        instructions = 'Search the web for reviews of the products listed.'
+        self.context.user_message = (
+            f'{instructions}\n\n[Previous workflow task output]\nPRIVATE_EARLIER_OUTPUT'
+        )
+        self.context.web_search_request = instructions
+
+        self.run_web_search_step()
+        self.run_research()
+
+        sent = [call['web_search_query_text'] for call in self.search_calls]
+        self.assertEqual(sent[0], instructions)
+        self.assertTrue(all('PRIVATE_EARLIER_OUTPUT' not in text for text in sent))
+        self.assertEqual(self.query_planner.call_args.kwargs['user_message'], instructions)
 
     def test_deep_research_plans_from_the_current_message_by_default(self):
         self.give_context_derived_request()

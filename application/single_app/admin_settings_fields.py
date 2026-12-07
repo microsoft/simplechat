@@ -4711,7 +4711,8 @@ ADMIN_SETTINGS_FIELDS = {
                 "the plan can write a search request that stands on its own, so a follow-up "
                 "such as \"what about their pricing?\" is searched with the name from earlier "
                 "in the conversation. The full conversation history, files and documents are "
-                "never sent either way."
+                "never sent either way. Workflow tasks follow this too: off, a task's search "
+                "sends only that task's own instructions, never the earlier task's output."
             ),
             "default": False,
             "notice_level": "info",

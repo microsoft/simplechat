@@ -320,9 +320,14 @@ def _web_search_context_allowed(settings):
 
 
 def _current_message_search_text(context):
-    """The user's own words from this turn, for a search that may not carry context."""
+    """The user's own words from this turn, for a search that may not carry context.
+
+    A workflow task's message also holds the earlier task's output and other context the
+    workflow appended, so the task sets ``web_search_request`` to its own instructions.
+    """
     return build_current_message_search_text(
-        _ctx(context, 'user_message', ''), _ctx(context, 'answered_questions', None),
+        _ctx(context, 'web_search_request', None) or _ctx(context, 'user_message', ''),
+        _ctx(context, 'answered_questions', None),
     )
 
 

@@ -1041,6 +1041,7 @@ class HarnessExecution:
             seeds=seeds,
             original_seeds=self.record.get("original_seeds") or {},
             resolved_message=self.record.get("resolved_message") or user_message,
+            web_search_request=self.record.get("web_search_request"),
             conversation_context=snapshot, analysis_result_contexts=self.record.get("analysis_result_contexts"),
             context_message_ids=(self.record.get("request_resolution") or {}).get("message_ids"),
             allowed_user_urls=allowed_urls, revalidate_conversation_context=self._revalidate_context,
@@ -1182,8 +1183,14 @@ class HarnessExecution:
             self._saved_reasoning["reasoning_adjustments"] = merge_reasoning_adjustments(
                 previous.get("reasoning_adjustments"), self.record.get("reasoning_adjustments"),
             )
+            # A saved answer keeps compact tool citations and their full records apart (from
+            # 1.0.78); the memory citations it carries forward are read back whole. Imported
+            # here: importing this module discovers no configuration.
+            from functions_message_artifacts import hydrate_stored_message_agent_citations
+
             self._saved_memory_citations = [
-                deepcopy(citation) for citation in previous.get("agent_citations") or []
+                deepcopy(citation)
+                for citation in hydrate_stored_message_agent_citations(self.lease.message_container, previous)
                 if isinstance(citation, dict) and citation.get("plugin_name") == "fact_memory"
                 and not citation.get("document_id")
             ]
@@ -1283,6 +1290,7 @@ class HarnessExecution:
             user_message=self.record.get("user_message") or "",
             user_message_id=self.record.get("user_message_id"),
             resolved_message=self.record.get("resolved_message") or self.record.get("user_message"),
+            web_search_request=self.record.get("web_search_request"),
             answered_questions=self.record.get("answered_questions") or [],
             conversation_context=snapshot, original_seeds=self.record.get("original_seeds") or {},
             elicitation_references=seeds.get("elicitation_references") or [],

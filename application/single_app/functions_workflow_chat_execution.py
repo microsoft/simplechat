@@ -435,6 +435,10 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
         planned.update(run_id=child_id, plan_id=f"plan_{uuid.uuid5(uuid.NAMESPACE_URL, child_id).hex}", turn_id=turn_id)
         return planned, {
             "user_message": request, "resolved_message": request, "user_message_id": message_id,
+            # The task's own instructions, without the earlier task's output, file sync context
+            # or run time appended to the request. A web search sends this when conversation
+            # context in searches is off (from 1.0.91).
+            "web_search_request": str(workflow.get("task_search_query") or "").strip() or request,
             "user_message_fingerprint": normalized["fingerprint"], "turn_id": turn_id, "seeds": seeds,
             "conversation_context": build_conversation_snapshot([], None, turn_id=turn_id),
             "memory_audience": memory["audience"], "memory_scope": memory["scope"],

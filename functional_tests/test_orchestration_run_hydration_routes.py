@@ -5,6 +5,7 @@ Version: 0.261.139
 Implemented in: 0.261.099
 Content-review projection helpers included in: 0.261.131
 Single plan contract projections: 0.261.139
+Who a waiting run waits on (``waiting_on``): 1.0.82
 
 Orchestration runs have always been persisted, but nothing in the browser read them back, so a
 conversation opened after a reload or on another device showed no history for work that plainly
@@ -95,14 +96,20 @@ def _load_projections():
     tree = ast.parse(source)
     wanted = {
         "_text", "_coerce_int", "_run_summary_row", "_run_detail_row",
-        "_run_response_removed", "_hide_removed_step_summaries",
+        "_run_response_removed", "_hide_removed_step_summaries", "_run_waiting_on",
     }
+    constants = {"_PERSON_WAIT_KINDS"}
     picked = [
         node
         for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name in wanted
+        if (isinstance(node, ast.FunctionDef) and node.name in wanted) or (
+            isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id in constants for target in node.targets)
+        )
     ]
-    missing = wanted - {node.name for node in picked}
+    missing = (wanted | constants) - {
+        node.name if isinstance(node, ast.FunctionDef) else node.targets[0].id for node in picked
+    }
     if missing:
         raise AssertionError(f"missing helpers in the route module: {sorted(missing)}")
     registry = _definitions("functions_orchestration_registry.py")
@@ -400,6 +407,41 @@ def test_listing_projects_unless_the_plan_is_asked_for():
         return False
 
 
+def test_waiting_run_says_who_it_waits_on():
+    """A waiting run says whether it waits on the person or on the server's own work (1.0.82).
+
+    The page shows a run waiting on the person as their form, and any other open run as working,
+    with Stop. In test run 18 a reload hid Stop for runs the server was still advancing.
+    """
+    print("Testing who a waiting run waits on...")
+    helpers = _load_projections()
+    row = helpers["_run_summary_row"]
+
+    def waiting(*steps):
+        return {**deepcopy(STORED_RUN), "status": "waiting", "outcome": "waiting", "execution_steps": list(steps)}
+
+    for kind in ("user_input", "action_credentials"):
+        record = waiting(
+            {"step_id": "s1", "status": "completed"},
+            {"step_id": "s2", "status": "waiting", "wait": {"kind": kind, "request_id": "request-1"}},
+        )
+        assert row(record)["waiting_on"] == "person", kind
+        assert helpers["_run_detail_row"](record)["waiting_on"] == "person", kind
+
+    for kind in ("native_tabular_compute", "orchestration_output"):
+        record = waiting({"step_id": "s1", "status": "waiting", "wait": {"kind": kind}})
+        assert row(record)["waiting_on"] == "work", kind
+    # Unfinished steps and nothing waiting on the person: the next continuation is the server's.
+    assert row(waiting({"step_id": "s1", "status": "pending"}))["waiting_on"] == "work"
+    # A step that waited on the person and has since finished no longer holds the run.
+    assert row(waiting(
+        {"step_id": "s1", "status": "completed", "wait": {"kind": "user_input", "request_id": "request-1"}},
+    ))["waiting_on"] == "work"
+    # Only a waiting run says so.
+    assert "waiting_on" not in row({**deepcopy(STORED_RUN), "status": "running"})
+    print("  ok  a waiting run says who it waits on")
+
+
 TESTS = [
     test_version_is_at_least_the_implementing_release,
     test_summary_projection_is_an_allowlist,
@@ -407,6 +449,7 @@ TESTS = [
     test_projections_tolerate_a_sparse_record,
     test_routes_are_registered_with_the_standard_decorators,
     test_listing_projects_unless_the_plan_is_asked_for,
+    test_waiting_run_says_who_it_waits_on,
 ]
 
 

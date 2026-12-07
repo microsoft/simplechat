@@ -177,7 +177,7 @@ WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT = (
     "message may be sent."
 )
 # The built-in wording when an administrator lets orchestrated searches carry
-# conversation context (enable_chat_orchestration_web_search_context, from 1.0.77).
+# conversation context (enable_chat_orchestration_web_search_context, from 1.0.91).
 WEB_SEARCH_USER_NOTICE_CONVERSATION_CONTEXT_TEXT = (
     "Your message will be sent to Microsoft Bing for web search. When Chat Orchestration "
     "plans a search, the search request may also include details from earlier in this "
@@ -1867,7 +1867,7 @@ def get_settings(use_cosmos=False, include_source=False):
         'chat_orchestration_show_manual_controls': True,
         # Off: an orchestrated web search or Deep Research search sends only the user's
         # current message and the answers they gave to its questions, never a query the
-        # planner wrote from the conversation (from 1.0.77).
+        # planner wrote from the conversation (from 1.0.91).
         'enable_chat_orchestration_web_search_context': False,
         # Empty means every capability the deployment's other settings already allow.
         # A non-empty list narrows the registry the planner is shown.
