@@ -1756,6 +1756,16 @@ def _rule_contract_was_given(told):
     )
 
 
+def _rules_refuted_as_declarable(told):
+    """The rules this step's author stated that the server answered as declarable (from 1.0.81)."""
+    return {
+        item["feedback"].get("rule")
+        for item in told or ()
+        if isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
+        and item.get("check") == "statement_rule_declarable" and isinstance(item.get("feedback"), dict)
+    }
+
+
 def _limit_was_reached(told, name):
     """Whether a program of this step was returned for being longer than the named limit."""
     return any(
@@ -1766,12 +1776,14 @@ def _limit_was_reached(told, name):
     )
 
 
-def _judge_author_statement(program, source_headers, told):
+def _judge_author_statement(program, source_headers, told, *, last_program=None):
     """Check what an author's statement names. Returns what stands, or raises the finding.
 
     What stands is the statement with the fact that was checked: an operation the schema does
-    not have, a column or dataset the preparation does not hold, or a limit a program of this
-    step has reached. Anything else is refuted with what the schema or the preparation holds.
+    not have, a column or dataset the preparation does not hold, a limit a program of this
+    step has reached, or a rule the server cannot refute. Anything else is refuted with what
+    the schema or the preparation holds. ``last_program`` is the program its author holds: the
+    last one it wrote in this step, or None.
 
     An operation is named in the author's words, and its name says nothing of what it means.
     From 1.0.46 an operation the schema names is refuted with that operation's contract, and
@@ -1783,7 +1795,7 @@ def _judge_author_statement(program, source_headers, told):
     """
     from functions_tabular_relational import (
         TabularRelationalError, relational_operation_contracts, relational_operation_names,
-        relational_program_limits, relational_spec_schema,
+        relational_program_limits, relational_rule_fields_gap, relational_spec_schema,
     )
 
     said = program.get("cannot_be_written") if isinstance(program, dict) else None
@@ -1806,6 +1818,11 @@ def _judge_author_statement(program, source_headers, told):
         alias: tuple(names) for alias, names in (source_headers or {}).items()
         if isinstance(names, (list, tuple))
     }
+    # The datasets that hold a column of the stated name, as alias.header or as the header.
+    holders = sorted(
+        alias for alias, names in headers.items()
+        if name in names or any(name == f"{alias}.{column}" for column in names)
+    )
     if kind == "operation":
         operations = relational_operation_names()
         if name in operations:
@@ -1825,17 +1842,25 @@ def _judge_author_statement(program, source_headers, told):
         if name in (source_headers or {}):
             raise refuted("statement_dataset_exists", dataset=name, datasets=sorted(source_headers))
     elif kind == "column":
-        holders = sorted(
-            alias for alias, names in headers.items()
-            if name in names or any(name == f"{alias}.{column}" for column in names)
-        )
         if holders:
             raise refuted("statement_column_exists", column=name, datasets=holders)
     elif kind == STATEMENT_RULE:
         # A rule no source defines cannot be checked against the schema. The first such
         # statement is answered with the program part that states it, because most of what a
-        # question asks can still be computed; made again, it stands as its own outcome.
-        if not _rule_contract_was_given(told):
+        # question asks can still be computed.
+        #
+        # Until 1.0.81 a rule stated again stood as its own outcome. In run 18 an author was
+        # told a rule was declarable, wrote a program whose rules_not_defined named fields its
+        # output did not write (rule_fields), then stated the same rule again, and the step
+        # ended calculation_rule_undefined (TRIB-04). Now the refuted statement does not
+        # stand when it is made again: the refusal is returned with what the author's last
+        # program lacks to state the rule. A rule the preparation holds as a column is refuted
+        # too (TRE-14 stated "source_rule", a column whose values it had not been shown). What
+        # stands is a statement the server cannot refute: another rule, after the author was
+        # given the program part. Each refusal costs a call, so the step's call budget, and the
+        # rule that a finding given before ends the step, bound how often it is made.
+        made_again = name in _rules_refuted_as_declarable(told)
+        if made_again or holders or not _rule_contract_was_given(told):
             schema = relational_spec_schema()["properties"]
             raise refuted(
                 "statement_rule_declarable", rule=name,
@@ -1845,7 +1870,10 @@ def _judge_author_statement(program, source_headers, told):
                     "the fields that do without a value, and state the rule in rules_not_defined; the "
                     "answer then states it as a gap."
                 ),
-                statement_stands_when_made_again=True,
+                statement_stands_when_made_again=False,
+                **({"statement_made_again": True} if made_again else {}),
+                **({"datasets_holding_a_column_of_this_name": holders} if holders else {}),
+                last_program=relational_rule_fields_gap(last_program),
             )
     else:
         limits = relational_program_limits()
@@ -2559,11 +2587,18 @@ def _execute_prepared_relational(
                             "after_operation_contracts": _operation_contracts_were_given(told),
                         }
                         try:
-                            named = _judge_author_statement(program, source_headers, told)
+                            named = _judge_author_statement(
+                                program, source_headers, told,
+                                last_program=(correction or {}).get("program"),
+                            )
                         except TabularRelationalError as refuted:
                             log_event(
                                 "[ORCHESTRATION_NATIVE] Calculation author's statement was checked and returned.",
-                                extra={**statement_log, "statement_check": refuted.detail.get("check")},
+                                extra={
+                                    **statement_log, "statement_check": refuted.detail.get("check"),
+                                    # A rule refuted before and stated again (from 1.0.81).
+                                    "statement_made_again": (refuted.feedback or {}).get("statement_made_again") is True,
+                                },
                             )
                             refuted.feedback = {**(refuted.feedback or {}), "author_reason": statement}
                             # The statement is not a program. The program its author is shown
@@ -2944,7 +2979,9 @@ def _execute_preparation(
 ):
     """Commit complete, exact analytical context before any model authors a program."""
     from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
-    from functions_tabular_merge import prepare_tabular_source_context
+    from functions_tabular_merge import (
+        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, prepare_tabular_source_context, withdraw_text_column_listings,
+    )
 
     arguments = validate_native_orchestration_arguments(step["arguments"])
     request = arguments["preparation_request"]
@@ -2977,13 +3014,20 @@ def _execute_preparation(
         "datasets": datasets,
         "complete": True, "limitations": [],
     }
+    # The text columns' listed values give way to the preparation's size limit, last first and
+    # each saying so, before that limit refuses the preparation (from 1.0.81). The digest is a
+    # fixed length, so it is counted before it is known.
+    withdraw_text_column_listings(
+        datasets, len(canonical_bytes({**context_value, "profile_sha256": "0" * 64})),
+        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, lambda value: len(canonical_bytes(value)),
+    )
     context_value["profile_sha256"] = hashlib.sha256(
         canonical_bytes({
             "datasets": datasets, "source_snapshots": source_snapshots,
             "analytical_request_sha256": request_digest,
         })
     ).hexdigest()
-    if len(canonical_bytes(context_value)) > 96 * 1024:
+    if len(canonical_bytes(context_value)) > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
         raise NativeOrchestrationBridgeError("native_relational_limit")
     coverage = {
         "version": "structured-v1",

@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.81 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -465,6 +466,27 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.81)**
+
+#### Bug Fixes
+
+*   **A Refuted Rule Statement No Longer Stands When The Calculation Author Makes It Again**
+    *   In run 18, three calculation attempts ended `calculation_rule_undefined`. In one, the author was told a rule was declarable, wrote a program whose `rules_not_defined` named fields its output did not write, then stated the same rule again, and that statement stood.
+    *   Now a rule the server refuted as declarable is refused again when it is stated again (`statement_made_again`). The refusal carries what the author's last program lacks to state the rule: the fields its output writes, each rule's missing fields, and the expression for a field with no value (`{"value": null}`).
+    *   A rule named as a column the preparation holds is refused too, with the datasets that hold it.
+    *   `calculation_rule_undefined` stays the outcome only for a statement the server cannot refute. Each refusal costs a call, and the step's call budget and its repeated-finding rule bound the loop.
+    *   (Ref: `functions_orchestration_native_results.py` `_judge_author_statement`, `functions_tabular_relational.py` `relational_rule_fields_gap`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`, `test_orchestration_relational_results.py`)
+
+*   **A Missing Column Finding Names The Prefixes The Program Can Use**
+    *   A program that read a filter step's columns by the step's id (for example `sep_posted.program`) got ten findings that listed the input's columns, but not why the step's id was not a prefix there. Filter, sort, top_n, distinct and join keep their inputs' column names.
+    *   A missing column finding now gives the prefixes the input holds, what the prefix used names (a dataset, or a step with its operation and its output's prefixes), and the input's columns with the same header. Every missing name is described, not only the first. The run and the preflight check give the same finding.
+    *   (Ref: `functions_tabular_relational.py` `_missing_columns_error`, `_prefix_facts`, `test_orchestration_run18_calculation_rules.py`, `test_tabular_relational_operations.py`)
+
+*   **The Preparation Lists A Text Column's Values**
+    *   A column of text alone was profiled but its values were never shown, so an author stated one such column as a rule no source defines.
+    *   The preparation now lists the distinct values of every column with text, with how often each occurs, within the existing limits. A list that is cut says why, in `text_values_not_listed`: `more_distinct_values_than_listed`, `table_limit` or `preparation_limit`. Lists give way to the preparation's size limit, last first, before that limit would refuse the preparation.
+    *   (Ref: `functions_tabular_merge.py` `_column_values`, `withdraw_text_column_listings`, `functions_orchestration_native_results.py` `_execute_preparation`, `test_tabular_formatted_numbers_and_column_profile.py`)
+
 ### **(v1.0.75)**
 
 #### New Features
@@ -663,20 +685,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   **Missing rules, stated by the author.** An author can also say `missing: "rule"`. The first time, it is given that contract. Said again, the statement stands: the step ends with its own cause, `calculation_rule_undefined`. That cause asks the person for the rule and is not retried automatically.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_result_contracts.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_operations.py`, `test_tabular_relational_calculations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
-
-### **(v1.0.51)**
-
-#### Bug Fixes
-
-*   **The Answer Check Reads The Answer's Parts And The Person's Own Request**
-    *   In one test run, the check that reads an answer claim by claim passed 29 of its 448 checks and ended 137 of the run's 159 failed runs. Answers it let through could show a correction's raw JSON (`{"candidate": ...}`), empty charts, table columns and sections, or a caveat that listed the planner's own instruction lines as things the person asked for.
-    *   The server now numbers the answer's parts by the grammar of Markdown (each sentence, table cell, heading, fenced block, chart and image), or a JSON answer's values, and the check labels them by number. Nothing is copied, so a copy that differs by a character no longer ends the check, and every part is checked.
-    *   What the answer must cover comes from the person's own request and what the approved plan has this answer provide. The planner's instruction to the step is not read. What another step provides, a workflow proposal card and what cannot be provided here are not counted as missing.
-    *   Each finding counts once: a requested item is missing only when no part of the answer addresses it.
-    *   The step's knowledge basis decides what needs a supporting source. A general-knowledge answer's values need none; what the answer says the person or the conversation said always does.
-    *   Every finding goes back to the answer step, which writes the answer again from its inputs. It is given the earlier answer and each finding in the answer's own words, with the source's words for a contradiction. The edit that removed what it could not confirm is gone. A correction that leaves a chart, table column, section, list item or JSON value without content is returned once; if it empties one again, it is set aside and the earlier answer is kept.
-    *   A correction of a text answer replies with the object `{"candidate": text}`, which the server reads, in a chat and in a saved workflow. A reply that is not that object is asked for once more; a second ends the correction (`candidate_object_required`).
-    *   Only a claim a source contradicts withholds an answer. An answer with missing items, unsupported claims or uncertain requirements is delivered with the caveat after it, which names the person's words or the answer's. A report another step wrote is delivered with its caveat under the rule of the check that was made, where any finding used to withhold it.
-    *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
