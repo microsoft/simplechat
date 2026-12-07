@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.46 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -464,6 +465,19 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.76)**
+
+#### Bug Fixes
+
+*   **Security Updates For Open Dependabot Alerts**
+    *   Application Python packages: cryptography 50.0.0 (from 46.0.7), urllib3 2.8.0, filelock 4.3.0, dnspython 2.9.2, soupsieve 4.0.0, oauthlib 4.0.1 and OpenTelemetry 1.45.2 / 0.66b2 (from 1.43.0 / 0.64b0). These close alerts for the OpenSSL bundled in cryptography wheels, certificate path building, urllib3 proxy TLS and unbounded chunk reads, filelock lock-file races, and denial-of-service issues in dnspython, soupsieve and OpenTelemetry header parsing.
+    *   Moving those packages needed three direct upgrades: msal 1.39.0 (1.33.0 capped cryptography below 48), snowflake-connector-python 4.8.1 (4.7.3 capped filelock below 4) and azure-monitor-opentelemetry 1.8.12 (1.8.9 pinned OpenTelemetry 1.43).
+    *   The bulk loader and database seeder move to msal 1.39.0 and cryptography 50.0.0.
+    *   V2 front end: react-router-dom 7.18.3 (from 6.30.6; no 6.x release has the fixes), vite 6.4.4 and source-map-js 1.2.2. The router setup needed no code change.
+    *   Playwright workspace tests: `@azure/identity` 4.14.1, which brings `@azure/msal-node` 7.2.3.
+    *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
+    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `SIGNED_MODEL_CATALOG_UPDATES.md`)
+
 ### **(v1.0.74)**
 
 #### Bug Fixes
@@ -652,16 +666,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
-
-### **(v1.0.50)**
-
-#### Bug Fixes
-
-*   **The Server's Next Attempt Records the Server as Its Approver**
-    *   When an attempt failed, the server could start the next attempt by itself. That attempt's record said the person approved it by hand. It was created as a manual retry waiting for approval (`awaiting_approval`, mode `manual`, the plan's countdown), and when the server started it, `approved_by` became the signed-in person.
-    *   It now has its own approval record, written when the server prepares it: mode `automatic_continuation`, state `approved` from the start and `approved_by` `system`. Its `inherited_approval` gives the run, mode and time of the approval a person gave that it continues under. It never waits for approval, and no request, setting or planner can ask for that mode.
-    *   The server starts only an attempt recorded that way, and a failed attempt that names no approval a person gave is not continued. The gates are unchanged: a revised plan that adds to the approved plan, a needed confirmation, or an external action run again still waits for the person. Approval floors and conversation sends still need the person's own manual approval.
-    *   A retry the person asks for records the person as before. So does an attempt the server prepared that the person runs first. An attempt the server could not start goes back to the person as a manual retry, without the server's approval.
-    *   The turn ledger's `started` entry adds `approval_mode` and `approval_run_id`. The turn record export adds each attempt's `approval`, with `approver` `person` or `system` and no user ids. In the V2 interface such an attempt has no countdown and nothing to approve. Its plan card says it started automatically under the approval given this turn.
-    *   Not yet measured by a run in the deployed app.
-    *   (Ref: `functions_orchestration_approval.py`, `functions_orchestration_recovery.py`, `functions_orchestration_plan_revisions.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `functions_orchestration_turn_ledger.py`, `orchestrationPlan.ts`, `OrchestrationPlanCard.tsx`, `test_orchestration_server_continuation_approval.py`, `test_v2_orchestration_automatic_continuation_approval.mjs`, `ORCHESTRATION_SERVER_CONTINUATION_APPROVAL_FIX.md`)
