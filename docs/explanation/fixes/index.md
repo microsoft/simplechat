@@ -7,6 +7,8 @@ category: Version History
 ---
 
 - [A Document Action Reads the Whole Native Inventory of Each Selected Document Fix](NATIVE_INVENTORY_CONTINUATION_FIX.md)
+- [Answer Check Caveats on Correct Answers Fix](ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md)
+- [Calculation Engine Operations Fix](CALCULATION_ENGINE_OPERATIONS_FIX.md)
 - [Yamcs Functions Read Only the Configured Instance Fix](YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md)
 - [Ask AI on Diagrams and Charts Uses the Chat Model Fix](ASK_AI_BLOCK_EDIT_MODEL_CONNECTION_FIX.md)
 - [Calculation Filter Range and Operation Statements Fix](CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md)

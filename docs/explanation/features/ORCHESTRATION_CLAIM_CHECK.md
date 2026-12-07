@@ -1,11 +1,13 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.51
+Version: 1.0.56
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
 every finding goes back to the answer step, a correction may not empty a structure, a correction
-replies as an object, and only a contradiction withholds an answer)
+replies as an object, and only a contradiction withholds an answer); 1.0.56 (content fields of a
+structured output, proposals, statements about the run's own work, delivered outputs and parts
+written for the reader as providing items)
 
 ## Overview
 
@@ -38,6 +40,14 @@ History:
   lines were checked and shown to people as requests, one claim was counted twice, values a
   general-knowledge answer was given were unsupported, and an edit that was given no evidence
   emptied tables, charts and sections.
+- 1.0.56 removed caveats test run 17 put on correct answers
+  ([ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md](../fixes/ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md)).
+  Only the fields a structured output's own schema marks `x-content` are parts of the answer, and
+  no path is shown to the person. A `proposal` rests on the claims it uses as a conclusion does.
+  A `work` statement, about what the run itself did, is asked only with the run's record (its
+  plan steps, their states and the files it made). The items call is given the images, charts
+  and files the run delivers with the answer, and an item one of them provides is provided. A
+  part labeled `address` keeps the items it provides.
 
 Dependencies: the answer check (`enable_chat_orchestration_completeness_check`).
 
