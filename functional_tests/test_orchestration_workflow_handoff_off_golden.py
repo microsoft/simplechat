@@ -34,6 +34,12 @@ Recaptured in 1.0.58 (relative dates read against the selected data's date range
 difference is the planner's request_calendar paragraph, which now states each selected table's
 date_columns and what to do when a relative date names a day outside them.
 
+Recaptured in 1.0.55 (calculation operations and output limits). Every difference is the
+calculation program in the capability contracts: the sort, rank, top_n, distinct, window,
+unpivot, pivot, allocate_sequential and resolve_chain steps, the semi join and
+alphanumeric_casefold keys, five aggregate measures, the output's carried columns and field
+limits, rules_not_defined, and the grammar's text on them.
+
 Recaptured in 1.0.50 (the server's next attempt records the server as its approver). Every
 difference is a line number in a log site of functions_orchestration_schema.py: its approval
 modes and states moved to functions_orchestration_approval.py, ten lines above them.

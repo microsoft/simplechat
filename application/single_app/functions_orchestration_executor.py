@@ -751,9 +751,9 @@ def _record_step_ended(context, step, record, result):
 def _recorded_observation_codes():
     """The observation codes a step record keeps."""
     # Imported here: the calculation engine is loaded where a calculation runs.
-    from functions_tabular_relational import FILTER_OBSERVATION_CODES
+    from functions_tabular_relational import CALCULATION_OBSERVATION_CODES
 
-    return (RESEARCH_SEARCH_FAILED, *FILTER_OBSERVATION_CODES)
+    return (RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES)
 
 
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
