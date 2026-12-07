@@ -596,3 +596,18 @@ class ProgressLedger:
 
     def to_list(self):
         return [dict(entry) for entry in self.entries]
+
+    def would_recover(self, step, result):
+        """Whether ``recover`` would apply a recovery to this failed result. Changes nothing.
+
+        The turn's last attempt asks this before it delivers an answer whose check did not
+        pass: while one more check of the answer would follow, the step fails as before, and
+        the answer is delivered only once nothing more follows (from 1.0.85).
+        """
+        if not self.enabled or not isinstance(result, dict) or not isinstance(step, dict):
+            return False
+        failure_code = (result.get('failure') or {}).get('code')
+        observation = result.get('observation') if isinstance(result.get('observation'), dict) else {}
+        admitted = [recovery for recovery in RECOVERIES.get(failure_code, ()) if recovery[1](step, observation)]
+        signature = (step.get('step_id'), failure_code, observation.get('producer_step_id'))
+        return len(admitted) == 1 and signature not in self._observed and self.rounds < self.limit
