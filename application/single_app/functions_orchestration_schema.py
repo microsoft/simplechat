@@ -107,6 +107,11 @@ from functions_tabular_merge import (
 )
 
 ORCHESTRATION_ELICITATION_CONTRACT_VERSION = 2
+# The names one argument problem lists: what a capability's schema allows where a step departed
+# from it (from 1.0.55). The calculation program a tabular_analyze step carries has 18 operations;
+# at 12 (MAX_REPORTED_NAMES), a planner that misnamed one was shown twelve of them and none of
+# distinct, window, unpivot, pivot, allocate_sequential or resolve_chain.
+PLAN_ARGUMENT_REPORTED_NAMES = 32
 
 # Shown wherever a saved plan from the removed legacy contract is opened, rerun, edited,
 # restored or continued. One stable sentence, so every surface says the same thing.
@@ -1593,7 +1598,7 @@ def validate_dependency_plan(
                 argument_problems.append({
                     'argument_field': field if field in capability['inputs']['properties'] else 'unknown',
                     'schema_keyword': argument_error.validator.lower(),
-                    **schema_error_location(argument_error),
+                    **schema_error_location(argument_error, limit=PLAN_ARGUMENT_REPORTED_NAMES),
                 })
                 if len(argument_problems) == 8:
                     break

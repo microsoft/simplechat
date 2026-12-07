@@ -138,8 +138,10 @@ the existing tests that pin that text to the runtime cover it.
   (`MAX_REPORTED_NAMES` in `functions_schema_diagnostics.py`). With 18 operations, an author
   who misnamed one was never shown `distinct`, `window`, `unpivot`, `pivot`,
   `allocate_sequential` or `resolve_chain`. `schema_error_location` now takes a caller's
-  bound, and the calculation program passes 32 (`RELATIONAL_SCHEMA_REPORTED_NAMES`). Other
-  schemas keep 12.
+  bound. The calculation program passes 32 (`RELATIONAL_SCHEMA_REPORTED_NAMES`), and so does
+  the planner's check of a step's arguments (`PLAN_ARGUMENT_REPORTED_NAMES` in
+  `functions_orchestration_schema.py`), which validates the same program inside a
+  `tabular_analyze` step. Other callers keep 12.
 - **Wide inputs to expressions.** An expression over a table of more than 200 columns was
   refused before it was read ("source field list is too large"). The grammar bounded the
   columns a transform may read with the bound on the fields it writes. The bound on columns
@@ -283,7 +285,7 @@ Each new operation should come with:
 | `application/single_app/functions_tabular_relational.py` | Nine operations, semi join, key normalization, measures, `carry`, the output limits, `relational_output_null`, `rules_not_defined`, the derived version, 500-column tables |
 | `application/single_app/functions_tabular_transformations.py` | Date period functions, `months` and `weekdays`, text and number functions, the bound on columns a transform reads |
 | `application/single_app/functions_orchestration_native_results.py` | The `rule` statement, `calculation_rule_undefined`, the rules observation, `rules_not_defined` in the result review |
-| `application/single_app/functions_orchestration_schema.py` | The `calculation_rule_undefined` message and `CALCULATION_CAUSES` |
+| `application/single_app/functions_orchestration_schema.py` | The `calculation_rule_undefined` message and `CALCULATION_CAUSES`; a step's argument problems list up to 32 names |
 | `application/single_app/functions_orchestration_executor.py` | The step record keeps the rules observation |
 | `application/single_app/functions_orchestration_result_contracts.py` | `MAX_COLUMNS` 256 to 500 |
 | `application/single_app/functions_schema_diagnostics.py` | `schema_error_location` takes the caller's bound on listed names |
@@ -312,6 +314,9 @@ Each new operation should come with:
   - A field declared `nullable: false` that failed for another reason was reported as
     declared nullable, because the output is evaluated as one that may be empty.
   - Schema findings listed 12 of the 18 operations (see above).
+- CI after the PR was opened found the same cut in the planner's correction of a
+  `tabular_analyze` step's arguments (`test_orchestration_planner_contract_recovery.py`). That
+  path now lists all 18 too.
 
 Before, on the run 17 shapes:
 
