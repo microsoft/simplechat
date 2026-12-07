@@ -82,6 +82,22 @@ def _source(name):
     return (APP / name).read_text(encoding="utf-8")
 
 
+def _display_math_scanner():
+    """Load ``_iter_display_math_brackets`` and its constants from the TeX export module."""
+    tree = ast.parse(_source("functions_tex_export.py"))
+    wanted = []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "_iter_display_math_brackets":
+            wanted.append(node)
+        elif isinstance(node, ast.Assign) and any(
+            getattr(target, "id", "").startswith("DISPLAY_MATH_BRACKET_") for target in node.targets
+        ):
+            wanted.append(node)
+    namespace = {}
+    exec(compile(ast.Module(body=wanted, type_ignores=[]), "functions_tex_export", "exec"), namespace)
+    return namespace["_iter_display_math_brackets"]
+
+
 def test_new_patterns_are_wired_in():
     """The application files use the rewritten patterns and no longer hold the old ones."""
     print("Testing the rewritten patterns are the ones in use...")
@@ -105,7 +121,8 @@ def test_new_patterns_are_wired_in():
     assert r'r"^\s*(?:\|\s*)?:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)+(?:\s*\|)?\s*$"' in audit
     assert audit.count(r"\[#[^\[\]\r\n]+\]") == 2
     assert r"(`{3,}|~{3,})[ \t]*([^ \t\n].*|)$')" in revisions
-    assert r'DISPLAY_MATH_BRACKET_REGEX = re.compile(r"\\\[((?:[^\\]|\\[^\[\]])+)\\\]")' in tex
+    assert "DISPLAY_MATH_BRACKET_REGEX" not in tex
+    assert tex.count("_iter_display_math_brackets(") == 3
     print("Test passed!")
 
 
@@ -134,7 +151,6 @@ def test_rewritten_patterns_match_like_the_old_ones():
     ], ORDINARY_LINES + [line + "\r" for line in ORDINARY_LINES])
     _old_vs_new([
         ("markdown link", LINK_OLD, LINK_NEW, lambda p, v: p.sub(r"\1 (\2)", v)),
-        ("display math", r"\\\[([\s\S]+?)\\\]", r"\\\[((?:[^\\]|\\[^\[\]])+)\\\]", lambda p, v: p.sub(r"<\1>", v)),
         ("citation marker", r"\[#[^\]\r\n]+\]", r"\[#[^\[\]\r\n]+\]", lambda p, v: sorted(set(p.findall(v)))),
         ("tag", r"<[^>]+>", r"<[^<>]+>", lambda p, v: p.sub(" ", v)),
     ], ORDINARY_TEXT)
@@ -148,6 +164,13 @@ def test_rewritten_patterns_match_like_the_old_ones():
     for text in ORDINARY_TEXT:
         normalized = re.sub(r"\s+", " ", text).strip()
         assert re.split(r"(?<=[.!?])\s+|\s*;\s+", normalized) == re.split(r"(?<=[.!?])\s+|\s?;\s+", normalized)
+
+    # The display math scanner finds exactly the blocks the old pattern found.
+    old_display_math = re.compile(r"\\\[([\s\S]+?)\\\]")
+    iterate = _display_math_scanner()
+    for text in ORDINARY_TEXT + ["\\[\\]x\\]", "\\[x", "\\[\\[a\\]", "a\\[b\\]c\\[d\\]e", "\\\\[a\\]"]:
+        expected = [(match.start(), match.end(), match.group(1)) for match in old_display_math.finditer(text)]
+        assert list(iterate(text)) == expected, f"display math differs for {text!r}"
 
     # The inline image description keeps the alt text exactly as the two old substitutions did.
     tree = ast.parse(_source("route_backend_conversation_export.py"))
@@ -181,8 +204,11 @@ def test_rewritten_patterns_finish_quickly_on_hostile_input():
     _fast(r"^\s*(?:\|\s*)?:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)+(?:\s*\|)?\s*$", "|---" + " " * size + "x")
     _fast(r"\[#[^\[\]\r\n]+\]", "[#" * size)
     _fast(r"^( {0,3})(`{3,}|~{3,})[ \t]*([^ \t\n].*|)$", "```" + "\t" * size + "\n")
-    _fast(r"\\\[((?:[^\\]|\\[^\[\]])+)\\\]", "\\[a" * size)
-    _fast(r"\\\[((?:[^\\]|\\[^\[\]])+)\\\]", "\\[" + "\\\\" * size)
+    iterate = _display_math_scanner()
+    for hostile in ("\\[a" * size, "\\\\[a" * size, "\\[" + "\\\\" * size):
+        started = time.perf_counter()
+        list(iterate(hostile))
+        assert time.perf_counter() - started < 1.0, "display math scan was slow on a hostile input"
     print("Test passed!")
 
 

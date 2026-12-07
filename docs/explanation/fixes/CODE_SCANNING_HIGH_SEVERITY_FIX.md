@@ -27,7 +27,7 @@ CodeQL code scanning on `main` reported 120 open high-severity alerts. A review 
 - `application/single_app/functions_simplechat_operations.py`: link, heading, bullet and numbered-item patterns.
 - `application/single_app/functions_native_audit.py`: the markdown table separator pattern, and the citation marker pattern, which now cannot contain `[`.
 - `application/single_app/functions_message_block_revisions.py`: the fence line pattern.
-- `application/single_app/functions_tex_export.py`: the display math body stops at the next `\[`.
+- `application/single_app/functions_tex_export.py`: `\[ … \]` display math blocks are found by `_iter_display_math_brackets`, a plain string scan, in place of a regular expression. It finds exactly the blocks the old pattern found, including ones with LaTeX `\\` line breaks. Two regex rewrites were tried first and CodeQL still reported both, because a regex body that allows `\\` pairs can still run past a later `\[`.
 - `application/single_app/static/js/agent_modal_stepper.js`: the badge sets the name with `textContent` and appends the "global" tag as an element.
 - `application/single_app/static/js/chat/chat-conversation-details.js`: the export, delete, accept, decline and add-participant buttons use the escaped conversation ID.
 - `application/v2_ui/src/lib/messageText.ts`: backslashes are escaped before pipes.
