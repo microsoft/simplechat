@@ -120,7 +120,7 @@ async function sendHeartbeat(): Promise<void> {
         // apiClient reports the answers it recognises as an ended session. A 401 that does
         // not say why still means the sign-in is over.
         if (error instanceof ApiError && error.status === 401) {
-            useAppSessionStore.getState().requireSignIn(revision);
+            useAppSessionStore.getState().requireSignIn(revision, 'app');
         }
         throw error;
     }

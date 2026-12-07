@@ -2182,6 +2182,28 @@ def _hide_removed_step_summaries(steps):
     ]
 
 
+# The waits only the person can end: their answers to a form, or their action credentials.
+_PERSON_WAIT_KINDS = frozenset({'user_input', 'action_credentials'})
+
+
+def _run_waiting_on(record, row):
+    """Who a waiting run waits on (from 1.0.82): ``person`` or ``work``; None when it is not waiting.
+
+    A run waiting on the person shows their form; any other waiting run is still the server's
+    work (a scheduled check, the next continuation), so the page shows it as working, with Stop.
+    Read from the typed wait each waiting step records, as the continuation reads it.
+    """
+    if row.get('status') != 'waiting':
+        return None
+    for step in record.get('execution_steps') or ():
+        if not isinstance(step, dict) or step.get('status') != 'waiting':
+            continue
+        wait = step.get('wait')
+        if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
+            return 'person'
+    return 'work'
+
+
 def _run_summary_row(record, *, include_artifacts=False):
     """Project a stored run down to what the drawer's map view actually reads.
 
@@ -2224,6 +2246,9 @@ def _run_summary_row(record, *, include_artifacts=False):
         },
         **public_execution_fields(record),
     }
+    waiting_on = _run_waiting_on(record, row)
+    if waiting_on:
+        row['waiting_on'] = waiting_on
     removed = _run_response_removed(record)
     plan = record.get('plan')
     if removed:

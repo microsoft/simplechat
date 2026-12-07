@@ -4,6 +4,7 @@ import { apiUrl, CREDENTIALS_MODE, request } from './apiClient';
 import { v2ApiFetch } from './v2SourcePolicy';
 import { useUserInputStore, type UserInputRequest } from '../stores/userInputStore';
 import type { ElicitationContext, ElicitationResponse } from './orchestration';
+import type { ConversationKind } from './endpoints';
 
 export function publishUserInput(value: UserInputRequest): void {
     useUserInputStore.getState().accept(value);
@@ -14,6 +15,31 @@ export function fetchUserInput(conversationId: string, signal?: AbortSignal) {
         `/api/v2/user-input/pending?${new URLSearchParams({ conversation_id: conversationId })}`,
         { cache: 'no-store', signal },
     );
+}
+
+/**
+ * Bring this tab's forms for a conversation in line with the server's (from 1.0.82).
+ *
+ * A form answered in another tab is no longer pending on the server; without a fresh read this
+ * tab kept showing it, as OWEB-06's did in test run 18. The cards read here when they open, and
+ * the run poll reads here when a run stops or starts waiting on the person. A form the server no
+ * longer lists is removed, unless this tab changed it since the read began. Resolves to the
+ * request token the server returned with the list.
+ */
+export async function syncUserInput(
+    conversationId: string, conversationKind: ConversationKind, signal?: AbortSignal,
+): Promise<string> {
+    const before = useUserInputStore.getState().records;
+    const result = await fetchUserInput(conversationId, signal);
+    if (signal?.aborted) return result.csrf_token;
+    const ids = new Set(result.requests.map((item) => item.id));
+    for (const [id, record] of Object.entries(before)) {
+        if (record.request.conversation_id === conversationId && !ids.has(id)
+            && useUserInputStore.getState().records[id] === record) useUserInputStore.getState().remove(id);
+    }
+    result.requests.filter((item) => item.conversation_id === conversationId
+        && item.conversation_kind === conversationKind).forEach(useUserInputStore.getState().accept);
+    return result.csrf_token;
 }
 
 export async function saveUserInput(
