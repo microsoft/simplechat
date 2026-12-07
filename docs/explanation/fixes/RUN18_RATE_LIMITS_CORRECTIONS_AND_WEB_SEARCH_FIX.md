@@ -28,7 +28,7 @@ Three problems from test run 18 (findings 2, 3 and 5):
 
 | File | Change |
 |------|--------|
-| `functions_orchestration_model_failures.py` (new) | `model_provider_failure(error)` types a model request's provider failure from its types and status only: `provider_rate_limited` (429), `provider_http_error` (5xx), `provider_timeout` or `connection_failed`, each with the provider's Retry-After in whole seconds when it gave one. `ModelProviderUnavailableError` carries that failure. `call_after_provider_wait(call, stage=..., sleep=None)` makes a call and, after such a failure, waits once and calls again. |
+| `functions_orchestration_model_failures.py` (new) | `model_provider_failure(error)` types a model request's provider failure from its types and status only: `provider_rate_limited` (429), `provider_http_error` (5xx), `provider_timeout` or `connection_failed`, each with the provider's Retry-After in whole seconds when it gave one. `ModelProviderUnavailableError` carries that failure. `call_after_provider_wait(call, stage=..., sleep=None)` makes a call and, after a limit or an outage, waits once and calls again. |
 | `functions_model_endpoint_diagnostics.py` | `retry_after_seconds_from_headers` reads `retry-after-ms`, then `retry-after` as seconds or an HTTP date, the way the OpenAI SDK does. It keeps a wait above 0 and up to 300 seconds. `retry_after_seconds_of` walks the cause chain. `SanitizedModelEndpointError` keeps `retry_after_seconds`. |
 | `model_endpoint_clients.py` | `is_transient_model_error` also reads a `GenAIMilRequestError`'s status. |
 | `functions_orchestration_schema.py` | `build_failure` keeps a transient failure's `retry_after_seconds`, and `safe_failure` passes it on. `transient_retry_wait_seconds` waits the provider's Retry-After first, then 60 seconds for a limit, then the default. `unavailable_gather_answer_plan` is described below. |
@@ -55,7 +55,7 @@ In a step, the failure settles the step as failed with that code. The step is ne
 
 If the retry fails too, the attempt fails with a transient failure, and automatic continuation follows it as before.
 
-The planner waits the same way and makes its call once more. A second failure ends planning as `model_request_failed`, as before.
+The planner waits the same way and makes its call once more, but only where the provider said to come back later: a limit or an outage (`PROVIDER_WAIT_CODES`). A second failure ends planning as `model_request_failed`, as before. A timeout or a lost connection on a planner call still ends planning at once. The SDK's own retry already made that request again, and a planner call that timed out has used its whole time budget.
 
 **The SDK's own retry.** OpenAI SDK 1.109.1 retries 429, 408, 409 and 5xx `model_call_max_retries` times (default 1). It honors `retry-after-ms` and `retry-after` when the wait is above 0 and at most 60 seconds; otherwise it backs off from 0.5 seconds up to 8 seconds. The server's wait comes only after the SDK's retry has failed too, so the two never retry back to back.
 
@@ -106,13 +106,13 @@ The recovery hook offers this plan for a failed attempt whose unavailable steps 
   - A 429 with a Retry-After of 20 on an answer step waits 20 seconds and completes on the retry.
   - A 429 that stays settles the step as failed with `provider_rate_limited`. It waits 60 seconds first. The step is not left running, and recovery is eligible.
   - The wait is injected, so no test sleeps.
-- The planner waits out a 429 once and calls again. A second 429 ends planning, and a 400 is not waited on.
+- The planner waits out a 429 or a 503 once and calls again. A second 429 ends planning. A 400 and a timeout are not waited on.
 - A repeated correction continues as a plan revision, or as the server's plan where there is one. The planner finding lists the unmet requirements.
 - A web search failure records the run status, the incomplete reason, whether a run was read and the cause types. Values outside the closed names are dropped. `rate_limit_exceeded` maps to `provider_rate_limited`.
 - The derived plan leaves the web search out, keeps the completed step unchanged, and names the left-out step. It is the same every time and passes the successor check. `recovery_projection` offers it.
 - A web search unavailable on two attempts continues with the answer without it. The first failure is retried, and the round limit still applies.
 
-`test_orchestration_single_contract_parity.py` expects the four new keys from `describe_web_search_exception`. `functional_tests/test_support/orchestration_research.py` seeds the planner's new `call_after_provider_wait` import as a single call.
+`test_orchestration_conversation_context.py` now expects a 429 on request resolution to be waited out once (two calls, the wait injected); a 401 and a 400 still make one call. `test_orchestration_document_planning_recovery.py` and `test_orchestration_planner_failure_diagnostics.py` are unchanged: a planner timeout still ends planning after one call. `test_orchestration_single_contract_parity.py` expects the four new keys from `describe_web_search_exception`. `functional_tests/test_support/orchestration_research.py` seeds the planner's new `call_after_provider_wait` import as a single call.
 
 39 related files still pass, one pytest process per file. They cover the run 7, 8, 12, 13, 14 and 15 findings, automatic continuation, available information, completed-work answers, plan revision, the dependency runtime and recovery, model endpoints, deep research, web search providers, the answer check and the harness execution (729 tests). The five workflow-off goldens and the research selection harness pass too.
 

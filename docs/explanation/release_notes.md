@@ -10,7 +10,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   In test run 18, a 429 on an answer step's model call became `model_failed`, and the step was left running, so no retry followed. A 429 on the planner's call stopped planning.
     *   A rate limit, an outage (5xx), a timeout or a lost connection on a step's own model request is now typed from the error's type and status: `provider_rate_limited`, `provider_http_error`, `provider_timeout` or `connection_failed`, with the provider's Retry-After when it gave one.
     *   The step settles as failed with that code and gets its one retry in place after the provider's Retry-After, or 60 seconds for a limit. A step that acts outside the conversation, or needs the person to start it, is not run again by the server.
-    *   The planner waits the same way and makes its call once more.
+    *   After a limit or an outage, the planner waits the same way and makes its call once more. A planner call that timed out still ends planning, as before.
     *   The OpenAI SDK's own retry already waits the same Retry-After (up to 60 seconds). The server's wait comes after it, so the two never retry back to back.
     *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_model_endpoint_diagnostics.py`, `model_endpoint_clients.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
 

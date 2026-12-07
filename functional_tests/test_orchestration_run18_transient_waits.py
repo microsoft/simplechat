@@ -193,6 +193,18 @@ def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkey
     with pytest.raises(planner.PlannerError):
         plan_request()
     assert calls.call_count == 1 and waits == [20, 60]
+    # Nor is a timeout: the SDK's own retry already made it again, and the planner's call
+    # used its whole time budget. Only a limit or an outage is waited out.
+    timed_out = openai.APITimeoutError(request=httpx.Request("POST", "https://offline.invalid"))
+    calls = Mock(side_effect=[timed_out])
+    monkeypatch.setattr(planner, "_call_planner", calls)
+    with pytest.raises(planner.PlannerError):
+        plan_request()
+    assert calls.call_count == 1 and waits == [20, 60]
+    outage = Mock(side_effect=[_rate_limit(status=503), (json.dumps(plan), usage)])
+    monkeypatch.setattr(planner, "_call_planner", outage)
+    plan_request()
+    assert outage.call_count == 2 and waits == [20, 60, 1.5]
 
 
 def test_the_wait_helper_takes_an_injected_clock():

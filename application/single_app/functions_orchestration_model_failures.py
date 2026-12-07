@@ -24,8 +24,11 @@ the code between the model call and the step that made it passes it on unchanged
 executor settles the step as failed with it, and the step's one retry in place waits what the
 provider asked, or a minute for a limit (``transient_retry_wait_seconds``).
 
-``call_after_provider_wait`` is the same rule for a caller with no step around it, such as
-the planner: one wait, then the call once more.
+``call_after_provider_wait`` is the rule for a caller with no step around it, such as the
+planner. Where the provider said to come back later (a limit or an outage,
+``PROVIDER_WAIT_CODES``) it waits once, then makes the call once more. A timeout or a lost
+connection is raised as it came: the SDK's own retry already made that request again at
+once, and a planner call that timed out has used its whole time budget.
 
 The SDK's own retry (``model_call_max_retries``, default 1) already waits the provider's
 Retry-After, when it is at most 60 seconds, before its one retry. The wait here comes after
@@ -48,6 +51,9 @@ _LOG_PREFIX = '[ORCHESTRATION_MODEL]'
 # A model request that timed out or lost its connection is made again after this wait, as a
 # read-only step's retry in place is.
 TRANSIENT_MODEL_RETRY_WAIT_SECONDS = 1.5
+# The failures in which the provider said to come back later: a caller with no step around
+# it waits these out once. A timeout or a lost connection is not one of them.
+PROVIDER_WAIT_CODES = frozenset({'provider_rate_limited', 'provider_http_error'})
 _TIMEOUT_ERROR_TYPES = frozenset({'APITimeoutError', 'ConnectTimeout', 'ReadTimeout', 'WriteTimeout', 'PoolTimeout'})
 
 
@@ -150,17 +156,18 @@ def log_model_provider_failure(failure, *, stage, waiting_seconds=None, extra=No
 
 
 def call_after_provider_wait(call, *, stage, sleep=None, extra=None):
-    """Make a model call; after a provider condition that passes, wait and make it once more.
+    """Make a model call; where the provider said to come back later, wait and make it once more.
 
-    The wait is the provider's Retry-After where it gave one, a minute for a limit, and
-    ``TRANSIENT_MODEL_RETRY_WAIT_SECONDS`` otherwise. A second failure is raised as it came.
-    ``sleep`` is the clock the wait uses; tests pass their own.
+    Only a limit or an outage waits (``PROVIDER_WAIT_CODES``). The wait is the provider's
+    Retry-After where it gave one, a minute for a limit, and
+    ``TRANSIENT_MODEL_RETRY_WAIT_SECONDS`` otherwise. Any other failure, and a second
+    failure, is raised as it came. ``sleep`` is the clock the wait uses; tests pass their own.
     """
     try:
         return call()
     except Exception as error:
         failure = model_provider_failure(error)
-        if failure is None:
+        if failure is None or failure.get('code') not in PROVIDER_WAIT_CODES:
             raise
         seconds = provider_wait_seconds(failure)
         log_model_provider_failure(failure, stage=stage, waiting_seconds=seconds, extra=extra)
@@ -174,6 +181,7 @@ def _wait(seconds):
 
 
 __all__ = [
-    'ModelProviderUnavailableError', 'RATE_LIMIT_RETRY_WAIT_SECONDS', 'TRANSIENT_MODEL_RETRY_WAIT_SECONDS',
+    'ModelProviderUnavailableError', 'PROVIDER_WAIT_CODES', 'RATE_LIMIT_RETRY_WAIT_SECONDS',
+    'TRANSIENT_MODEL_RETRY_WAIT_SECONDS',
     'call_after_provider_wait', 'log_model_provider_failure', 'model_provider_failure', 'provider_wait_seconds',
 ]
