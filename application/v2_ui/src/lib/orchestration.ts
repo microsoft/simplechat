@@ -118,6 +118,8 @@ export interface OrchestrationTurnContinuation {
     round_limit?: number;
 }
 
+export type OrchestrationWaitingOn = 'person' | 'work';
+
 export interface OrchestrationAttempt {
     run_id?: string;
     turn_id?: string | null;
@@ -130,6 +132,11 @@ export interface OrchestrationAttempt {
     latest_attempt_run_id?: string;
     /** Present on a failed attempt whose turn is still in progress: the server goes on from it. */
     turn_continues?: OrchestrationTurnContinuation;
+    /**
+     * Who a waiting run waits on (from 1.0.82): `person` while a step waits for their answers or
+     * credentials, `work` while the server goes on by itself. Absent when the run is not waiting.
+     */
+    waiting_on?: OrchestrationWaitingOn;
     finalization_status?: OrchestrationFinalizationStatus;
     message_saved?: boolean;
     outputs?: OrchestrationOutput[];
@@ -257,7 +264,10 @@ export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAtte
             ? { generated_artifacts: readGeneratedArtifacts({ ...metadata, ...data }) } : {}),
         ...(Array.isArray(data.export_catalog) ? { export_catalog: data.export_catalog } : {}),
         ...(deliverableStates ? { deliverable_states: deliverableStates } : {}),
-        ...(turnContinues ? { turn_continues: turnContinues } : {}),
+        // Always present, so a newer read on which the turn no longer goes on replaces an older one.
+        turn_continues: turnContinues,
+        // Always present, so a newer read that is no longer waiting replaces an older answer.
+        waiting_on: data.waiting_on === 'person' || data.waiting_on === 'work' ? data.waiting_on : undefined,
     };
 }
 
@@ -310,6 +320,49 @@ export function isOrchestrationRunPending(run: OrchestrationAttempt & { status?:
 
 export function isOrchestrationRunWaiting(run: OrchestrationAttempt & { status?: string | null }): boolean {
     return run.status === 'waiting' || run.outcome === 'waiting';
+}
+
+/**
+ * Whether a waiting run waits on the person (from 1.0.82): their form or their credentials.
+ *
+ * Only the server's word that it goes on by itself (`waiting_on: 'work'`) makes a waiting run
+ * the server's work. A run that waits on the person shows their form, not a working state.
+ */
+export function isOrchestrationRunWaitingOnPerson(
+    run: OrchestrationAttempt & { status?: string | null },
+): boolean {
+    return run.status === 'waiting' && run.waiting_on !== 'work';
+}
+
+/**
+ * Whether the server still has the run open (from 1.0.82): pending, or a failed attempt the
+ * server goes on from with another. The page follows such a run until the server settles it.
+ */
+export function isOrchestrationRunOpen(run: OrchestrationAttempt & { status?: string | null }): boolean {
+    return isOrchestrationRunPending(run) || Boolean(run.turn_continues);
+}
+
+/**
+ * Whether a failed attempt is not its turn's end (from 1.0.82): the server says it goes on with
+ * another attempt (`turn_continues`), which it prepares or has started by itself.
+ *
+ * The attempt's reply then does not show its failure or offer Retry: the turn is still being
+ * worked on. The server stops saying so when no attempt will follow, and the failure shows.
+ */
+export function isOrchestrationAttemptContinuing(attempt: OrchestrationAttempt): boolean {
+    return Boolean(attempt.turn_continues);
+}
+
+/**
+ * Whether the page shows the run as working, with Stop (from 1.0.82).
+ *
+ * Any run the server reports as open or still publishing: running, waiting on its own work (a
+ * scheduled check, the next automatic continuation), publishing its final message, or a failed
+ * attempt the server goes on from. In test run 18 a reload lost the working state and Stop of
+ * runs the server was still advancing, because only a running run that was not waiting counted.
+ */
+export function isOrchestrationRunWorking(run: OrchestrationAttempt & { status?: string | null }): boolean {
+    return isOrchestrationRunOpen(run) && !isOrchestrationRunWaitingOnPerson(run);
 }
 
 const SETTLED_RUN_STATUSES: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled', 'superseded']);

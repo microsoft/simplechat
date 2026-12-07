@@ -2,6 +2,29 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.82)**
+
+#### Bug Fixes
+
+*   **The Page Pauses Its Checks While The Sign-In Needs Renewing, And Renews It In Place**
+    *   In test run 18 the platform's own sign-in ended for nine open tabs. The page showed its banner but kept polling, and 319 polls failed in one minute. The banner offered only the app's own sign-in, in a new tab, which does not renew the platform's session.
+    *   Every read now waits at one shared gate while the session needs renewing, so all pollers pause together. They go on by themselves once the session is renewed. A read its owner stops while waiting is dropped, never sent later. Writes are still refused at once.
+    *   When the platform's sign-in ended, the banner offers **Renew sign-in**. This is a top-level navigation through the platform's sign-in that returns to the same conversation, without a prompt while the identity provider's session is still valid. When SimpleChat's own session ended, the banner keeps the sign-in in a new tab.
+    *   (Ref: `appSessionStore.ts`, `apiClient.ts`, `SessionNotice.tsx`, `idleSessionRuntime.ts`, `test_v2_page_session_and_run_restore.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
+*   **Runs The Server Is Still Advancing Show As Working, With Stop, After A Reload**
+    *   After a reload, runs that were still working showed no working state and no Stop. A form answered in another tab left its run's own tab with neither the form nor Stop.
+    *   Any run the server reports as open or still publishing now shows as working, with Stop. This covers a running run, a run waiting on the server's own work (such as the next automatic continuation), a run publishing its final message, and a failed attempt the server goes on from. In that last case the page follows the next attempt, including for runs restored from the tab's storage.
+    *   Run rows now say who a waiting run waits on (`waiting_on`: `person` or `work`), read from each waiting step's typed wait. A run waiting on the person shows their form and no Stop. When a followed run stops or starts waiting on the person, the page re-reads the conversation's forms, so a form answered in another tab clears.
+    *   A run waiting on the server's own work now keeps the composer busy with Stop, as a running run does.
+    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationStore.ts`, `Composer.tsx`, `orchestrationResume.ts`, `orchestrationController.ts`, `userInput.ts`, `UserInputCards.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_orchestration_run_hydration_routes.py`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
+*   **A Reply Says The Turn Is Still Being Worked On While The Server Gathers More By Itself**
+    *   In test run 18A an answer said that part of what was asked was not found. Its reply showed "I couldn't finish all of this request" and offered Retry while the server prepared the attempt that gathers more, which started on its own 27 seconds later.
+    *   While the server says it goes on past a failed attempt (`turn_continues`), that attempt's reply hides its failure text and offers no Retry. Instead it says the answer is still being worked on and that another attempt is gathering more.
+    *   If the server stops saying so, or no next attempt follows, the failure and its Retry controls show as before.
+    *   (Ref: `orchestration.ts`, `orchestrationStore.ts`, `orchestrationController.ts`, `OrchestrationRecoveryNotice.tsx`, `MessageList.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_v2_orchestration_one_turn.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
 ### **(v1.0.79)**
 
 #### Bug Fixes
@@ -23,6 +46,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A failed web search now records the provider run's status, its incomplete reason, whether a run was read, and the type names along the error's cause chain. Each is a closed name; no provider text is recorded.
     *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
     *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
 
 ### **(v1.0.78)**
 

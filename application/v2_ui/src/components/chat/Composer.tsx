@@ -28,8 +28,7 @@ import {
 } from 'lucide-react';
 import { currentConversationEpoch, useChatStore, type ComposerOptions } from '../../stores/chatStore';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
-import { selectActiveTurnRunInFlight, selectPlan, useOrchestrationStore } from '../../stores/orchestrationStore';
-import { isOrchestrationRunWaiting } from '../../lib/orchestration';
+import { selectComposerRunInFlight, selectPlan, useOrchestrationStore } from '../../stores/orchestrationStore';
 import { useCollaborationStore } from '../../stores/collaborationStore';
 import { useUserSettingsStore } from '../../stores/userSettingsStore';
 import { sendCollaborationTyping } from '../../lib/collaboration';
@@ -1763,15 +1762,9 @@ export function Composer({
         stopTyping();
     };
 
-    // A durable wait stays tracked, but does not own the composer's stream or Stop button.
-    const activePlanInFlight = useOrchestrationStore((state) => {
-        const conversationId = activeConversationId ?? '';
-        const turnId = state.activeTurns[conversationId];
-        const plan = turnId ? selectPlan(state, conversationId, turnId) : null;
-        const recovery = plan ? state.runRecovery[plan.run_id] : undefined;
-        const waiting = recovery ? isOrchestrationRunWaiting(recovery) : plan?.status === 'waiting';
-        return selectActiveTurnRunInFlight(state, conversationId) && !waiting;
-    });
+    // A run waiting on the person shows their form; any other run this page follows owns Stop.
+    const activePlanInFlight = useOrchestrationStore((state) =>
+        selectComposerRunInFlight(state, activeConversationId ?? ''));
     /** Stop the visible stream's owner, not another orchestration running in the background. */
     const handleStop = () => {
         if (activeConversationId && (useChatStore.getState().orchestrationSurface || (!streaming && activePlanInFlight))
