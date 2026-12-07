@@ -61,6 +61,47 @@ gave the available columns but not:
 
 The `category` of a finding described only its first missing name.
 
+## Issue 4: the failure texts named finance, and asked for a rule on attempts the server retried (run 18A)
+
+Run 18A repeated run 18 on the same build (1.0.64), with gather-again on.
+
+- `calculation_program_invalid` said "No financial result was published." FAA-04, the case
+  where this happened, is a gate turnaround-time calculation.
+- `calculation_rule_undefined` ended with "Say which rule to use and ask again." That text
+  showed on attempts the server then retried by itself.
+
+### Root cause
+
+- The `calculation_program_invalid` text was written for the financial cases that first met it.
+- Each failure has one message (`FAILURE_MESSAGES`). That message is the step's own summary,
+  error and failure, which the step list shows as soon as the step fails. The server decides
+  whether another attempt follows only after the attempt ends. A message that tells the
+  person what to do is shown before it is known whether the person needs to do anything.
+
+### FAA-04: why its programs were invalid on the first try (recorded, not changed)
+
+FAA-04 failed `calculation_program_invalid` on four attempts in run 18A and on none in run 18.
+The build and the case were the same, so this was a difference in the model's programs, not in
+the code. The run's logs show:
+
+- Turn 1, attempt 1. The first program had an invalid expression in a `project` step. The
+  next four programs each failed the program's JSON schema (`relational_spec_invalid`, check
+  `schema`). The second, third and fourth of those were the same finding again, so the repeat
+  rule ended the attempt after 5 of its 24 calls.
+- Turn 1, attempt 2. It was given the same schema finding, met it twice more, and ended on the
+  repeat after 2 calls.
+- Turn 2, attempt 1. The author stated that an operation does not exist. It was refuted with
+  the operation contracts, then made the statement again, which stands. That ends the step
+  `relational_not_expressible`, a `calculation_program_invalid` that is not retried as is.
+  The next attempt completed.
+- Turn 3, attempt 1. A schema finding, then `tabular_transformation_case_branch_is_invalid`
+  in a `derive` step twice. It ended on the repeat after 3 calls. The next attempt completed.
+
+The logs name the finding's category and check, but not which schema field the program
+broke, so this record cannot say what the author kept getting wrong. Each of these attempts
+ended on the existing repeat rule, well inside its call budget: the author was given the same
+finding and returned the same fault.
+
 ## Technical details
 
 ### Files modified
@@ -68,6 +109,8 @@ The `category` of a finding described only its first missing name.
 - `application/single_app/functions_orchestration_native_results.py`
 - `application/single_app/functions_tabular_relational.py`
 - `application/single_app/functions_tabular_merge.py`
+- `application/single_app/functions_orchestration_schema.py` (the two failure texts and
+  `FAILURE_NEXT_STEPS`)
 - `application/single_app/config.py` (version)
 - `functional_tests/test_orchestration_run18_calculation_rules.py` (new)
 - `functional_tests/test_orchestration_relational_results.py`
@@ -143,6 +186,20 @@ The relational schema text is unchanged, so the planner goldens did not move.
   result and, in `_execute_preparation`, before `profile_sha256` is computed, so the digest
   covers what the author is shown.
 
+### Failure texts (`functions_orchestration_schema.py`)
+
+- `calculation_program_invalid` now reads: "The complete calculation could not be expressed by
+  a valid deterministic program, so no calculated result was published."
+- `calculation_rule_undefined` states only what happened: "The selected sources don't define
+  a rule this calculation needs, such as how to value an item or which threshold applies, so
+  no result was published."
+- The new `FAILURE_NEXT_STEPS` holds what the person can do, by failure code. For
+  `calculation_rule_undefined` that is "Say which rule to use and ask again."
+  `failure_causes` adds it to the attempt's reply, and only there. When the server goes on
+  to another attempt, the page holds that reply back (`turn_continues`, which was already in
+  place). So the ask is no longer in the step list, the step's error or the step's failure,
+  which are shown before the next attempt is decided.
+
 ## Testing
 
 `functional_tests/test_orchestration_run18_calculation_rules.py` reproduces each case:
@@ -159,6 +216,9 @@ The relational schema text is unchanged, so the planner goldens did not move.
 - The cut reasons, the budget order, and withdrawal under the preparation's limit, including
   an end-to-end preparation.
 - Only a statement that stands maps to `calculation_rule_undefined`.
+- **Run 18A:** the `calculation_program_invalid` text names no domain. A step that ends
+  `calculation_rule_undefined` has a summary, error and failure that state only what happened.
+  Its reply adds "Say which rule to use and ask again.", and no other failure gains text.
 
 `test_orchestration_relational_results.py` drives the whole step:
 
@@ -186,7 +246,7 @@ Targeted test files, one pytest process each, all passing:
 
 | Test file | Tests |
 |---|---|
-| `test_orchestration_run18_calculation_rules.py` | 11 |
+| `test_orchestration_run18_calculation_rules.py` | 13 |
 | `test_orchestration_relational_results.py` | 56 |
 | `test_orchestration_native_results.py` | 84 |
 | `test_tabular_relational_operations.py` | 114 |
@@ -197,6 +257,12 @@ Targeted test files, one pytest process each, all passing:
 | `test_orchestration_correction_rule.py` | 6 |
 | `test_orchestration_run15_findings.py` | 7 |
 | `test_orchestration_run8_findings.py` | 10 |
+| `test_orchestration_run12_findings.py` | 17 |
+| `test_orchestration_progress_ledger.py` | 10 |
+| `test_orchestration_automatic_continuation.py` | 19 |
+| `test_orchestration_plan_revision.py` | 11 |
+| `test_orchestration_run13_findings.py` | 24 |
+| `test_orchestration_run14_engine.py` | 6 |
 | Planner `*_off_golden` tests | unchanged, passing |
 
 ### Before and after
@@ -208,5 +274,7 @@ Targeted test files, one pytest process each, all passing:
 | A column of text alone | Profile counts only | Distinct values with counts, or a typed reason it is not listed |
 | A step-id prefix not in the input | Available columns only, first name's category | Input prefixes, what each prefix names, same-named input columns, and each name's category |
 | A different rule after the contract | Stands | Stands (unchanged) |
+| `calculation_program_invalid` text | "No financial result was published." | "…so no calculated result was published." |
+| "Say which rule to use and ask again." | In the step list, the step's error and the reply | In the attempt's reply only, which the page holds back when the server goes on |
 
 Not verified: a run through the deployed application.

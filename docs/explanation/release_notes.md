@@ -23,6 +23,11 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The preparation now lists the distinct values of every column with text, with how often each occurs, within the existing limits. A list that is cut says why, in `text_values_not_listed`: `more_distinct_values_than_listed`, `table_limit` or `preparation_limit`. Lists give way to the preparation's size limit, last first, before that limit would refuse the preparation.
     *   (Ref: `functions_tabular_merge.py` `_column_values`, `withdraw_text_column_listings`, `functions_orchestration_native_results.py` `_execute_preparation`, `test_tabular_formatted_numbers_and_column_profile.py`)
 
+*   **Calculation Failure Texts Fit Any Calculation And Ask For A Rule Only In The Reply**
+    *   `calculation_program_invalid` said "No financial result was published", including on a gate turnaround-time calculation. It now says no calculated result was published.
+    *   "Say which rule to use and ask again" was part of the `calculation_rule_undefined` failure itself, so the step list showed it as soon as the step failed, including on attempts the server then retried by itself. The failure now states only what happened. The ask is added to the attempt's reply only, which the page holds back when the server goes on to another attempt.
+    *   (Ref: `functions_orchestration_schema.py` `FAILURE_MESSAGES`, `FAILURE_NEXT_STEPS`, `failure_causes`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`)
+
 ### **(v1.0.75)**
 
 #### New Features

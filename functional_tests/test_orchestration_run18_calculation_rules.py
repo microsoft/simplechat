@@ -18,6 +18,10 @@ This test ensures that the three causes found in run 18 are answered with typed 
 - TRIB-04 a1: a rule the server refuted as declarable does not stand when it is stated again
   unchanged. The refusal is returned again with what the author's last program lacks to state
   the rule (its rule_fields gap). Only a statement the server cannot refute stands.
+
+And two findings of run 18A: a calculation failure is stated for any calculation, not as a
+financial one, and the ask for the rule is made only in the attempt's reply, never in the
+step's own failure, which the step list shows before any next attempt is decided.
 """
 
 from copy import deepcopy
@@ -406,6 +410,45 @@ def test_only_a_statement_the_server_cannot_refute_is_calculation_rule_undefined
     assert native._failure({"step_id": "calculate"}, again, "execution")["failure"]["calculation_cause"] != (
         "calculation_rule_undefined"
     )
+
+
+# --- Run 18A: what a calculation failure says, and where -------------------------------------
+
+ASK_FOR_THE_RULE = "Say which rule to use and ask again."
+
+
+def test_a_calculation_failure_is_stated_for_any_calculation():
+    """FAA-04, a gate turnaround-time calculation, was told no financial result was published."""
+    schema = importlib.import_module("functions_orchestration_schema")
+    assert schema.build_failure("calculation_program_invalid")["message"] == (
+        "The complete calculation could not be expressed by a valid deterministic program, so no "
+        "calculated result was published."
+    )
+
+
+def test_only_the_reply_asks_for_the_rule_never_the_steps_own_failure():
+    """The step list shows a step's failure as it happens, before any next attempt is decided."""
+    native = _native()
+    schema = importlib.import_module("functions_orchestration_schema")
+    told = [_told(_refused(_statement(RULE), {}))]
+    stands = native._judge_author_statement(_statement("materiality threshold"), {}, told)
+    standing = TabularRelationalError(native.PROGRAM_NOT_EXPRESSIBLE, detail={"check": "author_statement"},
+                                      feedback={"author_reason": "No source states it.", **stands})
+    result = native._failure({"step_id": "calculate"}, standing, "execution")
+    fact = schema.FAILURE_MESSAGES["calculation_rule_undefined"]
+    # The step's summary, its error and its failure state only what happened.
+    assert result["summary"] == result["error"] == fact
+    assert schema.safe_failure(result["failure"])["message"] == fact
+    assert ASK_FOR_THE_RULE not in json.dumps(result)
+    # The reply of the attempt says what the person can do. The page holds that reply back
+    # when the server goes on to another attempt by itself (turn_continues).
+    assert schema.failure_causes([result["failure"]]) == [f"{fact} {ASK_FOR_THE_RULE}"]
+    assert schema.failure_explanation([result["failure"]]) == (
+        f"I couldn't complete this request.\n\n{fact} {ASK_FOR_THE_RULE}"
+    )
+    # Another calculation failure gains nothing.
+    invalid = schema.build_failure("calculation_program_invalid")
+    assert schema.failure_causes([invalid]) == [invalid["message"]]
 
 
 if __name__ == "__main__":

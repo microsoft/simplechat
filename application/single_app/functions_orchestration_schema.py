@@ -3335,16 +3335,19 @@ FAILURE_MESSAGES = {
     'result_not_ready': 'Required computation is still pending. Its result is not ready to consume.',
     'result_commit_unconfirmed': 'The producer stopped before its retained completion checkpoint was confirmed. Its work will not be repeated automatically.',
     'result_partial': 'Required work produced only an explicitly limited partial result.',
+    # A calculation of any kind, not only a financial one (from 1.0.81: run 18A showed
+    # "financial" on a gate turnaround-time calculation).
     'calculation_program_invalid': (
-        'The complete calculation could not be expressed by a valid deterministic program. '
-        'No financial result was published.'
+        'The complete calculation could not be expressed by a valid deterministic program, so no '
+        'calculated result was published.'
     ),
     'generation_incomplete': (
         'The calculation program generation did not complete, so no unverified calculation was used.'
     ),
+    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply (from 1.0.81).
     'calculation_rule_undefined': (
         "The selected sources don't define a rule this calculation needs, such as how to value an "
-        'item or which threshold applies. No result was published. Say which rule to use and ask again.'
+        'item or which threshold applies, so no result was published.'
     ),
     'relationship_grain_invalid': (
         'The declared relationship did not match the complete source grains. Valid split or '
@@ -3677,6 +3680,15 @@ def failure_repeats_on_retry(failure):
 
 ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this answer may be incomplete.'
 
+# What the person can do about a failure, by code. It is said only in the reply of the attempt
+# that failed (``failure_causes``), never in the step's own failure (from 1.0.81). A step's
+# failure is shown in the step list as it happens, before the server decides whether another
+# attempt follows by itself. The reply is held back when one does (``turn_continues``). In run
+# 18A, "Say which rule to use and ask again" showed on attempts the server then retried.
+FAILURE_NEXT_STEPS = {
+    'calculation_rule_undefined': 'Say which rule to use and ask again.',
+}
+
 
 def failure_heading(*, partial=False, cancelled=False):
     """The one sentence that opens a reply whose run did not complete."""
@@ -3693,7 +3705,11 @@ def failure_causes(failures):
     """
     stated = [safe_failure(value) for value in failures or []]
     causes = [failure for failure in stated if failure.get('code') != 'dependency_unavailable'] or stated
-    return list(dict.fromkeys(failure['message'] for failure in causes))
+    return list(dict.fromkeys(
+        f"{failure['message']} {FAILURE_NEXT_STEPS[failure['code']]}" if failure['code'] in FAILURE_NEXT_STEPS
+        else failure['message']
+        for failure in causes
+    ))
 
 
 def failure_explanation(failures, *, partial=False, cancelled=False, answered=False):
