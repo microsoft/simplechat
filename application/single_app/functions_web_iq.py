@@ -8,7 +8,7 @@ import os
 import re
 import time
 from urllib.parse import urlsplit
-from uuid import uuid4
+import uuid
 
 import requests
 from azure.core.exceptions import AzureError
@@ -318,7 +318,7 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
     # This record opens one invocation, named by its id, and one record closes it: its run,
     # or not_started when nothing ran (from 1.0.23).
     envelope = {"version": "orchestration-external-acquisition-v1", "kind": "web_iq",
-                "phase": "definition", "invocation": uuid4().hex, "configuration": snapshot,
+                "phase": "definition", "invocation": uuid.uuid4().hex, "configuration": snapshot,
                 "result_types": selected}
     if invocation_capture is not None:
         invocation_capture(invocation_source_type, settings=settings, source=envelope)

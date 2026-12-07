@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, AsyncIterator, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
-from uuid import uuid4
+import uuid
 
 import requests
 import aiohttp
@@ -490,7 +490,7 @@ def _captured_foundry_definition(definition, agent_id, endpoint, api_version, ca
     # no run exists for it closes it (from 1.0.23).
     return {
         "version": EXTERNAL_ACQUISITION_VERSION, "kind": "foundry", "phase": "definition",
-        "invocation": uuid4().hex, "binding": FOUNDRY_OBSERVED_RUN, "endpoint": endpoint,
+        "invocation": uuid.uuid4().hex, "binding": FOUNDRY_OBSERVED_RUN, "endpoint": endpoint,
         "api_version": api_version, "definition": deepcopy(value),
     }
 

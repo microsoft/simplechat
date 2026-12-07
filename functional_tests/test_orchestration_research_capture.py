@@ -599,7 +599,7 @@ def _fail_the_last_search(state, monkeypatch, fails):
                 yield response
 
         monkeypatch.setattr(agent_type, "invoke", invoke_or_fail)
-        return
+        return []
     create_client = agent_type.create_client
     reads = []
 

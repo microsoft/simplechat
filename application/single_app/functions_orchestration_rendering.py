@@ -2158,7 +2158,6 @@ def check_prepared_file_content(
     ):
         return None
     # Imported here: this module loads without the application's owners.
-    import logging
     from functions_appinsights import log_event, workflow_log_context
 
     issues = []

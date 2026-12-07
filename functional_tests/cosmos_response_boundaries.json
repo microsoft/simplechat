@@ -6969,10 +6969,10 @@
         "inherited_bases": [
           "AtomicMemoryContainer"
         ],
-        "imports_sha256": "73921e755682ff9cd971c32046c0c6b1845aac6df2889cb80bfe355dbeb67cb9"
+        "imports_sha256": "732928421f2c1c4b36a8ddd41b63aad5790ac741242ee4a47adf8da9cb3e9962"
       },
       "classification": "sdk-default",
-      "contract": "Inherits the installed-SDK CosmosDict point/write defaults, ETag/CAS, transaction and plain-query behavior from AtomicMemoryContainer; only accepts SDK read timeout keyword arguments. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Inherits the installed-SDK CosmosDict point/write defaults, ETag/CAS, transaction and plain-query behavior from AtomicMemoryContainer; only accepts SDK read timeout keyword arguments. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.69: the boundary's own AST is unchanged; the module's `from uuid import uuid4` became `import uuid` (CodeQL), which changed only the module/import fingerprint.",
       "tests": [
         "functional_tests/test_workflow_chat_execution.py"
       ]
@@ -8396,10 +8396,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e6733302b5c09332f2a892e332f617e8e96ac9c10c0b6d5c4273866e1eb682c9"
+        "module_sha256": "aa396c2ece7cf6ca618bd65ffa715a79c3e781bae315c73ee17f853d7ad0d952"
       },
       "classification": "sdk-compatible",
-      "contract": "Unchanged query owner consumes plain query-row dictionaries through get(), then passes scalar upload fields to the external file-input boundary; conversation partition routing is verified. The real-module SDK witness also verifies point wrappers, upload filtering, size limits and deduplication with Blob I/O isolated. Azure project URL validation changes separate helpers/imports, not this query consumer. No point response or exact-dict sink.",
+      "contract": "Unchanged query owner consumes plain query-row dictionaries through get(), then passes scalar upload fields to the external file-input boundary; conversation partition routing is verified. The real-module SDK witness also verifies point wrappers, upload filtering, size limits and deduplication with Blob I/O isolated. Azure project URL validation changes separate helpers/imports, not this query consumer. No point response or exact-dict sink. Re-review at 1.0.69: the boundary's own AST is unchanged; the module's `from uuid import uuid4` became `import uuid` (CodeQL), which changed only the module/import fingerprint.",
       "tests": [
         "functional_tests/test_agent_credential_owner_runtime.py::test_foundry_chat_upload_query_owner_contract",
         "functional_tests/test_foundry_orchestration_polling_budget.py::test_recent_chat_upload_inputs_consume_sdk_query_rows"
