@@ -81,7 +81,7 @@ from functions_orchestration_result_contracts import (
     narrative_result_ready, uses_available_information,
 )
 from functions_orchestration_result_runtime import (
-    decode_step_result, raise_source_service_failure, read_complete_input, read_result_document_citations,
+    CALCULATION_INPUTS_LEFT_OUT, CALCULATION_INPUTS_NOT_SINGLE, decode_step_result, raise_source_service_failure, read_complete_input, read_result_document_citations,
     qualified_calculation_answer_ready, require_result_service, resolve_step_inputs,
     retain_gather_result, validate_task_diagnostics, validate_task_outputs,
 )
@@ -753,7 +753,11 @@ def _recorded_observation_codes():
     # Imported here: the calculation engine is loaded where a calculation runs.
     from functions_tabular_relational import CALCULATION_OBSERVATION_CODES
 
-    return (RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES)
+    # An answer step's calculation inputs it could not use, or left out (from 1.0.86).
+    return (
+        RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES,
+        CALCULATION_INPUTS_NOT_SINGLE, CALCULATION_INPUTS_LEFT_OUT,
+    )
 
 
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):

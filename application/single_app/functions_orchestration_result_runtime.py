@@ -115,9 +115,15 @@ def resolve_step_inputs(step, context):
 
 
 CALCULATION_OUTPUTS = ('records', 'lineage', 'coverage')
+# Observation codes a step record keeps for a plan revision (from 1.0.86): an answer step
+# given more than one calculation of its sources, and one that left an earlier one out.
+CALCULATION_INPUTS_NOT_SINGLE = 'calculation_inputs_not_single'
+CALCULATION_INPUTS_LEFT_OUT = 'calculation_inputs_left_out'
 
 
-def _calculation_incomplete(rule, reader=None, *, output_name=None, outputs_not_produced=None, **counts):
+def _calculation_incomplete(
+    rule, reader=None, *, output_name=None, outputs_not_produced=None, qualifying_inputs=None, **counts,
+):
     """A calculation a compose step cannot answer from, with which input and why (from 1.0.8).
 
     ``rule`` is a closed code. The input is named by its output and its producer's step and
@@ -137,6 +143,11 @@ def _calculation_incomplete(rule, reader=None, *, output_name=None, outputs_not_
         )
     if outputs_not_produced:
         diagnostics['outputs_not_produced'] = ','.join(sorted(outputs_not_produced))
+    if qualifying_inputs:
+        # The answer step's own input names, which each read one of the calculations it
+        # counted (from 1.0.86). The step decides from them which to leave out on a last
+        # attempt, and a plan revision is told them.
+        diagnostics['qualifying_inputs'] = tuple(sorted(qualifying_inputs))
     return ResultContractError('result_tabular_calculation_incomplete', rule=rule, diagnostics=diagnostics)
 
 
@@ -157,6 +168,7 @@ def validate_tabular_requirement_readers(step, readers, service):
     calculation_records = []
     calculation_outputs = {}
     preparation_readers = []
+    input_names = {id(reader): name for name, reader in readers.items()}
     for reader in readers.values():
         source_ids = {
             source.get('document_id') for source in reader.lineage_sources()
@@ -304,6 +316,7 @@ def validate_tabular_requirement_readers(step, readers, service):
         raise _calculation_incomplete(
             'calculation_not_single', qualifying[0][0] if qualifying else None, output_name='records',
             calculation_input_count=len(qualifying),
+            qualifying_inputs=[input_names[id(reader)] for reader, _ids in qualifying],
         )
     reader = qualifying[0][0]
     produced = calculation_outputs.get(reader.reference.producer.step_id, set())
@@ -339,6 +352,47 @@ def validate_tabular_requirement_readers(step, readers, service):
         if isinstance(snapshot, dict) and snapshot.get('document_id')
     } != required_ids:
         raise _calculation_incomplete('calculation_sources_differ', coverage_reader)
+
+
+def calculation_inputs_left_out(step, readers, error):
+    """The inputs an answer step leaves out to answer from its plan's own calculation, or ().
+
+    Read only from ``calculation_not_single`` (from 1.0.86): the step counted more than one
+    calculation's complete records of its sources. When exactly one of them is bound to a
+    step of this plan and each other is a result an earlier turn kept, the earlier results
+    are left out, with every input that reads the same earlier calculation (its lineage and
+    coverage). Anything else, such as two calculations of this plan, leaves nothing out.
+    The step's inputs say which is which; nothing is read from content.
+    """
+    diagnostics = getattr(error, 'diagnostics', None)
+    if (
+        not isinstance(error, ResultContractError)
+        or error.code != 'result_tabular_calculation_incomplete'
+        or error.rule != 'calculation_not_single'
+        or not isinstance(diagnostics, dict)
+    ):
+        return ()
+    qualifying = diagnostics.get('qualifying_inputs')
+    if type(qualifying) is not tuple or len(qualifying) < 2:
+        return ()
+    declared = (step or {}).get('inputs') if isinstance((step or {}).get('inputs'), dict) else {}
+
+    def binding(name):
+        value = declared.get(name)
+        found = value.get('binding') if isinstance(value, dict) else None
+        return found if isinstance(found, dict) else {}
+
+    own = [name for name in qualifying if binding(name).get('step_id')]
+    earlier = [name for name in qualifying if binding(name).get('existing_result')]
+    if len(own) != 1 or len(own) + len(earlier) != len(qualifying):
+        return ()
+    producers = {readers[name].reference.producer for name in earlier if name in readers}
+    if len(producers) != len(earlier) or readers[own[0]].reference.producer in producers:
+        return ()
+    return tuple(sorted(
+        name for name, reader in readers.items()
+        if reader.reference.producer in producers and binding(name).get('existing_result')
+    ))
 
 
 def read_complete_input(reader, *, max_bytes=MAX_VALUE_BYTES):

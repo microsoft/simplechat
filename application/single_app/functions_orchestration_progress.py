@@ -204,6 +204,20 @@ def round_limit(settings):
     return value if 0 <= value <= MAX_ROUND_LIMIT else DEFAULT_ROUND_LIMIT
 
 
+def no_revision_follows(settings, attempt_index):
+    """Whether no revised plan can follow this attempt of a turn (from 1.0.86).
+
+    The server asks the planner to revise a failed attempt's plan only while the loop and
+    plan revision are on and a round is left (``automatic_continuation``). A step on an
+    attempt after which none can follow delivers what it can, rather than failing the turn
+    on a fault only a revised plan could remove.
+    """
+    if not reactive_loop_enabled(settings) or not plan_revision_enabled(settings):
+        return True
+    attempt = attempt_index if type(attempt_index) is int and attempt_index >= 1 else 1
+    return attempt - 1 >= round_limit(settings)
+
+
 def partial_input_accepted(context, step_id, producer_step_id):
     """Whether a recovery let this step read that producer's partial result."""
     accepted = getattr(context, 'accepted_partial_inputs', None)
