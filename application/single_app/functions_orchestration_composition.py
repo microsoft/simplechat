@@ -628,14 +628,126 @@ def _delivered_outputs(context, *, images=(), charts=()):
     return delivered
 
 
-def _run_record(step, context):
+def _binding_key(binding):
+    """What an input of a plan step is bound to, the same for every step that reads it (from 1.0.83).
+
+    ``(source, id, output)``: an output of a step of this plan, ``('step', step_id,
+    output_name)``, or a result an earlier turn made, ``('existing', result_id, None)``. One
+    shape for both, so every key is read the same way.
+    """
+    if not isinstance(binding, dict):
+        return None
+    if isinstance(binding.get('existing_result'), str) and binding['existing_result']:
+        return ('existing', binding['existing_result'], None)
+    if isinstance(binding.get('step_id'), str) and isinstance(binding.get('output_name'), str):
+        return ('step', binding['step_id'], binding['output_name'])
+    return None
+
+
+def _input_pieces(step, names):
+    """The results the answer check is given by name: ``{binding key: name}`` (from 1.0.83).
+
+    ``names`` are the names of the step's inputs that are pieces of the check's evidence.
+    """
+    pieces = {}
+    for name, spec in (step.get('inputs') or {}).items():
+        key = _binding_key(spec.get('binding') if isinstance(spec, dict) else None)
+        if key is not None and name in names:
+            pieces.setdefault(key, name)
+    return pieces
+
+
+def _step_reads(entry, pieces):
+    """What one step of the plan reads, as the run's record names it (from 1.0.83).
+
+    A result that is a piece of the check by its name, an output of another step by that step
+    and output, and a result an earlier turn made as one.
+    """
+    reads = []
+    for spec in (entry.get('inputs') or {}).values():
+        key = _binding_key(spec.get('binding') if isinstance(spec, dict) else None)
+        if key is None:
+            continue
+        read = (
+            {'piece': pieces[key]} if key in pieces
+            else {'step_id': key[1], 'output_name': key[2]} if key[0] == 'step'
+            else {'earlier_turn_result': True}
+        )
+        if read not in reads:
+            reads.append(read)
+    return reads
+
+
+def _difference_count(report):
+    """How many differences a public completeness report states (from 1.0.83)."""
+    return sum(
+        len(item['differences']) for item in (report or {}).get('requirements') or ()
+        if isinstance(item, dict) and isinstance(item.get('differences'), list)
+    )
+
+
+# Why an answer whose check says it states a gap in what was gathered is delivered without
+# gathering again (from 1.0.83): the two facts ``answer_is_held`` decides from, and a final
+# answer an earlier step made, which is never written again.
+GAP_NOT_HELD_NOT_THE_TURNS_ANSWER = 'not_the_turns_answer'
+GAP_NOT_HELD_ATTEMPT_NOT_ADMITTED = 'attempt_not_admitted'
+GAP_NOT_HELD_RETAINED = 'retained_final_answer'
+
+
+def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_gaps, reason=None):
+    """Record why an answer that states a gap is delivered without gathering again (from 1.0.83).
+
+    The step does not write the turn's answer, or its attempt was not admitted to hold one: a
+    later attempt, one nothing follows, a plan with nothing that gathers or with a step that acts
+    outside the conversation, or the setting off (``gather_again_admitted``). A retained final
+    answer gives its own ``reason``. In run 18A three answers stated a gap and were delivered at
+    once, and nothing said why. The reason goes on the step's report and in the turn's ledger,
+    and the log adds the attempt's index and whether it is followed. Returns the reason.
+    """
+    reason = reason or (
+        GAP_NOT_HELD_NOT_THE_TURNS_ANSWER
+        if step['step_id'] != getattr(context, 'completeness_final_step', None)
+        else GAP_NOT_HELD_ATTEMPT_NOT_ADMITTED
+    )
+    report['gather_again_skipped'] = reason
+    ledger_of(context).append(
+        'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
+        capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
+        outcome='delivered', rule=reason,
+    )
+    log_event(
+        '[ORCHESTRATION_EXECUTOR] Answer states a gap in what was gathered and is delivered without gathering again.',
+        extra={
+            **workflow_log_context(
+                run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+            ),
+            'stage': 'gather_again', 'gather_again_skipped': reason,
+            'stated_gap_requirement_count': len(stated_gaps),
+            'attempt_index': getattr(context, 'attempt_index', 1),
+            'failure_followed': getattr(context, 'failure_followed', False) is True,
+            'check_status': state.get('status'), 'delivered_with_gaps': delivered_with_gaps,
+        },
+    )
+    return reason
+
+
+def _run_record(step, context, pieces=None):
     """The run's own record, which a statement about the run's own work is checked against.
 
     Every step of the approved plan in order, with its capability, title, what it delivers and
     its state: completed, failed, this step (the one writing the answer), not run yet, or
     disabled; and the files the run has made so far. A statement such as "The separate internal
     working memo was left unchanged" is about the run, not its sources (from 1.0.56).
+
+    From 1.0.83 each step also says what it reads and the file it makes, from the approved plan.
+    ``pieces`` maps what an input is bound to (``_binding_key``) to the name of the piece of the
+    check that holds it, so a step that reads the same result as the answer step names it as
+    that piece. A render step names the file it makes whether or not it has run: the list of
+    files holds only those already made, and before, "Reconciliation CSV: a 20-record register"
+    was checked against an empty list while the step exporting it was still to run.
     """
+    pieces = pieces or {}
     completed = set(getattr(context, '_completed_result_step_ids', None) or ()) | set(
         getattr(context, 'task_results', None) or {}
     )
@@ -653,6 +765,11 @@ def _run_record(step, context):
             else 'completed' if entry['step_id'] in completed
             else 'not_run_yet'
         )
+        reads = _step_reads(entry, pieces)
+        arguments = entry.get('arguments') if isinstance(entry.get('arguments'), dict) else {}
+        makes = {
+            key: arguments[key] for key in ('file_name', 'output_format') if isinstance(arguments.get(key), str)
+        } if entry.get('role') == 'render' and isinstance(arguments.get('file_name'), str) else {}
         steps.append({
             'step_id': entry['step_id'], 'capability_id': entry.get('capability_id'),
             **({'title': entry['title']} if isinstance(entry.get('title'), str) else {}),
@@ -661,6 +778,8 @@ def _run_record(step, context):
                 item['description'] for item in entry.get('deliverable_context') or ()
                 if isinstance(item, dict) and isinstance(item.get('description'), str)
             ],
+            **({'reads': reads} if reads else {}),
+            **({'makes_file': makes} if makes else {}),
         })
     if not steps:
         return None
@@ -670,7 +789,10 @@ def _run_record(step, context):
         if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
     ]
     return {
-        'record': "Every step of this run's approved plan, in order, and the files the run has made.",
+        'record': (
+            "Every step of this run's approved plan, in order, with its state, what it reads and the "
+            "file it makes; and the files the run has made so far."
+        ),
         'steps': steps, 'files': files,
     }
 
@@ -926,7 +1048,13 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 step, context, diagnostic,
                 '[ORCHESTRATION_EXECUTOR] Retained final-answer verification unavailable.',
             ),
-            delivered=_delivered_outputs(context), run_record=_run_record(step, context),
+            # The step's other outputs are the run's own results: a statement about the run's work
+            # is asked with them and the run's record, which names them (from 1.0.83).
+            delivered=_delivered_outputs(context),
+            run_record=_run_record(step, context, pieces={
+                ('step', step['step_id'], name): name for name in legacy_evidence
+            }),
+            results=tuple(legacy_evidence),
         )
         # A retained final answer is never corrected: its findings are reported with it.
         _answer_check_logged(step, context, state, retained=True)
@@ -942,6 +1070,14 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
             },
         )
     checked = {**result, 'task_completeness': public_completeness_report(state)}
+    stated_gaps = stated_gap_requirements(state)
+    if stated_gaps:
+        # A final answer an earlier step made is never written again, so it is not held to
+        # gather again. The record says so (from 1.0.83).
+        _gap_not_held(
+            step, context, state, checked['task_completeness'], stated_gaps,
+            delivered_with_gaps=state['status'] != 'complete', reason=GAP_NOT_HELD_RETAINED,
+        )
     if state['status'] != 'complete' and answer_deliverable_with_gaps(state):
         # Delivered with what the check left unmet stated after it, as a composed answer is
         # (from 1.0.51). Before, any finding withheld a retained final answer.
@@ -958,6 +1094,8 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                     1 for item in checked['task_completeness'].get('requirements') or ()
                     if item.get('status') != 'satisfied'
                 ),
+                # The differences the note states, delivered with the answer (from 1.0.83).
+                'difference_count': _difference_count(checked['task_completeness']),
             },
         )
         return checked
@@ -1521,7 +1659,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         },
                     )
                 # This is an explicit new checking attempt, never a replay of an ambiguous correction.
-                if saved_completeness and saved_completeness.get('status') in ('verification_unavailable', 'incomplete'):
+                # A check that left only what an answer is delivered with is final: the answer it
+                # assessed is delivered as it stands, without a model call, as a held answer whose
+                # check passed always was (from 1.0.83). It is the check of an answer held to
+                # gather again; before, it was checked again, which suited only a check that failed.
+                if (
+                    saved_completeness and saved_completeness.get('status') in ('verification_unavailable', 'incomplete')
+                    and not answer_deliverable_with_gaps(saved_completeness)
+                ):
                     if saved_completeness['status'] == 'verification_unavailable':
                         saved_completeness['retry_semantic_error'] = saved_completeness.get('reason_code')
                     saved_completeness.update(
@@ -1793,9 +1938,12 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # The evidence table the server appends to a native audit answer is the server's
                 # own text, which the claim check does not number or check.
                 server_owned=(render_native_audit(audit_contract),) if audit_contract else (),
-                # What the run delivers with the answer, and its own record (from 1.0.56).
+                # What the run delivers with the answer, and its own record (from 1.0.56). A
+                # statement about the run's work is also asked with the results the step reads,
+                # which the record names as the pieces they are (from 1.0.83).
                 delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs)),
-                run_record=_run_record(step, context),
+                run_record=_run_record(step, context, pieces=_input_pieces(step, model_inputs)),
+                results=tuple(model_inputs),
             )
             # The measures of section 6.6 for every checked answer: calls by stage, corrections
             # by who made them, requirements by status, findings by kind, and what writing the
@@ -1821,29 +1969,12 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 )
             # An answer the check found something missing from is delivered with that stated,
             # and the files that depend on it are made. Before 0.261.510 it was withheld with
-            # them. A broken format still withholds it, and so does a claim a source contradicts;
-            # under the check made on the whole answer an unsupported claim does too. Under the
-            # claim check an unsupported claim is delivered with the caveat naming it (1.0.51).
+            # them. A broken format still withholds it; under the check made on the whole answer
+            # an unsupported or contradicted claim does too. Under the claim check an unsupported
+            # claim is delivered with the caveat naming it (1.0.51), and a claim a source states
+            # otherwise with the difference stated (1.0.83): the step does not fail over it. Such
+            # an answer may first be held to gather again, below.
             delivered_with_gaps = answer_deliverable_with_gaps(completeness_state)
-            if delivered_with_gaps:
-                completeness_report['delivered_with_gaps'] = True
-                log_event(
-                    '[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated.',
-                    level=logging.WARNING, extra={
-                        **workflow_log_context(
-                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
-                            turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
-                        ),
-                        'stage': 'task_completeness', 'check_status': completeness_state.get('status'),
-                        'reason_code': completeness_state.get('reason_code'),
-                        'corrections': completeness_state.get('corrections'),
-                        'unmet_requirement_count': sum(
-                            1 for item in completeness_report.get('requirements') or ()
-                            if item.get('status') != 'satisfied'
-                        ),
-                        'presentation_finding_count': presentation_findings,
-                    },
-                )
             if completeness_state['status'] != 'complete' and not delivered_with_gaps:
                 failure = build_failure(
                     'completeness_incomplete' if completeness_state['status'] == 'incomplete'
@@ -1875,9 +2006,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         ),
                         # Of those, the ones about layout alone (from 1.0.6); they never fail it.
                         'presentation_finding_count': presentation_findings,
-                        # How many requirements the check gave each verdict (from 0.261.514):
-                        # an unsupported or conflicting one withholds the answer, a missing
-                        # or uncertain one does not. The text of each is in the turn's record.
+                        # How many requirements the check gave each verdict (from 0.261.514).
+                        # Under the check made on the whole answer an unsupported or conflicting
+                        # one withholds the answer; under the claim check none does (1.0.83).
+                        # The text of each is in the turn's record.
                         **{
                             f'requirement_{status}_count': sum(
                                 1 for item in requirements if item.get('status') == status
@@ -1903,15 +2035,19 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 return result
             stated_gaps = stated_gap_requirements(completeness_state)
             if stated_gaps and answer_is_held(context, step):
-                # The answer passed its check, and the check says it met a requirement only by
-                # stating that what was gathered does not hold it (from 0.261.555). The answer
-                # is kept with its check and the attempt ends here, so the planner can be asked
-                # for a plan that gathers more. If none follows, the next attempt delivers this
-                # answer as it stands, from the saved check, without another model call.
+                # The answer may be delivered as it stands, and its check says it met a
+                # requirement by stating that what was gathered does not hold it (from
+                # 0.261.555). The answer is kept with its check and the attempt ends here, so the
+                # planner can be asked for a plan that gathers more. If none follows, the next
+                # attempt delivers this answer as it stands, from the saved check, without
+                # another model call. From 1.0.83 that includes an answer delivered with what
+                # the check could not confirm or a difference stated: before, the hold came
+                # after that exit and such an answer never gathered again (run 18A: FDA-10).
                 failure = build_failure(ANSWER_STATES_GAP_CODE)
                 ledger_of(context).append(
                     'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
                     capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
+                    outcome='held',
                 )
                 log_event(
                     '[ORCHESTRATION_EXECUTOR] Answer held: its check says it states a gap in what was gathered.',
@@ -1923,6 +2059,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'stage': 'gather_again', 'failure_code': failure['code'],
                         'stated_gap_requirement_count': len(stated_gaps),
                         'requirement_count': len(completeness_report.get('requirements') or ()),
+                        # Whether the check passed or left what the answer is delivered with
+                        # (from 1.0.83), and how many requirements it left unmet.
+                        'check_status': completeness_state.get('status'),
+                        'unmet_requirement_count': sum(
+                            1 for item in completeness_report.get('requirements') or ()
+                            if item.get('status') != 'satisfied'
+                        ),
                         'corrections': completeness_state.get('corrections'),
                         'checks': completeness_state.get('checks'),
                     },
@@ -1933,6 +2076,32 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 result['task_completeness'] = completeness_report
                 result['observation'] = {'preparation_status': completeness_report.get('preparation_status')}
                 return result
+            if stated_gaps:
+                _gap_not_held(
+                    step, context, completeness_state, completeness_report, stated_gaps,
+                    delivered_with_gaps=delivered_with_gaps,
+                )
+            if delivered_with_gaps:
+                completeness_report['delivered_with_gaps'] = True
+                log_event(
+                    '[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated.',
+                    level=logging.WARNING, extra={
+                        **workflow_log_context(
+                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                            turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+                        ),
+                        'stage': 'task_completeness', 'check_status': completeness_state.get('status'),
+                        'reason_code': completeness_state.get('reason_code'),
+                        'corrections': completeness_state.get('corrections'),
+                        'unmet_requirement_count': sum(
+                            1 for item in completeness_report.get('requirements') or ()
+                            if item.get('status') != 'satisfied'
+                        ),
+                        # The differences the note states, delivered with the answer (from 1.0.83).
+                        'difference_count': _difference_count(completeness_report),
+                        'presentation_finding_count': presentation_findings,
+                    },
+                )
             values = prepared_values(response)
         reply_error = None
         file_retry = False
