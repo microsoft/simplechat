@@ -660,13 +660,22 @@ def fails_content_check(finding):
 # is not there, or that the check could not settle. Under the check made on the whole answer a
 # claim the evidence does not support or contradicts is never delivered.
 DELIVERABLE_UNMET_STATUSES = frozenset(("missing", "uncertain"))
-# Under the check made claim by claim only a claim a source contradicts withholds an answer
-# (from 1.0.51). A claim no supplied piece supports is delivered, with the caveat naming it.
-CLAIM_CHECK_DELIVERABLE_STATUSES = frozenset(("missing", "uncertain", "unsupported"))
+# Under the check made claim by claim every content finding is delivered, with the note stating
+# it. A claim no supplied piece supports is delivered from 1.0.51, and a claim a piece states
+# otherwise from 1.0.83 (decided 2026-12-07): the note states the difference as information, and
+# the step does not fail, so no attempt starts over it. Before, one contradicted statement
+# withheld the whole answer, and the next attempt checked the same answer again.
+CLAIM_CHECK_DELIVERABLE_STATUSES = frozenset(("missing", "uncertain", "unsupported", "conflicting"))
 # What the reply's caveat may list: every status an answer is delivered with.
 _NOTED_STATUSES = DELIVERABLE_UNMET_STATUSES | CLAIM_CHECK_DELIVERABLE_STATUSES
 ANSWER_CHECK_LIMITATION = "answer_check_requirements_unmet"
 UNMET_NOTE_HEADING = "A final check of this answer could not confirm all of it:"
+# What the reply says before the differences the claim check found (from 1.0.83): where the
+# answer and what it was written from say different things, each in their own words.
+DIFFERENCES_NOTE_HEADING = "A final check found where this answer differs from what it was written from:"
+# The most lines each part of the note holds, and the most characters a line holds.
+NOTE_LINE_LIMIT = 8
+NOTE_LINE_CHARS = 400
 # What the reply says for each obligation the application itself defines. The check's own
 # reason is its working, in the harness's words: one answer ended by telling the person that
 # it "does not place the required ((image:...)) token on its own Markdown line" (0.261.552
@@ -679,12 +688,19 @@ UNMET_NOTE_LINES = {
 
 
 def stated_gap_requirements(state):
-    """The requirements a passed check says the answer met only by stating a gap.
+    """The requirements a check says the answer met by stating a gap in what was gathered.
 
-    Empty unless the check passed and was asked to say how each requirement was met. Each
-    entry is the requirement and the check's reason, which is what the planner is given.
+    Empty unless the check was asked to say how each requirement was met and the answer it
+    assessed may be delivered as it stands: the check passed, or it left only what an answer is
+    delivered with (``answer_deliverable_with_gaps``). Each entry is the requirement and the
+    check's reason, which is what the planner is given. From 1.0.83 an answer delivered with
+    what the check could not confirm, or with a difference stated, has its stated gaps as well:
+    before, only a check that passed had any, so in run 18A an answer that stated a gap and had
+    one unsupported claim was delivered without gathering again (FDA-10).
     """
-    if not isinstance(state, dict) or state.get("status") != "complete":
+    if not isinstance(state, dict) or not (
+        state.get("status") == "complete" or answer_deliverable_with_gaps(state)
+    ):
         return []
     return [
         {"id": item["id"], "requirement": item.get("requirement"), "reason": item.get("reason")}
@@ -694,6 +710,11 @@ def stated_gap_requirements(state):
     ]
 
 
+# Set on a check's state on the turn's last attempt (functions_orchestration_final_attempt;
+# from 1.0.85): an answer whose format passed is then delivered whatever the check found.
+FINAL_ATTEMPT_KEY = "final_attempt"
+
+
 def answer_deliverable_with_gaps(state):
     """Whether a check that did not pass leaves an answer that may be delivered with its gaps stated.
 
@@ -701,9 +722,18 @@ def answer_deliverable_with_gaps(state):
     every content requirement it left unmet is one of ``DELIVERABLE_UNMET_STATUSES``, or under
     the check made claim by claim one of ``CLAIM_CHECK_DELIVERABLE_STATUSES``. A presentation
     finding never withholds an answer.
+
+    On the turn's last attempt (``FINAL_ATTEMPT_KEY``) the answer only has to have passed its
+    format rules: no attempt follows that could do better, and before 1.0.85 the turn ended
+    with no answer at all. A check that could not finish is delivered the same way.
     """
     if not isinstance(state, dict) or state.get("status") not in ("incomplete", "verification_unavailable"):
         return False
+    if state.get(FINAL_ATTEMPT_KEY) is True:
+        candidate = state.get("candidate")
+        return (
+            state.get("deterministic_status") == "passed" and isinstance(candidate, str) and bool(candidate.strip())
+        )
     attempts = state.get("attempts") or []
     if (
         state.get("deterministic_status") != "passed" or not attempts
@@ -721,6 +751,12 @@ def answer_deliverable_with_gaps(state):
     )
 
 
+def _note_line(text):
+    """One line of the note: plain text on one line, within ``NOTE_LINE_CHARS``."""
+    text = " ".join(text.split()).replace("`", "'").replace("[", "(").replace("]", ")")[:NOTE_LINE_CHARS]
+    return f"- {text}" if text else ""
+
+
 def unmet_requirements_note(reports):
     """What the reply says after an answer that was delivered with unmet requirements, or ''.
 
@@ -731,25 +767,52 @@ def unmet_requirements_note(reports):
     application defines has its own plain sentence, and one the check discovered is stated as
     the requirement, flattened to one plain line. A presentation finding is not a gap in what
     the answer says, so it is never listed (from 1.0.6).
+
+    The differences the claim check found come first, under ``DIFFERENCES_NOTE_HEADING``, one
+    line each: what the answer says and what the piece that states otherwise says (from 1.0.83).
+    They are information for the person, not a failure, so they are a part of their own and the
+    answer is not said to be unconfirmed because of them. Each part holds at most
+    ``NOTE_LINE_LIMIT`` lines; past that, the last line of the differences counts the rest.
     """
-    lines = []
+    differences, lines = [], []
     for report in reports or ():
         if not isinstance(report, dict) or report.get("delivered_with_gaps") is not True:
             continue
         for item in report.get("requirements") or ():
-            if (
+            if not (
                 isinstance(item, dict) and item.get("status") in _NOTED_STATUSES
                 and fails_content_check(item)
             ):
-                text = (
-                    (item.get("shown") if isinstance(item.get("shown"), str) else "")
-                    or UNMET_NOTE_LINES.get(item.get("id"))
-                    or " ".join(str(item.get("requirement") or "").split())
+                continue
+            stated = [
+                text for text in (item.get("differences") if isinstance(item.get("differences"), list) else ())
+                if isinstance(text, str)
+            ]
+            for text in stated:
+                line = _note_line(text)
+                if line and line not in differences:
+                    differences.append(line)
+            text = (item.get("shown") if isinstance(item.get("shown"), str) else "") or (
+                # A requirement that states its differences says nothing more unless something
+                # else in it could not be confirmed.
+                "" if stated else (
+                    UNMET_NOTE_LINES.get(item.get("id")) or " ".join(str(item.get("requirement") or "").split())
                 )
-                text = " ".join(text.split()).replace("`", "'").replace("[", "(").replace("]", ")")[:400]
-                if text and f"- {text}" not in lines:
-                    lines.append(f"- {text}")
-    return UNMET_NOTE_HEADING + "\n" + "\n".join(lines[:8]) if lines else ""
+            )
+            line = _note_line(text)
+            if line and line not in lines:
+                lines.append(line)
+    parts = []
+    if differences:
+        if len(differences) > NOTE_LINE_LIMIT:
+            rest = len(differences) - NOTE_LINE_LIMIT + 1
+            differences = [
+                *differences[:NOTE_LINE_LIMIT - 1], f"- And {rest} more difference{'' if rest == 1 else 's'}.",
+            ]
+        parts.append(DIFFERENCES_NOTE_HEADING + "\n" + "\n".join(differences))
+    if lines:
+        parts.append(UNMET_NOTE_HEADING + "\n" + "\n".join(lines[:NOTE_LINE_LIMIT]))
+    return "\n\n".join(parts)
 
 
 def candidate_from_reply(reply):
@@ -837,7 +900,8 @@ def public_completeness_report(state):
         ],
         "requirements": [
             {
-                key: item[key] for key in ("id", "requirement", "status", "reason", "met_by", "aspect", "shown")
+                key: item[key]
+                for key in ("id", "requirement", "status", "reason", "met_by", "aspect", "shown", "differences")
                 if key in item
             }
             for item in state.get("requirements", [])
@@ -859,7 +923,7 @@ def check_and_correct(
     candidate, *, instruction, contract, evidence, policy, invoke, validate,
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
-    delivered=(), run_record=None,
+    delivered=(), run_record=None, results=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -875,7 +939,12 @@ def check_and_correct(
     was given that comes back unchanged ends the corrections. ``server_owned`` are texts the
     server wrote into the answer, which the claim check does not check. ``delivered`` are the
     images, charts and files the run delivers with the answer, and ``run_record`` the run's own
-    record, which a statement about the run's own work is checked against (from 1.0.56).
+    record, which a statement about the run's own work is checked against (from 1.0.56), with
+    ``results``, the names of the pieces of ``evidence`` that are results the step reads (from
+    1.0.83).
+
+    Under the claim check a contradiction that remains after the corrections is delivered with
+    the answer, stated in the note (``answer_deliverable_with_gaps``; from 1.0.83).
 
     A correction that leaves a structure of the answer without content (a fenced block, a table
     column, the section under a heading, a list item) is not used: its author is given what it
@@ -1122,7 +1191,7 @@ def check_and_correct(
                         obligations=NARRATIVE_OBLIGATIONS if narrative else (),
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
                         items=state.get("claim_items"), server_owned=server_owned,
-                        delivered=delivered, run_record=run_record,
+                        delivered=delivered, run_record=run_record, results=results,
                     )
                 except ClaimCheckError as error:
                     # The call that failed is asked again; the ones that finished stand in the

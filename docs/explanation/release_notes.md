@@ -35,6 +35,122 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A written reply that owed a file the server did not make now ends with a note saying so. This holds on the streaming chat route and after a form. The saved message records the typed outcome.
     *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `route_backend_chats.py`, `agent_interaction_contracts.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run18.py`, `test_generated_csv_uses_authorized_action_rows.py`, `cosmos_response_boundaries.json`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
 
+### **(v1.0.89)**
+
+#### Bug Fixes
+
+*   **A Rate Limit On A Model Call No Longer Ends The Turn**
+    *   In test run 18, a 429 on an answer step's model call became `model_failed`, and the step was left running, so no retry followed. A 429 on the planner's call stopped planning.
+    *   A rate limit, an outage (5xx), a timeout or a lost connection on a step's own model request is now typed from the error's type and status: `provider_rate_limited`, `provider_http_error`, `provider_timeout` or `connection_failed`, with the provider's Retry-After when it gave one.
+    *   The step settles as failed with that code and gets its one retry in place after the provider's Retry-After, or 60 seconds for a limit. A step that acts outside the conversation, or needs the person to start it, is not run again by the server.
+    *   After a limit or an outage, the planner waits the same way and makes its call once more. A planner call that timed out still ends planning, as before.
+    *   The OpenAI SDK's own retry already waits the same Retry-After (up to 60 seconds). The server's wait comes after it, so the two never retry back to back.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_model_endpoint_diagnostics.py`, `model_endpoint_clients.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **A Repeated Answer Correction Continues As A Plan Revision**
+    *   When the answer check returned a finding its correction had already been given (`completeness_correction_repeated`), the next attempt checked the same answer again and got the same findings.
+    *   That result is now treated as repeating on retry. The next plan is the server's answer from what is available, or the planner's revision, which is given each requirement the answer did not meet and what the check found.
+    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **Web Search Failures Record Their Cause, And A Search That Stays Unavailable Is Answered Without**
+    *   A failed web search now records the provider run's status, its incomplete reason, whether a run was read, and the type names along the error's cause chain. Each is a closed name; no provider text is recorded.
+    *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
+    *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+### **(v1.0.88)**
+
+#### Bug Fixes
+
+*   **A Refuted Rule Statement No Longer Stands When The Calculation Author Makes It Again**
+    *   In run 18, three calculation attempts ended `calculation_rule_undefined`. In one, the author was told a rule was declarable, wrote a program whose `rules_not_defined` named fields its output did not write, then stated the same rule again, and that statement stood.
+    *   Now a rule the server refuted as declarable is refused again when it is stated again (`statement_made_again`). The refusal carries what the author's last program lacks to state the rule: the fields its output writes, each rule's missing fields, and the expression for a field with no value (`{"value": null}`).
+    *   A rule named as a column the preparation holds is refused too, with the datasets that hold it.
+    *   `calculation_rule_undefined` stays the outcome only for a statement the server cannot refute. Each refusal costs a call, and the step's call budget and its repeated-finding rule bound the loop.
+    *   (Ref: `functions_orchestration_native_results.py` `_judge_author_statement`, `functions_tabular_relational.py` `relational_rule_fields_gap`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`, `test_orchestration_relational_results.py`)
+
+*   **A Missing Column Finding Names The Prefixes The Program Can Use**
+    *   A program that read a filter step's columns by the step's id (for example `sep_posted.program`) got ten findings that listed the input's columns, but not why the step's id was not a prefix there. Filter, sort, top_n, distinct and join keep their inputs' column names.
+    *   A missing column finding now gives the prefixes the input holds, what the prefix used names (a dataset, or a step with its operation and its output's prefixes), and the input's columns with the same header. Every missing name is described, not only the first. The run and the preflight check give the same finding.
+    *   (Ref: `functions_tabular_relational.py` `_missing_columns_error`, `_prefix_facts`, `test_orchestration_run18_calculation_rules.py`, `test_tabular_relational_operations.py`)
+
+*   **The Preparation Lists A Text Column's Values**
+    *   A column of text alone was profiled but its values were never shown, so an author stated one such column as a rule no source defines.
+    *   The preparation now lists the distinct values of every column with text, with how often each occurs, within the existing limits. A list that is cut says why, in `text_values_not_listed`: `more_distinct_values_than_listed`, `table_limit` or `preparation_limit`. Lists give way to the preparation's size limit, last first, before that limit would refuse the preparation.
+    *   (Ref: `functions_tabular_merge.py` `_column_values`, `withdraw_text_column_listings`, `functions_orchestration_native_results.py` `_execute_preparation`, `test_tabular_formatted_numbers_and_column_profile.py`)
+
+*   **Calculation Failure Texts Fit Any Calculation And Ask For A Rule Only In The Reply**
+    *   `calculation_program_invalid` said "No financial result was published", including on a gate turnaround-time calculation. It now says no calculated result was published.
+    *   "Say which rule to use and ask again" was part of the `calculation_rule_undefined` failure itself, so the step list showed it as soon as the step failed, including on attempts the server then retried by itself. The failure now states only what happened. The ask is added to the attempt's reply only, which the page holds back when the server goes on to another attempt.
+    *   (Ref: `functions_orchestration_schema.py` `FAILURE_MESSAGES`, `FAILURE_NEXT_STEPS`, `failure_causes`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`)
+
+### **(v1.0.87)**
+
+#### Bug Fixes
+
+*   **An Answer That Describes The Turn's Files Is Written After The Files Are Made**
+    *   A plan whose answer step was listed before its export steps ran the answer first, so a confirmation could say "the CSV files are not ready" while the same message listed both files as ready, or its answer check failed because the files did not exist yet (test run 18A, FAA-02 and TRIB-04).
+    *   A compiled plan now runs the answer step after every file step that does not read the answer. A file saved from the answer itself is still made after it. Every declared dependency is kept, and a saved plan runs in the new order too.
+    *   Each step ran on a copy of the run's context whose list of files starts empty, so the answer step and its answer check were never given the files the run had made. They now are: the answer step is told each file's name, format and row count, and that it is listed after the answer.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md`, `test_orchestration_answer_after_files.py`, `test_orchestration_answer_after_files_order.py`)
+
+
+### **(v1.0.86)**
+
+#### Bug Fixes
+
+*   **An Answer Given Two Calculations Of The Same Sources Is Planned Right, And The Last Attempt Still Answers**
+    *   In run 18A one turn got no answer. Its first attempt failed on a calculation rule. Both revised plans then bound two calculations of the same ten sources into the answer step: the new plan's own and an earlier answer's saved calculation. An answer in calculation mode reads exactly one, so the answer step refused its inputs on both attempts and the turn ended with "The operation did not produce the complete named results declared by the plan."
+    *   The plan check now counts a bound earlier calculation. It looks up what the saved result is and which documents it was made from. A plan that binds an earlier calculation of every required source beside its own is sent back to the planner with the typed rule `tabular_calculation_not_single`. The finding names the plan's own calculation input and the earlier one, and says to bind one, or use mode `complete_records` to set the two side by side.
+    *   At run time the refusal has its own failure code, `calculation_inputs_not_single`, and plain text. The answer step's record keeps a typed observation listing each input it counted and whether it reads a plan step or an earlier result. A revised plan is given that observation. Before, the revision saw only the generic text and bound the same two calculations again.
+    *   On the turn's last attempt (the same mark the answer check reads since 1.0.85: the attempt that reaches the round limit), the answer step leaves out the earlier calculation when exactly one counted input belongs to the plan. That includes the earlier calculation's lineage and coverage inputs. The step answers from the plan's own calculation and ends partial. The reply's note says the earlier answer's calculation was left out. Every other case fails as before.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_composition.py`, `functions_orchestration_executor.py`, `RUN18A_CALCULATION_INPUTS_NOT_SINGLE_FIX.md`, `test_orchestration_run18a_calculation_inputs.py`)
+
+
+### **(v1.0.85)**
+
+#### Bug Fixes
+
+*   **The Turn's Last Attempt Delivers Its Answer When Only The Check Failed**
+    *   Before, when the last attempt of a turn failed only because the answer's check did not pass, the turn ended with no answer. The files built from the answer were not made, and the reply said only that the file "was not created". Test run 18A had 18 such failures, including an Excel reviewer worksheet and a Word review copy that the run before had delivered.
+    *   On the attempt that reaches the round limit, an answer whose format passed is now delivered whatever its check found. It goes through the existing delivered-with-gaps path: the step completes, its files are made, and the reply says what the check could not confirm. A broken format still withholds the answer.
+    *   The attempt is known to be the last from typed state only: the round limit and the attempt's index. If the attempt would still check the answer once more, that check runs first. Earlier attempts are unchanged.
+    *   In both run 18A cases the check withheld the answer over one contradicted claim. Since 1.0.83 such a claim is delivered with the difference stated. The Word review copy was planned from an instruction about how to present the review. No typed fact records whether a file was asked for, so that cause is recorded in the fix document and not changed here.
+    *   (Ref: `functions_orchestration_final_attempt.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_FINAL_ATTEMPT_DELIVERY_FIX.md`, `test_orchestration_final_attempt_delivery.py`)
+
+
+### **(v1.0.83)**
+
+#### Bug Fixes
+
+*   **A Contradiction The Answer Check Finds Is Delivered With The Difference Stated**
+    *   In test run 18, four turns ended as failed after the final answer check found one contradicted claim, and the attempt that started next checked the same answer again. One of them lost its whole answer over one statement.
+    *   By the project owner's decision (2026-12-07), a contradiction is not a failure. The answer step still gets its correction round. If the difference remains, the answer is delivered in the same attempt: the step does not fail and no further attempt starts.
+    *   The note after the answer states each difference first, under "A final check found where this answer differs from what it was written from:", as `The answer says "..." (column, row); a source says "...".` What could not be confirmed follows under its own heading, as before. Each part holds at most 8 lines.
+    *   The check made on the whole answer, used when Check Answers Claim By Claim is off, is unchanged. A broken format still withholds an answer.
+    *   Logging: `Answer delivered with unmet requirements stated.` adds `difference_count`. Records saved by the previous version of the check are not reused.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **The Answer Check No Longer Checks The Answer's Own Content As A Claim About Its Sources**
+    *   A proposal is not asked of the evidence, and one that rests on nothing holds under every knowledge basis. The new accountable role an answer gave each item at the person's request, and the records an answer listed to request, had been contradicted or left unconfirmed by the sources they change.
+    *   A statement about the run's own work is asked with the run's record and the results the answer step reads. The record now names what each step reads and the file each render step makes, whether or not it has run yet. A description of the CSV a later step exports had been checked against an empty list of files.
+    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **Caveats Name A Record By Its ID And A Column By Its Header**
+    *   A caveat quoted a value of a CSV output bare, such as `"prior-reviewer-request-signed-closure"`, with nothing to say what it was. A value of a records output is now named by its column and its row, as `"..." (supporting_record, prior-reviewer-request-signed-closure)`. The row is named by the row's key column, and a cell of that column by its row number.
+    *   A cell in a Markdown table's first column now has its row number.
+    *   No path or internal field name is shown. The answer step is still given the path with each finding.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+*   **An Answer That States A Gap Gathers Again Even When It Is Delivered With A Note**
+    *   In test run 18A, with "Gather again when the answer states a gap" on, three first turns stated a gap and were delivered without gathering again, and nothing recorded why. One also had a claim no source supported, and only an answer whose check passed could be held. Two gave one of the figures asked for and said the others were not in the retrieved material, and the check recorded the item as answered.
+    *   When the attempt may hold its answer, an answer whose check says it met a requirement by stating a gap is now held to gather again, whether or not its other requirements were met. A difference or a claim no source supports does not stop the hold, and the answer is still delivered with its note, never as a failure. When no plan gathers more, the next attempt delivers it from its saved check with no model call.
+    *   Under the claim check, a requested item that the answer says, in whole or in part, is not in what was gathered is met by a stated gap. Its reason quotes the answer's statements with their column and row, and the planner is given it. This is read from the check's labels, the items each claim addresses and its verdicts, never from the wording.
+    *   An answer that states a gap and is not held says why: `gather_again_skipped` on its check report (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`), an `answer_states_gap` observation in the turn's record with outcome `delivered`, and the log line `Answer states a gap in what was gathered and is delivered without gathering again.` A held answer's observation has outcome `held`.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+
 ### **(v1.0.82)**
 
 #### Bug Fixes
