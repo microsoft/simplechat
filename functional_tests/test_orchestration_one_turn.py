@@ -2,7 +2,7 @@
 # test_orchestration_one_turn.py
 """
 Functional test for one turn across its attempts.
-Version: 0.261.503
+Version: 1.0.85
 Implemented in: 0.261.503
 
 This test ensures that, with the setting on, a failed attempt the server goes on from says so
@@ -164,12 +164,11 @@ def test_an_attempt_whose_turn_ends_with_it_says_nothing(real_http_harness):
         LOOP: True, ONE_TURN: True, "enable_chat_orchestration_completeness_check": True,
         "chat_orchestration_max_recovery_rounds": 0,
     })
+    # With no round left this attempt is the turn's last, and from 1.0.85 an answer whose
+    # check alone fails is delivered there. The attempt fails on its answer's call instead.
     record = harness.create(
         steps=[compose_step()],
-        replies=[
-            "Evaluation", _answer_report("unsupported"), "Evaluation first", _answer_report("unsupported"),
-            "Evaluation final", _answer_report("unsupported"),
-        ],
+        replies=[ValueError("The content provider refused the request.")],
         final_response=input_binding("prepare"),
     )
     frames = run(runtime, record)
