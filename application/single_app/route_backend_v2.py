@@ -150,7 +150,6 @@ from functions_model_persona import (
 )
 from functions_settings import (
     ADMIN_SETTINGS_SECRET_REDACTED_VALUE,
-    WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
     build_migrated_model_endpoints_from_legacy,
     enabled_required,
     get_admin_settings_api_secret_fields,
@@ -174,6 +173,7 @@ from functions_settings import (
     resolve_admin_settings_secret_value,
     resolve_default_model_selection,
     resolve_metadata_extraction_model_selection,
+    resolve_web_search_user_notice_text,
     sanitize_settings_for_user,
     sanitize_model_endpoints_for_frontend,
     update_settings,
@@ -703,15 +703,13 @@ def _build_notices(public_settings, user_settings_dict):
         )
         and public_settings.get("enable_web_search_user_notice")
     )
-    web_search_notice_text = str(
-        public_settings.get("web_search_user_notice_text") or ""
-    ).strip()
-
     return {
         "ai": ai_notice,
         "web_search": {
             "enabled": web_search_notice_enabled,
-            "text": web_search_notice_text or WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
+            # Built-in wording follows whether orchestrated searches may carry
+            # conversation context; an administrator's own text is shown as written.
+            "text": resolve_web_search_user_notice_text(public_settings),
         },
     }
 

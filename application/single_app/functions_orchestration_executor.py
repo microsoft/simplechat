@@ -437,6 +437,7 @@ class RunContext:
         original_seeds=None,
         seeds=None,
         resolved_message=None,
+        web_search_request=None,
         conversation_context=None,
         context_message_ids=None,
         allowed_user_urls=None,
@@ -561,6 +562,9 @@ class RunContext:
         self.user_message = user_message
         self.answered_questions = deepcopy(answered_questions or [])
         self.resolved_message = resolved_message if resolved_message is not None else user_message
+        # Set by a workflow task: the text a web search may send in place of user_message,
+        # which also holds context the workflow appended (from 1.0.93).
+        self.web_search_request = web_search_request if isinstance(web_search_request, str) else None
         self.user_request = build_elicitation_user_request(self.resolved_message, self.answered_questions)
         self.elicitation_references = list(elicitation_references or [])
         self.selected_document_ids = list(selected_document_ids or [])

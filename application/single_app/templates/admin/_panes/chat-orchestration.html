@@ -257,6 +257,32 @@
                         <div class="form-text ms-4">{{ capability.summary }}</div>
                     </div>
                     {% endfor %}
+
+                    <div class="form-group form-check form-switch mt-3 mb-2">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="enable_chat_orchestration_web_search_context"
+                            name="enable_chat_orchestration_web_search_context"
+                            {% if settings.enable_chat_orchestration_web_search_context %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_chat_orchestration_web_search_context">
+                            Allow conversation context in web searches
+                        </label>
+                    </div>
+                    <div class="alert alert-info small mb-0" role="note">
+                        <i class="bi bi-info-circle me-1"></i>
+                        This decides what leaves the tenant for web search. Off, an orchestrated web search or Deep Research search sends only the user's current message and the answers they gave to its questions. On, the plan can write a search request that stands on its own, so a follow-up such as "what about their pricing?" is searched with the name from earlier in the conversation. The full conversation history, files and documents are never sent either way. A web search notice left at its built-in wording tells users which applies. Workflow tasks follow this too: off, a task's search sends only that task's own instructions, never the earlier task's output.
+                        <div class="mt-2"><strong>Trade-offs when off:</strong></div>
+                        <ul class="mb-2">
+                            <li>A follow-up that depends on earlier messages ("find more like those") is searched with just those words, so results can be weaker.</li>
+                            <li>If a plan has several web search steps, they all send the same text.</li>
+                        </ul>
+                        <div><strong>Example of what turning it on fixes:</strong> a user asks "Tell me about Contoso's new tablet", then "what do reviewers say about its battery?"</div>
+                        <ul class="mb-0">
+                            <li>Off, the search sends "what do reviewers say about its battery?", which doesn't name the product.</li>
+                            <li>On, the plan can send "Contoso tablet battery life reviews".</li>
+                        </ul>
+                    </div>
                 </div>
 
                 <div class="card mb-3 p-3" id="chat-orchestration-limits-section">

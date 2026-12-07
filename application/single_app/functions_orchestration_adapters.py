@@ -61,7 +61,11 @@ import re
 from copy import deepcopy
 
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
-from functions_orchestration_context import build_elicitation_user_request, execution_conversation_messages
+from functions_orchestration_context import (
+    build_current_message_search_text,
+    build_elicitation_user_request,
+    execution_conversation_messages,
+)
 from functions_orchestration_execution_policy import orchestration_file_policy
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCapture,
@@ -307,6 +311,22 @@ def _user_request(context):
 def _step_user_request(text, context):
     return build_elicitation_user_request(
         _text(text) or _effective_request(context),
+        _ctx(context, 'answered_questions', None),
+    )
+
+
+def _web_search_context_allowed(settings):
+    return bool((settings or {}).get('enable_chat_orchestration_web_search_context'))
+
+
+def _current_message_search_text(context):
+    """The user's own words from this turn, for a search that may not carry context.
+
+    A workflow task's message also holds the earlier task's output and other context the
+    workflow appended, so the task sets ``web_search_request`` to its own instructions.
+    """
+    return build_current_message_search_text(
+        _ctx(context, 'web_search_request', None) or _ctx(context, 'user_message', ''),
         _ctx(context, 'answered_questions', None),
     )
 
@@ -1781,7 +1801,12 @@ def _record_failed_searches(step, context, failed_searches, total, *, kept):
 
 def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
     arguments = _arguments(step)
-    query = _step_user_request(arguments.get('query'), context)
+    # Off (the default), the planner's query is not sent: it was written from the
+    # conversation. The search sends the user's own words from this turn instead.
+    query = (
+        _step_user_request(arguments.get('query'), context)
+        if _web_search_context_allowed(settings) else _current_message_search_text(context)
+    )
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before web search.')
     if not query:
@@ -2213,6 +2238,10 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
             ))
 
         active_group_ids = _ctx(context, 'active_group_ids', None) or []
+        search_request = (
+            user_message if _web_search_context_allowed(settings)
+            else _current_message_search_text(context)
+        )
         try:
             search_kwargs = {}
             execution_control = _ctx(context, '_execution_control', None)
@@ -2222,7 +2251,9 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 settings=settings,
                 conversation_id=_ctx(context, 'conversation_id', None),
                 user_id=user_id,
-                user_message=user_message,
+                # The research query planner writes the searches from this text, so it gets
+                # only what the searches themselves may send.
+                user_message=search_request,
                 user_message_id=_ctx(context, 'user_message_id', None),
                 chat_type=_text(_ctx(context, 'chat_type', 'personal')) or 'personal',
                 document_scope=_ctx(context, 'doc_scope', 'all'),
@@ -2231,8 +2262,9 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                     else _ctx(context, 'active_group_id', None)
                 ),
                 active_public_workspace_id=_ctx(context, 'active_public_workspace_id', None),
-                # Use the resolved current request, not the step's context-derived objective.
-                web_search_query_text=build_web_search_query_text(user_message),
+                # Never the step's context-derived objective. With conversation context
+                # allowed, the resolved current request; otherwise the user's own words.
+                web_search_query_text=build_web_search_query_text(search_request),
                 result_types=arguments.get('result_types'),
                 system_messages_for_augmentation=[],
                 agent_citations_list=[],

@@ -1,10 +1,11 @@
 # test_workflow_chat_execution.py
 """Functional regression tests for workflow-owned chat execution.
 
-Version: 1.0.23
+Version: 1.0.93
 Implemented in: 0.261.343
 Exact scoped model seed coverage: 0.261.463
 The web search double opens its invocation with a definition record in: 1.0.23
+The search sends the task's own words unless conversation context is allowed, in: 1.0.93
 
 Exercise admitted-plan reuse, required capabilities, identity isolation and the
 real initialized chat runtime with only external storage/provider I/O doubled.
@@ -374,7 +375,9 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
         WORKFLOW, harness.settings, conversation_id="conversation-1", run_id="events-run",
         configuration=CONFIGURATION, check_cancelled=lambda: None,
     )
-    assert searches == ["Upcoming DC events"]
+    # Conversation context in web searches is off by default (from 1.0.93), so the search
+    # sends the task's own words, not the query the planner wrote.
+    assert searches == ["Search the web for upcoming Washington, DC events."]
     assert "https://example.org/events" in result["reply"]
     saved = harness.run_store.get_orchestration_run(
         child_execution_id("events-run", "events"), "owner", "conversation-1", strict=True,

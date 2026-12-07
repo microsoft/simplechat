@@ -321,7 +321,7 @@ def create_orchestration_run(
         'resolved_message', 'planning_token_usage', 'original_seeds', 'prompt_selection',
         'memory_audience', 'memory_scope',
         'result_aliases', 'time_zone', 'workflow_planning',
-        'regeneration_of_run_id', 'requires_fresh_review',
+        'regeneration_of_run_id', 'requires_fresh_review', 'web_search_request',
     ):
         if isinstance(turn_context, dict) and key in turn_context:
             record[key] = deepcopy(turn_context[key])
