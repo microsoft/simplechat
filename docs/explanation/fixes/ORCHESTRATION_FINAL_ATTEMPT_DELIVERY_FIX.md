@@ -101,6 +101,25 @@ The existing "Answer delivered with unmet requirements stated." record follows i
 
 ## Validation
 
+**Test results.** `test_orchestration_final_attempt_delivery.py` passes, 9 tests. These files also pass, each run in its own process:
+
+- `test_orchestration_answer_redesign.py`
+- `test_orchestration_reported_not_refused.py`
+- `test_orchestration_progress_ledger.py`
+- `test_orchestration_claim_check.py`
+- `test_orchestration_run13_findings.py`
+- `test_task_completeness_presentation_findings.py`
+- `test_orchestration_automatic_continuation.py`
+- `test_orchestration_gather_again.py`
+- `test_orchestration_dependency_runtime.py`
+- `test_orchestration_execution_user_time_zone.py`
+- `test_orchestration_harness_execution.py`
+- `test_orchestration_turn_ledger.py`
+- `test_orchestration_turn_ledger_recording.py`
+- `test_docs_release_notes_integrity.py`
+
+The Cosmos boundary check reports no review gaps.
+
 **Before.** On its third attempt, the Excel worksheet turn failed `completeness_incomplete` on one `conflicting` verdict. The render step was skipped with `dependency_unavailable`, and the reply said "The file was not created."
 
 **After.** On the third attempt, the answer step completes with `delivered_with_gaps` and `final_attempt`. The render step makes the workbook, and the reply ends with the note.
