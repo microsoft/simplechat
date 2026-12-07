@@ -415,16 +415,30 @@ def build_agent_citation_artifact_documents(
     agent_citations: List[Dict[str, Any]],
     created_timestamp: str,
     user_info: Optional[Dict[str, Any]] = None,
+    artifact_id_prefix: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Return compact citations plus auxiliary message records for full raw payloads."""
+    """Return compact citations plus auxiliary message records for full raw payloads.
+
+    ``artifact_id_prefix`` names the artifacts of one publication; it defaults to
+    ``<message id>_artifact`` and must start with it, so every artifact of a message is found
+    by that prefix. A citation read back from its artifact carries the storage keys
+    ``artifact_id`` and ``raw_payload_externalized``; they describe the old record, not the
+    citation, and are not stored again.
+    """
     compact_citations: List[Dict[str, Any]] = []
     artifact_docs: List[Dict[str, Any]] = []
+    prefix = artifact_id_prefix or f"{assistant_message_id}_artifact"
+    if not prefix.startswith(f"{assistant_message_id}_artifact"):
+        raise ValueError('An artifact id prefix must start with its message id.')
 
     for index, citation in enumerate(agent_citations or [], start=1):
         serializable_citation = make_json_serializable(citation)
         if isinstance(serializable_citation, dict):
             serializable_citation.pop('_verification_evidence', None)
-        artifact_id = f"{assistant_message_id}_artifact_{index}"
+            if serializable_citation.get('raw_payload_externalized') is True:
+                serializable_citation.pop('raw_payload_externalized', None)
+                serializable_citation.pop('artifact_id', None)
+        artifact_id = f"{prefix}_{index}"
 
         compact_citations.append(
             build_compact_agent_citation(serializable_citation, artifact_id=artifact_id)
@@ -526,6 +540,77 @@ def hydrate_agent_citations_from_artifacts(
         hydrated_messages.append(hydrated_message)
 
     return hydrated_messages
+
+
+def agent_citation_artifact_ids(message: Any) -> List[str]:
+    """The artifact ids a message's stored agent citations point at, in citation order."""
+    citations = message.get('agent_citations') if isinstance(message, dict) else None
+    identifiers: List[str] = []
+    for citation in citations if isinstance(citations, list) else []:
+        artifact_id = citation.get('artifact_id') if isinstance(citation, dict) else None
+        if isinstance(artifact_id, str) and artifact_id and artifact_id not in identifiers:
+            identifiers.append(artifact_id)
+    return identifiers
+
+
+def read_message_artifact_documents(
+    container: Any,
+    conversation_id: str,
+    message_id: str,
+) -> List[Dict[str, Any]]:
+    """Every agent citation artifact record of one message, chunks included.
+
+    Artifact ids start with ``<message id>_artifact_`` and chunk ids with their artifact's id,
+    so one prefix query in the conversation's partition finds them. The rows are checked
+    again here: an artifact belongs to the message, and a chunk to one of its artifacts.
+    """
+    prefix = f"{message_id}_artifact_"
+    rows = list(container.query_items(
+        query=(
+            'SELECT * FROM c WHERE c.conversation_id = @conversation_id '
+            'AND STARTSWITH(c.id, @artifact_prefix)'
+        ),
+        parameters=[
+            {'name': '@conversation_id', 'value': conversation_id},
+            {'name': '@artifact_prefix', 'value': prefix},
+        ],
+        partition_key=conversation_id,
+    ))
+    artifacts = {
+        row['id']: row for row in rows
+        if isinstance(row, dict) and str(row.get('id') or '').startswith(prefix)
+        and row.get('conversation_id') == conversation_id
+        and row.get('role') == ASSISTANT_ARTIFACT_ROLE and row.get('parent_message_id') == message_id
+        and row.get('artifact_kind') == ASSISTANT_ARTIFACT_KIND_AGENT_CITATION
+    }
+    chunks = [
+        row for row in rows
+        if isinstance(row, dict) and row.get('role') == ASSISTANT_ARTIFACT_CHUNK_ROLE
+        and row.get('conversation_id') == conversation_id
+        and row.get('parent_message_id') in artifacts
+    ]
+    return [*artifacts.values(), *chunks]
+
+
+def hydrate_stored_message_agent_citations(container: Any, message: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A stored message's agent citations as they were before they were stored apart.
+
+    For carrying citations into a new publication: each is the full citation its artifact
+    holds, without the keys that name the old record. A citation whose artifact is not found
+    stays as the message holds it.
+    """
+    citations = [deepcopy(citation) for citation in message.get('agent_citations') or []]
+    if not agent_citation_artifact_ids(message):
+        return citations
+    payloads = build_message_artifact_payload_map(read_message_artifact_documents(
+        container, str(message.get('conversation_id') or ''), str(message.get('id') or ''),
+    ))
+    hydrated = []
+    for citation in citations:
+        payload = payloads.get(str(citation.get('artifact_id') or '')) if isinstance(citation, dict) else None
+        raw_citation = payload.get('citation') if isinstance(payload, dict) else None
+        hydrated.append(deepcopy(raw_citation) if isinstance(raw_citation, dict) else citation)
+    return hydrated
 
 
 def build_compact_agent_citation(citation: Any, artifact_id: Optional[str] = None) -> Dict[str, Any]:

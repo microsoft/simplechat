@@ -5,6 +5,7 @@ Version: 0.261.437
 Implemented in: 0.261.419
 Production plugin discovery coverage added in: 0.261.421
 Source-aware native reader coexistence added in: 0.261.437
+Report read from the first call, not from every inventory page, in: 1.0.78
 
 Real routes, plugin discovery, approval/leases, native action filters,
 report/citation projection, retention, composition, completeness and publication
@@ -144,10 +145,13 @@ def native_http(source_runtime, modules, monkeypatch):
             item.result for message in history.messages for item in message.items
             if hasattr(item, "result")
         ]
-        value = results[-1]
-        value = json.loads(value) if isinstance(value, str) else value
+        values = [json.loads(value) if isinstance(value, str) else value for value in results]
+        # From 1.0.78 a cursor call returns only its inventory page; the report comes with the first call.
+        report = next(
+            value for value in reversed(values) if isinstance(value, dict) and "accessibility_metadata" in value
+        )
         return [ChatMessageContent(role=AuthorRole.ASSISTANT, content=json.dumps({
-            "native_metadata": value["accessibility_metadata"], "citation": value["citation"],
+            "native_metadata": report["accessibility_metadata"], "citation": values[-1]["citation"],
         }))]
 
     monkeypatch.setattr(AzureChatCompletion, "_inner_get_chat_message_contents", native_reply)
