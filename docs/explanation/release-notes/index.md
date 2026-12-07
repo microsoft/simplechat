@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.89 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.67 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.64 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.62 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.61 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.57 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.56 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.55 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -491,6 +492,38 @@ This page includes the latest release notes inline. Older release sections are s
     *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
     *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
 
+### **(v1.0.83)**
+
+#### Bug Fixes
+
+*   **A Contradiction The Answer Check Finds Is Delivered With The Difference Stated**
+    *   In test run 18, four turns ended as failed after the final answer check found one contradicted claim, and the attempt that started next checked the same answer again. One of them lost its whole answer over one statement.
+    *   By the project owner's decision (2026-12-07), a contradiction is not a failure. The answer step still gets its correction round. If the difference remains, the answer is delivered in the same attempt: the step does not fail and no further attempt starts.
+    *   The note after the answer states each difference first, under "A final check found where this answer differs from what it was written from:", as `The answer says "..." (column, row); a source says "...".` What could not be confirmed follows under its own heading, as before. Each part holds at most 8 lines.
+    *   The check made on the whole answer, used when Check Answers Claim By Claim is off, is unchanged. A broken format still withholds an answer.
+    *   Logging: `Answer delivered with unmet requirements stated.` adds `difference_count`. Records saved by the previous version of the check are not reused.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **The Answer Check No Longer Checks The Answer's Own Content As A Claim About Its Sources**
+    *   A proposal is not asked of the evidence, and one that rests on nothing holds under every knowledge basis. The new accountable role an answer gave each item at the person's request, and the records an answer listed to request, had been contradicted or left unconfirmed by the sources they change.
+    *   A statement about the run's own work is asked with the run's record and the results the answer step reads. The record now names what each step reads and the file each render step makes, whether or not it has run yet. A description of the CSV a later step exports had been checked against an empty list of files.
+    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **Caveats Name A Record By Its ID And A Column By Its Header**
+    *   A caveat quoted a value of a CSV output bare, such as `"prior-reviewer-request-signed-closure"`, with nothing to say what it was. A value of a records output is now named by its column and its row, as `"..." (supporting_record, prior-reviewer-request-signed-closure)`. The row is named by the row's key column, and a cell of that column by its row number.
+    *   A cell in a Markdown table's first column now has its row number.
+    *   No path or internal field name is shown. The answer step is still given the path with each finding.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+*   **An Answer That States A Gap Gathers Again Even When It Is Delivered With A Note**
+    *   In test run 18A, with "Gather again when the answer states a gap" on, three first turns stated a gap and were delivered without gathering again, and nothing recorded why. One also had a claim no source supported, and only an answer whose check passed could be held. Two gave one of the figures asked for and said the others were not in the retrieved material, and the check recorded the item as answered.
+    *   When the attempt may hold its answer, an answer whose check says it met a requirement by stating a gap is now held to gather again, whether or not its other requirements were met. A difference or a claim no source supports does not stop the hold, and the answer is still delivered with its note, never as a failure. When no plan gathers more, the next attempt delivers it from its saved check with no model call.
+    *   Under the claim check, a requested item that the answer says, in whole or in part, is not in what was gathered is met by a stated gap. Its reason quotes the answer's statements with their column and row, and the planner is given it. This is read from the check's labels, the items each claim addresses and its verdicts, never from the wording.
+    *   An answer that states a gap and is not held says why: `gather_again_skipped` on its check report (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`), an `answer_states_gap` observation in the turn's record with outcome `delivered`, and the log line `Answer states a gap in what was gathered and is delivered without gathering again.` A held answer's observation has outcome `held`.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
 ### **(v1.0.82)**
 
 #### Bug Fixes
@@ -660,21 +693,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   An empty or over-long explanation goes back to the agent as a typed finding. Log records hold the code and the explanation's length, never its text. Nothing reads the request to decide whether it is in scope; the agent decides from its own description, instructions and scope.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `semantic_kernel_plugins/agent_scope_plugin.py`, `functions_action_credential_continuation.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
-
-### **(v1.0.61)**
-
-#### Bug Fixes
-
-*   **Appearance Settings No Longer Stop A Run In Flight**
-    *   A run is bound to the settings it started with, and its next attempt is refused when they change. In one test run, an administrator turned off the app title on public pages, and two turns lost their next attempt.
-    *   The binding now leaves out the 48 settings of the Admin Settings Appearance group: branding, notices, the landing page, custom pages and external links. No orchestration module reads them. Every other setting still binds the run as before.
-    *   (Ref: `functions_settings_runtime_state.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_run17_settings_binding.py`, `RUN17_SETTINGS_BINDING_AND_SDK_LOGGING_FIX.md`)
-*   **An Attempt The Server Can Never Start Ends Instead Of Waiting**
-    *   When admission refused the server's own next attempt because its saved context changed, the attempt was handed back to the person as waiting for approval. Running it would have been refused again, and the page showed the turn as working for 50 minutes.
-    *   That attempt now ends as failed (`context_unavailable`), and the page shows the failure. Any other refusal is still handed back to the person. The 409 `recovery_unavailable` response now includes `reason_code`.
-    *   (Ref: `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `test_orchestration_run17_settings_binding.py`)
-*   **Azure SDK Request Logging Kept At Warning**
-    *   In one test run, the Azure SDK's own loggers sent 5.3 million records to Application Insights against the application's 26,000: one for every Cosmos DB, Search and identity request, and one for each telemetry upload.
-    *   Those loggers are now set to WARNING when Application Insights logging is set up, in the web app, the scheduler and after an admin settings save. Their warnings and errors still arrive. The application's own records and request telemetry are unchanged.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_appinsights.py`, `test_orchestration_run17_settings_binding.py`)
