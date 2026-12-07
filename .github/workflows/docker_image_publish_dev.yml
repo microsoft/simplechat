@@ -54,9 +54,10 @@ jobs:
           set -euo pipefail
           docker push "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:${IMAGE_TAG}"
           docker push "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:latest"
-      # The staging App Service follows the "staging" tag through registry continuous deployment, so only
-      # Staging pushes move it; Development pushes update the dated tag and "latest" only.
+      # Only Staging pushes move the "staging" tag and deploy (deploy-staging); Development pushes publish
+      # the dated tag and "latest" only. The digest is passed on without the registry name, which is a secret.
       - name: Tag and push staging image
+        id: staging
         if: github.ref == 'refs/heads/Staging'
         env:
           REGISTRY_LOGIN_SERVER: ${{ secrets.ACR_LOGIN_SERVER }}
@@ -65,6 +66,84 @@ jobs:
           set -euo pipefail
           docker tag "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:${IMAGE_TAG}" "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:staging"
           docker push "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:staging"
+          repo_digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:staging")"
+          digest="${repo_digest##*@}"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::The pushed staging image has no digest."; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+    outputs:
+      staging_digest: ${{ steps.staging.outputs.digest }}
+
+  # Points the staging App Service at the image this Staging push published, by digest. It signs in with the
+  # Staging-Validation environment's federated identity (no stored Azure secret); that identity may change only
+  # the staging App Service. The app keeps pulling from the registry with its own managed identity.
+  deploy-staging:
+    needs: build-tomain
+    if: github.ref == 'refs/heads/Staging'
+    runs-on: ubuntu-24.04
+    environment:
+      name: Staging-Validation
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: simplechat-staging-deploy
+      cancel-in-progress: false
+    timeout-minutes: 20
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      STAGING_SUBSCRIPTION_ID: ${{ vars.STAGING_APP_SUBSCRIPTION_ID }}
+      STAGING_RESOURCE_GROUP: ${{ vars.STAGING_APP_RESOURCE_GROUP }}
+      STAGING_APP_NAME: ${{ vars.STAGING_APP_NAME }}
+      STAGING_BASE_URL: ${{ vars.SIMPLECHAT_UI_BASE_URL }}
+      IMAGE_DIGEST: ${{ needs.build-tomain.outputs.staging_digest }}
+    steps:
+      - name: Check deployment settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID STAGING_SUBSCRIPTION_ID STAGING_RESOURCE_GROUP STAGING_APP_NAME STAGING_BASE_URL; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::The Staging-Validation environment is missing: ${missing[*]}"
+            exit 1
+          fi
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::build-tomain passed no staging image digest."; exit 1; }
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.STAGING_SUBSCRIPTION_ID }}
+      - name: Point the staging App Service at the new image
+        env:
+          REGISTRY_LOGIN_SERVER: ${{ secrets.ACR_LOGIN_SERVER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="DOCKER|${REGISTRY_LOGIN_SERVER}/simple-chat-dev@${IMAGE_DIGEST}"
+          az webapp config set --resource-group "$STAGING_RESOURCE_GROUP" --name "$STAGING_APP_NAME" \
+            --linux-fx-version "$image" --output none
+          applied="$(az webapp config show --resource-group "$STAGING_RESOURCE_GROUP" --name "$STAGING_APP_NAME" \
+            --query linuxFxVersion --output tsv)"
+          [[ "$applied" == "$image" ]] || { echo "::error::The staging App Service did not take the new image."; exit 1; }
+          echo "Staging App Service set to simple-chat-dev@${IMAGE_DIGEST}."
+      - name: Wait for staging to answer
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 40); do
+            code="$(curl --silent --output /dev/null --max-time 20 --write-out '%{http_code}' "$STAGING_BASE_URL" || true)"
+            if [[ "$code" =~ ^(200|301|302|401)$ ]]; then
+              echo "Staging answered with HTTP $code."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Staging did not answer within 10 minutes of the image change."
+          exit 1
 
   build-nadoyle:
     runs-on: ubuntu-24.04

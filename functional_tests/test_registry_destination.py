@@ -135,3 +135,29 @@ def test_only_staging_pushes_move_the_staging_tag():
     assert 'simple-chat-dev:${IMAGE_TAG}" ' in script
     nadoyle = [step.get("name") for step in workflow["jobs"]["build-nadoyle"]["steps"]]
     assert "Tag and push staging image" not in nadoyle
+    assert staging["id"] == "staging"
+    assert 'echo "digest=$digest" >> "$GITHUB_OUTPUT"' in script
+    assert workflow["jobs"]["build-tomain"]["outputs"]["staging_digest"] == "${{ steps.staging.outputs.digest }}"
+
+
+def test_staging_deploy_uses_the_federated_identity_and_the_pushed_digest():
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "docker_image_publish_dev.yml").read_text(encoding="utf-8"),
+    )
+    deploy = workflow["jobs"]["deploy-staging"]
+    assert deploy["needs"] == "build-tomain"
+    assert deploy["if"] == "github.ref == 'refs/heads/Staging'"
+    assert deploy["environment"]["name"] == "Staging-Validation"
+    assert deploy["permissions"] == {"contents": "read", "id-token": "write"}
+    assert deploy["env"]["IMAGE_DIGEST"] == "${{ needs.build-tomain.outputs.staging_digest }}"
+    assert workflow["permissions"] == {"contents": "read"}
+    steps = {step.get("name"): step for step in deploy["steps"]}
+    login = steps["Azure login"]["with"]
+    assert set(login) == {"client-id", "tenant-id", "subscription-id"}
+    assert all(not step.get("continue-on-error") for step in deploy["steps"])
+    point = steps["Point the staging App Service at the new image"]["run"]
+    assert point.startswith("set -euo pipefail\n")
+    assert '/simple-chat-dev@${IMAGE_DIGEST}"' in point
+    assert "--linux-fx-version" in point and "linuxFxVersion" in point
+    text = (ROOT / ".github" / "workflows" / "docker_image_publish_dev.yml").read_text(encoding="utf-8")
+    assert "azurewebsites.net" not in text and "azurecr.io" not in text
