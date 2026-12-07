@@ -2,8 +2,9 @@
 # test_orchestration_calculation_filter_range_statements.py
 """
 Functional test for the zero-match filter observation and the operation statement contracts.
-Version: 1.0.46
+Version: 1.0.55
 Implemented in: 1.0.46
+Contracts of the semi join and the measures added in 1.0.55 updated in: 1.0.55
 
 This test ensures that a calculation filter which keeps none of the rows it is given carries
 a typed observation with a closed code, the values it asked for and the lowest and highest
@@ -310,11 +311,11 @@ def test_the_operation_contracts_are_read_from_the_schema():
     for name, contract in contracts.items():
         assert set(contract["parameters"]) == set(schema[name]["properties"]) - {"id", "op"}
         assert contract["required"] == [item for item in schema[name]["required"] if item not in ("id", "op")]
-    assert contracts["join"]["parameters"]["how"]["enum"] == ["left", "inner", "anti", "full"]
+    assert contracts["join"]["parameters"]["how"]["enum"] == ["left", "inner", "anti", "semi", "full"]
     assert contracts["stack"]["required"] == ["inputs", "name"]
     assert contracts["stack"]["parameters"]["inputs"]["minItems"] == 2
     assert contracts["aggregate"]["parameters"]["measures"]["items"]["properties"]["operation"]["enum"] == [
-        "count", "sum", "min", "max", "distinct_count",
+        "count", "sum", "min", "max", "distinct_count", "average", "median", "percentile", "stddev", "list",
     ]
     # Text patterns and lengths are left out; what a parameter is and the values it takes are not.
     assert "pattern" not in json.dumps(contracts) and "maxLength" not in json.dumps(contracts)
@@ -336,7 +337,10 @@ def test_a_paraphrased_operation_is_given_the_contracts_once_and_a_repeat_stands
     # in other words.
     told = [native._told({**native._safe_program_correction(error), "program": {}})]
     assert native._judge_author_statement(_statement(name), {}, told) == {"missing": "operation", "name": name}
-    assert native._judge_author_statement(_statement("pivot"), {}, told) == {"missing": "operation", "name": "pivot"}
+    # pivot is an operation from 1.0.55, so a statement naming it is refuted with its contract.
+    assert native._judge_author_statement(_statement("fuzzy match"), {}, told) == {
+        "missing": "operation", "name": "fuzzy match",
+    }
 
 
 def test_an_operation_the_schema_names_is_refuted_with_its_contract_and_other_kinds_are_unchanged():

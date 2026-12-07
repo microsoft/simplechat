@@ -648,6 +648,12 @@ def _failure(step, exc, stage, context=None):
         calculation_cause = "relationship_grain_invalid"
     elif service_code == "relational_schema_changed":
         calculation_cause = None
+    elif service_code == PROGRAM_NOT_EXPRESSIBLE and (
+        (getattr(exc, "feedback", None) or {}).get("missing") == STATEMENT_RULE
+    ):
+        # The author's standing statement that the sources do not define a rule the step
+        # needs (from 1.0.55): its own outcome, which no automatic attempt repeats.
+        calculation_cause = "calculation_rule_undefined"
     elif service_code and service_code.startswith("relational_"):
         calculation_cause = "calculation_program_invalid"
     if calculation_cause is not None:
@@ -1072,6 +1078,8 @@ def _result_profile(calculated):
         ],
         "records_returned": len(records),
         "output_fields": fields,
+        **({"rules_not_defined": deepcopy(calculated["rules_not_defined"])}
+           if calculated.get("rules_not_defined") else {}),
     }
 
 
@@ -1094,6 +1102,7 @@ def _calculation_observation(coverage):
     """
     from functions_tabular_relational import (
         FILTER_MATCHED_NO_ROWS, FILTER_OBSERVATION_CODES, FILTER_OUTSIDE_DATA_RANGE,
+        RULES_NOT_DEFINED_OBSERVATION,
     )
 
     filters = [
@@ -1101,6 +1110,20 @@ def _calculation_observation(coverage):
         if isinstance(item, dict) and isinstance(item.get("observation"), dict)
         and item["observation"].get("code") in FILTER_OBSERVATION_CODES
     ]
+    rules = [
+        {"rule": item.get("name"), "reason": item.get("reason"), "fields": list(item.get("fields") or ())}
+        for item in (coverage or {}).get("rules_not_defined") or () if isinstance(item, dict)
+    ]
+    if not filters and rules:
+        # A business rule the sources do not define, as the program stated it (from 1.0.55):
+        # the plan revision and the answer state it as a gap.
+        observation = {
+            "code": RULES_NOT_DEFINED_OBSERVATION, "records_returned": coverage.get("output_rows"),
+            "rules_not_defined": rules,
+        }
+        if _observation_chars(observation) > CALCULATION_OBSERVATION_MAX_CHARS:
+            observation["rules_not_defined"] = [{"rule": item["rule"]} for item in rules]
+        return observation
     if not filters:
         return None
     outside = sum(1 for item in filters if item["code"] == FILTER_OUTSIDE_DATA_RANGE)
@@ -1108,6 +1131,7 @@ def _calculation_observation(coverage):
         "code": FILTER_OUTSIDE_DATA_RANGE if outside else FILTER_MATCHED_NO_ROWS,
         "records_returned": coverage.get("output_rows"),
         "filters": filters,
+        **({"rules_not_defined": [{"rule": item["rule"]} for item in rules]} if rules else {}),
     }
     if _observation_chars(observation) > CALCULATION_OBSERVATION_MAX_CHARS:
         observation["filters"] = [
@@ -1138,9 +1162,15 @@ def _with_calculation_observation(result, coverage, step, context):
     if observation is None:
         return result
     filters = observation.get("filters")
-    count = len(filters) if isinstance(filters, list) else observation.get("filter_count")
+    rules = observation.get("rules_not_defined")
+    count = (
+        len(filters) if isinstance(filters, list) else observation["filter_count"]
+        if "filter_count" in observation else len(rules) if isinstance(rules, list) else 0
+    )
     log_event(
-        "[ORCHESTRATION_NATIVE] A calculation filter kept none of the rows it was given.",
+        "[ORCHESTRATION_NATIVE] A calculation filter kept none of the rows it was given."
+        if filters is not None or "filter_count" in observation
+        else "[ORCHESTRATION_NATIVE] A calculation stated rules its sources do not define.",
         extra={
             **workflow_log_context(
                 run_id=getattr(context, "run_id", None),
@@ -1148,7 +1178,9 @@ def _with_calculation_observation(result, coverage, step, context):
                 step_id=step["step_id"],
             ),
             "stage": "tabular_calculation", "observation_code": observation["code"],
-            "filter_count": count, "record_count": observation.get("records_returned"),
+            "filter_count": len(filters) if isinstance(filters, list) else observation.get("filter_count", 0),
+            "record_count": observation.get("records_returned"),
+            "rule_count": len(rules) if isinstance(rules, list) else 0,
             "observation_complete": "detail_not_kept" not in observation
             and "values_asked_not_kept" not in observation,
         },
@@ -1364,7 +1396,7 @@ def _prepared_program_prompt(
         "relevant population before filtering: retain explicit unknown and excluded dispositions "
         "instead of turning an excluded record into a missing one or dropping it. If no program "
         "in the supplied schema can compute what the question asks from this preparation, return "
-        'exactly {"cannot_be_written": {"missing": "<operation, column, dataset or limit>", '
+        'exactly {"cannot_be_written": {"missing": "<operation, column, dataset, limit or rule>", '
         '"name": "<the name of that one thing>", "reason": "<why it is needed>"}} and no program. '
         "The name is checked against the schema and the preparation."
     )
@@ -1567,7 +1599,11 @@ def _author_statement(program):
 # on a later attempt. A statement was taken as said. One the schema or the preparation
 # contradicts is now a finding for its author, like any other.
 STATEMENT_REFUTED = "relational_statement_refuted"
-STATEMENT_KINDS = ("operation", "column", "dataset", "limit")
+# ``rule`` from 1.0.55: a business rule the question needs that the sources do not define (how to
+# value accepted goods, a materiality threshold). In run 17 such statements were made as a
+# limit or with no kind, refuted as such, and the step failed after its calls (TRIB-04, TRE-14).
+STATEMENT_KINDS = ("operation", "column", "dataset", "limit", "rule")
+STATEMENT_RULE = "rule"
 STATEMENT_NAME_CHARS = 200
 
 
@@ -1576,6 +1612,15 @@ def _operation_contracts_were_given(told):
     return any(
         isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
         and item.get("check") == "statement_operation_unknown"
+        for item in told or ()
+    )
+
+
+def _rule_contract_was_given(told):
+    """Whether this step's author has been told it may compute the rest and state the rule (from 1.0.55)."""
+    return any(
+        isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
+        and item.get("check") == "statement_rule_declarable"
         for item in told or ()
     )
 
@@ -1607,7 +1652,7 @@ def _judge_author_statement(program, source_headers, told):
     """
     from functions_tabular_relational import (
         TabularRelationalError, relational_operation_contracts, relational_operation_names,
-        relational_program_limits,
+        relational_program_limits, relational_spec_schema,
     )
 
     said = program.get("cannot_be_written") if isinstance(program, dict) else None
@@ -1655,6 +1700,22 @@ def _judge_author_statement(program, source_headers, told):
         )
         if holders:
             raise refuted("statement_column_exists", column=name, datasets=holders)
+    elif kind == STATEMENT_RULE:
+        # A rule no source defines cannot be checked against the schema. The first such
+        # statement is answered with the program part that states it, because most of what a
+        # question asks can still be computed; made again, it stands as its own outcome.
+        if not _rule_contract_was_given(told):
+            schema = relational_spec_schema()["properties"]
+            raise refuted(
+                "statement_rule_declarable", rule=name,
+                rules_not_defined=_parameter_contract_of(schema["rules_not_defined"]),
+                what_a_program_can_do=(
+                    "Compute everything the question asks that does not depend on the rule, leave "
+                    "the fields that do without a value, and state the rule in rules_not_defined; the "
+                    "answer then states it as a gap."
+                ),
+                statement_stands_when_made_again=True,
+            )
     else:
         limits = relational_program_limits()
         if name not in limits:
@@ -1662,6 +1723,12 @@ def _judge_author_statement(program, source_headers, told):
         if not _limit_was_reached(told, name):
             raise refuted("statement_limit_not_reached", limit=name, allowed=limits[name])
     return {"missing": kind, "name": name}
+
+
+def _parameter_contract_of(schema):
+    from functions_tabular_relational import relational_parameter_contract
+
+    return relational_parameter_contract(schema)
 
 
 def _unreturned_failure(error):
@@ -2352,7 +2419,7 @@ def _execute_prepared_relational(
                             ),
                             "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
                             "reason_chars": len(statement),
-                            # The kind is one of four words or not one of them; the name it
+                            # The kind is one of STATEMENT_KINDS or not one of them; the name it
                             # gives is the author's text and is not logged.
                             "statement_kind": said.get("missing") if isinstance(said, dict)
                             and said.get("missing") in STATEMENT_KINDS else "not_named",
