@@ -54,6 +54,17 @@ jobs:
           set -euo pipefail
           docker push "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:${IMAGE_TAG}"
           docker push "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:latest"
+      # The staging App Service follows the "staging" tag through registry continuous deployment, so only
+      # Staging pushes move it; Development pushes update the dated tag and "latest" only.
+      - name: Tag and push staging image
+        if: github.ref == 'refs/heads/Staging'
+        env:
+          REGISTRY_LOGIN_SERVER: ${{ secrets.ACR_LOGIN_SERVER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker tag "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:${IMAGE_TAG}" "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:staging"
+          docker push "${REGISTRY_LOGIN_SERVER}/simple-chat-dev:staging"
 
   build-nadoyle:
     runs-on: ubuntu-24.04

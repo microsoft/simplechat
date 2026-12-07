@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.67)**
+
+#### Bug Fixes
+
+*   **Staging Images Publish Again, And Only Staging Pushes Redeploy Staging**
+    *   The `build-tomain` image publish had failed on every Development and Staging push since 21 October 2026: the registry its secrets named no longer existed, so the preflight stopped at the DNS lookup.
+    *   The secrets now name the staging registry. Staging pushes also tag the image `simple-chat-dev:staging`, which the staging App Service follows with continuous deployment. Development pushes publish the dated tag and `latest` only.
+    *   (Ref: `docker_image_publish_dev.yml`, `test_registry_destination.py`, `STAGING_IMAGE_PUBLISH_FIX.md`)
+
 ### **(v1.0.64)**
 
 #### Bug Fixes
