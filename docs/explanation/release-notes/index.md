@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -465,6 +466,30 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.83)**
+
+#### Bug Fixes
+
+*   **A Contradiction The Answer Check Finds Is Delivered With The Difference Stated**
+    *   In test run 18, four turns ended as failed after the final answer check found one contradicted claim, and the attempt that started next checked the same answer again. One of them lost its whole answer over one statement.
+    *   By the project owner's decision (2026-12-07), a contradiction is not a failure. The answer step still gets its correction round. If the difference remains, the answer is delivered in the same attempt: the step does not fail and no further attempt starts.
+    *   The note after the answer states each difference first, under "A final check found where this answer differs from what it was written from:", as `The answer says "..." (column, row); a source says "...".` What could not be confirmed follows under its own heading, as before. Each part holds at most 8 lines.
+    *   The check made on the whole answer, used when Check Answers Claim By Claim is off, is unchanged. A broken format still withholds an answer.
+    *   Logging: `Answer delivered with unmet requirements stated.` adds `difference_count`. Records saved by the previous version of the check are not reused.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **The Answer Check No Longer Checks The Answer's Own Content As A Claim About Its Sources**
+    *   A proposal is not asked of the evidence, and one that rests on nothing holds under every knowledge basis. The new accountable role an answer gave each item at the person's request, and the records an answer listed to request, had been contradicted or left unconfirmed by the sources they change.
+    *   A statement about the run's own work is asked with the run's record and the results the answer step reads. The record now names what each step reads and the file each render step makes, whether or not it has run yet. A description of the CSV a later step exports had been checked against an empty list of files.
+    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **Caveats Name A Record By Its ID And A Column By Its Header**
+    *   A caveat quoted a value of a CSV output bare, such as `"prior-reviewer-request-signed-closure"`, with nothing to say what it was. A value of a records output is now named by its column and its row, as `"..." (supporting_record, prior-reviewer-request-signed-closure)`. The row is named by the row's key column, and a cell of that column by its row number.
+    *   A cell in a Markdown table's first column now has its row number.
+    *   No path or internal field name is shown. The answer step is still given the path with each finding.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
 ### **(v1.0.75)**
 
 #### New Features
@@ -663,20 +688,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   **Missing rules, stated by the author.** An author can also say `missing: "rule"`. The first time, it is given that contract. Said again, the statement stands: the step ends with its own cause, `calculation_rule_undefined`. That cause asks the person for the rule and is not retried automatically.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_result_contracts.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_operations.py`, `test_tabular_relational_calculations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
-
-### **(v1.0.51)**
-
-#### Bug Fixes
-
-*   **The Answer Check Reads The Answer's Parts And The Person's Own Request**
-    *   In one test run, the check that reads an answer claim by claim passed 29 of its 448 checks and ended 137 of the run's 159 failed runs. Answers it let through could show a correction's raw JSON (`{"candidate": ...}`), empty charts, table columns and sections, or a caveat that listed the planner's own instruction lines as things the person asked for.
-    *   The server now numbers the answer's parts by the grammar of Markdown (each sentence, table cell, heading, fenced block, chart and image), or a JSON answer's values, and the check labels them by number. Nothing is copied, so a copy that differs by a character no longer ends the check, and every part is checked.
-    *   What the answer must cover comes from the person's own request and what the approved plan has this answer provide. The planner's instruction to the step is not read. What another step provides, a workflow proposal card and what cannot be provided here are not counted as missing.
-    *   Each finding counts once: a requested item is missing only when no part of the answer addresses it.
-    *   The step's knowledge basis decides what needs a supporting source. A general-knowledge answer's values need none; what the answer says the person or the conversation said always does.
-    *   Every finding goes back to the answer step, which writes the answer again from its inputs. It is given the earlier answer and each finding in the answer's own words, with the source's words for a contradiction. The edit that removed what it could not confirm is gone. A correction that leaves a chart, table column, section, list item or JSON value without content is returned once; if it empties one again, it is set aside and the earlier answer is kept.
-    *   A correction of a text answer replies with the object `{"candidate": text}`, which the server reads, in a chat and in a saved workflow. A reply that is not that object is asked for once more; a second ends the correction (`candidate_object_required`).
-    *   Only a claim a source contradicts withholds an answer. An answer with missing items, unsupported claims or uncertain requirements is delivered with the caveat after it, which names the person's words or the answer's. A report another step wrote is delivered with its caveat under the rule of the check that was made, where any finding used to withhold it.
-    *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)

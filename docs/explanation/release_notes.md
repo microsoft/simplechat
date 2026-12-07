@@ -2,6 +2,30 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.83)**
+
+#### Bug Fixes
+
+*   **A Contradiction The Answer Check Finds Is Delivered With The Difference Stated**
+    *   In test run 18, four turns ended as failed after the final answer check found one contradicted claim, and the attempt that started next checked the same answer again. One of them lost its whole answer over one statement.
+    *   By the project owner's decision (2026-12-07), a contradiction is not a failure. The answer step still gets its correction round. If the difference remains, the answer is delivered in the same attempt: the step does not fail and no further attempt starts.
+    *   The note after the answer states each difference first, under "A final check found where this answer differs from what it was written from:", as `The answer says "..." (column, row); a source says "...".` What could not be confirmed follows under its own heading, as before. Each part holds at most 8 lines.
+    *   The check made on the whole answer, used when Check Answers Claim By Claim is off, is unchanged. A broken format still withholds an answer.
+    *   Logging: `Answer delivered with unmet requirements stated.` adds `difference_count`. Records saved by the previous version of the check are not reused.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **The Answer Check No Longer Checks The Answer's Own Content As A Claim About Its Sources**
+    *   A proposal is not asked of the evidence, and one that rests on nothing holds under every knowledge basis. The new accountable role an answer gave each item at the person's request, and the records an answer listed to request, had been contradicted or left unconfirmed by the sources they change.
+    *   A statement about the run's own work is asked with the run's record and the results the answer step reads. The record now names what each step reads and the file each render step makes, whether or not it has run yet. A description of the CSV a later step exports had been checked against an empty list of files.
+    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **Caveats Name A Record By Its ID And A Column By Its Header**
+    *   A caveat quoted a value of a CSV output bare, such as `"prior-reviewer-request-signed-closure"`, with nothing to say what it was. A value of a records output is now named by its column and its row, as `"..." (supporting_record, prior-reviewer-request-signed-closure)`. The row is named by the row's key column, and a cell of that column by its row number.
+    *   A cell in a Markdown table's first column now has its row number.
+    *   No path or internal field name is shown. The answer step is still given the path with each finding.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
 ### **(v1.0.75)**
 
 #### New Features

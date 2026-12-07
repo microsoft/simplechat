@@ -614,14 +614,75 @@ def _delivered_outputs(context, *, images=(), charts=()):
     return delivered
 
 
-def _run_record(step, context):
+def _binding_key(binding):
+    """What an input of a plan step is bound to, the same for every step that reads it (from 1.0.83)."""
+    if not isinstance(binding, dict):
+        return None
+    if isinstance(binding.get('existing_result'), str) and binding['existing_result']:
+        return ('existing', binding['existing_result'])
+    if isinstance(binding.get('step_id'), str) and isinstance(binding.get('output_name'), str):
+        return ('step', binding['step_id'], binding['output_name'])
+    return None
+
+
+def _input_pieces(step, names):
+    """The results the answer check is given by name: ``{binding key: name}`` (from 1.0.83).
+
+    ``names`` are the names of the step's inputs that are pieces of the check's evidence.
+    """
+    pieces = {}
+    for name, spec in (step.get('inputs') or {}).items():
+        key = _binding_key(spec.get('binding') if isinstance(spec, dict) else None)
+        if key is not None and name in names:
+            pieces.setdefault(key, name)
+    return pieces
+
+
+def _step_reads(entry, pieces):
+    """What one step of the plan reads, as the run's record names it (from 1.0.83).
+
+    A result that is a piece of the check by its name, an output of another step by that step
+    and output, and a result an earlier turn made as one.
+    """
+    reads = []
+    for spec in (entry.get('inputs') or {}).values():
+        key = _binding_key(spec.get('binding') if isinstance(spec, dict) else None)
+        if key is None:
+            continue
+        read = (
+            {'piece': pieces[key]} if key in pieces
+            else {'step_id': key[1], 'output_name': key[2]} if key[0] == 'step'
+            else {'earlier_turn_result': True}
+        )
+        if read not in reads:
+            reads.append(read)
+    return reads
+
+
+def _difference_count(report):
+    """How many differences a public completeness report states (from 1.0.83)."""
+    return sum(
+        len(item['differences']) for item in (report or {}).get('requirements') or ()
+        if isinstance(item, dict) and isinstance(item.get('differences'), list)
+    )
+
+
+def _run_record(step, context, pieces=None):
     """The run's own record, which a statement about the run's own work is checked against.
 
     Every step of the approved plan in order, with its capability, title, what it delivers and
     its state: completed, failed, this step (the one writing the answer), not run yet, or
     disabled; and the files the run has made so far. A statement such as "The separate internal
     working memo was left unchanged" is about the run, not its sources (from 1.0.56).
+
+    From 1.0.83 each step also says what it reads and the file it makes, from the approved plan.
+    ``pieces`` maps what an input is bound to (``_binding_key``) to the name of the piece of the
+    check that holds it, so a step that reads the same result as the answer step names it as
+    that piece. A render step names the file it makes whether or not it has run: the list of
+    files holds only those already made, and before, "Reconciliation CSV: a 20-record register"
+    was checked against an empty list while the step exporting it was still to run.
     """
+    pieces = pieces or {}
     completed = set(getattr(context, '_completed_result_step_ids', None) or ()) | set(
         getattr(context, 'task_results', None) or {}
     )
@@ -639,6 +700,11 @@ def _run_record(step, context):
             else 'completed' if entry['step_id'] in completed
             else 'not_run_yet'
         )
+        reads = _step_reads(entry, pieces)
+        arguments = entry.get('arguments') if isinstance(entry.get('arguments'), dict) else {}
+        makes = {
+            key: arguments[key] for key in ('file_name', 'output_format') if isinstance(arguments.get(key), str)
+        } if entry.get('role') == 'render' and isinstance(arguments.get('file_name'), str) else {}
         steps.append({
             'step_id': entry['step_id'], 'capability_id': entry.get('capability_id'),
             **({'title': entry['title']} if isinstance(entry.get('title'), str) else {}),
@@ -647,6 +713,8 @@ def _run_record(step, context):
                 item['description'] for item in entry.get('deliverable_context') or ()
                 if isinstance(item, dict) and isinstance(item.get('description'), str)
             ],
+            **({'reads': reads} if reads else {}),
+            **({'makes_file': makes} if makes else {}),
         })
     if not steps:
         return None
@@ -656,7 +724,10 @@ def _run_record(step, context):
         if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
     ]
     return {
-        'record': "Every step of this run's approved plan, in order, and the files the run has made.",
+        'record': (
+            "Every step of this run's approved plan, in order, with its state, what it reads and the "
+            "file it makes; and the files the run has made so far."
+        ),
         'steps': steps, 'files': files,
     }
 
@@ -912,7 +983,13 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 step, context, diagnostic,
                 '[ORCHESTRATION_EXECUTOR] Retained final-answer verification unavailable.',
             ),
-            delivered=_delivered_outputs(context), run_record=_run_record(step, context),
+            # The step's other outputs are the run's own results: a statement about the run's work
+            # is asked with them and the run's record, which names them (from 1.0.83).
+            delivered=_delivered_outputs(context),
+            run_record=_run_record(step, context, pieces={
+                ('step', step['step_id'], name): name for name in legacy_evidence
+            }),
+            results=tuple(legacy_evidence),
         )
         # A retained final answer is never corrected: its findings are reported with it.
         _answer_check_logged(step, context, state, retained=True)
@@ -944,6 +1021,8 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                     1 for item in checked['task_completeness'].get('requirements') or ()
                     if item.get('status') != 'satisfied'
                 ),
+                # The differences the note states, delivered with the answer (from 1.0.83).
+                'difference_count': _difference_count(checked['task_completeness']),
             },
         )
         return checked
@@ -1775,9 +1854,12 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # The evidence table the server appends to a native audit answer is the server's
                 # own text, which the claim check does not number or check.
                 server_owned=(render_native_audit(audit_contract),) if audit_contract else (),
-                # What the run delivers with the answer, and its own record (from 1.0.56).
+                # What the run delivers with the answer, and its own record (from 1.0.56). A
+                # statement about the run's work is also asked with the results the step reads,
+                # which the record names as the pieces they are (from 1.0.83).
                 delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs)),
-                run_record=_run_record(step, context),
+                run_record=_run_record(step, context, pieces=_input_pieces(step, model_inputs)),
+                results=tuple(model_inputs),
             )
             # The measures of section 6.6 for every checked answer: calls by stage, corrections
             # by who made them, requirements by status, findings by kind, and what writing the
@@ -1803,9 +1885,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 )
             # An answer the check found something missing from is delivered with that stated,
             # and the files that depend on it are made. Before 0.261.510 it was withheld with
-            # them. A broken format still withholds it, and so does a claim a source contradicts;
-            # under the check made on the whole answer an unsupported claim does too. Under the
-            # claim check an unsupported claim is delivered with the caveat naming it (1.0.51).
+            # them. A broken format still withholds it; under the check made on the whole answer
+            # an unsupported or contradicted claim does too. Under the claim check an unsupported
+            # claim is delivered with the caveat naming it (1.0.51), and a claim a source states
+            # otherwise with the difference stated (1.0.83): the step does not fail over it.
             delivered_with_gaps = answer_deliverable_with_gaps(completeness_state)
             if delivered_with_gaps:
                 completeness_report['delivered_with_gaps'] = True
@@ -1823,6 +1906,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             1 for item in completeness_report.get('requirements') or ()
                             if item.get('status') != 'satisfied'
                         ),
+                        # The differences the note states, delivered with the answer (from 1.0.83).
+                        'difference_count': _difference_count(completeness_report),
                         'presentation_finding_count': presentation_findings,
                     },
                 )
@@ -1857,9 +1942,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         ),
                         # Of those, the ones about layout alone (from 1.0.6); they never fail it.
                         'presentation_finding_count': presentation_findings,
-                        # How many requirements the check gave each verdict (from 0.261.514):
-                        # an unsupported or conflicting one withholds the answer, a missing
-                        # or uncertain one does not. The text of each is in the turn's record.
+                        # How many requirements the check gave each verdict (from 0.261.514).
+                        # Under the check made on the whole answer an unsupported or conflicting
+                        # one withholds the answer; under the claim check none does (1.0.83).
+                        # The text of each is in the turn's record.
                         **{
                             f'requirement_{status}_count': sum(
                                 1 for item in requirements if item.get('status') == status
