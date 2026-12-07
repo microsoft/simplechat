@@ -10051,7 +10051,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "dd33badc9fe17c868e2b91fc737a15b622c3eda8c925859e432be95ea97e5a8d"
+        "module_sha256": "a8ea7597a32e7de81811c500d5c10f287f109fa9e1442d7f857f4c56cebb4b35"
       },
       "classification": "sdk-compatible",
       "contract": "Scoped source queries consume plain query dictionaries, using DAI IDs only as candidate narrowing. Source selection still uses current source metadata, owner-qualified families and public projection; query failure raises the catalog error rather than returning an empty success.",
