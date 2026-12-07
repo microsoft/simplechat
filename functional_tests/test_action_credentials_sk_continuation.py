@@ -55,6 +55,9 @@ def continuation_services(runtime, monkeypatch):
         resolve_agent=lambda reference, **kwargs: agents.resolve_delegation_agent(
             reference, settings=settings.get_settings(), **kwargs,
         ),
+        create_scope_plugin=lambda: importlib.import_module(
+            "semantic_kernel_plugins.agent_scope_plugin",
+        ).create_agent_scope_plugin(),
     ))
 
 
