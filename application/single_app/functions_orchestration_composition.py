@@ -69,6 +69,7 @@ from functions_orchestration_result_runtime import (
 )
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, ResultUnavailableError
 from functions_orchestration_usage import ANSWER_COMPOSE_STAGE
+from functions_orchestration_final_attempt import deliver_on_final_attempt
 from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_is_held
 from functions_orchestration_turn_ledger import ledger_of
 from functions_orchestration_schema import (
@@ -1070,6 +1071,9 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
             },
         )
     checked = {**result, 'task_completeness': public_completeness_report(state)}
+    # On the turn's last attempt a retained answer that passed its format is delivered with what
+    # its check found stated after it (from 1.0.85).
+    deliver_on_final_attempt(state, checked['task_completeness'], context, step, retained=True)
     stated_gaps = stated_gap_requirements(state)
     if stated_gaps:
         # A final answer an earlier step made is never written again, so it is not held to
@@ -1951,6 +1955,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             measures = check_measures(completeness_state)
             _answer_check_logged(step, context, completeness_state, gathering=gathering)
             completeness_report = public_completeness_report(completeness_state)
+            # On the turn's last attempt an answer that passed its format is delivered whatever its
+            # check found, with that stated after it; no attempt follows that could do better
+            # (from 1.0.85). Before, the turn ended with no answer and no file.
+            deliver_on_final_attempt(completeness_state, completeness_report, context, step)
             presentation_findings = _presentation_finding_count(completeness_state)
             if completeness_state['status'] == 'complete' and presentation_findings:
                 # A layout detail the check noted is not a gap in the answer (from 1.0.6), so
