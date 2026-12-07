@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.86)**
+
+#### Bug Fixes
+
+*   **An Answer Given Two Calculations Of The Same Sources Is Planned Right, And The Last Attempt Still Answers**
+    *   In run 18A one turn got no answer. Its first attempt failed on a calculation rule. Both revised plans then bound two calculations of the same ten sources into the answer step: the new plan's own and an earlier answer's saved calculation. An answer in calculation mode reads exactly one, so the answer step refused its inputs on both attempts and the turn ended with "The operation did not produce the complete named results declared by the plan."
+    *   The plan check now counts a bound earlier calculation. It looks up what the saved result is and which documents it was made from. A plan that binds an earlier calculation of every required source beside its own is sent back to the planner with the typed rule `tabular_calculation_not_single`. The finding names the plan's own calculation input and the earlier one, and says to bind one, or use mode `complete_records` to set the two side by side.
+    *   At run time the refusal has its own failure code, `calculation_inputs_not_single`, and plain text. The answer step's record keeps a typed observation listing each input it counted and whether it reads a plan step or an earlier result. A revised plan is given that observation. Before, the revision saw only the generic text and bound the same two calculations again.
+    *   On the turn's last attempt (the same mark the answer check reads since 1.0.85: the attempt that reaches the round limit), the answer step leaves out the earlier calculation when exactly one counted input belongs to the plan. That includes the earlier calculation's lineage and coverage inputs. The step answers from the plan's own calculation and ends partial. The reply's note says the earlier answer's calculation was left out. Every other case fails as before.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_composition.py`, `functions_orchestration_executor.py`, `RUN18A_CALCULATION_INPUTS_NOT_SINGLE_FIX.md`, `test_orchestration_run18a_calculation_inputs.py`)
+
 ### **(v1.0.85)**
 
 #### Bug Fixes
