@@ -412,6 +412,33 @@ def get_agent_assigned_knowledge(
     )
 
 
+def describe_assigned_knowledge(agent_config):
+    """The agent's assigned knowledge as counts and flags; never document ids or tag values.
+
+    Read into an agent's turn context as ``runtime.agent.scope.assigned_knowledge`` (1.0.59).
+    """
+    if not isinstance(agent_config, dict):
+        return None
+    if agent_config.get("is_group"):
+        agent_scope, group_id = "group", agent_config.get("group_id")
+    elif agent_config.get("is_global"):
+        agent_scope, group_id = "global", None
+    else:
+        agent_scope, group_id = "personal", None
+    knowledge = get_agent_assigned_knowledge(agent_config, agent_scope=agent_scope, group_id=group_id)
+    scopes = knowledge.get("scopes") or {}
+    return {
+        "enabled": bool(knowledge.get("enabled")),
+        "document_count": len(knowledge.get("document_ids") or []),
+        "tag_count": len(knowledge.get("tags") or []),
+        "personal_workspace": bool(scopes.get("personal")),
+        "group_workspace_count": len(scopes.get("group_ids") or []),
+        "public_workspace_count": len(scopes.get("public_workspace_ids") or []),
+        "web_source_count": len(knowledge.get("web_sources") or []),
+        "user_workspace_context_allowed": bool(knowledge.get("allow_user_workspace_context")),
+    }
+
+
 def build_assigned_knowledge_runtime_filters(agent: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Build the document search override used by chat when an agent has assigned knowledge."""
     if not isinstance(agent, dict):
