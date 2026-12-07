@@ -581,13 +581,16 @@ def test_a_turn_whose_calculation_fails_is_answered_from_a_revised_plan(harness)
             ("compute", "result_invalid"),
         ]
         assert [step["step_id"] for step in given["steps_not_run"]] == ["prepare"]
-        # The refusal named the rule and the capability, and was recorded in the turn's ledger.
+        # The planner was told once, with the capability, that such a plan waits for the
+        # person (from 1.0.3), and that was recorded in the turn's ledger. It then wrote a
+        # plan inside the approved one, which runs without anyone being asked.
         corrected = planner_calls[1]["messages"][-1]["content"]
-        assert "capability_outside_approved_plan" in corrected and '"document_search"' in corrected
+        assert "plan_adds_to_the_approved_plan" in corrected and '"document_search"' in corrected
         told = [entry for entry in ledger.entries(kind="finding")]
         assert [(entry["author"], entry["code"], entry["rule"]) for entry in told] == [
-            ("planner", successor.PLAN_REVISION_CODE, "capability_outside_approved_plan"),
+            ("planner", successor.PLAN_REVISION_CODE, "plan_adds_to_the_approved_plan"),
         ]
+        assert revision.wider == {}
 
         plan = revision.check(document)
         assert [step["step_id"] for step in plan["steps"]] == ["facts", "compute_v2", "prepare_v2"]

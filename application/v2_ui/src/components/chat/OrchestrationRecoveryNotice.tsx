@@ -154,6 +154,17 @@ export function OrchestrationRecoveryNotice({
     const availableInformationAllowed = failed && !filesInProgress && !isOrchestrationRunPending(runState)
         && recovery?.can_use_available_information && recovery.expected_version
         && (!newer || newer === runId) && !saved?.transportUnknown && !legacy;
+    // A plan written to follow this attempt that adds to the approved plan. The server
+    // does not start it; pressing its button is the person's approval.
+    const revisedPlanAdds = availableInformationAllowed ? recovery?.revised_plan_adds : undefined;
+    const revisedPlanAddsText = revisedPlanAdds ? [
+        revisedPlanAdds.capabilities.length
+            ? `${revisedPlanAdds.capabilities.map((name) => name.replace(/_/g, ' ')).join(', ')}` : '',
+        revisedPlanAdds.source_count
+            ? `${revisedPlanAdds.source_count} source${revisedPlanAdds.source_count === 1 ? '' : 's'} the approved plan did not use`
+            : '',
+    ].filter(Boolean).join('; ') : '';
+    const availableInformationLabel = revisedPlanAdds ? 'Run the revised plan' : 'Use available information';
     const retry = async (confirmedVersion?: string, availableInformation = false) => {
         const result = await retryOrchestrationRun(conversationId, runId, confirmedVersion, availableInformation);
         setConfirmationVersion(result.confirmationRequired && result.version ? result.version : null);
@@ -237,6 +248,12 @@ export function OrchestrationRecoveryNotice({
             {failed && !saved?.transportUnknown && !legacy && !replaced ? (
                 <OrchestrationM365Notice failures={allFailures} />
             ) : null}
+            {revisedPlanAdds ? (
+                <p role="status">
+                    A revised plan is ready. It adds to the plan you approved: {revisedPlanAddsText}.
+                    It runs only if you start it.
+                </p>
+            ) : null}
             <div className="flex flex-wrap gap-2">
                 {!fileOutputs && preparedRetry ? (
                     <GlassButton size="sm" disabled={Boolean(saved?.busy || streaming || active)}
@@ -253,7 +270,7 @@ export function OrchestrationRecoveryNotice({
                 {availableInformationAllowed && !retryAllowed ? (
                     <GlassButton size="sm" disabled={Boolean(saved?.busy || streaming || active)}
                         onClick={() => void retry(undefined, true)}>
-                        {saved?.busy ? 'Preparing answer...' : 'Use available information'}
+                        {saved?.busy ? 'Preparing answer...' : availableInformationLabel}
                     </GlassButton>
                 ) : null}
                 {!legacy && (waiting || saved?.transportUnknown || saved?.error) ? (
@@ -281,7 +298,7 @@ export function OrchestrationRecoveryNotice({
                     ) : null}
                     {availableInformationAllowed && retryAllowed ? (
                         <GlassButton size="sm" disabled={Boolean(saved?.busy || streaming || active)}
-                            onClick={() => void retry(undefined, true)}>Use available information</GlassButton>
+                            onClick={() => void retry(undefined, true)}>{availableInformationLabel}</GlassButton>
                     ) : null}
                     {!legacy ? <GlassButton size="sm" variant="ghost"
                         onClick={() => openOrchestrationRecovery(conversationId, runId)}>Review saved attempt</GlassButton> : null}

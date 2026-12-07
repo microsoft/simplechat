@@ -10,6 +10,7 @@ available fails as ``output_sign_in_required`` and says so (0.261.303).
 
 import hashlib
 import io
+import logging
 import math
 import random
 import re
@@ -41,6 +42,7 @@ from functions_export_cleanup import ClosingExportResource
 from functions_generated_export_contracts import (
     GeneratedFileExportError,
     GeneratedFileExportLimits,
+    GeneratedFileExportReadiness,
     GeneratedFileExportRequest,
     GeneratedFileExportStream,
 )
@@ -78,6 +80,14 @@ from functions_orchestration_output_store import (
     parse_time,
     public_output,
 )
+from functions_orchestration_output_wait import (
+    OUTPUT_WAIT_LIMIT_CODE,
+    STAGE_WAIT_LIMIT,
+    file_wait_limit_reached,
+    log_output_wait,
+    output_wait_facts,
+    output_wait_limit_reached,
+)
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, MAX_IMAGE_ASSET_PIXELS, ProducerIdentity, ResultContractError, ResultRef,
     narrative_result_ready, validate_image_asset_value,
@@ -107,10 +117,11 @@ _VALIDATION_CODES = frozenset({
     "layout_overflow", "image_unavailable", "invalid_image", "invalid_structure",
 })
 # A render refused for the content it was given. The same content renders the same way, so an
-# attempt that reuses the prepared content ends the same way.
+# attempt that reuses the prepared content ends the same way. A size rule, such as a table with
+# more columns than Word allows or more pages than a file may have, is one (from 1.0.9).
 _CONTENT_REFUSAL_CODES = frozenset({
     "invalid_data", "count_mismatch", "invalid_report", "invalid_deck", "layout_overflow",
-    "invalid_structure",
+    "invalid_structure", "size_limit",
 })
 
 
@@ -130,6 +141,41 @@ _OFFICE_ERROR_CODE_MAP = {
 _SOURCE_CONFIGURATION_CODES = frozenset({
     "result_source_reader_required", "result_external_authorizer_required",
 })
+
+
+RENDER_REFUSAL_FACT = "render_refusal"
+_REFUSAL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]{0,79}")
+REFUSAL_MAX_FACTS = 12
+
+
+def closed_render_refusal(detail):
+    """A renderer's refusal as it may be kept and shown: its rule, names and counts only.
+
+    A value is kept when it is a count, a yes or no, a short name, or a short list of
+    those. Anything else is dropped, so no text of the content can be carried here.
+    """
+    if not isinstance(detail, dict) or not isinstance(detail.get("rule"), str):
+        return None
+    if not _REFUSAL_NAME.fullmatch(detail["rule"]):
+        return None
+
+    def plain(value):
+        return (
+            type(value) in (int, bool)
+            or isinstance(value, str) and _REFUSAL_NAME.fullmatch(value) is not None
+        )
+
+    kept = {"rule": detail["rule"]}
+    for name, value in detail.items():
+        if name == "rule" or not isinstance(name, str) or not _REFUSAL_NAME.fullmatch(name):
+            continue
+        if len(kept) > REFUSAL_MAX_FACTS:
+            break
+        if plain(value):
+            kept[name] = value
+        elif isinstance(value, (list, tuple)) and len(value) <= 40 and all(plain(item) for item in value):
+            kept[name] = list(value)
+    return kept
 _SOURCE_CHANGED_CODES = frozenset({
     "analysis_source_snapshot_changed", "result_source_snapshot_changed",
     "result_external_snapshot_changed",
@@ -469,6 +515,63 @@ def document_image_bytes(content, *, max_bytes, max_pixels):
         scale *= _DOCUMENT_IMAGE_SCALE_STEP
 
 
+def _generated_image_parents(references):
+    """The generated images among a result's inputs, by the image step's id (its asset id)."""
+    return {
+        parent.producer.step_id: parent for parent in references
+        if parent.kind == IMAGE_ASSET_KIND and parent.producer.capability_id == "generate_image"
+    }
+
+
+# The counts a rendered file's metadata gives, kept with the render's record (from 1.0.9, item 54).
+_RENDERED_COUNT_FIELDS = (
+    "page_count", "layouts_tried", "block_count", "table_count", "image_count", "slide_count",
+)
+
+
+def _rendered_counts(rendered):
+    """A rendered file's size and counts: integers only, never a name or any of its text."""
+    metadata = getattr(rendered, "metadata", None)
+    metadata = metadata if isinstance(metadata, dict) else {}
+    counts = {name: metadata[name] for name in _RENDERED_COUNT_FIELDS if type(metadata.get(name)) is int}
+    if type(getattr(rendered, "size_bytes", None)) is int:
+        counts["size_bytes"] = rendered.size_bytes
+    return counts
+
+
+def refusal_log_fields(refusal):
+    """Where a refusal is and its measurements, as log fields: counts and yes-or-no facts only.
+
+    The rule is logged as ``render_rule``; a name, such as a tag, stays out of the log.
+    """
+    if not isinstance(refusal, dict):
+        return {}
+    return {
+        f"refusal_{name}": value for name, value in refusal.items()
+        if name != "rule" and type(value) in (int, bool)
+    }
+
+
+class _Phases:
+    """Time the named parts of one piece of work, as ``<name>_ms`` facts."""
+
+    def __init__(self, monotonic):
+        self._monotonic = monotonic
+        self._seconds = {}
+
+    @contextmanager
+    def __call__(self, name):
+        started = self._monotonic()
+        try:
+            yield
+        finally:
+            elapsed = max(0.0, self._monotonic() - started)
+            self._seconds[name] = self._seconds.get(name, 0.0) + elapsed
+
+    def facts(self):
+        return {f"{name}_ms": int(seconds * 1000) for name, seconds in self._seconds.items()}
+
+
 class _RenderAttempt:
     """Pace one claimed attempt's execution checks and time its phases.
 
@@ -510,6 +613,12 @@ class _RenderAttempt:
         self.error_reason = None
         self.error_cause_type = None
         self.error_errno = None
+        self.error_code = None
+        # The file's format and the rendered file's counts, once known (from 1.0.9, item 54).
+        self.output_format = None
+        self.rendered_facts = {}
+        # What the check after staging did not find, when it found nothing (from 1.0.9, item 46).
+        self.staging_check = None
 
     def bind(self, claim):
         self.claim = claim
@@ -523,6 +632,14 @@ class _RenderAttempt:
         if self.error_type is not None or not isinstance(error, BaseException):
             return
         self.error_type = type(error).__name__
+        # The renderer's own code before it is classified: invalid_input and unsupported_content
+        # are both invalid_data once classified (from 1.0.9).
+        raw_code = getattr(error, "code", None)
+        self.error_code = raw_code if type(raw_code) is str and _DIAGNOSTIC_CODE.fullmatch(raw_code) else None
+        # The rule a renderer refused the content for, where it names one (from 1.0.2).
+        self.error_refusal = closed_render_refusal(
+            getattr(error, "detail", None) or getattr(error.__cause__, "detail", None),
+        )
         # Which ownership check an abandoned attempt failed (file or run claim, expired or replaced).
         self.error_reason = getattr(error, "reason", None) if isinstance(
             getattr(error, "reason", None), str,
@@ -538,6 +655,10 @@ class _RenderAttempt:
             if type(number) is int:
                 self.error_errno = number
                 break
+
+    def note_missing(self, reason):
+        """Keep the transport's closed reason for a staged file that was not found."""
+        self.staging_check = reason if type(reason) is str and _DIAGNOSTIC_CODE.fullmatch(reason) else None
 
     def release_stop(self):
         """Staged bytes are always committed; a later budget overrun is the owner's to report."""
@@ -567,7 +688,9 @@ class _RenderAttempt:
     def full(self, operation="render"):
         stopping = self._stop_requested()
         self.full_checks += 1
-        record = self.service._check_claim(self.claim, operation)
+        # The time the checks around the render take is its own phase (item 54).
+        with self.phase("claim_checks"):
+            record = self.service._check_claim(self.claim, operation)
         self._last_full = self.service.monotonic()
         lease_expires = parse_time(record["lease"]["expires_at"])
         deadline = parse_time(record["deadline_at"])
@@ -595,7 +718,8 @@ class _RenderAttempt:
             self.paced_source_rechecks += 1
             return
         self.source_rechecks += 1
-        recheck()
+        with self.phase("source_checks"):
+            recheck()
         self._last_recheck = self.service.monotonic()
 
     def facts(self, outcome=None, failure=None):
@@ -628,13 +752,30 @@ class _RenderAttempt:
                 "status": "raised",
                 "output_code": output_failure(failure)[0] if failure is not None else None,
             })
+        # The format is known once the request is read, and the size and counts once the file
+        # is written, also for an attempt that ends without its file (from 1.0.9, item 54).
+        if facts.get("output_format") is None and self.output_format is not None:
+            facts["output_format"] = self.output_format
+        for name, value in self.rendered_facts.items():
+            if facts.get(name) is None:
+                facts[name] = value
+        if self.staging_check is not None:
+            facts["staging_check"] = self.staging_check
         if self.error_type is not None:
             facts.update({
                 "error_type": self.error_type,
                 "ownership_reason": self.error_reason,
                 "error_cause_type": self.error_cause_type,
                 "error_errno": self.error_errno,
+                "renderer_code": self.error_code,
             })
+            refusal = getattr(self, "error_refusal", None)
+            if refusal:
+                facts["render_rule"] = refusal["rule"]
+                # Where the refusal is and its measurements, as counts (from 1.0.9, item 46).
+                facts.update(refusal_log_fields(refusal))
+                # For the step's owner, which keeps it on the failed step. Not a log field.
+                facts[RENDER_REFUSAL_FACT] = refusal
         return facts
 
 
@@ -735,10 +876,6 @@ class OrchestrationRenderingService:
             return None if record["render_spec"].get("profile") == DOCUMENT_TRANSFORM_PROFILE else self.image_resolver
         source = ResultRef.from_dict(record["source_ref"])
         cache = {}
-        # The Office stack loads lazily; its limits decide what an embedded image may be.
-        from functions_office_file_renderers import OfficeRenderLimits
-
-        office_limits = self.office_limits or OfficeRenderLimits()
 
         def images():
             if "lineage" not in cache:
@@ -746,14 +883,57 @@ class OrchestrationRenderingService:
                     reader = self.results.open_result(
                         source, require_current_sources=record["render_spec"]["require_current_sources"],
                     )
-                    cache["lineage"] = {
-                        parent.producer.step_id: parent for parent in reader.upstream_references()
-                        if parent.kind == IMAGE_ASSET_KIND and parent.producer.capability_id == "generate_image"
-                    }
+                    cache["lineage"] = _generated_image_parents(reader.upstream_references())
                 except Exception as exc:
                     _raise_source_read_failure(exc)
                     raise
             return cache["lineage"]
+
+        return self._generated_image_resolver(images)
+
+    def _prepared_image_resolver(self, image_sources, entry):
+        """The images prepared content may embed: those its author was given as inputs.
+
+        The same choice as ``_image_resolver_for`` makes for the kept content, whose lineage
+        is those inputs (from 1.0.9).
+        """
+        if not entry.rich_media:
+            return None
+        if self.image_asset_reader is None:
+            return self.image_resolver
+        parents = _generated_image_parents(image_sources)
+        return self._generated_image_resolver(lambda: parents)
+
+    def check_prepared_report(
+        self, text, *, source_kind, export_request, image_sources=(), check=None, phase=None,
+    ):
+        """Render prepared text as its Word or PDF file will be rendered, and discard the file.
+
+        Items 53 and 90 (from 1.0.9). The render step's own renderer, request, limits and
+        image resolution, so content is held to the file's rules, its layout included, before
+        it is kept. Returns the rendered file's size and counts. A refusal raises as it would
+        when the file step renders the kept content.
+        """
+        source = _PreparedTextSource(source_kind, text)
+        entry = resolve_generated_file_export_format(export_request, source.kind)
+        rendered = self.renderer(
+            source=source, export_request=export_request, max_output_bytes=self.max_output_bytes,
+            check=check, limits=self.limits, office_limits=self.office_limits,
+            image_resolver=self._prepared_image_resolver(image_sources, entry), phase=phase,
+        )
+        with ClosingExportResource(rendered):
+            return _rendered_counts(rendered)
+
+    def _generated_image_resolver(self, images):
+        """``asset:<id>`` to the rendition a document embeds, for the images ``images()`` names.
+
+        One resolver for the render and for the check of prepared content (from 1.0.9), so an
+        image is read, verified and fitted to the renderer's limits the same way at both.
+        """
+        # The Office stack loads lazily; its limits decide what an embedded image may be.
+        from functions_office_file_renderers import OfficeRenderLimits
+
+        office_limits = self.office_limits or OfficeRenderLimits()
 
         def resolve(reference):
             asset_id = reference[len("asset:"):] if type(reference) is str and reference.startswith("asset:") else None
@@ -979,7 +1159,45 @@ class OrchestrationRenderingService:
             record = self.store.fail(
                 record["id"], code="output_deadline_exceeded", retryable=False,
             )
+        elif file_wait_limit_reached(record, self.store.clock(), lease_seconds=self.store.lease_seconds):
+            # Past the limit by its own record. Whether its run holds it is decided where the
+            # failure would be written (from 1.0.42).
+            record = self._fail_unattended(record)
         return record
+
+    def _fail_unattended(self, record):
+        """Fail a pending file that nothing, nor its run, has held for two of its leases.
+
+        From 1.0.19: before, its run waited on it until the run's deadline (49 minutes on
+        0.261.514). From 1.0.42 a live execution lease on the file's run holds the file too,
+        since the scheduler cannot make the attempt while the run is held: in run 16 a Word file
+        was failed while its run was still checking a parallel step's answer. The rule is
+        applied to the file and its run as the failure's write reads them, and that write is
+        conditional on both, so a claim of either made meanwhile keeps the file.
+        """
+        decided = {}
+
+        def unattended(current, run):
+            decided.clear()
+            now = self.store.clock()
+            if not output_wait_limit_reached(current, now, run=run, lease_seconds=self.store.lease_seconds):
+                return False
+            decided["facts"] = output_wait_facts(
+                current, now, run=run, lease_seconds=self.store.lease_seconds,
+            )
+            return True
+
+        try:
+            failed = self.store.fail(
+                record["id"], code=OUTPUT_WAIT_LIMIT_CODE, retryable=False, admit=unattended,
+            )
+        except OutputConflictError:
+            # Changed on every try: something is working on it after all.
+            return record
+        if failed.get("error_code") == OUTPUT_WAIT_LIMIT_CODE and decided:
+            # Recorded by the read whose write failed it, once.
+            log_output_wait(STAGE_WAIT_LIMIT, decided["facts"], level=logging.WARNING)
+        return failed
 
     def read(self, output_id):
         return public_output(self._read_record(output_id))
@@ -1314,13 +1532,17 @@ class OrchestrationRenderingService:
                     attempt.release_stop()
                     with attempt.phase("commit"):
                         return self._commit(claim)
-            source = open_orchestration_export_source(
-                self.results, ResultRef.from_dict(record["source_ref"]),
-                columns=record["render_spec"]["columns"],
-                max_value_bytes=min(self.limits.max_value_bytes, record["render_spec"]["limits"]["max_value_bytes"]),
-                require_current_sources=record["render_spec"]["require_current_sources"],
-                profile=record["render_spec"]["profile"],
-            )
+            attempt.output_format = record["render_spec"].get("output_format")
+            with attempt.phase("source_open"):
+                source = open_orchestration_export_source(
+                    self.results, ResultRef.from_dict(record["source_ref"]),
+                    columns=record["render_spec"]["columns"],
+                    max_value_bytes=min(
+                        self.limits.max_value_bytes, record["render_spec"]["limits"]["max_value_bytes"],
+                    ),
+                    require_current_sources=record["render_spec"]["require_current_sources"],
+                    profile=record["render_spec"]["profile"],
+                )
             request = _request(record["render_spec"])
             entry = resolve_generated_file_export_format(request, source.kind)
             if (
@@ -1333,6 +1555,7 @@ class OrchestrationRenderingService:
                 for name, value in asdict(self.limits).items()
             })
             with attempt.phase("render"):
+                # The renderer times its own parts as phases of this attempt (item 54).
                 rendered = self.renderer(
                     source=_PacedSource(source, attempt), export_request=request,
                     max_output_bytes=min(self.max_output_bytes, record["render_spec"]["max_output_bytes"]),
@@ -1343,25 +1566,30 @@ class OrchestrationRenderingService:
                         {"document_transform_source_reader": reader}
                         if (reader := self._document_transform_source_reader_for(record)) else {}
                     ),
+                    phase=attempt.phase,
                 )
             with ClosingExportResource(rendered):
+                attempt.rendered_facts = _rendered_counts(rendered)
                 with attempt.phase("verify"):
                     self._verify_rendered(rendered, source, record, check)
                 descriptor = self.transport.descriptor(record, rendered)
                 # The last stop consultation and full claim check before anything is staged.
                 attempt.full()
-                prepared = self.store.prepare_intent(
-                    claim, descriptor, check=lambda current: self._authorize(current, "prepare"),
-                    **(
-                        {"renderer_metadata": rendered.metadata}
-                        if request.profile == DOCUMENT_TRANSFORM_PROFILE else {}
-                    ),
-                )
+                with attempt.phase("intent"):
+                    prepared = self.store.prepare_intent(
+                        claim, descriptor, check=lambda current: self._authorize(current, "prepare"),
+                        **(
+                            {"renderer_metadata": rendered.metadata}
+                            if request.profile == DOCUMENT_TRANSFORM_PROFILE else {}
+                        ),
+                    )
                 with attempt.phase("stage"):
                     self._stage(claim, prepared, rendered.file_content, check=check)
                 attempt.release_stop()
                 source.require_complete_consumption()
-                if not self.transport.reconcile(prepared, check=check):
+                with attempt.phase("reconcile"):
+                    staged = self.transport.reconcile(prepared, check=check, missing=attempt.note_missing)
+                if not staged:
                     raise OutputError("output_artifact_missing")
                 skip_commit_reconciliation = True
                 with attempt.phase("commit"):
@@ -1552,6 +1780,9 @@ def render_diagnostic(exc, *, attempted):
 
 def render_failure_code(error_code):
     """The step failure a failed file reports when it carries a reason of its own."""
+    if error_code == OUTPUT_WAIT_LIMIT_CODE:
+        # The step waited on a file nothing was working on (from 1.0.19).
+        return OUTPUT_WAIT_LIMIT_CODE
     return "file_sign_in_required" if error_code == OUTPUT_SIGN_IN_REQUIRED else "step_failed"
 
 
@@ -1624,6 +1855,12 @@ def resume_render_file(
     has no signed-in session, so such a file could never be finished after a first attempt
     was interrupted. The scheduler still makes the attempt for every other file. An attempt that is not due, or that another worker holds, is
     only observed.
+
+    From 1.0.42 the run also makes it at every file of a run whose continuation needs the
+    person's sign-in. The scheduler leaves all of that run's files to the run
+    (``session_required``), so before, such a file whose results named no external source was
+    never tried again. The wait limit counts the run's lease as working on its files, which
+    holds only while the run, or the scheduler once the run is free, makes their attempts.
     """
     output_id = None
     record = None
@@ -1695,9 +1932,13 @@ def resume_render_file(
             raise OutputError("output_deadline_exceeded")
         if (
             continue_attempt and record["state"] not in {"completed", "failed", "cancelled"}
-            and service.results.lineage_names_external_source([reader.reference])
+            and (
+                run.get("continuation_requires_session") is True
+                or service.results.lineage_names_external_source([reader.reference])
+            )
         ):
-            # Only this run can make the attempt: the scheduler makes it for every other file.
+            # Only this run can make the attempt: the scheduler leaves every file of a run that
+            # needs the sign-in to it, and makes it for every other file.
             service.render_attempt(output_id, stop=cancel_requested, observe=observe_render)
             record = service._authorize_read_record(service._read_metadata(service.store.get, output_id))
         return _render_step_result(
@@ -1821,3 +2062,163 @@ def execute_render_file(
         result["output_error"] = {"code": code, "retryable": retryable}
         result["render_diagnostic"] = render_diagnostic(exc, attempted=output is not None)
         return result
+
+
+# Prepared content held to its Word or PDF file's rules before it is kept (from 1.0.9, items 53
+# and 90). The setting is on by default; off, the rules apply only when the file is rendered.
+FILE_CONTENT_CHECK_SETTING = "enable_chat_orchestration_file_content_check"
+FILE_CONTENT_REFUSED = "result_file_content_refused"
+_PREPARED_REPORT_KINDS = {"markdown-v1": "markdown", "text-v1": "text"}
+_PREPARED_REPORT_FORMATS = frozenset({"docx", "pdf"})
+
+
+class _PreparedTextSource:
+    """Prepared text that is not kept yet, read the way a renderer reads kept text."""
+
+    readiness = GeneratedFileExportReadiness()
+
+    def __init__(self, kind, text):
+        self.kind = kind
+        self._text = text
+        self.character_count = len(text)
+
+    def iter_text(self):
+        yield self._text
+
+    def recheck(self):
+        """The text is in hand and nothing else reads it, so there is nothing to recheck."""
+
+
+class _CheckStopped(Exception):
+    """The run asked to stop, or could not be asked, while prepared content was checked."""
+
+
+def _paced_stop(service, cancel_requested):
+    """The run's stop probe, asked at most once per full-check interval of a render."""
+    if not callable(cancel_requested):
+        return None
+    asked = {"at": None}
+
+    def check():
+        now = service.monotonic()
+        if asked["at"] is not None and now - asked["at"] < service.full_check_interval:
+            return
+        asked["at"] = now
+        try:
+            stopped = cancel_requested()
+        except Exception as exc:
+            # The step's own checks report why the run could not be asked.
+            raise _CheckStopped() from exc
+        if stopped:
+            raise _CheckStopped()
+
+    return check
+
+
+def _file_steps_reading(context, step_id, output_name):
+    """The plan's enabled file steps that render one output, in plan order."""
+    found = []
+    for candidate in getattr(context, "plan_steps", None) or ():
+        if (
+            not isinstance(candidate, dict) or candidate.get("capability_id") != "render_file"
+            or candidate.get("enabled", True) is not True or not isinstance(candidate.get("inputs"), dict)
+        ):
+            continue
+        if any(
+            isinstance(value, dict) and isinstance(value.get("binding"), dict)
+            and value["binding"].get("step_id") == step_id and value["binding"].get("output_name") == output_name
+            for value in candidate["inputs"].values()
+        ):
+            found.append(candidate)
+    return found
+
+
+def check_prepared_file_content(
+    step, specification, value, context, *, settings, image_sources=(), cancel_requested=None,
+):
+    """Hold one prepared output to the rules of each Word or PDF file the plan renders it as.
+
+    Every enabled file step that reads the output as a Word or PDF file renders it here with
+    its own request, and the file is discarded: one set of rules, applied by the renderer that
+    applies them to the kept content, with the page laid out as it will be. ``value`` is the
+    output as it will be kept. A refusal for the content raises ``result_file_content_refused``
+    with one validation difference per refused file: its format, the renderer's rule, where in
+    the content it is and its measurements, names and counts only. The content's author is
+    given it for a bounded correction. Anything else that ends a check is logged as such and
+    left to the file step, which applies the same rules when it runs. One log record per check.
+    """
+    if not (settings or {}).get(FILE_CONTENT_CHECK_SETTING, True):
+        return None
+    kind = _PREPARED_REPORT_KINDS.get((specification or {}).get("kind"))
+    service = getattr(context, "rendering_service", None)
+    if (
+        kind is None or type(value) is not str or not value.strip()
+        or not isinstance(service, OrchestrationRenderingService)
+        or service.results is not getattr(context, "result_service", None)
+    ):
+        return None
+    # Imported here: this module loads without the application's owners.
+    from functions_appinsights import log_event, workflow_log_context
+
+    issues = []
+    for render_step in _file_steps_reading(context, step.get("step_id"), specification.get("name")):
+        try:
+            _, request = _render_request(render_step)
+            entry = resolve_generated_file_export_format(request, kind)
+        except (OutputError, GeneratedFileExportError):
+            # A request the file step cannot make is refused by that step when it runs.
+            continue
+        if entry.renderer_id != "office" or entry.format_id not in _PREPARED_REPORT_FORMATS:
+            continue
+        phases = _Phases(service.monotonic)
+        started = service.monotonic()
+        facts = {"output_format": entry.format_id}
+        refusal = None
+        try:
+            facts.update(service.check_prepared_report(
+                value, source_kind=kind, export_request=request, image_sources=image_sources,
+                check=_paced_stop(service, cancel_requested), phase=phases,
+            ))
+            outcome = "accepted"
+        except _CheckStopped:
+            outcome = "stopped"
+        except Exception as exc:
+            code = output_failure(exc)[0]
+            raw_code = getattr(exc, "code", None)
+            refusal = closed_render_refusal(
+                getattr(exc, "detail", None) or getattr(exc.__cause__, "detail", None),
+            )
+            facts.update({
+                "output_code": code, "error_type": type(exc).__name__,
+                "renderer_code": raw_code if type(raw_code) is str and _DIAGNOSTIC_CODE.fullmatch(raw_code) else None,
+            })
+            if refusal and render_refuses_content(code):
+                outcome = "refused"
+                facts["render_rule"] = refusal["rule"]
+                issues.append({"output_format": entry.format_id, **refusal})
+            else:
+                # Not a rule the content broke: an image or the store could not be read.
+                outcome = "not_checked"
+                refusal = None
+        log_event(
+            "[ORCHESTRATION_OUTPUT] Prepared content was checked against its file's rules.",
+            level=logging.WARNING if outcome in {"refused", "not_checked"} else logging.INFO,
+            extra={
+                **workflow_log_context(
+                    run_id=getattr(context, "run_id", None),
+                    conversation_id=getattr(context, "conversation_id", None),
+                    turn_id=getattr(context, "turn_id", None), step_id=render_step.get("step_id"),
+                ),
+                "producer_step_id_hash": workflow_log_context(step_id=step.get("step_id")).get("step_id_hash"),
+                "stage": "file_content_check", "outcome": outcome,
+                "check_ms": int(max(0.0, service.monotonic() - started) * 1000),
+                **phases.facts(), **facts, **refusal_log_fields(refusal),
+            },
+        )
+        if outcome == "stopped":
+            break
+    if issues:
+        error = ResultContractError(FILE_CONTENT_REFUSED, rule=issues[0]["rule"])
+        error.validation_issues = issues
+        raise error
+    return None

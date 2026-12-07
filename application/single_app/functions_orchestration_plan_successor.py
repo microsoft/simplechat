@@ -94,13 +94,74 @@ def stated_not_delivered(plan):
     }
 
 
-def check_successor_plan(approved, plan, kept, *, selected_document_ids=()):
+# What a plan the person must approve adds to the approved one.
+WIDER_SCOPE_FIELDS = ('capabilities', 'sources')
+
+# A file refused for the content it was given: the finding's code, as the planner reads it.
+RENDER_CONTENT_REFUSED = 'file_content_refused'
+CAPABILITY_RENDER_FILE = 'render_file'
+
+
+def _read_step_ids(step):
+    """The steps one step reads a result from, by its input bindings."""
+    inputs = step.get('inputs') if isinstance(step, dict) and type(step.get('inputs')) is dict else {}
+    return sorted({
+        value['binding']['step_id'] for value in inputs.values()
+        if type(value) is dict and type(value.get('binding')) is dict
+        and isinstance(value['binding'].get('step_id'), str)
+    })
+
+
+def refused_content_producers(plan, render_step_id):
+    """The steps that wrote the content a file step was given."""
+    return next(
+        (_read_step_ids(step) for step in _steps(plan) if step.get('step_id') == render_step_id), [],
+    )
+
+
+def refused_renders(plan, rows):
+    """Each file of a failed attempt that was refused for its content.
+
+    Returns ``[(step_id, output_format, producer_step_ids, rule)]`` from the saved step rows.
+    """
+    found = []
+    for step in _steps(plan):
+        row = (rows or {}).get(step.get('step_id')) or {}
+        refusal = (row.get('failure') or {}).get('render_refusal') if isinstance(row.get('failure'), dict) else None
+        if (
+            step.get('capability_id') == CAPABILITY_RENDER_FILE and row.get('status') == 'failed'
+            and isinstance(refusal, dict) and isinstance(refusal.get('rule'), str)
+        ):
+            found.append((
+                step.get('step_id'), (step.get('arguments') or {}).get('output_format'),
+                _read_step_ids(step), refusal['rule'],
+            ))
+    return found
+
+
+def wider_scope(wider):
+    """What a plan adds to the approved one, as it is saved and compared: sorted names only."""
+    wider = wider if isinstance(wider, dict) else {}
+    kept = {
+        name: sorted({value for value in wider.get(name) or () if isinstance(value, str)})
+        for name in WIDER_SCOPE_FIELDS
+    }
+    return {name: values for name, values in kept.items() if values}
+
+
+def check_successor_plan(approved, plan, kept, *, selected_document_ids=(), wider=None):
     """Refuse a plan that may not follow a failed attempt of ``approved``.
 
     ``kept`` are the steps whose saved results the next attempt reuses. A step that
     completed and runs again in a new attempt, such as a file that is rendered anew, is
     not one of them: it is a step to run. Raises ``PlanValidationError`` with the rule and
     the names.
+
+    ``wider`` is a dict to fill, given only for a plan the person will be asked to approve
+    (from 1.0.3). A capability the approved plan does not use and a source outside the
+    approved plan and the person's selection are then recorded in it and not refused: the
+    plan may run once the person says so, and never before. A step that acts outside the
+    conversation is refused either way.
     """
     kept = set(kept)
     earlier = {step.get('step_id'): step for step in _steps(approved)}
@@ -140,7 +201,9 @@ def check_successor_plan(approved, plan, kept, *, selected_document_ids=()):
         if step.get('enabled', True)
         and step.get('capability_id') not in approved_capabilities | {CAPABILITY_COMPOSE}
     })
-    if added:
+    if added and wider is not None:
+        wider['capabilities'] = added
+    elif added:
         raise _refused(
             'capability_outside_approved_plan',
             'A step that is to run now uses a capability the plan as approved does not use.',
@@ -153,7 +216,9 @@ def check_successor_plan(approved, plan, kept, *, selected_document_ids=()):
         value for value in selected_document_ids or () if isinstance(value, str)
     }
     unknown = sorted(set(plan_document_ids(plan, include_disabled=True)) - sources)
-    if unknown:
+    if unknown and wider is not None:
+        wider['sources'] = unknown
+    elif unknown:
         raise _refused(
             'source_outside_approved_plan',
             'A step names a source that is neither in the plan as approved nor selected for this request.',
@@ -224,6 +289,11 @@ class PlanRevision:
         self.attempt = int(record.get('attempt_index') or 1)
         self.round_number, self.round_limit = round_number, round_limit
         self.reusable = reusable
+        # What the last plan checked adds to the approved one. Empty for a plan inside it.
+        self.wider = {}
+        # Whether the planner has been told that a plan which adds to the approved one
+        # waits for the person. It is told once; a plan that still adds then stands.
+        self._wider_told = False
         self.declared_not_delivered = []
         self._not_delivered_invalid = False
 
@@ -251,6 +321,10 @@ class PlanRevision:
             row = self.rows.get(step_id) or {}
             entry = {'step_id': step_id, 'capability_id': step.get('capability_id')}
             failure = row.get('failure') if isinstance(row.get('failure'), dict) else {}
+            # What the step's record observed, typed and with its closed code: for a calculation,
+            # its filters that kept no rows and what the data holds (from 1.0.46).
+            observed = _finding_shown(row.get('observation'))
+            observed = {'observation': observed} if observed else {}
             if step_id in self.kept:
                 completed.append({
                     **entry, 'result': 'partial' if row.get('status') == 'partial' else 'complete',
@@ -258,13 +332,14 @@ class PlanRevision:
                         {'name': output.get('name'), 'kind': output.get('kind')}
                         for output in step.get('outputs') or () if isinstance(output, dict)
                     ],
+                    **observed,
                 })
             elif row.get('status') == 'failed' and failure.get('code') != 'dependency_unavailable':
                 public = safe_failure(failure)
                 shown = _finding_shown(self.findings.get(step_id))
                 failed.append({
                     **entry, 'failure': {name: public[name] for name in _FAILURE_FIELDS if name in public},
-                    **({'finding': shown} if shown else {}),
+                    **({'finding': shown} if shown else {}), **observed,
                 })
             else:
                 not_run.append({
@@ -274,6 +349,7 @@ class PlanRevision:
                         else 'a_step_it_reads_did_not_complete'
                         if failure.get('code') == 'dependency_unavailable' else 'did_not_start'
                     ),
+                    **observed,
                 })
         return {
             'approved_plan': approved,
@@ -400,13 +476,61 @@ class PlanRevision:
                 ids_that_are_not_deliverables=unknown, deliverables_of_the_approved_plan=sorted(before),
             )
         final = self.finish(plan)
-        check_successor_plan(self.approved, final, self.kept, selected_document_ids=self.selected)
+        # A plan that reaches for a capability or a source outside the approved plan is
+        # not refused: it is kept for the person's approval (open item 75, from 1.0.3).
+        added = {}
+        check_successor_plan(
+            self.approved, final, self.kept, selected_document_ids=self.selected, wider=added,
+        )
+        added = wider_scope(added)
+        if added and not self._wider_told:
+            # Told once, as a finding with the names. A plan inside the approved one runs
+            # as the next attempt without anyone being asked, so the planner is given the
+            # chance to write that plan first.
+            self._wider_told = True
+            raise _refused(
+                'plan_adds_to_the_approved_plan',
+                'The plan uses a capability or names a source that the plan as approved does not. '
+                'A plan inside the approved plan runs now. A plan that keeps these waits for the '
+                'person to approve it.',
+                **({'capabilities_not_in_the_approved_plan': added['capabilities']}
+                   if added.get('capabilities') else {}),
+                **({'sources_outside_the_approved_plan': added['sources']} if added.get('sources') else {}),
+                capabilities_the_approved_plan_uses=sorted({
+                    step.get('capability_id') for step in _steps(self.approved)
+                    if step.get('enabled', True) and isinstance(step.get('capability_id'), str)
+                } | {CAPABILITY_COMPOSE}),
+            )
+        self.wider = added
         if not any(step.get('step_id') not in self.kept for step in _steps(final)):
             raise _refused(
                 'nothing_to_run', 'The plan holds no step that is to run now.',
                 failed_steps=sorted(
                     step_id for step_id, row in self.rows.items() if row.get('status') == 'failed'
                 ),
+            )
+        # Content a renderer refused renders the same way again. In one test run a Word file
+        # and a PDF were refused on each of three attempts: every revision kept the content
+        # and gave the file step a new name (from 1.0.2).
+        again = []
+        for step in _steps(final):
+            if (
+                step.get('step_id') in self.kept or not step.get('enabled', True)
+                or step.get('capability_id') != CAPABILITY_RENDER_FILE
+            ):
+                continue
+            reads = set(_read_step_ids(step))
+            for _refused_step, output_format, producers, rule in refused_renders(self.approved, self.rows):
+                if (step.get('arguments') or {}).get('output_format') == output_format and reads & set(producers):
+                    again.append({
+                        'file_step': step.get('step_id'), 'format': output_format,
+                        'reads_the_refused_content_of': sorted(reads & set(producers)), 'refused_for': rule,
+                    })
+        if again:
+            raise _refused(
+                'refused_content_rendered_again',
+                'A file step reads content that the same file format was refused for in this attempt.',
+                file_steps_that_read_refused_content=again,
             )
         validate_generated_plan_tabular_admission(final)
         if callable(self.reusable):

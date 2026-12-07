@@ -69,6 +69,7 @@ def assessment(candidate, *, status="satisfied", missing_id=None):
             "status": status if identifier == "supported_claims" else "satisfied",
             "reason": "The answer must not invent the unavailable fact." if status != "satisfied" else "",
             "evidence_refs": [], "answer_quote": quote if status == "satisfied" or identifier != "supported_claims" else "",
+            "aspect": "content",
         }
         for identifier, requirement in NARRATIVE_OBLIGATIONS if identifier != missing_id
     ]})
@@ -144,7 +145,7 @@ def test_invalid_assessment_cannot_loop_or_drop_a_predeclared_obligation():
 def test_evidence_aliases_require_real_paths_or_exact_identifiers(reference):
     payload = json.dumps({"requirements": [{
         "id": "r1", "requirement": "State the amount.", "status": "satisfied",
-        "reason": "", "evidence_refs": [reference], "answer_quote": "100",
+        "reason": "", "evidence_refs": [reference], "answer_quote": "100", "aspect": "content",
     }]})
     with pytest.raises(CompletenessError, match="completeness_evidence_invalid"):
         normalize_assessment(

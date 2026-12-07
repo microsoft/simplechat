@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from functools import wraps
 import hmac
+import logging
 import time
 import uuid
 
@@ -67,7 +68,7 @@ def _chat_continue(item, user_id):
     from functions_action_credential_continuation import invoke_credential_agent
     from functions_settings import get_settings
     from functions_orchestration_events import serialize_sse
-    from route_backend_chats import _persist_screened_assistant
+    from route_backend_chats import _persist_screened_assistant, finalize_resumed_agent_reply
     from semantic_kernel.contents import ChatHistory
     from agent_delegation_runtime import _observed_usage, delegation_citations, delegation_usage
     from functions_user_input import services
@@ -153,12 +154,45 @@ def _chat_continue(item, user_id):
                 *(services().capture_citations(frame) if services().capture_citations else []),
                 *delegation_citations(budget),
             ]
+            written = str(result)
+            # The turn's request, as the page sent it. The first part of the turn told the
+            # agent the server makes any file the request asks for after the reply; the same
+            # publication runs here (from 1.0.59; in run 17 a continued CSV request ended
+            # with no words and no file).
+            turn_request = str((descriptor.get("interaction_payload") or {}).get("message") or "")
+            finished = finalize_resumed_agent_reply(
+                user_message=turn_request, reply=written, conversation_id=item["conversation_id"],
+                user_id=user_id, agent_citations=citations,
+            )
+            outcome_record = finished["metadata"]["agent_reply_outcome"]
+            if not written.strip():
+                # An agent that ends without writing anything is not saved as an empty,
+                # completed answer: the reply names the file made, or says that none could
+                # be (AGENT_EMPTY_REPLY_NOTE when none was asked for). The agent is not
+                # invoked again: that would run its tools a second time.
+                log_event(
+                    "[PLUGINS] Agent answer continuation returned no assistant content.",
+                    extra={
+                        "conversation_id": item["conversation_id"], "agent_name": target.get("name"),
+                        "turn_request_present": bool(turn_request),
+                        "owed_file_format": outcome_record["owed_file_format"],
+                        "file_created": outcome_record["file_created"],
+                    },
+                    level=logging.WARNING,
+                )
+            written = finished["content"]
+            saved_at = datetime.now(timezone.utc)
             message = {
                 "id": f"input_answer_{state.key_for(descriptor['checkpoint_id'])}",
                 "conversation_id": item["conversation_id"], "user_id": user_id,
-                "role": "assistant", "content": str(result),
-                "created_at": datetime.now(timezone.utc).isoformat(),
-                "metadata": {"user_input_answers": accepted_answers, "token_usage": usage},
+                "role": "assistant", "content": written,
+                "created_at": saved_at.isoformat(),
+                # The time a conversation is ordered by, written as every chat message
+                # writes it. Without it the answer was listed before the first question.
+                "timestamp": saved_at.replace(tzinfo=None).isoformat(),
+                "metadata": {
+                    **finished["metadata"], "user_input_answers": accepted_answers, "token_usage": usage,
+                },
                 "agent_citations": citations,
                 "agent_name": target.get("name"),
                 "agent_display_name": target.get("display_name") or target.get("name"),

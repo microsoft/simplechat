@@ -2,8 +2,10 @@
 # test_orchestration_workflow_run_planning_context.py
 """
 Functional test for the workflow planning context when chat orchestration may start saved workflows.
-Version: 0.261.212
+Version: 1.0.6
 Implemented in: 0.261.212
+Time zone kept with every turn from: 1.0.6
+Time zone given to every run from: 1.0.6
 
 This test ensures that the ``workflow_run`` gates read ``enable_chat_orchestration_workflow_runs``
 as a real boolean only, independently of the workflow proposals setting, and that they check the
@@ -14,7 +16,9 @@ only runs on it reads just the workflows; the per-user proposal cap and a failed
 never block runs; a failed workflows read leaves runs unavailable; shared and collaborative
 conversations read nothing; a workflow the request names comes first, then durable ones; and the
 ``/plan`` route, the ``/run`` route, plan revisions and execution carry the context when only runs
-are configured, while the time zone stays a proposals-only value.
+are configured. The plan record keeps the validated time zone on every turn, because the planner's
+calendar is computed in it, and execution gives it to every run, because Microsoft 365 times are
+shown and read in it (before 1.0.6 execution read it only for proposals).
 """
 
 import importlib
@@ -617,8 +621,8 @@ def test_real_http_runs_only_planning_stores_a_workflows_context_and_runs_with_i
     text, record = _plan(runtime, "runs-turn", message=DIGEST_REQUEST, time_zone="America/New_York")
     planning = record["workflow_planning"]
     assert calls == ["workflows"]
-    # The time zone is only for proposals, which are off.
-    assert "time_zone" not in record
+    # Kept for the planner's calendar, and given to the run for its Microsoft 365 times.
+    assert record["time_zone"] == "America/New_York"
     assert planning["workflow_runs"] == {"ready": True} and planning["quota_reached"] is None
     # The route passes the request, so the oldest workflow, which it names, is offered first.
     assert _names(planning)[0] == "Weekly digest"
@@ -631,7 +635,7 @@ def test_real_http_runs_only_planning_stores_a_workflows_context_and_runs_with_i
     frames = _frames(executed)
     saved = harness.runs.read_item(record["id"], "conversation-1")
     assert executed.status_code == 200 and saved["status"] == "completed", frames
-    assert seen and seen[-1]["workflow_planning"] == planning and seen[-1]["time_zone"] is None
+    assert seen and seen[-1]["workflow_planning"] == planning and seen[-1]["time_zone"] == "America/New_York"
 
 
 def test_real_http_both_off_reads_nothing_even_for_a_request_naming_a_workflow(real_http_harness, wf, monkeypatch):
@@ -641,7 +645,7 @@ def test_real_http_both_off_reads_nothing_even_for_a_request_naming_a_workflow(r
     for name, reader in _readers(calls).items():
         monkeypatch.setitem(wf._DEFAULT_READERS, name, reader)
     _text, record = _plan(runtime, "off-turn", message=DIGEST_REQUEST, time_zone="America/New_York")
-    assert "workflow_planning" not in record and "time_zone" not in record
+    assert "workflow_planning" not in record and record["time_zone"] == "America/New_York"
     assert calls == []
 
 

@@ -60,6 +60,12 @@ from functions_document_analysis_results import AnalysisOptionsError, normalize_
 from functions_action_manifest import is_document_search_action
 from functions_web_iq import WebIQError, get_web_search_provider, resolve_web_iq_types
 from functions_schema_diagnostics import schema_error_location
+# The approval modes and states are defined with the rest of the approval record in
+# functions_orchestration_approval, which imports nothing of the application's.
+from functions_orchestration_approval import (
+    APPROVAL_MODE_AUTO, APPROVAL_MODE_MANUAL, APPROVAL_MODES, APPROVAL_STATE_APPROVED,
+    APPROVAL_STATE_PENDING,
+)
 from functions_orchestration_registry import (
     APPROVAL_FLOOR_MANUAL,
     CAPABILITY_ACTION_INVOKE,
@@ -85,7 +91,7 @@ from functions_orchestration_registry import (
     resolve_available_capability_ids,
 )
 from functions_orchestration_result_contracts import (
-    AVAILABLE_INFORMATION_POLICY, NARRATIVE_EXPORT_PROFILES,
+    AVAILABLE_INFORMATION_POLICY, NARRATIVE_EXPORT_PROFILES, EXTERNAL_INVOCATION_UNRESOLVED_REASON,
     EXTERNAL_SESSION_UNAVAILABLE_REASON, IMAGE_ASSET_KIND, InputBinding, InputSpec, OutputSpec, RecordColumn,
     ResultContractError, StepBindings, TaskResult, canonical_bytes, output_name, validate_input_bindings,
     is_narrative_output, uses_available_information,
@@ -101,6 +107,11 @@ from functions_tabular_merge import (
 )
 
 ORCHESTRATION_ELICITATION_CONTRACT_VERSION = 2
+# The names one argument problem lists: what a capability's schema allows where a step departed
+# from it (from 1.0.55). The calculation program a tabular_analyze step carries has 18 operations;
+# at 12 (MAX_REPORTED_NAMES), a planner that misnamed one was shown twelve of them and none of
+# distinct, window, unpivot, pivot, allocate_sequential or resolve_chain.
+PLAN_ARGUMENT_REPORTED_NAMES = 32
 
 # Shown wherever a saved plan from the removed legacy contract is opened, rerun, edited,
 # restored or continued. One stable sentence, so every surface says the same thing.
@@ -161,22 +172,6 @@ STEP_STATUSES = (
     STEP_STATUS_CANCELLED,
 )
 
-# Approval.
-APPROVAL_MODE_MANUAL = 'manual'
-APPROVAL_MODE_TIMED = 'timed'
-APPROVAL_MODE_AUTO = 'auto'
-APPROVAL_MODES = (APPROVAL_MODE_MANUAL, APPROVAL_MODE_TIMED, APPROVAL_MODE_AUTO)
-
-APPROVAL_STATE_PENDING = 'pending'
-APPROVAL_STATE_APPROVED = 'approved'
-APPROVAL_STATE_REJECTED = 'rejected'
-APPROVAL_STATE_EXPIRED = 'expired'
-APPROVAL_STATES = (
-    APPROVAL_STATE_PENDING,
-    APPROVAL_STATE_APPROVED,
-    APPROVAL_STATE_REJECTED,
-    APPROVAL_STATE_EXPIRED,
-)
 
 # Complexity, as reported by triage.
 COMPLEXITY_TRIVIAL = 'trivial'
@@ -277,6 +272,12 @@ STEP_FIELDS = frozenset({
 })
 
 
+# What a JSON value is called, for a finding that says what stood where an object belongs.
+_JSON_KIND = {
+    list: 'array', str: 'string', int: 'number', float: 'number', bool: 'boolean', type(None): 'null',
+}
+
+
 def _misplaced_step_fields(raw, fields):
     """Describe unknown step fields for telemetry using the server's own vocabulary only.
 
@@ -285,7 +286,7 @@ def _misplaced_step_fields(raw, fields):
     wrote an argument beside ``arguments`` instead of inside it.
     """
     if type(raw) is not dict:
-        return {'step_type_invalid': True}
+        return {'step_type_invalid': True, 'step_value_kind': _JSON_KIND.get(type(raw), type(raw).__name__)}
     unknown = set(raw) - fields
     capability = get_capability(raw.get('capability_id'), contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
     known = set((capability['inputs'].get('properties') or {})) if capability else set()
@@ -1259,6 +1260,17 @@ def _reject_workflow_proposal_consumers(steps, final_response):
         )
 
 
+def _workflow_proposals_first(steps):
+    """Run each workflow proposal before every other step, keeping the rest in their order.
+
+    The answer that reports a proposal is given what its card will show, so the proposal must
+    end before that answer starts (from 1.0.10). A proposal reads nothing and nothing reads it
+    (``_reject_workflow_proposal_consumers``), so moving it keeps every declared edge.
+    """
+    proposals = [step for step in steps if step['capability_id'] == CAPABILITY_WORKFLOW_PROPOSE]
+    return proposals + [step for step in steps if step['capability_id'] != CAPABILITY_WORKFLOW_PROPOSE]
+
+
 def _reject_workflow_run_consumers(steps, final_response, waits=None):
     """Starting a workflow only links to its run, so no step and no answer may read the step.
 
@@ -1496,6 +1508,14 @@ def validate_dependency_plan(
                         'step_index': step_index, 'allowed_step_fields': sorted(fields),
                         'unknown_step_fields': sorted(str(name) for name in set(raw) - fields)
                         if type(raw) is dict else [],
+                        # A step that is not an object has no fields to name. Told only the
+                        # allowed fields and an empty list, one planner returned the same
+                        # steps and planning ended at its second attempt (from 1.0.2).
+                        **({} if type(raw) is dict else {
+                            'step_is_not_an_object': True,
+                            'step_value_kind': _JSON_KIND.get(type(raw), type(raw).__name__),
+                            **({'items_in_the_value': len(raw)} if type(raw) in (list, str) else {}),
+                        }),
                     },
                 )
             try:
@@ -1578,7 +1598,7 @@ def validate_dependency_plan(
                 argument_problems.append({
                     'argument_field': field if field in capability['inputs']['properties'] else 'unknown',
                     'schema_keyword': argument_error.validator.lower(),
-                    **schema_error_location(argument_error),
+                    **schema_error_location(argument_error, limit=PLAN_ARGUMENT_REPORTED_NAMES),
                 })
                 if len(argument_problems) == 8:
                     break
@@ -1954,7 +1974,7 @@ def validate_dependency_plan(
     compiled.update({
         'planner_contract_version': DEPENDENCY_PLAN_CONTRACT_VERSION,
         'deliverables': deliverables,
-        'steps': order_dependency_steps(accepted),
+        'steps': _workflow_proposals_first(order_dependency_steps(accepted)),
         'validation': {'ok': True, 'errors': [], 'repairs': []},
     })
     return compiled
@@ -3177,12 +3197,25 @@ FAILURE_MESSAGES = {
         'under Admin Settings > Orchestration > Chat Orchestration > Limits.'
     ),
     'run_timeout': 'The run reached its total time limit before all work could finish.',
+    # A file step whose file nothing was working on any more (from 1.0.19).
+    'output_wait_limit': (
+        'This step waited for its file, and nothing was working on that file any more, so the '
+        'wait was ended.'
+    ),
     'step_budget': 'The run reached its step limit before all work could finish.',
     'delegation_timeout': 'The delegated agent did not finish before its time limit.',
     'provider_timeout': 'The service used by this step timed out.',
     'provider_http_error': 'The service used by this step returned an unsuccessful HTTP response.',
     'provider_not_configured': 'The service used by this step is not configured for this deployment.',
     'provider_failed': 'The service used by this step reported an error before returning results.',
+    'provider_rate_limited': 'The service used by this step is over its request limit for the moment.',
+    'provider_request_refused': 'The service used by this step would not run this request.',
+    # One of the step's requests was never answered and whether it started is unknown, so
+    # the step's other results were not used (from 1.0.23).
+    'provider_outcome_unknown': (
+        'The service used by this step did not answer one of its requests, so whether that '
+        "request started is unknown and this step's results were not used."
+    ),
     'connection_failed': 'This step could not connect to the service it uses.',
     'execution_interrupted': 'This step stopped unexpectedly. The underlying cause was not recorded.',
     'execution_expired': 'The execution lease expired before the worker recorded a final outcome.',
@@ -3281,6 +3314,12 @@ FAILURE_MESSAGES = {
         "The calculation's column assertion does not match the complete source header. "
         'Review the source schema and calculation plan; no result was published.'
     ),
+    # From 1.0.58: a step whose filters ask for values its columns do not hold, such as a
+    # day the data does not reach. Its record keeps the observation with each column's range.
+    'filter_outside_data_range': (
+        'The step selected values outside the range its data holds, so no row was kept. '
+        'No empty result was published.'
+    ),
     STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
     'completeness_incomplete': 'Part of the response did not pass its final check and was held back.',
     'completeness_unavailable': "I couldn't finish checking the prepared answer. Your progress is saved.",
@@ -3302,6 +3341,10 @@ FAILURE_MESSAGES = {
     ),
     'generation_incomplete': (
         'The calculation program generation did not complete, so no unverified calculation was used.'
+    ),
+    'calculation_rule_undefined': (
+        "The selected sources don't define a rule this calculation needs, such as how to value an "
+        'item or which threshold applies. No result was published. Say which rule to use and ask again.'
     ),
     'relationship_grain_invalid': (
         'The declared relationship did not match the complete source grains. Valid split or '
@@ -3423,6 +3466,16 @@ EXCEPTION_FAILURE_CODES = M365_STEP_FAILURE_CODES | {
 INTEGRATION_CAPABILITIES = frozenset({'action_invoke', 'agent_invoke'})
 
 
+# Why a calculation step ended, as its failure states it. ``calculation_rule_undefined`` (from
+# 1.0.55): the program's author stated that the selected sources do not define a business rule
+# the calculation needs. Another attempt over the same sources meets the same gap, so it is not
+# started by itself; the person is asked for the rule.
+CALCULATION_CAUSES = frozenset({
+    'generation_incomplete', 'relationship_grain_invalid', 'calculation_program_invalid',
+    'calculation_rule_undefined',
+})
+
+
 _M365_APPROVAL_ID_PREFIX = 'm365-'
 _M365_APPROVAL_ID_DIGITS = frozenset('0123456789abcdef')
 
@@ -3440,6 +3493,7 @@ def _m365_approval_id(value):
 def build_failure(
     code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
     approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
+    render_refusal=None,
 ):
     """Only application-owned text may cross a failure boundary."""
     code = code if code in FAILURE_MESSAGES else 'step_failed'
@@ -3463,9 +3517,7 @@ def build_failure(
         approval = _m365_approval_id(approval_id)
         if approval:
             result['approval_id'] = approval
-    if calculation_cause in {
-        'generation_incomplete', 'relationship_grain_invalid', 'calculation_program_invalid',
-    }:
+    if calculation_cause in CALCULATION_CAUSES:
         result['calculation_cause'] = calculation_cause
         if calculation_revisable is True:
             # The attempt ended on a finding its author is given: see failure_repeats_on_retry.
@@ -3473,16 +3525,35 @@ def build_failure(
     if repeats_on_retry is True:
         # The step's own statement that the same inputs fail the same way.
         result['repeats_on_retry'] = True
+    refusal = _render_refusal(render_refusal)
+    if refusal:
+        # The rule a renderer refused a file's content for: names and counts only.
+        result['render_refusal'] = refusal
     return result
+
+
+def _render_refusal(value):
+    """A renderer's refusal as a failure may carry it, or None. Bounded here once more."""
+    def plain(item):
+        return type(item) in (int, bool) or (isinstance(item, str) and 0 < len(item) <= 80)
+
+    if not isinstance(value, dict) or not plain(value.get('rule')) or not isinstance(value['rule'], str):
+        return None
+    kept = {}
+    for name, item in list(value.items())[:16]:
+        if not isinstance(name, str) or not 0 < len(name) <= 80:
+            continue
+        if plain(item):
+            kept[name] = item
+        elif isinstance(item, list) and len(item) <= 40 and all(plain(entry) for entry in item):
+            kept[name] = list(item)
+    return kept
 
 
 def safe_failure(value, *, step_id=None, capability_id=None):
     value = value if isinstance(value, dict) else {}
     calculation_cause = value.get('calculation_cause')
-    public_code = calculation_cause if calculation_cause in {
-        'generation_incomplete', 'relationship_grain_invalid',
-        'calculation_program_invalid',
-    } else value.get('code')
+    public_code = calculation_cause if calculation_cause in CALCULATION_CAUSES else value.get('code')
     return build_failure(
         public_code, step_id=step_id or value.get('step_id'),
         capability_id=capability_id or value.get('capability_id'),
@@ -3492,6 +3563,7 @@ def safe_failure(value, *, step_id=None, capability_id=None):
         calculation_cause=calculation_cause,
         calculation_revisable=value.get('calculation_revisable'),
         repeats_on_retry=value.get('repeats_on_retry'),
+        render_refusal=value.get('render_refusal'),
     )
 
 
@@ -3531,6 +3603,10 @@ def access_failure(exc, *, capability_id=None, _depth=0):
     for reason in (getattr(exc, 'authority_reason', None), getattr(exc, 'code', None)):
         if type(reason) is str and reason == EXTERNAL_SESSION_UNAVAILABLE_REASON:
             return build_failure('external_session_required')
+        if type(reason) is str and reason == EXTERNAL_INVOCATION_UNRESOLVED_REASON:
+            # Not a refusal: one of the step's invocations has no closing record, so whether
+            # it started a run is unknown. The step is retried (from 1.0.23).
+            return build_failure('provider_outcome_unknown')
     cause = getattr(exc, '__cause__', None)
     if cause is not None and cause is not exc and _depth < 3:
         return access_failure(cause, capability_id=capability_id, _depth=_depth + 1)
@@ -3543,7 +3619,13 @@ def access_failure(exc, *, capability_id=None, _depth=0):
 # authorization and validation failures are never retried; they would fail the same way.
 TRANSIENT_FAILURE_CODES = frozenset({
     'provider_timeout', 'connection_failed', 'provider_failed', 'workflow_results_unavailable',
+    'provider_rate_limited', 'provider_outcome_unknown',
 })
+# A request limit is counted over a minute. A step that met one waits that long before its
+# one retry in place: three attempts of one turn were made inside four minutes of a limit
+# and each failed (from 1.0.2).
+RATE_LIMIT_FAILURE_CODES = frozenset({'provider_rate_limited'})
+RATE_LIMIT_RETRY_WAIT_SECONDS = 60
 TRANSIENT_PROVIDER_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
 
 
@@ -3554,6 +3636,15 @@ def failure_is_transient(failure):
     if code in TRANSIENT_FAILURE_CODES:
         return True
     return code == 'provider_http_error' and failure.get('provider_status') in TRANSIENT_PROVIDER_STATUSES
+
+
+def transient_retry_wait_seconds(failure, default):
+    """How long a step waits before its retry in place: a minute for a request limit."""
+    failure = failure if isinstance(failure, dict) else {}
+    limited = failure.get('code') in RATE_LIMIT_FAILURE_CODES or (
+        failure.get('code') == 'provider_http_error' and failure.get('provider_status') == 429
+    )
+    return RATE_LIMIT_RETRY_WAIT_SECONDS if limited else default
 
 
 # Failures in which a service declined or rejected the planned request itself. A checkpoint
@@ -3580,10 +3671,7 @@ def failure_repeats_on_retry(failure):
     failure = failure if isinstance(failure, dict) else {}
     return (
         failure.get('code') in REQUEST_REFUSAL_FAILURE_CODES
-        or failure.get('calculation_cause') in {
-            'generation_incomplete', 'relationship_grain_invalid',
-            'calculation_program_invalid',
-        } and failure.get('calculation_revisable') is not True
+        or failure.get('calculation_cause') in CALCULATION_CAUSES and failure.get('calculation_revisable') is not True
     )
 
 

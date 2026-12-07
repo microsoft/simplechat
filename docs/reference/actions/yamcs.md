@@ -4,7 +4,7 @@ title: "Yamcs"
 description: "Reference for the Yamcs SimpleChat action."
 section: "Reference"
 audience: user
-version: "0.261.442"
+version: "1.0.48"
 ---
 
 <!-- action-slug: yamcs -->
@@ -29,6 +29,8 @@ Use it for mission-control visibility. Do not use it for commanding; the plugin 
 ## Configuration overview
 
 Set Server URL, Instance, Processor, primary Yamcs Authentication Method, credentials, Max Rows, Timeout, Verify TLS, and optional read-only archive SQL.
+
+**Instance** is the one Yamcs instance every function of the action reads. From **1.0.48** an agent cannot name another instance in a call. To give an agent several instances, add one Yamcs action per instance and assign each one to the agent.
 
 Reverse proxy credentials now live in **Authentication** under **Reverse proxy authentication**, not in Configuration. Turn that switch on only when a proxy in front of Yamcs challenges SimpleChat before the request reaches Yamcs. The proxy username, password, or reusable identity fields appear there when needed.
 

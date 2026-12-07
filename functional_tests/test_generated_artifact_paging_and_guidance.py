@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for paged action rows, truncation disclosure, and carried guidance.
-Version: 0.260.011
+Version: 1.0.72
 Implemented in: 0.260.011
 
 A deployment test produced three defects that the log confirmed:
@@ -293,8 +293,10 @@ def test_route_resolves_guidance_format_from_clarification():
     try:
         route_source = (APP_DIR / 'route_backend_chats.py').read_text(encoding='utf-8')
 
-        assert route_source.count('_resolve_generated_file_guidance_format(') == 3, (
-            'expected one helper definition and both chat paths to use it'
+        # The definition, the two chat paths, and (since 1.0.59) the file publication that
+        # finishes an agent reply written after the person answered the agent's form.
+        assert route_source.count('_resolve_generated_file_guidance_format(') == 4, (
+            'expected one helper definition, both chat paths and the form continuation to use it'
         )
         assert 'requested_format=get_tabular_generated_output_format(user_message)' not in route_source, (
             'a guidance call still resolves the format from the current message only'

@@ -15,10 +15,12 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, AsyncIterator, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
+import uuid
 
 import requests
 import aiohttp
 from azure.core.credentials import AccessToken
+from azure.core.exceptions import HttpResponseError
 from azure.identity import (
     AzureAuthorityHosts,
     ClientSecretCredential as SyncClientSecretCredential,
@@ -100,6 +102,54 @@ class NewFoundryStreamState:
 
 class FoundryAgentInvocationError(RuntimeError):
     """Raised when the Foundry agent invocation cannot be completed."""
+
+
+_RUN_ERROR_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+_RUN_ERROR_READ_SECONDS = 5
+# A run in one of these states can still act. One found after its create failed is cancelled.
+_ACTIVE_RUN_STATUSES = frozenset({"queued", "in_progress", "requires_action"})
+
+
+def _run_error_name(value):
+    """A provider's code as a name, or None. A code is a short word, never a sentence."""
+    value = getattr(value, "value", value)
+    return value if isinstance(value, str) and _RUN_ERROR_NAME.fullmatch(value) else None
+
+
+async def _read_latest_run(runs, thread_id):
+    """Read the latest run of a thread once. Never raises.
+
+    Returns ``(True, run)``, ``(True, None)`` when the thread has no run, or ``(False, None)``
+    when its runs cannot be read in a few seconds: a thread that could not be read is not a
+    thread without runs (from 1.0.23).
+    """
+    if not isinstance(thread_id, str) or not thread_id or not callable(getattr(runs, "list", None)):
+        return False, None
+
+    async def read():
+        async for run in runs.list(thread_id=thread_id, limit=1, order="desc"):
+            return run
+        return None
+
+    try:
+        return True, await asyncio.wait_for(read(), _RUN_ERROR_READ_SECONDS)
+    except Exception:
+        return False, None
+
+
+def _run_error_codes(run):
+    """Why a run ended, in the provider's own codes: ``{"code", "status", "incomplete_reason"}``
+    with the names that were present, or None."""
+    if run is None:
+        return None
+    found = {
+        "code": _run_error_name(getattr(getattr(run, "last_error", None), "code", None)),
+        "status": _run_error_name(getattr(run, "status", None)),
+        "incomplete_reason": _run_error_name(
+            getattr(getattr(run, "incomplete_details", None), "reason", None),
+        ),
+    }
+    return {name: value for name, value in found.items() if value} or None
 
 
 class FoundryAgentUserAuthenticationRequired(FoundryAgentInvocationError):
@@ -436,15 +486,25 @@ def _captured_foundry_definition(definition, agent_id, endpoint, api_version, ca
         _pinned_tools(value["tools"])
     except Exception as exc:
         capture.fail(exc)
+    # This record opens one invocation, named by its id; its observed run or a record that
+    # no run exists for it closes it (from 1.0.23).
     return {
         "version": EXTERNAL_ACQUISITION_VERSION, "kind": "foundry", "phase": "definition",
-        "binding": FOUNDRY_OBSERVED_RUN, "endpoint": endpoint, "api_version": api_version,
-        "definition": deepcopy(value),
+        "invocation": uuid.uuid4().hex, "binding": FOUNDRY_OBSERVED_RUN, "endpoint": endpoint,
+        "api_version": api_version, "definition": deepcopy(value),
     }
 
 
 class _CapturedFoundryRuns:
-    """Observe existing SDK operations on one exclusively owned client."""
+    """Observe existing SDK operations on one exclusively owned client.
+
+    A run is created only through ``create``, where it is observed, so a create that was
+    never sent proves that this invocation started no run (from 1.0.23).
+    """
+
+    # The SDK's other ways to create a run. The invocation never uses them; were one used,
+    # a run could exist that ``create`` did not see.
+    _UNOBSERVED_CREATES = frozenset({"stream", "create_and_process"})
 
     def __init__(self, operations, *, capture, settings, source, source_type, selector):
         if not callable(getattr(operations, "create", None)) or not callable(getattr(operations, "get", None)):
@@ -457,8 +517,12 @@ class _CapturedFoundryRuns:
         self._selector = selector
         self._identity = None
         self._thread_id = None
+        self._create_sent = False
+        self._create_unanswered = False
 
     def __getattr__(self, name):
+        if name in self._UNOBSERVED_CREATES:
+            self._capture.refuse()
         return getattr(self._operations, name)
 
     def _observe(self, run, *, creating):
@@ -497,7 +561,20 @@ class _CapturedFoundryRuns:
         ):
             self._capture.refuse()
         self._thread_id = thread_id
-        run = await self._operations.create(thread_id=thread_id, **kwargs)
+        self._create_sent = True
+        try:
+            run = await self._operations.create(thread_id=thread_id, **kwargs)
+        except HttpResponseError as error:
+            # azure-core sends a POST again only after the service answered it, and raises a
+            # failure to send it or to hear back without trying again. An error that carries
+            # a response therefore means the service answered every attempt of this create.
+            if error.response is None:
+                self._create_unanswered = True
+            raise
+        except BaseException:
+            # Sent, perhaps, and never answered: a run may still be created for it.
+            self._create_unanswered = True
+            raise
         self._observe(run, creating=True)
         return run
 
@@ -513,6 +590,51 @@ class _CapturedFoundryRuns:
         self._capture.require_valid(captured=True)
         if self._identity is None:
             self._capture.refuse()
+
+    def _close_not_started(self):
+        self._capture(
+            self._source_type, settings=self._settings,
+            source={**self._source, "phase": "not_started"}, selector=self._selector,
+        )
+
+    async def close_after_failure(self, runs):
+        """Close this invocation after its invoke failed, with the record the provider's state proves.
+
+        Every invocation closes with one record: its observed run, or ``not_started``. With no
+        create sent there is no run. Otherwise the thread is this invocation's own, so its run
+        list is complete: a run found there is recorded, then cancelled, since its output is not
+        used. No run proves that none was started only when the service answered every attempt
+        of the create, so that none is still in flight. When neither is proven, or the thread
+        cannot be read, the invocation stays open and the step's results are not admitted.
+
+        Returns the run that was read, for the codes it carries, and how the invocation closed:
+        ``run``, ``not_started`` or ``open`` (from 1.0.23).
+        """
+        if not self._create_sent:
+            # The thread or its message failed first: no run was ever requested.
+            self._close_not_started()
+            return None, "not_started"
+        read, run = await _read_latest_run(runs, self._thread_id)
+        if self._identity is not None:
+            # Its run was observed and closed it; the read is for that run's codes.
+            return run, "run"
+        if not read:
+            return None, "open"
+        if run is None:
+            if self._create_unanswered:
+                return None, "open"
+            self._close_not_started()
+            return None, "not_started"
+        try:
+            self._observe(run, creating=True)
+        finally:
+            run_id = getattr(run, "id", None)
+            if (
+                _run_error_name(getattr(run, "status", None)) in _ACTIVE_RUN_STATUSES
+                and isinstance(run_id, str) and run_id and callable(getattr(runs, "cancel", None))
+            ):
+                await _bounded_foundry_cleanup(runs.cancel(thread_id=self._thread_id, run_id=run_id))
+        return run, "run"
 
 
 async def execute_foundry_agent(
@@ -569,6 +691,29 @@ async def _bounded_foundry_cleanup(operation):
         await asyncio.wait_for(operation, timeout=_FOUNDRY_CLEANUP_TIMEOUT_SECONDS)
     except Exception as exc:
         log_event("[FOUNDRY_AGENT] Resource cleanup failed.", extra={"error_type": type(exc).__name__})
+
+
+async def _close_failed_invocation(captured_runs, runs):
+    """Close an invocation whose invoke failed, and return the run read for its codes.
+
+    A failure of the close itself is kept by the capture, which ends the step with it, so the
+    caller still raises the invocation's own error with what the provider reported.
+    """
+    error_type = None
+    try:
+        latest, outcome = await captured_runs.close_after_failure(runs)
+    except Exception as close_error:
+        latest, outcome, error_type = None, "refused", type(close_error).__name__
+    log_event(
+        "[FOUNDRY_AGENT] A failed invocation was checked for a run.",
+        extra={
+            "outcome": outcome, "create_sent": captured_runs._create_sent,
+            "create_unanswered": captured_runs._create_unanswered,
+            **({"error_type": error_type} if error_type else {}),
+        },
+        level=logging.WARNING if outcome in ("open", "refused") else logging.INFO,
+    )
+    return latest
 
 
 async def _execute_foundry_agent(
@@ -671,10 +816,26 @@ async def _execute_foundry_agent(
             if client.agents is not agent_operations or client.agents.runs is not captured_runs:
                 invocation_capture.refuse()
 
-        async for response in azure_agent.invoke(**invoke_kwargs):
-            if invocation_capture is not None:
-                captured_runs.require_observed_run()
-            responses.append(response)
+        try:
+            async for response in azure_agent.invoke(**invoke_kwargs):
+                if invocation_capture is not None:
+                    captured_runs.require_observed_run()
+                responses.append(response)
+        except (asyncio.CancelledError, OrchestrationExecutionStopped):
+            raise
+        except Exception as invoke_error:
+            # The provider says why a run failed in the run's own record, as a code. The
+            # error raised here holds it only inside a sentence (from 1.0.2). An invocation
+            # under capture is closed from what the same read proves (from 1.0.23).
+            runs = original_runs or getattr(client.agents, "runs", None)
+            if captured_runs is None:
+                latest = (await _read_latest_run(runs, getattr(delegation_thread, "id", None)))[1]
+            else:
+                latest = await _close_failed_invocation(captured_runs, runs)
+            run_error = _run_error_codes(latest)
+            if run_error:
+                invoke_error.provider_run_error = run_error
+            raise
 
         if invocation_capture is not None:
             captured_runs.require_observed_run()

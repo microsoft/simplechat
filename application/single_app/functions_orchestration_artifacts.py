@@ -599,11 +599,21 @@ class OrchestrationArtifactTransport:
         assert_artifact_matches(message, binding_for_intent(record, descriptor), descriptor)
         return message
 
-    def reconcile(self, record, *, check, restore_message=False, committed=False, stage=None):
-        """Verify durable bytes first; a blob-only upload can repair its own message."""
+    def reconcile(self, record, *, check, restore_message=False, committed=False, stage=None, missing=None):
+        """Verify durable bytes first; a blob-only upload can repair its own message.
+
+        ``missing(reason)``, when given, is told what was not found when nothing is (from
+        1.0.9, item 46): ``no_intent``, ``file_not_found`` (no stored file) or
+        ``message_not_found`` (the file is stored and its message is not).
+        """
+        def absent(reason):
+            if missing is not None:
+                missing(reason)
+            return False
+
         descriptor = record["committed_intent"] if committed else record["intent"]
         if not descriptor:
-            return False
+            return absent("no_intent")
         check()
         message = self.message(record, committed=committed)
         candidate = message or self._synthetic_message(record, descriptor)
@@ -611,7 +621,7 @@ class OrchestrationArtifactTransport:
             with self.open_stream(candidate, check=check) as stream:
                 if message is None:
                     if not restore_message or committed:
-                        return False
+                        return absent("message_not_found")
                     (self.stage if stage is None else stage)(record, stream, check=check)
                     message = self.message(record)
                     if message is None:
@@ -619,10 +629,10 @@ class OrchestrationArtifactTransport:
         except (ResourceNotFoundError, CosmosResourceNotFoundError) as exc:
             if message is not None or committed:
                 raise OutputUnavailableError("output_artifact_missing") from exc
-            return False
+            return absent("file_not_found")
         except OutputUnavailableError as exc:
             if exc.code == "output_artifact_missing" and message is None and not committed:
-                return False
+                return absent("file_not_found")
             raise
         check()
         return True

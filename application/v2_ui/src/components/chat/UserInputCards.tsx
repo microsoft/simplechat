@@ -148,9 +148,11 @@ export function UserInputCard({ input, csrf, onRefresh }: {
                     <p className="text-sm text-text-1">{input.cancel_requested ? 'Stop requested. Refresh the saved status to confirm the outcome.'
                         : input.status === 'continuing'
                         ? 'Your answers are saved. The work is continuing or needs its saved status checked.'
+                        // This card is continuing the work itself: there is nothing to press.
+                        : draft.submitting || streaming ? 'Your answers are saved. The work is continuing.'
                         : 'Your answers are saved. Continue the paused work when you are ready.'}</p>
                     {draft.error ? <p role="alert" className="text-sm text-danger">{draft.error}</p> : null}
-                    {input.status === 'answered' ? <GlassButton disabled={draft.submitting || streaming}
+                    {input.status === 'answered' && !draft.submitting && !streaming ? <GlassButton
                         onClick={() => void send()}>Continue saved work</GlassButton> : null}
                     {input.status === 'continuing' && !input.run_id && !input.cancel_requested ? (
                         <GlassButton disabled={draft.submitting} variant="ghost"

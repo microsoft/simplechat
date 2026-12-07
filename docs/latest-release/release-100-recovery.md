@@ -1,0 +1,29 @@
+---
+layout: latest-release-feature
+title: Answers That Recover and Say What Is Missing
+description: When a step fails, Orchestrate keeps the work that finished, tries another way, and tells you plainly what it could not deliver.
+section: Latest Release
+generated_from_catalog: true
+---
+
+Current release version for Answers That Recover and Say What Is Missing: **1.0.0**
+
+A failed step no longer ends the turn with nothing. The planner revises the plan, keeps the steps that completed and runs again, and the conversation shows one turn with a line saying another way is being tried. When an answer can only say that something was not in what was gathered, Orchestrate can go back once and gather more. If a revised plan needs more than you approved, it waits under the reply with Run the revised plan. A partly done reply says what is saved, what is missing and what Retry from failed step will run, and a step stopped for Microsoft 365 sign-in offers Connect Microsoft 365. A reply states only what its steps established, with citations, which guards against made-up answers.
+
+## Why It Matters
+
+This matters because a partial answer that says exactly what is missing is more useful, and safer to act on, than a confident answer that quietly skipped the hard part.
+
+## How to Try It
+
+1. Ask Orchestrate for something that depends on several files or sources.
+2. If a step fails, watch the reply stay as one turn and say when another way is being tried.
+3. Read a partly done reply to see what was saved and what is missing.
+4. Select Retry from failed step to run only what did not finish.
+5. If a revised plan asks for more than you approved, read what it adds and select Run the revised plan only if you agree.
+6. If a step stopped for Microsoft 365 sign-in, select Connect Microsoft 365, sign in, then retry from the failed step.
+7. Open the citations on the final answer to check each figure against its source.
+
+## Where to Find It
+
+- **Open Chat** &mdash; Ask a question that spans several sources and follow how the plan recovers.

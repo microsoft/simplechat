@@ -2,8 +2,9 @@
 # test_orchestration_run12_findings.py
 """
 Functional test for the findings of the eighth test run (build 0.261.546).
-Version: 0.261.549
+Version: 1.0.55
 Implemented in: 0.261.549
+Status columns of allocate_sequential and resolve_chain checked from evaluated rows, in: 1.0.55
 
 This test ensures that a refused slide deck tells its author which slide and shape broke
 which rule; that the engine states the values its status columns hold and refuses a
@@ -163,6 +164,11 @@ def test_the_engine_states_its_status_values_and_refuses_one_they_never_hold():
     for operation, (column, values) in RELATIONAL_STATUS_VALUES.items():
         # Stated to the author, and the only values the runtime writes to the column.
         assert all(value in RELATIONAL_COLUMN_RULES for value in values)
+        if operation in ("allocate_sequential", "resolve_chain"):
+            # From 1.0.55: these write their status from a variable, so a line of the source
+            # does not show it. test_tabular_relational_operations.py checks the values they
+            # write from evaluated rows.
+            continue
         written = {
             line.split('"')[-2] for line in relational.splitlines()
             if f'.{column}\': "' in line
@@ -550,7 +556,9 @@ def test_a_run_detail_reads_each_file_once_inside_one_bounded_read(monkeypatch):
 
 def test_an_agent_that_writes_nothing_is_not_saved_as_an_empty_answer():
     chats = _read("application", "single_app", "route_backend_chats.py")
-    assert "AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply." in chats
+    contracts = _read("application", "single_app", "agent_interaction_contracts.py")
+    assert "AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply." in contracts
+    assert "from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE" in chats
     guard = chats[chats.index('"[STREAMING] Agent stream returned no assistant content."') - 700:]
     guard = guard[:1600]
     assert "if not accumulated_content.strip():" in guard

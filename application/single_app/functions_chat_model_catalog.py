@@ -71,40 +71,72 @@ def chat_model_reasoning_metadata(model):
     }
 
 
+def _classic_chat_model_rows(settings, profiles, scope_fields=None):
+    """Catalog rows for the classic single-endpoint chat deployments.
+
+    These rows carry a deployment and no endpoint identity. The chat route sends such a
+    selection down its classic path, which is also where it falls back whenever a request
+    names no connection.
+    """
+    if settings.get('enable_gpt_apim', False):
+        models = [
+            {'deploymentName': name.strip(), 'modelName': name.strip()}
+            for name in str(settings.get('azure_apim_gpt_deployment') or '').split(',')
+            if name.strip()
+        ]
+    else:
+        models = (settings.get('gpt_model') or {}).get('selected') or []
+    rows = []
+    provider = 'custom' if settings.get('enable_gpt_apim', False) else 'aoai'
+    for model in models:
+        if (
+            not isinstance(model, dict)
+            or not supports_model_capability(model, provider=provider)
+        ):
+            continue
+        deployment = normalize_chat_model_value(model.get('deploymentName'))
+        if deployment:
+            reasoning_metadata = chat_model_reasoning_metadata(model)
+            rows.append({
+                'selection_key': deployment,
+                'deployment_name': deployment,
+                'display_name': reasoning_metadata['model_name'],
+                **reasoning_metadata,
+                # Lets the context ring measure against a model as soon as it is selected.
+                'context_limits': resolve_context_limits(model, provider='aoai'),
+                **model_profile_projection(model, {}, settings, profiles),
+                **(scope_fields or {}),
+            })
+    return rows
+
+
+def _has_global_chat_connection(settings):
+    """Whether any enabled global connection publishes an enabled chat model."""
+    for endpoint in filter_model_endpoints_by_capability(settings.get('model_endpoints') or []):
+        if endpoint.get('enabled', True) is False:
+            continue
+        if any(model.get('enabled', True) is not False for model in endpoint.get('models') or []):
+            return True
+    return False
+
+
 def build_chat_model_catalog(*, user_id, settings, user_settings_dict, user_groups_raw):
     profiles = get_effective_model_profiles(settings)
     if not settings.get('enable_multi_model_endpoints', False):
-        if settings.get('enable_gpt_apim', False):
-            models = [
-                {'deploymentName': name.strip(), 'modelName': name.strip()}
-                for name in str(settings.get('azure_apim_gpt_deployment') or '').split(',')
-                if name.strip()
-            ]
-        else:
-            models = (settings.get('gpt_model') or {}).get('selected', [])
-        catalog = []
-        provider = 'custom' if settings.get('enable_gpt_apim', False) else 'aoai'
-        for model in models:
-            if (
-                not isinstance(model, dict)
-                or not supports_model_capability(model, provider=provider)
-            ):
-                continue
-            deployment = normalize_chat_model_value(model.get('deploymentName'))
-            if deployment:
-                reasoning_metadata = chat_model_reasoning_metadata(model)
-                catalog.append({
-                    'selection_key': deployment,
-                    'deployment_name': deployment,
-                    'display_name': reasoning_metadata['model_name'],
-                    **reasoning_metadata,
-                    # Lets the context ring measure against a model as soon as it is selected.
-                    'context_limits': resolve_context_limits(model, provider='aoai'),
-                    **model_profile_projection(model, {}, settings, profiles),
-                })
-        return catalog
+        return _classic_chat_model_rows(settings, profiles)
 
     catalog = []
+    # AI Connections can be on while no connection serves chat: 0.261.x installed with the
+    # switch on by default, so a deployment set up through the classic GPT section never
+    # carried that endpoint into a connection, and an embeddings-only import does not count.
+    # Chat requests that name no connection run on the classic deployment, so the picker
+    # lists it rather than showing nothing. Governance still applies: once a global chat
+    # connection exists, the classic rows stay hidden even if governance hides that connection.
+    if not _has_global_chat_connection(settings):
+        catalog.extend(_classic_chat_model_rows(
+            settings, profiles,
+            scope_fields={'scope_type': 'global', 'scope_id': 'global', 'scope_name': 'Global'},
+        ))
 
     def append_models(endpoints, scope_type, scope_id=None, scope_name=None):
         sanitized_endpoints = _sanitize_model_endpoints_for_frontend(

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 0.261.549
+Version: 1.0.58
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -31,6 +31,10 @@ it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
 
+Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
+'x-content' mark on the content fields of the prepared slide deck schema, which the answer
+check reads; validation ignores it.
+
 Recaptured in 0.261.520 on Development e597f4a06 (batch 14 of the known-failures cleanup). The old
 fixture still passed where it was captured; the encoded documents were then diffed field by field
 against a capture at e597f4a06, and every difference traces to a deliberate change to the planner
@@ -52,6 +56,29 @@ that applies whatever the gated setting says:
 - workflow planning (proposals on): 17d2a5cc7 (min_interval_seconds 3600 -> 1, honor requested
   cadence), 112be3b95 (native workflow alerts in workflow_propose).
 - run steps: 385966035 also adds response_policy to the compose steps of the executed plan.
+
+Recaptured in 1.0.58 (relative dates read against the selected data's date range). Every
+difference is the planner's request_calendar paragraph, which now states each selected table's
+date_columns and what to do when a relative date names a day outside them.
+
+Recaptured in 1.0.55 (calculation operations and output limits). Every difference is the
+calculation program in the capability contracts: the sort, rank, top_n, distinct, window,
+unpivot, pivot, allocate_sequential and resolve_chain steps, the semi join and
+alphanumeric_casefold keys, five aggregate measures, the output's carried columns and field
+limits, rules_not_defined, and the grammar's text on them.
+
+Recaptured in 1.0.11 (calculations the design deferred). Every difference is the calculation
+program in the capability contracts: the stack step, a dataset's date_formats, and the grammar's
+text on stacking tables, declared date formats and a declared reading that contradicts the
+reading a column was found to have.
+
+Recaptured in 1.0.6 (calendar facts for the planner). Every difference is the planner's
+"request_calendar", which replaces "request_time_utc": the prompt sentence that describes it
+and the value in the planner's context.
+
+Recaptured in 1.0.2 (findings of the eleventh orchestration test run). Every difference is
+the step limit of a calculation program in the capability contracts (32 to 64) or a line
+number in a planner log site.
 
 Recaptured in 0.261.549 (findings of the eighth orchestration test run). Every difference is
 the calculation column rules in the capability contracts: the values allocation_status and

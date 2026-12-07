@@ -34,6 +34,7 @@ import {
     orchestrationTerminalStatus,
     persistedRunPlan,
     prepareOrchestrationRetry,
+    requestPausedRunContinuation,
     fetchPlanEditor,
     MAX_PLAN_INSTRUCTION_LENGTH,
     orchestrationErrorInfo,
@@ -1709,6 +1710,38 @@ export async function loadOrchestrationRecovery(conversationId: string, runId: s
     return admitted ? record : null;
 }
 
+/** The quiet spell (`since`) of each paused run the server answered this tab about. */
+const pausedRunContinuations = new Map<string, string>();
+/** Paused runs this tab is asking the server to continue right now. */
+const pausedRunRequests = new Set<string>();
+
+/**
+ * Ask the server to continue a paused run that nothing is advancing (from 1.0.19).
+ *
+ * A run paused on work that needs the person's session is continued by the request that started
+ * it, on its server worker; the scheduler, which has no session, leaves it alone. When that
+ * worker is lost, the run read says so (`session_continuation`) and this page asks the server to
+ * continue the run with the session as it is now. The server claims the run as every
+ * continuation does, so nothing here can run it twice. The page asks once for each quiet spell
+ * the server answers, and asks again only when the server could not be reached or failed, and
+ * goes on following the run through its saved state.
+ */
+function continuePausedRun(conversationId: string, runId: string, record: PersistedRun): void {
+    const due = record.session_continuation;
+    if (!due?.due) return;
+    const since = due.since ?? '';
+    const key = scopeKey(conversationId, runId);
+    if (pausedRunRequests.has(key) || pausedRunContinuations.get(key) === since) return;
+    pausedRunRequests.add(key);
+    void requestPausedRunContinuation(runId, conversationId)
+        .then((status) => {
+            // Taken, refused or started: the server decided for this quiet spell.
+            if (status < 500) pausedRunContinuations.set(key, since);
+        })
+        .catch(() => undefined)
+        .finally(() => pausedRunRequests.delete(key));
+}
+
 function scheduleReconciliation(conversationId: string, runId: string): void {
     reconciliationTimers.set(runId, setTimeout(() => {
         void reconcileOrchestrationRun(conversationId, runId);
@@ -1734,6 +1767,7 @@ export async function reconcileOrchestrationRun(conversationId: string, runId: s
             else if (current.inFlight[runId]) await reconcileOrchestrationRun(conversationId, runId);
             return;
         }
+        continuePausedRun(conversationId, runId, record);
         const attemptRevision = useOrchestrationStore.getState().runRecovery[runId]?.attemptRevision;
         const progressRevision = useOrchestrationStore.getState().recoveryRevision;
         const steps = await fetchRunSteps(runId, { conversationId }).catch(() => []);

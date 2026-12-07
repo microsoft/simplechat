@@ -27,6 +27,9 @@ MAX_EXTERNAL_SOURCES = 64
 # Why current access to external sources was refused when no signed-in session can supply
 # the actor's roles, for example in a background continuation.
 EXTERNAL_SESSION_UNAVAILABLE_REASON = "external_identity_session_unavailable"
+# Why a step's external results were not admitted while one of its invocations had no closing
+# record: whether a run exists for it is unknown, so the step is retried (from 1.0.23).
+EXTERNAL_INVOCATION_UNRESOLVED_REASON = "external_configuration_invocation_unresolved"
 # A generated image kept for the answer and for files. The retained value describes the
 # image; its bytes stay in the conversation's image message and are read only by the
 # server-owned image resolver after checking this digest.
@@ -42,7 +45,11 @@ REASON_CAPABILITIES = frozenset({
     "document_analyze", "document_compare", "tabular_analyze", "tabular_merge", "document_merge",
 })
 MAX_OUTPUTS = 32
-MAX_COLUMNS = 256
+# The columns one records result may declare. A calculation's output holds up to 500 fields
+# from 1.0.55 (RELATIONAL_OUTPUT_FIELDS_MAX in functions_tabular_relational); 256 here refused
+# a wider output when it was retained, after it had been computed. The names and types of the
+# columns are bounded again by the descriptor that holds them (MAX_DESCRIPTOR_BYTES).
+MAX_COLUMNS = 500
 MAX_BINDING_STEPS = 64
 MAX_DESCRIPTOR_BYTES = 128 * 1024
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")

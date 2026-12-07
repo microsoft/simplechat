@@ -2,8 +2,9 @@
 # test_orchestration_run14_engine.py
 """
 Functional test for the calculation engine findings of the tenth orchestration test run.
-Version: 0.261.554
+Version: 1.0.55
 Implemented in: 0.261.554
+A statement may name a missing rule, in: 1.0.55
 
 This test ensures that the latest time of a group equals the cell it came from, so it can be
 matched back to its row, and that a join which pairs no row at all is described to the
@@ -129,7 +130,9 @@ def test_an_author_that_cannot_write_the_program_says_why_and_is_not_asked_again
     assert failure_repeats_on_retry(result["failure"]) is True
 
     prompt = native._prepared_program_prompt("question", {}, {})
-    assert "cannot_be_written" in prompt and "the operation or input that is missing" in prompt
+    # From 1.0.2 the statement names one thing, which the server checks; from 1.0.55 it may
+    # be a business rule the sources do not define.
+    assert "cannot_be_written" in prompt and "operation, column, dataset, limit or rule" in prompt
     print("Test passed!")
 
 

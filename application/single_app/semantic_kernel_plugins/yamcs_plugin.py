@@ -45,6 +45,13 @@ class YamcsPlugin(BasePlugin):
 
     Commanding is intentionally unsupported. This plugin never issues commands, writes
     parameter values, runs scripts, or changes data link state.
+
+    Every function reads the one Yamcs instance the action is configured for
+    (``additionalFields.instance``). The instance is configuration, never a function
+    argument: a model that was offered one passed the spacecraft's name as the instance
+    and stopped at the refusal, so from 1.0.48 no function takes one. An agent that reads
+    several instances is given one Yamcs action per instance, so it chooses an action and
+    never types an instance name.
     """
 
     _SQL_COMMENT_PATTERN = re.compile(r"(--[^\r\n]*|/\*.*?\*/)", re.DOTALL)
@@ -101,8 +108,9 @@ class YamcsPlugin(BasePlugin):
             "This action reads telemetry, mission database definitions, and archived data from a "
             "Yamcs server so the agent can analyze spacecraft and ground segment state. "
             "It is strictly read-only: it cannot issue commands, set parameter values, run scripts, "
-            "or enable/disable data links. Use list_instances and list_parameters to discover what "
-            "is available before requesting values or history."
+            "or enable/disable data links. Every function reads the Yamcs instance this action is "
+            "configured for; list_instances lists the server's instances for discovery. Use "
+            "list_parameters to discover what is available before requesting values or history."
         )
         return {
             "name": self.manifest.get("name", "yamcs"),
@@ -113,14 +121,12 @@ class YamcsPlugin(BasePlugin):
                     "name": "list_instances",
                     "description": "List Yamcs instances available on the configured server.",
                     "parameters": [],
-                    "returns": {"type": "dict", "description": "Instance names, states, and mission times."},
+                    "returns": {"type": "dict", "description": "Instance names, states, and mission times, and the instance this action reads."},
                 },
                 {
                     "name": "list_links",
-                    "description": "List data links and their status for a Yamcs instance.",
-                    "parameters": [
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
-                    ],
+                    "description": "List data links and their status for the Yamcs instance this action is configured for.",
+                    "parameters": [],
                     "returns": {"type": "dict", "description": "Link names, status, and packet counts."},
                 },
                 {
@@ -129,7 +135,6 @@ class YamcsPlugin(BasePlugin):
                     "parameters": [
                         {"name": "search", "type": "str", "description": "Optional case-insensitive text to match in the parameter name.", "required": False},
                         {"name": "parameter_type", "type": "str", "description": "Optional parameter type such as float or integer.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Parameter names, types, units, and descriptions."},
                 },
@@ -138,7 +143,6 @@ class YamcsPlugin(BasePlugin):
                     "description": "Describe a single mission database parameter, including type, units, and enumerations.",
                     "parameters": [
                         {"name": "parameter", "type": "str", "description": "Qualified XTCE name or NAMESPACE/NAME alias.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Parameter definition details."},
                 },
@@ -147,7 +151,6 @@ class YamcsPlugin(BasePlugin):
                     "description": "List mission database command definitions. This only describes commands and never issues them.",
                     "parameters": [
                         {"name": "search", "type": "str", "description": "Optional case-insensitive text to match in the command name.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Command names, significance, and argument definitions."},
                 },
@@ -156,7 +159,6 @@ class YamcsPlugin(BasePlugin):
                     "description": "Get the latest processed values for one or more parameters.",
                     "parameters": [
                         {"name": "parameters", "type": "str", "description": "Comma-separated parameter names.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                         {"name": "processor", "type": "str", "description": "Optional processor name.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Engineering and raw values with monitoring status."},
@@ -168,7 +170,6 @@ class YamcsPlugin(BasePlugin):
                         {"name": "parameter", "type": "str", "description": "Qualified XTCE name or NAMESPACE/NAME alias.", "required": True},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Time-ordered archived parameter values."},
                 },
@@ -181,7 +182,6 @@ class YamcsPlugin(BasePlugin):
                         {"name": "text_filter", "type": "str", "description": "Optional text to match in the event message.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Archived events with severity, source, and message."},
                 },
@@ -192,7 +192,6 @@ class YamcsPlugin(BasePlugin):
                         {"name": "name", "type": "str", "description": "Optional packet name.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Packet names, times, sizes, and links."},
                 },
@@ -203,7 +202,6 @@ class YamcsPlugin(BasePlugin):
                         {"name": "name", "type": "str", "description": "Optional alarm or parameter name.", "required": False},
                         {"name": "start", "type": "str", "description": "Optional ISO-8601 start time.", "required": False},
                         {"name": "stop", "type": "str", "description": "Optional ISO-8601 stop time.", "required": False},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Alarms with severity, trigger time, and acknowledgement state."},
                 },
@@ -212,7 +210,6 @@ class YamcsPlugin(BasePlugin):
                     "description": "Run a read-only Yamcs archive SQL statement. Disabled unless archive SQL is enabled on the action.",
                     "parameters": [
                         {"name": "statement", "type": "str", "description": "Read-only SELECT, SHOW, or DESCRIBE statement.", "required": True},
-                        {"name": "instance", "type": "str", "description": "Optional. Leave empty to use the instance this action is configured for.", "required": False},
                     ],
                     "returns": {"type": "dict", "description": "Columns and rows returned by the archive query."},
                 },
@@ -389,36 +386,6 @@ class YamcsPlugin(BasePlugin):
 
         return request_with_timeout
 
-    def _resolve_instance(self, instance: str = "") -> str:
-        # Kept for the error path: an instance the caller named, where it is not the
-        # configured one, is the caller's argument to correct.
-        self._requested_instance = str(instance or "").strip()
-        return str(instance or self.instance or "").strip()
-
-    def _refused_instance(self, exc, operation_name):
-        """The refusal for an ``instance`` argument the server does not have, or None.
-
-        Every function takes an optional instance and uses the configured one without it. A
-        caller that named something else (the spacecraft, in one test run) got the server's
-        404 back as a failed operation and stopped, where runs before had read the samples.
-        The call read nothing, so it is refused as a request (from 0.261.553): the argument,
-        and what to do instead.
-        """
-        requested = getattr(self, "_requested_instance", "")
-        status = getattr(getattr(exc, "response", None), "status_code", None) or getattr(exc, "status_code", None)
-        not_found = status == 404 or type(exc).__name__ == "NotFound" or "404" in str(exc)[:40]
-        if not requested or requested == self.instance or not not_found:
-            return None
-        return self._error_response(
-            "The instance argument names no instance on this server. Nothing was read.",
-            error_type="invalid_argument", operation=operation_name, argument="instance",
-            source_read_performed=False,
-            supported_choices=(
-                "Leave instance empty to use the instance this action is configured for, "
-                "or call list_instances and use a name it returns."
-            ),
-        )
-
     def _resolve_processor(self, processor: str = "") -> str:
         return str(processor or self.processor or YAMCS_DEFAULT_PROCESSOR).strip()
 
@@ -514,6 +481,31 @@ class YamcsPlugin(BasePlugin):
         payload.update(extra)
         return payload
 
+    def _refused_parameter_names(self, argument: str, names: List[str]) -> Optional[Dict[str, Any]]:
+        """Refuse parameter names Yamcs cannot address, before anything is read.
+
+        Yamcs addresses a parameter by its qualified name (``/SPACE/SYSTEM/Name``) or by an
+        alias written ``NAMESPACE/NAME``; the yamcs client refuses any other name with a
+        ValueError. The plugin applies the same rule first and answers with a typed
+        refusal of the argument (``error_type: invalid_argument``), so the model can make
+        the call again with a qualified name from list_parameters.
+        """
+        stripped = [name.strip() for name in names]
+        # An empty name is left to the function, which reports the name as required.
+        unqualified = [name for name in stripped if name and not name.startswith("/") and "/" not in name]
+        if not unqualified:
+            return None
+        return self._error_response(
+            "Yamcs addresses a parameter by its qualified name, such as /SPACE/SYSTEM/Name, or "
+            "an alias written NAMESPACE/NAME. Nothing was read. list_parameters returns the "
+            "qualified names.",
+            error_type="invalid_argument",
+            code="parameter_name_not_qualified",
+            argument=argument,
+            names=unqualified,
+            instance=self.instance,
+        )
+
     def _run(self, operation_name: str, operation: Callable[[Any], Dict[str, Any]]) -> Dict[str, Any]:
         """Open a Yamcs client, run a read-only operation, and normalize failures."""
         client = None
@@ -553,9 +545,6 @@ class YamcsPlugin(BasePlugin):
                 return self._error_response("The Yamcs client dependency is unavailable.", error_type="dependency")
             return self._error_response(str(exc), error_type="dependency")
         except Exception as exc:
-            refused = self._refused_instance(exc, operation_name)
-            if refused is not None:
-                return refused
             if credential_slots(self.manifest):
                 from functions_action_credentials import resolve_personal_credentials
 
@@ -639,21 +628,24 @@ class YamcsPlugin(BasePlugin):
         def operation(client):
             instances = self._bounded(client.list_instances())
             rows = [self._extract(item, ("name", "state", "failure_cause", "mission_time")) for item in instances]
-            return self._success_rows(rows, self.max_rows)
+            # Discovery only: the other functions read the configured instance, named here.
+            return self._success_rows(rows, self.max_rows, configured_instance=self.instance)
 
         return self._run("list_instances", operation)
 
     @plugin_function_logger("YamcsPlugin")
-    @kernel_function(description="List Yamcs data links and their status for an instance.", name="list_links")
-    def list_links(self, instance: str = "") -> Dict[str, Any]:
+    @kernel_function(
+        description="List Yamcs data links and their status for the instance this action is configured for.",
+        name="list_links",
+    )
+    def list_links(self) -> Dict[str, Any]:
         def operation(client):
-            resolved_instance = self._resolve_instance(instance)
-            links = self._bounded(client.list_links(resolved_instance))
+            links = self._bounded(client.list_links(self.instance))
             rows = [
                 self._extract(item, ("name", "class_name", "enabled", "status", "in_count", "out_count"))
                 for item in links
             ]
-            return self._success_rows(rows, self.max_rows, instance=resolved_instance)
+            return self._success_rows(rows, self.max_rows, instance=self.instance)
 
         return self._run("list_links", operation)
 
@@ -662,10 +654,9 @@ class YamcsPlugin(BasePlugin):
         description="List Yamcs mission database parameters, optionally filtered by name text or parameter type.",
         name="list_parameters",
     )
-    def list_parameters(self, search: str = "", parameter_type: str = "", instance: str = "") -> Dict[str, Any]:
+    def list_parameters(self, search: str = "", parameter_type: str = "") -> Dict[str, Any]:
         def operation(client):
-            resolved_instance = self._resolve_instance(instance)
-            mdb = client.get_mdb(instance=resolved_instance)
+            mdb = client.get_mdb(instance=self.instance)
             normalized_search = str(search or "").strip().lower()
             normalized_type = str(parameter_type or "").strip() or None
             parameters = mdb.list_parameters(parameter_type=normalized_type)
@@ -680,7 +671,7 @@ class YamcsPlugin(BasePlugin):
                 self._extract(item, ("name", "qualified_name", "type", "units", "data_source", "description"))
                 for item in self._bounded(parameters)
             ]
-            return self._success_rows(rows, self.max_rows, instance=resolved_instance, search=normalized_search)
+            return self._success_rows(rows, self.max_rows, instance=self.instance, search=normalized_search)
 
         return self._run("list_parameters", operation)
 
@@ -689,13 +680,16 @@ class YamcsPlugin(BasePlugin):
         description="Describe a single Yamcs mission database parameter, including type, units, and enumerations.",
         name="describe_parameter",
     )
-    def describe_parameter(self, parameter: str, instance: str = "") -> Dict[str, Any]:
+    def describe_parameter(self, parameter: str) -> Dict[str, Any]:
+        refused = self._refused_parameter_names("parameter", [str(parameter or "")])
+        if refused is not None:
+            return refused
+
         def operation(client):
             parameter_name = str(parameter or "").strip()
             if not parameter_name:
                 raise ValueError("Yamcs parameter name is required.")
-            resolved_instance = self._resolve_instance(instance)
-            mdb = client.get_mdb(instance=resolved_instance)
+            mdb = client.get_mdb(instance=self.instance)
             found = mdb.get_parameter(parameter_name)
             details = self._extract(
                 found,
@@ -708,7 +702,7 @@ class YamcsPlugin(BasePlugin):
             return {
                 "success": True,
                 "server_url": self.server_url,
-                "instance": resolved_instance,
+                "instance": self.instance,
                 "parameter": details,
             }
 
@@ -719,10 +713,9 @@ class YamcsPlugin(BasePlugin):
         description="List Yamcs mission database command definitions. This describes commands only and never issues them.",
         name="list_commands",
     )
-    def list_commands(self, search: str = "", instance: str = "") -> Dict[str, Any]:
+    def list_commands(self, search: str = "") -> Dict[str, Any]:
         def operation(client):
-            resolved_instance = self._resolve_instance(instance)
-            mdb = client.get_mdb(instance=resolved_instance)
+            mdb = client.get_mdb(instance=self.instance)
             normalized_search = str(search or "").strip().lower()
             commands = mdb.list_commands()
             if normalized_search:
@@ -740,7 +733,7 @@ class YamcsPlugin(BasePlugin):
                     for argument in (getattr(item, "arguments", None) or [])
                 ]
                 rows.append(row)
-            return self._success_rows(rows, self.max_rows, instance=resolved_instance)
+            return self._success_rows(rows, self.max_rows, instance=self.instance)
 
         return self._run("list_commands", operation)
 
@@ -749,16 +742,19 @@ class YamcsPlugin(BasePlugin):
         description="Get the latest processed values for one or more Yamcs parameters.",
         name="get_parameter_values",
     )
-    def get_parameter_values(self, parameters: str, instance: str = "", processor: str = "") -> Dict[str, Any]:
+    def get_parameter_values(self, parameters: str, processor: str = "") -> Dict[str, Any]:
+        refused = self._refused_parameter_names("parameters", str(parameters or "").split(","))
+        if refused is not None:
+            return refused
+
         def operation(client):
             requested = [name.strip() for name in str(parameters or "").split(",") if name.strip()]
             if not requested:
                 raise ValueError("At least one Yamcs parameter name is required.")
             requested = requested[: self.max_rows]
 
-            resolved_instance = self._resolve_instance(instance)
             resolved_processor = self._resolve_processor(processor)
-            processor_client = client.get_processor(instance=resolved_instance, processor=resolved_processor)
+            processor_client = client.get_processor(instance=self.instance, processor=resolved_processor)
             values = processor_client.get_parameter_values(requested, from_cache=True)
 
             rows = []
@@ -777,7 +773,7 @@ class YamcsPlugin(BasePlugin):
             return self._success_rows(
                 rows,
                 len(requested),
-                instance=resolved_instance,
+                instance=self.instance,
                 processor=resolved_processor,
             )
 
@@ -793,16 +789,18 @@ class YamcsPlugin(BasePlugin):
         parameter: str,
         start: str = "",
         stop: str = "",
-        instance: str = "",
     ) -> Dict[str, Any]:
+        refused = self._refused_parameter_names("parameter", [str(parameter or "")])
+        if refused is not None:
+            return refused
+
         def operation(client):
             parameter_name = str(parameter or "").strip()
             if not parameter_name:
                 raise ValueError("Yamcs parameter name is required.")
             start_time = self._parse_datetime(start, "start")
             stop_time = self._parse_datetime(stop, "stop")
-            resolved_instance = self._resolve_instance(instance)
-            archive = client.get_archive(instance=resolved_instance)
+            archive = client.get_archive(instance=self.instance)
             values = archive.list_parameter_values(
                 parameter_name,
                 start=start_time,
@@ -820,7 +818,7 @@ class YamcsPlugin(BasePlugin):
             return self._success_rows(
                 rows,
                 self.max_rows,
-                instance=resolved_instance,
+                instance=self.instance,
                 parameter=parameter_name,
             )
 
@@ -838,13 +836,11 @@ class YamcsPlugin(BasePlugin):
         text_filter: str = "",
         start: str = "",
         stop: str = "",
-        instance: str = "",
     ) -> Dict[str, Any]:
         def operation(client):
             start_time = self._parse_datetime(start, "start")
             stop_time = self._parse_datetime(stop, "stop")
-            resolved_instance = self._resolve_instance(instance)
-            archive = client.get_archive(instance=resolved_instance)
+            archive = client.get_archive(instance=self.instance)
             events = archive.list_events(
                 source=str(source or "").strip() or None,
                 severity=str(severity or "").strip() or None,
@@ -861,7 +857,7 @@ class YamcsPlugin(BasePlugin):
                 )
                 for item in self._bounded(events)
             ]
-            return self._success_rows(rows, self.max_rows, instance=resolved_instance)
+            return self._success_rows(rows, self.max_rows, instance=self.instance)
 
         return self._run("list_events", operation)
 
@@ -875,13 +871,11 @@ class YamcsPlugin(BasePlugin):
         name: str = "",
         start: str = "",
         stop: str = "",
-        instance: str = "",
     ) -> Dict[str, Any]:
         def operation(client):
             start_time = self._parse_datetime(start, "start")
             stop_time = self._parse_datetime(stop, "stop")
-            resolved_instance = self._resolve_instance(instance)
-            archive = client.get_archive(instance=resolved_instance)
+            archive = client.get_archive(instance=self.instance)
             packets = archive.list_packets(
                 name=str(name or "").strip() or None,
                 start=start_time,
@@ -896,7 +890,7 @@ class YamcsPlugin(BasePlugin):
                 )
                 for item in self._bounded(packets)
             ]
-            return self._success_rows(rows, self.max_rows, instance=resolved_instance)
+            return self._success_rows(rows, self.max_rows, instance=self.instance)
 
         return self._run("list_packets", operation)
 
@@ -907,13 +901,11 @@ class YamcsPlugin(BasePlugin):
         name: str = "",
         start: str = "",
         stop: str = "",
-        instance: str = "",
     ) -> Dict[str, Any]:
         def operation(client):
             start_time = self._parse_datetime(start, "start")
             stop_time = self._parse_datetime(stop, "stop")
-            resolved_instance = self._resolve_instance(instance)
-            archive = client.get_archive(instance=resolved_instance)
+            archive = client.get_archive(instance=self.instance)
             alarms = archive.list_alarms(
                 name=str(name or "").strip() or None,
                 start=start_time,
@@ -928,7 +920,7 @@ class YamcsPlugin(BasePlugin):
                 )
                 for item in self._bounded(alarms)
             ]
-            return self._success_rows(rows, self.max_rows, instance=resolved_instance)
+            return self._success_rows(rows, self.max_rows, instance=self.instance)
 
         return self._run("list_alarms", operation)
 
@@ -937,7 +929,7 @@ class YamcsPlugin(BasePlugin):
         description="Run a read-only Yamcs archive SQL statement. Disabled unless archive SQL is enabled on this action.",
         name="execute_archive_sql",
     )
-    def execute_archive_sql(self, statement: str, instance: str = "") -> Dict[str, Any]:
+    def execute_archive_sql(self, statement: str) -> Dict[str, Any]:
         if not self.enable_archive_sql:
             return self._error_response(
                 "Yamcs archive SQL is disabled for this action. Enable it in the action configuration to use this function.",
@@ -951,8 +943,7 @@ class YamcsPlugin(BasePlugin):
         bounded_statement = self._apply_statement_limit(statement)
 
         def operation(client):
-            resolved_instance = self._resolve_instance(instance)
-            archive = client.get_archive(instance=resolved_instance)
+            archive = client.get_archive(instance=self.instance)
             result_set = archive.execute_sql(bounded_statement)
             fetched = self._bounded(result_set)
             columns = [
@@ -975,7 +966,7 @@ class YamcsPlugin(BasePlugin):
             return self._success_rows(
                 rows,
                 self.max_rows,
-                instance=resolved_instance,
+                instance=self.instance,
                 statement=bounded_statement,
                 columns=columns,
             )

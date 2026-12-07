@@ -1,11 +1,13 @@
 # test_task_completeness_runtime.py
 """Real-module verification, correction, result eligibility and durable storage.
 
-Version: 0.261.497
+Version: 1.0.51
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418
 Same-route capability-aware JSON verification added in: 0.261.430
 Responses transport timeout regression added in: 0.261.434
 Incomplete-correction retention coverage added in: 0.261.445
+Corrections reply as {"candidate": text}, and a retained final report the check leaves with
+deliverable findings is delivered with its caveat: 1.0.51
 """
 
 import importlib
@@ -25,7 +27,7 @@ from openai import (
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_orchestration_reason_render_pipeline import narrative_io  # noqa: F401
-from functions_task_completeness import NARRATIVE_OBLIGATIONS
+from functions_task_completeness import NARRATIVE_OBLIGATIONS, UNMET_NOTE_HEADING
 from test_support.orchestration_harness_execution import (
     CompletionClient, compose_step, decoded_frames, input_binding, render_step,
 )
@@ -36,7 +38,13 @@ def report(status, quote="Evaluation", refs=None):
         "id": "details", "requirement": "Include status, proposal deadline and response days.",
         "status": status, "reason": "Requested facts omitted." if status != "satisfied" else "",
         "evidence_refs": refs or [], "answer_quote": quote if status == "satisfied" else "",
+        "aspect": "content",
     }]})
+
+
+def corrected(text):
+    """A correction's reply: the corrected answer as the value of its one key (from 1.0.51)."""
+    return json.dumps({"candidate": text})
 
 
 def stored_steps(harness):
@@ -186,8 +194,8 @@ def model_response(content, finish_reason):
 def test_default_on_composition_corrects_twice_with_persisted_final_assessment(harness):
     harness.settings.pop("enable_chat_orchestration_completeness_check")
     harness.create([compose_step()], replies=[
-        "Evaluation", report("unsupported"), "Evaluation, 15 days", report("unsupported"),
-        "Evaluation, 15 days, due 2027-02-15", report("satisfied"),
+        "Evaluation", report("unsupported"), corrected("Evaluation, 15 days"), report("unsupported"),
+        corrected("Evaluation, 15 days, due 2027-02-15"), report("satisfied"),
     ], final_response=input_binding("prepare", "answer"))
     execution = harness.prepare()
     execution.execute()
@@ -215,7 +223,8 @@ def test_default_on_composition_corrects_twice_with_persisted_final_assessment(h
 def test_exhaustion_blocks_rendering_and_reports_a_safe_failure(harness):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.create([compose_step(), render_step("save", "md")], replies=[
-        "Evaluation", report("unsupported"), "Evaluation first", report("unsupported"), "Evaluation final", report("unsupported"),
+        "Evaluation", report("unsupported"), corrected("Evaluation first"), report("unsupported"),
+        corrected("Evaluation final"), report("unsupported"),
     ], final_response=input_binding("prepare", "answer"))
     harness.prepare().execute()
     saved = harness.read()
@@ -231,9 +240,10 @@ def test_a_failed_answer_check_is_run_again_inside_the_same_run(harness):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.settings["enable_chat_orchestration_reactive_loop"] = True
     harness.create([compose_step()], replies=[
-        "Evaluation", report("unsupported"), "Evaluation first", report("unsupported"), "Evaluation final", report("unsupported"),
+        "Evaluation", report("unsupported"), corrected("Evaluation first"), report("unsupported"),
+        corrected("Evaluation final"), report("unsupported"),
         # The recovery: the retained answer is checked again with a new allowance of corrections.
-        report("unsupported"), "Evaluation, 15 days, due 2027-02-15", report("satisfied"),
+        report("unsupported"), corrected("Evaluation, 15 days, due 2027-02-15"), report("satisfied"),
     ], final_response=input_binding("prepare", "answer"))
     harness.prepare().execute()
     saved = harness.read()
@@ -248,8 +258,10 @@ def test_an_answer_that_still_fails_its_second_check_ends_the_run_once(harness):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.settings["enable_chat_orchestration_reactive_loop"] = True
     harness.create([compose_step()], replies=[
-        "Evaluation", report("unsupported"), "Evaluation first", report("unsupported"), "Evaluation final", report("unsupported"),
-        report("unsupported"), "Evaluation again", report("unsupported"), "Evaluation last", report("unsupported"),
+        "Evaluation", report("unsupported"), corrected("Evaluation first"), report("unsupported"),
+        corrected("Evaluation final"), report("unsupported"),
+        report("unsupported"), corrected("Evaluation again"), report("unsupported"),
+        corrected("Evaluation last"), report("unsupported"),
     ], final_response=input_binding("prepare", "answer"))
     harness.prepare().execute()
     saved = harness.read()
@@ -311,7 +323,7 @@ PREPARED_DRAFT = (
 def draft_assessment():
     return json.dumps({"requirements": {
         identifier: {"status": "satisfied", "reason": "", "evidence_refs": ["user_provided_content"],
-                     "answer_quote": PREPARED_DRAFT}
+                     "answer_quote": PREPARED_DRAFT, "aspect": "content"}
         for identifier, _ in NARRATIVE_OBLIGATIONS
     }})
 
@@ -537,7 +549,8 @@ def test_content_intent_is_a_validated_plan_argument(harness, intent):
 def test_explicit_retry_rechecks_retained_candidate_without_regeneration(harness, with_corrections, checkpoint_missing):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     replies = (
-        ["Evaluation", report("unsupported"), "Evaluation first", report("unsupported"), "Evaluation final", report("unsupported")]
+        ["Evaluation", report("unsupported"), corrected("Evaluation first"), report("unsupported"),
+         corrected("Evaluation final"), report("unsupported")]
         if with_corrections else ["Evaluation", '{"requirements":[]}', '{"requirements":[]}']
     )
     harness.create([compose_step()], replies=replies)
@@ -642,6 +655,69 @@ def test_workflow_repairs_authoritative_open_json_without_reinvoking_agent(initi
     assert calls[-1]["messages"][0]["content"].startswith("Independently check")
     assert progress[-1]["status"] == "complete"
     assert all("candidate" not in item and "original" not in item for item in progress)
+
+
+@pytest.mark.parametrize("plain_replies", [0, 1, 2])
+def test_workflow_text_correction_replies_with_the_candidate_object(initialized_application, monkeypatch, plain_replies):
+    """A saved workflow's correction of a text result replies {"candidate": text} (from 1.0.51).
+
+    A plain reply is asked for once more with the rule it broke; a second ends the correction
+    and the task keeps the result it had. Before, the reply was used as it came, so one in the
+    shape of its input, {"candidate": ...}, was saved as the task's result.
+    """
+    from functions_task_completeness import (
+        CANDIDATE_REPLY_POLICY, CANDIDATE_REPLY_PROBLEM, CANDIDATE_RESPONSE_FORMAT,
+    )
+
+    runner = importlib.import_module("functions_workflow_runner")
+    results = importlib.import_module("functions_workflow_results")
+    facts = {"status": "Evaluation", "proposal_due": "2027-02-15", "response_days": 15}
+    fixed = "Evaluation: the proposal is due 2027-02-15 and the response takes 15 days."
+    scripted = [report("missing", refs=["tool:0"])]
+    scripted += [fixed] * plain_replies
+    if plain_replies < 2:
+        scripted += [json.dumps({"candidate": fixed}), report("satisfied", refs=["tool:0"])]
+    replies = iter(scripted)
+    calls = []
+
+    def completion(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=next(replies)))], usage=None)
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
+    monkeypatch.setattr(runner, "_resolve_model_workflow_client", lambda *args: (client, "gpt-4o", "aoai"))
+    monkeypatch.setattr(runner, "_raise_if_workflow_run_cancelled", lambda *args: None)
+    workflow = {"id": "wf", "user_id": "owner", "definition_version": 2}
+    task = {
+        "id": "task", "type": "instructions",
+        "instructions": "Include status, proposal deadline and response days.",
+        "output_contract": {"kind": "text"},
+    }
+    result = {"reply": "Evaluation", "agent_citations": [{
+        "function_result": facts, "_verification_evidence": facts,
+        "evidence_truncated": False, "success": True,
+    }]}
+    envelope = results.build_workflow_task_result(result, workflow=workflow, run_id="run", task=task)
+    updated, checked = runner._check_workflow_completeness(
+        result, envelope, workflow=workflow, task=task, settings={}, run_id="run", durable=None, unit_key="task",
+    )
+    assert len(calls) == len(scripted)
+    corrections = [call for call in calls if not call["messages"][0]["content"].startswith("Independently check")]
+    assert len(corrections) == 1 + min(plain_replies, 1)
+    for call in corrections:
+        assert call["response_format"] == CANDIDATE_RESPONSE_FORMAT
+        assert CANDIDATE_REPLY_POLICY in [message["content"] for message in call["messages"][:-1]]
+    if plain_replies:
+        assert corrections[1]["messages"][-2]["content"] == CANDIDATE_REPLY_PROBLEM
+    if plain_replies < 2:
+        assert checked["task_completeness"]["status"] == "complete"
+        assert updated["reply"] == fixed
+    else:
+        # Two replies that were not the object: the correction ends, and the result is kept.
+        assert checked["task_completeness"]["status"] != "complete"
+        assert checked["task_completeness"]["reason_code"] == "completeness_correction_invalid"
+        assert updated["reply"] == "Evaluation"
+    assert '"candidate"' not in updated["reply"]
 
 
 @pytest.mark.parametrize("structured", [False, True])
@@ -850,19 +926,25 @@ def test_retained_final_report_is_check_only_and_does_not_repeat_producer(harnes
         original_seeds={"document_ids": ["document-1"], "doc_scope": "personal"})
     execution = harness.prepare()
     execution.execute()
-    assert harness.read()["status"] == ("completed" if verdict == "satisfied" else "failed")
+    # A finding the answer step's own answer would be delivered with no longer withholds a
+    # retained final report: it is delivered with the caveat (from 1.0.51).
+    assert harness.read()["status"] == "completed", harness.read().get("failure")
     row = stored_steps(harness)[0]
     assert row["task_completeness"]["status"] == ("complete" if verdict == "satisfied" else "incomplete")
     assert row["task_completeness"]["corrections"] == 0
     assert stages[-1] == "checker" and stages.count("checker") == 1
     assert stages.count("producer") > 0
+    assert not row.get("failure")
+    task = execution.context.task_results["analyze"]
+    retained = harness.services().results.open_result(task.output("report")).read_text()
+    assert "Complete finding 006." in retained
     if verdict == "missing":
-        assert row["failure"]["code"] == "completeness_incomplete"
-        assert "analyze" not in execution.context.task_results
+        assert row["task_completeness"]["delivered_with_gaps"] is True
+        content = harness.assistant_messages()[-1]["content"]
+        assert UNMET_NOTE_HEADING in content
+        assert "- Retain every original finding, including the last item." in content
     else:
-        task = execution.context.task_results["analyze"]
-        retained = harness.services().results.open_result(task.output("report")).read_text()
-        assert "Complete finding 006." in retained
+        assert "delivered_with_gaps" not in row["task_completeness"]
     count = len(harness.model_calls)
     harness.read()
     stored_steps(harness)
@@ -910,6 +992,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
                 "reason": "Starts with the saved instruction prefix.",
                 "evidence_refs": ["saved_memory"],
                 "answer_quote": "Civic Bridge desk brief (CB-27-983413)",
+                "aspect": "content",
             },
             {
                 "id": "headings",
@@ -918,6 +1001,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
                 "reason": "Uses the three required headings in order.",
                 "evidence_refs": ["saved_memory"],
                 "answer_quote": "## Decision ... ## Evidence ... ## Next step",
+                "aspect": "content",
             },
             {
                 "id": "persona_and_history",
@@ -926,6 +1010,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
                 "reason": "Addresses Avery and preserves baseline facts.",
                 "evidence_refs": ["saved_memory", "conversation_history"],
                 "answer_quote": "Avery, readiness reviewer",
+                "aspect": "content",
             },
             {
                 "id": "no_em_dash",
@@ -934,6 +1019,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
                 "reason": "No em dashes are used.",
                 "evidence_refs": [],
                 "answer_quote": "",
+                "aspect": "content",
             },
         ]
     })

@@ -4,6 +4,9 @@
 Version: 0.261.402
 Implemented in: 0.261.345
 Runtime math-plugin instrumentation aligned in: 0.261.399
+Split in: 1.0.72 (profile, identity and rejected-change scenarios moved to
+test_action_credentials_chat_reconstruction_lifecycle.py, so each file stays well
+inside the suite's 900-second per-file limit)
 
 Cold subprocesses keep bootstrap, loaders, authorization, identities, journals,
 routes and screened response persistence real. Only external I/O is doubled.
@@ -508,24 +511,6 @@ print("PASS: fresh agent resumed the blocked tool and persisted the same-convers
 @pytest.mark.parametrize("optimized", [False, True])
 def test_new_credential_request_resumes_fresh_agent_in_same_conversation(optimized):
     run_probe(PROBE, (), optimized)
-
-
-@pytest.mark.parametrize("scenario", [
-    {"scope": "personal", "identity": "select", "fact_memory": False},
-    {"scope": "group", "identity": "rotate", "fact_memory": True},
-    {"profile": "global", "identity": "select"},
-    {"profile": "agent-core"},
-    {"streaming": True},
-    {"prior_history": True},
-])
-def test_reconstruction_preserves_profiles_and_identity_lifecycle(scenario):
-    run_probe(PROBE, (json.dumps(scenario),), False)
-
-
-@pytest.mark.parametrize("mutation", ["instructions", "model", "tools", "destination", "ownership", "group"])
-def test_fresh_reconstruction_rejects_real_changes(mutation):
-    scenario = {"mutation": mutation, "scope": "group" if mutation == "group" else "global"}
-    run_probe(PROBE, (json.dumps(scenario),), False)
 
 
 @pytest.mark.parametrize("scenario", [{"provider_status": 401}, {"persistence_failure": True}])
