@@ -5,7 +5,9 @@
 // Service later" decision cheap: switching origins is a change to API_BASE alone, not a
 // change to every call site.
 
-import { SESSION_REQUIRED_MESSAGE, useAppSessionStore } from '../stores/appSessionStore';
+import {
+    SESSION_REQUIRED_MESSAGE, useAppSessionStore, whenAppSessionUsable, type SessionEndCause,
+} from '../stores/appSessionStore';
 import { v2ApiFetch } from './v2SourcePolicy';
 
 /**
@@ -65,8 +67,13 @@ function sessionError(): ApiError {
 function isSignInRedirect(response: Response): boolean {
     if (!response.redirected || !response.url) return false;
     const url = new URL(response.url);
-    return url.pathname === '/login' || url.pathname.startsWith('/.auth/login/') ||
+    return url.pathname === '/login' || url.pathname.startsWith(PLATFORM_SIGN_IN_PREFIX) ||
         /^(login\.microsoftonline\.(com|us|de)|login\.partner\.microsoftonline\.cn)$/.test(url.hostname);
+}
+
+/** Which sign-in a redirect to sign in came from: the platform's own pages, or the app's. */
+function signInRedirectCause(response: Response): SessionEndCause {
+    return new URL(response.url).pathname.startsWith(PLATFORM_SIGN_IN_PREFIX) ? 'platform' : 'app';
 }
 
 let sessionVerification: Promise<boolean> | null = null;
@@ -90,6 +97,13 @@ function checkWriteSession(method: string): void {
 // page was reloaded (test run of 3 December 2026). The platform renews the session at this
 // address without leaving the page.
 const PLATFORM_REFRESH_PATH = '/.auth/refresh';
+// Where the platform signs a person in. With a return path, a top-level navigation here renews
+// the platform's session and comes back to that page; while the identity provider's own session
+// is still valid this happens without a prompt. A page's own requests cannot do this: they
+// cannot follow the identity provider's redirect, which is why `/.auth/refresh` alone could not
+// recover the session in test run 18 once the platform's refresh token had expired.
+const PLATFORM_SIGN_IN_PREFIX = '/.auth/login/';
+const PLATFORM_SIGN_IN_PATH = `${PLATFORM_SIGN_IN_PREFIX}aad`;
 const PLATFORM_REFRESH_INTERVAL_MS = 30 * 60_000;
 let platformRefresh: Promise<boolean> | null = null;
 let lastPlatformRefresh = Date.now();
@@ -171,19 +185,20 @@ export function verifyAppSession(force = false): Promise<boolean> {
                 if (await refreshPlatformSession()) {
                     platformRenewals += 1;
                 } else {
-                    useAppSessionStore.getState().requireSignIn(revision);
+                    // With no platform layer in front of the app, the redirect was the app's own.
+                    useAppSessionStore.getState().requireSignIn(revision, platformSessionAbsent ? 'app' : 'platform');
                 }
                 return false;
             }
             if (isSignInRedirect(response)) {
-                useAppSessionStore.getState().requireSignIn(revision);
+                useAppSessionStore.getState().requireSignIn(revision, signInRedirectCause(response));
                 return false;
             }
             if (!response.headers.get('content-type')?.includes('application/json')) return false;
             const data: unknown = await response.json();
             if (!response.ok) {
                 if (isAppSessionRequired(response.status, data)) {
-                    useAppSessionStore.getState().requireSignIn(revision);
+                    useAppSessionStore.getState().requireSignIn(revision, 'app');
                 }
                 followServerGate(response.status, data);
                 return false;
@@ -201,6 +216,21 @@ export function verifyAppSession(force = false): Promise<boolean> {
         }
     })();
     return sessionVerification;
+}
+
+/**
+ * The platform sign-in path that renews the platform's sign-in and returns to this page.
+ * Callers navigate to `apiUrl(platformSignInPath())` as a top-level navigation.
+ *
+ * Same-origin, the return path is the page's own path. When the API is on its own origin the
+ * platform there is asked to return to this page's full address, which it does only for an
+ * origin it is configured to allow.
+ */
+export function platformSignInPath(): string {
+    const { origin, pathname, search, hash } = window.location;
+    const page = safeSameOriginUrl(`${pathname}${search}${hash}`, '/v2');
+    const back = API_BASE ? `${origin}${page}` : page;
+    return `${PLATFORM_SIGN_IN_PATH}?${new URLSearchParams({ post_login_redirect_uri: back }).toString()}`;
 }
 
 export function apiUrl(path: string): string {
@@ -354,6 +384,12 @@ export interface ApiResponse<T> {
 export async function requestWithStatus<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
     const { method = 'GET', body, signal, headers = {}, cache } = options;
     checkWriteSession(method);
+    // Reads wait while the session needs renewing, so every poller pauses in one place and goes
+    // on by itself once the session is renewed. Writes are refused at once by the check above.
+    // Awaited only then, so a read on a usable session goes out in the same tick as before.
+    if ((method === 'GET' || method === 'HEAD') && useAppSessionStore.getState().status === 'required') {
+        await whenAppSessionUsable(signal);
+    }
     const sessionRevision = useAppSessionStore.getState().revision;
 
     const init: RequestInit = {
@@ -378,7 +414,7 @@ export async function requestWithStatus<T>(path: string, options: RequestOptions
     const response = await fetchWithSessionCheck(path, init);
 
     if (isSignInRedirect(response)) {
-        useAppSessionStore.getState().requireSignIn(sessionRevision);
+        useAppSessionStore.getState().requireSignIn(sessionRevision, signInRedirectCause(response));
         throw sessionError();
     }
 
@@ -386,7 +422,7 @@ export async function requestWithStatus<T>(path: string, options: RequestOptions
         const { message, payload } = await readErrorMessage(response);
         followServerGate(response.status, payload);
         if (isAppSessionRequired(response.status, payload)) {
-            useAppSessionStore.getState().requireSignIn(sessionRevision);
+            useAppSessionStore.getState().requireSignIn(sessionRevision, 'app');
             throw sessionError();
         }
         throw new ApiError(message, response.status, payload);
@@ -442,14 +478,14 @@ export async function uploadFileWithStatus<T>(
     });
 
     if (isSignInRedirect(response)) {
-        useAppSessionStore.getState().requireSignIn(sessionRevision);
+        useAppSessionStore.getState().requireSignIn(sessionRevision, signInRedirectCause(response));
         throw sessionError();
     }
     if (!response.ok) {
         const { message, payload } = await readErrorMessage(response);
         followServerGate(response.status, payload);
         if (isAppSessionRequired(response.status, payload)) {
-            useAppSessionStore.getState().requireSignIn(sessionRevision);
+            useAppSessionStore.getState().requireSignIn(sessionRevision, 'app');
             throw sessionError();
         }
         throw new ApiError(message, response.status, payload);
