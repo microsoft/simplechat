@@ -63,9 +63,10 @@ from functions_orchestration_result_contracts import (
     narrative_result_ready, uses_available_information, validate_record,
 )
 from functions_orchestration_result_runtime import (
-    raise_source_service_failure, read_complete_input, read_result_document_citations,
-    read_result_source_coverage, require_result_service, resolve_step_inputs,
-    validate_tabular_requirement_readers,
+    CALCULATION_INPUTS_LEFT_OUT, CALCULATION_INPUTS_NOT_SINGLE, calculation_inputs_left_out,
+    raise_source_service_failure, read_complete_input,
+    read_result_document_citations, read_result_source_coverage, require_result_service,
+    resolve_step_inputs, validate_tabular_requirement_readers,
 )
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, ResultUnavailableError
 from functions_orchestration_usage import ANSWER_COMPOSE_STAGE
@@ -1149,6 +1150,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
 
     workflow_results_error = ()
     completeness_report = None
+    # Inputs an answer on a turn's last attempt did not use, by name (from 1.0.86).
+    inputs_left_out = ()
     # What writing the answer took, for the run's log (section 6.5; from 1.0.8).
     gathering = {'writes': 0, 'rounds': 0, 'calls': 0, 'asked_again': 0, 'divided': 0, 'statement_count': 0}
     try:
@@ -1164,7 +1167,32 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         )
         with service.read_operation():
             readers = resolve_step_inputs(step, context)
-            validate_tabular_requirement_readers(step, readers, service)
+            try:
+                validate_tabular_requirement_readers(step, readers, service)
+            except ResultContractError as refused:
+                # On the turn's last attempt (attempt_is_final), an answer given an earlier turn's
+                # calculation beside its plan's own answers from its own and says the earlier
+                # one was left out (from 1.0.86). Before, the turn ended with no answer.
+                left_out = (
+                    calculation_inputs_left_out(step, readers, refused)
+                    if getattr(context, 'final_attempt', False) is True else ()
+                )
+                if not left_out:
+                    raise
+                readers = {name: reader for name, reader in readers.items() if name not in left_out}
+                validate_tabular_requirement_readers(step, readers, service)
+                inputs_left_out = left_out
+                log_event(
+                    '[ORCHESTRATION_EXECUTOR] An answer left out an earlier calculation of its sources.',
+                    level=logging.WARNING, extra={
+                        **workflow_log_context(
+                            conversation_id=producer.conversation_id, turn_id=getattr(context, 'turn_id', None),
+                            run_id=producer.run_id, step_id=producer.step_id,
+                        ),
+                        'stage': 'compose_inputs', 'attempt_index': producer.attempt_index,
+                        'validation_rule': refused.rule, 'inputs_left_out_count': len(left_out),
+                    },
+                )
             recheck()
             # Each input is read whole, within its own limit. Their sum is a limit only of an
             # answer written in one call.
@@ -2226,12 +2254,15 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         partial = (
             any(reader.completeness.status == 'partial' for reader in readers.values())
             or (calculation_answer and not calculation_bundle_present)
+            or bool(inputs_left_out)
         )
         limitations = tuple(dict.fromkeys(
             limitation for reader in readers.values() for limitation in reader.completeness.limitations
         ))
         if calculation_answer and not calculation_bundle_present:
             limitations += ('calculation_unavailable',)
+        if inputs_left_out:
+            limitations += (CALCULATION_INPUTS_LEFT_OUT,)
         if (completeness_report or {}).get('delivered_with_gaps') is True:
             limitations += (ANSWER_CHECK_LIMITATION,)
         if len(limitations) > 32:
@@ -2282,6 +2313,12 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         )
         if completeness_report:
             result['task_completeness'] = completeness_report
+        if inputs_left_out:
+            # The reply's note says what this answer left out; the step's record keeps it.
+            result['failure'] = build_failure('calculation_inputs_left_out')
+            result['observation'] = {
+                'code': CALCULATION_INPUTS_LEFT_OUT, 'inputs_left_out': list(inputs_left_out),
+            }
         if charts_left_out:
             # Saved on the step's record, which is where the run reads why a chart is missing.
             result['charts_left_out'] = charts_left_out
@@ -2315,6 +2352,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         raise
     except Exception as exc:
         raise_source_service_failure(exc)
+        refused_observation = None
         code = getattr(exc, 'code', '')
         authority_reason = getattr(exc, 'authority_reason', None)
         if type(authority_reason) is not str and isinstance(exc, ResultUnavailableError):
@@ -2327,6 +2365,28 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             failure = build_failure('context_unavailable')
         elif isinstance(exc, (ResultUnavailableError, PermissionError, ScreeningError)):
             failure = access_failure(exc)
+        elif (
+            isinstance(exc, ResultContractError)
+            and code == 'result_tabular_calculation_incomplete'
+            and getattr(exc, 'rule', None) == 'calculation_not_single'
+        ):
+            # Its own code and the inputs it counted (from 1.0.86), so a revised plan is told
+            # which inputs read a calculation. Told only result_invalid, a revision bound the
+            # same two calculations again (run 18A, TRE-14 t4).
+            failure = build_failure('calculation_inputs_not_single', repeats_on_retry=True)
+            qualifying = (getattr(exc, 'diagnostics', None) or {}).get('qualifying_inputs')
+            refused_observation = {
+                'code': CALCULATION_INPUTS_NOT_SINGLE,
+                'inputs': [
+                    {
+                        'input': name,
+                        'reads': 'earlier_result' if (
+                            ((step.get('inputs') or {}).get(name) or {}).get('binding') or {}
+                        ).get('existing_result') else 'plan_step',
+                    }
+                    for name in (qualifying if type(qualifying) is tuple else ())
+                ],
+            }
         elif isinstance(exc, (ResultContractError, ValueError)):
             # A tabular requirement its inputs do not meet is met no better by the same
             # inputs again: the next attempt reuses every result before this step. The
@@ -2359,6 +2419,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 **(_gathering_fields(gathering) if gathering['calls'] or gathering['writes'] else {}),
             },
         )
-        return build_step_result(
+        failed = build_step_result(
             status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
         )
+        if refused_observation:
+            failed['observation'] = refused_observation
+        return failed
