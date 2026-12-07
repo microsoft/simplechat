@@ -4,6 +4,7 @@
 Version: 0.261.445
 Implemented in: 0.261.127
 Completion-marker test responses added in: 0.261.445
+Assistant messages read back with their stored-apart tool citations in: 1.0.78
 Publication-only admission guard updated in: 0.261.129
 Direct result-store binding guard updated in: 0.261.130
 
@@ -464,6 +465,21 @@ class HarnessEnvironment:
         )
 
     def assistant_messages(self):
+        """The assistant messages as the conversation's readers return them.
+
+        A published answer keeps compact tool citations and stores each full citation apart
+        (from 1.0.78); readers rebuild them from those records, and so does this. The helpers
+        load the application's configuration, so they are imported here, after the harness has
+        initialized it, and not when a cold process imports this module.
+        """
+        artifacts = importlib.import_module("functions_message_artifacts")
+        return artifacts.hydrate_agent_citations_from_artifacts(
+            self.stored_assistant_messages(),
+            artifacts.build_message_artifact_payload_map(list(self.messages.items.values())),
+        )
+
+    def stored_assistant_messages(self):
+        """The assistant messages exactly as they are stored."""
         return [
             deepcopy(message) for message in self.messages.items.values()
             if message.get("role") == "assistant"
