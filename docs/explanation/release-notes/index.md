@@ -20,7 +20,8 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.84 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.92 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.67 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.64 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.62 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.62 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.61 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.57 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.56 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -470,7 +471,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.84)**
+### **(v1.0.92)**
 
 #### Bug Fixes
 
@@ -482,6 +483,17 @@ This page includes the latest release notes inline. Older release sections are s
     *   The Azure billing community action chooses its sign-in host by comparing the endpoint's host name, not by searching the URL for a substring.
     *   The other 89 high-severity alerts were reviewed and dismissed in GitHub with a reason on each: 63 false positives, 24 in test or script code and 2 intended behaviors.
     *   (Ref: `route_backend_conversation_export.py`, `functions_simplechat_operations.py`, `functions_native_audit.py`, `functions_message_block_revisions.py`, `functions_tex_export.py`, `agent_modal_stepper.js`, `chat-conversation-details.js`, `messageText.ts`, `azure_billing_plugin.py`, `CODE_SCANNING_HIGH_SEVERITY_FIX.md`, `test_code_scanning_regex_hardening.py`)
+
+### **(v1.0.85)**
+
+#### Bug Fixes
+
+*   **The Turn's Last Attempt Delivers Its Answer When Only The Check Failed**
+    *   Before, when the last attempt of a turn failed only because the answer's check did not pass, the turn ended with no answer. The files built from the answer were not made, and the reply said only that the file "was not created". Test run 18A had 18 such failures, including an Excel reviewer worksheet and a Word review copy that the run before had delivered.
+    *   On the attempt that reaches the round limit, an answer whose format passed is now delivered whatever its check found. It goes through the existing delivered-with-gaps path: the step completes, its files are made, and the reply says what the check could not confirm. A broken format still withholds the answer.
+    *   The attempt is known to be the last from typed state only: the round limit and the attempt's index. If the attempt would still check the answer once more, that check runs first. Earlier attempts are unchanged.
+    *   In both run 18A cases the check withheld the answer over one contradicted claim. Since 1.0.83 such a claim is delivered with the difference stated. The Word review copy was planned from an instruction about how to present the review. No typed fact records whether a file was asked for, so that cause is recorded in the fix document and not changed here.
+    *   (Ref: `functions_orchestration_final_attempt.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_FINAL_ATTEMPT_DELIVERY_FIX.md`, `test_orchestration_final_attempt_delivery.py`)
 
 ### **(v1.0.83)**
 
@@ -660,27 +672,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   A step that kept no row because what it selects lies outside the data (a calculation, a prepared calculation, a native query or a native transform) now fails with `filter_outside_data_range` before any result is published. Its observation (each compared column and its range) reaches the planner's plan revision. A filter that keeps no row while what it asks lies inside the data still completes, as before.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_tabular_merge.py`, `functions_orchestration_planner.py`, `functions_tabular_csv_query.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_schema.py`, `test_orchestration_relative_dates_data_range.py`, `RELATIVE_DATES_DATA_RANGE_FIX.md`)
-
-### **(v1.0.62)**
-
-#### Bug Fixes
-
-*   **An Agent Turn Continued After A Form Makes The Requested File**
-    *   In one test run, a person asked an agent for a CSV, the agent asked about the CSV's rows and columns in a form, and the continued turn ended with "The agent finished without writing a reply" and no file.
-    *   The first part of the turn tells the agent that the server makes the requested file after the reply. The continuation after a form saved only the agent's text and never made the file. It now runs the same file publication as a first reply, with the turn's own request and the results of both parts of the turn.
-    *   If the agent wrote nothing, the reply names the file that was made, or says that the requested file could not be made from the results the conversation holds. The saved reply records `agent_reply_outcome` (`reply_written`, `owed_file_format`, `file_created`), and so does the log record for an empty continuation.
-    *   (Ref: `route_backend_user_input.py`, `route_backend_chats.py` `finalize_resumed_agent_reply`, `agent_interaction_contracts.py`, `test_agent_paths_run17.py`, `test_guided_user_input_routes.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
-
-*   **An Agent Is Told Its Own Scope**
-    *   An agent's turn context named only the agent and its model, beside the chat's own search state. With document search off in the chat, an agent whose own action is also called `document_search` asked the person for a handbook its action could read, and an agent asked a question outside its purpose asked for files instead of saying so.
-    *   The turn context now carries `runtime.agent.scope`: the agent's description, each action attached to it (name, type, description and functions, marked callable), and its assigned knowledge as counts and flags. No document ids or tag values are included. The agent's instructions and the chat's search state are unchanged.
-    *   The test agent's own settings were checked and need no change: its question asked for the handbook, which its instruction allows it to search for, and its action already reads the workspace that holds it. The fix document gives the reasoning for each setting.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_agent_turn_scope.py`, `functions_assigned_knowledge.py`, `functions_conversation_context.py`, `semantic_kernel_loader.py`, `agent_logging_chat_completion.py`, `route_backend_chats.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
-
-*   **An Agent Can Decline A Request Outside Its Scope**
-    *   An agent that may ask the person a question had no other way to interact, so a request outside its purpose could only be met by asking for material. In one test run, an agent asked to reconcile a Treasury ledger asked for the Treasury files.
-    *   Wherever the question form is offered, the agent is now also offered `AgentScope.decline_request(explanation)`. The call is recorded like any action call, so the reply's agent citations carry it as typed data (`declined`, code `outside_agent_scope`), and the agent then writes its reply.
-    *   An empty or over-long explanation goes back to the agent as a typed finding. Log records hold the code and the explanation's length, never its text. Nothing reads the request to decide whether it is in scope; the agent decides from its own description, instructions and scope.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `semantic_kernel_plugins/agent_scope_plugin.py`, `functions_action_credential_continuation.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)

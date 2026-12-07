@@ -68,6 +68,7 @@ from functions_orchestration_deliverables import explicit_image_shortfalls
 from functions_orchestration_output_wait import (
     STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
 )
+from functions_orchestration_final_attempt import attempt_is_final
 from functions_orchestration_progress import ProgressLedger, gather_again_admitted
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
@@ -1709,6 +1710,9 @@ def _execute_dependency_plan(
         settings, steps, attempt_index=getattr(context, 'attempt_index', 1),
         followed=getattr(context, 'failure_followed', False),
     )
+    # Whether no attempt follows this one by itself: its answer is then delivered with what its
+    # check found stated, never lost to the check alone (from 1.0.85).
+    context.final_attempt = attempt_is_final(settings, attempt_index=getattr(context, 'attempt_index', 1))
     context.completeness_final_output = (plan.get('final_response') or {}).get('output_name')
     context.completeness_context_only_step_ids = context_only_review_step_ids(steps)
     context.completeness_plan_scope = [
@@ -1736,6 +1740,8 @@ def _execute_dependency_plan(
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
     ledger = ProgressLedger(settings, context)
+    # The last attempt asks it whether one more check of an answer still follows (from 1.0.85).
+    context.progress_ledger = ledger
     context._completed_result_step_ids = set()
     context._failed_result_step_ids = set()
     context.artifacts = []

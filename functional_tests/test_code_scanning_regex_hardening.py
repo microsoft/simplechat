@@ -2,8 +2,8 @@
 # test_code_scanning_regex_hardening.py
 """
 Functional test for the code scanning fixes: slow regular expressions and unescaped markup.
-Version: 1.0.84
-Implemented in: 1.0.84
+Version: 1.0.92
+Implemented in: 1.0.92
 
 This test ensures that each rewritten regular expression is the one the application uses,
 matches ordinary text exactly as the pattern it replaced did, and finishes quickly on the
