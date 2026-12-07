@@ -19,7 +19,7 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import './test_support/tsResolve.mjs';
 
 // The repository resolver must be registered before extensionless TypeScript imports load.
-const { api, platformSignInUrl, verifyAppSession } = await import('../application/v2_ui/src/lib/apiClient.ts');
+const { api, apiUrl, platformSignInPath, verifyAppSession } = await import('../application/v2_ui/src/lib/apiClient.ts');
 const { useAppSessionStore, whenAppSessionUsable } = await import('../application/v2_ui/src/stores/appSessionStore.ts');
 const { useChatStore } = await import('../application/v2_ui/src/stores/chatStore.ts');
 const { selectComposerRunInFlight, useOrchestrationStore } = await import('../application/v2_ui/src/stores/orchestrationStore.ts');
@@ -299,7 +299,7 @@ test('the renew action signs in through the platform and returns to the same con
     };
     try {
         assert.equal(
-            platformSignInUrl(),
+            apiUrl(platformSignInPath()),
             '/.auth/login/aad?post_login_redirect_uri=%2Fv2%2Fchat%3FconversationId%3Dc-1%23latest',
         );
     } finally {

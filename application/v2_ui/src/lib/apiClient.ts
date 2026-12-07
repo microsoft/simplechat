@@ -219,17 +219,18 @@ export function verifyAppSession(force = false): Promise<boolean> {
 }
 
 /**
- * A top-level navigation that renews the platform's sign-in and returns to this page.
+ * The platform sign-in path that renews the platform's sign-in and returns to this page.
+ * Callers navigate to `apiUrl(platformSignInPath())` as a top-level navigation.
  *
  * Same-origin, the return path is the page's own path. When the API is on its own origin the
  * platform there is asked to return to this page's full address, which it does only for an
  * origin it is configured to allow.
  */
-export function platformSignInUrl(): string {
+export function platformSignInPath(): string {
     const { origin, pathname, search, hash } = window.location;
     const page = safeSameOriginUrl(`${pathname}${search}${hash}`, '/v2');
     const back = API_BASE ? `${origin}${page}` : page;
-    return `${apiUrl(PLATFORM_SIGN_IN_PATH)}?${new URLSearchParams({ post_login_redirect_uri: back }).toString()}`;
+    return `${PLATFORM_SIGN_IN_PATH}?${new URLSearchParams({ post_login_redirect_uri: back }).toString()}`;
 }
 
 export function apiUrl(path: string): string {

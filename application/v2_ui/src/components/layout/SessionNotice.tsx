@@ -1,7 +1,7 @@
 // SessionNotice.tsx
 
 import { useCallback, useEffect, useState } from 'react';
-import { apiUrl, platformSignInUrl, verifyAppSession } from '../../lib/apiClient';
+import { apiUrl, platformSignInPath, verifyAppSession } from '../../lib/apiClient';
 import { SESSION_REQUIRED_MESSAGE, useAppSessionStore } from '../../stores/appSessionStore';
 import { GlassButton } from '../ui/primitives';
 
@@ -63,7 +63,7 @@ export function SessionNotice() {
                     <>
                         {/* A top-level navigation: the platform renews its sign-in and comes back here. */}
                         <GlassButton size="sm" data-testid="v2-session-renew"
-                            onClick={() => window.location.assign(platformSignInUrl())}>Renew sign-in</GlassButton>
+                            onClick={() => window.location.assign(apiUrl(platformSignInPath()))}>Renew sign-in</GlassButton>
                         <GlassButton size="sm" variant="ghost" disabled={checking} onClick={() => void checkAgain(true)}>
                             {checking ? 'Checking session…' : 'Check sign-in'}
                         </GlassButton>

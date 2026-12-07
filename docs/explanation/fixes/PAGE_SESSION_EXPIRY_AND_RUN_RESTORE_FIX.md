@@ -48,7 +48,7 @@ Reproduced first with `functional_tests/test_v2_page_session_and_run_restore.mjs
 - `requireSignIn(revision, cause)` records which sign-in ended:
   - `platform`: the platform turned a request away and would not renew itself, or redirected to `/.auth/login/`.
   - `app`: SimpleChat's own session answered `requires_reauth`, the idle-session heartbeat was refused, or there is no platform layer in front of the app.
-- For a `platform` cause, the banner (`SessionNotice.tsx`) offers **Renew sign-in**. This is a top-level navigation to `/.auth/login/aad?post_login_redirect_uri=<this page's path, query and hash>`, built by `platformSignInUrl()`. The banner says that this reopens the conversation and to copy any unsaved text first. For an `app` cause, the banner keeps the existing sign-in in a new tab.
+- For a `platform` cause, the banner (`SessionNotice.tsx`) offers **Renew sign-in**. This is a top-level navigation to `/.auth/login/aad?post_login_redirect_uri=<this page's path, query and hash>`, built by `apiUrl(platformSignInPath())`. The banner says that this reopens the conversation and to copy any unsaved text first. For an `app` cause, the banner keeps the existing sign-in in a new tab.
 
 **Which navigation renews silently.** Checked against the deployment templates:
 
@@ -84,7 +84,7 @@ A run waiting on the server's own work now shows Stop and keeps the composer bus
 ## Files Modified
 
 - `application/v2_ui/src/stores/appSessionStore.ts`: the sign-in cause and `whenAppSessionUsable`.
-- `application/v2_ui/src/lib/apiClient.ts`: the read gate, `platformSignInUrl`, and the cause recorded on each sign-in path.
+- `application/v2_ui/src/lib/apiClient.ts`: the read gate, `platformSignInPath`, and the cause recorded on each sign-in path.
 - `application/v2_ui/src/lib/idleSessionRuntime.ts`: records the `app` cause.
 - `application/v2_ui/src/components/layout/SessionNotice.tsx`: the Renew sign-in action.
 - `application/v2_ui/src/lib/orchestration.ts`: `waiting_on`, and the open, working and waiting-on-person helpers.
