@@ -273,7 +273,8 @@ def test_a_repeated_correction_continues_as_a_plan_revision_with_the_findings():
         }]},
     }
     assert progress.repeated_correction_finding(other["execution_steps"][0]) is None
-    source = open(os.path.join(str(APP_ROOT), "route_backend_orchestration.py"), encoding="utf-8").read()
+    with open(os.path.join(str(APP_ROOT), "route_backend_orchestration.py"), encoding="utf-8") as handle:
+        source = handle.read()
     findings = source[source.index("def _step_findings("):]
     findings = findings[:findings.index("\ndef ")]
     assert "repeated = repeated_correction_finding(row)" in findings
@@ -316,7 +317,8 @@ def test_a_web_search_failure_records_why_with_closed_names_only():
     assert failure["code"] == "provider_rate_limited"
 
     # The search run record keeps the new facts; the Foundry runtime says whether a run was read.
-    chats = open(os.path.join(str(APP_ROOT), "route_backend_chats.py"), encoding="utf-8").read()
+    with open(os.path.join(str(APP_ROOT), "route_backend_chats.py"), encoding="utf-8") as handle:
+        chats = handle.read()
     record = chats[chats.index("    def record_web_search_run("):]
     record = record[:record.index('\n    enable_web_search = settings.get("enable_web_search")')]
     for name in ("provider_run_status", "provider_incomplete_reason", "provider_run_read", "cause_types"):
