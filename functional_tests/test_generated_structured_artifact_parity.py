@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for generated artifact parity across CSV, DOCX, PDF, JSON, and XML.
-Version: 0.260.010
-Implemented in: 0.260.010
+Version: 1.0.80
+Implemented in: 0.260.010; rows from the result the agent names in 1.0.80
 
 The CSV work in 0.260.007 through 0.260.009 left three gaps in the sibling
 formats and one loose end:
@@ -18,10 +18,16 @@ formats and one loose end:
   4. The DOCX and PDF passthrough reason code compared one row-source literal,
      so it was dropped when rows came from an earlier turn.
 
+From 1.0.80 every format takes its rows from what the reply names: its own table or payload,
+or one of the agent's action results from this turn named with GeneratedFile.use_action_result.
+Earlier turns are not read, and the request's wording no longer decides.
+
 This test ensures every generated file format resolves rows the same way and
 refuses to publish on a clarification turn.
 """
 
+import inspect
+import json
 import sys
 import traceback
 from pathlib import Path
@@ -36,12 +42,14 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 from functions_generated_file_exports import (  # noqa: E402
+    NAMED_ACTION_RESULT_FUNCTION_NAME,
+    NAMED_ACTION_RESULT_PLUGIN_NAME,
     build_generated_file_export,
     build_generated_file_output_guidance,
     build_structured_artifact_rows_payload,
 )
 
-IMPLEMENTED_VERSION = '0.260.010'
+IMPLEMENTED_VERSION = '1.0.80'
 
 TELEMETRY_ROWS = [
     {'id': f'R-{index}', 'voltage': 27 + index % 5, 'state': 'CRITICAL'}
@@ -58,26 +66,31 @@ CLARIFICATION_REPLY = (
 )
 
 
+def named(function_name='list_parameter_history'):
+    """The citation GeneratedFile.use_action_result leaves when the agent names a result."""
+    return {
+        'plugin_name': NAMED_ACTION_RESULT_PLUGIN_NAME,
+        'function_name': NAMED_ACTION_RESULT_FUNCTION_NAME,
+        'success': True,
+        'function_result': json.dumps({'selected': True, 'function_name': function_name, 'plugin_name': ''}),
+    }
+
+
+NAMED_TELEMETRY = TELEMETRY_FUNCTION_RESULTS + [named()]
+
+
 def assert_true(condition, message):
     if not condition:
         raise AssertionError(message)
 
 
-def test_json_and_xml_use_authorized_action_rows():
-    """A JSON or XML request must serialize action rows when the reply carries no payload."""
-    print('Testing JSON/XML row fallback...')
+def test_json_and_xml_use_the_named_action_rows():
+    """A JSON or XML reply that names an action result is serialized from its rows."""
+    print('Testing JSON/XML named rows...')
     assert_app_version_at_least(IMPLEMENTED_VERSION)
 
-    json_payload = build_structured_artifact_rows_payload(
-        'create a json of that data',
-        'json',
-        function_results=TELEMETRY_FUNCTION_RESULTS,
-    )
-    xml_payload = build_structured_artifact_rows_payload(
-        'create an xml of that data',
-        'xml',
-        function_results=TELEMETRY_FUNCTION_RESULTS,
-    )
+    json_payload = build_structured_artifact_rows_payload('json', function_results=NAMED_TELEMETRY)
+    xml_payload = build_structured_artifact_rows_payload('xml', function_results=NAMED_TELEMETRY)
 
     assert_true(json_payload is not None, 'Expected a JSON payload from authorized action rows.')
     assert_true(
@@ -90,28 +103,26 @@ def test_json_and_xml_use_authorized_action_rows():
         '<GeneratedRows>' in xml_payload['file_content'],
         'Expected the shared generated-rows XML root.',
     )
+    assert_true(
+        json_payload['passthrough_reason_code'] == 'named_action_result'
+        and json_payload['row_source'] == 'structured function result',
+        'Expected the named result to be the declared row source.',
+    )
 
 
-def test_json_and_xml_reach_back_to_earlier_turns():
-    """JSON and XML must reuse rows an earlier turn gathered, the same way CSV does."""
-    print('Testing JSON/XML earlier-turn reach-back...')
+def test_earlier_turns_are_never_read_for_rows():
+    """No format reaches back to rows an earlier turn gathered (from 1.0.80)."""
+    print('Testing that no earlier turn is read...')
     assert_app_version_at_least(IMPLEMENTED_VERSION)
 
-    json_payload = build_structured_artifact_rows_payload(
-        'create a json',
-        'json',
-        function_results=[],
-        prior_function_results_loader=lambda: TELEMETRY_FUNCTION_RESULTS,
-    )
-
-    assert_true(json_payload is not None, 'Expected the follow-up JSON request to reuse earlier rows.')
+    for builder in (build_structured_artifact_rows_payload, build_generated_file_export):
+        assert_true(
+            'prior_function_results_loader' not in inspect.signature(builder).parameters,
+            f'{builder.__name__} still takes a loader for earlier turns.',
+        )
     assert_true(
-        json_payload['row_source'] == 'earlier action result',
-        'Expected reused rows to declare their earlier-turn provenance.',
-    )
-    assert_true(
-        json_payload['row_count'] == len(TELEMETRY_ROWS),
-        'Expected the full earlier result set in the JSON artifact.',
+        build_structured_artifact_rows_payload('json', function_results=[]) is None,
+        'Expected no JSON rows when nothing this turn was named.',
     )
 
 
@@ -122,31 +133,25 @@ def test_row_fallback_is_limited_to_structured_formats():
 
     for output_format in ('csv', 'docx', 'pdf', '', None):
         assert_true(
-            build_structured_artifact_rows_payload(
-                'create a file',
-                output_format,
-                function_results=TELEMETRY_FUNCTION_RESULTS,
-            ) is None,
+            build_structured_artifact_rows_payload(output_format, function_results=NAMED_TELEMETRY) is None,
             f'Expected {output_format!r} to be handled by its own renderer.',
         )
 
 
-def test_row_fallback_requires_a_passthrough_contract():
-    """Rows must still satisfy the passthrough contract before they become an artifact."""
-    print('Testing structured row fallback eligibility...')
+def test_rows_are_never_chosen_without_a_name():
+    """Action rows become JSON or XML only when named; the request's wording is not read."""
+    print('Testing that unnamed rows are not chosen...')
     assert_app_version_at_least(IMPLEMENTED_VERSION)
 
     assert_true(
-        build_structured_artifact_rows_payload(
-            'analyze the telemetry and summarize each sample',
-            'json',
-            function_results=TELEMETRY_FUNCTION_RESULTS,
-        ) is None,
-        'Expected a derived-output request to refuse raw row passthrough.',
+        build_structured_artifact_rows_payload('json', function_results=TELEMETRY_FUNCTION_RESULTS) is None,
+        'Expected action rows nobody named to stay out of the artifact.',
     )
     assert_true(
-        build_structured_artifact_rows_payload('create a json', 'json', function_results=[]) is None,
-        'Expected no artifact when no rows are available.',
+        build_structured_artifact_rows_payload(
+            'json', function_results=TELEMETRY_FUNCTION_RESULTS + [named('list_events')],
+        ) is None,
+        'Expected a name the turn does not resolve to give no rows.',
     )
 
 
@@ -179,31 +184,35 @@ def test_docx_and_pdf_still_publish_a_normal_answer():
         )
         assert_true(export_payload is not None, f'Expected an artifact for: {question}')
         assert_true(
-            export_payload['row_count'] == len(TELEMETRY_ROWS),
-            f'Expected the authorized rows to be embedded for: {question}',
+            export_payload['row_count'] == 0,
+            f'Expected no table rows nobody named for: {question}',
+        )
+        named_payload = build_generated_file_export(
+            question,
+            'Here is the summary of the retrieved samples.',
+            function_results=NAMED_TELEMETRY,
+        )
+        assert_true(
+            named_payload['row_count'] == len(TELEMETRY_ROWS),
+            f'Expected the named rows to be embedded for: {question}',
         )
 
 
-def test_docx_and_pdf_keep_the_reason_code_for_earlier_rows():
-    """Provenance must not drop the passthrough reason code when rows come from earlier."""
-    print('Testing DOCX/PDF passthrough reason code...')
+def test_docx_and_pdf_carry_the_named_result_reason_code():
+    """A document built from a named result says so in its provenance."""
+    print('Testing DOCX/PDF named-result reason code...')
     assert_app_version_at_least(IMPLEMENTED_VERSION)
 
-    export_payload = build_generated_file_export(
-        'create a word document',
-        '',
-        function_results=[],
-        prior_function_results_loader=lambda: TELEMETRY_FUNCTION_RESULTS,
-    )
+    export_payload = build_generated_file_export('create a word document', '', function_results=NAMED_TELEMETRY)
 
-    assert_true(export_payload is not None, 'Expected a DOCX artifact from earlier rows.')
+    assert_true(export_payload is not None, 'Expected a DOCX artifact from the named rows.')
     assert_true(
-        export_payload['row_source'] == 'earlier action result',
-        'Expected earlier-turn provenance on the DOCX artifact.',
+        export_payload['row_source'] == 'structured function result',
+        'Expected the named result as the DOCX row source.',
     )
     assert_true(
-        export_payload.get('passthrough_reason_code') == 'explicit_format_conversion',
-        'Expected the passthrough reason code to survive earlier-turn provenance.',
+        export_payload.get('passthrough_reason_code') == 'named_action_result',
+        'Expected the named-result reason code on the DOCX artifact.',
     )
 
 
@@ -226,17 +235,22 @@ def test_docx_and_pdf_guidance_states_the_publication_contract():
             'do not invent rows' in guidance,
             f'Expected the existing no-invented-rows rule to survive for: {question}',
         )
+        assert_true(
+            "The file's table rows are the rows you name, and only those" in guidance
+            and 'GeneratedFile.use_action_result' in guidance,
+            f'Expected the rows contract in guidance for: {question}',
+        )
 
 
 def run_tests() -> bool:
     tests = [
-        test_json_and_xml_use_authorized_action_rows,
-        test_json_and_xml_reach_back_to_earlier_turns,
+        test_json_and_xml_use_the_named_action_rows,
+        test_earlier_turns_are_never_read_for_rows,
         test_row_fallback_is_limited_to_structured_formats,
-        test_row_fallback_requires_a_passthrough_contract,
+        test_rows_are_never_chosen_without_a_name,
         test_clarification_turn_publishes_no_artifact_in_any_format,
         test_docx_and_pdf_still_publish_a_normal_answer,
-        test_docx_and_pdf_keep_the_reason_code_for_earlier_rows,
+        test_docx_and_pdf_carry_the_named_result_reason_code,
         test_docx_and_pdf_guidance_states_the_publication_contract,
     ]
 

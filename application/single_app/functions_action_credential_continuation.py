@@ -39,6 +39,9 @@ class CredentialContinuationServices:
     # the question form (from 1.0.59). Injected: the plugin's invocation logger imports the
     # application, which imports this module.
     create_scope_plugin: Callable
+    # Builds the plugin that lets an agent name one of its action results as the rows of the
+    # file its reply owes (from 1.0.80). Injected for the same reason.
+    create_file_plugin: Callable
 
 
 def configure_action_credential_continuation_services(services):
@@ -54,6 +57,32 @@ def continuation_services():
 
 def journal_active():
     return _journal.get() is not None
+
+
+def invocation_calls():
+    """``(plugin, function)`` of each call made earlier in the running agent invocation, in order.
+
+    A call is listed once it returns, fails or stops to wait on a person; the call running now
+    is not. A form's continuation starts from the calls its restored thread holds, the paused
+    one included, so the record covers both sides of the form and a replayed call is never the
+    first of its kind (from 1.0.80). The names are the kernel's, as the model calls them.
+    ``None`` outside a journaled invocation.
+    """
+    journal = _journal.get()
+    return None if journal is None else tuple(journal.calls)
+
+
+def _call_name(function):
+    return (str(getattr(function, "plugin_name", "") or ""), str(getattr(function, "name", "") or ""))
+
+
+def _thread_calls(history):
+    """The calls a restored thread holds: one per function result, a paused one included."""
+    return [
+        (str(item.plugin_name or ""), str(item.function_name or ""))
+        for message in history.messages for item in message.items
+        if isinstance(item, FunctionResultContent)
+    ]
 
 
 async def _function_boundary(context, next):
@@ -78,6 +107,8 @@ async def _function_boundary(context, next):
         elif isinstance(error, ActionCredentialError) or input_failure is not None:
             journal.failure = input_failure or error
         raise
+    finally:
+        journal.calls.append(_call_name(context.function))
     return None
 
 
@@ -120,6 +151,8 @@ class CredentialJournal:
         self.history = None
         self.loaded = None
         self.sources = []
+        # Calls made in this invocation, in order; see invocation_calls.
+        self.calls = []
         install_credential_filters(kernel)
 
     @contextmanager
@@ -159,7 +192,10 @@ class CredentialJournal:
                 continuation_services().authorize_source(source, user_id=self.user_id, purpose="model")
         self.sources = deepcopy(entry.get("sources") or [])
         self.loaded = entry
-        return ChatHistory.restore_chat_history(entry["history"])
+        history = ChatHistory.restore_chat_history(entry["history"])
+        # Replaced, not extended: a resumed invocation loads its thread more than once.
+        self.calls = _thread_calls(history)
+        return history
 
     def save(self, history, *, completed=False, response=None):
         self.collect_sources()
@@ -252,18 +288,30 @@ def _journal_for(agent, messages):
         or not all(hasattr(agent, field) for field in ("kernel", "name", "instructions", "arguments", "function_choice_behavior"))
     ):
         return None
-    if (
-        descriptor.get("user_input_enabled") and agent.function_choice_behavior is not None
+    interactive = (
+        agent.function_choice_behavior is not None
         and current_workflow_identity(frame.identity.user_id, frame.identity.conversation_id) is None
-    ):
+    )
+    if descriptor.get("owed_file_format") and frame.depth == 0 and interactive:
+        # The descriptor says a file is owed only when AgentExecution built this kernel for the
+        # invocation, or a form's continuation did; a delegated agent's results are not named.
+        file_plugin_name, file_plugin = continuation_services().create_file_plugin()
+        if file_plugin_name not in agent.kernel.plugins:
+            agent.kernel.add_plugin(file_plugin, plugin_name=file_plugin_name)
+    if descriptor.get("user_input_enabled") and interactive:
         # Only invocation-owned interactive kernels reach this path.
+        from functions_agent_turn_scope import describe_read_sources
         from semantic_kernel_plugins.user_input_plugin import (
-            UserInputPlugin, INTERACTIVE_INPUT_INSTRUCTIONS, log_question_function_offered,
+            UserInputPlugin, INTERACTIVE_INPUT_INSTRUCTIONS, USER_INPUT_PLUGIN_NAME, log_question_function_offered,
         )
 
-        function_present = "UserInput" in agent.kernel.plugins
+        function_present = USER_INPUT_PLUGIN_NAME in agent.kernel.plugins
         if not function_present:
-            agent.kernel.add_plugin(UserInputPlugin(), plugin_name="UserInput")
+            # What the agent can read before it asks: the question's first call in the
+            # invocation is returned while those sources are unread (from 1.0.80).
+            agent.kernel.add_plugin(
+                UserInputPlugin(read_sources=describe_read_sources(agent)), plugin_name=USER_INPUT_PLUGIN_NAME,
+            )
         # The agent's other interaction: a typed decline for a request outside its scope.
         scope_plugin_name, scope_plugin = continuation_services().create_scope_plugin()
         if scope_plugin_name not in agent.kernel.plugins:

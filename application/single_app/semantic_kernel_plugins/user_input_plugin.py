@@ -1,5 +1,12 @@
 # user_input_plugin.py
-"""Interactive questions, scoped to a retained V2 local-agent execution."""
+"""Interactive questions, scoped to a retained V2 local-agent execution.
+
+The first question in an invocation is returned to the agent as the typed finding
+``knowledge_not_consulted`` while the agent has assigned knowledge, or attached read actions
+it has not called in that invocation (from 1.0.80; in run 18 AGT-01, AGT-06 and NASA-02 asked
+the person before reading their own sources). The finding lists the knowledge counts and the
+actions not yet called. Asked again, the question opens.
+"""
 
 import json
 import logging
@@ -9,10 +16,17 @@ from azure.core.exceptions import AzureError
 
 from agent_execution_context import current_agent_execution
 from agent_interaction_contracts import agent_tool_call_id, UserInputError, UserInputRequired
+from functions_action_credential_continuation import invocation_calls
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
 from functions_orchestration_correction import finding_identity
 from functions_orchestration_turn_ledger import FINDING_ASKED_AGAIN, FINDING_CEILING, current_ledger
 from functions_user_input import question_run_state, request_user_input
+
+
+USER_INPUT_PLUGIN_NAME = "UserInput"
+REQUEST_FUNCTION_NAME = "request_user_input"
+KNOWLEDGE_NOT_CONSULTED_CODE = "knowledge_not_consulted"
+KNOWLEDGE_NOT_CONSULTED_RULE = "first_question_in_invocation"
 
 
 INTERACTIVE_INPUT_INSTRUCTIONS = (
@@ -82,9 +96,55 @@ SPECIFICATION_FINDING_LIMIT = 2
 
 
 class UserInputPlugin:
-    def __init__(self):
+    def __init__(self, read_sources=None):
         # One plugin is added to one kernel, and a kernel is built for one invocation.
         self._findings_returned = 0
+        # What the agent can read before it asks: describe_read_sources(agent), from its
+        # configuration. None for a plugin built without an agent.
+        self._read_sources = read_sources if isinstance(read_sources, dict) else None
+
+    def _sources_finding(self):
+        """The first question in an invocation, returned while the agent's sources are unread.
+
+        ``None`` when a question was already asked in this invocation (on either side of a
+        form), or when the agent has no assigned knowledge and has called each read action.
+        """
+        if self._read_sources is None:
+            return None
+        calls = invocation_calls() or ()
+        if (USER_INPUT_PLUGIN_NAME, REQUEST_FUNCTION_NAME) in calls:
+            return None
+        called_plugins = {plugin_name for plugin_name, _function_name in calls}
+        knowledge = self._read_sources.get("assigned_knowledge")
+        not_called = [
+            action for action in self._read_sources.get("read_actions") or []
+            if action.get("plugin_name") not in called_plugins
+        ]
+        if not knowledge and not not_called:
+            return None
+        finding = {
+            "error_code": KNOWLEDGE_NOT_CONSULTED_CODE, "question_opened": False,
+            "assigned_knowledge": knowledge,
+            "actions_not_called": [
+                {"name": action.get("name"), "plugin_name": action.get("plugin_name")} for action in not_called
+            ],
+            "question_opens_if_asked_again": True,
+        }
+        ledger, place = current_ledger()
+        ledger.append(
+            "step", "agent", "finding", identity=finding_identity(finding), code=KNOWLEDGE_NOT_CONSULTED_CODE,
+            rule=KNOWLEDGE_NOT_CONSULTED_RULE, outcome=FINDING_ASKED_AGAIN, count=1, **place,
+        )
+        log_event(
+            "[USER_INPUT] A question was returned to its author: its own sources are unread.",
+            extra=_question_record(
+                "user_input_request", finding_code=KNOWLEDGE_NOT_CONSULTED_CODE,
+                assigned_knowledge_enabled=bool(knowledge),
+                read_action_count=len(self._read_sources.get("read_actions") or []),
+                actions_not_called_count=len(not_called),
+            ),
+        )
+        return json.dumps({"finding": finding}, ensure_ascii=True)
 
     def _specification_finding(self, error):
         """A fault in the specification goes back to the model that wrote it, as data.
@@ -127,7 +187,7 @@ class UserInputPlugin:
         return json.dumps({"finding": finding}, ensure_ascii=True)
 
     @kernel_function(
-        name="request_user_input",
+        name=REQUEST_FUNCTION_NAME,
         description=(
             "Ask only for facts needed to continue the user's task. Collect all currently missing facts "
             "(usually 2-4) in one request. specification is JSON with message, requested_schema "
@@ -140,6 +200,9 @@ class UserInputPlugin:
         ),
     )
     def ask(self, specification: str) -> str:
+        unread = self._sources_finding()
+        if unread is not None:
+            return unread
         try:
             answer = request_user_input(specification, agent_tool_call_id.get())
         except UserInputRequired as waiting:

@@ -20,7 +20,7 @@ from agent_delegation_runtime import AgentExecution, conversation_usage_workspac
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
 from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
-from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, REPLY_NO_FILE_NOTE
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.agents.runtime import InProcessRuntime
 from semantic_kernel.contents.chat_history import ChatHistory
@@ -433,8 +433,8 @@ from functions_generated_file_exports import (
     build_generated_file_export,
     build_generated_file_output_guidance,
     build_structured_artifact_rows_payload,
-    evaluate_generated_file_passthrough_eligibility,
-    estimate_function_result_row_count,
+    evaluate_generated_file_row_source,
+    find_named_action_result,
     get_analysis_export_rows,
     get_assistant_presentation_content,
     get_generated_file_export_content,
@@ -446,7 +446,6 @@ from functions_generated_file_exports import (
     normalize_generated_output_format,
     normalize_xml_artifact_payload,
     resolve_pending_generated_file_format,
-    select_prior_turn_action_citations,
     serialize_generated_json,
     serialize_generated_xml,
 )
@@ -3166,21 +3165,6 @@ def _has_generated_tabular_csv_output(generated_outputs):
     return has_generated_tabular_csv_output(generated_outputs)
 
 
-PRIOR_TURN_ACTION_RESULT_MAX_MESSAGES = 40
-PRIOR_TURN_ACTION_RESULT_ARTIFACT_LIMIT = 25
-
-
-def _resolve_prior_turn_history_window(settings=None):
-    """Reach back as far as the history the model itself can still see."""
-    resolved_settings = settings if isinstance(settings, dict) else get_settings()
-    return _bounded_int(
-        resolved_settings.get('conversation_history_limit', 10),
-        default=10,
-        minimum=1,
-        maximum=PRIOR_TURN_ACTION_RESULT_MAX_MESSAGES,
-    )
-
-
 def _read_recent_assistant_messages(conversation_id, message_limit):
     # A deleted reply's tool results and wording must not carry into later turns. Excluded in
     # the query so TOP counts only replies that still exist, and checked again as a backstop.
@@ -3399,73 +3383,6 @@ def _invoke_saved_analysis_chat_reply(
     }
 
 
-def _read_agent_citation_artifact_payloads(conversation_id, artifact_ids):
-    if not artifact_ids:
-        return {}
-    artifact_documents = list(cosmos_messages_container.query_items(
-        query=(
-            'SELECT * FROM c WHERE c.conversation_id = @conversation_id '
-            'AND (ARRAY_CONTAINS(@artifact_ids, c.id) '
-            'OR ARRAY_CONTAINS(@artifact_ids, c.parent_message_id))'
-        ),
-        parameters=[
-            {'name': '@conversation_id', 'value': conversation_id},
-            {'name': '@artifact_ids', 'value': artifact_ids},
-        ],
-        partition_key=conversation_id,
-    ))
-    return build_message_artifact_payload_map(artifact_documents)
-
-
-def _load_prior_turn_function_results(user_id, conversation_id, settings=None):
-    """Return the full action results an earlier turn already gathered in this conversation."""
-    normalized_user_id = str(user_id or '').strip()
-    normalized_conversation_id = str(conversation_id or '').strip()
-    if not normalized_user_id or not normalized_conversation_id:
-        return []
-
-    try:
-        _authorize_personal_conversation_access(normalized_user_id, normalized_conversation_id)
-        # Earlier turns' tool results are conversation content; their sources are not rechecked.
-        assistant_messages = _read_recent_assistant_messages(
-            normalized_conversation_id,
-            _resolve_prior_turn_history_window(settings),
-        )
-        selected_citations = select_prior_turn_action_citations(
-            assistant_messages,
-        )[:PRIOR_TURN_ACTION_RESULT_ARTIFACT_LIMIT]
-        if not selected_citations:
-            return []
-
-        artifact_payload_map = _read_agent_citation_artifact_payloads(
-            normalized_conversation_id,
-            [
-                str(citation.get('artifact_id') or '').strip()
-                for citation in selected_citations
-                if str(citation.get('artifact_id') or '').strip()
-            ],
-        )
-
-        resolved_citations = []
-        for citation in selected_citations:
-            artifact_payload = artifact_payload_map.get(str(citation.get('artifact_id') or ''))
-            stored_citation = artifact_payload.get('citation') if isinstance(artifact_payload, dict) else None
-            resolved_citations.append(stored_citation if isinstance(stored_citation, dict) else citation)
-        return resolved_citations
-    except ScreeningError:
-        raise
-    except Exception as exc:
-        log_event(
-            '[GENERATED_FILE_EXPORT] Could not reuse earlier action results',
-            {
-                'conversation_id': normalized_conversation_id,
-                'error': str(exc),
-            },
-            debug_only=True,
-        )
-    return []
-
-
 def _resolve_pending_generated_file_format(user_question, conversation_id, user_id):
     """Return the artifact format still owed from an unanswered schema clarification."""
     try:
@@ -3529,11 +3446,6 @@ def maybe_create_generated_file_output(
         user_question,
         assistant_content,
         function_results=function_results,
-        prior_function_results_loader=lambda: _load_prior_turn_function_results(
-            get_current_user_id(),
-            conversation_id,
-            settings=get_settings(),
-        ),
         pending_output_format=output_format,
         **({'analysis_result': analysis_result} if analysis_result is not None else {}),
     )
@@ -3791,18 +3703,18 @@ def _find_existing_validated_xsd_output(existing_outputs, contract):
     return None
 
 
-def _build_structured_artifact_rows_payload(user_question, output_format, conversation_id, function_results):
-    """Fall back to authorized action rows when a JSON/XML reply carried no payload."""
-    return build_structured_artifact_rows_payload(
-        user_question,
-        output_format,
-        function_results=function_results,
-        prior_function_results_loader=lambda: _load_prior_turn_function_results(
-            get_current_user_id(),
-            conversation_id,
-            settings=get_settings(),
-        ),
-    )
+def _build_structured_artifact_rows_payload(output_format, function_results):
+    """The action result the agent named, serialized as the JSON/XML file (from 1.0.80).
+
+    ``None`` when no result was named; ``{'finding': code}`` when one was named but this
+    turn's calls no longer resolve it, so the caller makes no file.
+    """
+    named = find_named_action_result(function_results)
+    if named is None:
+        return None
+    if named.get('finding'):
+        return {'finding': named['finding']}
+    return build_structured_artifact_rows_payload(output_format, function_results=function_results)
 
 
 def maybe_create_assistant_file_generated_output(
@@ -3843,46 +3755,42 @@ def maybe_create_assistant_file_generated_output(
     final_rows = get_analysis_export_rows(analysis_result) if analysis_result is not None else None
     if analysis_result is not None and final_rows is None:
         raise ValueError('This export requires an accepted final Analyze result.')
+    # The rows the reply names: an action result the agent named replaces the reply's own
+    # payload, as it replaces a reply's table for a CSV. A schema-bound XML document and an
+    # accepted Analyze result are written as they are.
+    if final_rows is None and not xsd_generation_contract:
+        row_payload = _build_structured_artifact_rows_payload(output_format, function_results)
+        if row_payload is not None and row_payload.get('finding'):
+            return None
+    json_payload = None
     if output_format == 'json':
-        json_payload = final_rows if final_rows is not None else normalize_json_artifact_payload(assistant_content)
-        if json_payload is None:
-            row_payload = _build_structured_artifact_rows_payload(
-                user_question,
-                output_format,
-                conversation_id,
-                function_results,
-            )
-            if row_payload is None:
-                return None
+        if row_payload is not None:
             file_content = row_payload['file_content']
             preview_items = row_payload['rows'][:3]
         else:
+            json_payload = final_rows if final_rows is not None else normalize_json_artifact_payload(assistant_content)
+            if json_payload is None:
+                return None
             file_content = serialize_generated_json(json_payload)
             if isinstance(json_payload, list):
                 preview_items = json_payload[:3]
             elif isinstance(json_payload, dict):
                 preview_items = [json_payload]
     else:
-        xml_payload = (
+        xml_payload = None if row_payload is not None else (
             normalize_complete_xml_artifact_payload(assistant_content)
             if xsd_generation_contract
             else serialize_generated_xml(final_rows, root_name='Analysis', item_name='Record')
             if final_rows is not None else normalize_xml_artifact_payload(assistant_content)
         )
-        if not xml_payload:
+        if row_payload is not None:
+            file_content = row_payload['file_content']
+        elif not xml_payload:
             if xsd_generation_contract:
                 raise XsdGeneratedOutputValidationError(
                     "The model did not return a complete XML document for the selected XSD."
                 )
-            row_payload = _build_structured_artifact_rows_payload(
-                user_question,
-                output_format,
-                conversation_id,
-                function_results,
-            )
-            if row_payload is None:
-                return None
-            file_content = row_payload['file_content']
+            return None
         else:
             file_content = (
                 serialize_generated_xml(
@@ -3978,6 +3886,11 @@ def maybe_create_assistant_file_generated_output(
         output_metadata['preview_items'] = preview_items
         output_metadata['preview_columns'] = list(preview_items[0]) if isinstance(preview_items[0], dict) else []
         output_metadata['row_count'] = len(json_payload) if isinstance(json_payload, list) else 1
+    if row_payload is not None:
+        output_metadata['row_count'] = row_payload['row_count']
+        output_metadata['row_source'] = row_payload['row_source']
+        if row_payload.get('rows_truncated'):
+            output_metadata['rows_truncated'] = True
     if preview_lines:
         output_metadata['preview_lines'] = preview_lines
     if xsd_generation_contract:
@@ -3990,6 +3903,54 @@ def maybe_create_assistant_file_generated_output(
             'xsd_validation_sha256': validation.get('sha256') if validation else None,
         })
     return output_metadata
+
+
+# The files whose rows the reply names (from 1.0.80); another format a request names, such as
+# Markdown, is not made by this contract and gets no note.
+OWED_FILE_NOTE_FORMATS = frozenset({'csv', 'json', 'xml', 'docx', 'pdf'})
+
+
+def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_id):
+    """Whether the file a reply owed was made: the typed outcome its saved reply carries.
+
+    ``file_created`` counts only an output in the owed format that did not fail. A failed
+    export shows its own failure, and a withheld export its own notice, so neither gets the
+    reply's note (from 1.0.80).
+    """
+    owed = str(owed_format or '').strip().lower()
+    if owed not in OWED_FILE_NOTE_FORMATS:
+        owed = ''
+    matching = [
+        output for output in outputs or []
+        if owed and isinstance(output, dict) and has_generated_file_output([output], owed)
+    ]
+    failed = [output for output in matching if str(output.get('status') or '').strip().lower() == 'failed']
+    return {
+        'owed_file_format': owed or None,
+        'file_created': len(matching) > len(failed),
+        'file_failure_reported': bool(failed),
+        'file_export_withheld': bool(owed) and action_withheld(
+            user_message, ACTION_FILE_EXPORT, conversation_id=conversation_id,
+        ),
+    }
+
+
+def note_owed_file_not_made(content, outcome):
+    """A written reply that owed a file the server did not make says so (from 1.0.80).
+
+    In run 18 (NASA-02 turn 3) a reply said its CSV was attached when none was made. An empty
+    reply keeps its own note; ``content`` is returned unchanged when the file was made, failed
+    visibly, was withheld, or was not owed.
+    """
+    text = str(content or '')
+    if (
+        not outcome.get('owed_file_format') or outcome.get('file_created')
+        or outcome.get('file_failure_reported') or outcome.get('file_export_withheld')
+        or not text.strip()
+    ):
+        return text
+    note = REPLY_NO_FILE_NOTE.format(output_format=outcome['owed_file_format'].upper())
+    return f'{text.rstrip()}\n\n{note}'
 
 
 def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations):
@@ -4046,20 +4007,23 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
             # The file is the deliverable; an agent that wrote no words still gets a reply
             # that names it, as a file written from the reply does.
             content = _build_assistant_file_output_handoff(generated)
-    file_created = bool(analysis_artifacts)
+    outcome = resolve_owed_file_outcome(
+        owed_format, analysis_artifacts + tabular_outputs, user_message, conversation_id,
+    )
     if not content.strip():
         content = (
             AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format=owed_format.upper())
-            if owed_format else AGENT_EMPTY_REPLY_NOTE
+            if owed_format and not outcome['file_created'] else AGENT_EMPTY_REPLY_NOTE
         )
+    else:
+        content = note_owed_file_not_made(content, outcome)
     metadata = _build_generated_analysis_metadata(
         generated_analysis_artifacts=analysis_artifacts,
         generated_tabular_outputs=tabular_outputs,
     )
     metadata['agent_reply_outcome'] = {
         'reply_written': bool(reply.strip()),
-        'owed_file_format': owed_format or None,
-        'file_created': file_created,
+        **outcome,
     }
     return {'content': content, 'metadata': metadata}
 
@@ -8655,12 +8619,11 @@ async def maybe_create_tabular_generated_output(
         if isinstance(output_entries, dict) and output_entries.get('background_export'):
             return output_entries
     else:
-        passthrough_eligibility = evaluate_generated_file_passthrough_eligibility(
-            user_question,
-            rows=rows,
-        )
-        if not passthrough_eligibility.get('allowed'):
-            reason_code = str(passthrough_eligibility.get('reason_code') or 'schema_not_satisfied').strip()
+        # The analysis's own complete row result is the file's rows. Typed checks only (from
+        # 1.0.80): the request's wording no longer decides whether these rows may be written.
+        row_source_check = evaluate_generated_file_row_source(rows=rows)
+        if not row_source_check.get('allowed'):
+            reason_code = str(row_source_check.get('reason_code') or 'source_result_incomplete').strip()
             log_event(
                 '[TABULAR_GENERATED_OUTPUT] Refused source-row passthrough for generated export',
                 {
@@ -8675,11 +8638,9 @@ async def maybe_create_tabular_generated_output(
             return _build_failed_tabular_generated_output_metadata(
                 source_candidate,
                 output_format,
-                'The requested export requires generated output and could not be safely created from raw source rows. No partial file was created.',
+                'The requested export could not be created from the analysis rows. No partial file was created.',
             )
-        passthrough_reason_code = str(
-            passthrough_eligibility.get('reason_code') or 'explicit_format_conversion'
-        ).strip()[:80]
+        passthrough_reason_code = str(row_source_check['reason_code']).strip()[:80]
         output_entries = rows
 
     if output_format == 'csv':
@@ -27664,6 +27625,12 @@ def register_route_backend_chats(bp):
                             cancel_requested=stream_cancel_requested, budget=delegation_budget,
                             prevent_replay=True,
                             usage_workspace=conversation_usage_workspace(conversation_item),
+                            # The web results this turn gave the agent, when the person turned
+                            # web search on, and the file its reply owes (from 1.0.80).
+                            web_result_count=(
+                                len(web_search_citations_list or []) if web_search_enabled else None
+                            ),
+                            owed_file_format=requested_streamed_file_format or None,
                         )
                         # Stream from agent using invoke_stream
                         yield emit_thought('agent_tool_call', f"Sending to agent '{agent_display_name_used or agent_name_used}'")
@@ -28415,6 +28382,15 @@ def register_route_backend_chats(bp):
                         accumulated_content = append_request_intent_withheld_notice(
                             accumulated_content, user_message, conversation_id,
                         )
+                    # A reply that owed a file the server did not make says so (from 1.0.80).
+                    # A schema-bound XML reply reports its own failure above.
+                    owed_file_outcome = resolve_owed_file_outcome(
+                        '' if xsd_generation_contract else requested_streamed_file_format,
+                        generated_analysis_artifacts_list + generated_tabular_outputs_list,
+                        user_message,
+                        conversation_id,
+                    )
+                    accumulated_content = note_owed_file_not_made(accumulated_content, owed_file_outcome)
                     if mixed_source_manifest:
                         fresh_finalization_manifest = resolve_authorized_source_manifest(
                             [source.get('document_id') for source in mixed_source_manifest],
@@ -28483,6 +28459,10 @@ def register_route_backend_chats(bp):
                             'source_review': compact_source_review_result_for_metadata(source_review_result),
                             'deep_research': deep_research_result,
                             **generated_analysis_metadata,
+                            **(
+                                {'generated_file_outcome': owed_file_outcome}
+                                if owed_file_outcome.get('owed_file_format') else {}
+                            ),
                             'thread_info': {
                                 'thread_id': user_thread_id,
                                 'previous_thread_id': user_previous_thread_id,

@@ -2,6 +2,32 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.80)**
+
+#### Bug Fixes
+
+*   **A Chat Agent Uses Its Own Sources Before It Declines Or Asks**
+    *   In run 18 a local agent declined a question its web results answered (AGT-05). It also asked the person before reading its own sources (AGT-01, AGT-06 and NASA-02 turn 3).
+    *   When the person turned web search on and the results reached the agent, the first `AgentScope.decline_request` in an invocation is returned to the agent. It gets the typed finding `web_results_provided`, with the result count, instead of declining. A second decline stands.
+    *   The first `UserInput.request_user_input` in an invocation is returned to the agent while it has assigned knowledge, or attached read actions it has not called yet. It gets the typed finding `knowledge_not_consulted`, with the knowledge counts and the names of the actions not called. Asked again, the question opens.
+    *   A per-invocation call record decides "first" and "not called" on both sides of a form. A form's continuation starts from the calls its saved thread holds.
+    *   Each finding is recorded in the turn's ledger. Its log record holds flags and counts only.
+    *   (Ref: `agent_scope_plugin.py`, `user_input_plugin.py`, `functions_agent_turn_scope.py`, `functions_action_credential_continuation.py`, `agent_delegation_runtime.py`, `route_backend_chats.py`, `test_agent_paths_run18.py`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
+*   **A Yamcs Name Refusal Lists The Names The Call Can Use**
+    *   In run 18 the agent named a Yamcs parameter in words, was refused, and asked the person for the name (AGT-02).
+    *   A `parameter_name_not_qualified` refusal now carries the first 50 of the instance's qualified names, from the same read `list_parameters` makes, and says whether more remain.
+    *   If the list cannot be read, the refusal still stands and reports the listing's failure type.
+    *   (Ref: `yamcs_plugin.py`, `test_yamcs_parameter_name_refusal.py`)
+*   **A File Holds The Rows The Agent Names, And A Reply Without Its File Says So**
+    *   In run 18 a reply said its CSV had been generated, but none was made (NASA-02 turn 3). The server had chosen the file's rows itself, from this turn's or earlier turns' action results. Lists of request phrases then decided whether those rows could be written. The request's wording matched none of them, and the reply had no table.
+    *   A file's rows are now the rows the agent names: the table in its reply, or one of its action results from this turn, named with the new `GeneratedFile.use_action_result`.
+        *   The function is offered only to the agent the turn was sent to, when the turn owes a CSV, JSON, XML, DOCX or PDF file.
+        *   A name this turn's calls do not resolve goes back to the agent as a typed finding.
+    *   Action rows nobody named never become the file, and earlier turns are never read for rows.
+    *   The phrase checks are removed, along with the earlier-turn reach-back. The tabular analysis's own row result now passes typed checks only.
+    *   A written reply that owed a file the server did not make now ends with a note saying so. This holds on the streaming chat route and after a form. The saved message records the typed outcome.
+    *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `route_backend_chats.py`, `agent_interaction_contracts.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run18.py`, `test_generated_csv_uses_authorized_action_rows.py`, `cosmos_response_boundaries.json`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
+
 ### **(v1.0.74)**
 
 #### Bug Fixes

@@ -9,11 +9,18 @@ agent_tool_call_id = ContextVar("agent_tool_call_id", default=None)
 # What a reply says when its agent finished without writing anything. One sentence for a
 # first reply and for one written after a form, so neither is saved empty.
 AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply. Send the request again to get an answer.'
-# The same, for a turn that asked for a file the server could not make from the results the
-# conversation holds (from 1.0.59; a form's continuation ended with neither words nor a CSV).
+# The same, for a turn that asked for a file that was not made (from 1.0.59; a form's
+# continuation ended with neither words nor a CSV).
 AGENT_EMPTY_REPLY_NO_FILE_NOTE = (
-    'The agent finished without writing a reply, and the {output_format} file this request asked '
-    'for could not be made from the results this conversation holds. Send the request again to get an answer.'
+    'The agent finished without writing a reply, and no {output_format} file was made. '
+    'Send the request again to get an answer.'
+)
+# Added to a written reply that owed a file the server did not make (from 1.0.80): the file is
+# made only from rows the reply names, and a reply may say a file is attached when none is.
+REPLY_NO_FILE_NOTE = (
+    'No {output_format} file was made for this reply. A file is made from a table in the reply, '
+    "or from one of the agent's action results named for it; this reply gave neither in a form "
+    'the server could write.'
 )
 
 

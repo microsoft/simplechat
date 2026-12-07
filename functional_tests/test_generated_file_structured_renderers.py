@@ -1,7 +1,7 @@
 # test_generated_file_structured_renderers.py
 """
 Functional tests for explicit complete-source generated-file serializers.
-Version: 0.261.127
+Version: 1.0.80
 Implemented in: 0.261.126
 
 Exercise production dispatch, independent readback, bounds, authorization,
@@ -467,13 +467,9 @@ def test_unsupported_options_do_not_get_ignored():
 def test_explicit_source_does_not_use_prompt_preview_or_function_result_fallbacks():
     source = RecordSource([{'complete': 'λ'}], 1)
 
-    def forbidden_loader():
-        raise AssertionError('An explicit renderer must not reload function results')
-
     with build_generated_file_export(
         'Create a Word document', 'Incomplete preview',
         function_results=[{'result': {'rows': [{'preview': True}]}}],
-        prior_function_results_loader=forbidden_loader,
         pending_output_format='csv',
         source=source,
         export_request=GeneratedFileExportRequest('json'),

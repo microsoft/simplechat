@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for assistant-rendered table CSV artifacts.
-Version: 0.261.550
-Implemented in: 0.241.050; non-tabular document CSV parsing in 0.250.065; generated file export framework in 0.250.072; updated in 0.250.073; linear fence parsing coverage in 0.250.112; version assertion compatibility updated in 0.250.172; Word function-result serialization restored in 0.250.178; CSV assistant-text preservation in 0.260.005
+Version: 1.0.80
+Implemented in: 0.241.050; non-tabular document CSV parsing in 0.250.065; generated file export framework in 0.250.072; updated in 0.250.073; linear fence parsing coverage in 0.250.112; version assertion compatibility updated in 0.250.172; Word function-result serialization restored in 0.250.178; CSV assistant-text preservation in 0.260.005; action rows only when the reply names them in 1.0.80
 
 This test ensures that explicit table-format requests with assistant-rendered
 tables, including CSV rows extracted from non-tabular documents, are converted
@@ -209,8 +209,18 @@ Contoso,DCAW1366188
     assert_true(csv_rows[0]['Invoice Number'] == 'DCAW1366188', 'Expected the analysis reply row to be exported.')
 
 
-def test_structured_action_result_builds_csv_when_assistant_summarizes():
-    print('Testing structured action-result CSV export fallback...')
+def named_action_result(function_name):
+    """The citation GeneratedFile.use_action_result leaves when the agent names a result (1.0.80)."""
+    return {
+        'plugin_name': 'GeneratedFile',
+        'function_name': 'use_action_result',
+        'success': True,
+        'function_result': json.dumps({'selected': True, 'function_name': function_name, 'plugin_name': ''}),
+    }
+
+
+def test_named_action_result_builds_csv_when_assistant_summarizes():
+    print('Testing named action-result CSV export...')
 
     action_results = [{
         'plugin_name': 'BillingPlugin',
@@ -223,13 +233,21 @@ def test_structured_action_result_builds_csv_when_assistant_summarizes():
             ],
         },
     }]
+    assert_true(
+        build_generated_file_export(
+            'save the action results as one CSV',
+            'The billing action returned two invoices.',
+            function_results=action_results,
+        ) is None,
+        'Expected action rows nobody named to make no CSV.',
+    )
     export_payload = build_generated_file_export(
         'save the action results as one CSV',
         'The billing action returned two invoices.',
-        function_results=action_results,
+        function_results=action_results + [named_action_result('list_invoices')],
     )
 
-    assert_true(export_payload is not None, 'Expected structured action data to produce a CSV when the assistant summarizes it.')
+    assert_true(export_payload is not None, 'Expected the named action result to produce a CSV when the assistant summarizes it.')
     assert_true(export_payload.get('row_source') == 'structured function result', 'Expected function-result CSV provenance.')
     csv_rows = parse_csv_rows(export_payload.get('file_content'))
     assert_true(len(csv_rows) == 2, 'Expected both action result rows in the CSV artifact.')
@@ -238,8 +256,8 @@ def test_structured_action_result_builds_csv_when_assistant_summarizes():
     assert_true('api_key' not in csv_rows[0], 'Expected sensitive action result fields to be omitted.')
 
 
-def test_structured_action_results_combine_and_preserve_assistant_priority():
-    print('Testing combined action-result CSV rows and assistant table priority...')
+def test_named_action_result_and_assistant_table_priority():
+    print('Testing named action-result rows and assistant table priority...')
 
     action_results = [
         {
@@ -255,29 +273,37 @@ def test_structured_action_results_combine_and_preserve_assistant_priority():
             'function_result': {'items': [{'Name': 'Grace', 'Department': 'Operations'}]},
         },
     ]
+    assert_true(
+        build_generated_file_export(
+            'create a combined CSV', 'The directory actions completed.', function_results=action_results,
+        ) is None,
+        'Expected the server not to choose or combine action rows itself.',
+    )
     action_export = build_generated_file_export(
         'create a combined CSV',
         'The directory actions completed.',
-        function_results=action_results,
+        function_results=action_results + [named_action_result('list_people')],
     )
     action_rows = parse_csv_rows(action_export.get('file_content'))
-    assert_true(len(action_rows) == 2, 'Expected data rows from both action results.')
-    assert_true(
-        {row['Source action'] for row in action_rows} == {'list_people', 'list_contractors'},
-        'Expected combined action rows to retain their source action.',
-    )
+    assert_true(len(action_rows) == 1, 'Expected the rows of the one named action result.')
+    assert_true(action_rows[0] == {'Name': 'Ada', 'Department': 'Engineering'}, 'Expected the named rows unlabeled.')
 
-    assistant_export = build_generated_file_export(
-        'create a combined CSV',
-        '''| Name | Department |
+    assistant_table = '''| Name | Department |
 | --- | --- |
 | Assistant-selected | Finance |
-''',
-        function_results=action_results,
+'''
+    assistant_export = build_generated_file_export(
+        'create a combined CSV', assistant_table, function_results=action_results,
     )
     assistant_rows = parse_csv_rows(assistant_export.get('file_content'))
-    assert_true(len(assistant_rows) == 1, 'Expected a valid assistant table to take priority over action rows.')
+    assert_true(len(assistant_rows) == 1, 'Expected the reply table when nothing is named.')
     assert_true(assistant_rows[0]['Name'] == 'Assistant-selected', 'Expected assistant-selected table data to remain authoritative.')
+    named_export = build_generated_file_export(
+        'create a combined CSV', assistant_table,
+        function_results=action_results + [named_action_result('list_contractors')],
+    )
+    named_rows = parse_csv_rows(named_export.get('file_content'))
+    assert_true(named_rows[0]['Name'] == 'Grace', 'Expected a named result to replace the reply table.')
 
 
 def test_tabular_action_result_does_not_bypass_coverage_aware_exports():
@@ -309,15 +335,16 @@ def test_function_results_render_docx_and_pdf_capabilities():
         'success': True,
         'function_result': {'value': [{'Name': 'Ada', 'Department': 'Engineering'}]},
     }]
+    named_results = function_results + [named_action_result('list_people')]
     docx_export = build_generated_file_export(
         'create a Word document from the action results',
         'The directory action completed successfully.',
-        function_results=function_results,
+        function_results=named_results,
     )
     pdf_export = build_generated_file_export(
         'export the action results to PDF',
         'The directory action completed successfully.',
-        function_results=function_results,
+        function_results=named_results,
     )
 
     assert_true(get_requested_generated_file_format('create a Word document') == 'docx', 'Expected DOCX output intent.')
@@ -329,12 +356,12 @@ def test_function_results_render_docx_and_pdf_capabilities():
     assert_true(docx_export['row_source'] == 'structured function result', 'Expected DOCX to include function-result rows.')
     assert_true(pdf_export['row_source'] == 'structured function result', 'Expected PDF to include function-result rows.')
     assert_true(
-        docx_export.get('passthrough_reason_code') == 'explicit_format_conversion',
-        'Expected Word function-result serialization to record its explicit format-conversion contract.',
+        docx_export.get('passthrough_reason_code') == 'named_action_result',
+        'Expected Word function-result serialization to record the named action result.',
     )
     assert_true(
-        pdf_export.get('passthrough_reason_code') == 'explicit_format_conversion',
-        'Expected PDF function-result serialization to record its explicit format-conversion contract.',
+        pdf_export.get('passthrough_reason_code') == 'named_action_result',
+        'Expected PDF function-result serialization to record the named action result.',
     )
 
 
@@ -354,9 +381,9 @@ def test_derived_word_export_does_not_serialize_function_rows():
     )
 
     assert_true(export_payload is not None, 'Expected the assistant response to remain exportable as a Word document.')
-    assert_true(export_payload['row_source'] == 'assistant response', 'Expected derived function rows to remain excluded.')
-    assert_true(export_payload['row_count'] == 0, 'Expected no untransformed function rows in the derived Word export.')
-    assert_true('passthrough_reason_code' not in export_payload, 'Expected no passthrough claim for a derived request.')
+    assert_true(export_payload['row_source'] == 'assistant response', 'Expected function rows nobody named to remain excluded.')
+    assert_true(export_payload['row_count'] == 0, 'Expected no function rows nobody named in the Word export.')
+    assert_true('passthrough_reason_code' not in export_payload, 'Expected no passthrough claim without a named result.')
 
 
 def test_plain_document_csv_response_excludes_surrounding_prose_and_citation():
@@ -1198,8 +1225,8 @@ def run_tests() -> bool:
         test_tab_separated_table_response_builds_rows,
         test_non_tabular_document_csv_response_builds_export,
         test_document_action_analysis_reply_builds_csv_export,
-        test_structured_action_result_builds_csv_when_assistant_summarizes,
-        test_structured_action_results_combine_and_preserve_assistant_priority,
+        test_named_action_result_builds_csv_when_assistant_summarizes,
+        test_named_action_result_and_assistant_table_priority,
         test_tabular_action_result_does_not_bypass_coverage_aware_exports,
         test_function_results_render_docx_and_pdf_capabilities,
         test_derived_word_export_does_not_serialize_function_rows,

@@ -15,7 +15,7 @@ knowledge. Values come from the agent's record and the loaded action manifests; 
 inferred from the request's text.
 """
 
-from functions_action_manifest import get_action_origin
+from functions_action_manifest import action_type_is_read_only, get_action_origin, is_document_search_action
 
 AGENT_SCOPE_VERSION = 1
 # Bounds for the scope inside the turn context; the context itself is bounded again.
@@ -53,6 +53,48 @@ def _attached_actions(kernel):
             if len(action["functions"]) < MAX_SCOPE_FUNCTIONS:
                 action["functions"].append(_text(function_name, 200))
     return list(actions.values())[:MAX_SCOPE_ACTIONS]
+
+
+def _action_manifest(plugin):
+    """The trusted manifest a configured action's functions are bound to, or ``None``."""
+    for function in (getattr(plugin, "functions", None) or {}).values():
+        instance = getattr(getattr(function, "method", None), "__self__", None)
+        manifest = getattr(instance, "manifest", None)
+        if isinstance(manifest, dict) and get_action_origin(manifest) is not None:
+            return manifest
+    return None
+
+
+def _reads_only(manifest):
+    try:
+        return action_type_is_read_only(manifest) or is_document_search_action(manifest)
+    except (TypeError, ValueError):
+        return False
+
+
+def describe_read_sources(agent):
+    """What an agent can read before it asks the person anything (from 1.0.80).
+
+    ``assigned_knowledge`` is the counts and flags of its enabled assigned knowledge, or
+    ``None``. ``read_actions`` lists each attached action whose stored type only reads, or
+    that is the native Document Search, with the plugin name the model calls it by. Read from
+    the agent's configuration and loaded manifests; nothing is inferred from a request.
+    """
+    knowledge = getattr(agent, "assigned_knowledge_scope", None)
+    read_actions = []
+    plugins = getattr(getattr(agent, "kernel", None), "plugins", None) or {}
+    for plugin_name, plugin in plugins.items():
+        manifest = _action_manifest(plugin)
+        if manifest is None or not _reads_only(manifest):
+            continue
+        read_actions.append({
+            "plugin_name": str(plugin_name),
+            "name": _text(manifest.get("name") or plugin_name, 200),
+        })
+    return {
+        "assigned_knowledge": knowledge if isinstance(knowledge, dict) and knowledge.get("enabled") else None,
+        "read_actions": read_actions[:MAX_SCOPE_ACTIONS],
+    }
 
 
 def describe_agent_scope(agent):

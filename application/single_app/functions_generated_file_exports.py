@@ -126,15 +126,6 @@ FUNCTION_RESULT_ROW_KEYS = (
     'output',
     'payload',
 )
-FUNCTION_RESULT_ROW_COUNT_KEYS = (
-    'row_count',
-    'returned_rows',
-    'total_rows',
-    'total_count',
-    'record_count',
-)
-# Below this a stored action reads as a lookup, not the dataset a request is asking for.
-PRIOR_TURN_SUBSTANTIVE_ROW_COUNT = 10
 # Actions advertise partial results in different ways, so accept the common spellings.
 FUNCTION_RESULT_TRUNCATION_KEYS = {
     'truncated',
@@ -180,7 +171,6 @@ FUNCTION_RESULT_SENSITIVE_KEY_FRAGMENTS = (
     'subscriptionkey',
     'token',
 )
-TABULAR_FUNCTION_RESULT_PLUGIN_NAMES = {'tabularprocessingplugin'}
 XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>'
 XML_ROOT_PATTERN = re.compile(r'<(?P<tag>[A-Za-z_][A-Za-z0-9_.:-]*)(?:\s[^<>]*)?>')
 DOCX_OUTPUT_REQUEST_PATTERNS = (
@@ -222,22 +212,18 @@ MARKDOWN_OUTPUT_REQUEST_PATTERNS = (
     re.compile(r'\b(?:in|as)\s+(?:a\s+)?(?:markdown|md)(?:\s+(?:document|file|report))?\b'),
 )
 
-PASSTHROUGH_DERIVED_OUTPUT_PATTERNS = (
-    re.compile(r'\b(?:derive|derived|classify|classification|categorize|category|calculate|computed?|map|mapping)\b'),
-    re.compile(r'\b(?:score|rank|judge|evaluate|determine|flag|label|extract|populate|fill)\b'),
-    re.compile(r'\b(?:analy[sz]e|summari[sz]e)\b'),
-    re.compile(r'\b(?:exactly|only)\s+(?:these\s+)?(?:fields|columns)\b'),
-    re.compile(r'\b(?:output|requested|derived)\s+(?:fields|columns|schema)\b'),
-    re.compile(r'\bone\s+output\s+row\s+(?:for|per)\s+(?:each|every|source)\s+row\b'),
-)
-PASSTHROUGH_COPY_PATTERNS = (
-    re.compile(r'\b(?:unchanged|as-is|as\s+is|verbatim|raw|original)\s+(?:copy|rows?|data|table|result|results)\b'),
-    re.compile(r'\b(?:copy|export|download|save)\b[\w\s,.:;\-/]{0,100}\b(?:unchanged|as-is|as\s+is|verbatim|raw|original|source)\b'),
-)
-PASSTHROUGH_SERIALIZE_PATTERNS = (
-    re.compile(r'\b(?:build|create|download|export|format|generate|make|prepare|save|serialize|convert)\b[\w\s,.:;\-/]{0,100}\b(?:csv|json|xml|docx|word|pdf|spreadsheet)\b'),
-    re.compile(r'\b(?:csv|json|xml|docx|word|pdf|spreadsheet)\b[\w\s,.:;\-/]{0,100}\b(?:export|download|file|format|copy)\b'),
-)
+# The rows of a generated file are the rows the reply names (from 1.0.80): the table in the
+# reply, or the result of one action the agent named by calling GeneratedFile.use_action_result.
+# The server no longer picks action rows itself, reaches back to an earlier turn, or reads the
+# request's wording to decide whether action rows may stand in for the reply.
+NAMED_ACTION_RESULT_PLUGIN_NAME = 'GeneratedFile'
+NAMED_ACTION_RESULT_FUNCTION_NAME = 'use_action_result'
+NAMED_ACTION_RESULT_REASON_CODE = 'named_action_result'
+# Bounds on what a selection's result tells the agent.
+NAMED_ACTION_RESULT_MAX_COLUMNS = 50
+NAMED_ACTION_RESULT_MAX_LISTED_FUNCTIONS = 40
+# The paging key a row-returning action sets while more rows remain (the tabular plugin's).
+NAMED_ACTION_RESULT_MORE_ROWS_KEYS = {'hasmore'}
 
 # The one schema clarification build_csv_output_clarification_guidance() asks the model to send.
 CSV_CLARIFICATION_REPLY_PATTERNS = (
@@ -246,18 +232,27 @@ CSV_CLARIFICATION_REPLY_PATTERNS = (
     re.compile(r'\b(?:columns?|fields?)\s+(?:should|would|do)\s+(?:it|they|the\s+\w+)\s+include\b'),
 )
 CSV_CLARIFICATION_REPLY_MAX_CHARS = 500
-# A retrieval action that dwarfs the turn's other calls is the payload; the rest are lookups.
-DOMINANT_FUNCTION_RESULT_MIN_ROWS = 10
-DOMINANT_FUNCTION_RESULT_RATIO = 5
 ROW_SOURCE_ASSISTANT = 'assistant response'
 ROW_SOURCE_CURRENT_ACTION = 'structured function result'
-ROW_SOURCE_EARLIER_ACTION = 'earlier action result'
-FUNCTION_RESULT_ROW_SOURCES = frozenset({ROW_SOURCE_CURRENT_ACTION, ROW_SOURCE_EARLIER_ACTION})
+# What every generated-file guidance states: where the file's rows come from.
+GENERATED_FILE_ROWS_CONTRACT = (
+    'The file\'s rows are the rows you name, and only those: the table in your reply, or, '
+    f'when your tools include {NAMED_ACTION_RESULT_PLUGIN_NAME}.{NAMED_ACTION_RESULT_FUNCTION_NAME}, '
+    'the rows of one of your action results from this turn that you name with it. A named result '
+    'replaces the reply\'s table as the file\'s rows. With neither, no file is made, and the saved '
+    'reply says so.'
+)
 CSV_PUBLICATION_GUIDANCE = (
-    'The server serializes the authorized action results into the requested CSV artifact and '
-    'attaches the file after generation. Do not claim that you cannot create or attach files, '
-    'do not tell the user to copy or save rows manually, and do not paste a sample of the rows '
-    'in place of the artifact.'
+    'The server writes the requested CSV artifact and attaches the file after generation. '
+    f'{GENERATED_FILE_ROWS_CONTRACT} Do not claim that you cannot create or attach files, '
+    'do not tell the user to copy or save rows manually, and do not say a file is attached: '
+    'the server adds it after your reply.'
+)
+# How a JSON or XML reply names its content: the payload as the whole reply, or a named result.
+_STRUCTURED_NAMING_GUIDANCE = (
+    f'when your tools include {NAMED_ACTION_RESULT_PLUGIN_NAME}.{NAMED_ACTION_RESULT_FUNCTION_NAME}, '
+    'name one of your action results from this turn with it: its rows become the file, and your reply '
+    'is then a short plain-language note. With neither, no file is made, and the saved reply says so.'
 )
 # Agents commonly re-request an action from the same start time, which re-reads rows already held.
 GENERATED_FILE_PAGING_GUIDANCE = (
@@ -449,18 +444,6 @@ def generated_file_export_requested(user_question: str) -> bool:
     return get_requested_generated_file_format(user_question) is not None
 
 
-def _question_requires_derived_output(normalized_question: str) -> bool:
-    return any(pattern.search(normalized_question) for pattern in PASSTHROUGH_DERIVED_OUTPUT_PATTERNS)
-
-
-def _question_requests_unchanged_copy(normalized_question: str) -> bool:
-    return any(pattern.search(normalized_question) for pattern in PASSTHROUGH_COPY_PATTERNS)
-
-
-def _question_requests_serialization(normalized_question: str) -> bool:
-    return any(pattern.search(normalized_question) for pattern in PASSTHROUGH_SERIALIZE_PATTERNS)
-
-
 def _collect_row_schema(rows: Sequence[Dict[str, Any]]) -> List[str]:
     for row in rows or []:
         if isinstance(row, dict):
@@ -468,14 +451,16 @@ def _collect_row_schema(rows: Sequence[Dict[str, Any]]) -> List[str]:
     return []
 
 
-def evaluate_generated_file_passthrough_eligibility(
-    user_question: str,
+def evaluate_generated_file_row_source(
     rows: Optional[Sequence[Dict[str, Any]]] = None,
     public_output_schema: Optional[Sequence[str]] = None,
-    carried_output_format: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Return whether raw rows can satisfy a requested generated file contract."""
-    normalized_question = _normalize_question_for_artifact_detection(user_question)
+    """Whether a complete row result can be written as a file: typed checks only (from 1.0.80).
+
+    Rows must be present, and match the public output schema when one is declared. The
+    request's wording is not read: it used to decide, from lists of phrases, whether rows could
+    stand in for the reply.
+    """
     normalized_rows = [row for row in list(rows or []) if isinstance(row, dict)]
     if not normalized_rows:
         return {'allowed': False, 'reason_code': 'source_result_incomplete'}
@@ -491,17 +476,7 @@ def evaluate_generated_file_passthrough_eligibility(
             return {'allowed': False, 'reason_code': 'schema_not_satisfied'}
         if any(set(row.keys()) != expected_schema for row in normalized_rows):
             return {'allowed': False, 'reason_code': 'schema_not_satisfied'}
-
-    if _question_requests_unchanged_copy(normalized_question):
-        return {'allowed': True, 'reason_code': 'explicit_unchanged_copy'}
-    if _question_requires_derived_output(normalized_question):
-        return {'allowed': False, 'reason_code': 'derived_output_requires_transform'}
-    if _question_requests_serialization(normalized_question):
-        return {'allowed': True, 'reason_code': 'explicit_format_conversion'}
-    if carried_output_format:
-        # The format contract came from the earlier request this reply answers.
-        return {'allowed': True, 'reason_code': 'pending_format_clarification'}
-    return {'allowed': False, 'reason_code': 'no_explicit_passthrough_contract'}
+    return {'allowed': True, 'reason_code': 'complete_row_result'}
 
 
 def build_generated_file_output_guidance(
@@ -529,8 +504,9 @@ def build_generated_file_output_guidance(
     if output_format == 'json':
         return (
             'The user requested a downloadable JSON artifact. The server will validate and attach the file after '
-            'generation. Return ONLY the complete valid JSON payload needed for that file. Do not wrap it in Markdown, '
-            'add explanations, claim that files cannot be attached, tell the user to copy or save content manually, '
+            "generation. The file's content is what you name, and only that. Return ONLY the complete "
+            f'valid JSON payload as your whole reply, or, {_STRUCTURED_NAMING_GUIDANCE} Do not wrap the payload '
+            'in Markdown, claim that files cannot be attached, tell the user to copy or save content manually, '
             'or mention the publication mechanism.'
         )
     if output_format == 'xml':
@@ -547,18 +523,21 @@ def build_generated_file_output_guidance(
             )
         return (
             'The user requested a downloadable XML artifact. The server will validate and attach the file after '
-            'generation. Return ONLY one complete well-formed XML document needed for that file. Do not wrap it in '
-            'Markdown, add explanations, claim that files cannot be attached, tell the user to copy or save content '
+            "generation. The file's content is what you name, and only that. Return ONLY one complete "
+            f'well-formed XML document as your whole reply, or, {_STRUCTURED_NAMING_GUIDANCE} Do not wrap the '
+            'document in Markdown, claim that files cannot be attached, tell the user to copy or save content '
             'manually, or mention the publication mechanism.'
         )
     if output_format in {GENERATED_FILE_FORMAT_DOCX, GENERATED_FILE_FORMAT_PDF}:
         return (
-            f'The user requested a downloadable {output_format.upper()} artifact. The server renders and '
-            'attaches the file after generation. Provide a clear final response grounded in the available '
-            'evidence. Structured function results from this turn may be included as labeled tables in the '
-            'generated file. Do not claim that you cannot create or attach files, do not tell the user to '
-            'copy or save the content manually, do not invent rows, and do not claim an attachment exists '
-            f'before the file-output finalizer publishes it. {GENERATED_FILE_PAGING_GUIDANCE}'
+            f'The user requested a downloadable {output_format.upper()} artifact. The server renders your reply '
+            'and attaches the file after generation. Provide a clear final response grounded in the '
+            'available evidence. The file\'s table rows are the rows you name, and only those: the tables in '
+            f'your reply, or, when your tools include {NAMED_ACTION_RESULT_PLUGIN_NAME}.'
+            f'{NAMED_ACTION_RESULT_FUNCTION_NAME}, the rows of one of your action results from this turn that '
+            'you name with it. Do not claim that you cannot create or attach files, do not tell the user to '
+            'copy or save the content manually, do not invent rows, and do not say a file is attached: the '
+            f'server adds it after your reply. {GENERATED_FILE_PAGING_GUIDANCE}'
         )
     return ''
 
@@ -669,7 +648,6 @@ def build_generated_file_export(
     user_question: str = '',
     assistant_content: str = '',
     function_results: Optional[List[Dict[str, Any]]] = None,
-    prior_function_results_loader: Optional[Callable[[], Optional[List[Dict[str, Any]]]]] = None,
     pending_output_format: Optional[str] = None,
     analysis_result: Optional[Dict[str, Any]] = None,
     *,
@@ -691,7 +669,6 @@ def build_generated_file_export(
     user_question: str,
     assistant_content: str,
     function_results: Optional[List[Dict[str, Any]]] = None,
-    prior_function_results_loader: Optional[Callable[[], Optional[List[Dict[str, Any]]]]] = None,
     pending_output_format: Optional[str] = None,
     analysis_result: Optional[Dict[str, Any]] = None,
 ) -> Optional[Dict[str, Any]]: ...
@@ -701,7 +678,6 @@ def build_generated_file_export(
     user_question: str = '',
     assistant_content: str = '',
     function_results: Optional[List[Dict[str, Any]]] = None,
-    prior_function_results_loader: Optional[Callable[[], Optional[List[Dict[str, Any]]]]] = None,
     pending_output_format: Optional[str] = None,
     analysis_result: Optional[Dict[str, Any]] = None,
     *,
@@ -771,55 +747,36 @@ def build_generated_file_export(
             passthrough_reason_code='analysis_final_records',
             rows_truncated=False,
         )
-    carried_output_format = (
-        output_format if not get_requested_generated_file_format(user_question) else None
-    )
-
     assistant_text = str(assistant_content or '').strip()
     assistant_rows = extract_assistant_table_entries(assistant_text)
     if not assistant_rows and _assistant_reply_requests_clarification(assistant_text):
         return None
-    function_rows = extract_authorized_function_result_rows(function_results)
-    row_provenance = ROW_SOURCE_CURRENT_ACTION
-    rows_truncated = function_results_report_truncated_rows(function_results) if function_rows else False
-    if not assistant_rows and not function_rows and prior_function_results_loader is not None:
-        # This turn answered from evidence gathered earlier, so reuse those rows instead of none.
-        prior_function_results = prior_function_results_loader()
-        function_rows = extract_authorized_function_result_rows(prior_function_results)
-        if function_rows:
-            row_provenance = ROW_SOURCE_EARLIER_ACTION
-            rows_truncated = function_results_report_truncated_rows(prior_function_results)
-    function_passthrough = evaluate_generated_file_passthrough_eligibility(
-        user_question,
-        rows=function_rows,
-        carried_output_format=carried_output_format,
-    ) if function_rows else {'allowed': False, 'reason_code': 'source_result_incomplete'}
+    # The rows the reply names: one action result the agent named, else the reply's table.
+    named = find_named_action_result(function_results)
+    if named is not None and named.get('finding'):
+        # The agent named a result that this turn's calls no longer show: no file, not
+        # another source of rows.
+        return None
+    rows = named['rows'] if named is not None else assistant_rows
+    row_source = ROW_SOURCE_CURRENT_ACTION if named is not None else ROW_SOURCE_ASSISTANT
+    rows_truncated = bool(named['rows_truncated']) if named is not None else False
+    reason_code = NAMED_ACTION_RESULT_REASON_CODE if named is not None else None
 
     if output_format == GENERATED_FILE_FORMAT_CSV:
-        use_function_rows = bool(function_rows) and bool(function_passthrough.get('allowed')) and (
-            not assistant_rows
-            or _assistant_rows_sample_function_rows(assistant_rows, function_rows)
-        )
-        rows = function_rows if use_function_rows else assistant_rows
         if not rows:
             return None
-        row_source = row_provenance if use_function_rows else ROW_SOURCE_ASSISTANT
         return _build_generated_file_payload(
             output_format=output_format,
             file_content=build_assistant_table_csv(rows),
             rows=rows,
             row_source=row_source,
             assistant_content=assistant_text,
-            passthrough_reason_code=(function_passthrough.get('reason_code') if use_function_rows else None),
-            rows_truncated=rows_truncated if use_function_rows else False,
+            passthrough_reason_code=reason_code,
+            rows_truncated=rows_truncated,
         )
 
-    if not assistant_text and not assistant_rows and not function_rows:
-        return None
-    rows = function_rows if function_rows and function_passthrough.get('allowed') else assistant_rows
     if not assistant_text and not rows:
         return None
-    row_source = row_provenance if rows and rows is function_rows else ROW_SOURCE_ASSISTANT
     title = _build_generated_file_title(output_format)
     if output_format == GENERATED_FILE_FORMAT_DOCX:
         file_content = _render_docx_file_export(title, assistant_text, rows, row_source)
@@ -832,112 +789,173 @@ def build_generated_file_export(
         row_source=row_source,
         assistant_content=assistant_text,
         title=title,
-        passthrough_reason_code=(
-            function_passthrough.get('reason_code') if row_source in FUNCTION_RESULT_ROW_SOURCES else None
-        ),
-        rows_truncated=rows_truncated if row_source in FUNCTION_RESULT_ROW_SOURCES else False,
+        passthrough_reason_code=reason_code,
+        rows_truncated=rows_truncated,
     )
 
 
 def build_structured_artifact_rows_payload(
-    user_question: str,
     output_format: str,
     function_results: Optional[List[Dict[str, Any]]] = None,
-    prior_function_results_loader: Optional[Callable[[], Optional[List[Dict[str, Any]]]]] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Serialize authorized action rows when a JSON or XML reply did not carry the payload."""
+    """Serialize the action result the agent named, for a JSON or XML reply that did not carry it.
+
+    ``None`` when no result was named (from 1.0.80): the server no longer picks action rows,
+    or rows from an earlier turn, for a reply that names none.
+    """
     normalized_output_format = str(output_format or '').strip().lower()
     if normalized_output_format not in {'json', 'xml'}:
         return None
 
-    function_rows = extract_authorized_function_result_rows(function_results)
-    row_provenance = ROW_SOURCE_CURRENT_ACTION
-    rows_truncated = function_results_report_truncated_rows(function_results) if function_rows else False
-    if not function_rows and prior_function_results_loader is not None:
-        prior_function_results = prior_function_results_loader()
-        function_rows = extract_authorized_function_result_rows(prior_function_results)
-        if function_rows:
-            row_provenance = ROW_SOURCE_EARLIER_ACTION
-            rows_truncated = function_results_report_truncated_rows(prior_function_results)
-    if not function_rows:
+    named = find_named_action_result(function_results)
+    if named is None or named.get('finding'):
         return None
-
-    function_passthrough = evaluate_generated_file_passthrough_eligibility(
-        user_question,
-        rows=function_rows,
-    )
-    if not function_passthrough.get('allowed'):
-        return None
-
+    rows = named['rows']
     if normalized_output_format == 'json':
-        file_content = serialize_generated_json(function_rows)
+        file_content = serialize_generated_json(rows)
     else:
-        file_content = serialize_generated_xml(function_rows, root_name='GeneratedRows')
+        file_content = serialize_generated_xml(rows, root_name='GeneratedRows')
     return {
         'file_content': file_content,
-        'rows': function_rows,
-        'row_count': len(function_rows),
-        'row_source': row_provenance,
-        'passthrough_reason_code': function_passthrough.get('reason_code'),
-        'rows_truncated': rows_truncated,
+        'rows': rows,
+        'row_count': len(rows),
+        'row_source': ROW_SOURCE_CURRENT_ACTION,
+        'passthrough_reason_code': NAMED_ACTION_RESULT_REASON_CODE,
+        'rows_truncated': bool(named['rows_truncated']),
     }
 
 
-def extract_authorized_function_result_rows(function_results: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
-    """Return structured rows from successful non-tabular action results."""
-    function_row_groups = _collect_authorized_function_row_groups(function_results)
-    if not function_row_groups:
-        return []
-
-    dominant_rows = _select_dominant_function_row_group(function_row_groups)
-    if dominant_rows is not None:
-        return dominant_rows
-    if len(function_row_groups) == 1:
-        return function_row_groups[0][1]
-
-    source_column = _get_function_result_source_column(function_row_groups)
-    combined_rows = []
-    for function_label, rows in function_row_groups:
-        for row in rows:
-            normalized_row = dict(row)
-            normalized_row[source_column] = function_label
-            combined_rows.append(normalized_row)
-    return combined_rows
+def _is_named_selection_citation(function_result: Dict[str, Any]) -> bool:
+    return (
+        str(function_result.get('plugin_name') or '').strip() == NAMED_ACTION_RESULT_PLUGIN_NAME
+        and str(function_result.get('function_name') or '').strip() == NAMED_ACTION_RESULT_FUNCTION_NAME
+    )
 
 
-def _collect_authorized_function_row_groups(
+def _result_payload_reports_more_rows(payload: Any) -> bool:
+    """A row-returning action's own flag that rows remain past this page, or that it truncated."""
+    if _payload_reports_truncation(payload):
+        return True
+    if not isinstance(payload, dict):
+        return False
+    return any(
+        _normalize_function_result_key(key) in NAMED_ACTION_RESULT_MORE_ROWS_KEYS
+        and (value is True or str(value).strip().casefold() == 'true')
+        for key, value in payload.items()
+    )
+
+
+def resolve_named_action_result(
     function_results: Optional[List[Dict[str, Any]]],
-) -> List[Tuple[str, List[Dict[str, Any]]]]:
-    """Group authorized rows by action, so paged calls to one action stay one dataset."""
-    grouped_rows: Dict[str, List[Dict[str, Any]]] = {}
-    # Agents often re-page an action from the same start, so pages overlap rather than extend.
-    seen_group_rows: Dict[str, set] = {}
-    for function_result in function_results or []:
-        if not isinstance(function_result, dict):
-            continue
-        if function_result.get('success') is False or _is_tabular_function_result(function_result):
-            continue
+    function_name: Any,
+    plugin_name: Any = '',
+) -> Dict[str, Any]:
+    """The rows of the action result an agent named, read from this turn's calls (from 1.0.80).
 
-        structured_rows = _extract_function_result_rows(
-            _parse_function_result_payload(function_result.get('function_result')),
-        )
-        if not structured_rows:
+    ``function_name`` is the function's name as the agent called it, without its plugin prefix;
+    ``plugin_name``, when given, is the plugin named in the calls' records. Every successful
+    call of that function this turn contributes its rows, in call order; a row an earlier page of
+    the same function already gave is not repeated. Tabular results are read like any other.
+
+    Returns ``rows``, ``row_count``, ``call_count``, ``columns``, ``rows_truncated`` (the last
+    call says more rows remain, or a call says it truncated) and the matched ``function_name``
+    and ``plugin_name``; or ``finding``, a closed code with its typed detail:
+    ``function_name_missing``, ``function_not_called`` (with ``nameable_functions``),
+    ``function_ambiguous`` (with ``plugin_names``) or ``result_has_no_rows``.
+    """
+    name = str(function_name or '').strip()
+    plugin = str(plugin_name or '').strip()
+    calls = [
+        function_result for function_result in function_results or []
+        if isinstance(function_result, dict) and function_result.get('success') is not False
+        and not _is_named_selection_citation(function_result)
+    ]
+    if not name:
+        return {'finding': 'function_name_missing'}
+    candidates = [
+        function_result for function_result in calls
+        if str(function_result.get('function_name') or '').strip() == name
+        and (not plugin or str(function_result.get('plugin_name') or '').strip() == plugin)
+    ]
+    if not candidates:
+        nameable = []
+        for function_result in calls:
+            label = str(function_result.get('function_name') or '').strip()
+            if label and label not in nameable and _extract_function_result_rows(
+                _parse_function_result_payload(function_result.get('function_result')),
+            ):
+                nameable.append(label)
+        return {
+            'finding': 'function_not_called',
+            'nameable_functions': nameable[:NAMED_ACTION_RESULT_MAX_LISTED_FUNCTIONS],
+        }
+    plugin_names = []
+    for function_result in candidates:
+        label = str(function_result.get('plugin_name') or '').strip()
+        if label not in plugin_names:
+            plugin_names.append(label)
+    if len(plugin_names) > 1:
+        return {'finding': 'function_ambiguous', 'plugin_names': plugin_names}
+
+    rows: List[Dict[str, Any]] = []
+    seen_rows = set()
+    last_payload = None
+    any_call_truncated = False
+    for function_result in candidates:
+        payload = _parse_function_result_payload(function_result.get('function_result'))
+        page_rows = _extract_function_result_rows(payload)
+        if not page_rows:
             continue
-        function_label = _get_function_result_label(function_result)
-        group_rows = grouped_rows.setdefault(function_label, [])
-        seen_rows = seen_group_rows.setdefault(function_label, set())
+        last_payload = payload
+        any_call_truncated = any_call_truncated or _payload_reports_truncation(payload)
         page_signatures = set()
-        for structured_row in structured_rows:
-            row_signature = _build_function_result_row_signature(structured_row)
-            # Repeats inside one response are records the action counted, so only drop rows an
-            # earlier page of the same action already contributed.
-            if row_signature is not None:
-                if row_signature in seen_rows:
+        for row in page_rows:
+            signature = _build_function_result_row_signature(row)
+            # Repeats inside one response are records the action counted; only rows an
+            # earlier page of the same function gave are dropped.
+            if signature is not None:
+                if signature in seen_rows:
                     continue
-                page_signatures.add(row_signature)
-            group_rows.append(structured_row)
+                page_signatures.add(signature)
+            rows.append(row)
         seen_rows.update(page_signatures)
-    return list(grouped_rows.items())
+    if not rows:
+        return {'finding': 'result_has_no_rows', 'call_count': len(candidates)}
+    columns = []
+    for row in rows:
+        for column in row:
+            if column not in columns:
+                columns.append(column)
+    return {
+        'rows': rows,
+        'row_count': len(rows),
+        'call_count': len(candidates),
+        'columns': columns[:NAMED_ACTION_RESULT_MAX_COLUMNS],
+        'rows_truncated': any_call_truncated or _result_payload_reports_more_rows(last_payload),
+        'function_name': name,
+        'plugin_name': plugin_names[0],
+    }
+
+
+def find_named_action_result(function_results: Optional[List[Dict[str, Any]]]) -> Optional[Dict[str, Any]]:
+    """The action result this turn's reply named for its file, resolved; ``None`` if none was named.
+
+    The agent's last successful ``GeneratedFile.use_action_result`` call that selected a result
+    names it. A named result that no longer resolves returns its ``finding``, so the caller
+    makes no file rather than reading rows from elsewhere.
+    """
+    for function_result in reversed(list(function_results or [])):
+        if not isinstance(function_result, dict) or not _is_named_selection_citation(function_result):
+            continue
+        if function_result.get('success') is False:
+            continue
+        selection = _parse_function_result_payload(function_result.get('function_result'))
+        if not isinstance(selection, dict) or selection.get('selected') is not True:
+            continue
+        return resolve_named_action_result(
+            function_results, selection.get('function_name'), selection.get('plugin_name'),
+        )
+    return None
 
 
 def _build_function_result_row_signature(row: Any) -> Optional[Tuple[Tuple[str, str], ...]]:
@@ -956,23 +974,6 @@ def _serialize_row_signature_value(value: Any) -> str:
     if isinstance(value, (dict, list, tuple, set)):
         return json.dumps(value, default=str, sort_keys=True)
     return '' if value is None else str(value)
-
-
-def function_results_report_truncated_rows(
-    function_results: Optional[List[Dict[str, Any]]],
-) -> bool:
-    """Report whether a row-contributing action said it returned only part of the matching data."""
-    for function_result in function_results or []:
-        if not isinstance(function_result, dict):
-            continue
-        if function_result.get('success') is False or _is_tabular_function_result(function_result):
-            continue
-        payload = _parse_function_result_payload(function_result.get('function_result'))
-        if not _extract_function_result_rows(payload):
-            continue
-        if _payload_reports_truncation(payload):
-            return True
-    return False
 
 
 def _payload_reports_truncation(payload: Any, depth: int = 0) -> bool:
@@ -996,119 +997,6 @@ def _payload_reports_truncation(payload: Any, depth: int = 0) -> bool:
             if isinstance(item, (dict, list))
         )
     return False
-
-
-def _select_dominant_function_row_group(
-    function_row_groups: Sequence[Tuple[str, List[Dict[str, Any]]]],
-) -> Optional[List[Dict[str, Any]]]:
-    """Return the retrieval result set when the turn's other actions are only lookups."""
-    if len(function_row_groups) < 2:
-        return None
-
-    dominant_label, dominant_rows = max(function_row_groups, key=lambda group: len(group[1]))
-    if len(dominant_rows) < DOMINANT_FUNCTION_RESULT_MIN_ROWS:
-        return None
-
-    supporting_row_count = sum(
-        len(rows) for label, rows in function_row_groups if label != dominant_label
-    )
-    if len(dominant_rows) < supporting_row_count * DOMINANT_FUNCTION_RESULT_RATIO:
-        return None
-    return dominant_rows
-
-
-def select_prior_turn_action_citations(
-    assistant_messages: Optional[Sequence[Dict[str, Any]]],
-    substantive_row_count: int = PRIOR_TURN_SUBSTANTIVE_ROW_COUNT,
-) -> List[Dict[str, Any]]:
-    """Pick the newest stored action group holding a dataset, reading compact citations only.
-
-    Callers pass assistant messages newest first and hydrate only the returned citations.
-    """
-    fallback_citations: List[Dict[str, Any]] = []
-    for assistant_message in assistant_messages or []:
-        if not isinstance(assistant_message, dict):
-            continue
-        compact_citations = assistant_message.get('agent_citations')
-        if not isinstance(compact_citations, list):
-            continue
-
-        grouped_citations: Dict[str, Dict[str, Any]] = {}
-        for citation in compact_citations:
-            if not isinstance(citation, dict):
-                continue
-            estimated_rows = estimate_function_result_row_count(citation)
-            if not estimated_rows:
-                continue
-            action_label = str(
-                citation.get('function_name') or citation.get('plugin_name') or '',
-            ).strip()
-            action_group = grouped_citations.setdefault(
-                action_label,
-                {'citations': [], 'estimated_rows': 0},
-            )
-            action_group['citations'].append(citation)
-            action_group['estimated_rows'] += estimated_rows
-
-        if not grouped_citations:
-            continue
-        best_group = max(grouped_citations.values(), key=lambda group: group['estimated_rows'])
-        if best_group['estimated_rows'] >= substantive_row_count:
-            return list(best_group['citations'])
-        if not fallback_citations:
-            fallback_citations = list(best_group['citations'])
-    return fallback_citations
-
-
-def estimate_function_result_row_count(function_result: Optional[Dict[str, Any]]) -> int:
-    """Estimate an action's stored rows from its compacted citation, reading no payload."""
-    if not isinstance(function_result, dict):
-        return 0
-    if function_result.get('success') is False or _is_tabular_function_result(function_result):
-        return 0
-    return _estimate_payload_row_count(
-        _parse_function_result_payload(function_result.get('function_result')),
-    )
-
-
-def _estimate_payload_row_count(payload: Any, depth: int = 0) -> int:
-    if depth > 4:
-        return 0
-    if isinstance(payload, list):
-        estimated_rows = 0
-        for item in payload:
-            # Compaction replaces the dropped tail of a list with this marker.
-            if isinstance(item, dict) and set(item) == {'remaining_items'}:
-                estimated_rows += _coerce_row_count(item.get('remaining_items'))
-            else:
-                estimated_rows += 1
-        return estimated_rows
-    if not isinstance(payload, dict):
-        return 0
-
-    normalized_keys = {_normalize_function_result_key(key): key for key in payload}
-    for count_key in FUNCTION_RESULT_ROW_COUNT_KEYS:
-        matching_key = normalized_keys.get(_normalize_function_result_key(count_key))
-        declared_row_count = _coerce_row_count(payload.get(matching_key)) if matching_key else 0
-        if declared_row_count:
-            return declared_row_count
-
-    for row_key in FUNCTION_RESULT_ROW_KEYS:
-        matching_key = normalized_keys.get(_normalize_function_result_key(row_key))
-        if matching_key is None:
-            continue
-        estimated_rows = _estimate_payload_row_count(payload.get(matching_key), depth + 1)
-        if estimated_rows:
-            return estimated_rows
-    return 1 if _normalize_function_result_row(payload, is_data_row=False) else 0
-
-
-def _coerce_row_count(value: Any) -> int:
-    try:
-        row_count = int(value)
-    except (TypeError, ValueError):
-        return 0
-    return row_count if row_count > 0 else 0
 
 
 def _normalize_pending_output_format(pending_output_format: Optional[str]) -> Optional[str]:
@@ -1136,53 +1024,6 @@ def _assistant_reply_requests_clarification(assistant_content: str) -> bool:
     if '?' not in normalized_content or len(normalized_content) > CSV_CLARIFICATION_REPLY_MAX_CHARS:
         return False
     return any(pattern.search(normalized_content) for pattern in CSV_CLARIFICATION_REPLY_PATTERNS)
-
-
-def _normalized_row_text_map(row: Dict[str, Any]) -> Dict[str, str]:
-    return {
-        _normalize_function_result_key(column_name): (
-            '' if value is None else str(value).strip()
-        )
-        for column_name, value in row.items()
-    }
-
-
-def _assistant_rows_sample_function_rows(
-    assistant_rows: Sequence[Dict[str, Any]],
-    function_rows: Sequence[Dict[str, Any]],
-) -> bool:
-    """Return whether the assistant table is an excerpt of the same authorized rows."""
-    if not assistant_rows or len(assistant_rows) >= len(function_rows):
-        return False
-
-    assistant_row_maps = []
-    assistant_columns = []
-    seen_columns = set()
-    for assistant_row in assistant_rows:
-        if not isinstance(assistant_row, dict):
-            return False
-        row_map = _normalized_row_text_map(assistant_row)
-        assistant_row_maps.append(row_map)
-        for column_name in row_map:
-            if column_name and column_name not in seen_columns:
-                seen_columns.add(column_name)
-                assistant_columns.append(column_name)
-    if not assistant_columns:
-        return False
-
-    function_projections = set()
-    for function_row in function_rows:
-        if not isinstance(function_row, dict):
-            return False
-        row_map = _normalized_row_text_map(function_row)
-        if not seen_columns.issubset(row_map):
-            return False
-        function_projections.add(tuple(row_map[column_name] for column_name in assistant_columns))
-
-    return all(
-        tuple(row_map.get(column_name, '') for column_name in assistant_columns) in function_projections
-        for row_map in assistant_row_maps
-    )
 
 
 def has_generated_file_output(existing_outputs: Optional[List[Dict[str, Any]]], output_format: str) -> bool:
@@ -1422,36 +1263,6 @@ def _is_sensitive_function_result_key(key: Any) -> bool:
     return any(fragment in normalized_key for fragment in FUNCTION_RESULT_SENSITIVE_KEY_FRAGMENTS)
 
 
-def _is_tabular_function_result(function_result: Dict[str, Any]) -> bool:
-    plugin_name = str(function_result.get('plugin_name') or '').strip().casefold()
-    return plugin_name in TABULAR_FUNCTION_RESULT_PLUGIN_NAMES
-
-
-def _get_function_result_label(function_result: Dict[str, Any]) -> str:
-    return (
-        str(function_result.get('function_name') or '').strip()
-        or str(function_result.get('plugin_name') or '').strip()
-        or 'function result'
-    )
-
-
-def _get_function_result_source_column(
-    function_row_groups: Sequence[Tuple[str, Sequence[Dict[str, Any]]]],
-) -> str:
-    existing_columns = {
-        str(column_name).casefold()
-        for _, rows in function_row_groups
-        for row in rows
-        for column_name in row
-    }
-    source_column = 'Source action'
-    suffix = 2
-    while source_column.casefold() in existing_columns:
-        source_column = f'Source action {suffix}'
-        suffix += 1
-    return source_column
-
-
 def _render_docx_file_export(
     title: str,
     assistant_content: str,
@@ -1592,7 +1403,7 @@ def _format_structured_cell(value: Any) -> str:
 
 
 def _build_structured_rows_heading(row_source: str) -> str:
-    if row_source in FUNCTION_RESULT_ROW_SOURCES:
+    if row_source == ROW_SOURCE_CURRENT_ACTION:
         return 'Structured function results'
     return 'Structured response rows'
 

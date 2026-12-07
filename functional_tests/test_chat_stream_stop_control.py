@@ -816,9 +816,8 @@ def test_chat_query_and_citation_owners_keep_plain_query_rows(stop_world, monkey
     )
     artifact_id = compact[0]["artifact_id"]
     assert type(world.messages.read_item(artifact_id, "chat")) is CosmosDict
-    payloads = world.chats._read_agent_citation_artifact_payloads("chat", [artifact_id])
-    assert payloads
-    rollback = world.chats._rollback_agent_citation_artifacts("chat", compact)
+    # The reader of earlier turns' artifact payloads went with the file rows' reach-back (1.0.80).
+    rollback =world.chats._rollback_agent_citation_artifacts("chat", compact)
     assert rollback == {"deleted_artifact_count": 1, "rollback_failure_count": 0}
     documents = StopMessageContainer("user_id")
     documents.create_item({

@@ -1,30 +1,27 @@
 # test_generated_csv_uses_authorized_action_rows.py
 #!/usr/bin/env python3
 """
-Functional test for CSV artifacts built from authorized action rows.
-Version: 0.260.009
-Implemented in: 0.260.007; earlier-turn reach-back and clarification carry-forward in 0.260.008; history-limit window and compact-citation scan in 0.260.009
+Functional test for CSV artifacts built from the rows a reply names.
+Version: 1.0.80
+Implemented in: 0.260.007; the rows the reply names in 1.0.80
 
-Two customer conversations asked a telemetry agent to retrieve BatteryVoltage1
-and create a CSV. The agent retrieved 900 authorized samples, but the published
-artifact held 3 rows in one conversation and 2 rows of server discovery metadata
-in the other.
+Two customer conversations asked a telemetry agent to retrieve BatteryVoltage1 and create a
+CSV. The agent retrieved 900 authorized samples, but the published artifact held 3 rows in one
+conversation and 2 rows of server discovery metadata in the other. From 0.260.007 the server
+picked action rows itself, reached back to earlier turns for them, and decided from the
+request's wording whether action rows could stand in for the reply. In run 18 (NASA-02 turn 3)
+that choice found no rows it would write, so no CSV was made, and the reply said one was.
 
-Three defects combined:
-  1. build_generated_file_export() let any assistant-rendered table outrank the
-     authorized action rows, so an illustrative excerpt replaced the dataset.
-  2. CSV never received the publication contract JSON/XML already had, so the
-     model said it could not attach files and pasted a sample instead.
-  3. A turn whose reply was the schema clarification still published a CSV,
-     built from whatever incidental discovery rows the turn happened to produce.
-  4. Discovery and lookup calls were merged into the retrieved dataset, adding
-     junk rows and a Source action column to the artifact.
-  5. Nothing reached back to data an earlier turn already gathered, so a
-     follow-up "create a csv" and an answered clarification both had no rows.
-
-This test ensures the authorized rows win over an excerpt, a deliberate
-assistant table still wins, a clarification turn publishes nothing, and an
-answered clarification resumes the original request using the earlier rows.
+From 1.0.80 the file's rows are the rows the reply names: the table in the reply, or the rows of
+one of the agent's own action results from this turn, named with
+GeneratedFile.use_action_result. This test ensures that:
+- a named result supplies every row it returned, its pages merged and the turn's discovery
+  calls left out, in place of a pasted sample;
+- a reply's table is the file when nothing is named, and action rows nobody named never are;
+- a name the turn's calls do not resolve is a typed finding, and no rows come from elsewhere;
+- a tabular result is named like any other, its own paging flag marking the file partial;
+- a clarification turn publishes nothing, and an answered clarification resumes the request;
+- the CSV guidance states the contract.
 """
 
 import json
@@ -42,15 +39,16 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 from functions_generated_file_exports import (  # noqa: E402
+    NAMED_ACTION_RESULT_FUNCTION_NAME,
+    NAMED_ACTION_RESULT_PLUGIN_NAME,
     build_generated_file_export,
     build_generated_file_output_guidance,
-    estimate_function_result_row_count,
-    extract_authorized_function_result_rows,
+    find_named_action_result,
+    resolve_named_action_result,
     resolve_pending_generated_file_format,
-    select_prior_turn_action_citations,
 )
 
-IMPLEMENTED_VERSION = '0.260.007'
+IMPLEMENTED_VERSION = '1.0.80'
 
 TELEMETRY_COLUMNS = (
     'generation_time_utc',
@@ -62,8 +60,7 @@ TELEMETRY_COLUMNS = (
 )
 TELEMETRY_ROWS = [
     {
-        # High-granularity telemetry carries a distinct acquisition time per sample, which is what
-        # lets 0.260.011 tell a genuine continuation page apart from a re-read of the same window.
+        # Each sample carries its own acquisition time, so two pages never hold the same row.
         'generation_time_utc': f'2026-08-19T15:{37 + index // 60:02d}:{index % 60:02d}.371000+00:00',
         'reception_time_utc': f'2026-08-19T15:{37 + index // 60:02d}:{index % 60:02d}.372000+00:00',
         'battery_voltage_1_v': 27 + (index % 5),
@@ -110,78 +107,67 @@ TELEMETRY_QUESTION = (
     'grab BatteryVoltage1 over the last 15 minutes, provide high granularity and create a csv'
 )
 
-DISCOVERY_FUNCTION_RESULTS = [
-    {
-        'plugin_name': 'YamcsPlugin',
-        'function_name': 'list_instances',
-        'success': True,
-        'function_result': {'rows': [{'name': 'simulator', 'state': 'RUNNING'}]},
-    },
-    {
-        'plugin_name': 'YamcsPlugin',
-        'function_name': 'list_parameters',
-        'success': True,
-        'function_result': {'rows': [{'qualified_name': '/YSS/SIMULATOR/BatteryVoltage1', 'units': 'V'}]},
-    },
-]
+DISCOVERY_FUNCTION_RESULTS = FULL_TURN_FUNCTION_RESULTS[:2]
 CLARIFICATION_REPLY = (
-    'Paul, should each CSV row represent an extracted BatteryVoltage1 telemetry sample, '
+    'Should each CSV row represent an extracted BatteryVoltage1 telemetry sample, '
     'and which columns should it include, for example: generation time, voltage (V), '
     'monitoring result, and validity status?'
 )
 
 
-def assert_true(condition, message):
-    if not condition:
-        raise AssertionError(message)
+def named(function_name, plugin_name='', success=True, selected=True):
+    """The citation GeneratedFile.use_action_result leaves when the agent names a result."""
+    return {
+        'plugin_name': NAMED_ACTION_RESULT_PLUGIN_NAME,
+        'function_name': NAMED_ACTION_RESULT_FUNCTION_NAME,
+        'success': success,
+        'function_result': json.dumps({
+            'selected': selected, 'function_name': function_name, 'plugin_name': plugin_name,
+        }),
+    }
 
 
 def build_sample_excerpt_reply(excerpt_row_count=3):
-    """Rebuild the assistant reply that pasted real rows as an illustrative sample."""
-    sample_lines = [','.join(TELEMETRY_COLUMNS)]
+    """The reply that pasted real rows as a sample, as a Markdown table."""
+    lines = [
+        '| ' + ' | '.join(TELEMETRY_COLUMNS) + ' |',
+        '| ' + ' | '.join('---' for _column in TELEMETRY_COLUMNS) + ' |',
+    ]
     for row in TELEMETRY_ROWS[:excerpt_row_count]:
-        sample_lines.append(','.join(str(row[column]) for column in TELEMETRY_COLUMNS))
-    rendered_sample = '\n'.join(sample_lines)
+        lines.append('| ' + ' | '.join(str(row[column]) for column in TELEMETRY_COLUMNS) + ' |')
     return (
-        'Paul, I retrieved **BatteryVoltage1** at 1 Hz. Samples: 900. Observed range 27 to 31 V.\n\n'
-        'I do not have a file-creation or attachment capability in this session, so I cannot '
-        'deliver a downloadable CSV artifact. The CSV schema is:\n\n'
-        f'```\n{rendered_sample}\n```\n\n'
-        'The archive response establishes the full 900-row dataset.\n'
+        'I retrieved **BatteryVoltage1** at 1 Hz. Samples: 900. Observed range 27 to 31 V.\n\n'
+        + '\n'.join(lines) + '\n'
     )
 
 
-def test_pasted_sample_does_not_replace_authorized_rows():
-    """An excerpt of the authorized rows must not shrink the published artifact."""
-    print('Testing pasted-sample precedence...')
+def test_a_named_result_replaces_a_pasted_sample():
+    """A named result is every row it returned, not the sample the reply pasted."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
+    sample_only = build_generated_file_export(
+        TELEMETRY_QUESTION, build_sample_excerpt_reply(), function_results=TELEMETRY_FUNCTION_RESULTS,
+    )
+    # Nothing named: the file is the table the reply wrote, and says so.
+    assert sample_only is not None and sample_only['row_count'] == 3
+    assert sample_only['row_source'] == 'assistant response'
+    assert 'passthrough_reason_code' not in sample_only
 
     export_payload = build_generated_file_export(
         TELEMETRY_QUESTION,
         build_sample_excerpt_reply(),
-        function_results=TELEMETRY_FUNCTION_RESULTS,
+        function_results=TELEMETRY_FUNCTION_RESULTS + [named('list_parameter_history')],
     )
-
-    assert_true(export_payload is not None, 'Expected the telemetry request to publish a CSV artifact.')
-    assert_true(
-        export_payload['row_count'] == len(TELEMETRY_ROWS),
-        f"Expected all {len(TELEMETRY_ROWS)} authorized rows; got {export_payload['row_count']}.",
-    )
-    assert_true(
-        export_payload['row_source'] == 'structured function result',
-        'Expected the authorized action rows to supply the artifact.',
-    )
-    assert_true(
-        list(export_payload['preview_rows'][0]) == list(TELEMETRY_COLUMNS),
-        'Expected the artifact to keep the telemetry column schema.',
-    )
+    assert export_payload is not None
+    assert export_payload['row_count'] == len(TELEMETRY_ROWS)
+    assert export_payload['row_source'] == 'structured function result'
+    assert export_payload['passthrough_reason_code'] == 'named_action_result'
+    assert list(export_payload['preview_rows'][0]) == list(TELEMETRY_COLUMNS)
+    assert export_payload['rows_truncated'] is False
 
 
-def test_deliberate_assistant_table_still_wins():
-    """A table the model composed itself is not an excerpt and must stay authoritative."""
-    print('Testing deliberate assistant table precedence...')
+def test_a_reply_table_is_the_file_when_nothing_is_named():
+    """A table the model composed is the file; the turn's action rows are not merged in."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-
     directory_results = [
         {
             'plugin_name': 'DirectoryPlugin',
@@ -189,396 +175,185 @@ def test_deliberate_assistant_table_still_wins():
             'success': True,
             'function_result': {'value': [{'Name': 'Ada', 'Department': 'Engineering'}]},
         },
-        {
-            'plugin_name': 'DirectoryPlugin',
-            'function_name': 'list_contractors',
-            'success': True,
-            'function_result': {'items': [{'Name': 'Grace', 'Department': 'Operations'}]},
-        },
     ]
     export_payload = build_generated_file_export(
         'create a combined CSV',
         '| Name | Department |\n| --- | --- |\n| Assistant-selected | Finance |\n',
         function_results=directory_results,
     )
-
-    assert_true(export_payload is not None, 'Expected the combined CSV request to publish an artifact.')
-    assert_true(
-        export_payload['row_source'] == 'assistant response',
-        'Expected a model-composed table to remain authoritative over action rows.',
-    )
-    assert_true(export_payload['row_count'] == 1, 'Expected the model-composed row to be preserved.')
+    assert export_payload is not None
+    assert export_payload['row_source'] == 'assistant response'
+    assert export_payload['row_count'] == 1
 
 
-def test_partial_excerpt_of_larger_result_is_still_replaced():
-    """A longer excerpt is still an excerpt, not a derived answer."""
-    print('Testing multi-row excerpt precedence...')
+def test_action_rows_nobody_named_never_become_the_file():
+    """Before 1.0.80 the server chose these rows itself; now no file is made from them."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    export_payload = build_generated_file_export(
-        TELEMETRY_QUESTION,
-        build_sample_excerpt_reply(excerpt_row_count=25),
-        function_results=TELEMETRY_FUNCTION_RESULTS,
-    )
-
-    assert_true(export_payload is not None, 'Expected the telemetry request to publish a CSV artifact.')
-    assert_true(
-        export_payload['row_count'] == len(TELEMETRY_ROWS),
-        'Expected a 25-row excerpt to be replaced by the full authorized result set.',
-    )
-
-
-def test_clarification_turn_publishes_no_artifact():
-    """The turn that asks the schema clarification must not publish a CSV."""
-    print('Testing clarification-turn suppression...')
-    assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    export_payload = build_generated_file_export(
-        'create a csv',
-        CLARIFICATION_REPLY,
-        function_results=DISCOVERY_FUNCTION_RESULTS,
-    )
-
-    assert_true(
-        export_payload is None,
-        'Expected a clarifying question to publish no artifact instead of discovery metadata.',
-    )
-
-
-def test_answered_turn_still_publishes_action_rows():
-    """Suppression must be limited to clarification replies, not ordinary summaries."""
-    print('Testing normal reply still publishes action rows...')
-    assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    export_payload = build_generated_file_export(
+    assert build_generated_file_export(
         'create a csv',
         'Retrieved the BatteryVoltage1 archive window and prepared the export.',
         function_results=TELEMETRY_FUNCTION_RESULTS,
-    )
-
-    assert_true(export_payload is not None, 'Expected an ordinary reply to still publish the artifact.')
-    assert_true(
-        export_payload['row_count'] == len(TELEMETRY_ROWS),
-        'Expected the full authorized result set for an ordinary reply.',
-    )
+    ) is None
+    # No action rows and no table: nothing to write.
+    assert build_generated_file_export('create a csv', 'Done.', function_results=[]) is None
 
 
-def test_discovery_calls_do_not_dilute_the_retrieved_dataset():
-    """Lookup and discovery calls in the same turn must not become artifact rows."""
-    print('Testing dominant action-result selection...')
+def test_clarification_turn_publishes_no_artifact():
+    """The turn that asks the schema clarification publishes no CSV."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    rows = extract_authorized_function_result_rows(FULL_TURN_FUNCTION_RESULTS)
-
-    assert_true(
-        len(rows) == len(TELEMETRY_ROWS),
-        f'Expected only the {len(TELEMETRY_ROWS)} retrieved samples; got {len(rows)}.',
-    )
-    assert_true(
-        list(rows[0]) == list(TELEMETRY_COLUMNS),
-        'Expected the telemetry schema without a Source action column from discovery calls.',
-    )
+    assert build_generated_file_export(
+        'create a csv', CLARIFICATION_REPLY, function_results=DISCOVERY_FUNCTION_RESULTS,
+    ) is None
 
 
-def test_paged_calls_to_one_action_stay_one_dataset():
-    """Two pages of the same action are one dataset, not two labeled groups."""
-    print('Testing paged action-result grouping...')
+def test_named_pages_are_one_dataset_without_discovery_rows():
+    """Every page of the named function, in call order; the turn's other calls are not rows."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
+    resolved = resolve_named_action_result(FULL_TURN_FUNCTION_RESULTS, 'list_parameter_history')
+    assert resolved['row_count'] == len(TELEMETRY_ROWS) and resolved['call_count'] == 2
+    assert resolved['rows'] == TELEMETRY_ROWS
+    assert resolved['columns'] == list(TELEMETRY_COLUMNS)
+    assert resolved['plugin_name'] == 'YamcsPlugin' and resolved['rows_truncated'] is False
 
-    paged_results = [
-        {
-            'plugin_name': 'YamcsPlugin',
-            'function_name': 'list_parameter_history',
-            'success': True,
-            'function_result': {'rows': TELEMETRY_ROWS[:450]},
-        },
-        {
-            'plugin_name': 'YamcsPlugin',
-            'function_name': 'list_parameter_history',
-            'success': True,
-            'function_result': {'rows': TELEMETRY_ROWS[450:]},
-        },
+    # A page that re-reads rows an earlier page gave adds only its new rows; repeats inside
+    # one response are records the action counted, and stay.
+    overlapping = [
+        {**FULL_TURN_FUNCTION_RESULTS[2], 'function_result': {'rows': TELEMETRY_ROWS[:450]}},
+        {**FULL_TURN_FUNCTION_RESULTS[3], 'function_result': {'rows': TELEMETRY_ROWS[400:]}},
     ]
-    rows = extract_authorized_function_result_rows(paged_results)
-
-    assert_true(len(rows) == len(TELEMETRY_ROWS), 'Expected both pages to be kept.')
-    assert_true(
-        'Source action' not in rows[0],
-        'Expected one action to stay one dataset without a Source action column.',
-    )
+    assert resolve_named_action_result(overlapping, 'list_parameter_history')['row_count'] == 900
+    repeated = [{**FULL_TURN_FUNCTION_RESULTS[2], 'function_result': {'rows': [TELEMETRY_ROWS[0]] * 2}}]
+    assert resolve_named_action_result(repeated, 'list_parameter_history')['row_count'] == 2
 
 
-def test_followup_request_reuses_earlier_turn_rows():
-    """'create a csv' must reach back to data an earlier turn already gathered."""
-    print('Testing earlier-turn reach-back...')
+def test_a_name_the_turn_does_not_resolve_is_a_typed_finding():
+    """Each finding is a closed code with typed detail; no rows are read from elsewhere."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
+    assert resolve_named_action_result(FULL_TURN_FUNCTION_RESULTS, ' ') == {'finding': 'function_name_missing'}
+    not_called = resolve_named_action_result(FULL_TURN_FUNCTION_RESULTS, 'get_parameter_values')
+    assert not_called == {
+        'finding': 'function_not_called',
+        'nameable_functions': ['list_instances', 'list_parameters', 'list_parameter_history'],
+    }
+    # A selection is never itself a result to name, and a failed call is not a result.
+    failed = [{**TELEMETRY_FUNCTION_RESULTS[0], 'success': False}, named('list_parameter_history')]
+    assert resolve_named_action_result(failed, 'list_parameter_history')['finding'] == 'function_not_called'
+    assert resolve_named_action_result(failed, NAMED_ACTION_RESULT_FUNCTION_NAME)['finding'] == 'function_not_called'
 
+    two_plugins = TELEMETRY_FUNCTION_RESULTS + [{
+        **TELEMETRY_FUNCTION_RESULTS[0], 'plugin_name': 'BackupYamcsPlugin',
+        'function_result': {'rows': TELEMETRY_ROWS[:5]},
+    }]
+    assert resolve_named_action_result(two_plugins, 'list_parameter_history') == {
+        'finding': 'function_ambiguous', 'plugin_names': ['YamcsPlugin', 'BackupYamcsPlugin'],
+    }
+    chosen = resolve_named_action_result(two_plugins, 'list_parameter_history', 'BackupYamcsPlugin')
+    assert chosen['row_count'] == 5 and chosen['plugin_name'] == 'BackupYamcsPlugin'
+
+    prose = [{
+        'plugin_name': 'NotesPlugin', 'function_name': 'summarize', 'success': True,
+        'function_result': 'The voltage stayed critical for the whole window.',
+    }]
+    assert resolve_named_action_result(prose, 'summarize') == {'finding': 'result_has_no_rows', 'call_count': 1}
+
+
+def test_a_selection_that_no_longer_resolves_makes_no_file():
+    """A named result the turn's calls do not hold makes no file, not one from the reply's table."""
+    assert_app_version_at_least(IMPLEMENTED_VERSION)
+    function_results = TELEMETRY_FUNCTION_RESULTS + [named('list_events')]
+    assert find_named_action_result(function_results)['finding'] == 'function_not_called'
+    assert build_generated_file_export(
+        TELEMETRY_QUESTION, build_sample_excerpt_reply(), function_results=function_results,
+    ) is None
+
+
+def test_only_the_last_successful_selection_names_the_rows():
+    assert_app_version_at_least(IMPLEMENTED_VERSION)
+    function_results = FULL_TURN_FUNCTION_RESULTS + [
+        named('list_parameters'),
+        named('list_parameter_history'),
+        named('list_instances', success=False),
+        named('list_instances', selected=False),
+    ]
+    resolved = find_named_action_result(function_results)
+    assert resolved['function_name'] == 'list_parameter_history' and resolved['row_count'] == 900
+    assert find_named_action_result(FULL_TURN_FUNCTION_RESULTS) is None
+    assert find_named_action_result(None) is None
+
+
+def test_a_tabular_result_is_named_like_any_other():
+    """NASA-02 turn 3: the agent filtered a spreadsheet; its rows are now nameable."""
+    assert_app_version_at_least(IMPLEMENTED_VERSION)
+    filtered = [{'Requirement': f'REQ-{index}', 'Status': 'Exception'} for index in range(5)]
+    tabular = [{
+        'plugin_name': 'TabularProcessingPlugin', 'function_name': 'filter_rows', 'success': True,
+        'function_result': json.dumps({
+            'filename': 'requirements.xlsx', 'data': filtered, 'has_more': True, 'next_start_row': 5,
+        }),
+    }]
     export_payload = build_generated_file_export(
-        'create a csv',
-        'Here is the CSV of the BatteryVoltage1 samples I retrieved.',
-        function_results=[],
-        prior_function_results_loader=lambda: FULL_TURN_FUNCTION_RESULTS,
+        'Put the exceptions in a CSV.', 'I filtered the exceptions.', function_results=tabular + [named('filter_rows')],
     )
-
-    assert_true(export_payload is not None, 'Expected the follow-up request to publish an artifact.')
-    assert_true(
-        export_payload['row_count'] == len(TELEMETRY_ROWS),
-        'Expected the earlier turn\'s full result set to be reused.',
-    )
-    assert_true(
-        export_payload['row_source'] == 'earlier action result',
-        'Expected reused rows to declare their earlier-turn provenance.',
-    )
+    assert export_payload['row_count'] == 5 and export_payload['preview_rows'][0] == filtered[0]
+    # The action said more rows remain past this page, so the file says it is partial.
+    assert export_payload['rows_truncated'] is True
+    assert 'covers only the rows it returned' in export_payload['summary']
 
 
-def test_current_turn_rows_are_never_double_counted():
-    """The reach-back must not run when the turn gathered its own rows."""
-    print('Testing reach-back suppression when the turn has data...')
+def test_answering_the_clarification_publishes_the_named_rows():
+    """The answered clarification resumes the CSV request; its rows are the ones it names."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    export_payload = build_generated_file_export(
-        'create a csv',
-        'Retrieved the archive window and prepared the export.',
-        function_results=FULL_TURN_FUNCTION_RESULTS,
-        prior_function_results_loader=lambda: FULL_TURN_FUNCTION_RESULTS,
-    )
-
-    assert_true(export_payload is not None, 'Expected the request to publish an artifact.')
-    assert_true(
-        export_payload['row_count'] == len(TELEMETRY_ROWS),
-        'Expected current-turn rows only, with no earlier-turn rows appended.',
-    )
-    assert_true(
-        export_payload['row_source'] == 'structured function result',
-        'Expected current-turn provenance when the turn gathered its own rows.',
-    )
-
-
-def test_answering_the_clarification_publishes_the_csv():
-    """Answering the schema clarification must resume the original CSV request."""
-    print('Testing clarification answer carry-forward...')
-    assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    pending_format = resolve_pending_generated_file_format(
-        'yes, one row per sample',
-        CLARIFICATION_REPLY,
-    )
-    assert_true(pending_format == 'csv', 'Expected the answered clarification to resume a CSV request.')
-
+    pending_format = resolve_pending_generated_file_format('yes, one row per sample', CLARIFICATION_REPLY)
+    assert pending_format == 'csv'
     export_payload = build_generated_file_export(
         'yes, one row per sample',
         'Understood, one row per sample.',
-        function_results=[],
-        prior_function_results_loader=lambda: FULL_TURN_FUNCTION_RESULTS,
+        function_results=TELEMETRY_FUNCTION_RESULTS + [named('list_parameter_history')],
         pending_output_format=pending_format,
     )
-
-    assert_true(export_payload is not None, 'Expected the answered clarification to publish the CSV.')
-    assert_true(
-        export_payload['row_count'] == len(TELEMETRY_ROWS),
-        'Expected the answered clarification to export the already-gathered samples.',
-    )
+    assert export_payload is not None and export_payload['row_count'] == len(TELEMETRY_ROWS)
+    # Earlier turns are not read: with nothing named and no table, no file.
+    assert build_generated_file_export(
+        'yes, one row per sample', 'Understood, one row per sample.', function_results=[],
+        pending_output_format=pending_format,
+    ) is None
 
 
 def test_pending_clarification_does_not_override_a_new_request():
     """A reply that asks for another format or follows no clarification carries nothing."""
-    print('Testing pending clarification boundaries...')
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    assert_true(
-        resolve_pending_generated_file_format('actually make it a pdf', CLARIFICATION_REPLY) is None,
-        'Expected a different requested format to cancel the pending CSV request.',
-    )
-    assert_true(
-        resolve_pending_generated_file_format('yes, one row per sample', 'Here are the results.') is None,
-        'Expected no pending request when the previous turn asked nothing.',
-    )
-    assert_true(
-        resolve_pending_generated_file_format('', CLARIFICATION_REPLY) is None,
-        'Expected an empty reply to carry no pending request.',
-    )
+    assert resolve_pending_generated_file_format('actually make it a pdf', CLARIFICATION_REPLY) is None
+    assert resolve_pending_generated_file_format('yes, one row per sample', 'Here are the results.') is None
+    assert resolve_pending_generated_file_format('', CLARIFICATION_REPLY) is None
 
 
-def _build_compact_citation(artifact_id, plugin_name, function_name, function_result):
-    """Compact a citation exactly the way the chat pipeline stores it on a message."""
-    import types
-
-    if 'functions_azure_maps' not in sys.modules:
-        # functions_message_artifacts only needs this for map payloads, and importing the real
-        # module pulls in config.py and a live Cosmos client.
-        azure_maps_stub = types.ModuleType('functions_azure_maps')
-        azure_maps_stub.refresh_azure_maps_citation_payload = lambda payload: payload
-        sys.modules['functions_azure_maps'] = azure_maps_stub
-
-    from functions_message_artifacts import build_compact_agent_citation
-
-    return build_compact_agent_citation(
-        {
-            'plugin_name': plugin_name,
-            'function_name': function_name,
-            'success': True,
-            'function_result': function_result,
-        },
-        artifact_id=artifact_id,
-    )
-
-
-def test_row_count_estimate_survives_citation_compaction():
-    """The cheap scan depends on compaction keeping a usable row signal on the message."""
-    print('Testing compacted row-count estimate...')
+def test_csv_guidance_states_the_contract():
+    """The CSV guidance says where the file's rows come from, and how to name a result."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    compact_citation = _build_compact_citation(
-        'm1_artifact_2',
-        'YamcsPlugin',
-        'list_parameter_history',
-        {'instance': 'simulator', 'row_count': 900, 'rows': TELEMETRY_ROWS},
-    )
-
-    assert_true(
-        len(json.dumps(compact_citation)) < 4000,
-        'Expected the stored citation to stay compact.',
-    )
-    assert_true(
-        estimate_function_result_row_count(compact_citation) == len(TELEMETRY_ROWS),
-        'Expected the compacted citation to still report its full row count.',
-    )
-
-    unlabeled_citation = _build_compact_citation(
-        'm1_artifact_3',
-        'YamcsPlugin',
-        'list_parameter_history',
-        {'rows': TELEMETRY_ROWS},
-    )
-    assert_true(
-        estimate_function_result_row_count(unlabeled_citation) == len(TELEMETRY_ROWS),
-        'Expected the truncated row list marker to restore the full count.',
-    )
-
-
-def test_reach_back_prefers_the_dataset_over_newer_lookups():
-    """A newer memory or discovery call must not outrank the dataset a request means."""
-    print('Testing prior-turn action selection...')
-    assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    assistant_messages = [
-        {
-            'id': 'm3',
-            'agent_citations': [_build_compact_citation(
-                'm3_artifact_1', 'FactMemoryPlugin', 'get_facts',
-                {'facts': [{'key': 'name', 'value': 'Paul'}]},
-            )],
-        },
-        {
-            'id': 'm2',
-            'agent_citations': [_build_compact_citation(
-                'm2_artifact_1', 'YamcsPlugin', 'list_instances',
-                {'rows': [{'name': 'simulator', 'state': 'RUNNING'}]},
-            )],
-        },
-        {
-            'id': 'm1',
-            'agent_citations': [
-                _build_compact_citation(
-                    'm1_artifact_1', 'YamcsPlugin', 'list_instances',
-                    {'rows': [{'name': 'simulator', 'state': 'RUNNING'}]},
-                ),
-                _build_compact_citation(
-                    'm1_artifact_2', 'YamcsPlugin', 'list_parameter_history',
-                    {'row_count': 450, 'rows': TELEMETRY_ROWS[:450]},
-                ),
-                _build_compact_citation(
-                    'm1_artifact_3', 'YamcsPlugin', 'list_parameter_history',
-                    {'row_count': 450, 'rows': TELEMETRY_ROWS[450:]},
-                ),
-            ],
-        },
-    ]
-
-    selected_citations = select_prior_turn_action_citations(assistant_messages)
-
-    assert_true(len(selected_citations) == 2, 'Expected both pages of the dataset action.')
-    assert_true(
-        [citation['artifact_id'] for citation in selected_citations] == ['m1_artifact_2', 'm1_artifact_3'],
-        'Expected only the dataset artifacts to be selected for hydration.',
-    )
-    assert_true(
-        all(citation['function_name'] == 'list_parameter_history' for citation in selected_citations),
-        'Expected discovery and memory lookups to be skipped.',
-    )
-
-
-def test_reach_back_falls_back_to_the_only_rows_available():
-    """When no turn holds a dataset, the most recent rows are still better than nothing."""
-    print('Testing prior-turn fallback selection...')
-    assert_app_version_at_least(IMPLEMENTED_VERSION)
-
-    assistant_messages = [
-        {'id': 'm2', 'agent_citations': [_build_compact_citation(
-            'm2_artifact_1', 'DirectoryPlugin', 'list_people',
-            {'rows': [{'Name': 'Ada'}, {'Name': 'Grace'}]},
-        )]},
-        {'id': 'm1', 'agent_citations': []},
-    ]
-
-    selected_citations = select_prior_turn_action_citations(assistant_messages)
-
-    assert_true(len(selected_citations) == 1, 'Expected the only available action to be selected.')
-    assert_true(
-        selected_citations[0]['artifact_id'] == 'm2_artifact_1',
-        'Expected the most recent available rows to be used.',
-    )
-    assert_true(
-        select_prior_turn_action_citations([]) == [],
-        'Expected an empty history to select nothing.',
-    )
-
-
-def test_csv_guidance_states_the_publication_contract():
-    """CSV must receive the same publication contract JSON and XML already state."""
-    print('Testing CSV publication guidance parity...')
-    assert_app_version_at_least(IMPLEMENTED_VERSION)
-
     csv_guidance = build_generated_file_output_guidance('create a csv')
-    assert_true(
-        'attaches the file after generation' in csv_guidance,
-        'Expected CSV guidance to state that the server attaches the artifact.',
-    )
-    assert_true(
-        'cannot create or attach files' in csv_guidance,
-        'Expected CSV guidance to forbid claiming files cannot be attached.',
-    )
-    assert_true(
-        'do not paste a sample of the rows' in csv_guidance,
-        'Expected CSV guidance to forbid pasting a row sample instead of the artifact.',
-    )
-    assert_true(
-        'ask exactly one concise clarification' in csv_guidance,
-        'Expected the existing one-clarification rule to survive.',
-    )
-    assert_true(
-        build_generated_file_output_guidance('summarize the selected sources') == '',
-        'Expected non-artifact requests to receive no generated-file guidance.',
-    )
+    assert "The file's rows are the rows you name, and only those" in csv_guidance
+    assert 'GeneratedFile.use_action_result' in csv_guidance
+    assert 'With neither, no file is made, and the saved reply says so.' in csv_guidance
+    assert 'cannot create or attach files' in csv_guidance
+    assert 'do not say a file is attached' in csv_guidance
+    assert 'ask exactly one concise clarification' in csv_guidance
+    assert build_generated_file_output_guidance('summarize the selected sources') == ''
 
 
 def run_tests() -> bool:
     tests = [
-        test_pasted_sample_does_not_replace_authorized_rows,
-        test_deliberate_assistant_table_still_wins,
-        test_partial_excerpt_of_larger_result_is_still_replaced,
+        test_a_named_result_replaces_a_pasted_sample,
+        test_a_reply_table_is_the_file_when_nothing_is_named,
+        test_action_rows_nobody_named_never_become_the_file,
         test_clarification_turn_publishes_no_artifact,
-        test_answered_turn_still_publishes_action_rows,
-        test_discovery_calls_do_not_dilute_the_retrieved_dataset,
-        test_paged_calls_to_one_action_stay_one_dataset,
-        test_followup_request_reuses_earlier_turn_rows,
-        test_current_turn_rows_are_never_double_counted,
-        test_answering_the_clarification_publishes_the_csv,
+        test_named_pages_are_one_dataset_without_discovery_rows,
+        test_a_name_the_turn_does_not_resolve_is_a_typed_finding,
+        test_a_selection_that_no_longer_resolves_makes_no_file,
+        test_only_the_last_successful_selection_names_the_rows,
+        test_a_tabular_result_is_named_like_any_other,
+        test_answering_the_clarification_publishes_the_named_rows,
         test_pending_clarification_does_not_override_a_new_request,
-        test_row_count_estimate_survives_citation_compaction,
-        test_reach_back_prefers_the_dataset_over_newer_lookups,
-        test_reach_back_falls_back_to_the_only_rows_available,
-        test_csv_guidance_states_the_publication_contract,
+        test_csv_guidance_states_the_contract,
     ]
 
     results = []
