@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.26 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.26 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.23 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.19 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.18 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -474,6 +475,22 @@ This page includes the latest release notes inline. Older release sections are s
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_appinsights.py`, `test_orchestration_run17_settings_binding.py`)
 
+### **(v1.0.56)**
+
+#### Bug Fixes
+
+*   **The Answer Check No Longer Questions Correct Answers For Its Own Reasons**
+    *   In test run 17, 30 delivered answers ended with "A final check of this answer could not confirm all of it:", and many of them were correct.
+    *   A slide deck's schema version, slide count, layout names and box measurements were checked as claims and listed with their internal paths. Only the fields an output's own schema marks as content are now checked: the deck's titles, notes, text, table cells and image and diagram descriptions. Validation is unchanged. A caveat never shows a JSON path or field name.
+    *   A proposal the person asked for, such as a site layout, is its own kind of claim. It rests on the claims it uses, as a conclusion does, and is not looked for in the sources.
+    *   A statement about the run's own work, such as "the internal memo was left unchanged", is checked against the run's record (its plan steps, their states and the files it made), not the sources. If it cannot be confirmed, the caveat says so in its own sentence.
+    *   Images, charts and files the run delivers with an answer count toward what the person asked for. An illustration that was made and shown is no longer reported as possibly not covered.
+    *   Questions and other parts written for the reader can be what was asked for. An answer whose requested "questions to ask next" were all there is no longer reported as missing them.
+    *   A sentence the planner told the answer step to state is still checked against the step's inputs; only text the server writes is left out.
+    *   Logging: `Answer check measured.` adds `proposal_claim_count`, `work_claim_count`, `delivered_count` and `delivered_item_count`. Records saved by the previous version of the check are not reused.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_generated_export_registry.py`, `test_orchestration_answer_check_caveats.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md`)
+
 ### **(v1.0.55)**
 
 #### New Features
@@ -640,12 +657,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The v0.261.001 cards move to the previous tier and the v0.250.001 cards join the archive. Saved visibility choices carry over, and the new user cards are visible by default.
     *   The documentation site's 1.0.0 guides and images are generated from the same catalog by `scripts/build_latest_release_docs.py`, and the modern interface gets a matching icon for `bi-phone`, which the tier introduced, instead of the fallback sparkle.
     *   (Ref: `support_menu_config.py`, `static/images/features/`, `latestFeatureIcons.ts`, `scripts/build_latest_release_docs.py`, `docs/_data/latest_release_features.yml`, `docs/latest-release/`, `docs/_data/media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `test_latest_features_v2_icon_coverage.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
-
-### **(v1.0.26)**
-
-#### Bug Fixes
-
-*   **Release 1.0.0 Is No Longer Filed Under Earlier Releases**
-    *   The release notes pages fold old 0.x releases into one "Earlier releases" page. The rule read only a release's minor number, so once the 1.0 line had more releases than the 12 the index shows, v1.0.0 (minor 0) was written to that page, described as "release notes for earlier versions: 1.0.0".
-    *   Only 0.x releases at or below 0.215 now count as earlier. 1.0 releases past the 12 on the index go to a 1.0 series page (`v1.0.md`), and the index links them there.
-    *   (Ref: `scripts/build_release_notes_pages.py`, `test_docs_release_notes_earlier_major_line.py`, `RELEASE_NOTES_EARLIER_RELEASES_MAJOR_LINE_FIX.md`)

@@ -2,7 +2,7 @@
 # test_orchestration_server_continuation_approval.py
 """
 Functional test for the approval record of an attempt the server continues by itself.
-Version: 1.0.55
+Version: 1.0.56
 Implemented in: 1.0.50
 Corrections scripted as the candidate object a correction is asked for, in: 1.0.55
 
