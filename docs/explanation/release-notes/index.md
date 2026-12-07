@@ -20,7 +20,8 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.70 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.67 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.64 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.48 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.46 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.42 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -463,7 +464,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.70)**
+### **(v1.0.74)**
 
 #### Bug Fixes
 
@@ -487,6 +488,15 @@ This page includes the latest release notes inline. Older release sections are s
     *   Once any of the four parts is set up, the V2 workspace, AI Search, Embeddings and Document Intelligence sections show a checklist of all four, each marked met or missing, with what to do and a link to its section.
     *   It shares its requirement row with "Chat with this dashboard" and reads a new admin-only route, `GET /api/v2/admin/document-readiness`. It refreshes after each save.
     *   (Ref: `DocumentReadinessCard.tsx`, `ReadinessRequirementRow.tsx`, `DashboardChat.tsx`, `AdminSettingsPage.tsx`, `SettingsSection.tsx`, `route_backend_v2.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
+### **(v1.0.72)**
+
+#### Bug Fixes
+
+*   **Full Functional Suite On The Development To Staging Merge**
+    *   `test_generated_artifact_paging_and_guidance.py` expects four uses of `_resolve_generated_file_guidance_format(`: the definition, the two chat paths, and the form continuation's file publication added in 1.0.59. It counted three, and only the full suite runs it.
+    *   `test_action_credentials_chat_reconstruction.py` held 24 cold-subprocess probes and ran for 14 to 15 minutes in the full suite, against the 900-second per-file limit, until a run went over. Its profile, identity and rejected-change scenarios moved unchanged to `test_action_credentials_chat_reconstruction_lifecycle.py`, 12 probes in each file.
+    *   (Ref: `test_generated_artifact_paging_and_guidance.py`, `test_action_credentials_chat_reconstruction.py`, `test_action_credentials_chat_reconstruction_lifecycle.py`, `run_tests.py`)
 
 ### **(v1.0.69)**
 
@@ -655,17 +665,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The turn ledger's `started` entry adds `approval_mode` and `approval_run_id`. The turn record export adds each attempt's `approval`, with `approver` `person` or `system` and no user ids. In the V2 interface such an attempt has no countdown and nothing to approve. Its plan card says it started automatically under the approval given this turn.
     *   Not yet measured by a run in the deployed app.
     *   (Ref: `functions_orchestration_approval.py`, `functions_orchestration_recovery.py`, `functions_orchestration_plan_revisions.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `functions_orchestration_turn_ledger.py`, `orchestrationPlan.ts`, `OrchestrationPlanCard.tsx`, `test_orchestration_server_continuation_approval.py`, `test_v2_orchestration_automatic_continuation_approval.mjs`, `ORCHESTRATION_SERVER_CONTINUATION_APPROVAL_FIX.md`)
-
-### **(v1.0.48)**
-
-#### Bug Fixes
-
-*   **Yamcs Functions Read Only The Instance The Action Is Configured For**
-    *   Every Yamcs function except `list_instances` took an optional `instance` argument. In a test run, a chat agent asked about a spacecraft's battery voltage passed the spacecraft's name as the instance. The server had no instance by that name, the call was refused, and the agent stopped without reading anything.
-    *   No Yamcs function takes an instance now. Each one reads the instance set on the action, as calls without the argument already did. The argument is gone from the tool schemas the chat agent and the orchestration action step build, and from the plugin's method list.
-    *   The refusal for an unknown instance argument is removed, because no call can name one. If a model still sends `instance`, Semantic Kernel answers that the argument is unexpected before the function runs, so nothing is read.
-    *   `list_instances` still lists the server's instances, and now also names the instance this action reads (`configured_instance`).
-    *   A parameter name that is neither a qualified name (`/SPACE/SYSTEM/Name`) nor a `NAMESPACE/NAME` alias, such as the test run's "Orbit-1 battery voltage", is now refused before anything is read, as the call's argument (`error_type: invalid_argument`, `code: parameter_name_not_qualified`). Before, it came back as a `validation` error, which an orchestration action step recorded as one the model could not correct. `get_parameter_values`, `describe_parameter` and `list_parameter_history` all check names this way.
-    *   To read another instance, add another Yamcs action. The agent then chooses the action, not an instance name. Both action editors say so in the instance field's help. Saved actions keep working unchanged.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `yamcs_plugin.py`, `_plugin_modal.html`, `workspaceActionRegistry.ts`, `yamcs_plugin.additional_settings.schema.json`, `test_yamcs_no_instance_argument.py`, `test_yamcs_parameter_name_refusal.py`, `test_orchestration_run13_findings.py`, `YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md`)
