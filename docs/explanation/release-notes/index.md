@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.27 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.27 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.26 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.23 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.19 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -457,6 +458,24 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.61)**
+
+#### Bug Fixes
+
+*   **Appearance Settings No Longer Stop A Run In Flight**
+    *   A run is bound to the settings it started with, and its next attempt is refused when they change. In one test run, an administrator turned off the app title on public pages, and two turns lost their next attempt.
+    *   The binding now leaves out the 48 settings of the Admin Settings Appearance group: branding, notices, the landing page, custom pages and external links. No orchestration module reads them. Every other setting still binds the run as before.
+    *   (Ref: `functions_settings_runtime_state.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_run17_settings_binding.py`, `RUN17_SETTINGS_BINDING_AND_SDK_LOGGING_FIX.md`)
+*   **An Attempt The Server Can Never Start Ends Instead Of Waiting**
+    *   When admission refused the server's own next attempt because its saved context changed, the attempt was handed back to the person as waiting for approval. Running it would have been refused again, and the page showed the turn as working for 50 minutes.
+    *   That attempt now ends as failed (`context_unavailable`), and the page shows the failure. Any other refusal is still handed back to the person. The 409 `recovery_unavailable` response now includes `reason_code`.
+    *   (Ref: `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `test_orchestration_run17_settings_binding.py`)
+*   **Azure SDK Request Logging Kept At Warning**
+    *   In one test run, the Azure SDK's own loggers sent 5.3 million records to Application Insights against the application's 26,000: one for every Cosmos DB, Search and identity request, and one for each telemetry upload.
+    *   Those loggers are now set to WARNING when Application Insights logging is set up, in the web app, the scheduler and after an admin settings save. Their warnings and errors still arrive. The application's own records and request telemetry are unchanged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_appinsights.py`, `test_orchestration_run17_settings_binding.py`)
+
 ### **(v1.0.57)**
 
 #### Bug Fixes
@@ -642,14 +661,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   A failed mirror of an answer is now logged with the run's other records, with the run's hashed ids. A question's mirror keeps the collaboration record.
     *   Codes, the error's type and its code location only: no message text or user identifier.
     *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)
-
-### **(v1.0.27)**
-
-#### New Features
-
-*   **Latest Features For SimpleChat 1.0.0, For Users And Admins**
-    *   Support > Latest Features and the Admin Latest Features section of Admin Settings gain a 1.0.0 tier that rolls up every feature shipped after v0.261.053, the modern interface included: 17 cards for users and 13 for admins. Bug fixes are left out.
-    *   Each card has a summary, why it matters, numbered steps to try it, shortcut links and 1280 x 720 screenshots. Enterprise Connections for Microsoft 365 has no screenshot yet, because the build the screenshots were taken from predates that tab; the media status page lists it.
-    *   The v0.261.001 cards move to the previous tier and the v0.250.001 cards join the archive. Saved visibility choices carry over, and the new user cards are visible by default.
-    *   The documentation site's 1.0.0 guides and images are generated from the same catalog by `scripts/build_latest_release_docs.py`, and the modern interface gets a matching icon for `bi-phone`, which the tier introduced, instead of the fallback sparkle.
-    *   (Ref: `support_menu_config.py`, `static/images/features/`, `latestFeatureIcons.ts`, `scripts/build_latest_release_docs.py`, `docs/_data/latest_release_features.yml`, `docs/latest-release/`, `docs/_data/media_pending.yml`, `test_admin_latest_features_tab.py`, `test_latest_release_docs_structure.py`, `test_latest_features_v2_icon_coverage.py`, `LATEST_FEATURES_RELEASE_1_0_0.md`)
