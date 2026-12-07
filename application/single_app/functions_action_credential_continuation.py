@@ -3,6 +3,11 @@
 
 Only paused calls are resumed. Completed tool messages remain in the real SK
 history; uncertain calls are never restarted. This is not a chat-message retry.
+
+A chat agent's reply that would end its invocation before it consulted its own
+sources is given back to it with the typed finding ``knowledge_not_consulted``, as
+its question would be (``knowledge_finding_due``). It continues the same thread;
+nothing is run again.
 """
 
 from contextlib import aclosing, contextmanager
@@ -14,6 +19,7 @@ from typing import Callable
 
 from semantic_kernel.agents import ChatHistoryAgentThread
 from semantic_kernel.contents import ChatHistory, ChatMessageContent, FunctionCallContent, FunctionResultContent
+from semantic_kernel.contents.utils.author_role import AuthorRole
 from semantic_kernel.filters import FilterTypes
 
 from action_credential_contracts import ActionCredentialError
@@ -27,6 +33,8 @@ from functions_action_credentials import _continuation, authorize_conversation
 _journal = ContextVar("action_credential_journal", default=None)
 _call_id = agent_tool_call_id
 WAIT_MARKER = "simplechat_action_credentials_waiting"
+# Marks the thread message that gave the agent a finding in place of its reply (from 1.0.80).
+FINDING_MARKER = "simplechat_returned_finding"
 _services = None
 
 
@@ -83,6 +91,63 @@ def _thread_calls(history):
         for message in history.messages for item in message.items
         if isinstance(item, FunctionResultContent)
     ]
+
+
+def _thread_findings(history):
+    """The finding codes a restored thread holds as given to the agent in place of a reply."""
+    return [
+        str(message.metadata[FINDING_MARKER]) for message in history.messages
+        if isinstance(message.metadata, dict) and message.metadata.get(FINDING_MARKER)
+    ]
+
+
+def _knowledge_finding_due(journal):
+    if journal is None or journal.read_sources is None:
+        return None
+    # Both were imported when read_sources was set, in _journal_for.
+    from functions_agent_turn_scope import unconsulted_sources
+    from semantic_kernel_plugins.user_input_plugin import KNOWLEDGE_NOT_CONSULTED_CODE
+
+    if KNOWLEDGE_NOT_CONSULTED_CODE in journal.findings or any(
+        plugin_name in journal.interaction_plugins for plugin_name, _function_name in journal.calls
+    ):
+        return None
+    return unconsulted_sources(
+        journal.read_sources, journal.calls,
+        knowledge_result_count=(_continuation.get() or {}).get("knowledge_result_count"),
+    )
+
+
+def knowledge_finding_due():
+    """The agent's own sources, when ``knowledge_not_consulted`` is due now (from 1.0.80).
+
+    Due at the first end of a chat agent's invocation, by a question or by a reply, while it has
+    not consulted its own sources (``unconsulted_sources``), and once. An invocation ends once:
+    not after a question or a typed decline in it, nor after the finding was given in place of
+    a reply. All three hold across a form, from the restored thread. Only for the agent the chat
+    turn was sent to, where the question function is offered; ``None`` elsewhere.
+    """
+    return _knowledge_finding_due(_journal.get())
+
+
+def _reply_finding(journal):
+    """The finding given in place of the agent's reply, as a thread message, or ``None``.
+
+    The reply stays in the thread, and the agent continues its turn from it and the finding; the
+    person is never shown it. Written again, a reply stands.
+    """
+    if journal.pending is not None or journal.failure is not None:
+        return None
+    sources = _knowledge_finding_due(journal)
+    if sources is None:
+        return None
+    from semantic_kernel_plugins.user_input_plugin import KNOWLEDGE_NOT_CONSULTED_CODE, return_knowledge_finding
+
+    content = return_knowledge_finding(sources, held="reply")
+    journal.findings.append(KNOWLEDGE_NOT_CONSULTED_CODE)
+    return ChatMessageContent(
+        role=AuthorRole.SYSTEM, content=content, metadata={FINDING_MARKER: KNOWLEDGE_NOT_CONSULTED_CODE},
+    )
 
 
 async def _function_boundary(context, next):
@@ -153,6 +218,12 @@ class CredentialJournal:
         self.sources = []
         # Calls made in this invocation, in order; see invocation_calls.
         self.calls = []
+        # What the agent can read, where knowledge_not_consulted applies; the plugins of the
+        # question and the typed decline, either of which ends the invocation; and the findings
+        # given in place of its reply in this invocation. See knowledge_finding_due.
+        self.read_sources = None
+        self.interaction_plugins = frozenset()
+        self.findings = []
         install_credential_filters(kernel)
 
     @contextmanager
@@ -195,6 +266,7 @@ class CredentialJournal:
         history = ChatHistory.restore_chat_history(entry["history"])
         # Replaced, not extended: a resumed invocation loads its thread more than once.
         self.calls = _thread_calls(history)
+        self.findings = _thread_findings(history)
         return history
 
     def save(self, history, *, completed=False, response=None):
@@ -298,6 +370,8 @@ def _journal_for(agent, messages):
         file_plugin_name, file_plugin = continuation_services().create_file_plugin()
         if file_plugin_name not in agent.kernel.plugins:
             agent.kernel.add_plugin(file_plugin, plugin_name=file_plugin_name)
+    read_sources = None
+    interaction_plugins = frozenset()
     if descriptor.get("user_input_enabled") and interactive:
         # Only invocation-owned interactive kernels reach this path.
         from functions_agent_turn_scope import describe_read_sources
@@ -305,18 +379,22 @@ def _journal_for(agent, messages):
             UserInputPlugin, INTERACTIVE_INPUT_INSTRUCTIONS, USER_INPUT_PLUGIN_NAME, log_question_function_offered,
         )
 
+        if frame.depth == 0 and descriptor.get("mode") == "chat":
+            # What the agent the chat turn was sent to can read: its first question or reply in
+            # the invocation is given knowledge_not_consulted while it has not consulted it
+            # (from 1.0.80). Orchestration steps and delegated agents are unchanged.
+            read_sources = describe_read_sources(agent)
         function_present = USER_INPUT_PLUGIN_NAME in agent.kernel.plugins
         if not function_present:
-            # What the agent can read before it asks: the question's first call in the
-            # invocation is returned while those sources are unread (from 1.0.80).
             agent.kernel.add_plugin(
-                UserInputPlugin(read_sources=describe_read_sources(agent), invocation_calls=invocation_calls),
-                plugin_name=USER_INPUT_PLUGIN_NAME,
+                UserInputPlugin(sources_finding=knowledge_finding_due), plugin_name=USER_INPUT_PLUGIN_NAME,
             )
         # The agent's other interaction: a typed decline for a request outside its scope.
         scope_plugin_name, scope_plugin = continuation_services().create_scope_plugin()
         if scope_plugin_name not in agent.kernel.plugins:
             agent.kernel.add_plugin(scope_plugin, plugin_name=scope_plugin_name)
+        # A call to either ends the invocation the typed way; the decline has its own check.
+        interaction_plugins = frozenset({USER_INPUT_PLUGIN_NAME, scope_plugin_name})
         instructions = agent.instructions or ""
         instructions_present = instructions.endswith(INTERACTIVE_INPUT_INSTRUCTIONS)
         if not instructions_present:
@@ -330,9 +408,12 @@ def _journal_for(agent, messages):
             for message in (messages if isinstance(messages, list) else [messages])
         ],
     )
-    return CredentialJournal(
+    journal = CredentialJournal(
         agent.kernel, key, _signature(agent), frame.identity.user_id, frame.identity.conversation_id,
     )
+    journal.read_sources = read_sources
+    journal.interaction_plugins = interaction_plugins
+    return journal
 
 
 async def _prepare_agent(journal, agent, messages, kwargs):
@@ -357,6 +438,11 @@ async def invoke_credential_agent(agent, messages, **kwargs):
             return ChatMessageContent(role="assistant", content=journal.loaded["response"] or "")
         thread, kwargs = await _prepare_agent(journal, agent, messages, kwargs)
         result = await _invoke_agent(agent, **kwargs)
+        finding = _reply_finding(journal)
+        if finding is not None:
+            # The reply ended the invocation before the agent consulted its sources: it
+            # continues from its reply and the finding, and its next reply is the result.
+            result = await _invoke_agent(agent, **{**kwargs, "messages": [finding]})
         if journal.failure:
             raise journal.failure
         journal.collect_sources()
@@ -394,10 +480,29 @@ async def stream_credential_agent(agent, messages, **kwargs):
             yield ChatMessageContent(role="assistant", content=journal.loaded["response"] or "")
             return
         thread, kwargs = await _prepare_agent(journal, agent, messages, kwargs)
+        held = []
         async with aclosing(agent.invoke_stream(**kwargs)) as stream:
             async for result in stream:
-                if journal.pending is None and journal.failure is None:
-                    yield result
+                if journal.pending is not None or journal.failure is not None:
+                    continue
+                if _knowledge_finding_due(journal) is not None:
+                    # Held while the agent has not consulted its sources: if its reply ends the
+                    # stream first, the reply goes back to it with the finding (from 1.0.80).
+                    held.append(result)
+                    continue
+                while held:
+                    yield held.pop(0)
+                yield result
+        finding = _reply_finding(journal)
+        if finding is None:
+            while held:
+                yield held.pop(0)
+        else:
+            held.clear()
+            async with aclosing(agent.invoke_stream(**{**kwargs, "messages": [finding]})) as stream:
+                async for result in stream:
+                    if journal.pending is None and journal.failure is None:
+                        yield result
         if journal.failure:
             raise journal.failure
         journal.collect_sources()

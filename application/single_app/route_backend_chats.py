@@ -27626,11 +27626,14 @@ def register_route_backend_chats(bp):
                             prevent_replay=True,
                             usage_workspace=conversation_usage_workspace(conversation_item),
                             # The web results this turn gave the agent, when the person turned
-                            # web search on, and the file its reply owes (from 1.0.80).
+                            # web search on, the file its reply owes, and the document results
+                            # the chat's search gave it, from the person's selection or the
+                            # agent's assigned knowledge; zero when no search ran (from 1.0.80).
                             web_result_count=(
                                 len(web_search_citations_list or []) if web_search_enabled else None
                             ),
                             owed_file_format=requested_streamed_file_format or None,
+                            knowledge_result_count=len(search_results or []),
                         )
                         # Stream from agent using invoke_stream
                         yield emit_thought('agent_tool_call', f"Sending to agent '{agent_display_name_used or agent_name_used}'")

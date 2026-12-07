@@ -470,11 +470,18 @@ This page includes the latest release notes inline. Older release sections are s
 
 #### Bug Fixes
 
-*   **A Chat Agent Uses Its Own Sources Before It Declines Or Asks**
-    *   In run 18 a local agent declined a question its web results answered (AGT-05). It also asked the person before reading its own sources (AGT-01, AGT-06 and NASA-02 turn 3).
+*   **A Chat Agent Uses Its Own Sources Before It Declines, Asks Or Replies**
+    *   In run 18 a local agent declined a question its web results answered (AGT-05). It also asked the person before reading its own sources (AGT-01, AGT-06 and NASA-02 turn 3). In run 18A, AGT-01 and AGT-06 wrote instead that no handbook was available. Neither searched its documents; AGT-01 had read only telemetry.
     *   When the person turned web search on and the results reached the agent, the first `AgentScope.decline_request` in an invocation is returned to the agent. It gets the typed finding `web_results_provided`, with the result count, instead of declining. A second decline stands.
-    *   The first `UserInput.request_user_input` in an invocation is returned to the agent while it has assigned knowledge, or attached read actions it has not called yet. It gets the typed finding `knowledge_not_consulted`, with the knowledge counts and the names of the actions not called. Asked again, the question opens.
-    *   A per-invocation call record decides "first" and "not called" on both sides of a form. A form's continuation starts from the calls its saved thread holds.
+    *   The first time a chat agent would end its invocation before it consulted its own sources, it gets the typed finding `knowledge_not_consulted` instead, whether it ended with `UserInput.request_user_input` or with a reply. The finding lists the read actions it has not called and its knowledge counts. Asked again, the question opens. Written again, the reply stands.
+        *   Documents come first. The agent has them when the chat's search gave it document results this turn, from the person's selection or its assigned knowledge, or when it called a Document Search action.
+        *   An agent with a Document Search action has consulted its sources only once it has its documents. One without has consulted them once it has documents from the chat or called any read action.
+        *   An agent with no read action is never given the finding.
+        *   A question or a typed decline ends the invocation: no finding follows either.
+    *   A reply that goes back to the agent stays in its thread and is never shown. While the finding could still be due, the streamed reply is held. It reaches the page once the agent has consulted its sources.
+    *   A per-invocation record decides "first" and "consulted" on both sides of a form. A form's continuation starts from the calls and findings its saved thread holds.
+    *   Nothing reads the request or the reply, so a turn that needed no source also costs one more model call, such as a telemetry question to an agent that can also search documents. Its second reply stands.
+    *   It applies to the agent the chat turn was sent to, where the question function is offered. Orchestration steps and delegated agents are unchanged.
     *   Each finding is recorded in the turn's ledger. Its log record holds flags and counts only.
     *   (Ref: `agent_scope_plugin.py`, `user_input_plugin.py`, `functions_agent_turn_scope.py`, `functions_action_credential_continuation.py`, `agent_delegation_runtime.py`, `route_backend_chats.py`, `test_agent_paths_run18.py`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
 *   **A Yamcs Name Refusal Lists The Names The Call Can Use**

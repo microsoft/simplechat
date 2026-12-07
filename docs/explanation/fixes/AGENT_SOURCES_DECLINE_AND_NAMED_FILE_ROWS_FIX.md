@@ -26,6 +26,15 @@ workspace) and a read-only Yamcs action. Five agent cases failed.
    - AGT-01 opened its form about four seconds after the question function was offered, with
      no search first.
    - NASA-02 turn 3 asked for the CSV's columns before reading anything.
+
+   In run 18A (the same cases, repeated) AGT-01 and AGT-06 did not ask with the form. Each
+   wrote that it had no access to a selected handbook and asked the person to provide one, and
+   both failed. The saved replies show:
+   - the chat's search gave neither agent any document results;
+   - neither called its Document Search action, which found the handbook in run 18 once the
+     form was answered;
+   - AGT-01 had called its telemetry action three times. So an agent can read one source and
+     still say another is missing.
 4. **NASA-02 turn 3.**
    - The reply said the exception CSV had been generated. The saved outcome was
      `file_created: false`.
@@ -50,7 +59,9 @@ names cost the agent one more tool choice, and in run 18 it asked the person ins
 
 1.0.59 added `runtime.agent.scope` to the agent's turn context: its attached actions, as
 callable, and its assigned knowledge as counts. The behavior did not change. The question
-function opened a form whatever the agent had read in the invocation.
+function opened a form whatever the agent had read in the invocation, and a reply ended the
+invocation whatever the agent had read. An agent can end its turn before reading in two ways,
+with the form or in prose, and a check on the form alone left the prose way open (run 18A).
 
 ### 4. Phrase lists decided whether action rows could become the file
 
@@ -113,7 +124,12 @@ the instance's parameter list through the same read `list_parameters` makes.
 
 The named parameters are never read on a refusal.
 
-### A first question with unread sources is returned as a finding (4c)
+### A first question or reply before the agent consults its sources is returned as a finding (4c)
+
+One outcome, whichever way the agent ends its turn: the first time a chat agent would end its
+invocation before it has consulted its own sources, by a question or by a reply, it is given the
+typed finding `knowledge_not_consulted` instead, and continues. Asked again, the question opens.
+Written again, the reply stands. Nothing reads the request or the reply.
 
 **Per-invocation call record.** `invocation_calls()` in
 `functions_action_credential_continuation.py` lists each call made earlier in the running agent
@@ -130,18 +146,71 @@ lists what the agent can read, from its configuration:
 
 - its enabled assigned knowledge, as counts and flags;
 - each attached action whose stored type only reads, or that is the native Document Search,
-  with the plugin name the model calls it by.
+  with the plugin name the model calls it by and `searches_documents` (true for the native
+  Document Search).
 
-**When the question is returned.** The continuation builds `UserInputPlugin` with those sources
-and the reader of the invocation's call record (`invocation_calls`). It passes the reader in
-because the plugin module must not import the continuation, which imports it. The first
-`request_user_input` in an invocation returns a typed finding while the agent has assigned
-knowledge, or has a read action it has not called in the invocation:
-`{"error_code": "knowledge_not_consulted", "question_opened": false, "assigned_knowledge": {...},
-"actions_not_called": [{"name", "plugin_name"}], "question_opens_if_asked_again": true}`.
+**Consulted.** `unconsulted_sources(read_sources, calls, knowledge_result_count=...)` in the
+same module is the one condition, for both ways. Documents come first:
 
-The ledger records the finding (rule `first_question_in_invocation`). The log holds flags and
-counts only. Asked again, the question opens.
+- The agent has its documents when the chat's search gave it document results this turn, or
+  when it called one of its Document Search actions. The chat's results count whatever selected
+  the documents: the person, or the agent's assigned knowledge (run 18A NASA-01 answered from the
+  handbook the person selected, and called no action). The streaming route passes that count to
+  `prepare_agent_execution(knowledge_result_count=...)`, and the continuation descriptor keeps
+  it, as it keeps the web result count.
+- An agent with a Document Search action has consulted its sources only once it has its
+  documents, whatever else it called. Run 18A AGT-01 read telemetry, then wrote that the handbook
+  its Document Search could read was missing.
+- An agent with no Document Search action has consulted its sources once it has documents from
+  the chat, or once it called any of its read actions. Which of them fits the request is the
+  agent's choice.
+- With no read action, nothing is due: the agent would have nothing to search with.
+
+The finding lists only the read actions the agent has not called.
+
+**Once per invocation.** An invocation ends once. `knowledge_finding_due()` gives the condition's
+sources only while none of these has happened earlier in the invocation:
+
+- a question, or a typed decline (`AgentScope.decline_request`, which has its own check), read
+  from the call record. The journal holds the plugin names of the two functions it offered;
+- the finding given in place of a reply, from the journal's `findings`. On a form's continuation
+  this is read back from the restored thread, by the message's `simplechat_returned_finding`
+  metadata.
+
+**Where it applies.** The agent the chat turn was sent to (depth 0), in a chat-mode invocation
+where the question function is offered: the V2 chat stream and its form and credential
+continuations. Orchestration steps and delegated agents are unchanged.
+
+**The question.** The continuation builds `UserInputPlugin` with `knowledge_finding_due`. It
+passes the function in because the plugin module must not import the continuation, which
+imports it. The first `request_user_input` returns the finding as the function's result.
+
+**The reply.** After the agent's stream or call ends with a reply, the continuation asks
+`knowledge_finding_due()`. When the finding is due:
+
+- The reply stays in the agent's thread and is not delivered.
+- The finding follows it in the thread, as an application message carrying the JSON below.
+- The agent continues the same thread. Nothing is run again, and its next reply is the
+  invocation's result.
+
+While the finding could still be due, a streamed reply's text is held rather than sent to the
+page. The text reaches the page in order once the agent has consulted its sources, and is
+dropped if the reply goes back to the agent.
+
+**The finding.** Both ways carry the same fields, plus two saying what was held:
+
+`{"error_code": "knowledge_not_consulted", "assigned_knowledge": {...} | null,
+"knowledge_result_count": N | null, "actions_not_called": [{"name", "plugin_name",
+"searches_documents"}], ...}`
+
+- For a question: `"question_opened": false, "question_opens_if_asked_again": true`.
+- For a reply: `"reply_delivered": false, "reply_stands_if_written_again": true`.
+
+**Records.** `return_knowledge_finding` in `user_input_plugin.py` records it for both: one
+ledger finding entry (rule `first_end_of_invocation`), and one log record,
+`[AGENT_SOURCES] An agent's question or reply was returned to it`. The record holds `held`
+(`question` or `reply`), flags and counts only (`actions_not_called_count`). It never holds an
+action name or the reply's text.
 
 ### One contract for a file's rows (4d)
 
@@ -233,19 +302,23 @@ There is no fallback path.
 
 - `application/single_app/semantic_kernel_plugins/agent_scope_plugin.py` (4a)
 - `application/single_app/semantic_kernel_plugins/yamcs_plugin.py` (4b)
-- `application/single_app/semantic_kernel_plugins/user_input_plugin.py` and
-  `application/single_app/functions_agent_turn_scope.py` (4c)
+- `application/single_app/semantic_kernel_plugins/user_input_plugin.py` (4c: the question,
+  and `return_knowledge_finding` for both ways) and
+  `application/single_app/functions_agent_turn_scope.py` (4c: `describe_read_sources`,
+  `unconsulted_sources`)
 - `application/single_app/functions_action_credential_continuation.py` (`invocation_calls`,
-  the thread's calls on a continuation, and the file function offered beside the question form)
+  the thread's calls and findings on a continuation, `knowledge_finding_due`, the reply's
+  finding on both invoke paths with the streamed reply held, and the file function offered
+  beside the question form)
 - `application/single_app/functions_action_credential_runtime.py` (configures
   `create_file_plugin`)
 - `application/single_app/agent_delegation_runtime.py` (`web_result_count`,
-  `owed_file_format`)
+  `owed_file_format`, `knowledge_result_count`)
 - `application/single_app/semantic_kernel_plugins/generated_file_plugin.py` (new, 4d)
 - `application/single_app/functions_generated_file_exports.py` (the contract, the named-result
   resolver, the guidance; the phrase checks and the server's row choice removed)
-- `application/single_app/route_backend_chats.py` (the agent's web result count and owed file,
-  the owed-file outcome and note, the reach-back removed)
+- `application/single_app/route_backend_chats.py` (the agent's web result count, owed file and
+  knowledge result count, the owed-file outcome and note, the reach-back removed)
 - `application/single_app/agent_interaction_contracts.py` (`REPLY_NO_FILE_NOTE`)
 - `application/single_app/config.py` (1.0.80)
 
@@ -272,7 +345,7 @@ There is no fallback path.
 
 ## Validation
 
-**`test_agent_paths_run18.py` (12 tests):**
+**`test_agent_paths_run18.py` (19 tests):**
 
 - The first decline with web results is returned and a second stands. Only the agent given web
   results is told.
@@ -280,6 +353,24 @@ There is no fallback path.
 - The first question with unread sources is returned, and asking again opens it. This holds
   across a form's continuation, with a single finding.
 - A question after the agent read its sources opens at once.
+- The finding is due only while the agent has not consulted its sources: documents first for an
+  agent with a Document Search action, any read for one without, never after document results
+  from the chat. It needs a read action to search with, and it is due once per invocation, not
+  after a question or a typed decline.
+- A reply before the agent read its sources goes back with the finding, and written again it
+  stands; nothing is read for the agent, and the log holds no action name or reply text.
+- A reply after a read, or after the chat's search gave document results, is delivered at once.
+- An agent with a Document Search action that read only telemetry gets the finding, listing only
+  its Document Search; with document results from the chat, its telemetry answer is delivered at
+  once (run 18A AGT-01).
+- A reply after a typed decline is delivered at once (run 18A AGT-03).
+- A delegated agent, an orchestration step and an agent not offered the question function are
+  not given the finding.
+- After a reply was returned, a question opens at once, and the form's saved thread carries the
+  record, so the reply after the answer stands.
+- A streamed reply is held while the agent has not consulted its sources: the returned reply
+  never reaches the page, and text written before a read is delivered in order once the read is
+  made.
 - The turn gives its agent the web result count and the owed file. The file function is offered
   only to the agent whose reply owes a file.
 - An agent names its action result as the file's rows.
@@ -306,8 +397,23 @@ chat route, guided-input, continuation, tabular and workflow-handoff files. The 
 check reports no review gaps.
 
 **Not yet measured in the deployed app.** Whether the model now answers from its web results,
-uses the listed names, reads its sources before asking, and names its result for the CSV is
-verified in run 19.
+uses the listed names, reads its sources before asking or replying, and names its result for the
+CSV is verified in run 19.
+
+**Cost.** A chat agent that ends a turn before it consulted its sources now makes one more model
+call, and its first reply is not streamed: the page shows the reply it writes after the finding.
+Nothing reads the request, so turns that needed no source take this path too:
+
+- a greeting, or a follow-up the agent answers from the conversation;
+- for an agent with a Document Search action, a turn it answers from another action alone with no
+  document results from the chat, such as a telemetry question. AGT-01's failing turn and such a
+  turn have the same typed facts, so the finding cannot tell them apart; the agent writes its
+  reply again and it stands;
+- for an agent with a Document Search action, a turn it answers from web results alone (run 18A
+  AGT-05's shape).
+
+A turn the chat's search gave documents, or that the agent ended with a typed decline, is
+unchanged.
 
 ## Remaining Phrase Checks (Follow-Up)
 

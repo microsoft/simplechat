@@ -1,11 +1,15 @@
 # user_input_plugin.py
 """Interactive questions, scoped to a retained V2 local-agent execution.
 
-The first question in an invocation is returned to the agent as the typed finding
-``knowledge_not_consulted`` while the agent has assigned knowledge, or attached read actions
-it has not called in that invocation (from 1.0.80; in run 18 AGT-01, AGT-06 and NASA-02 asked
-the person before reading their own sources). The finding lists the knowledge counts and the
-actions not yet called. Asked again, the question opens.
+The first time a chat agent would end its invocation before it consulted its own sources, by a
+question or by a reply, it is given the typed finding ``knowledge_not_consulted`` instead (from
+1.0.80; in run 18 AGT-01, AGT-06 and NASA-02 asked the person before reading their own sources,
+and in run 18A AGT-01 and AGT-06 wrote that the handbook was missing, unsearched). The finding
+lists the read actions it has not called, its assigned knowledge counts and how many document
+results the chat's search gave it. Asked again, the question opens; written again, the reply
+stands. The condition is ``functions_agent_turn_scope.unconsulted_sources`` and the
+once-per-invocation record is the continuation's ``knowledge_finding_due``;
+``return_knowledge_finding`` records it for both.
 """
 
 import json
@@ -25,7 +29,13 @@ from functions_user_input import question_run_state, request_user_input
 USER_INPUT_PLUGIN_NAME = "UserInput"
 REQUEST_FUNCTION_NAME = "request_user_input"
 KNOWLEDGE_NOT_CONSULTED_CODE = "knowledge_not_consulted"
-KNOWLEDGE_NOT_CONSULTED_RULE = "first_question_in_invocation"
+# Due once, at the invocation's first end, whether the agent ends it with a question or a reply.
+KNOWLEDGE_NOT_CONSULTED_RULE = "first_end_of_invocation"
+# What the finding held back, and what happens if the agent ends the same way again.
+KNOWLEDGE_FINDING_HELD = {
+    "question": {"question_opened": False, "question_opens_if_asked_again": True},
+    "reply": {"reply_delivered": False, "reply_stands_if_written_again": True},
+}
 
 
 INTERACTIVE_INPUT_INSTRUCTIONS = (
@@ -65,6 +75,33 @@ def log_question_function_offered(*, function_already_present, instructions_alre
     )
 
 
+def return_knowledge_finding(sources, *, held):
+    """``knowledge_not_consulted``, given to the agent in place of its question or its reply.
+
+    ``sources`` is what ``unconsulted_sources`` returned; ``held`` is ``question`` or ``reply``.
+    Recorded in the ledger of the turn this invocation runs in, and logged with flags and counts
+    only: never an action's name. Returned as JSON: the question function's result, or the thread
+    message the continuation gives the agent after its reply.
+    """
+    finding = {"error_code": KNOWLEDGE_NOT_CONSULTED_CODE, **sources, **KNOWLEDGE_FINDING_HELD[held]}
+    ledger, place = current_ledger()
+    ledger.append(
+        "step", "agent", "finding", identity=finding_identity(finding), code=KNOWLEDGE_NOT_CONSULTED_CODE,
+        rule=KNOWLEDGE_NOT_CONSULTED_RULE, outcome=FINDING_ASKED_AGAIN, count=1, **place,
+    )
+    log_event(
+        "[AGENT_SOURCES] An agent's question or reply was returned to it: it had not consulted its own sources.",
+        extra=_question_record(
+            "user_input_request" if held == "question" else "agent_reply",
+            finding_code=KNOWLEDGE_NOT_CONSULTED_CODE, held=held,
+            assigned_knowledge_enabled=bool(sources.get("assigned_knowledge")),
+            knowledge_result_count=sources.get("knowledge_result_count"),
+            actions_not_called_count=len(sources.get("actions_not_called") or []),
+        ),
+    )
+    return json.dumps({"finding": finding}, ensure_ascii=True)
+
+
 def _scalars(detail):
     """The part of a refusal's detail a log record holds: its counts, indexes, flags and codes."""
     return {key: value for key, value in detail.items() if type(value) in (bool, int, str)}
@@ -95,59 +132,24 @@ SPECIFICATION_FINDING_LIMIT = 2
 
 
 class UserInputPlugin:
-    def __init__(self, read_sources=None, invocation_calls=None):
+    def __init__(self, sources_finding=None):
         # One plugin is added to one kernel, and a kernel is built for one invocation.
         self._findings_returned = 0
-        # What the agent can read before it asks: describe_read_sources(agent), from its
-        # configuration, and the reader of the calls made earlier in the invocation. Both are
-        # given by the continuation that builds this plugin, which imports this module, so this
-        # module does not import it. None for a plugin built without an agent.
-        has_sources = isinstance(read_sources, dict) and callable(invocation_calls)
-        self._read_sources = read_sources if has_sources else None
-        self._invocation_calls = invocation_calls if has_sources else None
+        # The agent's own sources while it has not consulted them, when the finding is due:
+        # the continuation's knowledge_finding_due. Given by the continuation that builds this
+        # plugin, which imports this module, so this module does not import it. None for a
+        # plugin built without an agent.
+        self._sources_due = sources_finding if callable(sources_finding) else None
 
     def _sources_finding(self):
-        """The first question in an invocation, returned while the agent's sources are unread.
+        """The invocation's first end, as a question, returned while no own source is consulted.
 
-        ``None`` when a question was already asked in this invocation (on either side of a
-        form), or when the agent has no assigned knowledge and has called each read action.
+        ``None`` when the finding is not due: the agent consulted a source, has none to search
+        with, or already asked or was given the finding in this invocation (on either side of
+        a form). See ``knowledge_finding_due``.
         """
-        if self._read_sources is None:
-            return None
-        calls = self._invocation_calls() or ()
-        if (USER_INPUT_PLUGIN_NAME, REQUEST_FUNCTION_NAME) in calls:
-            return None
-        called_plugins = {plugin_name for plugin_name, _function_name in calls}
-        knowledge = self._read_sources.get("assigned_knowledge")
-        not_called = [
-            action for action in self._read_sources.get("read_actions") or []
-            if action.get("plugin_name") not in called_plugins
-        ]
-        if not knowledge and not not_called:
-            return None
-        finding = {
-            "error_code": KNOWLEDGE_NOT_CONSULTED_CODE, "question_opened": False,
-            "assigned_knowledge": knowledge,
-            "actions_not_called": [
-                {"name": action.get("name"), "plugin_name": action.get("plugin_name")} for action in not_called
-            ],
-            "question_opens_if_asked_again": True,
-        }
-        ledger, place = current_ledger()
-        ledger.append(
-            "step", "agent", "finding", identity=finding_identity(finding), code=KNOWLEDGE_NOT_CONSULTED_CODE,
-            rule=KNOWLEDGE_NOT_CONSULTED_RULE, outcome=FINDING_ASKED_AGAIN, count=1, **place,
-        )
-        log_event(
-            "[USER_INPUT] A question was returned to its author: its own sources are unread.",
-            extra=_question_record(
-                "user_input_request", finding_code=KNOWLEDGE_NOT_CONSULTED_CODE,
-                assigned_knowledge_enabled=bool(knowledge),
-                read_action_count=len(self._read_sources.get("read_actions") or []),
-                actions_not_called_count=len(not_called),
-            ),
-        )
-        return json.dumps({"finding": finding}, ensure_ascii=True)
+        sources = self._sources_due() if self._sources_due is not None else None
+        return None if sources is None else return_knowledge_finding(sources, held="question")
 
     def _specification_finding(self, error):
         """A fault in the specification goes back to the model that wrote it, as data.
