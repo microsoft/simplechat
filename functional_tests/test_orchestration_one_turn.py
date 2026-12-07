@@ -270,9 +270,12 @@ def test_the_page_holds_a_failed_attempt_only_when_the_server_says_the_turn_goes
     source = (APP_ROOT.parent / "v2_ui" / "src" / "lib" / "orchestrationController.ts").read_text(encoding="utf-8")
     hold = source[source.index("function holdFailedAttempt("):]
     hold = hold[:hold.index("\n}\n")]
-    # The failure is shown after all when no next attempt appears.
+    # The failure is shown after all when no next attempt appears. From 1.0.82 the attempt
+    # first stops counting as continuing, so its reply shows the failure and Retry again.
     assert "continueFailedRunAutomatically(conversationId, runId).then((followed) => {" in hold
-    assert "if (!followed) settleFailed();" in hold
+    assert "if (followed) return;" in hold
+    ended = hold[hold.index("if (followed) return;"):]
+    assert ended.index("updateRunRecovery(runId, { turn_continues: undefined });") < ended.index("settleFailed();")
     # One hold for one attempt: a second reader of the same run does not show its failure.
     assert "if (heldAttempts.has(key)) return;" in hold and "heldAttempts.delete(key);" in hold
     assert "if (heldAttempts.has(scopeKey(conversationId, runId))) return;" in source
