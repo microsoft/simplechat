@@ -1386,6 +1386,9 @@ CAPABILITY_REGISTRY = (
         'max_per_plan': 2,
         'adapter': CAPABILITY_WEB_SEARCH,
         'retry_on_transient': True,
+        # A search that stays unavailable after its retries may be left out: the answer is
+        # written from the other results and says web results were not available (1.0.89).
+        'answer_without_when_unavailable': True,
     },
     {
         'id': CAPABILITY_URL_FETCH,
@@ -2213,6 +2216,19 @@ def approval_floor_capability_ids():
     return frozenset(
         descriptor['id'] for descriptor in CAPABILITY_REGISTRY
         if descriptor.get('approval_floor') == APPROVAL_FLOOR_MANUAL
+    )
+
+
+def answer_without_when_unavailable_capability_ids():
+    """The capabilities an answer may be written without when their step stays unavailable.
+
+    A step of one of these that failed on a provider condition that passes, after its
+    retries, is left out of the plan that follows, and the answer says it was not available
+    (from 1.0.89). Read from the raw descriptors; only a real True marks a capability.
+    """
+    return frozenset(
+        descriptor['id'] for descriptor in CAPABILITY_REGISTRY
+        if descriptor.get('answer_without_when_unavailable') is True
     )
 
 

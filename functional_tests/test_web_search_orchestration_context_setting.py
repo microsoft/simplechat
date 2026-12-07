@@ -2,8 +2,8 @@
 # test_web_search_orchestration_context_setting.py
 """
 Functional test for the orchestration web search conversation context setting.
-Version: 1.0.91
-Implemented in: 1.0.91
+Version: 1.0.93
+Implemented in: 1.0.93
 
 This test ensures that an orchestrated web search sends only the user's current
 message unless an administrator turns on enable_chat_orchestration_web_search_context,
@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 SETTING_KEY = "enable_chat_orchestration_web_search_context"
-IMPLEMENTED_IN_VERSION = "1.0.91"
+IMPLEMENTED_IN_VERSION = "1.0.93"
 
 
 def _read(path):

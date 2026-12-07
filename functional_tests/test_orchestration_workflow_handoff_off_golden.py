@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.58
+Version: 1.0.89
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -29,6 +29,14 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 ``workflow_propose``; that one entry is checked, then left out of the comparison.
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
+
+Recaptured in 1.0.89 (model rate limits, repeated corrections and unavailable web searches from
+test run 18). Every difference is a line number in an ``error_site``: the schema gained the plan
+that answers without an unavailable web search, and the planner's calls gained the provider wait.
+
+Recaptured in 1.0.86 (an answer given two calculations of the same sources, run 18A). Every
+difference is an error_site line number in functions_orchestration_schema.py, which moved when
+the calculation-mode plan rule and two failure codes were added.
 
 Recaptured in 1.0.58 (relative dates read against the selected data's date range). Every
 difference is the planner's request_calendar paragraph, which now states each selected table's

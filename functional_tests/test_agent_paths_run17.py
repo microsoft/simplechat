@@ -29,7 +29,10 @@ CHAT_ROUTE_FILE = SINGLE_APP_DIR / "route_backend_chats.py"
 sys.path.insert(0, str(SINGLE_APP_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE  # noqa: E402
+from agent_interaction_contracts import (  # noqa: E402
+    AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE, REPLY_NO_FILE_NOTE,
+)
+from functions_generated_file_exports import has_generated_file_output  # noqa: E402
 from functions_action_manifest import bind_action_origin  # noqa: E402
 from functions_agent_turn_scope import describe_agent_scope  # noqa: E402
 from functions_assigned_knowledge import describe_assigned_knowledge  # noqa: E402
@@ -159,11 +162,15 @@ def test_chat_route_passes_the_agent_scope_to_the_context():
     assert loader.count("agent_obj.assigned_knowledge_scope = describe_assigned_knowledge(agent_cfg)") == 2
 
 
-def _finalizer(generated=None, assistant_file=None, owed="csv", background=""):
+def _finalizer(generated=None, assistant_file=None, owed="csv", background="", withheld=False):
     calls = []
     namespace = {
         "AGENT_EMPTY_REPLY_NOTE": AGENT_EMPTY_REPLY_NOTE,
         "AGENT_EMPTY_REPLY_NO_FILE_NOTE": AGENT_EMPTY_REPLY_NO_FILE_NOTE,
+        "REPLY_NO_FILE_NOTE": REPLY_NO_FILE_NOTE,
+        "ACTION_FILE_EXPORT": "file_export",
+        "action_withheld": lambda message, action, conversation_id=None: withheld,
+        "has_generated_file_output": has_generated_file_output,
         "XsdGeneratedOutputValidationError": type("XsdGeneratedOutputValidationError", (ValueError,), {}),
         "_resolve_generated_file_guidance_format": lambda message, conversation_id, user_id: owed,
         "maybe_create_generated_file_output": lambda **kwargs: calls.append(("file", kwargs)) or generated,
@@ -177,9 +184,15 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background=""):
         },
     }
     tree = ast.parse(CHAT_ROUTE_FILE.read_text(encoding="utf-8"), filename=str(CHAT_ROUTE_FILE))
-    nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-             and node.name in {"finalize_resumed_agent_reply", "_build_assistant_file_output_handoff"}]
-    assert len(nodes) == 2
+    # The owed-file outcome and its note (from 1.0.90) run with the finalizer.
+    names = {
+        "finalize_resumed_agent_reply", "_build_assistant_file_output_handoff",
+        "resolve_owed_file_outcome", "note_owed_file_not_made",
+    }
+    nodes = [node for node in tree.body if (isinstance(node, ast.FunctionDef) and node.name in names) or (
+        isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "OWED_FILE_NOTE_FORMATS" for target in node.targets)
+    )]
+    assert len(nodes) == 5
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
     return namespace["finalize_resumed_agent_reply"], calls
 
@@ -197,6 +210,7 @@ def test_a_continued_csv_request_ends_with_the_file():
     assert finished["metadata"]["generated_tabular_outputs"] == [csv_file]
     assert finished["metadata"]["agent_reply_outcome"] == {
         "reply_written": False, "owed_file_format": "csv", "file_created": True,
+        "file_failure_reported": False, "file_export_withheld": False,
     }
     # A written reply is kept beside the file.
     finish_written, _ = _finalizer(generated=csv_file)
@@ -210,7 +224,7 @@ def test_a_continued_request_whose_file_cannot_be_made_says_so():
     finished = finalize(user_message="Put the exceptions in a CSV.", reply="  ", conversation_id="c1",
                         user_id="owner", agent_citations=[])
     assert finished["content"] == AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format="CSV")
-    assert "CSV file this request asked for could not be made" in finished["content"]
+    assert "no CSV file was made" in finished["content"]
     assert finished["metadata"]["agent_reply_outcome"]["file_created"] is False
     # No file asked for: the existing note.
     plain, calls = _finalizer(owed="")

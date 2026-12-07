@@ -1333,14 +1333,41 @@ def _workflow_proposal_guidance(entry, outcome):
     )
 
 
-def compose_deliverable_guidance(step, images, workflow_proposals=None):
+def _made_files_guidance(files):
+    """What the answer is told about the files this run has already made (from 1.0.87).
+
+    ``files`` are the run's committed file cards (``committed_artifact_card``), the render
+    steps' own results. Each named file is stored and listed after the answer, so the answer
+    describes it as made. Before, the answer step was given nothing about the run's files and
+    wrote that they were not ready while the list after it showed both (run 18A, FAA-02).
+    """
+    made = []
+    for card in files or ():
+        if not isinstance(card, dict) or not isinstance(card.get('file_name'), str) or not card['file_name']:
+            continue
+        line = f"- {card['file_name']}, a {_format_label(card.get('output_format'))}"
+        if type(card.get('row_count')) is int and card['row_count'] >= 0:
+            line += f", {card['row_count']} rows"
+        if line not in made:
+            made.append(line)
+    if not made:
+        return None
+    return '\n'.join((
+        'This run has already made these files. Each is stored and is listed with its download '
+        'link after your answer, so it is ready now; describe it as made:',
+        *made[:40],
+    ))
+
+
+def compose_deliverable_guidance(step, images, workflow_proposals=None, files=None):
     """System guidance for an answer step, from its deliverables and its bound images.
 
     ``images`` lists the generated images this step received as inputs, each a dict with
     ``asset_id`` and ``title``. ``workflow_proposals`` maps each proposal step's id to what became
     of it (``functions_orchestration_workflows.workflow_proposal_outcome``); a step that reports a
-    proposal is told what the card after it shows (from 1.0.10). The guidance is built from
-    structured plan and run data only.
+    proposal is told what the card after it shows (from 1.0.10). ``files`` are the files the run
+    has made before this step, from the render steps' results; the step is told they are made
+    (from 1.0.87). The guidance is built from structured plan and run data only.
     """
     brief = step.get('deliverable_context') or []
     kinds = {
@@ -1348,6 +1375,9 @@ def compose_deliverable_guidance(step, images, workflow_proposals=None):
         for output in step.get('outputs') or () if isinstance(output, dict)
     }
     lines = []
+    made = _made_files_guidance(files)
+    if made:
+        lines.append(made)
     rendered = [entry for entry in brief if entry['relation'] == 'rendered_as' and entry.get('enabled', True)]
     for entry in rendered:
         lines.append(_rendered_output_guidance(entry, kinds.get(entry.get('output'))))

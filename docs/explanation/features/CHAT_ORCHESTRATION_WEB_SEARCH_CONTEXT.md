@@ -11,7 +11,7 @@ history is not sent.
 
 An administrator now decides which applies, and the notice users see says so.
 
-- **Version:** 1.0.91
+- **Version:** 1.0.93
 - **Dependencies:** Web Search (Foundry or Web IQ provider), Chat Orchestration (V2 interface)
 
 ## Technical Specifications

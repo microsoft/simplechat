@@ -437,7 +437,7 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
             "user_message": request, "resolved_message": request, "user_message_id": message_id,
             # The task's own instructions, without the earlier task's output, file sync context
             # or run time appended to the request. A web search sends this when conversation
-            # context in searches is off (from 1.0.91).
+            # context in searches is off (from 1.0.93).
             "web_search_request": str(workflow.get("task_search_query") or "").strip() or request,
             "user_message_fingerprint": normalized["fingerprint"], "turn_id": turn_id, "seeds": seeds,
             "conversation_context": build_conversation_snapshot([], None, turn_id=turn_id),

@@ -3,7 +3,7 @@
 """
 Functional test for the V2 chat notices (web search notice and AI notice).
 
-Version: 1.0.91
+Version: 1.0.93
 Implemented in: 0.261.028
 
 The server-rendered chat page renders two administrator-configured notices around the
@@ -122,7 +122,7 @@ def test_web_search_notice_requires_all_three_settings():
         "The default notice text must be a shared constant so V1 and V2 cannot fall back "
         "to different wording"
     )
-    # From 1.0.91 the shared resolver owns the fallback, and picks the built-in wording
+    # From 1.0.93 the shared resolver owns the fallback, and picks the built-in wording
     # that matches whether orchestrated searches may carry conversation context.
     assert "resolve_web_search_user_notice_text(public_settings)" in builder, (
         "The bootstrap builder must reuse the shared notice resolver"

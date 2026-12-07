@@ -1,8 +1,15 @@
 # functions_model_endpoint_diagnostics.py
-"""Correlated, user-safe Custom endpoint failures with server-side stack context."""
+"""Correlated, user-safe Custom endpoint failures with server-side stack context.
 
+A sanitized failure keeps the provider's Retry-After as a number of seconds (from 1.0.89), so
+the caller that waits before trying again can wait what the provider asked.
+"""
+
+import email.utils
 import logging
+import math
 import re
+import time
 import traceback
 import uuid
 from typing import Any
@@ -22,6 +29,54 @@ MODEL_INVOCATION_ERRORS = (
     APIError, httpx.HTTPError, requests.RequestException,
     HttpResponseError, ServiceRequestError, ServiceResponseError,
 )
+# The longest wait a provider's Retry-After is read as. A longer one is not a wait a request
+# can make, so it is not kept.
+MAX_RETRY_AFTER_SECONDS = 300
+
+
+def retry_after_seconds_from_headers(headers):
+    """The provider's Retry-After as whole seconds, or None.
+
+    Read the way the OpenAI SDK reads it: ``retry-after-ms`` first, then ``retry-after`` as a
+    number of seconds or an HTTP date. Only a wait above zero and at most
+    ``MAX_RETRY_AFTER_SECONDS`` is kept, rounded up to the next whole second.
+    """
+    if headers is None or not callable(getattr(headers, "get", None)):
+        return None
+    seconds = None
+    try:
+        seconds = float(headers.get("retry-after-ms")) / 1000
+    except (TypeError, ValueError):
+        raw = headers.get("retry-after")
+        try:
+            seconds = float(raw)
+        except (TypeError, ValueError):
+            parsed = email.utils.parsedate_tz(raw) if isinstance(raw, str) else None
+            if parsed is not None:
+                seconds = float(email.utils.mktime_tz(parsed) - time.time())
+    if seconds is None or not math.isfinite(seconds) or seconds <= 0 or seconds > MAX_RETRY_AFTER_SECONDS:
+        return None
+    return int(math.ceil(seconds))
+
+
+def retry_after_seconds_of(error):
+    """The Retry-After of a provider error or of a cause it was raised from, or None."""
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen and len(seen) < 4:
+        seen.add(id(current))
+        kept = getattr(current, "retry_after_seconds", None)
+        if type(kept) is int and 0 < kept <= MAX_RETRY_AFTER_SECONDS:
+            return kept
+        if isinstance(current, GenAIMilRequestError):
+            value = current.retry_after
+            if type(value) is int and 0 < value <= MAX_RETRY_AFTER_SECONDS:
+                return value
+        seconds = retry_after_seconds_from_headers(getattr(getattr(current, "response", None), "headers", None))
+        if seconds is not None:
+            return seconds
+        current = current.__cause__
+    return None
 
 
 def build_genai_mil_error(exception=None, *, status_code=None, headers=None):
@@ -69,8 +124,14 @@ class SanitizedModelEndpointError(RuntimeError):
         error_type="",
         request_stage="request",
         operation_effect_certainty=None,
+        retry_after_seconds=None,
     ):
         super().__init__(public_message)
+        # The provider's Retry-After in whole seconds, or None (from 1.0.89).
+        self.retry_after_seconds = (
+            retry_after_seconds if type(retry_after_seconds) is int
+            and 0 < retry_after_seconds <= MAX_RETRY_AFTER_SECONDS else None
+        )
         self.public_message = public_message
         self.correlation_reference = str(correlation_reference or "")
         self.status_code = status_code if type(status_code) is int and 100 <= status_code <= 599 else None
@@ -182,4 +243,5 @@ def build_sanitized_model_endpoint_error(
         error_type=type(exception).__name__ if exception is not None else "HTTPResponse",
         request_stage=request_stage,
         operation_effect_certainty=operation_effect_certainty,
+        retry_after_seconds=retry_after_seconds_of(exception) if exception is not None else None,
     )

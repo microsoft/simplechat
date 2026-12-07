@@ -761,7 +761,9 @@ def test_waiting_run_with_prepared_answer_keeps_saved_workflow_results_note(monk
             compose_step("draft"),
             render_step("report", "md", source="draft", output="answer"),
         ],
-        replies=[f"{COMPOSED_MARKER}: {EXCERPT_MARKER}", f"draft for {EXCERPT_MARKER}"],
+        # The report reads the draft, not the answer, so the draft and the report run before the
+        # answer (from 1.0.87): the draft takes the first reply.
+        replies=[f"draft for {EXCERPT_MARKER}", f"{COMPOSED_MARKER}: {EXCERPT_MARKER}"],
         final_response=input_binding("answer", "answer"),
     )
 

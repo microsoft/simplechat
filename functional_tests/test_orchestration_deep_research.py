@@ -1,11 +1,11 @@
 # test_orchestration_deep_research.py
 """
 Functional tests for bounded multi-query research in orchestration.
-Version: 1.0.91
+Version: 1.0.93
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 A failed search keeps the other searches' results in: 1.0.19
-Conversation context in searches only when an administrator allows it, in: 1.0.91
+Conversation context in searches only when an administrator allows it, in: 1.0.93
 
 Exercise the real adapter, shared search loop, query generator, and result contracts
 with model/search/page-fetch seams replaced. No Azure services or web pages are called.
@@ -254,7 +254,7 @@ class DeepResearchTests(unittest.TestCase):
 
     def test_follow_up_discovery_uses_resolved_request_without_forwarding_history(self):
         # The resolved request carries conversation context, so it is searched only when an
-        # administrator allows that (from 1.0.91); the default is covered further down.
+        # administrator allows that (from 1.0.93); the default is covered further down.
         self.settings['enable_chat_orchestration_web_search_context'] = True
         resolved = 'Find current roots artists with the stylistic range already requested.'
         self.context.user_message = 'Find more like those.'
