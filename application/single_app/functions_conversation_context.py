@@ -236,8 +236,14 @@ def build_conversation_context_snapshot(
     agent_display_name=None,
     agent_model=None,
     agent_provider=None,
+    agent_scope=None,
 ):
-    """Return a bounded snapshot of the current turn's non-credential metadata."""
+    """Return a bounded snapshot of the current turn's non-credential metadata.
+
+    ``agent_scope`` (functions_agent_turn_scope) states what the selected agent may read: its
+    description, attached actions and assigned knowledge. ``message_metadata`` describes the
+    chat's own retrieval for the turn, which does not gate the agent's attached actions.
+    """
     original_metadata = deepcopy(message_metadata) if isinstance(message_metadata, dict) else {}
     sanitized_metadata = _bounded_context_value(original_metadata)
     metadata_model_selection = (
@@ -285,6 +291,8 @@ def build_conversation_context_snapshot(
             'configured_model': selected_agent_model,
             'model_provider': selected_agent_provider,
         }
+        if isinstance(agent_scope, dict):
+            runtime['agent']['scope'] = _bounded_context_value(agent_scope)
         runtime['effective_model'] = selected_agent_model or configured_model
         runtime['fallback_model'] = configured_model
     else:

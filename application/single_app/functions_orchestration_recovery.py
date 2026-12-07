@@ -21,6 +21,8 @@ conversation deletion still reads it, to remove its saved data.
 Conversation cleanup reports safe failure stages and hashed correlations without
 logging provider text or changing the fail-closed deletion policy (0.261.306).
 Lost-acknowledgement probes tolerate lossless Cosmos numeric round trips (0.261.380).
+A next attempt the server starts itself is prepared approved, by the server, under the approval
+a person gave an earlier attempt, and never waits for approval (1.0.50).
 """
 
 import logging
@@ -39,6 +41,9 @@ from cosmos_document_utils import normalize_cosmos_document
 from content_screening.contracts import ScreeningError
 import functions_orchestration_runs as run_store
 from functions_appinsights import log_event, workflow_log_context
+from functions_orchestration_approval import (
+    automatic_continuation_approval, inherited_approval, retry_approval,
+)
 from functions_orchestration_checkpoints import (
     CHECKPOINT_VERSION, DEPENDENCY_STATE_FIELDS, LIFECYCLE_ID, OPTIONAL_STATE_FIELDS, STATE_FIELDS,
     CheckpointError, CheckpointStore, bound_action_catalog, context_binding, context_binding_parts, context_state,
@@ -1845,6 +1850,14 @@ def prepare_retry(
             'The revised plan adds to the approved plan and waits for approval.',
             code='approval_required', recovery=recovery,
         )
+    # The approval a person gave that an attempt the server starts continues under (from
+    # 1.0.50). An attempt that names none is not continued without the person.
+    inherited = inherited_approval(record) if server_continuation is True else None
+    if server_continuation is True and inherited is None:
+        raise RecoveryError(
+            'This attempt has no approval to continue under. Review it and retry if you want to.',
+            code='approval_unavailable', recovery=recovery,
+        )
     if record.get('recovery_version') != data['expected_version'] or recovery.get('current_run_id'):
         raise RecoveryError(
             'The recovery state changed. Reload this run.', code='recovery_changed',
@@ -1913,6 +1926,10 @@ def prepare_retry(
     if current.get('_etag') != record.get('_etag'):
         raise RecoveryError('The recovery state changed. Reload this run.', code='recovery_changed')
     child_id = f'run_{uuid.uuid4().hex}'
+    prepared_at = _now().isoformat()
+    # An attempt the server starts itself is approved when it is prepared and never waits for
+    # anyone; one the person asked for waits for them to run it (from 1.0.50).
+    child_status = 'approved' if server_continuation is True else 'awaiting_approval'
     child = run_store._strip_cosmos_metadata(deepcopy(record))
     for key in (
         'execution_steps', 'execution_lease', 'failure', 'failures', 'outcome',
@@ -1940,8 +1957,8 @@ def prepare_retry(
     ):
         child.pop(key, None)
     child.update({
-        'id': child_id, 'run_id': child_id, 'status': 'awaiting_approval',
-        'created_at': _now().isoformat(), 'started_at': None, 'completed_at': None,
+        'id': child_id, 'run_id': child_id, 'status': child_status,
+        'created_at': prepared_at, 'started_at': None, 'completed_at': None,
         'error': None, 'token_usage': {}, 'planning_token_usage': {},
         'artifacts': [], 'documents_touched': [], 'execution_steps': [],
         'retry_of_run_id': run_id, 'attempt_index': (record.get('attempt_index') or 1) + 1,
@@ -1975,13 +1992,15 @@ def prepare_retry(
             # The admission facts are read from the plan that runs. A plan written to follow
             # the failed attempt may hold other calculation steps than the approved one.
             child['generated_plan_admission'] = generated_plan_admission_stamp(child['plan'])
-    child['plan'].update({'run_id': child_id, 'status': 'awaiting_approval', 'edit_version': child['edit_version']})
+    child['plan'].update({'run_id': child_id, 'status': child_status, 'edit_version': child['edit_version']})
     for step in child['plan'].get('steps') or []:
         step['status'] = 'pending'
-    child['approval'] = {
-        **(child['plan'].get('approval') or {}), 'mode': 'manual', 'state': 'pending',
-        'approved_at': None, 'approved_by': None,
-    }
+    # Who approves the attempt: the server, under the approval a person gave the turn, for an
+    # attempt it starts itself; the person, when they run it, for every other.
+    child['approval'] = (
+        automatic_continuation_approval(child['plan'].get('approval'), inherited, prepared_at)
+        if server_continuation is True else retry_approval(child['plan'].get('approval'))
+    )
     child['plan']['approval'] = deepcopy(child['approval'])
     child['plan_summary'] = summarize_plan(child['plan'])
     child['execution_steps'] = _execution_steps(child)
@@ -2017,6 +2036,72 @@ def prepare_retry(
             ) from exc
         raise RecoveryError('Retry preparation could not be saved. Retry the same request.', status_code=503) from exc
     return _owned(child_id, user_id, conversation_id, authorize)
+
+
+_HAND_BACK_TRIES = 4
+
+
+def hand_back_server_continuation(run_id, user_id, conversation_id, *, authorize):
+    """Give an attempt the server prepared, and could not start, to the person (from 1.0.50).
+
+    It becomes what a retry the person asks for is: saved, not started, and waiting for them to
+    run it. The server's approval goes with the mark that the server is about to start it, so
+    nothing reads the attempt as approved until the person runs it and is recorded as its
+    approver. An attempt that has started, or that is no longer the server's to start, is left
+    as it is.
+
+    Returns what happened: ``released``, ``not_pending`` or ``busy``.
+    """
+    for _ in range(_HAND_BACK_TRIES):
+        record = _owned(run_id, user_id, conversation_id, authorize)
+        if (
+            record.get('server_continuation') is not True or record.get('started_at')
+            or record.get('completed_at') or record.get('status') not in ('approved', 'awaiting_approval')
+            or not isinstance(record.get('plan'), dict)
+        ):
+            return 'not_pending'
+        plan = deepcopy(record['plan'])
+        plan.update(status='awaiting_approval', approval=retry_approval(plan.get('approval')))
+        try:
+            _replace(record, {
+                'server_continuation': False, 'status': 'awaiting_approval', 'plan': plan,
+                'plan_summary': summarize_plan(plan), 'approval': deepcopy(plan['approval']),
+            })
+        except exceptions.CosmosAccessConditionFailedError:
+            continue
+        return 'released'
+    return 'busy'
+
+
+def close_server_continuation(run_id, user_id, conversation_id, *, authorize):
+    """End an attempt the server prepared and execution admission refused to run (from 1.0.61).
+
+    Admission refuses an attempt whose saved context no longer matches it with a code that
+    says to create a new plan. Running it again is refused the same way, so it is not the
+    person's to start: handed back, it waited for an approval no page asked for, and the page
+    that followed the turn showed it working for 50 minutes (run 17, TRE-10). It ends here as
+    a failed attempt that never started, with the failure a person can act on, so every
+    reader sees the turn end. An attempt that has started, or that is no longer the server's
+    to start, is left as it is.
+
+    Returns what happened: ``closed``, ``not_pending`` or ``busy``.
+    """
+    for _ in range(_HAND_BACK_TRIES):
+        record = _owned(run_id, user_id, conversation_id, authorize)
+        if (
+            record.get('server_continuation') is not True or record.get('started_at')
+            or record.get('completed_at') or record.get('status') not in ('approved', 'awaiting_approval')
+        ):
+            return 'not_pending'
+        try:
+            _replace(record, {
+                'server_continuation': False, 'status': 'failed', 'outcome': 'failed',
+                'failure': build_failure('context_unavailable'), 'completed_at': _now().isoformat(),
+            })
+        except exceptions.CosmosAccessConditionFailedError:
+            continue
+        return 'closed'
+    return 'busy'
 
 
 def log_binding_parts(record, context, plan, settings, outcome):

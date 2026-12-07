@@ -20,6 +20,7 @@ from agent_delegation_runtime import AgentExecution, conversation_usage_workspac
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
 from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.agents.runtime import InProcessRuntime
 from semantic_kernel.contents.chat_history import ChatHistory
@@ -458,6 +459,7 @@ from functions_chart_operations import (
     user_requested_chart_visualization,
 )
 from functions_conversation_cache import invalidate_conversation_cache_for_item
+from functions_agent_turn_scope import describe_agent_scope
 from functions_conversation_context import (
     CONVERSATION_CONTEXT_FUNCTION_NAME,
     CONVERSATION_CONTEXT_METADATA_TYPE,
@@ -602,9 +604,11 @@ from functions_message_block_revisions import (
 )
 from functions_block_revision_assist import (
     BlockAssistError,
+    assist_reader_message,
     normalize_instruction,
     request_block_edit,
 )
+from functions_model_connection_requests import read_model_selection
 # Aliased where the names collide with the block revision vocabulary above. The two are
 # deliberately separate: a diagram revision stores text, an image revision stores a blob.
 from functions_message_image_revisions import (
@@ -854,6 +858,7 @@ def _get_conversation_context_agent_fields(agent):
             'agent_display_name': None,
             'agent_model': None,
             'agent_provider': None,
+            'agent_scope': None,
         }
     if isinstance(agent, dict):
         agent_name = agent.get('name') or agent.get('selected_agent')
@@ -878,6 +883,9 @@ def _get_conversation_context_agent_fields(agent):
         'agent_display_name': agent_display_name,
         'agent_model': agent_model,
         'agent_provider': agent_provider,
+        # What the agent may read, from its configuration (run 17: an agent told only its
+        # name asked for a handbook its own action could read).
+        'agent_scope': describe_agent_scope(agent),
     }
 
 
@@ -3981,6 +3989,78 @@ def maybe_create_assistant_file_generated_output(
             'xsd_validation_sha256': validation.get('sha256') if validation else None,
         })
     return output_metadata
+
+
+def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations):
+    """Finish an agent reply written after the person answered the agent's form.
+
+    The first part of the turn ran through the streaming chat route, which tells an agent that
+    the server serializes the requested CSV, DOCX, PDF, JSON or XML file after the reply. The
+    form's continuation used to save only the agent's text, so that promise was never kept: in
+    run 17 (NASA-02 turn 3) the agent wrote nothing and no CSV was made. This runs the same
+    file publication the streaming route runs, with the turn's own request and the citations
+    of both parts of the turn, and returns what the saved reply says.
+
+    Returns ``content``, the reply's ``metadata`` (generated files and a typed
+    ``agent_reply_outcome``) and nothing else; the caller saves the message.
+    """
+    user_message = str(user_message or '')
+    reply = str(reply or '')
+    owed_format = (
+        _resolve_generated_file_guidance_format(user_message, conversation_id, user_id)
+        if user_message else ''
+    )
+    analysis_artifacts, tabular_outputs = [], []
+    content = reply
+    if user_message:
+        generated = maybe_create_generated_file_output(
+            user_question=user_message,
+            assistant_content=reply,
+            conversation_id=conversation_id,
+            function_results=agent_citations,
+            existing_outputs=[],
+        )
+        if generated:
+            analysis_artifacts.append(generated)
+            if generated.get('output_format') == 'csv':
+                tabular_outputs.append(generated)
+        try:
+            assistant_file = maybe_create_assistant_file_generated_output(
+                user_question=user_message,
+                assistant_content=reply,
+                conversation_id=conversation_id,
+                existing_outputs=analysis_artifacts + tabular_outputs,
+                function_results=agent_citations,
+                user_id=user_id,
+            )
+        except XsdGeneratedOutputValidationError:
+            assistant_file = None
+        if assistant_file:
+            analysis_artifacts.append(assistant_file)
+            content = _build_assistant_file_output_handoff(assistant_file)
+        background_handoff = _build_active_tabular_background_handoff_content(tabular_outputs)
+        if background_handoff:
+            content = background_handoff
+        elif generated and not content.strip():
+            # The file is the deliverable; an agent that wrote no words still gets a reply
+            # that names it, as a file written from the reply does.
+            content = _build_assistant_file_output_handoff(generated)
+    file_created = bool(analysis_artifacts)
+    if not content.strip():
+        content = (
+            AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format=owed_format.upper())
+            if owed_format else AGENT_EMPTY_REPLY_NOTE
+        )
+    metadata = _build_generated_analysis_metadata(
+        generated_analysis_artifacts=analysis_artifacts,
+        generated_tabular_outputs=tabular_outputs,
+    )
+    metadata['agent_reply_outcome'] = {
+        'reply_written': bool(reply.strip()),
+        'owed_file_format': owed_format or None,
+        'file_created': file_created,
+    }
+    return {'content': content, 'metadata': metadata}
 
 
 def _safe_int(value, default=0):
@@ -16768,6 +16848,10 @@ def register_route_backend_chats(bp):
                 if not accepted:
                     return False
 
+            if timing and isinstance(payload, dict) and payload.get('content') and (
+                direct_content or set(payload) <= {'content', 'submission_id'}
+            ):
+                timing.mark_first_content()
             pushed = stream_bridge.push(event_text)
             # A detached HTTP consumer may still reattach to the persisted event.
             return True if direct_content else pushed
@@ -16794,6 +16878,8 @@ def register_route_backend_chats(bp):
         def stream_worker():
             g.chat_retry_question = retry_question
             g.chat_destination_lease = destination_lease
+            # Source re-checks time themselves as the producer's source_recheck phase.
+            g.stream_producer_timing = timing.producer if timing else None
             report = timing.report_on_exit("producer", timing.producer) if timing else nullcontext()
             with report, m365_action_card_events(publish_pending_action):
                 event_iterator = None
@@ -21694,6 +21780,7 @@ def register_route_backend_chats(bp):
                     # rendering option, not prompt text, which only paints a checkerboard.
                     rendering_options = resolve_request_image_options(
                         settings, user_message, editing=bool(reference_sources),
+                        user_id=user_id, model_selection=read_model_selection(data),
                     )
                     if reference_sources:
                         generated_image_url = request_edited_image_source(
@@ -27687,7 +27774,6 @@ def register_route_backend_chats(bp):
                                             except StopIteration:
                                                 break
 
-                                            assert_current_request_sources_available(user_id)
                                             response_metadata = getattr(response, 'metadata', None)
                                             if isinstance(response_metadata, dict):
                                                 usage = response_metadata.get('usage')
@@ -28058,8 +28144,7 @@ def register_route_backend_chats(bp):
                             phases = getattr(stream_session, "_producer_timing", None)
                             chunks = phases.iterate(stream, "sdk_next") if phases else stream
                             for chunk in chunks:
-                                assert_current_request_sources_available(user_id)
-                                delta = chunk.choices[0].delta if chunk.choices else None
+                                delta =chunk.choices[0].delta if chunk.choices else None
                                 chunk_content = normalize_chat_completion_text(getattr(delta, 'content', None))
                                 direct_publish = bool(
                                     chunk_content and not suppress_streamed_file_payload
@@ -28555,7 +28640,9 @@ def register_route_backend_chats(bp):
                     return
                 except ScreeningError as error:
                     accumulated_content = ""
-                    yield f"data: {json.dumps({'error': error.public_message, 'error_code': error.code, 'status_code': error.status_code})}\n\n"
+                    # Sources are checked at step boundaries, not per chunk, so text may
+                    # already be on the page: clear it rather than leave it there.
+                    yield f"data: {json.dumps({'error': error.public_message, 'error_code': error.code, 'status_code': error.status_code, 'replace_content': True, 'content': '', 'full_content': '', 'message_persisted': False})}\n\n"
                     return
                 except MixedSourceCancellationError:
                     if mixed_source_manifest:
@@ -29873,6 +29960,8 @@ def register_route_backend_chats(bp):
                     'replayed': True,
                 }), 200
             try:
+                # The model a chat turn from this reader would use: the one their request
+                # names, bound for them, or the default when it names none.
                 result = request_block_edit(
                     get_settings(),
                     current_source,
@@ -29882,14 +29971,25 @@ def register_route_backend_chats(bp):
                         conversation_id, message_doc
                     ),
                     block_kind=block_kind,
+                    user_id=user_id,
+                    model_selection=read_model_selection(data),
                 )
             except BlockAssistError as ex:
+                # The provider's status and codes and the kind of model connection go to the
+                # log; the reader gets the generic message.
                 log_event(
-                    f'[BLOCK_REVISION] Assist failed: {ex}',
-                    extra={'message_id': message_id, 'user_id': user_id},
+                    f'[BLOCK_REVISION] Ask AI could not update the {block_noun}.',
+                    extra={
+                        'message_id': message_id,
+                        'user_id': user_id,
+                        'conversation_id': conversation_id,
+                        **ex.log_fields(),
+                    },
                     level=logging.WARNING,
                 )
-                return jsonify({'error': str(ex)}), 502
+                return jsonify({
+                    'error': assist_reader_message(ex.code, block_kind), 'code': ex.code,
+                }), ex.http_status
 
             current_user = get_current_user_info() or {}
             try:
@@ -30138,6 +30238,8 @@ def register_route_backend_chats(bp):
                         partition_key=conversation_id,
                     ),
                     submission_id=submission_id,
+                    # An instruction is read on the asking reader's own chat model.
+                    model_selection=read_model_selection(data),
                 )
             except ImageRevisionConflictError as ex:
                 # A conflict found after the model call was found in the document read again

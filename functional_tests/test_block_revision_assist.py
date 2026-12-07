@@ -2,8 +2,9 @@
 # test_block_revision_assist.py
 """
 Functional test for the scoped diagram edit request.
-Version: 0.261.213
+Version: 1.0.47
 Implemented in: 0.261.043
+Model binding through chat's resolver covered in: 1.0.47
 
 This test ensures that asking the AI to change a diagram sends only that diagram's own
 context — never the conversation — and that whatever the model replies with is reduced to
@@ -16,6 +17,7 @@ thread into the request, and the reply must not end up in the thread either.
 import os
 import sys
 import types
+from unittest.mock import patch
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(
@@ -25,17 +27,6 @@ sys.path.append(
         'single_app',
     )
 )
-
-# config.py builds a Cosmos client at import time, so it cannot be imported on a developer
-# machine. Only the two names the module under test reads from it are needed, and neither is
-# exercised here: every test either fails before a client is constructed or replaces client
-# resolution outright. test_support.app_stubs does the same thing for the seams it covers, but
-# does not stub config itself.
-if 'config' not in sys.modules:
-    _config_stub = types.ModuleType('config')
-    _config_stub.AzureOpenAI = object
-    _config_stub.cognitive_services_scope = 'https://cognitiveservices.azure.com/.default'
-    sys.modules['config'] = _config_stub
 
 from test_support.versioning import assert_app_version_at_least
 
@@ -93,12 +84,26 @@ class _FakeClient:
         self.chat = _FakeChat(reply, recorder)
 
 
+class _FakeBinding:
+    """The parts of a bound chat model the edit request reads: a model that declares it does
+    not reason, so it is sent the low temperature an edit relies on."""
+
+    def __init__(self, reply, recorder):
+        self.client = _FakeClient(reply, recorder)
+        self.deployment = 'fake-deployment'
+        self.provider = 'aoai'
+        self.source = 'request'
+        self.model_metadata = {'capabilities': {'reasoning': False}}
+
+    def close(self):
+        pass
+
+
 def _with_fake_model(reply, recorder):
-    """Replace client resolution with a recorder, returning the original for restoration."""
-    original = assist.resolve_assist_client
-    assist.resolve_assist_client = lambda settings: (
-        _FakeClient(reply, recorder),
-        'fake-deployment',
+    """Replace model binding with a recorder, returning the original for restoration."""
+    original = assist.resolve_assist_model
+    assist.resolve_assist_model = lambda settings, *, user_id, model_selection=None: (
+        _FakeBinding(reply, recorder)
     )
     return original
 
@@ -246,14 +251,15 @@ def test_an_edit_request_is_shaped_correctly():
         original = _with_fake_model(f'```mermaid\n{UPDATED_SOURCE}\n```', recorder)
         try:
             result = request_block_edit(
-                {'gpt_model': {'selected': [{'deploymentName': 'ignored'}]}},
+                {},
                 CURRENT_SOURCE,
                 '  make it left to right  ',
                 chat_turns=[{'role': 'user', 'content': 'earlier turn'}],
                 originating_request='draw the signup flow',
+                user_id='user-1',
             )
         finally:
-            assist.resolve_assist_client = original
+            assist.resolve_assist_model = original
 
         assert result['source'] == UPDATED_SOURCE, "the fence was not stripped"
         assert result['instruction'] == 'make it left to right'
@@ -283,21 +289,23 @@ def test_a_model_failure_is_reported_not_raised():
         recorder = {}
         original = _with_fake_model(RuntimeError('upstream exploded'), recorder)
         try:
-            request_block_edit({}, CURRENT_SOURCE, 'flip it')
+            request_block_edit({}, CURRENT_SOURCE, 'flip it', user_id='user-1')
             raise AssertionError("a model failure did not raise BlockAssistError")
         except BlockAssistError as exc:
             assert 'could not be updated' in str(exc)
             # The upstream message is not surfaced to the caller verbatim.
             assert 'upstream exploded' not in str(exc)
+            assert exc.code == assist.ASSIST_ERROR_PROVIDER_FAILED
+            assert 'upstream exploded' not in repr(exc.log_fields())
         finally:
-            assist.resolve_assist_client = original
+            assist.resolve_assist_model = original
 
         # An empty source is refused before any model call is attempted.
         try:
-            request_block_edit({}, '   ', 'flip it')
+            request_block_edit({}, '   ', 'flip it', user_id='user-1')
             raise AssertionError("an empty source was accepted")
-        except BlockAssistError:
-            pass
+        except BlockAssistError as exc:
+            assert exc.code == assist.ASSIST_ERROR_INVALID_REQUEST
 
         print("Model failure test passed!")
         return True
@@ -309,17 +317,24 @@ def test_a_model_failure_is_reported_not_raised():
 
 
 def test_a_missing_deployment_is_reported():
-    """An unconfigured deployment fails with a clear error rather than a stack trace."""
-    print("Testing deployment resolution...")
+    """A model that cannot be bound fails with a clear error rather than a stack trace."""
+    print("Testing model resolution failure...")
     try:
-        for settings in ({}, {'gpt_model': {}}, {'enable_gpt_apim': True}):
-            try:
-                assist.resolve_assist_client(settings)
-                raise AssertionError(f"missing configuration was accepted: {settings!r}")
-            except BlockAssistError as exc:
-                assert 'configured' in str(exc)
+        unavailable = types.ModuleType('functions_orchestration_models')
 
-        print("Deployment resolution test passed!")
+        def resolve_orchestration_model(settings, *, user_id, seeds=None, **_kwargs):
+            raise ValueError('No chat deployment is configured')
+
+        unavailable.resolve_orchestration_model = resolve_orchestration_model
+        with patch.dict(sys.modules, {'functions_orchestration_models': unavailable}):
+            try:
+                request_block_edit({}, CURRENT_SOURCE, 'flip it', user_id='user-1')
+                raise AssertionError("an unconfigured model was accepted")
+            except BlockAssistError as exc:
+                assert exc.code == assist.ASSIST_ERROR_MODEL_UNAVAILABLE
+                assert str(exc) == assist.MODEL_UNAVAILABLE_MESSAGE
+
+        print("Model resolution failure test passed!")
         return True
     except Exception as e:
         print(f"Test failed: {e}")

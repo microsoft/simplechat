@@ -1,8 +1,9 @@
 # test_registry_destination.py
 """Registry preflight and independent publishing failure regressions.
 
-Version: 0.261.454
+Version: 1.0.67
 Implemented in: 0.261.454
+Staging image tag: 1.0.67 (only Staging pushes move the "staging" tag the staging App Service follows)
 """
 
 import importlib.util
@@ -116,3 +117,47 @@ def test_failed_versioned_push_does_not_publish_latest(job):
     assert result.stdout.count("docker push ") == 1
     assert ":offline-version" in result.stdout
     assert ":latest" not in result.stdout
+
+
+def test_only_staging_pushes_move_the_staging_tag():
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "docker_image_publish_dev.yml").read_text(encoding="utf-8"),
+    )
+    steps = workflow["jobs"]["build-tomain"]["steps"]
+    positions = {step.get("name"): index for index, step in enumerate(steps)}
+    staging = steps[positions["Tag and push staging image"]]
+    assert positions["Push application images"] < positions["Tag and push staging image"]
+    assert staging["if"] == "github.ref == 'refs/heads/Staging'"
+    assert staging["env"]["REGISTRY_LOGIN_SERVER"] == "${{ secrets.ACR_LOGIN_SERVER }}"
+    script = staging["run"]
+    assert script.startswith("set -euo pipefail\n")
+    assert script.count("docker push ") == 1 and 'simple-chat-dev:staging"' in script
+    assert 'simple-chat-dev:${IMAGE_TAG}" ' in script
+    nadoyle = [step.get("name") for step in workflow["jobs"]["build-nadoyle"]["steps"]]
+    assert "Tag and push staging image" not in nadoyle
+    assert staging["id"] == "staging"
+    assert 'echo "digest=$digest" >> "$GITHUB_OUTPUT"' in script
+    assert workflow["jobs"]["build-tomain"]["outputs"]["staging_digest"] == "${{ steps.staging.outputs.digest }}"
+
+
+def test_staging_deploy_uses_the_federated_identity_and_the_pushed_digest():
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "docker_image_publish_dev.yml").read_text(encoding="utf-8"),
+    )
+    deploy = workflow["jobs"]["deploy-staging"]
+    assert deploy["needs"] == "build-tomain"
+    assert deploy["if"] == "github.ref == 'refs/heads/Staging'"
+    assert deploy["environment"]["name"] == "Staging-Validation"
+    assert deploy["permissions"] == {"contents": "read", "id-token": "write"}
+    assert deploy["env"]["IMAGE_DIGEST"] == "${{ needs.build-tomain.outputs.staging_digest }}"
+    assert workflow["permissions"] == {"contents": "read"}
+    steps = {step.get("name"): step for step in deploy["steps"]}
+    login = steps["Azure login"]["with"]
+    assert set(login) == {"client-id", "tenant-id", "subscription-id"}
+    assert all(not step.get("continue-on-error") for step in deploy["steps"])
+    point = steps["Point the staging App Service at the new image"]["run"]
+    assert point.startswith("set -euo pipefail\n")
+    assert '/simple-chat-dev@${IMAGE_DIGEST}"' in point
+    assert "--linux-fx-version" in point and "linuxFxVersion" in point
+    text = (ROOT / ".github" / "workflows" / "docker_image_publish_dev.yml").read_text(encoding="utf-8")
+    assert "azurewebsites.net" not in text and "azurecr.io" not in text

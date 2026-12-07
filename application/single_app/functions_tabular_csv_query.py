@@ -4,6 +4,7 @@
 import ast
 import io
 import os
+import tokenize
 
 import pandas
 
@@ -191,8 +192,11 @@ def _is_supported_row_local_call(call_node):
     )
 
 
-def _replace_backtick_column_references(expression):
-    """Replace pandas backtick column labels with parseable placeholder names."""
+def _replace_backtick_column_references(expression, names=None):
+    """Replace pandas backtick column labels with parseable placeholder names.
+
+    ``names``, when given, is a list that receives each label in placeholder order.
+    """
     output = []
     placeholder_index = 0
     character_index = 0
@@ -229,6 +233,8 @@ def _replace_backtick_column_references(expression):
         closing_index = expression.find('`', character_index + 1)
         if closing_index < 0 or not expression[character_index + 1:closing_index].strip():
             raise ValueError('Source query contains an invalid backtick column reference')
+        if names is not None:
+            names.append(expression[character_index + 1:closing_index])
         output.append(f'__simplechat_column_{placeholder_index}')
         placeholder_index += 1
         character_index = closing_index + 1
@@ -275,6 +281,97 @@ def validate_tabular_csv_query_expression(query_expression):
                 'Source query uses a method call that cannot be replayed equivalently in bounded chunks'
             )
     return normalized_expression
+
+
+_QUERY_COMPARISONS = {
+    ast.Eq: 'eq', ast.NotEq: 'ne', ast.Lt: 'lt', ast.LtE: 'lte', ast.Gt: 'gt', ast.GtE: 'gte',
+}
+_QUERY_COLUMN_ON_THE_RIGHT = {'eq': 'eq', 'ne': 'ne', 'lt': 'gt', 'lte': 'gte', 'gt': 'lt', 'gte': 'lte'}
+_QUERY_NOT_WRITTEN = object()
+_QUERY_BOOLEAN_TOKENS = {'&': 'and', '|': 'or', '~': 'not'}
+
+
+def tabular_csv_query_conditions(query_expression, columns):
+    """What a row expression asks of a row's columns, as the calculation's filter observation reads it.
+
+    From 1.0.58. Returns the tree ``functions_tabular_relational.filter_conditions_observation``
+    reads: ``("all" | "any", [nodes])``, ``("compare", leaf)`` or ``("other", None)``. A leaf
+    compares one of ``columns`` with values the expression writes: ``eq``, ``ne``, ``lt``,
+    ``lte``, ``gt`` or ``gte`` with the column on either side, or ``in`` with written values.
+    Anything else (``not``, two columns, arithmetic, a string method, a name that is not a
+    column) is a leaf no range answers. ``and``/``&`` is ``all`` and ``or``/``|`` is ``any``,
+    as pandas evaluates them. Raises ``ValueError`` for an expression
+    ``validate_tabular_csv_query_expression`` refuses.
+
+    Run 17 (FAA-02): a native query step kept 0 of 300 rows with
+    ``local_date == '2026-12-05'`` while the data held only 2026-11-15, and nothing compared
+    the written date with the column, because only the relational filter was observed.
+    """
+    validate_tabular_csv_query_expression(query_expression)
+    names = []
+    parseable = _replace_backtick_column_references(str(query_expression).strip(), names)
+    # pandas reads "&", "|" and "~" as "and", "or" and "not" before it parses, so they bind
+    # more loosely than a comparison; Python's own parse would bind them tighter.
+    tokens = [
+        (tokenize.NAME, _QUERY_BOOLEAN_TOKENS[token.string])
+        if token.type == tokenize.OP and token.string in _QUERY_BOOLEAN_TOKENS
+        else (token.type, token.string)
+        for token in tokenize.generate_tokens(io.StringIO(parseable).readline)
+    ]
+    parsed = ast.parse(tokenize.untokenize(tokens).strip(), mode='eval')
+    columns = set(columns or ())
+
+    def column_of(node):
+        if not isinstance(node, ast.Name):
+            return None
+        name = node.id
+        if name.startswith('__simplechat_column_'):
+            position = int(name[len('__simplechat_column_'):])
+            name = names[position] if position < len(names) else None
+        return name if name in columns else None
+
+    def written(node):
+        if isinstance(node, ast.Constant) and not isinstance(node.value, bool) and node.value is not None:
+            return node.value
+        if (
+            isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub)
+            and isinstance(node.operand, ast.Constant)
+            and isinstance(node.operand.value, (int, float)) and not isinstance(node.operand.value, bool)
+        ):
+            return -node.operand.value
+        return _QUERY_NOT_WRITTEN
+
+    def comparison(left, operator, right):
+        if type(operator) in _QUERY_COMPARISONS:
+            asks = _QUERY_COMPARISONS[type(operator)]
+            for column_node, value_node, operation in (
+                (left, right, asks), (right, left, _QUERY_COLUMN_ON_THE_RIGHT[asks]),
+            ):
+                column, value = column_of(column_node), written(value_node)
+                if column is not None and value is not _QUERY_NOT_WRITTEN:
+                    return ('compare', {
+                        'column': column, 'operation': operation, 'values': [value], 'value_type': '',
+                    })
+        elif isinstance(operator, ast.In) and isinstance(right, (ast.List, ast.Tuple, ast.Set)):
+            column = column_of(left)
+            values = [written(item) for item in right.elts]
+            if column is not None and values and all(value is not _QUERY_NOT_WRITTEN for value in values):
+                return ('compare', {'column': column, 'operation': 'in', 'values': values, 'value_type': ''})
+        return ('other', None)
+
+    def condition(node):
+        if isinstance(node, ast.BoolOp):
+            return ('all' if isinstance(node.op, ast.And) else 'any', [condition(item) for item in node.values])
+        if isinstance(node, ast.Compare):
+            operands = [node.left, *node.comparators]
+            parts = [
+                comparison(operands[index], operator, operands[index + 1])
+                for index, operator in enumerate(node.ops)
+            ]
+            return parts[0] if len(parts) == 1 else ('all', parts)
+        return ('other', None)
+
+    return condition(parsed.body)
 
 
 def detect_tabular_csv_numeric_columns(csv_stream, source_chunk_rows, tabular_plugin):

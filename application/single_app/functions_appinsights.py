@@ -231,6 +231,10 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # before it was written (create or replace), and what the check after a file was staged
     # did not find.
     "renderercode", "readkind", "readoutcome", "publishoperation", "stagingcheck",
+    # Added in 1.0.47: the kind of model connection behind an Ask AI block edit (its provider
+    # and whether the request, the default or the classic settings chose it), and the error
+    # type and parameter name a provider gave when it refused that edit's request.
+    "modelprovider", "modelsource", "providererrortype", "providerparam",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
@@ -979,7 +983,9 @@ def setup_appinsights_logging(settings):
         )
         
         _azure_monitor_configured = True
-        
+        # The web app, the scheduler and an admin settings save all configure logging here.
+        quiet_azure_sdk_loggers()
+
         # Set up logger with proper exception handling
         if enable_global:
             logger = logging.getLogger()
@@ -1004,6 +1010,29 @@ def setup_appinsights_logging(settings):
         print(f"[AZURE_MONITOR] Failed to setup Application Insights: {e}")
         _azure_monitor_configured = False
         # Don't re-raise the exception, just continue without Application Insights
+
+
+# Loggers of the Azure SDK that write a record for every request they send or receive. With
+# Application Insights on the root logger at INFO, run 17 (1.0.51) sent 5.3 million of their
+# records in 2 h 17 min: every Cosmos DB, Search and identity request, and each telemetry
+# export, which itself logged its own upload. The application's own records were 26,000.
+# Their warnings and errors still reach Application Insights (from 1.0.61).
+AZURE_SDK_REQUEST_LOGGERS = (
+    'azure.core.pipeline.policies.http_logging_policy',
+    'azure.monitor.opentelemetry.exporter',
+    'azure.identity',
+    'azure.cosmos',
+)
+
+
+def quiet_azure_sdk_loggers():
+    """Keep the Azure SDK's per-request records out of the logs; warnings and errors stay.
+
+    Called after the root logger is configured, because Azure Monitor sets the root logger to
+    INFO and every logger left unset inherits it.
+    """
+    for name in AZURE_SDK_REQUEST_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def ensure_console_error_logging(logger):

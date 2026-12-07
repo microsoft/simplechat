@@ -1,8 +1,11 @@
 # test_tabular_relational_calculations.py
 """
 Functional tests for complete multi-file calculations and per-row lineage.
-Version: 1.0.11
+Version: 1.0.55
 Implemented in: 0.261.437; 0.261.446
+An output field declared never empty that holds no value is a counted finding for its author, in: 1.0.55
+The grammar's date period, text and number functions, and the operations and measures of the
+schema, as of: 1.0.55
 A measure whose reading contradicts its column's is a finding with both readings, in: 1.0.11
 An unread dataset named, and an unmatched join counted, in: 0.261.509
 Schema departures located for the author; value kind and counts on a numeric finding, in: 0.261.495
@@ -29,7 +32,8 @@ from functions_tabular_merge import (
     TabularMergeError, TabularMergeLimits, TabularMergeSource, display_header_name, read_tabular_source_records,
 )
 from functions_tabular_relational import (
-    RELATIONAL_COLUMN_RULES, RELATIONAL_EXPRESSION_GRAMMAR, TabularRelationalError, calculate_relational_sources,
+    RELATIONAL_COLUMN_RULES, RELATIONAL_EXPRESSION_GRAMMAR, RELATIONAL_SCHEMA_REPORTED_NAMES, TabularRelationalError,
+    calculate_relational_sources,
     check_relational_columns, native_error_diagnostics, normalize_relational_spec, relational_spec_schema,
     safe_native_detail,
 )
@@ -116,10 +120,15 @@ def test_result_columns_say_whether_an_output_field_holds_an_empty_value():
     # Every row matched: nothing is empty, so the same undeclared fields are not nullable.
     matched = run(spec, {**sources, "sales": b"code,quantity\n007,3\n"})
     assert [column["nullable"] for column in matched["columns"]] == [False, False, False]
-    # A field that declares it may not be empty is still stopped when it evaluates to empty.
+    # A field that declares it may not be empty is still stopped when it evaluates to empty:
+    # from 1.0.55 with every such field and the records without a value counted, for its author.
     spec["output"] = transform(field("code", "sales.code"), field("price", "catalog.price", value_type="number"))
-    with pytest.raises(TabularTransformationEvaluationError):
+    with pytest.raises(TabularRelationalError) as error:
         run(spec, sources)
+    assert (error.value.code, error.value.detail["check"]) == ("relational_output_null", "output_nullable")
+    assert error.value.feedback["fields_declared_nullable_false_that_hold_no_value"] == [{
+        "field": "price", "records_without_a_value": 1, "records": 2, "columns_the_field_reads": ["catalog.price"],
+    }]
 
 
 def test_keyed_calculation_preserves_zero_prefixed_ids_exact_money_and_lineage():
@@ -670,12 +679,26 @@ GRAMMAR_EXAMPLES = {
     },
     "date_diff": {"op": "date_diff", "start": {"source": "sales.code"}, "end": "2026-01-31", "unit": "days"},
     "date_add": {"op": "date_add", "value": {"source": "sales.code"}, "amount": 7, "unit": "seconds"},
+    # The date period, text and number functions of 1.0.55.
+    "date_trunc": {"op": "date_trunc", "value": {"source": "sales.code"}, "unit": "quarter"},
+    "date_part": {"op": "date_part", "value": {"source": "sales.code"}, "part": "weekday"},
+    **{name: {"op": name, "value": {"source": "sales.code"}} for name in ("abs", "lower", "upper", "trim", "length")},
+    **{name: {"op": name, "values": [{"source": "sales.code"}, "-"]} for name in ("concat", "least", "greatest")},
+    "substring": {"op": "substring", "value": {"source": "sales.code"}, "start": 1, "length": 2},
+    **{
+        name: {"op": name, "value": {"source": "sales.code"}, "text": "0", "case_sensitive": False}
+        for name in ("contains", "starts_with", "ends_with")
+    },
 }
 
 
 def test_documented_expression_grammar_covers_every_runtime_operation():
     assert set(GRAMMAR_EXAMPLES) == TABULAR_TRANSFORMATION_ALLOWED_OPS | TABULAR_TRANSFORMATION_PRECISE_OPS
-    assert TABULAR_TRANSFORMATION_PRECISE_OPS == {"round", "date_diff", "date_add"}
+    # Operations of the precise grammar only, which a calculation's expressions are written in.
+    assert TABULAR_TRANSFORMATION_PRECISE_OPS == {
+        "round", "date_diff", "date_add", "date_trunc", "date_part", "abs", "lower", "upper", "trim", "length",
+        "concat", "least", "greatest", "substring", "contains", "starts_with", "ends_with",
+    }
     assert all(name in RELATIONAL_EXPRESSION_GRAMMAR for name in GRAMMAR_EXAMPLES)
     description = relational_spec_schema()["description"]
     assert RELATIONAL_COLUMN_RULES in description and RELATIONAL_EXPRESSION_GRAMMAR in description
@@ -902,7 +925,8 @@ def test_date_differences_shifts_and_time_of_day_comparisons():
         "task": "scout", "days": 1, "hours": 30, "review": "2026-05-16", "restart": "2026-05-02T05:30:00",
         "next_day": "2026-05-03T06:00:00", "late_by_day": False, "late": True,
     }]
-    for phrase in ("date_diff{op,start,end,unit days|seconds}", "date_add{op,value,amount,unit days|seconds}",
+    for phrase in ("date_diff{op,start,end,unit days|seconds|months|weekdays}",
+                   "date_add{op,value,amount,unit days|seconds|months|weekdays}",
                    "value_type datetime"):
         assert phrase in RELATIONAL_EXPRESSION_GRAMMAR
 
@@ -1165,7 +1189,9 @@ def test_a_program_that_fails_its_schema_says_where():
         {
             "step_index": 3, "argument_keyword": "enum", "argument_path": "steps_3_measures_0_operation",
             "argument_branch": "aggregate",
-            "allowed_values": ["count", "sum", "min", "max", "distinct_count"],
+            "allowed_values": [
+                "count", "sum", "min", "max", "distinct_count", "average", "median", "percentile", "stddev", "list",
+            ],
         },
     ]}
     # What the author wrote is its own text. The detail, which is logged, counts it. The
@@ -1235,7 +1261,8 @@ SEVERAL_FAULTS = {
 
 def located(spec):
     (error,) = Draft202012Validator(relational_spec_schema()).iter_errors(spec)
-    return schema_error_location(error)
+    # As the program's author is told it: every name the schema allows there (from 1.0.55).
+    return schema_error_location(error, limit=RELATIONAL_SCHEMA_REPORTED_NAMES)
 
 
 @pytest.mark.parametrize("stored", ["price", " price ", "Unit  Price", "Unit\u00a0Price", "cafe\u0301"])
@@ -1265,6 +1292,8 @@ def test_a_step_that_does_not_name_a_known_operation_is_located_by_how_close_it_
     assert "argument_branch" not in location and location["argument_keyword"] == "const"
     assert location["allowed_values"] == [
         "join", "filter", "derive", "project", "aggregate", "allocate", "cumulative_sum", "split", "stack",
+        # From 1.0.55.
+        "sort", "rank", "top_n", "distinct", "window", "unpivot", "pivot", "allocate_sequential", "resolve_chain",
     ]
     del spec["steps"][2]["op"]
     location = located(spec)

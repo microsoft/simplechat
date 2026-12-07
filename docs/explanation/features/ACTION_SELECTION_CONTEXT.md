@@ -2,7 +2,7 @@
 
 ## Overview
 
-Implemented in version: **1.0.29**
+Implemented in version: **1.0.70**
 
 Local agents receive a concise action-selection section in their instructions after SimpleChat has applied the action's existing scope, governance, approval, recovery, and runtime-loading checks. This lets an action author describe the action once instead of repeating its purpose in every agent's instructions.
 

@@ -1,7 +1,8 @@
 # Orchestration: Waiting Runs, Their Continuation And Their Records
 
-Version: 1.0.19
+Version: 1.0.42
 Implemented in: 1.0.19
+The file's run counts in the wait limit from: 1.0.42
 
 ## Overview
 
@@ -128,7 +129,10 @@ The fields mean:
 **What advances a file.** Only a claim of the file's next attempt advances it:
 
 - The run that owns the step makes that attempt for a file whose results need its sign-in.
-- The scheduler makes it for every other file, every 30 seconds.
+  From 1.0.42 it also makes it for every file of a run whose continuation needs the person's
+  sign-in, since the scheduler leaves all of that run's files to it.
+- The scheduler makes it for every other file, every 30 seconds. It claims the file's run
+  before it does, so it cannot make the attempt while the run is held.
 
 A live attempt holds a lease that it renews. A failed attempt that will be tried again names
 when (`next_retry_at`).
@@ -142,6 +146,14 @@ when (`next_retry_at`).
 While a lease is live, or a retry time is still to come, the file is not due. Something is
 working on it, or waiting for it.
 
+**The file's run (from 1.0.42).** While the file's run holds a live execution lease, the file
+is not due either: the run makes its attempt under that lease, and the scheduler cannot claim
+the run to make one. Otherwise the end of the run's last lease is one more moment in the list
+above. A lease still named on the run ended at its expiry, and a released one at the run's last
+write. In the sixteenth test run a file was failed at 259 seconds while its run was still
+checking a parallel step's answer; see
+[ORCHESTRATION_OUTPUT_WAIT_RUN_LEASE_FIX.md](../fixes/ORCHESTRATION_OUTPUT_WAIT_RUN_LEASE_FIX.md).
+
 **The limit.** A file that has been due for longer than two of its leases fails with
 `output_wait_limit`:
 
@@ -150,7 +162,9 @@ working on it, or waiting for it.
   the run's deadline. The deadline comes first.
 - The failure is not retryable.
 - If a claim was made between the read and the failure (`OutputConflictError`), the file is
-  kept.
+  kept. From 1.0.42 the rule is applied to the file and its run as the failure's write reads
+  them, and the write is conditional on both, so a claim of the run made meanwhile keeps the
+  file too.
 
 The wait is not limited by its length alone. A long render that keeps renewing its lease is
 working, and so is a file waiting out a retry delay.
@@ -182,6 +196,7 @@ Fields:
 | `due_seconds` | Time since it was due |
 | `claim_holder` | `none`, `worker_claim` (the scheduler's), `this_run_claim`, `earlier_run_claim` or `unknown` |
 | `lease_live`, `lease_remaining_seconds` | Whether a lease is live, and how long it has left |
+| `run_lease_live`, `run_lease_ended_seconds` | From 1.0.42: whether the file's run holds a live execution lease, and how long ago its last lease ended |
 | `output_attempt`, `automatic_attempts` | The file's attempts |
 | `run_attempt` | The run's attempt |
 | `retry_due_seconds` | Time until its retry |
@@ -191,7 +206,8 @@ Each record also carries the run, the conversation and the step, as hashes.
 
 **How items 28 and 70 fit together.** A paused run that needs a session is continued by its
 page after 60 quiet seconds. A file's wait limit is 240 seconds. So the page continues such a
-run before its file reaches the limit.
+run before its file reaches the limit. From 1.0.42 that continuation also makes the attempt at
+each of the run's files that is due.
 
 ### Which path recorded an offer (item 23)
 

@@ -39,6 +39,10 @@ TABULAR_TRANSFORMATION_FIELD_MODES = frozenset({
 })
 
 TABULAR_TRANSFORMATION_MAX_FIELDS = 200
+# The columns a transformation may read: its input's, which the caller bounds (a calculation's
+# table holds up to 500 from 1.0.55). Not the fields it writes: a derive step over a join of
+# more than 200 columns was refused before it was read. A worksheet's width bounds it here.
+TABULAR_TRANSFORMATION_MAX_SOURCE_FIELDS = 16384
 TABULAR_TRANSFORMATION_MAX_FIELD_NAME_LENGTH = 128
 TABULAR_TRANSFORMATION_MAX_EXPRESSION_DEPTH = 24
 TABULAR_TRANSFORMATION_MAX_EXPRESSION_STEPS = 2000
@@ -69,8 +73,29 @@ TABULAR_TRANSFORMATION_ARITHMETIC_OPS = frozenset({"add", "subtract", "multiply"
 # arithmetic: a difference is a number and a shifted date is a date, so a date never has to
 # stand in for a number.
 TABULAR_TRANSFORMATION_DATE_OPS = frozenset({"date_diff", "date_add"})
-TABULAR_TRANSFORMATION_DATE_UNITS = frozenset({"days", "seconds"})
-TABULAR_TRANSFORMATION_PRECISE_OPS = frozenset({"round", *TABULAR_TRANSFORMATION_DATE_OPS})
+# ``months`` and ``weekdays`` from 1.0.55: a due date a month on, and a deadline in working days
+# (Monday to Friday; a holiday is the program's to leave out with a table of them).
+TABULAR_TRANSFORMATION_DATE_UNITS = frozenset({"days", "seconds", "months", "weekdays"})
+# A date's period and a part of it (from 1.0.55): ``date_trunc`` is the first day of the
+# period that holds the date, ``date_part`` one number of it. Totals by month or quarter, and
+# a weekday, could not be computed: date_diff and date_add cannot bucket a date.
+TABULAR_TRANSFORMATION_DATE_PERIOD_OPS = frozenset({"date_trunc", "date_part"})
+TABULAR_TRANSFORMATION_DATE_TRUNC_UNITS = ("day", "week", "month", "quarter", "year")
+TABULAR_TRANSFORMATION_DATE_PARTS = ("year", "quarter", "month", "day", "iso_week", "weekday")
+# Text and number functions of the precise grammar (from 1.0.55). A key built from two columns,
+# a label, a code read from part of a cell, an absolute amount and the smaller of two quantities
+# could not be computed, or only through a case expression for each.
+TABULAR_TRANSFORMATION_ONE_VALUE_OPS = frozenset({"abs", "lower", "upper", "trim", "length"})
+TABULAR_TRANSFORMATION_VALUES_OPS = frozenset({"concat", "least", "greatest"})
+TABULAR_TRANSFORMATION_TEXT_TEST_OPS = frozenset({"contains", "starts_with", "ends_with"})
+TABULAR_TRANSFORMATION_FUNCTION_OPS = frozenset({
+    *TABULAR_TRANSFORMATION_ONE_VALUE_OPS, *TABULAR_TRANSFORMATION_VALUES_OPS,
+    *TABULAR_TRANSFORMATION_TEXT_TEST_OPS, "substring",
+})
+TABULAR_TRANSFORMATION_PRECISE_OPS = frozenset({
+    "round", *TABULAR_TRANSFORMATION_DATE_OPS, *TABULAR_TRANSFORMATION_DATE_PERIOD_OPS,
+    *TABULAR_TRANSFORMATION_FUNCTION_OPS,
+})
 # What an aggregate measure reads its column as. ``sum`` reads numbers only.
 TABULAR_AGGREGATE_VALUE_TYPES = ("number", "date", "datetime")
 TABULAR_TRANSFORMATION_ALLOWED_OPS = frozenset({
@@ -442,7 +467,7 @@ def _normalize_field_name(field_name, label="field"):
     return normalized_field
 
 
-def _normalize_field_list(field_names=None, label="field"):
+def _normalize_field_list(field_names=None, label="field", limit=TABULAR_TRANSFORMATION_MAX_FIELDS):
     normalized_fields = []
     seen_fields = set()
     for field_name in list(field_names or []):
@@ -451,7 +476,7 @@ def _normalize_field_list(field_names=None, label="field"):
             raise TabularTransformationSpecError(f"Tabular transformation {label} list contains duplicates")
         seen_fields.add(normalized_field)
         normalized_fields.append(normalized_field)
-    if len(normalized_fields) > TABULAR_TRANSFORMATION_MAX_FIELDS:
+    if len(normalized_fields) > limit:
         raise TabularTransformationSpecError(f"Tabular transformation {label} list is too large")
     return normalized_fields
 
@@ -553,6 +578,59 @@ def _normalize_expression(expression, depth=0, version=TABULAR_TRANSFORMATION_SP
         precise and op_name in TABULAR_TRANSFORMATION_PRECISE_OPS
     ):
         raise TabularTransformationSpecError("Tabular transformation expression operation is unsupported")
+
+    if op_name in TABULAR_TRANSFORMATION_ONE_VALUE_OPS:
+        if set(expression) != {"op", "value"}:
+            raise TabularTransformationSpecError("Tabular transformation function expression has invalid properties")
+        return {"op": op_name, "value": normalize_child(expression.get("value"))}
+
+    if op_name in TABULAR_TRANSFORMATION_VALUES_OPS:
+        if set(expression) != {"op", "values"}:
+            raise TabularTransformationSpecError("Tabular transformation function expression has invalid properties")
+        values = expression.get("values")
+        if not isinstance(values, list) or not values or len(values) > TABULAR_TRANSFORMATION_MAX_LIST_ITEMS:
+            raise TabularTransformationSpecError("Tabular transformation function expression values are invalid")
+        return {"op": op_name, "values": [normalize_child(value) for value in values]}
+
+    if op_name in TABULAR_TRANSFORMATION_TEXT_TEST_OPS:
+        allowed_keys = {"op", "value", "text", "case_sensitive"}
+        if set(expression) - allowed_keys or not {"value", "text"}.issubset(expression):
+            raise TabularTransformationSpecError("Tabular transformation text test has invalid properties")
+        return {
+            "op": op_name, "value": normalize_child(expression.get("value")),
+            "text": normalize_child(expression.get("text")),
+            "case_sensitive": bool(expression.get("case_sensitive", True)),
+        }
+
+    if op_name == "substring":
+        if not {"op", "value", "start"}.issubset(expression) or set(expression) - {"op", "value", "start", "length"}:
+            raise TabularTransformationSpecError("Tabular transformation substring expression has invalid properties")
+        start, length = expression.get("start"), expression.get("length")
+        if isinstance(start, bool) or not isinstance(start, int) or not 1 <= start <= TABULAR_TRANSFORMATION_MAX_STRING_LENGTH:
+            raise TabularTransformationSpecError("Tabular transformation substring start is invalid")
+        if "length" in expression and (
+            isinstance(length, bool) or not isinstance(length, int)
+            or not 0 <= length <= TABULAR_TRANSFORMATION_MAX_STRING_LENGTH
+        ):
+            raise TabularTransformationSpecError("Tabular transformation substring length is invalid")
+        return {
+            "op": op_name, "value": normalize_child(expression.get("value")), "start": start,
+            **({"length": length} if "length" in expression else {}),
+        }
+
+    if op_name in TABULAR_TRANSFORMATION_DATE_PERIOD_OPS:
+        name, allowed = (
+            ("unit", TABULAR_TRANSFORMATION_DATE_TRUNC_UNITS) if op_name == "date_trunc"
+            else ("part", TABULAR_TRANSFORMATION_DATE_PARTS)
+        )
+        if set(expression) != {"op", "value", name}:
+            raise TabularTransformationSpecError("Tabular transformation date period expression has invalid properties")
+        chosen = expression.get(name)
+        if not isinstance(chosen, str) or chosen.strip().lower() not in allowed:
+            if name == "unit":
+                raise TabularTransformationSpecError("Tabular transformation date period unit is unsupported")
+            raise TabularTransformationSpecError("Tabular transformation date part is unsupported")
+        return {"op": op_name, "value": normalize_child(expression.get("value")), name: chosen.strip().lower()}
 
     if op_name in TABULAR_TRANSFORMATION_DATE_OPS:
         operands = ("start", "end") if op_name == "date_diff" else ("value", "amount")
@@ -719,10 +797,13 @@ def _collect_expression_references(expression, source_refs, field_refs):
             _collect_expression_references(branch.get("when"), source_refs, field_refs)
             _collect_expression_references(branch.get("then"), source_refs, field_refs)
         _collect_expression_references(expression.get("else"), source_refs, field_refs)
-    elif op_name in {"coalesce", "all", "any"}:
+    elif op_name in {"coalesce", "all", "any", *TABULAR_TRANSFORMATION_VALUES_OPS}:
         for value in expression.get("values") or []:
             _collect_expression_references(value, source_refs, field_refs)
-    elif op_name in {"not", "is_null", "round"}:
+    elif op_name in {*TABULAR_TRANSFORMATION_ONE_VALUE_OPS, *TABULAR_TRANSFORMATION_TEXT_TEST_OPS, "substring"}:
+        _collect_expression_references(expression.get("value"), source_refs, field_refs)
+        _collect_expression_references(expression.get("text"), source_refs, field_refs)
+    elif op_name in {"not", "is_null", "round", *TABULAR_TRANSFORMATION_DATE_PERIOD_OPS}:
         _collect_expression_references(expression.get("value"), source_refs, field_refs)
     elif op_name == "in":
         _collect_expression_references(expression.get("value"), source_refs, field_refs)
@@ -834,7 +915,9 @@ def normalize_tabular_transformation_spec(
         raise TabularTransformationSpecError("Tabular transformation spec version is unsupported")
 
     normalized_public_schema = _normalize_field_list(public_output_schema, label="public output field")
-    normalized_source_schema = _normalize_field_list(source_schema, label="source field")
+    normalized_source_schema = _normalize_field_list(
+        source_schema, label="source field", limit=TABULAR_TRANSFORMATION_MAX_SOURCE_FIELDS,
+    )
     source_schema_set = set(normalized_source_schema)
 
     raw_fields = transformation_spec.get("fields")
@@ -1011,9 +1094,14 @@ def _evaluate_date_expression(expression, context):
     unit = expression["unit"]
     try:
         if expression["op"] == "date_diff":
-            reader = _parse_date_value if unit == "days" else _parse_moment_value
+            reader = _parse_moment_value if unit == "seconds" else _parse_date_value
             start = _date_operand(expression, "start", context, reader, 0)
-            elapsed = _date_operand(expression, "end", context, reader, 1) - start
+            end = _date_operand(expression, "end", context, reader, 1)
+            if unit == "months":
+                return Decimal(_months_between(start, end))
+            if unit == "weekdays":
+                return Decimal(_weekdays_through(end) - _weekdays_through(start))
+            elapsed = end - start
             if unit == "days":
                 return Decimal(elapsed.days)
             whole = Decimal(elapsed.days * 86400 + elapsed.seconds)
@@ -1038,6 +1126,10 @@ def _evaluate_date_expression(expression, context):
             ) from exc
         if amount != amount.to_integral_value():
             raise TabularTransformationEvaluationError("Date amount is not a whole number")
+        if unit == "months":
+            return _moment_text(_add_months(moment, int(amount)))
+        if unit == "weekdays":
+            return _moment_text(_add_weekdays(moment, int(amount)) if int(amount) else moment)
         shift = timedelta(days=int(amount)) if unit == "days" else timedelta(seconds=int(amount))
         return _moment_text(moment + shift)
     except _NoValue:
@@ -1046,8 +1138,169 @@ def _evaluate_date_expression(expression, context):
         return None
     except TypeError as exc:
         raise TabularTransformationEvaluationError("Date values mix a time zone offset with none") from exc
-    except OverflowError as exc:
+    except TabularTransformationEvaluationError:
+        # An operand's own finding, with where it was read. It is a ValueError, which below
+        # is a date moved past the calendar's years.
+        raise
+    except (OverflowError, ValueError) as exc:
         raise TabularTransformationEvaluationError("Date result is out of range") from exc
+
+
+def _function_text(value):
+    """The text a value writes, as a text function reads it."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float, Decimal)):
+        return format(_parse_decimal_value(value, precise=True), "f")
+    if isinstance(value, datetime):
+        return _moment_text(value)
+    if isinstance(value, date):
+        return value.isoformat()
+    raise TabularTransformationEvaluationError("Text function operand is not a text, number, date or boolean")
+
+
+def _evaluate_function_expression(expression, context):
+    """A text or number function (from 1.0.55).
+
+    Any operand that is no value gives no value, as arithmetic does; a text test with no
+    value is false, as a typed comparison is. ``least`` and ``greatest`` read every operand
+    as a number and are no value if any operand is: the smaller of two quantities where one
+    is unknown is unknown. ``substring`` counts characters from 1.
+    """
+    op_name = expression["op"]
+    if op_name in TABULAR_TRANSFORMATION_VALUES_OPS:
+        values = [_evaluate_expression(item, context) for item in expression["values"]]
+        if any(is_no_value(value) for value in values):
+            context.no_value = True
+            return None
+        if op_name == "concat":
+            joined = "".join(_function_text(value) for value in values)
+            if len(joined) > TABULAR_TRANSFORMATION_MAX_STRING_LENGTH:
+                raise TabularTransformationEvaluationError("Concatenated text is longer than a value may be")
+            return joined
+        numbers = []
+        for index, value in enumerate(values):
+            try:
+                numbers.append(_parse_decimal_value(value, precise=True))
+            except TabularTransformationEvaluationError as exc:
+                raise _attach_evaluation_detail(
+                    exc, category="numeric_operand", role="arithmetic_operand", expected_type="number",
+                    field_index=context.field_index, expression_index=context.step_count, value_index=index,
+                    left_category=_native_value_category(value), value_kind=tabular_value_kind(value),
+                ) from exc
+        return min(numbers) if op_name == "least" else max(numbers)
+    value = _evaluate_expression(expression["value"], context)
+    if op_name in TABULAR_TRANSFORMATION_TEXT_TEST_OPS:
+        text = _evaluate_expression(expression["text"], context)
+        if is_no_value(value) or is_no_value(text):
+            return False
+        value, text = _function_text(value), _function_text(text)
+        if not expression.get("case_sensitive", True):
+            value, text = value.casefold(), text.casefold()
+        return (
+            text in value if op_name == "contains"
+            else value.startswith(text) if op_name == "starts_with" else value.endswith(text)
+        )
+    if is_no_value(value):
+        context.no_value = True
+        return None
+    if op_name == "abs":
+        try:
+            return _parse_decimal_value(value, precise=True).copy_abs()
+        except TabularTransformationEvaluationError as exc:
+            raise _attach_evaluation_detail(
+                exc, category="numeric_operand", role="arithmetic_operand", expected_type="number",
+                field_index=context.field_index, expression_index=context.step_count, value_index=0,
+                left_category=_native_value_category(value), value_kind=tabular_value_kind(value),
+            ) from exc
+    text = _function_text(value)
+    if op_name == "lower":
+        return text.lower()
+    if op_name == "upper":
+        return text.upper()
+    if op_name == "trim":
+        return text.strip()
+    if op_name == "length":
+        return Decimal(len(text))
+    start = expression["start"] - 1
+    return text[start:start + expression["length"]] if "length" in expression else text[start:]
+
+
+_WEEKDAY_EPOCH = date(1, 1, 1)  # a Monday
+
+
+def _weekdays_through(day):
+    """How many Monday-to-Friday days there are from the epoch through ``day``."""
+    weeks, rest = divmod((day - _WEEKDAY_EPOCH).days + 1, 7)
+    return weeks * 5 + min(rest, 5)
+
+
+def _months_between(start, end):
+    """Whole months from ``start`` to ``end``: a month is complete when the end's day reaches the start's."""
+    months = (end.year - start.year) * 12 + (end.month - start.month)
+    if months > 0 and end.day < start.day:
+        months -= 1
+    elif months < 0 and end.day > start.day:
+        months += 1
+    return months
+
+
+def _add_months(moment, amount):
+    """``moment`` moved by whole months, its day kept or, past the month's end, its last day."""
+    index = moment.year * 12 + (moment.month - 1) + amount
+    year, month = divmod(index, 12)
+    month += 1
+    following = date(year + (month == 12), month % 12 + 1, 1)
+    last_day = (following - timedelta(days=1)).day
+    return moment.replace(year=year, month=month, day=min(moment.day, last_day))
+
+
+def _add_weekdays(moment, amount):
+    """``moment`` moved to the ``amount``-th Monday-to-Friday day after it (before it when negative)."""
+    step = 1 if amount > 0 else -1
+    if moment.weekday() >= 5:
+        # The n-th weekday after a Saturday or Sunday is the n-th after the Friday before it,
+        # and the n-th before one is the n-th before the Monday after it.
+        moment = moment - timedelta(days=moment.weekday() - 4) if step > 0 else moment + timedelta(days=7 - moment.weekday())
+    weeks, rest = divmod(abs(amount), 5)
+    moment = moment + timedelta(days=7 * weeks * step)
+    while rest:
+        moment = moment + timedelta(days=step)
+        if moment.weekday() < 5:
+            rest -= 1
+    return moment
+
+
+def _evaluate_date_period_expression(expression, context):
+    """The first day of the period that holds a date (``date_trunc``), or one part of it.
+
+    Calendar days only, the time of day left out, as a ``date`` comparison reads them. A week
+    starts on Monday and its number is the ISO 8601 week; weekday is 1 (Monday) to 7 (Sunday).
+    ``date_trunc`` gives ISO 8601 text (YYYY-MM-DD) and ``date_part`` a whole number.
+    """
+    try:
+        day = _date_operand(expression, "value", context, _parse_date_value, 0)
+    except _NoValue:
+        context.no_value = True
+        return None
+    if expression["op"] == "date_trunc":
+        unit = expression["unit"]
+        if unit == "week":
+            day = day - timedelta(days=day.weekday())
+        elif unit == "month":
+            day = day.replace(day=1)
+        elif unit == "quarter":
+            day = day.replace(month=3 * ((day.month - 1) // 3) + 1, day=1)
+        elif unit == "year":
+            day = day.replace(month=1, day=1)
+        return day.isoformat()
+    part = expression["part"]
+    return Decimal({
+        "year": day.year, "quarter": (day.month - 1) // 3 + 1, "month": day.month, "day": day.day,
+        "iso_week": day.isocalendar()[1], "weekday": day.isoweekday(),
+    }[part])
 
 
 def _validate_precise_decimal(value):
@@ -1111,6 +1364,36 @@ def _coerce_comparison_value(value, value_type, precise=False):
             return False
         raise TabularTransformationEvaluationError("Boolean value is invalid")
     return value
+
+
+TABULAR_ORDERED_COMPARISON_TYPES = ("number", "integer", "date", "datetime")
+
+
+def read_tabular_comparison_value(value, value_type):
+    """A value as a calculation's comparison with an ordered ``value_type`` reads it (from 1.0.46).
+
+    A Decimal for number and integer, a calendar day for date, an instant for datetime: the
+    reading the comparison itself applies, so a range stated in it orders values as the
+    comparison did. Raises ``TabularTransformationEvaluationError`` for a value it does not read.
+    """
+    if value_type not in TABULAR_ORDERED_COMPARISON_TYPES:
+        raise TabularTransformationEvaluationError("Comparison value type is not ordered")
+    return _coerce_comparison_value(value, value_type, precise=True)
+
+
+def tabular_comparison_value_text(value):
+    """The text a value read by ``read_tabular_comparison_value`` writes.
+
+    An instant as the table reader writes a date cell (a midnight without an offset is the
+    date alone), a day as ISO 8601 and a number as its exact decimal text.
+    """
+    if isinstance(value, datetime):
+        return _moment_text(value)
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    return str(value)
 
 
 def _decimal_to_json_value(value, precise=False):
@@ -1323,6 +1606,10 @@ def _evaluate_expression(expression, context):
         return _evaluate_round_expression(expression, context)
     if op_name in TABULAR_TRANSFORMATION_DATE_OPS and context.precise:
         return _evaluate_date_expression(expression, context)
+    if op_name in TABULAR_TRANSFORMATION_DATE_PERIOD_OPS and context.precise:
+        return _evaluate_date_period_expression(expression, context)
+    if op_name in TABULAR_TRANSFORMATION_FUNCTION_OPS and context.precise:
+        return _evaluate_function_expression(expression, context)
     if op_name == "case":
         for branch in expression.get("branches") or []:
             if bool(_evaluate_expression(branch.get("when"), context)):

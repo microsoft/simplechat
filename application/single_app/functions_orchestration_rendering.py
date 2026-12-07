@@ -83,6 +83,7 @@ from functions_orchestration_output_store import (
 from functions_orchestration_output_wait import (
     OUTPUT_WAIT_LIMIT_CODE,
     STAGE_WAIT_LIMIT,
+    file_wait_limit_reached,
     log_output_wait,
     output_wait_facts,
     output_wait_limit_reached,
@@ -1158,29 +1159,44 @@ class OrchestrationRenderingService:
             record = self.store.fail(
                 record["id"], code="output_deadline_exceeded", retryable=False,
             )
-        elif output_wait_limit_reached(record, self.store.clock(), lease_seconds=self.store.lease_seconds):
+        elif file_wait_limit_reached(record, self.store.clock(), lease_seconds=self.store.lease_seconds):
+            # Past the limit by its own record. Whether its run holds it is decided where the
+            # failure would be written (from 1.0.42).
             record = self._fail_unattended(record)
         return record
 
     def _fail_unattended(self, record):
-        """Fail a pending file nothing has claimed for two of its leases (from 1.0.19).
+        """Fail a pending file that nothing, nor its run, has held for two of its leases.
 
-        Before, its run waited on it until the run's deadline (49 minutes on 0.261.514).
+        From 1.0.19: before, its run waited on it until the run's deadline (49 minutes on
+        0.261.514). From 1.0.42 a live execution lease on the file's run holds the file too,
+        since the scheduler cannot make the attempt while the run is held: in run 16 a Word file
+        was failed while its run was still checking a parallel step's answer. The rule is
+        applied to the file and its run as the failure's write reads them, and that write is
+        conditional on both, so a claim of either made meanwhile keeps the file.
         """
+        decided = {}
+
+        def unattended(current, run):
+            decided.clear()
+            now = self.store.clock()
+            if not output_wait_limit_reached(current, now, run=run, lease_seconds=self.store.lease_seconds):
+                return False
+            decided["facts"] = output_wait_facts(
+                current, now, run=run, lease_seconds=self.store.lease_seconds,
+            )
+            return True
+
         try:
-            run = self.store.current_run(record, stopping=True)
-        except Exception:
-            run = None
-        facts = output_wait_facts(
-            record, self.store.clock(), run=run, lease_seconds=self.store.lease_seconds,
-        )
-        try:
-            failed = self.store.fail(record["id"], code=OUTPUT_WAIT_LIMIT_CODE, retryable=False)
+            failed = self.store.fail(
+                record["id"], code=OUTPUT_WAIT_LIMIT_CODE, retryable=False, admit=unattended,
+            )
         except OutputConflictError:
-            # Claimed or changed meanwhile: something is working on it after all.
+            # Changed on every try: something is working on it after all.
             return record
-        if failed.get("error_code") == OUTPUT_WAIT_LIMIT_CODE:
-            log_output_wait(STAGE_WAIT_LIMIT, facts, level=logging.WARNING)
+        if failed.get("error_code") == OUTPUT_WAIT_LIMIT_CODE and decided:
+            # Recorded by the read whose write failed it, once.
+            log_output_wait(STAGE_WAIT_LIMIT, decided["facts"], level=logging.WARNING)
         return failed
 
     def read(self, output_id):
@@ -1839,6 +1855,12 @@ def resume_render_file(
     has no signed-in session, so such a file could never be finished after a first attempt
     was interrupted. The scheduler still makes the attempt for every other file. An attempt that is not due, or that another worker holds, is
     only observed.
+
+    From 1.0.42 the run also makes it at every file of a run whose continuation needs the
+    person's sign-in. The scheduler leaves all of that run's files to the run
+    (``session_required``), so before, such a file whose results named no external source was
+    never tried again. The wait limit counts the run's lease as working on its files, which
+    holds only while the run, or the scheduler once the run is free, makes their attempts.
     """
     output_id = None
     record = None
@@ -1910,9 +1932,13 @@ def resume_render_file(
             raise OutputError("output_deadline_exceeded")
         if (
             continue_attempt and record["state"] not in {"completed", "failed", "cancelled"}
-            and service.results.lineage_names_external_source([reader.reference])
+            and (
+                run.get("continuation_requires_session") is True
+                or service.results.lineage_names_external_source([reader.reference])
+            )
         ):
-            # Only this run can make the attempt: the scheduler makes it for every other file.
+            # Only this run can make the attempt: the scheduler leaves every file of a run that
+            # needs the sign-in to it, and makes it for every other file.
             service.render_attempt(output_id, stop=cancel_requested, observe=observe_render)
             record = service._authorize_read_record(service._read_metadata(service.store.get, output_id))
         return _render_step_result(
@@ -2132,7 +2158,6 @@ def check_prepared_file_content(
     ):
         return None
     # Imported here: this module loads without the application's owners.
-    import logging
     from functions_appinsights import log_event, workflow_log_context
 
     issues = []

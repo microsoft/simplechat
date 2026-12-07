@@ -2,7 +2,7 @@
 layout: page
 title: "Signed model catalog updates"
 description: "Publish reviewed model metadata through an approval-gated signing workflow and install compatible revisions independently of application deployment."
-version: "0.261.474"
+version: "1.0.47"
 ---
 
 # Signed model catalog updates
@@ -352,3 +352,10 @@ and group links are protected conservatively by blocking model-ID removal rather
 than claiming to enumerate all tenants' connection inventories. Staged packages
 remain immutable storage records; this version does not provide a package-history
 deletion interface. A live publisher run requires the one-time setup above.
+
+Catalog revision 2 (application 1.0.47) declares `reasoning` on seven OpenAI text
+records from their publishers' model pages: `true` for o1, o3, o3-mini and o4-mini,
+`false` for gpt-4.1, gpt-4.1-mini and gpt-4.1-nano. gpt-4o and gpt-4o-mini stay
+undeclared because their pages do not say, and reasoning-only stub records declare
+no capabilities. `minimumAppVersion` is unchanged. The revision is published only
+after the protected environment's reviewers approve the signing run.

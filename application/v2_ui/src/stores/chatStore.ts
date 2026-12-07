@@ -128,7 +128,7 @@ import {
     selectedConversations,
     type PinAction,
 } from '../lib/conversationSelection';
-import type { ModelCatalogEntry } from '../lib/models';
+import { modelIdentityForSelection, type ModelCatalogEntry, type ModelIdentity } from '../lib/models';
 import { resolveDocumentScope } from '../lib/documentScope';
 import { documentSourceSelection } from '../lib/documentSourceSelection';
 import { publicChatScopeFromMessages, readPublicWorkspaceSelection, type PublicWorkspaceSelection } from '../lib/publicChatScope';
@@ -162,6 +162,7 @@ import { getAppNavigator, subscribeRouteChanges, type AppRoute } from '../lib/ap
 import { readConversationParam } from '../lib/conversationUrl';
 import { refreshNotificationCount } from './notificationStore';
 import { useBootstrapStore } from './bootstrapStore';
+import { useContextUsageStore } from './contextUsageStore';
 import { adoptConversationModeDraft, conversationModes, forgetConversationMode } from '../lib/conversationMode';
 import { composerAttachmentDrafts, composerAttachmentOwner } from '../lib/composerAttachmentDrafts';
 import { useCollaborationStore, participantName } from './collaborationStore';
@@ -856,6 +857,22 @@ function describeBlockRevisionError(error: unknown, fallback: string): string {
         }
     }
     return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/**
+ * The model fields Ask AI sends with a diagram or chart edit: those of the model the composer
+ * has selected, which is the one the next message would use.
+ *
+ * Empty while an agent is selected or no model is, and the server then uses the default model,
+ * as it would for a chat request that names none.
+ */
+function composerModelIdentity(): ModelIdentity {
+    const selectionKey = useContextUsageStore.getState().selectedModel?.selectionKey;
+    if (!selectionKey) {
+        return {};
+    }
+    const models = useBootstrapStore.getState().data?.catalogs?.models as ModelCatalogEntry[] | undefined;
+    return modelIdentityForSelection(models, selectionKey);
 }
 
 /** What a caller asks for when producing a new version of an image. */
@@ -5074,6 +5091,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 ? {}
                 : { expected_revision_count: expectedRevisionCount }),
             ...(submissionId ? { submission_id: submissionId } : {}),
+            // The edit uses the model the next message would, bound on the server for this
+            // reader. In a shared conversation that is still the asking reader's own model.
+            ...composerModelIdentity(),
         };
 
         try {
@@ -5103,7 +5123,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 get().mergeBlockRevisions(messageId, stored as MessageBlockRevisions);
                 return { error: null, earlierApplied: true };
             }
-            return { error: describeBlockRevisionError(error, 'The diagram could not be updated.') };
+            const blockNoun = blockKind === 'simplechart' ? 'chart' : 'diagram';
+            return { error: describeBlockRevisionError(error, `The ${blockNoun} could not be updated.`) };
         }
     },
 
@@ -5185,6 +5206,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 ? { expected_current_revision_id: expectedCurrentRevisionId }
                 : {}),
             ...(submissionId ? { submission_id: submissionId } : {}),
+            // An instruction is read for rendering options on the model the next message would
+            // use, bound on the server for this reader, as Ask AI on a diagram does.
+            ...(instruction ? composerModelIdentity() : {}),
         };
 
         try {

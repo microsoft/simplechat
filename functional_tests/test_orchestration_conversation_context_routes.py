@@ -1,7 +1,7 @@
 # test_orchestration_conversation_context_routes.py
 """
 Functional tests for conversation context across current orchestration HTTP/SSE routes.
-Version: 0.261.505
+Version: 1.0.50
 Implemented in: 0.261.096
 Prompt attachment integration: 0.261.097
 Direct action integration: 0.261.098
@@ -317,9 +317,10 @@ class ConversationRouteTests(unittest.TestCase):
             )
 
         # ``terminal`` is set only when one turn across attempts is on, which these tests leave off.
+        # ``server_continuation`` only when the server starts an attempt itself, which they never do.
         def prepare_execution(record, data, user_id, settings, snapshot, identity, execution_identity, services,
-                              after=None, terminal=None):
-            assert terminal is None
+                              after=None, terminal=None, server_continuation=False):
+            assert terminal is None and server_continuation is False
             try:
                 claimed = self.route.claim_plan_run(
                     record["id"], user_id, record["conversation_id"], plan_id=data.get("plan_id"),
