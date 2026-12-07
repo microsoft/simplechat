@@ -183,7 +183,8 @@ step reads the selection the same way for every format:
 - `build_generated_file_export` for CSV, DOCX and PDF;
 - `build_structured_artifact_rows_payload` for JSON and XML.
 
-A file made from a named result records `row_source` and the reason code `named_action_result`.
+The export payload of a file made from a named result carries `row_source` and the reason code
+`named_action_result`.
 
 **The guidance says exactly that.**
 
