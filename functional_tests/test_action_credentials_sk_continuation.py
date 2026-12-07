@@ -58,6 +58,9 @@ def continuation_services(runtime, monkeypatch):
         create_scope_plugin=lambda: importlib.import_module(
             "semantic_kernel_plugins.agent_scope_plugin",
         ).create_agent_scope_plugin(),
+        create_file_plugin=lambda: importlib.import_module(
+            "semantic_kernel_plugins.generated_file_plugin",
+        ).create_generated_file_plugin(),
     ))
 
 

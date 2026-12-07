@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.92 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.90 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.89 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.88 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.87 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.74 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.72 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.69 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.67 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -488,6 +489,39 @@ This page includes the latest release notes inline. Older release sections are s
     *   The other 89 high-severity alerts were reviewed and dismissed in GitHub with a reason on each: 63 false positives, 24 in test or script code and 2 intended behaviors.
     *   (Ref: `route_backend_conversation_export.py`, `functions_simplechat_operations.py`, `functions_native_audit.py`, `functions_message_block_revisions.py`, `functions_tex_export.py`, `agent_modal_stepper.js`, `chat-conversation-details.js`, `messageText.ts`, `azure_billing_plugin.py`, `CODE_SCANNING_HIGH_SEVERITY_FIX.md`, `test_code_scanning_regex_hardening.py`)
 
+### **(v1.0.90)**
+
+#### Bug Fixes
+
+*   **A Chat Agent Uses Its Own Sources Before It Declines, Asks Or Replies**
+    *   In run 18 a local agent declined a question its web results answered (AGT-05). It also asked the person before reading its own sources (AGT-01, AGT-06 and NASA-02 turn 3). In run 18A, AGT-01 and AGT-06 wrote instead that no handbook was available. Neither searched its documents; AGT-01 had read only telemetry.
+    *   When the person turned web search on and the results reached the agent, the first `AgentScope.decline_request` in an invocation is returned to the agent. It gets the typed finding `web_results_provided`, with the result count, instead of declining. A second decline stands.
+    *   The first time a chat agent would end its invocation before it consulted its own sources, it gets the typed finding `knowledge_not_consulted` instead, whether it ended with `UserInput.request_user_input` or with a reply. The finding lists the read actions it has not called and its knowledge counts. Asked again, the question opens. Written again, the reply stands.
+        *   Documents come first. The agent has them when the chat's search gave it document results this turn, from the person's selection or its assigned knowledge, or when it called a Document Search action.
+        *   An agent with a Document Search action has consulted its sources only once it has its documents. One without has consulted them once it has documents from the chat or called any read action.
+        *   An agent with no read action is never given the finding.
+        *   A question or a typed decline ends the invocation: no finding follows either.
+    *   A reply that goes back to the agent stays in its thread and is never shown. While the finding could still be due, the streamed reply is held. It reaches the page once the agent has consulted its sources.
+    *   A per-invocation record decides "first" and "consulted" on both sides of a form. A form's continuation starts from the calls and findings its saved thread holds.
+    *   Nothing reads the request or the reply, so a turn that needed no source also costs one more model call, such as a telemetry question to an agent that can also search documents. Its second reply stands.
+    *   It applies to the agent the chat turn was sent to, where the question function is offered. Orchestration steps and delegated agents are unchanged.
+    *   Each finding is recorded in the turn's ledger. Its log record holds flags and counts only.
+    *   (Ref: `agent_scope_plugin.py`, `user_input_plugin.py`, `functions_agent_turn_scope.py`, `functions_action_credential_continuation.py`, `agent_delegation_runtime.py`, `route_backend_chats.py`, `test_agent_paths_run18.py`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
+*   **A Yamcs Name Refusal Lists The Names The Call Can Use**
+    *   In run 18 the agent named a Yamcs parameter in words, was refused, and asked the person for the name (AGT-02).
+    *   A `parameter_name_not_qualified` refusal now carries the first 50 of the instance's qualified names, from the same read `list_parameters` makes, and says whether more remain.
+    *   If the list cannot be read, the refusal still stands and reports the listing's failure type.
+    *   (Ref: `yamcs_plugin.py`, `test_yamcs_parameter_name_refusal.py`)
+*   **A File Holds The Rows The Agent Names, And A Reply Without Its File Says So**
+    *   In run 18 a reply said its CSV had been generated, but none was made (NASA-02 turn 3). The server had chosen the file's rows itself, from this turn's or earlier turns' action results. Lists of request phrases then decided whether those rows could be written. The request's wording matched none of them, and the reply had no table.
+    *   A file's rows are now the rows the agent names: the table in its reply, or one of its action results from this turn, named with the new `GeneratedFile.use_action_result`.
+        *   The function is offered only to the agent the turn was sent to, when the turn owes a CSV, JSON, XML, DOCX or PDF file.
+        *   A name this turn's calls do not resolve goes back to the agent as a typed finding.
+    *   Action rows nobody named never become the file, and earlier turns are never read for rows.
+    *   The phrase checks are removed, along with the earlier-turn reach-back. The tabular analysis's own row result now passes typed checks only.
+    *   A written reply that owed a file the server did not make now ends with a note saying so. This holds on the streaming chat route and after a form. The saved message records the typed outcome.
+    *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `route_backend_chats.py`, `agent_interaction_contracts.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run18.py`, `test_generated_csv_uses_authorized_action_rows.py`, `cosmos_response_boundaries.json`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
+
 ### **(v1.0.89)**
 
 #### Bug Fixes
@@ -679,28 +713,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
-
-### **(v1.0.74)**
-
-#### Bug Fixes
-
-*   **Documents Are Usable Only When Workspaces, AI Search, Embeddings And Document Intelligence Are All Set Up**
-    *   Documents counted as usable whenever a workspace switch was on, and the personal and group workspace switches default to on. On a deployment without Azure AI Search, an embedding model or Document Intelligence, the V2 chat still showed the Documents control, workspace uploads were accepted but could never be indexed, files attached in chat were copied into the workspace, and orchestration could plan a document search.
-    *   One server-side check now decides it. Documents are usable only when a workspace (personal, group or public) is on, Azure AI Search is configured, an embedding model is configured and Document Intelligence is configured. Credentials are checked for presence only, and no key value is returned.
-    *   When documents are not ready:
-        *   V2 chat hides the Documents control, the document picker and `#` workspace suggestions (`features.documents_available` in the bootstrap).
-        *   V2 workspace pages hide the upload controls, and the empty state says why.
-        *   Classic chat hides the Documents button.
-        *   The personal, group, public and external public upload routes return 409 `documents_not_ready`, naming what is missing.
-        *   Chat attachments stay ordinary chat attachments and are not copied into a workspace.
-        *   Chat requests drop hybrid search and selected documents before the turn runs, with a log entry.
-        *   Orchestration does not offer its `document_search` capability.
-    *   Documents being off is a supported setup: people can still attach files in chat and talk to the models.
-    *   (Ref: `functions_document_readiness.py`, `route_backend_v2.py`, `route_backend_chats.py`, `route_frontend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_backend_public_document_management.py`, `route_external_public_documents.py`, `functions_orchestration_registry.py`, `chats.html`, `composerGating.ts`, `Composer.tsx`, `ComposerEditor.tsx`, `DocumentExplorer.tsx`, `test_document_readiness_gate.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
-
-#### User Interface Enhancements
-
-*   **Admin Settings Show A Documents Readiness Checklist**
-    *   Once any of the four parts is set up, the V2 workspace, AI Search, Embeddings and Document Intelligence sections show a checklist of all four, each marked met or missing, with what to do and a link to its section.
-    *   It shares its requirement row with "Chat with this dashboard" and reads a new admin-only route, `GET /api/v2/admin/document-readiness`. It refreshes after each save.
-    *   (Ref: `DocumentReadinessCard.tsx`, `ReadinessRequirementRow.tsx`, `DashboardChat.tsx`, `AdminSettingsPage.tsx`, `SettingsSection.tsx`, `route_backend_v2.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
