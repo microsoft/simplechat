@@ -677,7 +677,7 @@ def _native_markdown_line_kinds(lines):
             kinds[index] = "indented"
             table = False
             continue
-        separator = re.match(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$", line)
+        separator = re.match(r"^\s*(?:\|\s*)?:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)+(?:\s*\|)?\s*$", line)
         if (
             separator and index and "|" in lines[index - 1]
             and not re.match(r"^(?: {4}|\t)", lines[index - 1])
@@ -739,9 +739,9 @@ def decode_native_audit_answer(response, contract, *, require_answer=False):
             raise NativeAuditAnswerError("native_answer_text_invalid")
         allowed = {
             match.group(0).rstrip() for citation in contract.get("answer_citations", contract["citations"])
-            if (match := re.search(r"\[#[^\]\r\n]+\]\s*$", citation)) is not None
+            if (match := re.search(r"\[#[^\[\]\r\n]+\]\s*$", citation)) is not None
         }
-        if set(re.findall(r"\[#[^\]\r\n]+\]", answer)) - allowed:
+        if set(re.findall(r"\[#[^\[\]\r\n]+\]", answer)) - allowed:
             raise NativeAuditAnswerError("native_answer_citation_unknown")
         rendered = f"{_serialize_native_values(answer, contract).rstrip()}\n\n{rendered}"
     return value, rendered

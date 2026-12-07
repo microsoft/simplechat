@@ -27,7 +27,9 @@ INLINE_TEX_FENCE_REGEX = re.compile(
 )
 CODE_FENCE_REGEX = re.compile(r"```[\s\S]*?```")
 DISPLAY_MATH_DOLLAR_REGEX = re.compile(r"\$\$([\s\S]+?)\$\$")
-DISPLAY_MATH_BRACKET_REGEX = re.compile(r"\\\[([\s\S]+?)\\\]")
+# The body stops at the next opening \[, so an unclosed bracket cannot make every later one
+# rescan the rest of the text.
+DISPLAY_MATH_BRACKET_REGEX = re.compile(r"\\\[((?:(?!\\\[)[\s\S])+?)\\\]")
 TEX_WRAPPER_STRIP_REGEX = re.compile(r"^(?:\$\$|\\\[|\\\(|\$)|(?:\$\$|\\\]|\\\)|\$)$")
 
 EXPORT_TEX_DPI = 200
