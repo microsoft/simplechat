@@ -2073,6 +2073,37 @@ def hand_back_server_continuation(run_id, user_id, conversation_id, *, authorize
     return 'busy'
 
 
+def close_server_continuation(run_id, user_id, conversation_id, *, authorize):
+    """End an attempt the server prepared and execution admission refused to run (from 1.0.61).
+
+    Admission refuses an attempt whose saved context no longer matches it with a code that
+    says to create a new plan. Running it again is refused the same way, so it is not the
+    person's to start: handed back, it waited for an approval no page asked for, and the page
+    that followed the turn showed it working for 50 minutes (run 17, TRE-10). It ends here as
+    a failed attempt that never started, with the failure a person can act on, so every
+    reader sees the turn end. An attempt that has started, or that is no longer the server's
+    to start, is left as it is.
+
+    Returns what happened: ``closed``, ``not_pending`` or ``busy``.
+    """
+    for _ in range(_HAND_BACK_TRIES):
+        record = _owned(run_id, user_id, conversation_id, authorize)
+        if (
+            record.get('server_continuation') is not True or record.get('started_at')
+            or record.get('completed_at') or record.get('status') not in ('approved', 'awaiting_approval')
+        ):
+            return 'not_pending'
+        try:
+            _replace(record, {
+                'server_continuation': False, 'status': 'failed', 'outcome': 'failed',
+                'failure': build_failure('context_unavailable'), 'completed_at': _now().isoformat(),
+            })
+        except exceptions.CosmosAccessConditionFailedError:
+            continue
+        return 'closed'
+    return 'busy'
+
+
 def log_binding_parts(record, context, plan, settings, outcome):
     """Record each part of a run's binding when it is saved and when it is found changed.
 
