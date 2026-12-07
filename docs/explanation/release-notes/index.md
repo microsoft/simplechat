@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.64 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.62 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.47 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.46 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.38 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.28 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.27 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.26 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -459,6 +460,18 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.64)**
+
+#### Bug Fixes
+
+*   **Relative Dates Are Read Against the Data's Own Date Range**
+    *   Asked about "yesterday" over exercise flight data dated 2026-11-15, the planner read the day from today's calendar (2026-12-05) in every test run since at least run 14. Every row was filtered out, and the steps completed as empty results.
+    *   The planner is now told, for each selected table, each date column's earliest and latest day, measured by the server over every row (`date_columns`). When a relative date names a day outside them, it either asks which day the person means or reads the date from the latest day the data holds and says so in its assumptions.
+    *   A native query or transform's row expression is now read into the same typed conditions as a calculation filter, and a step that keeps no row is compared with what its columns hold.
+    *   A step that kept no row because what it selects lies outside the data (a calculation, a prepared calculation, a native query or a native transform) now fails with `filter_outside_data_range` before any result is published. Its observation (each compared column and its range) reaches the planner's plan revision. A filter that keeps no row while what it asks lies inside the data still completes, as before.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_tabular_merge.py`, `functions_orchestration_planner.py`, `functions_tabular_csv_query.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_schema.py`, `test_orchestration_relative_dates_data_range.py`, `RELATIVE_DATES_DATA_RANGE_FIX.md`)
+
 ### **(v1.0.62)**
 
 #### Bug Fixes
@@ -663,15 +676,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The wait records gain `run_lease_live` and `run_lease_ended_seconds`: codes and durations only.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_output_store.py`, `functions_orchestration_rendering.py`, `test_orchestration_output_wait_run_lease.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_OUTPUT_WAIT_RUN_LEASE_FIX.md`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
-
-### **(v1.0.38)**
-
-#### Bug Fixes
-
-*   **Chat Answers Stream At Full Speed Again**
-    *   Since 1.0, answers streamed at about one word per second. On every streamed piece, the chat stream re-read each source document used in the request, with its group or public workspace record, from Cosmos DB. This happened even with content screening off. The cost grew with the number of sources.
-    *   The chat stream loops no longer check sources per piece, and agent model streams check once when they start and once when they end. While content screening is off, the request's source check does no reads; it still stops an answer when a source failure was already recorded in the request. The content screening setting is read once per request.
-    *   With content screening on, a source held during an answer is caught when the stream ends or when the answer is saved. The answer is not saved, and the text already shown is cleared.
-    *   Measured on a test deployment without Redis: 12–17 ms per streamed piece, down from 62–197 ms, and a ~350-word answer in about 11–13 s instead of about 37 s.
-    *   Stream timing now reports the source check time and the time to the first answer text (`first_content_ms`).
-    *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `functions_stream_timing.py`, `test_chat_stream_source_recheck_cost.py`, `CHAT_STREAM_SOURCE_RECHECK_SLOWDOWN_FIX.md`)

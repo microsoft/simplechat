@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.56
+Version: 1.0.58
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -29,6 +29,10 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 ``workflow_propose``; that one entry is checked, then left out of the comparison.
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
+
+Recaptured in 1.0.58 (relative dates read against the selected data's date range). Every
+difference is the planner's request_calendar paragraph, which now states each selected table's
+date_columns and what to do when a relative date names a day outside them.
 
 Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
 'x-content' mark on the content fields of the prepared slide deck schema, which the answer
