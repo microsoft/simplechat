@@ -562,6 +562,9 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         'chat_orchestration_show_manual_controls': (
             form_data.get('chat_orchestration_show_manual_controls') == 'on'
         ),
+        'enable_chat_orchestration_web_search_context': (
+            form_data.get('enable_chat_orchestration_web_search_context') == 'on'
+        ),
         'chat_orchestration_enabled_capabilities': selected,
         'chat_orchestration_max_steps': _clamped('chat_orchestration_max_steps', 8, 1, 30),
         'chat_orchestration_max_replans': _clamped('chat_orchestration_max_replans', 2, 0, 5),

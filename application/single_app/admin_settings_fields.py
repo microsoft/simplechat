@@ -1625,7 +1625,8 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Enable Web Search",
             "help": (
                 "Routes web search queries through the selected provider. Only the "
-                "user's current message is sent; conversation history is not."
+                "user's current message is sent; conversation history is not, unless "
+                "Allow Conversation Context In Web Searches is on under Chat Orchestration."
             ),
             "default": False,
             "role": "capability",
@@ -1928,6 +1929,14 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Notice Text",
             "help": "Shown once per session, the first time a user runs a web search.",
             "default": WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
+            "notice_level": "info",
+            "notice": (
+                "What is sent: a web search sends the user's current message. An orchestrated "
+                "search can also include details from earlier in the conversation when Allow "
+                "Conversation Context In Web Searches is on under Chat Orchestration. Left at "
+                "its built-in wording, this notice switches to say so; custom text is shown "
+                "as written, so check it still matches."
+            ),
             "rows": 3,
             "max_length": 1000,
             "fallback_when_empty": True,
@@ -4691,6 +4700,36 @@ ADMIN_SETTINGS_FIELDS = {
                 {"value": "workflow_handoff", "label": "Hand off large work"},
             ],
             "depends_on": {"key": "enable_chat_orchestration", "equals": True},
+        },
+        {
+            "key": "enable_chat_orchestration_web_search_context",
+            "type": "switch",
+            "label": "Allow Conversation Context In Web Searches",
+            "help": (
+                "When off, an orchestrated web search or Deep Research search sends only the "
+                "user's current message and the answers they gave to its questions. When on, "
+                "the plan can write a search request that stands on its own, so a follow-up "
+                "such as \"what about their pricing?\" is searched with the name from earlier "
+                "in the conversation. The full conversation history, files and documents are "
+                "never sent either way."
+            ),
+            "default": False,
+            "notice_level": "info",
+            "notice": (
+                "This decides what leaves the tenant for web search. Trade-off when off: a "
+                "follow-up that depends on earlier messages is searched with just its own "
+                "words, so results can be weaker, and if a plan has several web search "
+                "steps, they all send the same text. Example: a user asks \"Tell me about "
+                "Contoso's new tablet\", then \"what do reviewers say about its battery?\". "
+                "Off, the search sends \"what do reviewers say about its battery?\", which "
+                "doesn't name the product. On, it can send \"Contoso tablet battery life "
+                "reviews\". A web search notice left at its built-in wording tells users "
+                "which applies; custom notice text under Web Search is shown as written."
+            ),
+            "depends_on": [
+                {"key": "enable_chat_orchestration", "equals": True},
+                {"key": "enable_web_search", "equals": True},
+            ],
         },
     ],
     "chat-orchestration-limits-section": [

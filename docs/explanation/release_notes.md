@@ -2,6 +2,25 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.77)**
+
+#### New Features
+
+*   **Admins Decide Whether Orchestrated Web Searches Carry Conversation Context**
+    *   Admin Settings, Chat Orchestration has **Allow Conversation Context In Web Searches**, off by default.
+    *   Off, an orchestrated web search or Deep Research search sends only the user's current message and the answers they typed to the plan's questions. Before this change, the planner wrote the search request from the conversation, so it could include details from earlier messages.
+    *   On, the planner's search request is used, so a follow-up such as "what about their pricing?" is searched with the name from earlier in the conversation.
+    *   The check is in code, not in the planner's instructions. The full conversation history, files and documents are never sent either way.
+    *   (Ref: `functions_orchestration_adapters.py`, `functions_orchestration_context.py`, `functions_settings.py`, `admin_settings_fields.py`, `CHAT_ORCHESTRATION_WEB_SEARCH_CONTEXT.md`)
+
+#### User Interface Enhancements
+
+*   **The Web Search Notice Says What Is Actually Sent**
+    *   In V2, a notice left at its built-in wording follows the setting: with conversation context allowed, it tells users that an orchestrated search may include details from earlier in the conversation. Custom notice text is shown as written.
+    *   Both admin interfaces show what leaves the tenant next to the new switch and next to the web search notice text.
+    *   Next to the switch, admins also see the trade-offs of leaving it off (weaker results for follow-ups that depend on earlier messages; several web search steps in one plan send the same text) and an example of a follow-up that searches better with it on.
+    *   (Ref: `route_backend_v2.py`, `templates/admin/_panes/chat-orchestration.html`, `templates/admin/_panes/web-research.html`, `test_web_search_orchestration_context_setting.py`)
+
 ### **(v1.0.76)**
 
 #### Bug Fixes

@@ -1369,6 +1369,37 @@ def _elicitation_answer_text(context):
     return f'{prompt_text}\n\n{text}' if text else prompt_text
 
 
+def build_current_message_search_text(user_message, answered_questions):
+    """The user's own words from this turn: what a web search may send without context.
+
+    Used when ``enable_chat_orchestration_web_search_context`` is off. It holds the
+    original message and the values the user gave to accepted questions. It leaves out
+    everything a model wrote (the resolved request, the planner's query, the question
+    text) and everything selected rather than typed (file and document answers, prompt
+    snapshots), because those can carry details from earlier in the conversation.
+    """
+    parts = [_text(user_message)]
+    for answer in answered_questions or []:
+        if not isinstance(answer, dict) or answer.get('action', 'accept') != 'accept':
+            continue
+        content = answer.get('answer')
+        if not isinstance(content, dict):
+            continue
+        context = answer.get('context') if isinstance(answer.get('context'), dict) else {}
+        for name, value in content.items():
+            field_context = context.get(name) if isinstance(context.get(name), dict) else {}
+            if field_context.get('references') or field_context.get('prompt_info'):
+                continue
+            values = value if isinstance(value, list) else [value]
+            for item in values:
+                if isinstance(item, bool) or not isinstance(item, (str, int, float)):
+                    continue
+                text = _text(str(item))
+                if text:
+                    parts.append(text)
+    return '\n'.join(part for part in parts if part)
+
+
 def build_elicitation_user_request(user_message, answered_questions):
     accepted = []
     for answer in answered_questions or []:

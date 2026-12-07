@@ -1,10 +1,11 @@
 # test_orchestration_deep_research.py
 """
 Functional tests for bounded multi-query research in orchestration.
-Version: 1.0.19
+Version: 1.0.77
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 A failed search keeps the other searches' results in: 1.0.19
+Conversation context in searches only when an administrator allows it, in: 1.0.77
 
 Exercise the real adapter, shared search loop, query generator, and result contracts
 with model/search/page-fetch seams replaced. No Azure services or web pages are called.
@@ -252,6 +253,9 @@ class DeepResearchTests(unittest.TestCase):
         self.assertNotIn('over the budget', queries)
 
     def test_follow_up_discovery_uses_resolved_request_without_forwarding_history(self):
+        # The resolved request carries conversation context, so it is searched only when an
+        # administrator allows that (from 1.0.77); the default is covered further down.
+        self.settings['enable_chat_orchestration_web_search_context'] = True
         resolved = 'Find current roots artists with the stylistic range already requested.'
         self.context.user_message = 'Find more like those.'
         self.context.resolved_message = resolved
@@ -585,6 +589,73 @@ class DeepResearchTests(unittest.TestCase):
         self.assertEqual(len(self.search_calls), 1)
         self.query_planner.assert_not_called()
         self.review.assert_not_called()
+
+    def run_web_search_step(self):
+        self.step['capability_id'] = 'web_search'
+        return self.adapters.run_web_search(
+            self.step, self.context, settings=self.settings, user_id='test-user',
+            emit=self.events.append, cancel_requested=lambda: False,
+        )
+
+    def give_context_derived_request(self):
+        self.step['arguments']['query'] = 'Contoso PRIVATE_CONTEXT pricing'
+        self.context.resolved_message = 'What is Contoso PRIVATE_CONTEXT pricing?'
+
+    def test_web_search_sends_only_the_current_message_by_default(self):
+        self.give_context_derived_request()
+
+        self.assertEqual(self.run_web_search_step()['status'], 'completed')
+
+        self.assertEqual(self.search_calls[0]['web_search_query_text'], self.message)
+
+    def test_web_search_sends_the_planned_query_when_context_is_allowed(self):
+        self.give_context_derived_request()
+        self.settings['enable_chat_orchestration_web_search_context'] = True
+
+        self.run_web_search_step()
+
+        self.assertEqual(
+            self.search_calls[0]['web_search_query_text'], 'Contoso PRIVATE_CONTEXT pricing',
+        )
+
+    def test_web_search_keeps_typed_answers_but_not_questions_or_selected_files(self):
+        self.give_context_derived_request()
+        self.context.answered_questions = [
+            {
+                'question': 'Do you mean PRIVATE_CONTEXT Contoso?',
+                'action': 'accept',
+                'answer': {'city': 'Seattle', 'source': 'file-123'},
+                'context': {'source': {'references': [{'kind': 'document', 'id': 'file-123'}]}},
+            },
+            {'question': 'Skipped?', 'action': 'decline', 'answer': {'other': 'DECLINED'}},
+        ]
+
+        self.run_web_search_step()
+
+        self.assertEqual(
+            self.search_calls[0]['web_search_query_text'], f'{self.message}\nSeattle',
+        )
+
+    def test_deep_research_plans_from_the_current_message_by_default(self):
+        self.give_context_derived_request()
+
+        self.run_research()
+
+        self.assertEqual(self.query_planner.call_args.kwargs['user_message'], self.message)
+        for call in self.search_calls:
+            self.assertNotIn('PRIVATE_CONTEXT', call['web_search_query_text'])
+            self.assertNotIn('PRIVATE_CONTEXT', call['user_message'])
+
+    def test_deep_research_plans_from_the_resolved_request_when_context_is_allowed(self):
+        self.give_context_derived_request()
+        self.settings['enable_chat_orchestration_web_search_context'] = True
+
+        self.run_research()
+
+        self.assertEqual(
+            self.query_planner.call_args.kwargs['user_message'],
+            'What is Contoso PRIVATE_CONTEXT pricing?',
+        )
 
 if __name__ == '__main__':
     assert_app_version_at_least('0.261.099')
