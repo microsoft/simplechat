@@ -29,6 +29,8 @@ import {
     fetchRunSteps,
     isOrchestrationRunPending,
     isOrchestrationRunWaiting,
+    isOrchestrationRunWaitingOnPerson,
+    isOrchestrationRunWorking,
     normalizeOrchestrationAttempt,
     normalizeOrchestrationRecovery,
     orchestrationTerminalStatus,
@@ -65,6 +67,7 @@ import {
 } from './orchestrationPlan';
 import { initialPlanningState, messageOrchestrationTurn } from './chatRetryAttempts';
 import { isOwnMessage } from './sharedMessage';
+import { syncUserInput } from './userInput';
 import type { Json } from './types';
 import { normalizeReasoningAdjustments, type ReasoningResolution } from './reasoning';
 import { applyOrchestrationOutputEvent } from './orchestrationOutputController';
@@ -324,7 +327,7 @@ async function applySavedPlanningTurn(conversationId: string, watch: PlanningWat
             };
             if (watch.startedHere) current.beginRun(tracked);
             else current.restoreRuns([{ ...tracked, resumed: true }]);
-            if (isOrchestrationRunPending(record) && !isOrchestrationRunWaiting(record)
+            if (isOrchestrationRunWorking({ ...normalizeOrchestrationAttempt(record), status: record.status })
                 && mayOwnPlanningSurface(conversationId)) {
                 useChatStore.getState().beginOrchestrationTurn(
                     conversationId, turn.request?.message ?? '', false, turn.turn_id, undefined, 'running',
@@ -1690,6 +1693,7 @@ export async function loadOrchestrationRecovery(conversationId: string, runId: s
     const beforeRead = useOrchestrationStore.getState();
     const readRevision = beforeRead.recoveryRevision;
     const outputRevision = beforeRead.runRecovery[runId]?.outputRevision ?? 0;
+    const known = beforeRead.runRecovery[runId];
     const record = await fetchOrchestrationRun(runId, { conversationId });
     if (!record || record.run_id !== runId || record.conversation_id !== conversationId) {
         throw new Error('Recovery record unavailable');
@@ -1707,7 +1711,22 @@ export async function loadOrchestrationRecovery(conversationId: string, runId: s
         detailLoaded: true,
         transportUnknown: false,
     }, readRevision);
+    if (admitted && known?.detailLoaded
+        && isOrchestrationRunWaitingOnPerson(known) !== isOrchestrationRunWaitingOnPerson(record)) {
+        refreshPersonWait(conversationId);
+    }
     return admitted ? record : null;
+}
+
+/**
+ * Re-read the conversation's forms once a run this page follows stops or starts waiting on the
+ * person (from 1.0.82). A form answered in another tab then clears here, and the run shows as
+ * working, with Stop. Only for the conversation on screen, the one whose cards are shown.
+ */
+function refreshPersonWait(conversationId: string): void {
+    const chat = useChatStore.getState();
+    if (chat.activeConversationId !== conversationId || !chat.activeConversationKind) return;
+    void syncUserInput(conversationId, chat.activeConversationKind).catch(() => undefined);
 }
 
 /** The quiet spell (`since`) of each paused run the server answered this tab about. */
@@ -1800,6 +1819,8 @@ export async function reconcileOrchestrationRun(conversationId: string, runId: s
                 announceRunReply(conversationId, runId, event);
             }
             const continueUnasked = status === 'failed' && Boolean(tracked) && !tracked?.resumed;
+            // The server going on with another attempt is followed for any run this page follows,
+            // restored ones included: following finds the next attempt and never starts one.
             const settleTurn = async () => {
                 const latest = useOrchestrationStore.getState();
                 const chat = useChatStore.getState();
@@ -1827,7 +1848,8 @@ export async function reconcileOrchestrationRun(conversationId: string, runId: s
             };
             // Another reader of this run already holds its failure: the turn is still in progress.
             if (heldAttempts.has(scopeKey(conversationId, runId))) return;
-            const continuation = continueUnasked ? normalizeOrchestrationAttempt(record).turn_continues : undefined;
+            const continuation = status === 'failed' && tracked
+                ? normalizeOrchestrationAttempt(record).turn_continues : undefined;
             if (continuation) {
                 // The server goes on with another attempt, so the turn is still in progress and
                 // this attempt's failure is shown only if no next attempt appears.

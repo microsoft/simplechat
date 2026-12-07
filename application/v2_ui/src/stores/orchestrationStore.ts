@@ -24,7 +24,10 @@
 
 import { create } from 'zustand';
 import { normalizeReasoningAdjustments } from '../lib/reasoning';
-import { isOrchestrationRunPending, isOrchestrationRunWaiting, normalizeOrchestrationAttempt, normalizeOrchestrationFailure } from '../lib/orchestration';
+import {
+    isOrchestrationRunPending, isOrchestrationRunWaiting, isOrchestrationRunWaitingOnPerson,
+    normalizeOrchestrationAttempt, normalizeOrchestrationFailure,
+} from '../lib/orchestration';
 import { createElicitationDraft, type ElicitationDraft } from '../lib/elicitationAnswers';
 import { canAdoptCompletenessReport } from '../lib/taskCompleteness';
 import type { OrchestrationOutputRetry } from '../lib/orchestrationOutputs';
@@ -524,6 +527,7 @@ export const useOrchestrationStore = create<OrchestrationState>((set, get) => ({
             const attemptChanged = [
                 'status', 'plan', 'outcome', 'failure', 'failures', 'recovery', 'attempt_index',
                 'retry_of_run_id', 'latest_attempt_run_id', 'finalization_status', 'message_saved', 'legacyPlan',
+                'waiting_on',
             ].some((key) => Object.prototype.hasOwnProperty.call(patch, key));
             const recoveryRevision = state.recoveryRevision + (attemptChanged ? 1 : 0);
             return {
@@ -1529,6 +1533,25 @@ export function selectActiveTurnRunInFlight(
     return Object.values(state.inFlight).some(
         (run) => run.conversationId === conversationId && run.turnId === turnId,
     );
+}
+
+/**
+ * Whether the composer shows the active turn's run as working, with Stop (from 1.0.82).
+ *
+ * A run this page follows is working unless it waits on the person, whose form is shown
+ * instead. A run waiting on the server's own work (a scheduled check, the next automatic
+ * continuation) is working: before 1.0.82 every waiting run was left out, so a run restored
+ * after a reload in that state showed no Stop although the server was still advancing it.
+ */
+export function selectComposerRunInFlight(
+    state: OrchestrationState,
+    conversationId: string,
+): boolean {
+    if (!selectActiveTurnRunInFlight(state, conversationId)) return false;
+    const turnId = selectActiveTurn(state, conversationId);
+    const plan = turnId ? selectPlan(state, conversationId, turnId) : null;
+    const recovery = plan ? state.runRecovery[plan.run_id] : undefined;
+    return !isOrchestrationRunWaitingOnPerson(recovery?.status ? recovery : { status: plan?.status });
 }
 
 /** How many runs are in flight for a conversation. Drives a row indicator. */
