@@ -23,9 +23,10 @@ and supported token/operation policies. It cannot implement a new provider proto
 or a catalog schema the installed application does not support.
 
 The application uses its local JSON schema, `jsonschema`, and `cryptography`.
-The verifier and publisher pin `cryptography` 46.0.7, satisfying the existing
-Snowflake connector's 46.0.5 minimum; dependency compatibility was aligned in
-**0.261.429** without changing the package's minimum supported application version.
+The verifier and publisher pin `cryptography` 50.0.0, satisfying the Snowflake
+connector's 46.0.5 minimum; dependency compatibility was first aligned in
+**0.261.429** and the application moved to 50.0.0 in **1.0.76**, without changing
+the package's minimum supported application version.
 The publisher additionally needs Azure Key Vault Keys, a GitHub Actions identity,
 and protected GitHub environments described below. Customer
 installations do not need signing credentials or access to the publisher's vault.

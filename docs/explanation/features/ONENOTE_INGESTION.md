@@ -144,7 +144,7 @@ requires correcting the native installation, not re-uploading the same file.
 
 ## Build and file layout
 
-The Dockerfile has an `onenote-builder` stage with a pinned Rust 1.85.1 image.
+The Dockerfile has an `onenote-builder` stage with a pinned Rust 1.99.1 (Debian bookworm) image.
 The final application stage builds directly from the Azure Linux distroless
 Python 3.12 image and copies the extractor's third-party notices and
 corresponding source from `onenote-builder`. It copies the native executable to
