@@ -27,6 +27,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `calculation_program_invalid` said "No financial result was published", including on a gate turnaround-time calculation. It now says no calculated result was published.
     *   "Say which rule to use and ask again" was part of the `calculation_rule_undefined` failure itself, so the step list showed it as soon as the step failed, including on attempts the server then retried by itself. The failure now states only what happened. The ask is added to the attempt's reply only, which the page holds back when the server goes on to another attempt.
     *   (Ref: `functions_orchestration_schema.py` `FAILURE_MESSAGES`, `FAILURE_NEXT_STEPS`, `failure_causes`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`)
+### **(v1.0.85)**
+
+#### Bug Fixes
+
+*   **The Turn's Last Attempt Delivers Its Answer When Only The Check Failed**
+    *   Before, when the last attempt of a turn failed only because the answer's check did not pass, the turn ended with no answer. The files built from the answer were not made, and the reply said only that the file "was not created". Test run 18A had 18 such failures, including an Excel reviewer worksheet and a Word review copy that the run before had delivered.
+    *   On the attempt that reaches the round limit, an answer whose format passed is now delivered whatever its check found. It goes through the existing delivered-with-gaps path: the step completes, its files are made, and the reply says what the check could not confirm. A broken format still withholds the answer.
+    *   The attempt is known to be the last from typed state only: the round limit and the attempt's index. If the attempt would still check the answer once more, that check runs first. Earlier attempts are unchanged.
+    *   In both run 18A cases the check withheld the answer over one contradicted claim. Since 1.0.83 such a claim is delivered with the difference stated. The Word review copy was planned from an instruction about how to present the review. No typed fact records whether a file was asked for, so that cause is recorded in the fix document and not changed here.
+    *   (Ref: `functions_orchestration_final_attempt.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_FINAL_ATTEMPT_DELIVERY_FIX.md`, `test_orchestration_final_attempt_delivery.py`)
+
 ### **(v1.0.83)**
 
 #### Bug Fixes
