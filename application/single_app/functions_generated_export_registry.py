@@ -65,6 +65,11 @@ _OPTION_SCHEMAS = {
         'description': 'One explicit sheet name; at most 31 UTF-16 code units, not only whitespace.',
     },
 }
+# The fields that carry the deck's content are marked 'x-content' (from 1.0.56): 'text' is read
+# as text, 'block' whole, as a fenced block is. The answer check numbers only those fields as
+# parts of the answer (functions_claim_check.answer_content); the schema version, the counts,
+# the layout and every box's measurements state nothing about the subject. JSON Schema ignores
+# a keyword it does not define, so validation is unchanged.
 _PREPARED_SLIDE_DECK_SCHEMA = {
     '$schema': 'https://json-schema.org/draft/2020-12/schema',
     'title': 'SimpleChat prepared slide deck v1',
@@ -77,7 +82,7 @@ _PREPARED_SLIDE_DECK_SCHEMA = {
             'type': 'integer', 'minimum': 1,
             'description': 'Must equal the number of entries in slides.',
         },
-        'title': {'type': 'string', 'maxLength': 255, 'default': ''},
+        'title': {'type': 'string', 'maxLength': 255, 'default': '', 'x-content': 'text'},
         'size': {
             'enum': list(PREPARED_SLIDE_DIMENSIONS), 'default': 'wide',
             'description': 'Slide dimensions in inches: ' + '; '.join(
@@ -106,7 +111,7 @@ _PREPARED_SLIDE_DECK_SCHEMA = {
         'paragraph': {
             'type': 'object', 'additionalProperties': False, 'required': ['text'],
             'properties': {
-                'text': {'type': 'string'},
+                'text': {'type': 'string', 'x-content': 'text'},
                 'list_kind': {'enum': ['none', 'bullet', 'number'], 'default': 'none'},
                 'level': {'type': 'integer', 'minimum': 0, 'maximum': 8, 'default': 0},
                 'bold': {'type': 'boolean', 'default': False},
@@ -140,7 +145,7 @@ _PREPARED_SLIDE_DECK_SCHEMA = {
                 'box': {'$ref': '#/$defs/box'},
                 'rows': {
                     'type': 'array', 'minItems': 1,
-                    'items': {'type': 'array', 'minItems': 1, 'items': {'type': 'string'}},
+                    'items': {'type': 'array', 'minItems': 1, 'items': {'type': 'string', 'x-content': 'text'}},
                     'description': 'A rectangular table of prepared literal strings; no scalar coercion.',
                 },
                 'header': {'type': 'boolean', 'default': True},
@@ -153,7 +158,7 @@ _PREPARED_SLIDE_DECK_SCHEMA = {
                 'type': {'const': 'image'},
                 'box': {'$ref': '#/$defs/box'},
                 'source': {'type': 'string', 'pattern': GENERATED_IMAGE_REFERENCE_PATTERN},
-                'alt': {'type': 'string', 'default': ''},
+                'alt': {'type': 'string', 'default': '', 'x-content': 'text'},
             },
         },
         'diagram': {
@@ -169,9 +174,10 @@ _PREPARED_SLIDE_DECK_SCHEMA = {
                 'source': {
                     'type': 'string', 'minLength': 1, 'maxLength': EXPORT_VISUAL_ASSET_MAX_SOURCE_LENGTH,
                     'description': 'Mermaid source only, without the ```mermaid fence.',
+                    'x-content': 'block',
                 },
                 'alt': {
-                    'type': 'string', 'default': '',
+                    'type': 'string', 'default': '', 'x-content': 'text',
                     'description': 'What the diagram shows, for screen readers.',
                 },
             },
@@ -191,8 +197,8 @@ _PREPARED_SLIDE_DECK_SCHEMA = {
                         'to clear it. blank reserves no title rectangle and requires an empty title.'
                     ),
                 },
-                'title': {'type': 'string'},
-                'notes': {'type': 'string', 'default': ''},
+                'title': {'type': 'string', 'x-content': 'text'},
+                'notes': {'type': 'string', 'default': '', 'x-content': 'text'},
                 'shapes': {
                     'type': 'array',
                     'items': {

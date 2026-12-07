@@ -34,6 +34,10 @@ Recaptured in 1.0.58 (relative dates read against the selected data's date range
 difference is the planner's request_calendar paragraph, which now states each selected table's
 date_columns and what to do when a relative date names a day outside them.
 
+Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
+'x-content' mark on the content fields of the prepared slide deck schema, which the answer
+check reads; validation ignores it.
+
 Recaptured in 1.0.55 (calculation operations and output limits). Every difference is the
 calculation program in the capability contracts: the sort, rank, top_n, distinct, window,
 unpivot, pivot, allocate_sequential and resolve_chain steps, the semi join and

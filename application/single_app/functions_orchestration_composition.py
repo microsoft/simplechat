@@ -586,6 +586,81 @@ def _claim_scope(step, context):
     }
 
 
+def _delivered_outputs(context, *, images=(), charts=()):
+    """What the run delivers with this answer whatever its text says (from 1.0.56).
+
+    Each image given to the step, which the server places at its token or adds after the
+    answer; each chart drawn from the results the step reads, which the server shows with the
+    answer the same way; and each file the run has made so far, which is listed after it. The
+    claim check's items stage reads them, so an item one of them provides is not shown as not
+    covered: before, an illustration the person asked for was delivered and the answer still
+    ended saying the request may not be covered.
+    """
+    delivered = [
+        {'kind': 'image', 'description': image['title']}
+        for image in images or () if isinstance(image, dict) and isinstance(image.get('title'), str)
+    ]
+    delivered.extend(
+        {'kind': 'chart', 'description': chart.get('title') or chart['chart_id']}
+        for chart in charts or () if isinstance(chart, dict) and isinstance(chart.get('chart_id'), str)
+    )
+    delivered.extend(
+        {'kind': 'file', 'description': ' '.join(
+            str(part) for part in (artifact['file_name'], artifact.get('output_format')) if part
+        )}
+        for artifact in getattr(context, 'artifacts', None) or ()
+        if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
+    )
+    return delivered
+
+
+def _run_record(step, context):
+    """The run's own record, which a statement about the run's own work is checked against.
+
+    Every step of the approved plan in order, with its capability, title, what it delivers and
+    its state: completed, failed, this step (the one writing the answer), not run yet, or
+    disabled; and the files the run has made so far. A statement such as "The separate internal
+    working memo was left unchanged" is about the run, not its sources (from 1.0.56).
+    """
+    completed = set(getattr(context, '_completed_result_step_ids', None) or ()) | set(
+        getattr(context, 'task_results', None) or {}
+    )
+    failed = {
+        failure.get('step_id') for failure in getattr(context, 'failures', None) or () if isinstance(failure, dict)
+    }
+    steps = []
+    for entry in getattr(context, 'plan_steps', None) or ():
+        if not isinstance(entry, dict) or not isinstance(entry.get('step_id'), str):
+            continue
+        state = (
+            'this_step' if entry['step_id'] == step['step_id']
+            else 'disabled' if entry.get('enabled') is False
+            else 'failed' if entry['step_id'] in failed
+            else 'completed' if entry['step_id'] in completed
+            else 'not_run_yet'
+        )
+        steps.append({
+            'step_id': entry['step_id'], 'capability_id': entry.get('capability_id'),
+            **({'title': entry['title']} if isinstance(entry.get('title'), str) else {}),
+            'state': state,
+            'delivers': [
+                item['description'] for item in entry.get('deliverable_context') or ()
+                if isinstance(item, dict) and isinstance(item.get('description'), str)
+            ],
+        })
+    if not steps:
+        return None
+    files = [
+        {key: artifact[key] for key in ('file_name', 'output_format') if isinstance(artifact.get(key), str)}
+        for artifact in getattr(context, 'artifacts', None) or ()
+        if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
+    ]
+    return {
+        'record': "Every step of this run's approved plan, in order, and the files the run has made.",
+        'steps': steps, 'files': files,
+    }
+
+
 def _step_scope(step, context):
     """What the plan gives this step to prepare, and what its other steps deliver.
 
@@ -837,6 +912,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 step, context, diagnostic,
                 '[ORCHESTRATION_EXECUTOR] Retained final-answer verification unavailable.',
             ),
+            delivered=_delivered_outputs(context), run_record=_run_record(step, context),
         )
         # A retained final answer is never corrected: its findings are reported with it.
         _answer_check_logged(step, context, state, retained=True)
@@ -1699,6 +1775,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # The evidence table the server appends to a native audit answer is the server's
                 # own text, which the claim check does not number or check.
                 server_owned=(render_native_audit(audit_contract),) if audit_contract else (),
+                # What the run delivers with the answer, and its own record (from 1.0.56).
+                delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs)),
+                run_record=_run_record(step, context),
             )
             # The measures of section 6.6 for every checked answer: calls by stage, corrections
             # by who made them, requirements by status, findings by kind, and what writing the

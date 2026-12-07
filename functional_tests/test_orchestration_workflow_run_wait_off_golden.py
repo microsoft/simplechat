@@ -31,6 +31,10 @@ it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
 
+Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
+'x-content' mark on the content fields of the prepared slide deck schema, which the answer
+check reads; validation ignores it.
+
 Recaptured in 0.261.520 on Development e597f4a06 (batch 14 of the known-failures cleanup). The old
 fixture still passed where it was captured; the encoded documents were then diffed field by field
 against a capture at e597f4a06, and every difference traces to a deliberate change to the planner
