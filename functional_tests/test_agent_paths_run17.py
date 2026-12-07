@@ -9,12 +9,16 @@ This test ensures that:
 - an agent's turn context states its scope as typed data: its description, the actions
   attached to it (callable on every turn, whatever the chat's own search toggle) and its
   assigned knowledge as counts and flags (AGT-01, AGT-03, AGT-06);
+- an agent that may ask the person a question may instead decline a request outside its scope,
+  as a typed, recorded outcome (AGT-03);
 - a reply written after the person answered the agent's form goes through the same file
   publication as a first reply, so a CSV request ends with the file, or with a reply that says
   the file could not be made (NASA-02 turn 3).
 """
 
 import ast
+import asyncio
+import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -29,6 +33,13 @@ from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EM
 from functions_action_manifest import bind_action_origin  # noqa: E402
 from functions_agent_turn_scope import describe_agent_scope, describe_assigned_knowledge  # noqa: E402
 from functions_conversation_context import build_conversation_context_snapshot  # noqa: E402
+from semantic_kernel.contents import ChatMessageContent, FunctionCallContent  # noqa: E402
+# Loaded before the question runtime's fixtures lay stub logging modules over the app's.
+import semantic_kernel_plugins.agent_scope_plugin as agent_scope_plugin  # noqa: E402
+
+# The real local-agent question runtime: a Semantic Kernel agent with a scripted model.
+from test_action_credentials_sk_continuation import continuation_services, runtime  # noqa: E402,F401
+from test_guided_user_input import input_runtime  # noqa: E402,F401
 
 # The run 17 agent's record, reduced to what scope reads (no ids that name anything real).
 RUN17_AGENT = {
@@ -215,6 +226,45 @@ def test_the_continue_route_saves_the_finalized_reply():
     assert '**finished["metadata"], "user_input_answers": accepted_answers' in body
 
 
+def test_the_decline_is_typed_and_returns_a_faulty_call_to_its_author(monkeypatch):
+    plugin_module = agent_scope_plugin
+    logged = []
+    monkeypatch.setattr(plugin_module, "log_event", lambda message, **kwargs: logged.append((message, kwargs)))
+    plugin = plugin_module.AgentScopePlugin()
+    explanation = "Treasury reconciliation is not part of the Orbit-1 exercise review."
+    assert json.loads(plugin.decline(explanation)) == {"declined": True, "code": "outside_agent_scope"}
+    finding = json.loads(plugin.decline("  "))["finding"]
+    assert finding["error_code"] == "explanation_length" and finding["declined"] is False
+    assert json.loads(plugin.decline("x" * 601))["finding"]["explanation_limit"] == 600
+    # Records hold codes and lengths, never the explanation.
+    assert [details["extra"].get("decline_code") for _message, details in logged] == ["outside_agent_scope", None, None]
+    assert explanation not in str(logged)
+
+
+def test_an_agent_that_may_ask_may_also_decline(input_runtime, monkeypatch):
+    """AGT-03: the question form was the agent's only interaction, so it asked for files."""
+    env = input_runtime
+    plugin_module = agent_scope_plugin
+    logged = []
+    monkeypatch.setattr(plugin_module, "log_event", lambda message, **kwargs: logged.append((message, kwargs)))
+    env.runtime.replies = [ChatMessageContent(role="assistant", items=[FunctionCallContent(
+        id="decline-call", name="AgentScope-decline_request",
+        arguments=json.dumps({"explanation": "Treasury ledgers are outside this exercise review."}),
+    )])]
+    result = asyncio.run(env.invoke())
+    # The agent declined and wrote its reply: no question opened, no action run.
+    assert "AgentScope" in env.kernel.plugins and "UserInput" in env.kernel.plugins
+    assert str(result) and env.effects == []
+    assert [details["extra"]["decline_code"] for _message, details in logged] == ["outside_agent_scope"]
+
+
+def test_the_decline_is_offered_only_where_the_question_form_is(input_runtime):
+    env = input_runtime
+    env.descriptor["user_input_enabled"] = False
+    asyncio.run(env.invoke())
+    assert "AgentScope" not in env.kernel.plugins and "UserInput" not in env.kernel.plugins
+
+
 if __name__ == "__main__":
     tests = [
         test_assigned_knowledge_is_counts_and_flags,
@@ -225,6 +275,7 @@ if __name__ == "__main__":
         test_a_continued_request_whose_file_cannot_be_made_says_so,
         test_the_continue_route_saves_the_finalized_reply,
     ]
+    # The decline tests take pytest fixtures; run them with pytest.
     failed = 0
     for test in tests:
         try:

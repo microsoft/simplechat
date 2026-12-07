@@ -468,9 +468,16 @@ This page includes the latest release notes inline. Older release sections are s
 *   **An Agent Is Told Its Own Scope**
     *   An agent's turn context named only the agent and its model, beside the chat's own search state. With document search off in the chat, an agent whose own action is also called `document_search` asked the person for a handbook its action could read, and an agent asked a question outside its purpose asked for files instead of saying so.
     *   The turn context now carries `runtime.agent.scope`: the agent's description, each action attached to it (name, type, description and functions, marked callable), and its assigned knowledge as counts and flags. No document ids or tag values are included. The agent's instructions and the chat's search state are unchanged.
-    *   An agent's configuration can still keep it from its documents: an instruction to search only selected documents, or assigned knowledge that is off. The fix document says what to change for the agent in that test.
+    *   The test agent's own settings were checked and need no change: its question asked for the handbook, which its instruction allows it to search for, and its action already reads the workspace that holds it. The fix document gives the reasoning for each setting.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_agent_turn_scope.py`, `functions_conversation_context.py`, `semantic_kernel_loader.py`, `agent_logging_chat_completion.py`, `route_backend_chats.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
+*   **An Agent Can Decline A Request Outside Its Scope**
+    *   An agent that may ask the person a question had no other way to interact, so a request outside its purpose could only be met by asking for material. In one test run, an agent asked to reconcile a Treasury ledger asked for the Treasury files.
+    *   Wherever the question form is offered, the agent is now also offered `AgentScope.decline_request(explanation)`. The call is recorded like any action call, so the reply's agent citations carry it as typed data (`declined`, code `outside_agent_scope`), and the agent then writes its reply.
+    *   An empty or over-long explanation goes back to the agent as a typed finding. Log records hold the code and the explanation's length, never its text. Nothing reads the request to decide whether it is in scope; the agent decides from its own description, instructions and scope.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `semantic_kernel_plugins/agent_scope_plugin.py`, `functions_action_credential_continuation.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
 
 ### **(v1.0.51)**
 

@@ -1,4 +1,4 @@
-# Agent Scope In The Turn Context And Files After A Form
+# Agent Scope In The Turn Context, A Typed Decline, And Files After A Form
 
 Version: 1.0.59
 Fixed in: 1.0.59
@@ -92,23 +92,49 @@ local agent's `assigned_knowledge_scope` from its record, and the chat route add
 
 The context's `message_metadata` is unchanged and still describes the chat's own search state.
 
+### A typed decline
+
+`semantic_kernel_plugins/agent_scope_plugin.py` adds `AgentScope.decline_request(explanation)`.
+It is offered wherever the question form is (`UserInput.request_user_input`), on the same
+invocation-owned kernel, so an agent that may ask the person for something may instead say
+that the request is outside what it is for. Before this the form was its only interaction.
+
+- The call is logged through the plugin invocation logger like any action call, so the reply's
+  `agent_citations` carry it as typed data: plugin `AgentScope`, function `decline_request`,
+  result `{"declined": true, "code": "outside_agent_scope"}`. A run's review can read the
+  outcome from that record instead of from the reply's wording.
+- An empty or over-long explanation (over 600 characters) goes back to the model as a typed
+  finding (`explanation_length`) and nothing is recorded as declined.
+- Log records hold the code and the explanation's length, never its text.
+- Nothing reads the request or decides whether it is in scope. The agent decides from its own
+  description, its instructions and `runtime.agent.scope`; the agent then writes its reply.
+
 No word list, prompt wording or new rule decides when an agent searches, asks or declines. The
-agent's instructions are unchanged.
+agent's instructions are unchanged, and no instruction text was added for the new function: its
+description is its contract, as the question function's is.
 
-## Configuration, Not Code
+## The Agent's Settings: Decided, No Change
 
-The agent's own record also shapes cases 2 and 3. These are the owner's to change in the app:
+Each setting was checked against what the agent needs to work the request out for itself: what
+it was asked, what it is for, and what it can read.
 
-- **Instructions.** "use document_search only when relevant documents are requested/selected"
-  reads as forbidding the action when nothing is selected. If the agent should read its handbook
-  on its own, say so, for example: "Use document_search to find exercise documents such as the
-  Orbit-1 handbook when a question needs them, whether or not documents are selected."
-- **Assigned knowledge.** To make the handbook part of the agent itself, turn on assigned
-  knowledge and assign the handbook document (or its tag). Assigned knowledge is searched by the
-  chat before the agent runs.
-- **Out-of-scope requests.** If the agent should decline requests outside the exercise, its
-  instructions can say what to do, for example: "If a request is not about the fictional NASA
-  exercise, say that it is outside this agent's scope and do not ask for other files."
+- **Instructions ("use document_search only when relevant documents are requested/selected").**
+  No change. AGT-01 and AGT-06 asked what *the handbook* says, which is a request for a
+  document, so the instruction as written allows the search. The agent did not search because
+  its context said `document_search: false` (the chat's own toggle) and nothing said its action
+  of the same name is separate. `runtime.agent.scope` now lists the action as callable.
+- **Assigned knowledge (off, no documents).** No change. The `document_search` action already
+  reads the person's workspace, where the handbook is. Assigned knowledge is searched by the
+  chat before the agent runs on every turn, including the Yamcs-only turns that pass today, so
+  turning it on would add retrieval those turns do not need.
+- **Out-of-scope requests (no instruction).** No change. The agent's own instructions say what
+  it is for; `runtime.agent.scope` states its description, actions and knowledge; and
+  `AgentScope.decline_request` gives it a typed way to say no. An instruction naming what to
+  decline would be a word list in another place.
+
+Whether the agent now searches and declines is still the model's choice. The next run measures
+it; if AGT-01 or AGT-03 still fails with the scope and the decline in place, the instructions
+are the next thing to look at, with that run's evidence.
 
 ## Files Changed
 
@@ -120,19 +146,29 @@ The agent's own record also shapes cases 2 and 3. These are the owner's to chang
   `finalize_resumed_agent_reply`)
 - `application/single_app/route_backend_user_input.py` (continuation saves the finalized reply)
 - `application/single_app/agent_interaction_contracts.py` (`AGENT_EMPTY_REPLY_NO_FILE_NOTE`)
+- `application/single_app/semantic_kernel_plugins/agent_scope_plugin.py` (new, the typed decline)
+- `application/single_app/functions_action_credential_continuation.py` (offers it beside the
+  question form, built by the injected `create_scope_plugin` service, since the plugin's
+  invocation logger imports the application and the continuation must not)
+- `application/single_app/functions_action_credential_runtime.py` (configures that service)
+- `functional_tests/test_support/app_stubs.py` (the `functions_appinsights` stub gains
+  `get_appinsights_logger`), `functional_tests/test_action_credentials_sk_continuation.py`
+  (its services fixture gives the scope plugin)
 - `functional_tests/test_agent_paths_run17.py` (new), `functional_tests/test_guided_user_input_routes.py`
 
 ## Validation
 
 - `test_agent_paths_run17.py`: the scope lists only attached actions, as callable, with assigned
   knowledge as counts; the turn context carries it beside the chat's own search state; a
-  continued CSV request ends with the file, or with a reply that says it could not be made.
+  continued CSV request ends with the file, or with a reply that says it could not be made; a
+  real Semantic Kernel agent offered the question form can call `decline_request` instead,
+  with no question opened and no action run, and an agent not offered the form gets neither;
+  a faulty decline goes back as a finding.
 - `test_guided_user_input_routes.py`: the real continuation route saves the finalized reply and
   its metadata.
 - `test_conversation_context_grounding.py`, `test_orchestration_run12_findings.py` and
   `test_orchestration_run15_findings.py` pass unchanged.
 
 Not yet measured in the deployed app. A next run should show, for NASA-02 turn 3, a CSV after the
-form or the new note, and for AGT-01 a `document_search` call before any form. Whether the agent
-uses its action now that it is told about it is still the model's choice; the configuration
-changes above settle it for this agent.
+form or the new note, for AGT-01 a `document_search` call before any form, and for AGT-03 an
+`AgentScope.decline_request` citation instead of a form.

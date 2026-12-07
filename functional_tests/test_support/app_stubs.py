@@ -90,6 +90,9 @@ def _build_stub_modules():
     appinsights.exception_log_fields = lambda exc, **kwargs: {"error_type": type(exc).__name__}
     # functions_orchestration_execution imports it to record each chat turn's outcome.
     appinsights.log_chat_execution_outcome = lambda **kwargs: None
+    # The plugin invocation logger imports it; an agent's interactive kernel loads that logger
+    # with the decline function (1.0.59). ``None`` makes the logger use the standard logger.
+    appinsights.get_appinsights_logger = lambda *args, **kwargs: None
 
     settings = types.ModuleType("functions_settings")
     settings.get_settings = lambda: {}
