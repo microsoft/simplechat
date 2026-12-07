@@ -22,7 +22,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-markdown": "9.1.0",
-    "react-router-dom": "6.30.6",
+    "react-router-dom": "7.18.3",
     "remark-breaks": "4.0.0",
     "remark-gfm": "4.0.1",
     "unist-util-visit": "5.1.0",
@@ -37,6 +37,6 @@
     "@vitejs/plugin-react": "4.7.0",
     "tailwindcss": "4.3.3",
     "typescript": "5.7.3",
-    "vite": "6.4.3"
+    "vite": "6.4.4"
   }
 }

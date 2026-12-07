@@ -171,11 +171,11 @@ miniz_oxide 0.9.1
   Notice: dependencies\miniz_oxide-0.9.1\LICENSE-MIT.md
   Notice: dependencies\miniz_oxide-0.9.1\LICENSE-ZLIB.md
 
-num-conv 0.1.0
+num-conv 0.2.2
   License: MIT OR Apache-2.0
-  Source: https://crates.io/crates/num-conv/0.1.0
-  Notice: dependencies\num-conv-0.1.0\LICENSE-Apache
-  Notice: dependencies\num-conv-0.1.0\LICENSE-MIT
+  Source: https://crates.io/crates/num-conv/0.2.2
+  Notice: dependencies\num-conv-0.2.2\LICENSE-Apache
+  Notice: dependencies\num-conv-0.2.2\LICENSE-MIT
 
 num-traits 0.2.19
   License: MIT OR Apache-2.0
@@ -316,23 +316,23 @@ thiserror-impl 2.0.20
   Notice: dependencies\thiserror-impl-2.0.20\LICENSE-APACHE
   Notice: dependencies\thiserror-impl-2.0.20\LICENSE-MIT
 
-time 0.3.45
+time 0.3.47
   License: MIT OR Apache-2.0
-  Source: https://crates.io/crates/time/0.3.45
-  Notice: dependencies\time-0.3.45\LICENSE-Apache
-  Notice: dependencies\time-0.3.45\LICENSE-MIT
+  Source: https://crates.io/crates/time/0.3.47
+  Notice: dependencies\time-0.3.47\LICENSE-Apache
+  Notice: dependencies\time-0.3.47\LICENSE-MIT
 
-time-core 0.1.7
+time-core 0.1.8
   License: MIT OR Apache-2.0
-  Source: https://crates.io/crates/time-core/0.1.7
-  Notice: dependencies\time-core-0.1.7\LICENSE-Apache
-  Notice: dependencies\time-core-0.1.7\LICENSE-MIT
+  Source: https://crates.io/crates/time-core/0.1.8
+  Notice: dependencies\time-core-0.1.8\LICENSE-Apache
+  Notice: dependencies\time-core-0.1.8\LICENSE-MIT
 
-time-macros 0.2.25
+time-macros 0.2.27
   License: MIT OR Apache-2.0
-  Source: https://crates.io/crates/time-macros/0.2.25
-  Notice: dependencies\time-macros-0.2.25\LICENSE-Apache
-  Notice: dependencies\time-macros-0.2.25\LICENSE-MIT
+  Source: https://crates.io/crates/time-macros/0.2.27
+  Notice: dependencies\time-macros-0.2.27\LICENSE-Apache
+  Notice: dependencies\time-macros-0.2.27\LICENSE-MIT
 
 typed-path 0.12.3
   License: MIT OR Apache-2.0
