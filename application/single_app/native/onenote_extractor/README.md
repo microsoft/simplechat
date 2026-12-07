@@ -12,7 +12,7 @@ convert notebooks through an installed OneNote application.
 
 ## Build and validate
 
-Use Rust **1.85.1** or a compatible newer toolchain:
+Use Rust **1.99.1** (minimum 1.88) or a compatible newer toolchain:
 
 ```text
 cargo test --locked --all-targets

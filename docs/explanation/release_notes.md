@@ -12,8 +12,9 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The bulk loader and database seeder move to msal 1.39.0 and cryptography 50.0.0.
     *   V2 front end: react-router-dom 7.18.3 (from 6.30.6; no 6.x release has the fixes), vite 6.4.4 and source-map-js 1.2.2. The router setup needed no code change.
     *   Playwright workspace tests: `@azure/identity` 4.14.1, which brings `@azure/msal-node` 7.2.3.
+    *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
     *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
-    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `SIGNED_MODEL_CATALOG_UPDATES.md`)
+    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)
 
 ### **(v1.0.74)**
 
