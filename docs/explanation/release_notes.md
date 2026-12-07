@@ -35,6 +35,36 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A written reply that owed a file the server did not make now ends with a note saying so. This holds on the streaming chat route and after a form. The saved message records the typed outcome.
     *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `route_backend_chats.py`, `agent_interaction_contracts.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run18.py`, `test_generated_csv_uses_authorized_action_rows.py`, `cosmos_response_boundaries.json`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
 
+### **(v1.0.78)**
+
+#### Bug Fixes
+
+*   **A Large Native Read-On No Longer Loses The Answer**
+    *   In run 18, case NASA-16 read a PDF inventory of 119 records in 13 pages. Every page carried the document's whole accessibility report again, and the answer that cited them was larger than Cosmos DB's 2 MB item limit. The publication was refused and the answer was lost.
+    *   A native report read with a cursor now returns only the page being read and that page's audit facts. The report (metadata, styles, issues) and the document's facts come once, with the first call. The facts of all the pages merge into the same set as before, so the answer step still sees the whole inventory and the report once.
+    *   The server's read-on continues the inventory only. It no longer repeats the first call's stored page text or saved-cell reads (`page_number`, `sheet_name`, `cell_range`).
+    *   (Ref: `functions_search_service.py`, `functions_native_audit.py`, `functions_orchestration_actions.py`, `test_orchestration_native_read_on_message_size.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
+
+*   **Orchestrated Answers Store Large Tool Citations Apart From The Message**
+    *   Orchestration publication now stores each full tool citation in artifact records, as the chat route does. The message keeps compact citations that name them, so it stays under the 2 MB limit whatever the size of its sources. Every reader rebuilds the citations whole: the message API both UIs read, the agent-citation endpoint, exports, fork and delete.
+    *   The records are written before the guarded publication batch, under ids derived from the citations, so no saved message points at a missing record. A failed publication removes the records it wrote, and a republished answer removes the records it no longer names.
+    *   A failed publication is logged with the Cosmos status code, the sub-status, the failed batch operation and the sizes of the message and its records, and never with their content.
+    *   (Ref: `functions_orchestration_recovery.py`, `functions_message_artifacts.py`, `functions_orchestration_execution.py`, `test_orchestration_native_read_on_message_size.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
+
+### **(v1.0.76)**
+
+#### Bug Fixes
+
+*   **Security Updates For Open Dependabot Alerts**
+    *   Application Python packages: cryptography 50.0.0 (from 46.0.7), urllib3 2.8.0, filelock 4.3.0, dnspython 2.9.2, soupsieve 4.0.0, oauthlib 4.0.1 and OpenTelemetry 1.45.2 / 0.66b2 (from 1.43.0 / 0.64b0). These close alerts for the OpenSSL bundled in cryptography wheels, certificate path building, urllib3 proxy TLS and unbounded chunk reads, filelock lock-file races, and denial-of-service issues in dnspython, soupsieve and OpenTelemetry header parsing.
+    *   Moving those packages needed three direct upgrades: msal 1.39.0 (1.33.0 capped cryptography below 48), snowflake-connector-python 4.8.1 (4.7.3 capped filelock below 4) and azure-monitor-opentelemetry 1.8.12 (1.8.9 pinned OpenTelemetry 1.43).
+    *   The bulk loader and database seeder move to msal 1.39.0 and cryptography 50.0.0.
+    *   V2 front end: react-router-dom 7.18.3 (from 6.30.6; no 6.x release has the fixes), vite 6.4.4 and source-map-js 1.2.2. The router setup needed no code change.
+    *   Playwright workspace tests: `@azure/identity` 4.14.1, which brings `@azure/msal-node` 7.2.3.
+    *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
+    *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
+    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)
+
 ### **(v1.0.75)**
 
 #### New Features

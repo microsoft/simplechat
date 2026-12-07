@@ -36,7 +36,7 @@ COPY application/v2_ui/ ./
 # /single_app/static/v2 relative to this stage's working directory.
 RUN npm run build
 
-FROM rust:1.85.1@sha256:e51d0265072d2d9d5d320f6a44dde6b9ef13653b035098febd68cce8fa7c0bc4 AS onenote-builder
+FROM rust:1.99.1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c AS onenote-builder
 
 COPY docker-customization/custom-ca-certificates/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates
