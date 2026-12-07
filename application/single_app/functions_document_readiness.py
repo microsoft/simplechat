@@ -185,6 +185,39 @@ def documents_unavailable_message(settings: Mapping[str, Any]) -> str:
     return "Documents are not set up yet. Missing: " + "; ".join(missing) + "."
 
 
+WORKSPACE_DOCUMENT_REQUEST_FIELDS = (
+    "selected_document_id",
+    "selected_document_ids",
+    "tags",
+    "selection_mode",
+    "document_context_requested",
+)
+
+
+def withhold_unavailable_document_request(settings: Mapping[str, Any], data: Any) -> bool:
+    """Answer a chat request without workspace documents while they cannot be searched.
+
+    The Documents control is hidden when workspaces, AI Search, embeddings or Document
+    Intelligence are missing, but an open tab or an API client can still ask for them. The
+    turn is answered as an ordinary chat rather than failed; the log records why. Returns
+    whether anything was withheld.
+    """
+    if not isinstance(data, dict) or documents_available(settings):
+        return False
+    requested = bool(data.get("hybrid_search")) and str(data.get("hybrid_search")).lower() != "false"
+    requested = requested or any(data.get(field) for field in WORKSPACE_DOCUMENT_REQUEST_FIELDS)
+    if not requested:
+        return False
+    data["hybrid_search"] = False
+    for field in WORKSPACE_DOCUMENT_REQUEST_FIELDS:
+        data.pop(field, None)
+    log_event(
+        "[DOCUMENT_READINESS] Chat asked for workspace documents that are not set up; answered without them.",
+        level=logging.WARNING,
+    )
+    return True
+
+
 def documents_ready_required(view):
     """Refuse a workspace document upload with 409 while documents cannot be indexed.
 

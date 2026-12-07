@@ -176,6 +176,19 @@ def test_readers_get_no_links_and_no_secret_leaves():
     assert SECRET not in repr(reader) and SECRET not in repr(admin)
 
 
+def test_a_chat_request_for_documents_is_answered_without_them_when_not_ready():
+    module = _module()
+    with _embedding(CONFIGURED):
+        request = {"message": "hi", "hybrid_search": True, "selected_document_ids": ["d1"], "tags": ["t"]}
+        assert module.withhold_unavailable_document_request(_ready_settings(azure_ai_search_endpoint=""), request)
+        assert request == {"message": "hi", "hybrid_search": False}
+        plain = {"message": "hi", "hybrid_search": False}
+        assert not module.withhold_unavailable_document_request(_ready_settings(azure_ai_search_endpoint=""), plain)
+        ready = {"message": "hi", "hybrid_search": True, "selected_document_ids": ["d1"]}
+        assert not module.withhold_unavailable_document_request(_ready_settings(), ready)
+        assert ready["selected_document_ids"] == ["d1"]
+
+
 def test_every_documents_surface_reads_the_one_answer():
     gating = (V2 / "lib" / "composerGating.ts").read_text(encoding="utf-8")
     assert "showDocuments: enabled(features, 'documents_available')" in gating
@@ -186,8 +199,8 @@ def test_every_documents_surface_reads_the_one_answer():
     for source, marker in (
         ("route_backend_v2.py", '"documents_available", documents_available, settings'),
         ("route_frontend_chats.py", "documents_available(settings)"),
-        ("route_backend_chats.py", "documents_available(settings)"),
-        ("functions_orchestration_registry.py", "documents_available(settings)"),
+        ("route_backend_chats.py", "withhold_unavailable_document_request(settings, data)"),
+        ("functions_orchestration_registry.py", "'gate': documents_available,"),
     ):
         text = (APP / source).read_text(encoding="utf-8")
         assert marker in text, source
@@ -248,7 +261,7 @@ def test_refused_upload_names_what_is_missing():
             body = response.get_json()
             assert body["error_code"] == "documents_not_ready"
             assert "Azure AI Search is configured" in body["error"]
-            settings_stub.get_settings = lambda: _ready_settings()
+            settings_stub.get_settings = _ready_settings
             assert upload() == "queued" and calls == [True]
     finally:
         if original is None:

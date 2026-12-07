@@ -34,6 +34,7 @@ from test_orchestration_conversation_context import LATEST, RESOLVED, fake_modul
 from test_orchestration_model_selection import TERRA_SELECTION, endpoint_runtime, model_endpoint
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: F401
 from test_support.app_stubs import stubbed_config
+from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_harness_execution import compose_step, input_binding
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
@@ -182,7 +183,8 @@ class ConversationRouteTests(unittest.TestCase):
         self.conversations.upsert_item({"id": "conv1", "user_id": "user1", "title": "Wineries"})
         for row in winery_history():
             self.messages.upsert_item(row)
-        self.settings = {
+        # Document search is offered only when AI Search, embeddings and Document Intelligence are set up.
+        self.settings = documents_ready_settings({
             "enable_chat_orchestration": True,
             "enable_user_workspace": True,
             "conversation_history_limit": 6,
@@ -190,7 +192,7 @@ class ConversationRouteTests(unittest.TestCase):
             "azure_openai_gpt_endpoint": "https://offline.invalid",
             "azure_openai_gpt_api_version": "2024-10-21",
             "azure_openai_gpt_key": "offline-fixture-not-a-credential",
-        }
+        })
         config = {
             "cosmos_conversations_container": self.conversations,
             "cosmos_messages_container": self.messages,

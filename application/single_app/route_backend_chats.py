@@ -686,7 +686,7 @@ from functions_workflow_result_followup import (
     workflow_result_request_precheck,
 )
 from functions_settings import is_chat_workflow_results_enabled_for_user
-from functions_document_readiness import documents_available
+from functions_document_readiness import withhold_unavailable_document_request
 from functions_simplechat_operations import (
     delete_generated_chat_artifact_for_current_user,
     derive_conversation_title_from_message,
@@ -1426,38 +1426,6 @@ def _normalize_capability_action(document_action_type):
     if normalized_action_type == DOCUMENT_ACTION_TYPE_COMPARISON:
         return ASSIGNED_KNOWLEDGE_USER_ACTION_COMPARE
     return ASSIGNED_KNOWLEDGE_USER_ACTION_SEARCH
-
-
-WORKSPACE_DOCUMENT_REQUEST_FIELDS = (
-    'selected_document_id',
-    'selected_document_ids',
-    'tags',
-    'selection_mode',
-    'document_context_requested',
-)
-
-
-def _withhold_unavailable_document_request(settings, data):
-    """Answer without workspace documents while they cannot be searched.
-
-    The Documents control is hidden when workspaces, AI Search, embeddings or Document
-    Intelligence are missing, but an open tab or an API client can still ask for them. The
-    turn is answered as an ordinary chat rather than failed; the log records why.
-    """
-    if not isinstance(data, dict) or documents_available(settings):
-        return False
-    requested = bool(data.get('hybrid_search')) and str(data.get('hybrid_search')).lower() != 'false'
-    requested = requested or any(data.get(field) for field in WORKSPACE_DOCUMENT_REQUEST_FIELDS)
-    if not requested:
-        return False
-    data['hybrid_search'] = False
-    for field in WORKSPACE_DOCUMENT_REQUEST_FIELDS:
-        data.pop(field, None)
-    log_event(
-        '[DOCUMENT_READINESS] Chat asked for workspace documents that are not set up; answered without them.',
-        level=logging.WARNING,
-    )
-    return True
 
 
 def _normalize_chat_document_context_contract(
@@ -19510,7 +19478,7 @@ def register_route_backend_chats(bp):
                 return jsonify({
                     'error': 'User not authenticated'
                 }), 401
-            _withhold_unavailable_document_request(settings, data)
+            withhold_unavailable_document_request(settings, data)
 
             if data.get('workflow_result_context') is not None:
                 payload, status = execute_workflow_result_chat_request(
@@ -24014,7 +23982,7 @@ def register_route_backend_chats(bp):
             current_user_email = current_user_info.get('email')
             current_user_roles = (session.get('user') or {}).get('roles', [])
             settings = get_settings()
-            _withhold_unavailable_document_request(settings, data)
+            withhold_unavailable_document_request(settings, data)
             request_start_time = time.time()
         except Exception as e:
             log_event(

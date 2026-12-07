@@ -778,7 +778,7 @@ CAPABILITY_REGISTRY = (
         ),
         # A workspace switch alone is not enough: the passages come from AI Search, built
         # with the embedding model from files Document Intelligence read.
-        'gate': lambda settings: documents_available(settings),
+        'gate': documents_available,
         'requires_scope': (SCOPE_PERSONAL, SCOPE_GROUP, SCOPE_PUBLIC),
         'inputs': {
             'type': 'object',
