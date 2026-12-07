@@ -107,6 +107,11 @@ from functions_tabular_merge import (
 )
 
 ORCHESTRATION_ELICITATION_CONTRACT_VERSION = 2
+# The names one argument problem lists: what a capability's schema allows where a step departed
+# from it (from 1.0.55). The calculation program a tabular_analyze step carries has 18 operations;
+# at 12 (MAX_REPORTED_NAMES), a planner that misnamed one was shown twelve of them and none of
+# distinct, window, unpivot, pivot, allocate_sequential or resolve_chain.
+PLAN_ARGUMENT_REPORTED_NAMES = 32
 
 # Shown wherever a saved plan from the removed legacy contract is opened, rerun, edited,
 # restored or continued. One stable sentence, so every surface says the same thing.
@@ -1593,7 +1598,7 @@ def validate_dependency_plan(
                 argument_problems.append({
                     'argument_field': field if field in capability['inputs']['properties'] else 'unknown',
                     'schema_keyword': argument_error.validator.lower(),
-                    **schema_error_location(argument_error),
+                    **schema_error_location(argument_error, limit=PLAN_ARGUMENT_REPORTED_NAMES),
                 })
                 if len(argument_problems) == 8:
                     break
@@ -3309,6 +3314,12 @@ FAILURE_MESSAGES = {
         "The calculation's column assertion does not match the complete source header. "
         'Review the source schema and calculation plan; no result was published.'
     ),
+    # From 1.0.58: a step whose filters ask for values its columns do not hold, such as a
+    # day the data does not reach. Its record keeps the observation with each column's range.
+    'filter_outside_data_range': (
+        'The step selected values outside the range its data holds, so no row was kept. '
+        'No empty result was published.'
+    ),
     STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
     'completeness_incomplete': 'Part of the response did not pass its final check and was held back.',
     'completeness_unavailable': "I couldn't finish checking the prepared answer. Your progress is saved.",
@@ -3330,6 +3341,10 @@ FAILURE_MESSAGES = {
     ),
     'generation_incomplete': (
         'The calculation program generation did not complete, so no unverified calculation was used.'
+    ),
+    'calculation_rule_undefined': (
+        "The selected sources don't define a rule this calculation needs, such as how to value an "
+        'item or which threshold applies. No result was published. Say which rule to use and ask again.'
     ),
     'relationship_grain_invalid': (
         'The declared relationship did not match the complete source grains. Valid split or '
@@ -3451,6 +3466,16 @@ EXCEPTION_FAILURE_CODES = M365_STEP_FAILURE_CODES | {
 INTEGRATION_CAPABILITIES = frozenset({'action_invoke', 'agent_invoke'})
 
 
+# Why a calculation step ended, as its failure states it. ``calculation_rule_undefined`` (from
+# 1.0.55): the program's author stated that the selected sources do not define a business rule
+# the calculation needs. Another attempt over the same sources meets the same gap, so it is not
+# started by itself; the person is asked for the rule.
+CALCULATION_CAUSES = frozenset({
+    'generation_incomplete', 'relationship_grain_invalid', 'calculation_program_invalid',
+    'calculation_rule_undefined',
+})
+
+
 _M365_APPROVAL_ID_PREFIX = 'm365-'
 _M365_APPROVAL_ID_DIGITS = frozenset('0123456789abcdef')
 
@@ -3492,9 +3517,7 @@ def build_failure(
         approval = _m365_approval_id(approval_id)
         if approval:
             result['approval_id'] = approval
-    if calculation_cause in {
-        'generation_incomplete', 'relationship_grain_invalid', 'calculation_program_invalid',
-    }:
+    if calculation_cause in CALCULATION_CAUSES:
         result['calculation_cause'] = calculation_cause
         if calculation_revisable is True:
             # The attempt ended on a finding its author is given: see failure_repeats_on_retry.
@@ -3530,10 +3553,7 @@ def _render_refusal(value):
 def safe_failure(value, *, step_id=None, capability_id=None):
     value = value if isinstance(value, dict) else {}
     calculation_cause = value.get('calculation_cause')
-    public_code = calculation_cause if calculation_cause in {
-        'generation_incomplete', 'relationship_grain_invalid',
-        'calculation_program_invalid',
-    } else value.get('code')
+    public_code = calculation_cause if calculation_cause in CALCULATION_CAUSES else value.get('code')
     return build_failure(
         public_code, step_id=step_id or value.get('step_id'),
         capability_id=capability_id or value.get('capability_id'),
@@ -3651,10 +3671,7 @@ def failure_repeats_on_retry(failure):
     failure = failure if isinstance(failure, dict) else {}
     return (
         failure.get('code') in REQUEST_REFUSAL_FAILURE_CODES
-        or failure.get('calculation_cause') in {
-            'generation_incomplete', 'relationship_grain_invalid',
-            'calculation_program_invalid',
-        } and failure.get('calculation_revisable') is not True
+        or failure.get('calculation_cause') in CALCULATION_CAUSES and failure.get('calculation_revisable') is not True
     )
 
 

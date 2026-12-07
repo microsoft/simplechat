@@ -15,7 +15,7 @@ In the V2 chat the Documents control was always shown, whatever the settings. In
 - the classic chat checked only the workspace switches;
 - the upload routes checked only their own workspace switch.
 
-**Version.** 1.0.53
+**Version.** 1.0.66
 
 ## Technical details
 
@@ -45,7 +45,7 @@ In the V2 chat the Documents control was always shown, whatever the settings. In
 | Classic chat | Documents button shown only when `documents_available` (`chats.html`, `route_frontend_chats.py`) |
 | Workspace upload routes | Personal, group (two routes), public (two routes) and external public uploads return 409 `documents_not_ready` naming what is missing |
 | Chat attachments | Copied into the workspace only when documents are available; otherwise they stay ordinary chat attachments (`route_frontend_chats.py`) |
-| Chat requests | `hybrid_search`, selected documents and tags are removed before the turn runs, on both the streaming and non-streaming paths. The turn is answered as ordinary chat and a log records why (`route_backend_chats.py`). |
+| Chat requests | `hybrid_search`, selected documents and tags are removed before the turn runs, on both the streaming and non-streaming paths. The turn is answered as ordinary chat and a log records why (`withhold_unavailable_document_request` in `functions_document_readiness.py`, called from `route_backend_chats.py`). |
 | Orchestration | The `document_search` capability's `gate` requires `documents_available` (`functions_orchestration_registry.py`) |
 
 ### Admin Settings
@@ -92,6 +92,7 @@ In the V2 chat the Documents control was always shown, whatever the settings. In
   - new `functional_tests/test_support/documents_ready.py`, a shared set of settings with every documents prerequisite configured;
   - the shared orchestration harnesses (`test_support/orchestration_harness_execution.py`, `test_support/orchestration_research.py`) and the orchestration tests that build their own settings now use it, because they expect document search and previously turned on only a workspace. The research harness loads the real readiness check alongside the registry. No golden fixture changed;
   - `functional_tests/cosmos_response_boundaries.json` carries its reviews forward, with a review note on the three owners whose code changed (`chat_api`, `chat_stream_api`, `upload_file`).
+  - route tests that upload documents, render the chat page or bootstrap, or plan document search use the same settings or seed the readiness answer; harnesses that build `chat_api` from named functions seed the real `withhold_unavailable_document_request`.
 
 ## Validation
 

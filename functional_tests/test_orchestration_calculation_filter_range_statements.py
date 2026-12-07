@@ -2,8 +2,9 @@
 # test_orchestration_calculation_filter_range_statements.py
 """
 Functional test for the zero-match filter observation and the operation statement contracts.
-Version: 1.0.46
+Version: 1.0.58
 Implemented in: 1.0.46
+Contracts of the semi join and the measures added in 1.0.55 updated in: 1.0.55
 
 This test ensures that a calculation filter which keeps none of the rows it is given carries
 a typed observation with a closed code, the values it asked for and the lowest and highest
@@ -169,6 +170,9 @@ def test_text_is_listed_without_a_range_and_a_filter_that_keeps_a_row_says_nothi
 
 
 def test_the_observation_reaches_the_answer_input_and_a_plan_revision(runtime, monkeypatch):
+    # From 1.0.58 a calculation that keeps no row because what it asks lies outside the data
+    # fails instead (test_orchestration_relative_dates_data_range.py). A filter that keeps no
+    # row while what it asks lies inside the data still completes with its observation.
     native = importlib.import_module("functions_orchestration_native_results")
     successor = importlib.import_module("functions_orchestration_plan_successor")
     runs = importlib.import_module("functions_orchestration_runs")
@@ -178,7 +182,9 @@ def test_the_observation_reaches_the_answer_input_and_a_plan_revision(runtime, m
         "arguments": {
             "question": "How many flights left late yesterday?",
             "native_operation": "relate", "document_ids": ["flights"],
-            "relational_spec": _spec(_on("flight_date", "eq", "2026-12-05", "date")),
+            "relational_spec": _spec({"op": "all", "values": [
+                _on("flight_date", "eq", "2026-11-15", "date"), _on("flight", "eq", "FL999"),
+            ]}),
         },
     }
     answer = compose("answer", inputs={
@@ -211,13 +217,13 @@ def test_the_observation_reaches_the_answer_input_and_a_plan_revision(runtime, m
     payload = json.loads(case.model.calls[0][0][-1]["content"])
     assert payload["inputs"]["records"]["value"] == []
     answered = payload["inputs"]["coverage"]["value"]["steps"][0]["observation"]
-    assert answered["code"] == FILTER_OUTSIDE_DATA_RANGE
+    assert answered["code"] == FILTER_MATCHED_NO_ROWS
     assert answered["columns_compared"][0]["data_range"] == {"earliest": "2026-11-15", "latest": "2026-11-15"}
 
     # The step record carries it, and a plan revision reads it there. It is server-only.
     record = next(row for row in result["steps"] if row["step_id"] == "calculate")
     assert record["observation"] == {
-        "code": FILTER_OUTSIDE_DATA_RANGE, "records_returned": 0, "filters": [answered],
+        "code": FILTER_MATCHED_NO_ROWS, "records_returned": 0, "filters": [answered],
     }
     assert "observation" not in runs.public_step_record(record)
     revision = successor.PlanRevision({"plan": case.plan}, result["steps"], {"calculate", "answer"})
@@ -231,12 +237,12 @@ def test_the_observation_reaches_the_answer_input_and_a_plan_revision(runtime, m
 
     # Codes and counts only in the log and the ledger: no column, value or range.
     [(message, extra)] = [item for item in logged if "kept none of the rows" in item[0]]
-    assert extra["observation_code"] == FILTER_OUTSIDE_DATA_RANGE
+    assert extra["observation_code"] == FILTER_MATCHED_NO_ROWS
     assert extra["filter_count"] == 1 and extra["record_count"] == 0 and extra["observation_complete"] is True
     assert "2026" not in json.dumps(extra) and "flight_date" not in json.dumps(extra)
     entries = [
         entry for entry in case.context.turn_ledger.entries(kind="observation")
-        if entry.get("code") == FILTER_OUTSIDE_DATA_RANGE
+        if entry.get("code") == FILTER_MATCHED_NO_ROWS
     ]
     assert len(entries) == 1 and entries[0]["author"] == "server" and entries[0]["count"] == 1
 
@@ -310,11 +316,11 @@ def test_the_operation_contracts_are_read_from_the_schema():
     for name, contract in contracts.items():
         assert set(contract["parameters"]) == set(schema[name]["properties"]) - {"id", "op"}
         assert contract["required"] == [item for item in schema[name]["required"] if item not in ("id", "op")]
-    assert contracts["join"]["parameters"]["how"]["enum"] == ["left", "inner", "anti", "full"]
+    assert contracts["join"]["parameters"]["how"]["enum"] == ["left", "inner", "anti", "semi", "full"]
     assert contracts["stack"]["required"] == ["inputs", "name"]
     assert contracts["stack"]["parameters"]["inputs"]["minItems"] == 2
     assert contracts["aggregate"]["parameters"]["measures"]["items"]["properties"]["operation"]["enum"] == [
-        "count", "sum", "min", "max", "distinct_count",
+        "count", "sum", "min", "max", "distinct_count", "average", "median", "percentile", "stddev", "list",
     ]
     # Text patterns and lengths are left out; what a parameter is and the values it takes are not.
     assert "pattern" not in json.dumps(contracts) and "maxLength" not in json.dumps(contracts)
@@ -336,7 +342,10 @@ def test_a_paraphrased_operation_is_given_the_contracts_once_and_a_repeat_stands
     # in other words.
     told = [native._told({**native._safe_program_correction(error), "program": {}})]
     assert native._judge_author_statement(_statement(name), {}, told) == {"missing": "operation", "name": name}
-    assert native._judge_author_statement(_statement("pivot"), {}, told) == {"missing": "operation", "name": "pivot"}
+    # pivot is an operation from 1.0.55, so a statement naming it is refuted with its contract.
+    assert native._judge_author_statement(_statement("fuzzy match"), {}, told) == {
+        "missing": "operation", "name": "fuzzy match",
+    }
 
 
 def test_an_operation_the_schema_names_is_refuted_with_its_contract_and_other_kinds_are_unchanged():

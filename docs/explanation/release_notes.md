@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.53)**
+### **(v1.0.66)**
 
 #### Bug Fixes
 
@@ -26,6 +26,151 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Once any of the four parts is set up, the V2 workspace, AI Search, Embeddings and Document Intelligence sections show a checklist of all four, each marked met or missing, with what to do and a link to its section.
     *   It shares its requirement row with "Chat with this dashboard" and reads a new admin-only route, `GET /api/v2/admin/document-readiness`. It refreshes after each save.
     *   (Ref: `DocumentReadinessCard.tsx`, `ReadinessRequirementRow.tsx`, `DashboardChat.tsx`, `AdminSettingsPage.tsx`, `SettingsSection.tsx`, `route_backend_v2.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
+### **(v1.0.65)**
+
+#### New Features
+
+*   **Shared Maps: The Azure Maps Action Can Draw On A Persistent Map Server**
+    *   The Azure Maps action now has a **Map source**. **Azure Maps directly** works as before and needs a key. **SimpleChat shared map server** needs no key: the agent keeps one persistent map per conversation, adds to it in phases, updates or retracts places, and every change is versioned. It stays one action type with two sources.
+    *   The map server, from microsoft/simplechat PR 1638, now lives in `application/external_apps/map_server`. It is a FastAPI service with a Cosmos DB store, Entra ID app-role authentication (`MapServer.ActOnBehalf`), an Azure Maps tile proxy and a live change stream. This change supersedes PR 1638.
+    *   `deploy/Deploy-MapServer.ps1` deploys it next to an existing SimpleChat: it builds the image in SimpleChat's registry, registers the API and its app role for SimpleChat's identity, and deploys a container web app on SimpleChat's plan with its own `mapserver` database and, optionally, an Azure Maps account. It can be run again safely, and prints the URL and token audience to enter in Admin Settings.
+    *   A map takes the scope of its conversation. In a group collaboration conversation, Owners, Admins and Document Managers can change it and other members can view it; anyone who cannot open the conversation gets nothing. The map server checks the scope again.
+    *   Large additions are sent in batches of 40, and a place the map already holds from the same source record is skipped and counted.
+    *   (Ref: `application/external_apps/map_server/`, `functions_shared_maps.py`, `functions_shared_map_action.py`, `shared_map_settings.py`, `azure_maps_openlayers_plugin.py`, `functions_action_connection_tests.py`, `SHARED_MAP_SERVER_DESIGN.md`, `test_map_server_api.py`, `test_map_server_storage_tiles_events.py`, `test_shared_map_server_integration.py`)
+
+*   **Shared Map Server Settings**
+    *   Admin Settings, Actions has a **Shared Map Server** card with a switch, the map server URL and its token audience. The URL must use https (http only on localhost) with no query, fragment or credentials. Shared maps stay off until both values are set.
+    *   The action's **Test connection** fetches one tile through the map server when the shared source is chosen.
+    *   (Ref: `admin_settings_fields.py`, `route_frontend_admin_settings.py`, `templates/admin/_panes/actions.html`, `functions_settings.py`, `docs/admin/agents-actions.md`)
+
+#### User Interface Enhancements
+
+*   **Map Change Cards And A Live Map Panel**
+    *   Each change the agent makes to a shared map shows as a card in the reply: what changed, the phase, and the places' names.
+    *   In V2, the chat header has a map button, and the card opens a live map panel docked beside the chat or full screen. It has a timeline to see the map as of any version, phase toggles, a category legend, a list of places and the photo viewer. New changes arrive live and are highlighted.
+    *   In the classic UI, the card opens a full-page viewer at `/maps/<map_id>` with the same timeline, phases, legend and live updates.
+    *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
+    *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
+    *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
+### **(v1.0.64)**
+
+#### Bug Fixes
+
+*   **Relative Dates Are Read Against the Data's Own Date Range**
+    *   Asked about "yesterday" over exercise flight data dated 2026-11-15, the planner read the day from today's calendar (2026-12-05) in every test run since at least run 14. Every row was filtered out, and the steps completed as empty results.
+    *   The planner is now told, for each selected table, each date column's earliest and latest day, measured by the server over every row (`date_columns`). When a relative date names a day outside them, it either asks which day the person means or reads the date from the latest day the data holds and says so in its assumptions.
+    *   A native query or transform's row expression is now read into the same typed conditions as a calculation filter, and a step that keeps no row is compared with what its columns hold.
+    *   A step that kept no row because what it selects lies outside the data (a calculation, a prepared calculation, a native query or a native transform) now fails with `filter_outside_data_range` before any result is published. Its observation (each compared column and its range) reaches the planner's plan revision. A filter that keeps no row while what it asks lies inside the data still completes, as before.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_tabular_merge.py`, `functions_orchestration_planner.py`, `functions_tabular_csv_query.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_schema.py`, `test_orchestration_relative_dates_data_range.py`, `RELATIVE_DATES_DATA_RANGE_FIX.md`)
+
+### **(v1.0.62)**
+
+#### Bug Fixes
+
+*   **An Agent Turn Continued After A Form Makes The Requested File**
+    *   In one test run, a person asked an agent for a CSV, the agent asked about the CSV's rows and columns in a form, and the continued turn ended with "The agent finished without writing a reply" and no file.
+    *   The first part of the turn tells the agent that the server makes the requested file after the reply. The continuation after a form saved only the agent's text and never made the file. It now runs the same file publication as a first reply, with the turn's own request and the results of both parts of the turn.
+    *   If the agent wrote nothing, the reply names the file that was made, or says that the requested file could not be made from the results the conversation holds. The saved reply records `agent_reply_outcome` (`reply_written`, `owed_file_format`, `file_created`), and so does the log record for an empty continuation.
+    *   (Ref: `route_backend_user_input.py`, `route_backend_chats.py` `finalize_resumed_agent_reply`, `agent_interaction_contracts.py`, `test_agent_paths_run17.py`, `test_guided_user_input_routes.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
+*   **An Agent Is Told Its Own Scope**
+    *   An agent's turn context named only the agent and its model, beside the chat's own search state. With document search off in the chat, an agent whose own action is also called `document_search` asked the person for a handbook its action could read, and an agent asked a question outside its purpose asked for files instead of saying so.
+    *   The turn context now carries `runtime.agent.scope`: the agent's description, each action attached to it (name, type, description and functions, marked callable), and its assigned knowledge as counts and flags. No document ids or tag values are included. The agent's instructions and the chat's search state are unchanged.
+    *   The test agent's own settings were checked and need no change: its question asked for the handbook, which its instruction allows it to search for, and its action already reads the workspace that holds it. The fix document gives the reasoning for each setting.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_agent_turn_scope.py`, `functions_assigned_knowledge.py`, `functions_conversation_context.py`, `semantic_kernel_loader.py`, `agent_logging_chat_completion.py`, `route_backend_chats.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
+*   **An Agent Can Decline A Request Outside Its Scope**
+    *   An agent that may ask the person a question had no other way to interact, so a request outside its purpose could only be met by asking for material. In one test run, an agent asked to reconcile a Treasury ledger asked for the Treasury files.
+    *   Wherever the question form is offered, the agent is now also offered `AgentScope.decline_request(explanation)`. The call is recorded like any action call, so the reply's agent citations carry it as typed data (`declined`, code `outside_agent_scope`), and the agent then writes its reply.
+    *   An empty or over-long explanation goes back to the agent as a typed finding. Log records hold the code and the explanation's length, never its text. Nothing reads the request to decide whether it is in scope; the agent decides from its own description, instructions and scope.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `semantic_kernel_plugins/agent_scope_plugin.py`, `functions_action_credential_continuation.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
+### **(v1.0.61)**
+
+#### Bug Fixes
+
+*   **Appearance Settings No Longer Stop A Run In Flight**
+    *   A run is bound to the settings it started with, and its next attempt is refused when they change. In one test run, an administrator turned off the app title on public pages, and two turns lost their next attempt.
+    *   The binding now leaves out the 48 settings of the Admin Settings Appearance group: branding, notices, the landing page, custom pages and external links. No orchestration module reads them. Every other setting still binds the run as before.
+    *   (Ref: `functions_settings_runtime_state.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_run17_settings_binding.py`, `RUN17_SETTINGS_BINDING_AND_SDK_LOGGING_FIX.md`)
+*   **An Attempt The Server Can Never Start Ends Instead Of Waiting**
+    *   When admission refused the server's own next attempt because its saved context changed, the attempt was handed back to the person as waiting for approval. Running it would have been refused again, and the page showed the turn as working for 50 minutes.
+    *   That attempt now ends as failed (`context_unavailable`), and the page shows the failure. Any other refusal is still handed back to the person. The 409 `recovery_unavailable` response now includes `reason_code`.
+    *   (Ref: `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `test_orchestration_run17_settings_binding.py`)
+*   **Azure SDK Request Logging Kept At Warning**
+    *   In one test run, the Azure SDK's own loggers sent 5.3 million records to Application Insights against the application's 26,000: one for every Cosmos DB, Search and identity request, and one for each telemetry upload.
+    *   Those loggers are now set to WARNING when Application Insights logging is set up, in the web app, the scheduler and after an admin settings save. Their warnings and errors still arrive. The application's own records and request telemetry are unchanged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_appinsights.py`, `test_orchestration_run17_settings_binding.py`)
+
+### **(v1.0.57)**
+
+#### Bug Fixes
+
+*   **A Document Action Reads the Whole Native Inventory of Each Selected Document**
+    *   In one test run, a review of a PDF against a checklist said three times that only 30 of the PDF's 94 native records were read. A PDF's native inventory comes in pages of about 14 KB, each with a cursor for the next. The action's model read the checklist and the PDF's first page, then ended its reply without passing the cursor back. With the PDF selected alone, it read all four pages.
+    *   When the action's reply ends while an inventory it began has records left, the server now reads the rest itself, on from the cursor the returned pages end with. Each read is the model's own request with that cursor, made through the same function and the same checks (document binding, authorization, request contract, read trace), and its page is captured with the step's other pages, so the answer step reads every record.
+    *   The model's function-call limit no longer bounds how much of an inventory is read: it bounds the model's own calls. Each server read must continue the inventory; one that does not stops the reads. A read the reader refuses ends the step as the same failure on a model read would.
+    *   The model is not asked again. A sentence after its reply says which inventory the server read on and how many records the step's results now hold.
+    *   Every page of an inventory is now cut from one extraction of the source for the length of the step, instead of parsing the whole document again for each page.
+    *   Logging: `Native inventory read to its end by the server.` and `Native inventory read stopped before its end.` (`outcome` `no_progress`), and a `server` `call` entry `native_inventory_read_on` in the turn ledger. No log record carries a document id, cursor or record content.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_native_document_inspection.py`, `functions_native_audit.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_INVENTORY_CONTINUATION_FIX.md`)
+
+### **(v1.0.56)**
+
+#### Bug Fixes
+
+*   **The Answer Check No Longer Questions Correct Answers For Its Own Reasons**
+    *   In test run 17, 30 delivered answers ended with "A final check of this answer could not confirm all of it:", and many of them were correct.
+    *   A slide deck's schema version, slide count, layout names and box measurements were checked as claims and listed with their internal paths. Only the fields an output's own schema marks as content are now checked: the deck's titles, notes, text, table cells and image and diagram descriptions. Validation is unchanged. A caveat never shows a JSON path or field name.
+    *   A proposal the person asked for, such as a site layout, is its own kind of claim. It rests on the claims it uses, as a conclusion does, and is not looked for in the sources.
+    *   A statement about the run's own work, such as "the internal memo was left unchanged", is checked against the run's record (its plan steps, their states and the files it made), not the sources. If it cannot be confirmed, the caveat says so in its own sentence.
+    *   Images, charts and files the run delivers with an answer count toward what the person asked for. An illustration that was made and shown is no longer reported as possibly not covered.
+    *   Questions and other parts written for the reader can be what was asked for. An answer whose requested "questions to ask next" were all there is no longer reported as missing them.
+    *   A sentence the planner told the answer step to state is still checked against the step's inputs; only text the server writes is left out.
+    *   Logging: `Answer check measured.` adds `proposal_claim_count`, `work_claim_count`, `delivered_count` and `delivered_item_count`. Records saved by the previous version of the check are not reused.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_generated_export_registry.py`, `test_orchestration_answer_check_caveats.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md`)
+
+### **(v1.0.55)**
+
+#### New Features
+
+*   **Calculations Rank, Window, Pivot, Allocate In Order And Follow Supersession Chains**
+    *   In one test run, `calculation_program_invalid` ended 16 of 23 failed runs. Several asked for a calculation the program grammar could not express: the latest approved document in a chain of supersessions, the largest exceptions per group, and an accepted quantity given to invoice lines in order up to what each billed.
+    *   Nine step operations are added: `sort`, `rank` (row_number, rank, dense_rank, ntile), `top_n`, `distinct`, `window` (lag, lead, running and framed sum, average, min, max, count, first and last value), `unpivot`, `pivot`, `allocate_sequential` and `resolve_chain`.
+    *   `resolve_chain` follows a chain to any depth. The latest member is the deepest one for which the program's `eligible` condition holds, so a draft or a member not yet effective does not replace the one before it. Each row keeps its chain's first member, its depth and its path. A branched chain or a cycle is marked and counted, never resolved by a guess.
+    *   `allocate_sequential` gives each amount to its lines in the declared order (numeric order for numbers). Each line takes up to its capacity and the rest carries on, with exact decimals. An unknown capacity makes that line and every later line of the event unknown.
+    *   Joins add `semi` and the `alphanumeric_casefold` key normalization (INV-001 matches inv 001). Aggregates add average, median, percentile, sample standard deviation and list measures, and a `where` condition on any measure.
+    *   Expressions add these functions:
+        *   `date_trunc` and `date_part`;
+        *   `months` and `weekdays` units for `date_add` and `date_diff`;
+        *   `lower`, `upper`, `trim`, `length`, `concat` and `substring`;
+        *   `contains`, `starts_with` and `ends_with`;
+        *   `abs`, `least` and `greatest`.
+    *   Each operation has a contract read from the schema and typed findings that go back to the program's author. Each is evaluated deterministically under the work limit, the time limit and stop checks. A program that uses any of these parts is `tabular-relate-v2`, which the server derives.
+    *   Eighteen operations in all, not fifty: the schema each authoring call reads grew from 17,000 to 34,000 characters going from 9 operations to 18, and the remaining cases compose from these. The fix document lists what was left out and why.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `test_tabular_relational_operations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
+
+#### Bug Fixes
+
+*   **A Wide Output, An Empty Non-Null Field And A Missing Business Rule Are Findings The Program's Author Can Act On**
+    *   **Output width.** An output may name inputs to carry whole (`output.carry`). Carried columns are not written into the program, so they cost the author's reply nothing. Written fields are at most 200; written and carried together at most 500. Past that, `relational_output_too_wide` says what was written and carried, and why: every record is read whole by the steps after it. A calculation table may hold 500 columns, up from 256.
+    *   **The result store.** A kept result held at most 256 columns, so a wider output would have been computed and then refused when it was kept. It now holds 500. Field names and types are saved with the step's result and with each step that reads it, so a field list past 48 KB, or a name past 256 bytes, is a finding before any file is read.
+    *   **Every operation in a schema finding.** A schema finding listed at most 12 allowed names, so an author who misnamed an operation was shown 12 of the 18. A calculation program's findings, and the planner's correction of a calculation step's arguments, now list all of them.
+    *   **Wide inputs.** An expression over a table of more than 200 columns was refused before it was read, because the bound on the fields a transform writes also bounded the columns it reads. It no longer is.
+    *   **Non-null fields.** An output field the program declares `nullable: false` no longer stops at the first record without a value. Every such field is counted with its records without a value and the columns it reads. The finding, `relational_output_null`, says the declaration is the program's own and how to correct it.
+    *   **Missing rules.** A program can state a business rule the sources do not define, such as a valuation basis or a threshold, in `rules_not_defined`. It computes everything else, and the rule reaches the answer as a stated gap and a plan revision as a step observation (`calculation_rules_not_defined`).
+    *   **Missing rules, stated by the author.** An author can also say `missing: "rule"`. The first time, it is given that contract. Said again, the statement stands: the step ends with its own cause, `calculation_rule_undefined`. That cause asks the person for the rule and is not retried automatically.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_result_contracts.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_operations.py`, `test_tabular_relational_calculations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
 
 ### **(v1.0.51)**
 

@@ -2,8 +2,9 @@
 # test_orchestration_run9_findings.py
 """
 Functional test for the findings of the fifth test run (build 0.261.514).
-Version: 1.0.50
+Version: 1.0.55
 Implemented in: 0.261.524
+A field declared non-nullable that holds no value is a counted finding, in: 1.0.55
 
 This test ensures that an evaluation finding names the field, the columns it reads and the rows
 it refused; that an empty cell in a number field that may be empty is no value, not an error;
@@ -34,6 +35,7 @@ from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
 
+from functions_tabular_relational import TabularRelationalError  # noqa: E402
 from functions_tabular_transformations import (  # noqa: E402
     TabularTransformationEvaluationError, evaluate_tabular_transformation_row,
 )
@@ -282,10 +284,14 @@ def test_an_empty_cell_is_no_value_in_every_program_and_is_counted():
     # A sum leaves an empty cell out; over cells that are all empty it is no value, not zero.
     assert totals["records"] == [{"region": "west", "total": 10}, {"region": "east", "total": None}]
     assert totals["coverage"]["steps"][0]["empty_values"] == [{"measure": "total", "rows": 3, "of": 5}]
-    # A field declared non-nullable still refuses no value, and the finding names it.
-    with pytest.raises(TabularTransformationEvaluationError) as refused:
+    # A field declared non-nullable still refuses no value, and the finding names it. From
+    # 1.0.55 it also counts the records without a value, for the author to correct.
+    with pytest.raises(TabularRelationalError) as refused:
         run(_totals(output_nullable=False), {"sales": b"region,amount\neast,\n"})
-    assert refused.value.feedback["field"] == "total"
+    assert (refused.value.code, refused.value.detail["check"]) == ("relational_output_null", "output_nullable")
+    assert refused.value.feedback["fields_declared_nullable_false_that_hold_no_value"] == [
+        {"field": "total", "records_without_a_value": 1, "records": 1, "columns_the_field_reads": ["totals.total"]},
+    ]
 
     # A comparison with a declared type against no value is false. A saved transformation,
     # which has no coverage to report it in, keeps its error.

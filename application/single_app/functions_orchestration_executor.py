@@ -751,9 +751,9 @@ def _record_step_ended(context, step, record, result):
 def _recorded_observation_codes():
     """The observation codes a step record keeps."""
     # Imported here: the calculation engine is loaded where a calculation runs.
-    from functions_tabular_relational import FILTER_OBSERVATION_CODES
+    from functions_tabular_relational import CALCULATION_OBSERVATION_CODES
 
-    return (RESEARCH_SEARCH_FAILED, *FILTER_OBSERVATION_CODES)
+    return (RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES)
 
 
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
@@ -2015,6 +2015,7 @@ def _execute_dependency_plan(
             context.pending_results.pop(step_id, None)
         if status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED) or result.get('failure'):
             completeness = result.get('task_completeness')
+            observation = result.get('observation')
             delivery = {
                 field: deepcopy(result[field]) for field in ('outputs', 'output_error')
                 if step['role'] == 'render' and field in result
@@ -2031,6 +2032,11 @@ def _execute_dependency_plan(
             result.update(delivery)
             if completeness:
                 result['task_completeness'] = completeness
+            if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
+                # A step that failed on what it observed keeps the observation, so its step
+                # record carries it to the plan revision (from 1.0.58: a filter whose values
+                # lie outside the data, with each column's range).
+                result['observation'] = deepcopy(observation)
             context.failures.append(failure)
         if result.get('replan_hint') and len(hints) < hint_limit:
             hints.append({'step_id': step_id, 'capability_id': step['capability_id'], 'hint': result['replan_hint']})
