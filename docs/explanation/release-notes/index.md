@@ -469,11 +469,12 @@ This page includes the latest release notes inline. Older release sections are s
 
 #### Bug Fixes
 
-*   **The Image Chat Route Test Loads The Document Readiness Check**
+*   **Two Route Tests Load The Document Readiness Check**
     *   1.0.74 made `chat_api` drop a workspace document request when documents are not set up. `test_image_chat_route_integration.py` loads `chat_api` into its own namespace and did not supply `withhold_unavailable_document_request`, so seven of its eight tests stopped with a 500 in CI.
     *   The test now loads the real check from `functions_document_readiness.py`, the same way it loads the request-intent helpers. Its image turns ask for no documents, so the check passes them through unchanged.
+    *   `test_document_provenance_versions_and_guards.py` loads the chat upload route the same way and had no `documents_available`, so its two permitted-upload tests stopped with a NameError. They are about the origin a workspace copy is stamped with, so they now say documents are ready.
     *   Test-only change; the application is unchanged.
-    *   (Ref: `functional_tests/test_image_chat_route_integration.py`, `functions_document_readiness.py`, `route_backend_chats.py`)
+    *   (Ref: `functional_tests/test_image_chat_route_integration.py`, `functional_tests/test_document_provenance_versions_and_guards.py`, `functions_document_readiness.py`, `route_backend_chats.py`, `route_frontend_chats.py`)
 
 ### **(v1.0.74)**
 

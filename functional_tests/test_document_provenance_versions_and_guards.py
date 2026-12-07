@@ -1,7 +1,7 @@
 # test_document_provenance_versions_and_guards.py
 """
 Functional tests for document provenance across versions, client guards, and list scopes.
-Version: 0.261.512
+Version: 1.0.77
 Implemented in: 0.261.194
 
 This test ensures that each document version stores only its own origin while
@@ -905,6 +905,11 @@ def chat_upload(tmp_path):
         "SCHEMA_EXTENSIONS": {"xsd"},
         "XsdIngestionCapabilityError": type("XsdIngestionCapabilityError", (Exception,), {}),
         "build_chat_upload_workspace_tags": lambda conversation_id: [],
+        # Since 1.0.74 a chat upload is copied into a workspace only when documents are set
+        # up (AI Search, embeddings, Document Intelligence). These tests are about the origin
+        # that copy is stamped with, so documents are ready here.
+        "documents_available": lambda settings: True,
+        "documents_unavailable_message": lambda settings: "",
         "chat_upload_origin": recorder("chat_upload_origin", provenance.chat_upload_origin),
         "queue_personal_workspace_upload_from_temp_file": recorder(
             "queue_personal_workspace_upload_from_temp_file", queue_personal,
