@@ -264,7 +264,12 @@ def test_assigned_knowledge_is_named_once_per_invocation(monkeypatch):
     continuation = importlib.import_module("functions_action_credential_continuation")
     _logged(monkeypatch, user_input_plugin)
     knowledge = {"enabled": True, "document_count": 3, "tag_count": 0}
-    plugin = user_input_plugin.UserInputPlugin(read_sources={"assigned_knowledge": knowledge, "read_actions": []})
+    # The continuation that builds the plugin gives it the invocation's call record; the plugin
+    # does not import the continuation, which imports it (an import cycle, caught in CI).
+    plugin = user_input_plugin.UserInputPlugin(
+        read_sources={"assigned_knowledge": knowledge, "read_actions": []},
+        invocation_calls=continuation.invocation_calls,
+    )
     token = continuation._journal.set(SimpleNamespace(calls=[("telemetry", "list_parameters")]))
     try:
         finding = json.loads(plugin._sources_finding())["finding"]
@@ -277,7 +282,10 @@ def test_assigned_knowledge_is_named_once_per_invocation(monkeypatch):
     assert user_input_plugin.UserInputPlugin()._sources_finding() is None
     assert user_input_plugin.UserInputPlugin(
         read_sources={"assigned_knowledge": None, "read_actions": []},
+        invocation_calls=continuation.invocation_calls,
     )._sources_finding() is None
+    source = Path(user_input_plugin.__file__).read_text(encoding="utf-8")
+    assert "functions_action_credential_continuation" not in source
 
 
 # --- 4d: the turn's facts, and the rows a reply names ---------------------------------------

@@ -16,7 +16,6 @@ from azure.core.exceptions import AzureError
 
 from agent_execution_context import current_agent_execution
 from agent_interaction_contracts import agent_tool_call_id, UserInputError, UserInputRequired
-from functions_action_credential_continuation import invocation_calls
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
 from functions_orchestration_correction import finding_identity
 from functions_orchestration_turn_ledger import FINDING_ASKED_AGAIN, FINDING_CEILING, current_ledger
@@ -96,12 +95,16 @@ SPECIFICATION_FINDING_LIMIT = 2
 
 
 class UserInputPlugin:
-    def __init__(self, read_sources=None):
+    def __init__(self, read_sources=None, invocation_calls=None):
         # One plugin is added to one kernel, and a kernel is built for one invocation.
         self._findings_returned = 0
         # What the agent can read before it asks: describe_read_sources(agent), from its
-        # configuration. None for a plugin built without an agent.
-        self._read_sources = read_sources if isinstance(read_sources, dict) else None
+        # configuration, and the reader of the calls made earlier in the invocation. Both are
+        # given by the continuation that builds this plugin, which imports this module, so this
+        # module does not import it. None for a plugin built without an agent.
+        has_sources = isinstance(read_sources, dict) and callable(invocation_calls)
+        self._read_sources = read_sources if has_sources else None
+        self._invocation_calls = invocation_calls if has_sources else None
 
     def _sources_finding(self):
         """The first question in an invocation, returned while the agent's sources are unread.
@@ -111,7 +114,7 @@ class UserInputPlugin:
         """
         if self._read_sources is None:
             return None
-        calls = invocation_calls() or ()
+        calls = self._invocation_calls() or ()
         if (USER_INPUT_PLUGIN_NAME, REQUEST_FUNCTION_NAME) in calls:
             return None
         called_plugins = {plugin_name for plugin_name, _function_name in calls}

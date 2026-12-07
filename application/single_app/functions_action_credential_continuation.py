@@ -310,7 +310,8 @@ def _journal_for(agent, messages):
             # What the agent can read before it asks: the question's first call in the
             # invocation is returned while those sources are unread (from 1.0.80).
             agent.kernel.add_plugin(
-                UserInputPlugin(read_sources=describe_read_sources(agent)), plugin_name=USER_INPUT_PLUGIN_NAME,
+                UserInputPlugin(read_sources=describe_read_sources(agent), invocation_calls=invocation_calls),
+                plugin_name=USER_INPUT_PLUGIN_NAME,
             )
         # The agent's other interaction: a typed decline for a request outside its scope.
         scope_plugin_name, scope_plugin = continuation_services().create_scope_plugin()

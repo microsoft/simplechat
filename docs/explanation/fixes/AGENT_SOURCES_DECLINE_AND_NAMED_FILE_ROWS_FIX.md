@@ -132,7 +132,9 @@ lists what the agent can read, from its configuration:
 - each attached action whose stored type only reads, or that is the native Document Search,
   with the plugin name the model calls it by.
 
-**When the question is returned.** `UserInputPlugin` is built with those sources. The first
+**When the question is returned.** The continuation builds `UserInputPlugin` with those sources
+and the reader of the invocation's call record (`invocation_calls`). It passes the reader in
+because the plugin module must not import the continuation, which imports it. The first
 `request_user_input` in an invocation returns a typed finding while the agent has assigned
 knowledge, or has a read action it has not called in the invocation:
 `{"error_code": "knowledge_not_consulted", "question_opened": false, "assigned_knowledge": {...},
