@@ -42,6 +42,7 @@ ORDINARY_TEXT = [
     "See [the docs](https://example.test/docs) and [more](https://en.wikipedia.org/wiki/Foo_(bar)).",
     "[a [b]](c) [x](y)z) [empty]() [](none) [n](a(b)c(d)e)",
     "Math \\[ x^2 \\] then \\[ y \\] and \\[ unclosed",
+    "Rows \\[ a \\\\ b \\\\[2pt] c \\] and \\[\n x \\\\\n \\] and \\[\\]",
     "Cites [#1] and [#a-b] but not [#] or [#x\ny].",
     'Text <img src="a.png" alt="Chart"> <IMG ALT="Upper"> <img src=x> <b>bold</b>',
     "One. Two! Three? four; five ;six; seven",
@@ -104,7 +105,7 @@ def test_new_patterns_are_wired_in():
     assert r'r"^\s*(?:\|\s*)?:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)+(?:\s*\|)?\s*$"' in audit
     assert audit.count(r"\[#[^\[\]\r\n]+\]") == 2
     assert r"(`{3,}|~{3,})[ \t]*([^ \t\n].*|)$')" in revisions
-    assert r'DISPLAY_MATH_BRACKET_REGEX = re.compile(r"\\\[((?:(?!\\\[)[\s\S])+?)\\\]")' in tex
+    assert r'DISPLAY_MATH_BRACKET_REGEX = re.compile(r"\\\[((?:[^\\]|\\[^\[\]])+)\\\]")' in tex
     print("Test passed!")
 
 
@@ -133,7 +134,7 @@ def test_rewritten_patterns_match_like_the_old_ones():
     ], ORDINARY_LINES + [line + "\r" for line in ORDINARY_LINES])
     _old_vs_new([
         ("markdown link", LINK_OLD, LINK_NEW, lambda p, v: p.sub(r"\1 (\2)", v)),
-        ("display math", r"\\\[([\s\S]+?)\\\]", r"\\\[((?:(?!\\\[)[\s\S])+?)\\\]", lambda p, v: p.sub(r"<\1>", v)),
+        ("display math", r"\\\[([\s\S]+?)\\\]", r"\\\[((?:[^\\]|\\[^\[\]])+)\\\]", lambda p, v: p.sub(r"<\1>", v)),
         ("citation marker", r"\[#[^\]\r\n]+\]", r"\[#[^\[\]\r\n]+\]", lambda p, v: sorted(set(p.findall(v)))),
         ("tag", r"<[^>]+>", r"<[^<>]+>", lambda p, v: p.sub(" ", v)),
     ], ORDINARY_TEXT)
@@ -180,7 +181,8 @@ def test_rewritten_patterns_finish_quickly_on_hostile_input():
     _fast(r"^\s*(?:\|\s*)?:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)+(?:\s*\|)?\s*$", "|---" + " " * size + "x")
     _fast(r"\[#[^\[\]\r\n]+\]", "[#" * size)
     _fast(r"^( {0,3})(`{3,}|~{3,})[ \t]*([^ \t\n].*|)$", "```" + "\t" * size + "\n")
-    _fast(r"\\\[((?:(?!\\\[)[\s\S])+?)\\\]", "\\[a" * size)
+    _fast(r"\\\[((?:[^\\]|\\[^\[\]])+)\\\]", "\\[a" * size)
+    _fast(r"\\\[((?:[^\\]|\\[^\[\]])+)\\\]", "\\[" + "\\\\" * size)
     print("Test passed!")
 
 
