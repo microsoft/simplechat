@@ -2,8 +2,9 @@
 # test_tabular_relational_operations.py
 """
 Functional test for the calculation engine's analysis operations, output limits and missing rules.
-Version: 1.0.55
+Version: 1.0.88
 Implemented in: 1.0.55
+A missing rule stated again after it was refuted as declarable no longer stands, in: 1.0.88
 
 This test ensures that each calculation operation added in 1.0.55 (sort, rank, top_n,
 distinct, window, unpivot, pivot, allocate_sequential and resolve_chain, with semi joins,
@@ -937,7 +938,7 @@ def _statement(name, missing="rule"):
     return {"cannot_be_written": {"missing": missing, "name": name, "reason": "No source states it."}}
 
 
-def test_an_author_stating_a_missing_rule_is_given_the_program_part_once_then_it_stands():
+def test_an_author_stating_a_missing_rule_is_given_the_program_part_and_only_another_rule_stands():
     native = importlib.import_module("functions_orchestration_native_results")
     assert "rule" in native.STATEMENT_KINDS
     with pytest.raises(TabularRelationalError) as error:
@@ -945,11 +946,18 @@ def test_an_author_stating_a_missing_rule_is_given_the_program_part_once_then_it
     error = error.value
     assert (error.code, error.detail) == (native.STATEMENT_REFUTED, {"check": "statement_rule_declarable"})
     assert error.feedback["rule"] == "materiality threshold"
-    assert error.feedback["statement_stands_when_made_again"] is True
+    # 1.0.88: the same rule stated again does not stand (run 18, TRIB-04).
+    assert error.feedback["statement_stands_when_made_again"] is False
     assert error.feedback["rules_not_defined"]["items"]["required"] == ["name", "reason", "fields"]
+    assert error.feedback["last_program"] == {"written": False}
     told = [native._told({**native._safe_program_correction(error), "program": {}})]
-    assert native._judge_author_statement(_statement("materiality threshold"), {}, told) == {
-        "missing": "rule", "name": "materiality threshold",
+    with pytest.raises(TabularRelationalError) as again:
+        native._judge_author_statement(_statement("materiality threshold"), {}, told)
+    assert again.value.detail == {"check": "statement_rule_declarable"}
+    assert again.value.feedback["statement_made_again"] is True
+    # Another rule, after the author was given the program part, is one the server cannot refute.
+    assert native._judge_author_statement(_statement("valuation of accepted goods"), {}, told) == {
+        "missing": "rule", "name": "valuation of accepted goods",
     }
 
 

@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.88 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.87 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.86 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.67 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.67 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.64 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.62 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.61 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -472,6 +473,32 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.88)**
+
+#### Bug Fixes
+
+*   **A Refuted Rule Statement No Longer Stands When The Calculation Author Makes It Again**
+    *   In run 18, three calculation attempts ended `calculation_rule_undefined`. In one, the author was told a rule was declarable, wrote a program whose `rules_not_defined` named fields its output did not write, then stated the same rule again, and that statement stood.
+    *   Now a rule the server refuted as declarable is refused again when it is stated again (`statement_made_again`). The refusal carries what the author's last program lacks to state the rule: the fields its output writes, each rule's missing fields, and the expression for a field with no value (`{"value": null}`).
+    *   A rule named as a column the preparation holds is refused too, with the datasets that hold it.
+    *   `calculation_rule_undefined` stays the outcome only for a statement the server cannot refute. Each refusal costs a call, and the step's call budget and its repeated-finding rule bound the loop.
+    *   (Ref: `functions_orchestration_native_results.py` `_judge_author_statement`, `functions_tabular_relational.py` `relational_rule_fields_gap`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`, `test_orchestration_relational_results.py`)
+
+*   **A Missing Column Finding Names The Prefixes The Program Can Use**
+    *   A program that read a filter step's columns by the step's id (for example `sep_posted.program`) got ten findings that listed the input's columns, but not why the step's id was not a prefix there. Filter, sort, top_n, distinct and join keep their inputs' column names.
+    *   A missing column finding now gives the prefixes the input holds, what the prefix used names (a dataset, or a step with its operation and its output's prefixes), and the input's columns with the same header. Every missing name is described, not only the first. The run and the preflight check give the same finding.
+    *   (Ref: `functions_tabular_relational.py` `_missing_columns_error`, `_prefix_facts`, `test_orchestration_run18_calculation_rules.py`, `test_tabular_relational_operations.py`)
+
+*   **The Preparation Lists A Text Column's Values**
+    *   A column of text alone was profiled but its values were never shown, so an author stated one such column as a rule no source defines.
+    *   The preparation now lists the distinct values of every column with text, with how often each occurs, within the existing limits. A list that is cut says why, in `text_values_not_listed`: `more_distinct_values_than_listed`, `table_limit` or `preparation_limit`. Lists give way to the preparation's size limit, last first, before that limit would refuse the preparation.
+    *   (Ref: `functions_tabular_merge.py` `_column_values`, `withdraw_text_column_listings`, `functions_orchestration_native_results.py` `_execute_preparation`, `test_tabular_formatted_numbers_and_column_profile.py`)
+
+*   **Calculation Failure Texts Fit Any Calculation And Ask For A Rule Only In The Reply**
+    *   `calculation_program_invalid` said "No financial result was published", including on a gate turnaround-time calculation. It now says no calculated result was published.
+    *   "Say which rule to use and ask again" was part of the `calculation_rule_undefined` failure itself, so the step list showed it as soon as the step failed, including on attempts the server then retried by itself. The failure now states only what happened. The ask is added to the attempt's reply only, which the page holds back when the server goes on to another attempt.
+    *   (Ref: `functions_orchestration_schema.py` `FAILURE_MESSAGES`, `FAILURE_NEXT_STEPS`, `failure_causes`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`)
+
 ### **(v1.0.87)**
 
 #### Bug Fixes
@@ -660,12 +687,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   In the research capture tests, `_fail_the_last_search` returns an empty list of reads on both of its paths. The guarded-stream test doubles in `test_chat_stream_source_recheck_cost.py` name their first parameter `self`.
     *   The Cosmos boundary reviews for the two changed modules are kept: only their import fingerprints changed.
     *   (Ref: `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_rendering.py`, `test_workflow_chat_execution.py`, `test_orchestration_research_capture.py`, `test_chat_stream_source_recheck_cost.py`, `cosmos_response_boundaries.json`)
-
-### **(v1.0.67)**
-
-#### Bug Fixes
-
-*   **Staging Images Publish Again, And Only Staging Pushes Redeploy Staging**
-    *   The `build-tomain` image publish had failed on every Development and Staging push since 21 October 2026: the registry its secrets named no longer existed, so the preflight stopped at the DNS lookup.
-    *   The secrets now name the staging registry. Staging pushes also tag the image `simple-chat-dev:staging`, and a new `deploy-staging` job signs in with the `Staging-Validation` environment's federated identity and points the staging App Service at that image by digest. Development pushes publish the dated tag and `latest` only.
-    *   (Ref: `docker_image_publish_dev.yml`, `test_registry_destination.py`, `STAGING_IMAGE_PUBLISH_FIX.md`)

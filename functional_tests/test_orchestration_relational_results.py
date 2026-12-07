@@ -1,9 +1,10 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 1.0.55
+Version: 1.0.88
 Implemented in: 0.261.437; 0.261.446
 A statement that stands names an operation the schema lacks (pivot is one from 1.0.55) in: 1.0.55
+A missing rule stated again after it was refuted is refused with its program's gap in: 1.0.88
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
 Previous attempt's program carried forward, incomplete replies asked again added in: 0.261.478
@@ -247,6 +248,10 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # 1.0.46: an operation named in the author's own words is given every operation's
         # contract once; a statement after that stands, in whatever words.
         "statement_paraphrased",
+        # 1.0.88 (run 18, TRIB-04): a rule refuted as declarable and stated again is refused
+        # again with what the author's last program lacks to state it; another rule stands;
+        # the same refusal given twice ends the step.
+        "rule_stated_again", "rule_stands", "rule_repeated_unchanged",
     ],
 )
 def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(monkeypatch, mutation):
@@ -440,6 +445,23 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 }})
             if mutation == "statement_unnamed":
                 return json.dumps({"cannot_be_written": {"reason": "It cannot be done."}})
+            if (mutation or "").startswith("rule_"):
+                # TRIB-04 a1: the rule is stated, then declared in a program whose output does
+                # not write the field it names, then stated again, then declared correctly.
+                rule = {"missing": "rule", "name": "currency conversion basis", "reason": "No source states one."}
+                if mutation == "rule_stands" and len(calls) == 2:
+                    rule = {**rule, "name": "invoice rounding policy"}
+                if mutation != "rule_stated_again" or len(calls) in (1, 3):
+                    return json.dumps({"cannot_be_written": rule})
+                declared = deepcopy(spec)
+                declared["rules_not_defined"] = [{
+                    "name": rule["name"], "reason": rule["reason"], "fields": ["amount_usd"],
+                }]
+                if len(calls) == 4:
+                    declared["output"]["fields"].append({
+                        "name": "amount_usd", "type": "number", "nullable": True, "expression": {"value": None},
+                    })
+                return json.dumps(declared)
             if mutation == "statement_paraphrased":
                 return json.dumps({"cannot_be_written": {
                     "missing": "operation", "name": "union (row stacking)",
@@ -695,6 +717,68 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert len(reviews) == 1 and len(calls) == 2
                 assert prompts[1]["rejected_program"]["steps"][0]["op"] == "join"
             assert "The schema cannot join" not in json.dumps(failures, default=str)
+            return
+        if (mutation or "").startswith("rule_"):
+            checked = [
+                (item["statement_check"], item["statement_made_again"])
+                for item in failures if (item or {}).get("statement_check")
+            ]
+            stated = [item for item in failures if (item or {}).get("statement_kind") and not item.get("statement_check")]
+            if mutation == "rule_stated_again":
+                # Before 1.0.88 the third call's statement stood and the step ended
+                # calculation_rule_undefined. Now it is refused again, with the gap of the
+                # program the author wrote, and the author's next program states the rule.
+                assert result["status"] == "completed", result
+                assert len(calls) == 4 and not stated
+                assert checked == [("statement_rule_declarable", False), ("statement_rule_declarable", True)]
+                assert prompts[1]["rejection"]["feedback"]["last_program"] == {"written": False}
+                assert "check rule_fields" in prompts[2]["instructions"]
+                assert prompts[2]["rejection"]["feedback"]["rule"] == "currency conversion basis"
+                assert prompts[2]["rejection"]["feedback"]["fields_the_output_does_not_write"] == ["amount_usd"]
+                again = prompts[3]["rejection"]["feedback"]
+                assert again["statement_made_again"] is True and again["statement_stands_when_made_again"] is False
+                assert again["last_program"] == {
+                    "written": True, "rules_not_defined": ["currency conversion basis"],
+                    "fields_the_output_writes": ["code", "amount"],
+                    "rule_fields_gap": [{
+                        "rule": "currency conversion basis", "fields_the_output_does_not_write": ["amount_usd"],
+                    }],
+                    "expression_for_no_value": {"value": None},
+                    "rule_broken": prompts[2]["rejection"]["feedback"]["rule_broken"],
+                }
+                # The author holds the program the gap is about.
+                assert prompts[3]["rejected_program"]["rules_not_defined"][0]["fields"] == ["amount_usd"]
+                saved = checkpoint_store.load_lowering_state(
+                    runtime.step["step_id"], binding=binding,
+                    input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert saved["program"]["rules_not_defined"][0]["name"] == "currency conversion basis"
+            elif mutation == "rule_stands":
+                # Another rule, after the author was given the program part, is a statement
+                # the server cannot refute: it stands as its own outcome, not retried.
+                assert result["status"] == "failed", result
+                assert len(calls) == 2 and checked == [("statement_rule_declarable", False)]
+                assert [item["statement_kind"] for item in stated] == ["rule"]
+                assert result["failure"]["calculation_cause"] == "calculation_rule_undefined"
+                assert result["failure"].get("calculation_revisable") is not True
+            else:
+                # The same statement after the same refusal, with no program between, is the
+                # finding the author was given: the step ends there, well inside the attempt's
+                # calls, and the statement does not stand.
+                assert result["status"] == "failed", result
+                assert len(calls) == 3 and not stated
+                assert checked == [("statement_rule_declarable", False), ("statement_rule_declarable", True)] + [
+                    ("statement_rule_declarable", True),
+                ]
+                returned = [item for item in failures if "finding_new" in (item or {})]
+                assert [item["finding_new"] for item in returned] == [True, True, False]
+                assert result["failure"]["calculation_cause"] != "calculation_rule_undefined"
+                assert result["failure"].get("calculation_revisable") is True
+            if result["status"] == "failed":
+                assert len(commits(runtime)) == initial_commits
+            # The author's words are not logged.
+            logged = json.dumps(failures, default=str)
+            assert "conversion basis" not in logged and "rounding policy" not in logged
             return
         if mutation == "source_labels":
             # The preparation the author read names documents by label and never by ID, and
