@@ -209,6 +209,7 @@ from functions_workflow_context import (
     WorkflowContextBudgetError,
     calculate_workflow_context_budget,
 )
+from functions_orchestration_final_attempt import final_attempt_note
 from functions_task_completeness import CompletenessError, unmet_requirements_note
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
@@ -1182,8 +1183,14 @@ class HarnessExecution:
             self._saved_reasoning["reasoning_adjustments"] = merge_reasoning_adjustments(
                 previous.get("reasoning_adjustments"), self.record.get("reasoning_adjustments"),
             )
+            # A saved answer keeps compact tool citations and their full records apart (from
+            # 1.0.78); the memory citations it carries forward are read back whole. Imported
+            # here: importing this module discovers no configuration.
+            from functions_message_artifacts import hydrate_stored_message_agent_citations
+
             self._saved_memory_citations = [
-                deepcopy(citation) for citation in previous.get("agent_citations") or []
+                deepcopy(citation)
+                for citation in hydrate_stored_message_agent_citations(self.lease.message_container, previous)
                 if isinstance(citation, dict) and citation.get("plugin_name") == "fact_memory"
                 and not citation.get("document_id")
             ]
@@ -1928,12 +1935,18 @@ class HarnessExecution:
                 content.append(unused_sources)
             # Deterministic, model-free: what the answer's own check left unmet in an answer
             # that was delivered anyway.
-            unmet = unmet_requirements_note(
+            reports = [
                 step.get("task_completeness") for step in current.get("execution_steps") or []
                 if isinstance(step, dict)
-            ) if prepared else ""
+            ]
+            unmet = unmet_requirements_note(reports) if prepared else ""
             if unmet:
                 content.append(unmet)
+            # What that note does not list for an answer the turn's last attempt delivered
+            # without passing its check (from 1.0.85).
+            final_draft = final_attempt_note(reports) if prepared else ""
+            if final_draft:
+                content.append(final_draft)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never

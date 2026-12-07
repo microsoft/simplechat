@@ -21,6 +21,7 @@ from types import ModuleType
 import pytest
 
 from test_orchestration_dependency_runtime import binding, execute, runtime  # noqa: F401
+from test_support.documents_ready import documents_ready_settings
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -77,7 +78,7 @@ def test_tabular_merge_is_a_gated_reason_capability(runtime):
     assert capability['adapter'] == 'tabular_merge'
     assert 'tabular_merge' in runtime.contracts.REASON_CAPABILITIES
 
-    settings = {'enable_chat_orchestration': True, 'enable_user_workspace': True}
+    settings = documents_ready_settings({'enable_chat_orchestration': True})
     available = {item['id'] for item in registry.resolve_available_capabilities(settings)}
     assert 'tabular_merge' in available
     disabled = {**settings, 'document_action_capabilities': {'merge': {'enabled': False}}}

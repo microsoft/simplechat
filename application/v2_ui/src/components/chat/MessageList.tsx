@@ -41,6 +41,7 @@ import {
     StreamingPendingActions,
 } from './PendingActionSlots';
 import { InlineMapCards } from './InlineMapCard';
+import { SharedMapChangeCards } from './SharedMapChangeCard';
 import { ChatFilePreview } from './ChatFilePreview';
 import { GeneratedArtifactCard } from './GeneratedArtifactCard';
 import type { AgentCredentialRecovery, SavedAnalysisDescriptor } from '../../lib/types';
@@ -111,7 +112,8 @@ import {
 import { MessageMentionPills } from './MentionPills';
 import { readGeneratedArtifacts, suppressesAssistantText } from '../../lib/generatedArtifacts';
 import {
-    isSupersededOrchestrationAttempt, normalizeOrchestrationAttempt, supersededOrchestrationRunIds,
+    isOrchestrationAttemptContinuing, isSupersededOrchestrationAttempt, normalizeOrchestrationAttempt,
+    supersededOrchestrationRunIds,
 } from '../../lib/orchestration';
 import { isOrchestrationOutputArtifact } from '../../lib/orchestrationOutputs';
 import { orchestrationProposedWorkflow } from '../../lib/workflowProposals';
@@ -946,6 +948,12 @@ function MessageBubbleInner({
     );
     const liveOutputs = useOrchestrationStore((state) =>
         orchestration.run_id ? state.runRecovery[orchestration.run_id]?.outputs : undefined);
+    // A failed attempt the server goes on from is not the turn's end (from 1.0.82): its saved
+    // failure text is not shown, and its notice says the turn is still being worked on.
+    const attemptContinues = useOrchestrationStore((state) => {
+        const saved = orchestration.run_id ? state.runRecovery[orchestration.run_id] : undefined;
+        return saved ? isOrchestrationAttemptContinuing(saved) : false;
+    });
     const managedOutputs = orchestration.outputs !== undefined || liveOutputs !== undefined;
     const savedAnalyses = useMemo(() => readSavedAnalyses(message.metadata), [message.metadata]);
     const hasSavedAnalysis = savedAnalyses.length > 0;
@@ -1223,7 +1231,7 @@ function MessageBubbleInner({
                         {message.thoughts && message.thoughts.length > 0 && (
                             <ThoughtsPanel thoughts={message.thoughts} />
                         )}
-                        {!artifactsReplaceText && !(masks.ranges.length === 0
+                        {!artifactsReplaceText && !attemptContinues && !(masks.ranges.length === 0
                             && isCheckingFailureNotice(message.content, message.metadata?.orchestration)) && (
                             <div ref={hasSavedAnalysis ? bodyRef : undefined}>
                                 <ImageProposalScope
@@ -1263,6 +1271,10 @@ function MessageBubbleInner({
                                 citations={message.agent_citations}
                                 conversationId={message.conversation_id}
                             />
+                        )}
+                        {/* What the action changed on the conversation's shared map, with a way to open it. */}
+                        {masks.ranges.length === 0 && (
+                            <SharedMapChangeCards citations={message.agent_citations} />
                         )}
                         {(message.model_deployment_name || message.agent_display_name) && (
                             <p className="mt-2 flex items-center gap-1.5 text-[11px] text-text-3">

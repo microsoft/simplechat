@@ -8,21 +8,15 @@
 // send the prompt themselves.
 
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, MessageSquareText, RefreshCw, XCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { MessageSquareText, RefreshCw } from 'lucide-react';
 import { api } from '../../lib/apiClient';
 import { composerDraftHandoffState } from '../../lib/composerDraftHandoff';
 import { Modal } from '../ui/Modal';
 import { GlassButton } from '../ui/primitives';
+import { ReadinessRequirementRow, type ReadinessRequirement } from '../ui/ReadinessRequirementRow';
 
-export type DashboardChatRequirement = {
-    id: string;
-    label: string;
-    met: boolean;
-    detail: string;
-    remedy: string;
-    settings_link: string | null;
-};
+export type DashboardChatRequirement = ReadinessRequirement;
 
 export type DashboardChatReadiness = {
     ready: boolean;
@@ -37,13 +31,6 @@ export type DashboardChatContext = {
     tokenFilters: string[];
 };
 
-const ADMIN_SETTINGS_PATH = /^\/admin\/(?:settings\/[a-z0-9-]+|actions(?:\/new\?type=[a-z_]+)?)$/;
-
-/** Admin Settings paths from the readiness answer; anything else is dropped rather than linked. */
-function safeAdminSettingsUrl(value: string | null): string | undefined {
-    return value && ADMIN_SETTINGS_PATH.test(value) ? value : undefined;
-}
-
 /** The prompt a dashboard chat starts with, naming the action and the dashboard's range. */
 export function buildDashboardChatPrompt(actionName: string, context: DashboardChatContext): string {
     const filters = context.tokenFilters.length
@@ -53,32 +40,6 @@ export function buildDashboardChatPrompt(actionName: string, context: DashboardC
         + `for ${context.startDate} to ${context.endDate} (UTC). Summarize sign-ins and active users, `
         + 'conversations, document uploads and token usage, compare them with the previous period of the '
         + `same length, call out anything unusual, and chart the daily trends.${filters}`;
-}
-
-function RequirementRow({ requirement }: { requirement: DashboardChatRequirement }) {
-    const Icon = requirement.met ? CheckCircle2 : XCircle;
-    const settingsUrl = safeAdminSettingsUrl(requirement.settings_link);
-    return (
-        <li className="flex gap-3 py-3">
-            <Icon size={18} aria-hidden="true"
-                className={requirement.met ? 'mt-0.5 shrink-0 text-ok' : 'mt-0.5 shrink-0 text-danger'} />
-            <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-text-1">
-                    {requirement.label}
-                    <span className={requirement.met ? 'ml-2 text-xs font-normal text-ok' : 'ml-2 text-xs font-normal text-danger'}>
-                        {requirement.met ? 'Ready' : 'Needs set-up'}
-                    </span>
-                </p>
-                {!requirement.met && requirement.detail ? <p className="mt-1 text-sm text-text-2">{requirement.detail}</p> : null}
-                {!requirement.met && requirement.remedy ? <p className="mt-1 text-sm text-text-2">{requirement.remedy}</p> : null}
-                {!requirement.met && settingsUrl ? (
-                    <Link to={settingsUrl} className="mt-2 inline-flex text-sm font-medium text-accent underline-offset-2 hover:underline">
-                        Open the setting
-                    </Link>
-                ) : null}
-            </div>
-        </li>
-    );
 }
 
 export function DashboardChatButton({ context, disabled = false }: { context: DashboardChatContext; disabled?: boolean }) {
@@ -173,7 +134,7 @@ export function DashboardChatButton({ context, disabled = false }: { context: Da
                                 </p>
                                 <ul aria-label="Dashboard chat requirements" className="divide-y divide-edge">
                                     {readiness.requirements.map((requirement) => (
-                                        <RequirementRow key={requirement.id} requirement={requirement} />
+                                        <ReadinessRequirementRow key={requirement.id} requirement={requirement} />
                                     ))}
                                 </ul>
                             </>

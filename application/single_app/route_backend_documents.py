@@ -58,6 +58,7 @@ import requests
 from flask import current_app
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
+from functions_document_readiness import documents_ready_required
 
 
 def _extract_citation_document_id(chunk, citation_id):
@@ -732,6 +733,7 @@ def register_route_backend_documents(bp):
     @user_required
     @file_upload_required
     @enabled_required("enable_user_workspace")
+    @documents_ready_required
     def api_user_upload_document():
         user_id = get_current_user_id()
         if not user_id:

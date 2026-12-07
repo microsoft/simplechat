@@ -12,7 +12,13 @@ audience: user
 
 ## What this action does
 
-Creates inline OpenLayers map payloads and proxies Azure Maps raster tiles through SimpleChat.
+Draws maps in chat from places, routes and areas an agent knows about. The action has two map sources:
+
+- **Azure Maps** (the default): each reply gets its own map, drawn from the action's result, with Azure Maps tiles
+  loaded through SimpleChat using the action's subscription key.
+- **SimpleChat shared map server**: each conversation gets one live map that the agent builds up over several turns.
+  The agent opens the map, adds places in phases, updates or retracts what it got wrong, and each reply shows a card
+  saying what changed. People open the live map beside the chat. Available from version **1.0.75**.
 
 ## Why and when to use it
 
@@ -20,19 +26,25 @@ Use it when an agent needs to turn known locations, areas, or paths into a map i
 
 ## Before you start
 
-- Azure Maps subscription key; key auth; agents enabled with `enable_semantic_kernel`.
+- Agents enabled with `enable_semantic_kernel`.
+- For the Azure Maps source: an Azure Maps subscription key.
+- For the shared map server source: a deployed map server, turned on by an admin under Admin Settings, Actions,
+  **Shared Map Server** (`enable_shared_map_server`). The action itself needs no key.
 - Users also need access to the action through workspace or governance policy where applicable.
 
 
 ## Configuration overview
 
-Azure Maps now has no separate Configuration section in the V2 action editor because the action only needs credentials. Enter the subscription key in **Authentication**, then run the connection check from the same section after the credential is present.
+Choose the **Map source** in Configuration. For Azure Maps, enter the subscription key in **Authentication**, then run the connection check from the same section after the credential is present. For the shared map server, Authentication shows no key field: SimpleChat reaches the map server with its own identity, and the map server reaches Azure Maps with its own. Actions saved before the choice existed use Azure Maps.
 
 Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 
 ## Troubleshoot the connection check
 
-The check requests a road tile through SimpleChat using the action's subscription key.
+With the shared map server source, the check loads one basemap tile through the map server. It fails with a message
+when shared maps are off, the URL or audience is wrong, or the map server doesn't accept SimpleChat's identity.
+
+With the Azure Maps source, the check requests a road tile through SimpleChat using the action's subscription key.
 It reports success only when Azure returns HTTP 200 with an image content type.
 If the first tile returns **HTTP 204 (No Content)**, SimpleChat tries one different tile
 using the time remaining in the connection check's request timeout budget.
@@ -59,6 +71,28 @@ and area, and people can pan, zoom and click a point to read its label and descr
 The new chat also shows a point's details on hover, has a **Full screen** button, and lists
 everything on the map as text under **List what the map shows**. There the mouse wheel zooms only
 with Ctrl (Cmd on a Mac), so scrolling a conversation never zooms a map by accident.
+
+## Shared maps
+
+With the shared map server source, the agent has these functions instead of `create_map_visualization`:
+
+| Function | What it does |
+|---|---|
+| `open_map` | Opens the conversation's map, or creates one with a first phase. |
+| `start_phase` | Starts the next phase when the work moves to a new stage. The previous phase closes. |
+| `add_to_map` | Adds points, paths and areas to the current phase. A feature with the same source record is skipped, or updated with `on_duplicate` `update`. |
+| `update_map_feature`, `retract_map_feature` | Corrects or retracts one feature. A retracted feature stays in the map's history. |
+| `get_map_summary` | Phases, counts and recent changes, so the agent can see what's already there. |
+| `show_map` | Points the conversation at the map, optionally as it stood at an earlier version. |
+
+A map belongs to the conversation's scope: the person's own, or the group's in a group conversation, where Owners,
+Admins and Document Managers can change it and other members can view it.
+
+Each change leaves a card under the reply with the map's title, the phase, what was added, updated or retracted, and the
+version. **Open map at this point** shows the map as it stood after that change, and **Open live map** follows it. In
+the new chat the map opens in a panel beside the conversation, or full screen, with each phase as a layer you can hide,
+a legend by category, a timeline to replay earlier versions, and changes outlined as they arrive. The map button in the
+conversation header opens it too. The classic chat opens the map on a page of its own.
 
 ## Photos and facts on a point
 

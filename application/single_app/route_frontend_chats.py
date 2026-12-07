@@ -12,6 +12,7 @@ from collaboration_models import is_shared_conversation_backing
 from functions_authentication import *
 from functions_content import *
 from functions_settings import *
+from functions_document_readiness import documents_available, documents_unavailable_message
 from functions_chat_model_catalog import (
     build_chat_model_catalog as _build_chat_model_catalog,
     filter_chat_model_endpoints_by_governance as _filter_chat_model_endpoints_by_governance,
@@ -936,6 +937,7 @@ def register_route_frontend_chats(bp):
         return render_template(
             'chats.html',
             settings=public_settings,
+            documents_available=documents_available(settings),
             ai_notice=ai_notice,
             enable_user_feedback=enable_user_feedback,
             active_group_id=active_group_id,
@@ -1098,7 +1100,13 @@ def register_route_frontend_chats(bp):
             message_id=file_message_id,
             collaboration_conversation_id=(collaboration_conversation or {}).get('id'),
         )
-        workspace_upload_enabled = _is_setting_enabled(settings.get('enable_group_workspaces', False)) if group_upload_target else _is_setting_enabled(settings.get('enable_user_workspace', False))
+        workspace_switch_on = _is_setting_enabled(settings.get('enable_group_workspaces', False)) if group_upload_target else _is_setting_enabled(settings.get('enable_user_workspace', False))
+        # A workspace copy is only useful when it can be read, indexed and searched. Without
+        # that, the file stays an ordinary chat attachment.
+        workspace_upload_enabled = workspace_switch_on and documents_available(settings)
+        workspace_unavailable_reason = (
+            documents_unavailable_message(settings) if workspace_switch_on and not workspace_upload_enabled else ''
+        )
         workspace_upload_supported = file_ext_nodot in CHAT_WORKSPACE_UPLOAD_EXTENSIONS and allowed_file(original_filename)
 
         if file_ext_nodot in SCHEMA_EXTENSIONS and not _is_setting_enabled(settings.get('enable_enhanced_citations', False)):
@@ -1112,13 +1120,13 @@ def register_route_frontend_chats(bp):
             if temp_file_path and os.path.exists(temp_file_path):
                 os.remove(temp_file_path)
             return jsonify({
-                'error': 'XSD uploads require an enabled personal or group workspace.'
+                'error': workspace_unavailable_reason or 'XSD uploads require an enabled personal or group workspace.'
             }), 409
 
         if group_upload_target and not workspace_upload_enabled:
             if temp_file_path and os.path.exists(temp_file_path):
                 os.remove(temp_file_path)
-            return jsonify({'error': 'Group workspace uploads are disabled.'}), 403
+            return jsonify({'error': workspace_unavailable_reason or 'Group workspace uploads are disabled.'}), 403
 
         if group_upload_target and not workspace_upload_supported:
             if temp_file_path and os.path.exists(temp_file_path):

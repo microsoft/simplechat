@@ -1,0 +1,504 @@
+# functions_shared_map_action.py
+"""The Azure Maps action's functions when its map source is SimpleChat's shared map server.
+
+An agent keeps one persistent map per piece of work and adds to it over a conversation, phase by
+phase, instead of drawing a new map in every message. The functions resolve the person and the
+conversation from the invocation; the model can only name a conversation the person can open, and
+never a person or a group.
+
+Every write returns a small change result with ``render_type: "shared_map_change"``. The chat shows
+it as a change card that opens the conversation's live map at that version. It carries no feature
+data, so it stays small in the message's citations.
+"""
+
+import json
+import logging
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from flask import g, has_request_context
+from semantic_kernel.functions import kernel_function
+
+from agent_execution_context import current_agent_execution
+from functions_appinsights import log_event
+from functions_authentication import get_current_user_id, get_current_user_info
+from functions_shared_maps import (
+    SHARED_MAP_CHANGE_RENDER_TYPE,
+    MapActor,
+    MapServerClient,
+    SharedMapError,
+    require_shared_map_server_config,
+    resolve_map_actor,
+)
+from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
+
+
+SHARED_MAP_FUNCTION_NAMES = (
+    "open_map",
+    "start_phase",
+    "add_to_map",
+    "update_map_feature",
+    "retract_map_feature",
+    "get_map_summary",
+    "show_map",
+)
+# The map server takes up to 40 features per call by default; larger sets are sent in parts.
+FEATURES_PER_CALL = 40
+MAX_FEATURES_PER_INVOCATION = 400
+CHANGE_LABEL_LIMIT = 5
+SUMMARY_RECENT_CHANGES = 10
+
+
+def _parse_json(raw_value: Any, field_name: str, expected_type: type, default_value: Any) -> Any:
+    if raw_value in (None, ""):
+        return default_value
+    if isinstance(raw_value, expected_type):
+        return raw_value
+    try:
+        parsed_value = json.loads(str(raw_value))
+    except json.JSONDecodeError as exc:
+        raise SharedMapError(400, "invalid_json", f"{field_name} must be valid JSON.") from exc
+    if not isinstance(parsed_value, expected_type):
+        raise SharedMapError(400, "invalid_json", f"{field_name} must decode to a JSON {expected_type.__name__}.")
+    return parsed_value
+
+
+def _plural(count: int, noun: str) -> str:
+    return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def collect_feature_inputs(
+    features_json: Any = "[]",
+    locations_json: Any = "[]",
+    paths_json: Any = "[]",
+    areas_json: Any = "[]",
+) -> List[Dict[str, Any]]:
+    """Every feature to add, from the shared map's own list or the Azure Maps action's three lists.
+
+    Paths and areas from the older lists get their kind, because the map server tells a path from an
+    area by kind when it is given plain coordinates.
+    """
+    features: List[Dict[str, Any]] = []
+    for item in _parse_json(features_json, "features_json", list, []):
+        if isinstance(item, dict):
+            features.append(dict(item))
+    for item in _parse_json(locations_json, "locations_json", list, []):
+        if isinstance(item, dict):
+            features.append(dict(item))
+    for kind, raw, name in (("path", paths_json, "paths_json"), ("area", areas_json, "areas_json")):
+        for item in _parse_json(raw, name, list, []):
+            if isinstance(item, dict):
+                feature = dict(item)
+                if feature.get("coordinates") is not None and not feature.get("geometry"):
+                    feature.setdefault("kind", kind)
+                features.append(feature)
+    return features
+
+
+def _invocation_context() -> Tuple[str, str, str]:
+    """The person and conversation this call runs for, from the agent run or the chat request."""
+    frame = current_agent_execution()
+    if frame is not None:
+        user_id = str(frame.identity.user_id or "").strip()
+        conversation_id = str(frame.identity.conversation_id or "").strip()
+    else:
+        user_id = str(get_current_user_id() or "").strip() if has_request_context() else ""
+        conversation_id = str(getattr(g, "conversation_id", "") or "").strip() if has_request_context() else ""
+    display_name = ""
+    if has_request_context():
+        try:
+            display_name = str((get_current_user_info() or {}).get("displayName") or "").strip()
+        except Exception:
+            display_name = ""
+    return user_id, conversation_id, display_name
+
+
+def _phase_view(phase: Any) -> Dict[str, Any]:
+    phase = phase if isinstance(phase, dict) else {}
+    return {"id": phase.get("id"), "name": phase.get("name"), "color": phase.get("color")}
+
+
+class SharedMapActionFunctions:
+    """Kernel functions for the shared map source. Mixed into the Azure Maps action's plugin class."""
+
+    _shared_map_client_factory: Optional[Callable[[Dict[str, str]], MapServerClient]] = None
+
+    # --- Plumbing ---------------------------------------------------------------------------------
+
+    def _shared_map_client(self) -> MapServerClient:
+        config = require_shared_map_server_config()
+        factory = self._shared_map_client_factory or MapServerClient
+        return factory(config)
+
+    def _shared_map_actor(self, conversation_id: str = "") -> MapActor:
+        user_id, invocation_conversation_id, display_name = _invocation_context()
+        target = str(conversation_id or "").strip() or invocation_conversation_id
+        return resolve_map_actor(
+            user_id,
+            target,
+            display_name=display_name,
+            agent_name=str((self.manifest or {}).get("display_name") or (self.manifest or {}).get("name") or ""),
+        )
+
+    def _require_writer(self, actor: MapActor) -> None:
+        if not actor.can_write:
+            raise SharedMapError(
+                403,
+                "read_only",
+                "You can view this group's maps but not change them. A group Owner, Admin or Document Manager can.",
+            )
+
+    def _resolve_map_id(self, client: MapServerClient, actor: MapActor, map_id: str) -> str:
+        """The map to act on: the one named, or the conversation's most recently updated map."""
+        map_id = str(map_id or "").strip()
+        if map_id:
+            return map_id
+        items = (client.list_maps(actor, actor.conversation_id) or {}).get("items") or []
+        if not items:
+            raise SharedMapError(
+                404,
+                "no_map",
+                "This conversation has no shared map yet. Call open_map first to create or open one.",
+            )
+        return str(items[0].get("map_id") or "")
+
+    def _run(self, operation: str, callback: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+        try:
+            result = callback()
+            result.setdefault("success", True)
+            return result
+        except SharedMapError as exc:
+            return {"success": False, "error": exc.message, "error_type": exc.code}
+        except Exception as exc:
+            log_event(
+                "[SHARED_MAPS] A shared map function failed.",
+                extra={"operation": operation, "error_type": type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+            return {"success": False, "error": "The shared map couldn't be updated.", "error_type": "unexpected"}
+
+    def _change_result(
+        self,
+        actor: MapActor,
+        map_id: str,
+        title: str,
+        action: str,
+        *,
+        version: int,
+        change_id: Optional[str],
+        phase: Any,
+        added: int = 0,
+        updated: int = 0,
+        retracted: int = 0,
+        skipped: int = 0,
+        labels: Optional[List[str]] = None,
+        summary: str,
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        change = {
+            "map_id": map_id,
+            "title": title,
+            "action": action,
+            "version": version,
+            "change_id": change_id,
+            "phase": _phase_view(phase),
+            "added": added,
+            "updated": updated,
+            "retracted": retracted,
+            "skipped": skipped,
+            "labels": [str(label) for label in (labels or [])][:CHANGE_LABEL_LIMIT],
+            "conversation_id": actor.conversation_id,
+            "source_action_name": str((self.manifest or {}).get("name") or ""),
+        }
+        result = {"success": True, "render_type": SHARED_MAP_CHANGE_RENDER_TYPE, "summary": summary, "shared_map": change}
+        if extra:
+            result.update(extra)
+        return result
+
+    # --- Functions --------------------------------------------------------------------------------
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Open the shared map for this conversation, creating it when there is none. Call this once before adding "
+            "to a map. The map persists across the conversation, so later messages add to the same map instead of "
+            "drawing a new one. conversation_id is only for a conversation you created in this run, such as with the "
+            "Simple Chat action; leave it empty for this conversation."
+        )
+    )
+    def open_map(
+        self,
+        title: str = "",
+        description: str = "",
+        first_phase_name: str = "",
+        conversation_id: str = "",
+        create_if_missing: bool = True,
+    ) -> dict:
+        def run() -> Dict[str, Any]:
+            client = self._shared_map_client()
+            actor = self._shared_map_actor(conversation_id)
+            items = (client.list_maps(actor, actor.conversation_id) or {}).get("items") or []
+            wanted = str(title or "").strip().lower()
+            chosen = next((item for item in items if wanted and str(item.get("title") or "").lower() == wanted), None)
+            chosen = chosen or (items[0] if items else None)
+            if chosen:
+                return {
+                    "map_id": chosen.get("map_id"),
+                    "title": chosen.get("title"),
+                    "version": chosen.get("version"),
+                    "current_phase": chosen.get("current_phase"),
+                    "counts": chosen.get("counts"),
+                    "created": False,
+                    "summary": f"Opened the shared map \"{chosen.get('title')}\" at version {chosen.get('version')}.",
+                }
+            if not create_if_missing:
+                return {"map_id": None, "created": False, "summary": "This conversation has no shared map."}
+            self._require_writer(actor)
+            created = client.create_map(actor, {
+                "title": str(title or "").strip() or "Shared map",
+                "description": str(description or "").strip(),
+                "first_phase_name": str(first_phase_name or "").strip(),
+                "conversation_id": actor.conversation_id,
+            })
+            phase = next(
+                (item for item in created.get("phases") or [] if item.get("id") == created.get("current_phase_id")), {},
+            )
+            return self._change_result(
+                actor, created["map_id"], created.get("title") or "", "create_map",
+                version=int(created.get("version") or 1), change_id=None, phase=phase,
+                summary=f"Created the shared map \"{created.get('title')}\" with phase \"{phase.get('name')}\".",
+                extra={"map_id": created["map_id"], "created": True, "current_phase": _phase_view(phase)},
+            )
+
+        return self._run("open_map", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Start the next phase of the shared map when the work moves to a new stage, such as from initial "
+            "enrichment to follow-up. Later additions are tagged with this phase, so people can see what each stage "
+            "found. The previous phase closes."
+        )
+    )
+    def start_phase(self, name: str, description: str = "", color: str = "", map_id: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            client = self._shared_map_client()
+            actor = self._shared_map_actor()
+            self._require_writer(actor)
+            target = self._resolve_map_id(client, actor, map_id)
+            result = client.start_phase(actor, target, {
+                "name": str(name or "").strip(),
+                "description": str(description or "").strip(),
+                "color": str(color or "").strip(),
+            })
+            title = (client.get_map(actor, target) or {}).get("title") or ""
+            phase = result.get("phase") or {}
+            return self._change_result(
+                actor, target, title, "start_phase",
+                version=int(result.get("version") or 0), change_id=result.get("change_id"), phase=phase,
+                summary=f"Started phase {phase.get('id')} \"{phase.get('name')}\" on \"{title}\".",
+            )
+
+        return self._run("start_phase", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Add points, paths and areas to the shared map in the current phase. Add each place once, with its source "
+            "record (source: {system, record_id}) so a repeat is recognised: on_duplicate 'skip' leaves the existing "
+            "feature, 'update' corrects it. features_json is a JSON array; a point has longitude and latitude, a path "
+            "or area has kind 'path' or 'area' and coordinates as [longitude, latitude] pairs. Each feature takes a "
+            "label, and optionally category, description, observed_at, image_url (https), image_caption, fields "
+            "(a list of {label, value}) and color. locations_json, paths_json and areas_json accept the same shapes "
+            "as create_map_visualization."
+        )
+    )
+    def add_to_map(
+        self,
+        features_json: str = "[]",
+        locations_json: str = "[]",
+        paths_json: str = "[]",
+        areas_json: str = "[]",
+        phase_id: str = "",
+        on_duplicate: str = "skip",
+        map_id: str = "",
+    ) -> dict:
+        def run() -> Dict[str, Any]:
+            features = collect_feature_inputs(features_json, locations_json, paths_json, areas_json)
+            if not features:
+                raise SharedMapError(400, "no_features", "Provide at least one point, path or area to add.")
+            if len(features) > MAX_FEATURES_PER_INVOCATION:
+                raise SharedMapError(
+                    400, "too_many_features", f"Add up to {MAX_FEATURES_PER_INVOCATION} features per call.",
+                )
+            duplicate_mode = "update" if str(on_duplicate or "").strip().lower() == "update" else "skip"
+            client = self._shared_map_client()
+            actor = self._shared_map_actor()
+            self._require_writer(actor)
+            target = self._resolve_map_id(client, actor, map_id)
+            added: List[Dict[str, Any]] = []
+            updated: List[Dict[str, Any]] = []
+            skipped = 0
+            images_dropped = 0
+            last: Dict[str, Any] = {}
+            first_change_id = None
+            for start in range(0, len(features), FEATURES_PER_CALL):
+                last = client.add_features(actor, target, {
+                    "features": features[start:start + FEATURES_PER_CALL],
+                    "phase_id": str(phase_id or "").strip(),
+                    "on_duplicate": duplicate_mode,
+                })
+                added.extend(last.get("added") or [])
+                updated.extend(last.get("updated") or [])
+                skipped += len(last.get("skipped") or [])
+                images_dropped += int(last.get("images_dropped") or 0)
+                first_change_id = first_change_id or last.get("change_id")
+            title = (client.get_map(actor, target) or {}).get("title") or ""
+            phase = last.get("phase") or {}
+            parts = [part for part in (
+                _plural(len(added), "feature") + " added" if added else "",
+                _plural(len(updated), "feature") + " updated" if updated else "",
+                f"{skipped} already on the map" if skipped else "",
+            ) if part]
+            summary = f"{'; '.join(parts) or 'Nothing new'} on \"{title}\" in phase \"{phase.get('name')}\"."
+            if images_dropped:
+                summary += f" Left out {_plural(images_dropped, 'image link')} that weren't https."
+            return self._change_result(
+                actor, target, title, "add_features",
+                version=int(last.get("version") or 0), change_id=last.get("change_id") or first_change_id,
+                phase=phase, added=len(added), updated=len(updated), skipped=skipped,
+                labels=[item.get("label") for item in [*added, *updated]],
+                summary=summary,
+                extra={
+                    "added": [{"id": item.get("id"), "label": item.get("label")} for item in added],
+                    "updated": [{"id": item.get("id"), "label": item.get("label")} for item in updated],
+                },
+            )
+
+        return self._run("add_to_map", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Correct a feature already on the shared map instead of adding it again. changes_json is a JSON object of "
+            "the fields to change, such as label, description, category, fields, latitude and longitude, or coordinates. "
+            "The earlier state stays in the map's history."
+        )
+    )
+    def update_map_feature(self, feature_id: str, changes_json: str = "{}", map_id: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            changes = _parse_json(changes_json, "changes_json", dict, {})
+            if not changes:
+                raise SharedMapError(400, "no_changes", "Provide the fields to change in changes_json.")
+            client = self._shared_map_client()
+            actor = self._shared_map_actor()
+            self._require_writer(actor)
+            target = self._resolve_map_id(client, actor, map_id)
+            result = client.update_feature(actor, target, str(feature_id or "").strip(), {"changes": changes})
+            title = (client.get_map(actor, target) or {}).get("title") or ""
+            feature = result.get("feature") or {}
+            label = feature.get("label") or str(feature_id)
+            return self._change_result(
+                actor, target, title, "update_feature",
+                version=int(result.get("version") or 0), change_id=result.get("change_id"),
+                phase=result.get("phase") or {}, updated=0 if result.get("unchanged") else 1, labels=[label],
+                summary=f"{'No change to' if result.get('unchanged') else 'Updated'} \"{label}\" on \"{title}\".",
+            )
+
+        return self._run("update_map_feature", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Retract a feature that turned out to be wrong or no longer matters, with the reason. Features are "
+            "retracted rather than deleted, so earlier versions of the map still show them."
+        )
+    )
+    def retract_map_feature(self, feature_id: str, reason: str, map_id: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            client = self._shared_map_client()
+            actor = self._shared_map_actor()
+            self._require_writer(actor)
+            target = self._resolve_map_id(client, actor, map_id)
+            result = client.retract_feature(actor, target, str(feature_id or "").strip(), {"reason": str(reason or "").strip()})
+            title = (client.get_map(actor, target) or {}).get("title") or ""
+            retracted = result.get("retracted") or []
+            label = (retracted[0].get("label") if retracted else "") or str(feature_id)
+            return self._change_result(
+                actor, target, title, "retract_feature",
+                version=int(result.get("version") or 0), change_id=result.get("change_id"),
+                phase=result.get("phase") or {}, retracted=0 if result.get("unchanged") else 1, labels=[label],
+                summary=(
+                    f"\"{label}\" was already retracted from \"{title}\"." if result.get("unchanged")
+                    else f"Retracted \"{label}\" from \"{title}\"."
+                ),
+            )
+
+        return self._run("retract_map_feature", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Read the shared map's phases, counts and most recent changes, so you know what is already on it before "
+            "adding more."
+        )
+    )
+    def get_map_summary(self, map_id: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            client = self._shared_map_client()
+            actor = self._shared_map_actor()
+            target = self._resolve_map_id(client, actor, map_id)
+            details = client.get_map(actor, target) or {}
+            version = int(details.get("version") or 0)
+            changes = client.list_changes(
+                actor, target, since_version=max(0, version - SUMMARY_RECENT_CHANGES), limit=SUMMARY_RECENT_CHANGES,
+            )
+            return {
+                "map_id": target,
+                "title": details.get("title"),
+                "version": version,
+                "current_phase_id": details.get("current_phase_id"),
+                "phases": details.get("phases") or [],
+                "counts": details.get("counts") or {},
+                "recent_changes": [
+                    {key: change.get(key) for key in ("version", "action", "phase_id", "added", "updated", "retracted", "labels", "at")}
+                    for change in (changes or {}).get("items") or []
+                ],
+            }
+
+        return self._run("get_map_summary", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Point the conversation at the live shared map, optionally as it stood at an earlier version or for "
+            "chosen phases (phases as IDs such as 'P1,P2'). Use this when someone asks to see the map."
+        )
+    )
+    def show_map(self, map_id: str = "", as_of_version: int = 0, phases: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            client = self._shared_map_client()
+            actor = self._shared_map_actor()
+            target = self._resolve_map_id(client, actor, map_id)
+            details = client.get_map(actor, target) or {}
+            version = int(details.get("version") or 0)
+            shown = int(as_of_version or 0)
+            if shown and not 1 <= shown <= version:
+                raise SharedMapError(400, "invalid_version", f"as_of_version must be between 1 and {version}.")
+            current = next(
+                (item for item in details.get("phases") or [] if item.get("id") == details.get("current_phase_id")), {},
+            )
+            counts = details.get("counts") or {}
+            result = self._change_result(
+                actor, target, details.get("title") or "", "show",
+                version=shown or version, change_id=None, phase=current,
+                summary=(
+                    f"Showing \"{details.get('title')}\""
+                    f"{f' as of version {shown}' if shown else ''}: {_plural(int(counts.get('active') or 0), 'feature')} "
+                    f"in {_plural(len(details.get('phases') or []), 'phase')}."
+                ),
+            )
+            result["shared_map"]["phases_filter"] = str(phases or "").strip()
+            return result
+
+        return self._run("show_map", run)

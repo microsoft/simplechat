@@ -54,6 +54,7 @@ import { CosmosMaintenancePanel } from '../components/admin/CosmosMaintenancePan
 import { CosmosThroughputConsole } from '../components/admin/CosmosThroughputConsole';
 import { CustomPagesTable } from '../components/admin/CustomPagesTable';
 import { DocumentAccessIndexPanel } from '../components/admin/DocumentAccessIndexPanel';
+import { DocumentReadinessCard, type DocumentReadiness } from '../components/admin/DocumentReadinessCard';
 import { EndpointLinks } from '../components/admin/EndpointLinks';
 import { EnhancedCitationsStorageTest } from '../components/admin/EnhancedCitationsStorageTest';
 import { EnhancedExtractionEngine } from '../components/admin/EnhancedExtractionEngine';
@@ -491,6 +492,27 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
     }, []);
 
     const settings = useMemo<Json>(() => data?.settings ?? {}, [data]);
+
+    // Documents need a workspace, AI Search, an embedding model and Document Intelligence,
+    // each in its own section. The server's checklist is drawn on all of them, and read
+    // again whenever saved settings change so a save is reflected at once.
+    const [documentReadiness, setDocumentReadiness] = useState<DocumentReadiness | null>(null);
+    useEffect(() => {
+        if (!data) return;
+        const controller = new AbortController();
+        api.get<DocumentReadiness>('/api/v2/admin/document-readiness', controller.signal)
+            .then((result) => setDocumentReadiness(result))
+            .catch(() => {
+                // The card is guidance; without an answer the sections draw as before.
+                if (!controller.signal.aborted) setDocumentReadiness(null);
+            });
+        return () => controller.abort();
+    }, [data?.settings]);
+    const documentReadinessSections = useMemo(
+        () => new Set(documentReadiness?.sections ?? []),
+        [documentReadiness],
+    );
+
     const schema = useMemo(() => data?.field_schema ?? {}, [data]);
     const runtimeFlags = useMemo(() => data?.runtime_flags ?? {}, [data]);
     const sectionStatus = useMemo(() => data?.section_status ?? {}, [data]);
@@ -2498,6 +2520,14 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                                         onNavigate={navigateToSetting}
                                         sectionLink={sectionLink}
                                         dependents={dependentsBySection.get(section.sectionId)}
+                                        notice={
+                                            documentReadiness && documentReadinessSections.has(section.sectionId) ? (
+                                                <DocumentReadinessCard
+                                                    readiness={documentReadiness}
+                                                    onNavigate={navigateToSetting}
+                                                />
+                                            ) : undefined
+                                        }
                                         // While a search is filtering, a match inside a
                                         // collapsed group has to be shown or the card would
                                         // appear empty.

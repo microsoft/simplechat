@@ -1,6 +1,6 @@
 # Gather Again When the Answer States a Gap
 
-Version: 1.0.4
+Version: 1.0.83
 Implemented in: 0.261.555
 
 ## Overview
@@ -33,11 +33,11 @@ revision of a plan (`enable_chat_orchestration_plan_revision`) and the answer ch
 
 | Stage | What happens | Where |
 | --- | --- | --- |
-| Check | The answer check returns, for each requirement, how it was met: `answer`, `stated_gap` or `not_met`. The field is in the check's reply schema and its policy text only while the setting is on. | `functions_task_completeness.py` |
-| Hold | The step that writes the turn's answer passed its check, and a requirement is `stated_gap`. If the attempt was admitted (below), the step ends with `answer_states_gap`. The answer and its check stay saved with the step. | `functions_orchestration_composition.py` |
+| Check | The answer check returns, for each requirement, how it was met: `answer`, `stated_gap` or `not_met`. The field is in the check's reply schema and its policy text only while the setting is on. Under the claim check, a requested item is `stated_gap` when a claim that addresses it says what was gathered does not hold something and no piece holds it, whether or not other claims give part of the item (from 1.0.83). | `functions_task_completeness.py`, `functions_claim_check.py` |
+| Hold | The step that writes the turn's answer may be delivered as it stands, and a requirement is `stated_gap`. It may be delivered when its check passed or, from 1.0.83, when its check left only what an answer is delivered with: something missing, a claim no source supports, or a difference, each stated in the note. If the attempt was admitted (below), the step ends with `answer_states_gap`. The answer and its check stay saved with the step. An answer the check withholds is not held: it fails as before. | `functions_orchestration_composition.py` |
 | Ask | The server follows the attempt as it follows any attempt that ended on a step failure. For this failure it asks the planner first. The planner is given the plan, how each step ended, and for the answer step the requirement and the check's reason. | `functions_orchestration_progress.py`, `route_backend_orchestration.py` |
 | Gather | An accepted plan keeps every completed step, adds steps, and writes the answer again. It passes the check every plan that follows an attempt passes: only capabilities and sources of the approved plan, nothing that acts outside the conversation. | `functions_orchestration_plan_successor.py` |
-| Deliver | When no plan is accepted, the approved plan is run again from the answer step. That step reads its saved check, which passed, and delivers the held answer. No model is called. | `functions_orchestration_recovery.py` |
+| Deliver | When no plan is accepted, the approved plan is run again from the answer step. That step reads its saved check and delivers the held answer, with its note when the check left something. No model is called, and a saved check that left only what an answer is delivered with is not made again. | `functions_orchestration_recovery.py`, `functions_orchestration_composition.py` |
 
 Nothing is decided from the wording of the answer or of the request. The one judgment is the
 answer check's, and it is a field of its reply.
@@ -57,7 +57,8 @@ All of these are facts the server holds before the answer step runs
   The server never runs such a step again by itself.
 
 Only the step that writes the turn's answer is held. A step that prepares content for a file
-is not.
+is not, and neither is a final report an earlier step made, which is checked but never written
+again.
 
 ### Configuration
 
@@ -76,12 +77,21 @@ further attempt.
 ### Records
 
 - The turn's record gets an observation on the answer step (`answer_states_gap`, with the
-  number of requirements).
+  number of requirements, and from 1.0.83 `outcome` `held`).
 - `[ORCHESTRATION_EXECUTOR] Answer held: its check says it states a gap in what was gathered.`
 - The planner's revision is logged as every revision is.
 - `[ORCHESTRATION_RUNS] No plan gathers more; the held answer is delivered as it stands.`
 - The held attempt is saved with status `failed` and failure code `answer_states_gap`. A count
   of failed runs includes it; the code tells it apart.
+- From 1.0.83, an answer whose check says it states a gap and that is delivered without being
+  held says why. Its answer-check report has `gather_again_skipped`, the turn's record gets an
+  `answer_states_gap` observation with `outcome` `delivered` and the reason as its `rule`, and
+  the log has `[ORCHESTRATION_EXECUTOR] Answer states a gap in what was gathered and is
+  delivered without gathering again.` with the attempt's index and whether it is followed. The
+  reasons:
+  - `attempt_not_admitted`: the attempt was not admitted to hold its answer (above).
+  - `not_the_turns_answer`: the step does not write the turn's answer.
+  - `retained_final_answer`: the turn's answer is a final report an earlier step made.
 
 ### Files
 
@@ -114,6 +124,20 @@ call, and where the planner finds something to gather, one more attempt.
 - An answer is delivered at once when the setting is off, when nothing follows the attempt,
   and when the check says the answer provided what was asked.
 
+`functional_tests/test_orchestration_stated_gaps_gather_again.py` (6 tests, from 1.0.83, after
+test run 18A):
+
+- A requested item the answer gives in part and states as not found in part is `stated_gap`,
+  with the answer's statements of what was not found as the reason the planner is given. A
+  remark about coverage and a statement a source contradicts are not.
+- Which checks give their stated gaps: one that passed or left only what an answer is delivered
+  with, never one whose answer is withheld.
+- A full turn whose answer states a gap and differs from a source: it is held, the planner
+  writes no plan, and the next attempt delivers it from its saved check with the difference in
+  the note and no model call.
+- A stated gap that is not held, recorded with why on the report, in the turn's record and in
+  the log.
+
 ### Limitations
 
 - Not measured. It has not run through the deployed application.
@@ -127,3 +151,12 @@ call, and where the planner finds something to gather, one more attempt.
 - The page's progress line says that the attempt did not finish, which is the existing text
   for any further attempt.
 - A files-only plan, whose answer is a file's content, is not held.
+- An answer checked against the application's three requirements (an answer written from
+  what is available) that leaves a requested item unaddressed is not held, even when it states
+  a gap for another item. There the requested items are one requirement, which is missing, not
+  met by a stated gap. The answer is delivered with what is missing stated. An answer checked
+  item by item is held for the item it states as not found.
+- A gap no source could fill, such as a placeholder code, is held like any other. The planner
+  is asked once, and the held answer is delivered when it writes no plan.
+- The reason recorded for `attempt_not_admitted` does not say which condition was not met.
+  The log line carries the attempt's index and whether the attempt is followed.

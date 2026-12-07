@@ -38,6 +38,7 @@ from test_public_document_read_apis import (  # noqa: F401  (environment is a fi
     workspace,
 )
 from test_support.agent_delegation import module_stub
+from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import load_document_search_sync_definitions
 from test_support.versioning import assert_app_version_at_least
 
@@ -166,6 +167,8 @@ def management(environment):
     env.settings.update({
         "enable_extract_meta_data": True, "enable_enhanced_extraction": True, "max_file_size_mb": 1,
     })
+    # Uploads are refused unless AI Search, embeddings and Document Intelligence are set up.
+    env.settings.update(documents_ready_settings(env.settings))
     env.downloads = True
 
     env.source = MutablePublicContainer(env.source.records)

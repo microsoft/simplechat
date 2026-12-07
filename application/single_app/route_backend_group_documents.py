@@ -84,6 +84,7 @@ from functions_debug import *
 from functions_activity_logging import log_document_upload
 from flask import current_app, g
 from swagger_wrapper import swagger_route, get_auth_security
+from functions_document_readiness import documents_ready_required
 
 
 PENDING_GENERATED_ARTIFACT_NOTIFICATION_TYPES = [
@@ -624,6 +625,7 @@ def register_route_backend_group_documents(bp):
     @login_required
     @user_required
     @enabled_required("enable_group_workspaces")
+    @documents_ready_required
     @_group_document_management_boundary
     def api_scoped_group_document_upload(group_id):
         _group_management_query()
@@ -803,6 +805,7 @@ def register_route_backend_group_documents(bp):
     @login_required
     @user_required
     @enabled_required("enable_group_workspaces")
+    @documents_ready_required
     def api_upload_group_document():
         """
         Upload one or more documents to the currently active group.
