@@ -112,7 +112,8 @@ import {
 import { MessageMentionPills } from './MentionPills';
 import { readGeneratedArtifacts, suppressesAssistantText } from '../../lib/generatedArtifacts';
 import {
-    isSupersededOrchestrationAttempt, normalizeOrchestrationAttempt, supersededOrchestrationRunIds,
+    isOrchestrationAttemptContinuing, isSupersededOrchestrationAttempt, normalizeOrchestrationAttempt,
+    supersededOrchestrationRunIds,
 } from '../../lib/orchestration';
 import { isOrchestrationOutputArtifact } from '../../lib/orchestrationOutputs';
 import { orchestrationProposedWorkflow } from '../../lib/workflowProposals';
@@ -947,6 +948,12 @@ function MessageBubbleInner({
     );
     const liveOutputs = useOrchestrationStore((state) =>
         orchestration.run_id ? state.runRecovery[orchestration.run_id]?.outputs : undefined);
+    // A failed attempt the server goes on from is not the turn's end (from 1.0.82): its saved
+    // failure text is not shown, and its notice says the turn is still being worked on.
+    const attemptContinues = useOrchestrationStore((state) => {
+        const saved = orchestration.run_id ? state.runRecovery[orchestration.run_id] : undefined;
+        return saved ? isOrchestrationAttemptContinuing(saved) : false;
+    });
     const managedOutputs = orchestration.outputs !== undefined || liveOutputs !== undefined;
     const savedAnalyses = useMemo(() => readSavedAnalyses(message.metadata), [message.metadata]);
     const hasSavedAnalysis = savedAnalyses.length > 0;
@@ -1224,7 +1231,7 @@ function MessageBubbleInner({
                         {message.thoughts && message.thoughts.length > 0 && (
                             <ThoughtsPanel thoughts={message.thoughts} />
                         )}
-                        {!artifactsReplaceText && !(masks.ranges.length === 0
+                        {!artifactsReplaceText && !attemptContinues && !(masks.ranges.length === 0
                             && isCheckingFailureNotice(message.content, message.metadata?.orchestration)) && (
                             <div ref={hasSavedAnalysis ? bodyRef : undefined}>
                                 <ImageProposalScope

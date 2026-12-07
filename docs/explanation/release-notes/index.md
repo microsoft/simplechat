@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.62 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.56 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.55 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.51 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -467,6 +468,29 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.82)**
+
+#### Bug Fixes
+
+*   **The Page Pauses Its Checks While The Sign-In Needs Renewing, And Renews It In Place**
+    *   In test run 18 the platform's own sign-in ended for nine open tabs. The page showed its banner but kept polling, and 319 polls failed in one minute. The banner offered only the app's own sign-in, in a new tab, which does not renew the platform's session.
+    *   Every read now waits at one shared gate while the session needs renewing, so all pollers pause together. They go on by themselves once the session is renewed. A read its owner stops while waiting is dropped, never sent later. Writes are still refused at once.
+    *   When the platform's sign-in ended, the banner offers **Renew sign-in**. This is a top-level navigation through the platform's sign-in that returns to the same conversation, without a prompt while the identity provider's session is still valid. When SimpleChat's own session ended, the banner keeps the sign-in in a new tab.
+    *   (Ref: `appSessionStore.ts`, `apiClient.ts`, `SessionNotice.tsx`, `idleSessionRuntime.ts`, `test_v2_page_session_and_run_restore.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
+*   **Runs The Server Is Still Advancing Show As Working, With Stop, After A Reload**
+    *   After a reload, runs that were still working showed no working state and no Stop. A form answered in another tab left its run's own tab with neither the form nor Stop.
+    *   Any run the server reports as open or still publishing now shows as working, with Stop. This covers a running run, a run waiting on the server's own work (such as the next automatic continuation), a run publishing its final message, and a failed attempt the server goes on from. In that last case the page follows the next attempt, including for runs restored from the tab's storage.
+    *   Run rows now say who a waiting run waits on (`waiting_on`: `person` or `work`), read from each waiting step's typed wait. A run waiting on the person shows their form and no Stop. When a followed run stops or starts waiting on the person, the page re-reads the conversation's forms, so a form answered in another tab clears.
+    *   A run waiting on the server's own work now keeps the composer busy with Stop, as a running run does.
+    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationStore.ts`, `Composer.tsx`, `orchestrationResume.ts`, `orchestrationController.ts`, `userInput.ts`, `UserInputCards.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_orchestration_run_hydration_routes.py`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
+*   **A Reply Says The Turn Is Still Being Worked On While The Server Gathers More By Itself**
+    *   In test run 18A an answer said that part of what was asked was not found. Its reply showed "I couldn't finish all of this request" and offered Retry while the server prepared the attempt that gathers more, which started on its own 27 seconds later.
+    *   While the server says it goes on past a failed attempt (`turn_continues`), that attempt's reply hides its failure text and offers no Retry. Instead it says the answer is still being worked on and that another attempt is gathering more.
+    *   If the server stops saying so, or no next attempt follows, the failure and its Retry controls show as before.
+    *   (Ref: `orchestration.ts`, `orchestrationStore.ts`, `orchestrationController.ts`, `OrchestrationRecoveryNotice.tsx`, `MessageList.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_v2_orchestration_one_turn.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
 ### **(v1.0.78)**
 
 #### Bug Fixes
@@ -645,19 +669,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Logging: `Native inventory read to its end by the server.` and `Native inventory read stopped before its end.` (`outcome` `no_progress`), and a `server` `call` entry `native_inventory_read_on` in the turn ledger. No log record carries a document id, cursor or record content.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_orchestration_actions.py`, `functions_native_document_inspection.py`, `functions_native_audit.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_INVENTORY_CONTINUATION_FIX.md`)
-
-### **(v1.0.56)**
-
-#### Bug Fixes
-
-*   **The Answer Check No Longer Questions Correct Answers For Its Own Reasons**
-    *   In test run 17, 30 delivered answers ended with "A final check of this answer could not confirm all of it:", and many of them were correct.
-    *   A slide deck's schema version, slide count, layout names and box measurements were checked as claims and listed with their internal paths. Only the fields an output's own schema marks as content are now checked: the deck's titles, notes, text, table cells and image and diagram descriptions. Validation is unchanged. A caveat never shows a JSON path or field name.
-    *   A proposal the person asked for, such as a site layout, is its own kind of claim. It rests on the claims it uses, as a conclusion does, and is not looked for in the sources.
-    *   A statement about the run's own work, such as "the internal memo was left unchanged", is checked against the run's record (its plan steps, their states and the files it made), not the sources. If it cannot be confirmed, the caveat says so in its own sentence.
-    *   Images, charts and files the run delivers with an answer count toward what the person asked for. An illustration that was made and shown is no longer reported as possibly not covered.
-    *   Questions and other parts written for the reader can be what was asked for. An answer whose requested "questions to ask next" were all there is no longer reported as missing them.
-    *   A sentence the planner told the answer step to state is still checked against the step's inputs; only text the server writes is left out.
-    *   Logging: `Answer check measured.` adds `proposal_claim_count`, `work_claim_count`, `delivered_count` and `delivered_item_count`. Records saved by the previous version of the check are not reused.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_generated_export_registry.py`, `test_orchestration_answer_check_caveats.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md`)
