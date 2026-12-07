@@ -3754,11 +3754,14 @@ export class AgentModalStepper {
           const badge = document.createElement('span');
           badge.className = 'badge bg-primary me-1 mb-1';
           
-          // Create badge content with global tag if needed
+          // The action name is set as text: it is configured content, never markup.
+          badge.textContent = actionName;
           if (isGlobal) {
-            badge.innerHTML = `${actionName} <small class="badge bg-info text-dark ms-1" style="font-size: 0.6em;">global</small>`;
-          } else {
-            badge.textContent = actionName;
+            const globalTag = document.createElement('small');
+            globalTag.className = 'badge bg-info text-dark ms-1';
+            globalTag.style.fontSize = '0.6em';
+            globalTag.textContent = 'global';
+            badge.appendChild(globalTag);
           }
           
           listDiv.appendChild(badge);

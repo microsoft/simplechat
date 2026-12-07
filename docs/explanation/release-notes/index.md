@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.92 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.90 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.89 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.88 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.74 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.72 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.69 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.67 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -475,6 +476,19 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.92)**
+
+#### Bug Fixes
+
+*   **Fixes For High-Severity Code Scanning Alerts**
+    *   25 regular expressions that read conversation text and model output could slow down sharply on long runs of spaces or on many unclosed `[`, `<img`, `[#` or `\[`. They are rewritten to match the same text with no backtracking. They cover headings, bullets, links, inline images, tags, slide markers, table separators, code fences, citation markers and display math, in the conversation export, PowerPoint and Word output, native audit answers, message block revisions and TeX export.
+    *   A global action's name is now shown as text in the agent modal's selected-actions badge, not inserted as HTML.
+    *   The conversation details panel escapes the conversation ID in its export, delete and collaboration buttons.
+    *   V2 markdown tables escape backslashes before pipes, so a backslash just before a pipe can no longer split a row.
+    *   The Azure billing community action chooses its sign-in host by comparing the endpoint's host name, not by searching the URL for a substring.
+    *   The other 89 high-severity alerts were reviewed and dismissed in GitHub with a reason on each: 63 false positives, 24 in test or script code and 2 intended behaviors.
+    *   (Ref: `route_backend_conversation_export.py`, `functions_simplechat_operations.py`, `functions_native_audit.py`, `functions_message_block_revisions.py`, `functions_tex_export.py`, `agent_modal_stepper.js`, `chat-conversation-details.js`, `messageText.ts`, `azure_billing_plugin.py`, `CODE_SCANNING_HIGH_SEVERITY_FIX.md`, `test_code_scanning_regex_hardening.py`)
+
 ### **(v1.0.90)**
 
 #### Bug Fixes
@@ -699,28 +713,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
-
-### **(v1.0.74)**
-
-#### Bug Fixes
-
-*   **Documents Are Usable Only When Workspaces, AI Search, Embeddings And Document Intelligence Are All Set Up**
-    *   Documents counted as usable whenever a workspace switch was on, and the personal and group workspace switches default to on. On a deployment without Azure AI Search, an embedding model or Document Intelligence, the V2 chat still showed the Documents control, workspace uploads were accepted but could never be indexed, files attached in chat were copied into the workspace, and orchestration could plan a document search.
-    *   One server-side check now decides it. Documents are usable only when a workspace (personal, group or public) is on, Azure AI Search is configured, an embedding model is configured and Document Intelligence is configured. Credentials are checked for presence only, and no key value is returned.
-    *   When documents are not ready:
-        *   V2 chat hides the Documents control, the document picker and `#` workspace suggestions (`features.documents_available` in the bootstrap).
-        *   V2 workspace pages hide the upload controls, and the empty state says why.
-        *   Classic chat hides the Documents button.
-        *   The personal, group, public and external public upload routes return 409 `documents_not_ready`, naming what is missing.
-        *   Chat attachments stay ordinary chat attachments and are not copied into a workspace.
-        *   Chat requests drop hybrid search and selected documents before the turn runs, with a log entry.
-        *   Orchestration does not offer its `document_search` capability.
-    *   Documents being off is a supported setup: people can still attach files in chat and talk to the models.
-    *   (Ref: `functions_document_readiness.py`, `route_backend_v2.py`, `route_backend_chats.py`, `route_frontend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_backend_public_document_management.py`, `route_external_public_documents.py`, `functions_orchestration_registry.py`, `chats.html`, `composerGating.ts`, `Composer.tsx`, `ComposerEditor.tsx`, `DocumentExplorer.tsx`, `test_document_readiness_gate.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
-
-#### User Interface Enhancements
-
-*   **Admin Settings Show A Documents Readiness Checklist**
-    *   Once any of the four parts is set up, the V2 workspace, AI Search, Embeddings and Document Intelligence sections show a checklist of all four, each marked met or missing, with what to do and a link to its section.
-    *   It shares its requirement row with "Chat with this dashboard" and reads a new admin-only route, `GET /api/v2/admin/document-readiness`. It refreshes after each save.
-    *   (Ref: `DocumentReadinessCard.tsx`, `ReadinessRequirementRow.tsx`, `DashboardChat.tsx`, `AdminSettingsPage.tsx`, `SettingsSection.tsx`, `route_backend_v2.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)

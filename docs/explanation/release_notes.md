@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.92)**
+
+#### Bug Fixes
+
+*   **Fixes For High-Severity Code Scanning Alerts**
+    *   25 regular expressions that read conversation text and model output could slow down sharply on long runs of spaces or on many unclosed `[`, `<img`, `[#` or `\[`. They are rewritten to match the same text with no backtracking. They cover headings, bullets, links, inline images, tags, slide markers, table separators, code fences, citation markers and display math, in the conversation export, PowerPoint and Word output, native audit answers, message block revisions and TeX export.
+    *   A global action's name is now shown as text in the agent modal's selected-actions badge, not inserted as HTML.
+    *   The conversation details panel escapes the conversation ID in its export, delete and collaboration buttons.
+    *   V2 markdown tables escape backslashes before pipes, so a backslash just before a pipe can no longer split a row.
+    *   The Azure billing community action chooses its sign-in host by comparing the endpoint's host name, not by searching the URL for a substring.
+    *   The other 89 high-severity alerts were reviewed and dismissed in GitHub with a reason on each: 63 false positives, 24 in test or script code and 2 intended behaviors.
+    *   (Ref: `route_backend_conversation_export.py`, `functions_simplechat_operations.py`, `functions_native_audit.py`, `functions_message_block_revisions.py`, `functions_tex_export.py`, `agent_modal_stepper.js`, `chat-conversation-details.js`, `messageText.ts`, `azure_billing_plugin.py`, `CODE_SCANNING_HIGH_SEVERITY_FIX.md`, `test_code_scanning_regex_hardening.py`)
+
 ### **(v1.0.90)**
 
 #### Bug Fixes

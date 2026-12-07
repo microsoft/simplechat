@@ -25145,7 +25145,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "response-unused",
       "contract": "_cleanup_failed_fork: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -25166,7 +25166,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "_get_latest_personal_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -25187,7 +25187,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "response-unused",
       "contract": "_log_group_member_addition: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -25213,7 +25213,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "response-unused",
       "contract": "_persist_personal_conversation_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -25254,7 +25254,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "_upload_generated_chat_artifact_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Missing-container recovery retries only the replayable Blob stream after reauthorization; Cosmos point projections and immutable message identity remain SDK-compatible.",
@@ -25276,7 +25276,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "_upload_generated_chat_artifact_for_current_user.reauthorize_write: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -25297,7 +25297,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "add_conversation_message_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -25318,7 +25318,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "assert_generated_chat_artifact_is_published_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -25339,7 +25339,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "attach_generated_file_approval_state: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -25360,7 +25360,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "response-unused",
       "contract": "auto_deny_expired_generated_file_approvals: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -25391,7 +25391,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "commit_generated_chat_artifact_publication_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -25427,7 +25427,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "SDK conflict reads validate deterministic result ownership, group scope and provenance; normal creation ignores write responses and retains manual titles.",
@@ -25448,7 +25448,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "delete_blob_backed_chat_message_files: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -25479,7 +25479,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "delete_generated_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -25510,7 +25510,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "delete_staged_orchestration_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -25557,7 +25557,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "fork_personal_conversation_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -25578,7 +25578,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "list_pending_generated_file_approvals_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -25604,7 +25604,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6be822437d472cb7d05ded310d2412cb428881d7e029446d51728ec40545ab9e"
+        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
       },
       "classification": "sdk-compatible",
       "contract": "resolve_generated_file_approval_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -31844,7 +31844,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "209d9d2eb7c09e55b1bd216effdb8994735714038b560781280717c87bad82de"
+        "module_sha256": "2f2f4e502f14ce7b045885c0dd25e15b2b1df93faa61d5c5e0aa6a6bd04cbebc"
       },
       "classification": "sdk-compatible",
       "contract": "The real message-export owner consumes SDK conversation/message point mappings, preserves message identity and ETag through public-history projection, enforces ownership, and carries the material evidence notice into rendered output. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -31871,7 +31871,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "209d9d2eb7c09e55b1bd216effdb8994735714038b560781280717c87bad82de"
+        "module_sha256": "2f2f4e502f14ce7b045885c0dd25e15b2b1df93faa61d5c5e0aa6a6bd04cbebc"
       },
       "classification": "sdk-compatible",
       "contract": "The real conversation-export owner accepts the SDK point mapping and its ETag, rejects a different owner, and queries ordinary JSON message rows in the conversation partition. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -31892,7 +31892,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "209d9d2eb7c09e55b1bd216effdb8994735714038b560781280717c87bad82de"
+        "module_sha256": "2f2f4e502f14ce7b045885c0dd25e15b2b1df93faa61d5c5e0aa6a6bd04cbebc"
       },
       "classification": "sdk-compatible",
       "contract": "The real image-export owner selects proposal metadata from plain query rows and reopens the SDK point mapping through the real image-content helper. Only the point record contains image bytes, preventing a failed SDK read from passing through the existing query-content fallback. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged.",
