@@ -632,13 +632,21 @@ def _has_delegation_tool(agent):
 class AgentExecution:
     """Request-owned facade, preserving the visible parent agent and retry budget."""
 
-    def __init__(self, agent, reference, *, identity, settings, cancel_requested=None, budget=None, prevent_replay=False):
+    def __init__(self, agent, reference, *, identity, settings, cancel_requested=None, budget=None, prevent_replay=False,
+                 web_result_count=None, owed_file_format=None, knowledge_result_count=None):
         self.agent = agent
         self.reference = deepcopy(reference)
         self.identity = identity
         self.settings = settings
         self.budget = budget if budget is not None else DelegationBudget()
         self.cancel_requested = cancel_requested
+        # What the person's turn gives the agent it was sent to (from 1.0.90): how many web
+        # results reached it when the person turned web search on, the file the reply owes, and
+        # how many document results the chat's search gave it (from the person's selection or
+        # the agent's assigned knowledge).
+        self.web_result_count = web_result_count if type(web_result_count) is int else None
+        self.owed_file_format = str(owed_file_format or "").strip().lower() or None
+        self.knowledge_result_count = knowledge_result_count if type(knowledge_result_count) is int else None
         self.last_usage = None
         self._invocations = 0
         self.prevent_replay = prevent_replay
@@ -690,7 +698,9 @@ class AgentExecution:
                 frame.budget.raise_authentication_requirement(frame.identity)
                 if frame.invocation_capture is not None:
                     frame.invocation_capture.refuse()
-                if _has_delegation_tool(selected) or frame.identity.supports_user_input:
+                # A reply that owes a file is given GeneratedFile.use_action_result, which is
+                # added only to a kernel built for this invocation (from 1.0.90).
+                if _has_delegation_tool(selected) or frame.identity.supports_user_input or self.owed_file_format:
                     from functions_settings import get_settings
 
                     authorization_context = self.identity.bridge(self.reference) if self.identity.bridge else nullcontext()
@@ -724,6 +734,13 @@ class AgentExecution:
                     "construction_profile": getattr(selected, "construction_profile", "agent-core"),
                     **capture_chat_origin(self.identity.user_id, self.identity.conversation_id),
                 }
+                # Kept with a question the agent asks, so the form's continuation has them too.
+                if self.web_result_count is not None:
+                    descriptor["web_result_count"] = self.web_result_count
+                if self.owed_file_format and kernel is not None:
+                    descriptor["owed_file_format"] = self.owed_file_format
+                if self.knowledge_result_count is not None:
+                    descriptor["knowledge_result_count"] = self.knowledge_result_count
             if frame.identity.supports_user_input:
                 descriptor = {**descriptor, "user_input_enabled": True}
             if streaming:
@@ -837,7 +854,8 @@ def conversation_usage_workspace(conversation):
 
 def prepare_agent_execution(agent, reference, *, user_id, settings, conversation_id=None,
                             cancel_requested=None, budget=None, identity=None, prevent_replay=False,
-                            usage_workspace=None):
+                            usage_workspace=None, web_result_count=None, owed_file_format=None,
+                            knowledge_result_count=None):
     from functions_workflow_loop_runners import assert_workflow_loop_agent_type
 
     assert_workflow_loop_agent_type(getattr(agent, "agent_type", "local"))
@@ -846,7 +864,9 @@ def prepare_agent_execution(agent, reference, *, user_id, settings, conversation
     if str(getattr(agent, "agent_type", "local") or "local").lower() != "local":
         return _TrackedExternalAgent(agent, reference, identity)
     return AgentExecution(agent, reference, identity=identity, settings=settings,
-                          cancel_requested=cancel_requested, budget=budget, prevent_replay=prevent_replay)
+                          cancel_requested=cancel_requested, budget=budget, prevent_replay=prevent_replay,
+                          web_result_count=web_result_count, owed_file_format=owed_file_format,
+                          knowledge_result_count=knowledge_result_count)
 
 
 async def invoke_scoped_agent(
