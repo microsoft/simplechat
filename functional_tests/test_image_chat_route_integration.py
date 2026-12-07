@@ -1,7 +1,7 @@
 # test_image_chat_route_integration.py
 """
 Functional test for the actual /api/chat Image-mode request path.
-Version: 0.261.485
+Version: 1.0.77
 Implemented in: 0.261.105
 Route wrappers, chat helpers, and replay-builder contracts updated in: 0.261.485
 
@@ -311,6 +311,12 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         namespace["_shared_nominate_side_effect_actions"] = __import__(
             "functions_tabular_orchestration",
         ).nominate_side_effect_actions
+        # chat_api drops a workspace document request when documents are not set up
+        # (1.0.74). The real check is loaded the same way, so these image turns, which ask
+        # for no documents, run through it unchanged.
+        namespace["withhold_unavailable_document_request"] = __import__(
+            "functions_document_readiness",
+        ).withhold_unavailable_document_request
         load_route_functions("route_backend_chats.py", (
             "_metadata_item_count", "_safe_metadata_int", "_normalize_capability_action",
             "_normalize_conversation_task_document_ids", "_normalize_chat_document_context_contract",
