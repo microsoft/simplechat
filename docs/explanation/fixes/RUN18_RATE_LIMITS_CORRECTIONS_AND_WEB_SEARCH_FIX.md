@@ -114,6 +114,10 @@ The recovery hook offers this plan for a failed attempt whose unavailable steps 
 
 `test_orchestration_single_contract_parity.py` expects the four new keys from `describe_web_search_exception`. `functional_tests/test_support/orchestration_research.py` seeds the planner's new `call_after_provider_wait` import as a single call.
 
+39 related files still pass, one pytest process per file. They cover the run 7, 8, 12, 13, 14 and 15 findings, automatic continuation, available information, completed-work answers, plan revision, the dependency runtime and recovery, model endpoints, deep research, web search providers, the answer check and the harness execution (729 tests). The five workflow-off goldens and the research selection harness pass too.
+
+The workflow hand-off golden was recaptured through pytest. Every difference is an `error_site` line number. The Cosmos boundary inventory refreshed `module_sha256` for 65 owners in the changed modules. No owner's own boundary changed.
+
 ## Validation
 
 | | Before | After |

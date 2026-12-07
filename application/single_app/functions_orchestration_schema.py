@@ -904,9 +904,10 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
     attempt always gives the same plan. Every completed step stays exactly as it was. The
     unavailable steps are left out. Each compose step that read them reads its other inputs
     only, answers from what is available, and is told which planned steps were not available
-    (by their capabilities' labels), so the answer says so. It adds no capability and no source. Every other step that did not complete
-    must be a compose step or a file made from one; anything else gives None, and so does a
-    compose step that read nothing but the unavailable steps.
+    (by their capabilities' labels), so the answer says so. It adds no capability and no
+    source. Every other step that did not complete must be a compose step or a file made
+    from one; anything else gives None, and so does a compose step that read nothing but the
+    unavailable steps.
     """
     if type(raw) is not dict or type(raw.get('steps')) is not list:
         return None
