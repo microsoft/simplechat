@@ -29,6 +29,20 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
 
+### **(v1.0.57)**
+
+#### Bug Fixes
+
+*   **A Document Action Reads the Whole Native Inventory of Each Selected Document**
+    *   In one test run, a review of a PDF against a checklist said three times that only 30 of the PDF's 94 native records were read. A PDF's native inventory comes in pages of about 14 KB, each with a cursor for the next. The action's model read the checklist and the PDF's first page, then ended its reply without passing the cursor back. With the PDF selected alone, it read all four pages.
+    *   When the action's reply ends while an inventory it began has records left, the server now reads the rest itself, on from the cursor the returned pages end with. Each read is the model's own request with that cursor, made through the same function and the same checks (document binding, authorization, request contract, read trace), and its page is captured with the step's other pages, so the answer step reads every record.
+    *   The model's function-call limit no longer bounds how much of an inventory is read: it bounds the model's own calls. Each server read must continue the inventory; one that does not stops the reads. A read the reader refuses ends the step as the same failure on a model read would.
+    *   The model is not asked again. A sentence after its reply says which inventory the server read on and how many records the step's results now hold.
+    *   Every page of an inventory is now cut from one extraction of the source for the length of the step, instead of parsing the whole document again for each page.
+    *   Logging: `Native inventory read to its end by the server.` and `Native inventory read stopped before its end.` (`outcome` `no_progress`), and a `server` `call` entry `native_inventory_read_on` in the turn ledger. No log record carries a document id, cursor or record content.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_native_document_inspection.py`, `functions_native_audit.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_INVENTORY_CONTINUATION_FIX.md`)
+
 ### **(v1.0.56)**
 
 #### Bug Fixes
