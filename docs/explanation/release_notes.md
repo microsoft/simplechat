@@ -24,6 +24,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
     *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
 
+### **(v1.0.87)**
+
+#### Bug Fixes
+
+*   **An Answer That Describes The Turn's Files Is Written After The Files Are Made**
+    *   A plan whose answer step was listed before its export steps ran the answer first, so a confirmation could say "the CSV files are not ready" while the same message listed both files as ready, or its answer check failed because the files did not exist yet (test run 18A, FAA-02 and TRIB-04).
+    *   A compiled plan now runs the answer step after every file step that does not read the answer. A file saved from the answer itself is still made after it. Every declared dependency is kept, and a saved plan runs in the new order too.
+    *   Each step ran on a copy of the run's context whose list of files starts empty, so the answer step and its answer check were never given the files the run had made. They now are: the answer step is told each file's name, format and row count, and that it is listed after the answer.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md`, `test_orchestration_answer_after_files.py`, `test_orchestration_answer_after_files_order.py`)
+
+
 ### **(v1.0.86)**
 
 #### Bug Fixes

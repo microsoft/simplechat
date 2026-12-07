@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.89 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.87 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.86 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.67 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.67 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.64 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.62 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.61 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -494,6 +495,16 @@ This page includes the latest release notes inline. Older release sections are s
     *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
     *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
 
+### **(v1.0.87)**
+
+#### Bug Fixes
+
+*   **An Answer That Describes The Turn's Files Is Written After The Files Are Made**
+    *   A plan whose answer step was listed before its export steps ran the answer first, so a confirmation could say "the CSV files are not ready" while the same message listed both files as ready, or its answer check failed because the files did not exist yet (test run 18A, FAA-02 and TRIB-04).
+    *   A compiled plan now runs the answer step after every file step that does not read the answer. A file saved from the answer itself is still made after it. Every declared dependency is kept, and a saved plan runs in the new order too.
+    *   Each step ran on a copy of the run's context whose list of files starts empty, so the answer step and its answer check were never given the files the run had made. They now are: the answer step is told each file's name, format and row count, and that it is listed after the answer.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md`, `test_orchestration_answer_after_files.py`, `test_orchestration_answer_after_files_order.py`)
+
 ### **(v1.0.86)**
 
 #### Bug Fixes
@@ -672,12 +683,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   In the research capture tests, `_fail_the_last_search` returns an empty list of reads on both of its paths. The guarded-stream test doubles in `test_chat_stream_source_recheck_cost.py` name their first parameter `self`.
     *   The Cosmos boundary reviews for the two changed modules are kept: only their import fingerprints changed.
     *   (Ref: `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_rendering.py`, `test_workflow_chat_execution.py`, `test_orchestration_research_capture.py`, `test_chat_stream_source_recheck_cost.py`, `cosmos_response_boundaries.json`)
-
-### **(v1.0.67)**
-
-#### Bug Fixes
-
-*   **Staging Images Publish Again, And Only Staging Pushes Redeploy Staging**
-    *   The `build-tomain` image publish had failed on every Development and Staging push since 21 October 2026: the registry its secrets named no longer existed, so the preflight stopped at the DNS lookup.
-    *   The secrets now name the staging registry. Staging pushes also tag the image `simple-chat-dev:staging`, and a new `deploy-staging` job signs in with the `Staging-Validation` environment's federated identity and points the staging App Service at that image by digest. Development pushes publish the dated tag and `latest` only.
-    *   (Ref: `docker_image_publish_dev.yml`, `test_registry_destination.py`, `STAGING_IMAGE_PUBLISH_FIX.md`)

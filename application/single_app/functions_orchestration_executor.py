@@ -1067,6 +1067,10 @@ def _dependency_source_manifest(context, document_ids, settings, cancel_probe):
 
 def _dependency_adapter_context(context, manifest, step, input_fingerprint):
     scoped = copy(context)
+    # The files earlier steps of this run made, which an answer step is told about and its check
+    # reads (from 1.0.87). ``artifacts`` below collects only this step's own files; before, the
+    # answer step read that empty list and was never told about the run's files.
+    scoped.run_files = deepcopy(getattr(context, 'artifacts', None) or [])
     for name in ('evidence', 'citations', 'artifacts', 'notes', 'saved_analyses', 'documents_touched'):
         setattr(scoped, name, [])
     scoped.step_documents = {}
