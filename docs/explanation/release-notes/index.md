@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.88 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.86 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.67 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.64 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.64 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.62 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.61 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.57 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -497,6 +498,17 @@ This page includes the latest release notes inline. Older release sections are s
     *   "Say which rule to use and ask again" was part of the `calculation_rule_undefined` failure itself, so the step list showed it as soon as the step failed, including on attempts the server then retried by itself. The failure now states only what happened. The ask is added to the attempt's reply only, which the page holds back when the server goes on to another attempt.
     *   (Ref: `functions_orchestration_schema.py` `FAILURE_MESSAGES`, `FAILURE_NEXT_STEPS`, `failure_causes`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`)
 
+### **(v1.0.86)**
+
+#### Bug Fixes
+
+*   **An Answer Given Two Calculations Of The Same Sources Is Planned Right, And The Last Attempt Still Answers**
+    *   In run 18A one turn got no answer. Its first attempt failed on a calculation rule. Both revised plans then bound two calculations of the same ten sources into the answer step: the new plan's own and an earlier answer's saved calculation. An answer in calculation mode reads exactly one, so the answer step refused its inputs on both attempts and the turn ended with "The operation did not produce the complete named results declared by the plan."
+    *   The plan check now counts a bound earlier calculation. It looks up what the saved result is and which documents it was made from. A plan that binds an earlier calculation of every required source beside its own is sent back to the planner with the typed rule `tabular_calculation_not_single`. The finding names the plan's own calculation input and the earlier one, and says to bind one, or use mode `complete_records` to set the two side by side.
+    *   At run time the refusal has its own failure code, `calculation_inputs_not_single`, and plain text. The answer step's record keeps a typed observation listing each input it counted and whether it reads a plan step or an earlier result. A revised plan is given that observation. Before, the revision saw only the generic text and bound the same two calculations again.
+    *   On the turn's last attempt (the same mark the answer check reads since 1.0.85: the attempt that reaches the round limit), the answer step leaves out the earlier calculation when exactly one counted input belongs to the plan. That includes the earlier calculation's lineage and coverage inputs. The step answers from the plan's own calculation and ends partial. The reply's note says the earlier answer's calculation was left out. Every other case fails as before.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_composition.py`, `functions_orchestration_executor.py`, `RUN18A_CALCULATION_INPUTS_NOT_SINGLE_FIX.md`, `test_orchestration_run18a_calculation_inputs.py`)
+
 ### **(v1.0.85)**
 
 #### Bug Fixes
@@ -673,15 +685,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The `build-tomain` image publish had failed on every Development and Staging push since 21 October 2026: the registry its secrets named no longer existed, so the preflight stopped at the DNS lookup.
     *   The secrets now name the staging registry. Staging pushes also tag the image `simple-chat-dev:staging`, and a new `deploy-staging` job signs in with the `Staging-Validation` environment's federated identity and points the staging App Service at that image by digest. Development pushes publish the dated tag and `latest` only.
     *   (Ref: `docker_image_publish_dev.yml`, `test_registry_destination.py`, `STAGING_IMAGE_PUBLISH_FIX.md`)
-
-### **(v1.0.64)**
-
-#### Bug Fixes
-
-*   **Relative Dates Are Read Against the Data's Own Date Range**
-    *   Asked about "yesterday" over exercise flight data dated 2026-11-15, the planner read the day from today's calendar (2026-12-05) in every test run since at least run 14. Every row was filtered out, and the steps completed as empty results.
-    *   The planner is now told, for each selected table, each date column's earliest and latest day, measured by the server over every row (`date_columns`). When a relative date names a day outside them, it either asks which day the person means or reads the date from the latest day the data holds and says so in its assumptions.
-    *   A native query or transform's row expression is now read into the same typed conditions as a calculation filter, and a step that keeps no row is compared with what its columns hold.
-    *   A step that kept no row because what it selects lies outside the data (a calculation, a prepared calculation, a native query or a native transform) now fails with `filter_outside_data_range` before any result is published. Its observation (each compared column and its range) reaches the planner's plan revision. A filter that keeps no row while what it asks lies inside the data still completes, as before.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_tabular_merge.py`, `functions_orchestration_planner.py`, `functions_tabular_csv_query.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_schema.py`, `test_orchestration_relative_dates_data_range.py`, `RELATIVE_DATES_DATA_RANGE_FIX.md`)

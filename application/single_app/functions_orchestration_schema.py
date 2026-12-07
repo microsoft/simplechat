@@ -2084,6 +2084,7 @@ def validate_plan_document_source_kinds(
     _validate_tabular_composition_requirements(
         plan, document_source_kinds, selected_document_ids=selected_document_ids,
         required_capabilities=required_capabilities, result_producers=result_producers,
+        result_documents=result_documents,
     )
     steps_by_id = {
         step['step_id']: step for step in (plan.get('steps') or ())
@@ -2298,6 +2299,7 @@ def validate_plan_requirements(
                 repairs.append(warning)
     _validate_tabular_composition_requirements(
         plan, required_capabilities=required_capability_ids(seeds), result_producers=result_producers,
+        result_documents=result_documents,
     )
     return plan
 
@@ -2386,9 +2388,33 @@ def _annotation_provenance_problem(declared, facts):
     return None
 
 
+def earlier_calculation_record_inputs(step, required_ids, result_producers, result_documents):
+    """The inputs of ``step`` that read an earlier turn's complete calculation records of
+    every document in ``required_ids``, by input name (from 1.0.86).
+
+    The answer step's run-time rule (``calculation_not_single``) counts these beside the
+    plan's own calculation. What each earlier result is and the documents it was made from
+    are the server's own facts about the aliases this turn holds.
+    """
+    names = []
+    for name, value in (step.get('inputs') or {}).items():
+        binding = value.get('binding') if isinstance(value, dict) else None
+        alias = binding.get('existing_result') if isinstance(binding, dict) else None
+        producer = (result_producers or {}).get(alias) if isinstance(alias, str) else None
+        if (
+            isinstance(producer, dict)
+            and producer.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
+            and producer.get('output_name') == 'records'
+            and producer.get('complete') is True
+            and set(required_ids) <= set(_string_list((result_documents or {}).get(alias)))
+        ):
+            names.append(name)
+    return sorted(names)
+
+
 def _validate_tabular_composition_requirements(
     plan, document_source_kinds=None, *, selected_document_ids=None, required_capabilities=None,
-    result_producers=None,
+    result_producers=None, result_documents=None,
 ):
     source_kind_validation = document_source_kinds is not None
     document_source_kinds = document_source_kinds or {}
@@ -2657,6 +2683,37 @@ def _validate_tabular_composition_requirements(
                     'A complete calculation must bind records, lineage and coverage from one '
                     'native tabular relate producer.',
                     step, code='plan_arguments_invalid', rule='tabular_calculation_required',
+                )
+            earlier = earlier_calculation_record_inputs(
+                step, required_ids, result_producers, result_documents,
+            )
+            if earlier:
+                # The answer reads one calculation's records of these sources (from 1.0.86).
+                # A saved calculation of an earlier turn bound beside this plan's own is a
+                # second, and the answer step refuses it at run time (calculation_not_single).
+                # Run 18A, TRE-14 t4: two revised plans bound both and no answer was written.
+                calculation_inputs = sorted(
+                    name for name, value in (step.get('inputs') or {}).items()
+                    if isinstance(value, dict)
+                    and (value.get('binding') or {}).get('step_id') in calculations
+                    and (value.get('binding') or {}).get('output_name') == 'records'
+                )
+                raise _step_contract_error(
+                    'A calculation answer reads the records of one calculation of its sources.',
+                    step, code='plan_arguments_invalid', rule='tabular_calculation_not_single',
+                    earlier_calculation_count=len(earlier),
+                    feedback={
+                        'tabular_requirement_mode': 'calculation',
+                        'calculation_record_inputs_of_this_plan': calculation_inputs[:PLAN_FEEDBACK_MAX_STEPS],
+                        'earlier_calculation_record_inputs': earlier[:PLAN_FEEDBACK_MAX_STEPS],
+                        'correction': (
+                            'Each input listed reads the complete records of a calculation of '
+                            'every document in tabular_requirement.document_ids. In mode '
+                            '"calculation" the answer reads exactly one. Bind one calculation\'s '
+                            'records, lineage and coverage: this plan\'s step or the earlier result, '
+                            'not both. To set the two side by side, use mode "complete_records".'
+                        ),
+                    },
                 )
 
 
@@ -3310,6 +3367,18 @@ FAILURE_MESSAGES = {
         'saved. Ask again to read the current result.'
     ),
     'result_invalid': 'The operation did not produce the complete named results declared by the plan.',
+    # From 1.0.86: an answer given two calculations of the same sources, such as this
+    # request's and an earlier answer's, cannot tell which figures to answer from.
+    'calculation_inputs_not_single': (
+        'The answer was given more than one calculation of the same sources, so it could not '
+        'tell which figures to use.'
+    ),
+    # From 1.0.86, on a turn's last attempt: the answer used this request's own calculation
+    # and left out an earlier answer's calculation of the same sources.
+    'calculation_inputs_left_out': (
+        "This answer uses this request's own calculation. An earlier answer's calculation of "
+        'the same sources was also given to it and was left out.'
+    ),
     'source_schema_mismatch': (
         "The calculation's column assertion does not match the complete source header. "
         'Review the source schema and calculation plan; no result was published.'
@@ -3679,6 +3748,8 @@ def failure_repeats_on_retry(failure):
 
 
 ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this answer may be incomplete.'
+# Failures that say what a delivered answer left out: its note states them (from 1.0.86).
+ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
 
 # What the person can do about a failure, by code. It is said only in the reply of the attempt
 # that failed (``failure_causes``), never in the step's own failure (from 1.0.88). A step's
@@ -3724,7 +3795,12 @@ def failure_explanation(failures, *, partial=False, cancelled=False, answered=Fa
     the reply, holds the retry control and the details.
     """
     if answered and partial and not cancelled:
-        return ANSWERED_PARTIAL_NOTE
+        # A cause that names what the delivered answer left out is stated with it (from 1.0.86).
+        stated = [
+            failure['message'] for failure in (safe_failure(value) for value in failures or [])
+            if failure.get('code') in ANSWER_STATED_FAILURE_CODES
+        ]
+        return '\n'.join([ANSWERED_PARTIAL_NOTE, *dict.fromkeys(stated)])
     facts = failure_causes(failures)
     return failure_heading(partial=partial, cancelled=cancelled) + ('\n\n' + '\n'.join(facts) if facts else '')
 
