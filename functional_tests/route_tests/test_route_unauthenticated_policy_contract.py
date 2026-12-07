@@ -2,7 +2,7 @@
 # test_route_unauthenticated_policy_contract.py
 """
 Functional test for route unauthenticated access policy contract.
-Version: 1.0.65
+Version: 1.0.68
 Implemented in: 0.242.069
 Workflow result context coverage: 0.261.214
 Workflow run status coverage: 0.261.227
@@ -10,7 +10,7 @@ Workflow hand-off coverage: 0.261.250
 Access restricted screen coverage: 0.261.297
 Review center ids, bulk and approvals summary coverage: 0.261.298
 Review center AI assist coverage: 0.261.299
-Shared map viewer coverage: 1.0.65
+Shared map viewer coverage: 1.0.68
 Workspace chat-link navigation coverage: 0.261.473
 
 This test ensures every SimpleChat route has an explicit expected unauthenticated

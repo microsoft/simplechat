@@ -6,7 +6,7 @@ Planned against version: **0.261.233** (`application\single_app\config.py`). Thi
 doesn't change the version. Each build phase records the version it ships in.
 
 Status: **Phase 1 (map server core) built in 0.261.254**, scoped as a proof
-of concept. **Phases 2 and 3 (SimpleChat integration and the V2 live map panel) built in 1.0.65**, which also moved the
+of concept. **Phases 2 and 3 (SimpleChat integration and the V2 live map panel) built in 1.0.68**, which also moved the
 map server to `application/external_apps/map_server/` and gave it a deployer. No GitHub issue.
 
 Dependencies: the Azure Maps action (`semantic_kernel_plugins/azure_maps_openlayers_plugin.py`,
@@ -55,7 +55,7 @@ Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 8. **No deletion rules yet.** Retention, archiving and deleting maps are out of scope for now.
 9. **Black background without Azure Maps.** When map tiles aren't available, the map draws its features on a plain
    black background. No other basemaps are offered.
-10. **One Azure Maps action, two map sources.** Revised in 1.0.65: shared maps are not a separate action type. The
+10. **One Azure Maps action, two map sources.** Revised in 1.0.68: shared maps are not a separate action type. The
     Azure Maps action gets a **Map source** choice. **Azure Maps** keeps today's behaviour (`create_map_visualization`,
     a map in each answer, the action's own key). **SimpleChat shared map server** gives the agent the shared map
     functions instead and needs no key. An admin picks the source per action, and agents are configured the same way
@@ -265,7 +265,7 @@ These are checked on the server:
 ### The Azure Maps action's shared map source
 
 The Azure Maps action (`azure_maps_openlayers`) stores its source in `additionalFields.map_source`: `azure_maps` (the
-default, and what every action saved before 1.0.65 uses) or `shared_map_server`. With the shared source the action
+default, and what every action saved before 1.0.68 uses) or `shared_map_server`. With the shared source the action
 offers the functions below instead of `create_map_visualization`, and stores no key. The map server's URL and token
 audience are one admin setting for the whole deployment (Admin Settings, Actions, **Shared Map Server**), not part of
 each action.
@@ -387,8 +387,8 @@ Each phase is its own change and PR, and records the version it ships in.
 |---|---|---|
 | 0 | This design, reviewed and agreed. **Done.** | None |
 | 1 | Map server core: data model, REST API, actor-context and role checks, Cosmos store, tile proxy, OpenAPI, local run, deploy script, tests. **Built in 0.261.254.** | 0 |
-| 2 | Shared map source on the Azure Maps action, read-only SimpleChat routes, change cards in V2 and classic, admin setting, deployer, docs. **Built in 1.0.65.** | 1 |
-| 3 | V2 live map panel: phase layers, timeline replay, live updates. **Built in 1.0.65.** | 2 |
+| 2 | Shared map source on the Azure Maps action, read-only SimpleChat routes, change cards in V2 and classic, admin setting, deployer, docs. **Built in 1.0.68.** | 1 |
+| 3 | V2 live map panel: phase layers, timeline replay, live updates. **Built in 1.0.68.** | 2 |
 
 ### Later
 
@@ -409,7 +409,7 @@ Phase 1 shipped in version **0.261.254**. The map server reports its own version
 
 ### Code layout
 
-All under `application/external_apps/map_server/` (moved there in 1.0.65):
+All under `application/external_apps/map_server/` (moved there in 1.0.68):
 
 | Path | What it holds |
 |---|---|
@@ -421,7 +421,7 @@ All under `application/external_apps/map_server/` (moved there in 1.0.65):
 | `mapserver/tiles.py` | The Azure Maps tile proxy and its cache. |
 | `mapserver/settings.py`, `mapserver/models.py`, `mapserver/errors.py` | Configuration, request bodies and error codes. |
 | `Dockerfile`, `requirements.txt` | The image, built from the repository root with the same Azure Linux pattern as SimpleChat. |
-| `deploy/Deploy-MapServer.ps1`, `deploy/mapServer.bicep` | The deployer: an App Service container on SimpleChat's plan (from 1.0.65; Phase 1 used Azure Container Apps). |
+| `deploy/Deploy-MapServer.ps1`, `deploy/mapServer.bicep` | The deployer: an App Service container on SimpleChat's plan (from 1.0.68; Phase 1 used Azure Container Apps). |
 
 ### Calling the map server
 
@@ -491,7 +491,7 @@ It prints the URL and token audience to enter under Admin Settings, Actions, **S
 
 ## Phases 2 and 3 as built
 
-Built in **1.0.65**, integrating the map server from microsoft/simplechat PR 1638.
+Built in **1.0.68**, integrating the map server from microsoft/simplechat PR 1638.
 
 ### SimpleChat code
 

@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.65)**
+### **(v1.0.68)**
 
 #### New Features
 
@@ -28,6 +28,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
+### **(v1.0.67)**
+
+#### Bug Fixes
+
+*   **Staging Images Publish Again, And Only Staging Pushes Redeploy Staging**
+    *   The `build-tomain` image publish had failed on every Development and Staging push since 21 October 2026: the registry its secrets named no longer existed, so the preflight stopped at the DNS lookup.
+    *   The secrets now name the staging registry. Staging pushes also tag the image `simple-chat-dev:staging`, and a new `deploy-staging` job signs in with the `Staging-Validation` environment's federated identity and points the staging App Service at that image by digest. Development pushes publish the dated tag and `latest` only.
+    *   (Ref: `docker_image_publish_dev.yml`, `test_registry_destination.py`, `STAGING_IMAGE_PUBLISH_FIX.md`)
 
 ### **(v1.0.64)**
 

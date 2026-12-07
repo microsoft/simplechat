@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for route blueprint policy inventory.
-Version: 1.0.65
+Version: 1.0.68
 Implemented in: 0.242.069
 Plan editor policy coverage: 0.261.102
 Selected-group context policy coverage: 0.261.126
@@ -25,7 +25,7 @@ Native personal identity policy coverage: 0.261.315
 V2 user input policy coverage: 0.261.411
 Workspace chat-link policy coverage: 0.261.473
 Enterprise Connections admin policy coverage: 0.261.557
-Shared map policy coverage: 1.0.65
+Shared map policy coverage: 1.0.68
 
 This test ensures every SimpleChat route is assigned to a Blueprint-based
 security policy or an explicit reviewed route exemption.
