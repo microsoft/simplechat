@@ -1,5 +1,5 @@
 // test_v2_orchestration_one_turn.mjs
-// Version: 0.261.503
+// Version: 1.0.82
 // Implemented in: 0.261.503
 // Executes the shared orchestration library for one turn across its attempts: what the server
 // says on a failed attempt when its turn goes on, and which saved attempts the thread hides.
@@ -34,13 +34,17 @@ test('a failed attempt says when its turn goes on', () => {
     const started = normalizeOrchestrationAttempt({ run_id: 'run-1', turn_continues: { run_id: 'run-2' } });
     assert.deepEqual(started.turn_continues, { run_id: 'run-2' });
     // An attempt whose turn ends with it says nothing, and nothing is read into other values.
+    // From 1.0.82 the key is always present, set to undefined, so a newer read on which the
+    // turn no longer goes on replaces an older one in the page's saved attempt.
     for (const value of [undefined, null, false, 'yes', 1, []]) {
-        assert.equal('turn_continues' in normalizeOrchestrationAttempt({ run_id: 'run-1', turn_continues: value }), false);
+        const attempt = normalizeOrchestrationAttempt({ run_id: 'run-1', turn_continues: value });
+        assert.equal('turn_continues' in attempt, true);
+        assert.equal(attempt.turn_continues, undefined);
     }
     const untrusted = normalizeOrchestrationAttempt({
         run_id: 'run-1', turn_continues: { run_id: 7, round: '2', round_limit: 3, note: 'x' },
     });
-    assert.equal('turn_continues' in untrusted, false);
+    assert.equal(untrusted.turn_continues, undefined);
 });
 
 test('an attempt the server marked as replaced is hidden before its successor has a message', () => {

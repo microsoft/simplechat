@@ -527,7 +527,7 @@ export const useOrchestrationStore = create<OrchestrationState>((set, get) => ({
             const attemptChanged = [
                 'status', 'plan', 'outcome', 'failure', 'failures', 'recovery', 'attempt_index',
                 'retry_of_run_id', 'latest_attempt_run_id', 'finalization_status', 'message_saved', 'legacyPlan',
-                'waiting_on',
+                'waiting_on', 'turn_continues',
             ].some((key) => Object.prototype.hasOwnProperty.call(patch, key));
             const recoveryRevision = state.recoveryRevision + (attemptChanged ? 1 : 0);
             return {

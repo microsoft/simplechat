@@ -11,12 +11,37 @@
 //    and no Stop: only a running run that was not waiting counted. Any run the server reports as
 //    open or still publishing now shows as working, with Stop; a run waiting on the person shows
 //    their form; and a form answered in another tab clears in this tab.
+// C. Test run 18A: while the server gathered more by itself after an answer that said something
+//    was not found, the reply showed "I couldn't finish all of this request... Retry". A failed
+//    attempt the server goes on from now says the turn is still being worked on, with no Retry,
+//    until the server stops saying so.
 // Only HTTP is simulated.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire, registerHooks } from 'node:module';
 import test, { after, mock } from 'node:test';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import './test_support/tsResolve.mjs';
+
+// The recovery notice is a React component: its TSX is compiled with the UI's own compiler.
+const uiRequire = createRequire(new URL('../application/v2_ui/package.json', import.meta.url));
+const ts = uiRequire('typescript');
+const React = uiRequire('react');
+const { renderToStaticMarkup } = uiRequire('react-dom/server');
+registerHooks({
+    load(url, context, nextLoad) {
+        if (!url.startsWith('file:') || !url.endsWith('.tsx')) return nextLoad(url, context);
+        return {
+            format: 'module',
+            source: ts.transpileModule(readFileSync(new URL(url), 'utf8'), {
+                compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
+                fileName: url,
+            }).outputText,
+            shortCircuit: true,
+        };
+    },
+});
 
 // The repository resolver must be registered before extensionless TypeScript imports load.
 const { api, apiUrl, platformSignInPath, verifyAppSession } = await import('../application/v2_ui/src/lib/apiClient.ts');
@@ -26,6 +51,8 @@ const { selectComposerRunInFlight, useOrchestrationStore } = await import('../ap
 const { resetOrchestrationResume, resumeOrchestrationForConversation } = await import('../application/v2_ui/src/lib/orchestrationResume.ts');
 const { reconcileOrchestrationRun } = await import('../application/v2_ui/src/lib/orchestrationController.ts');
 const { useUserInputStore } = await import('../application/v2_ui/src/stores/userInputStore.ts');
+const { isOrchestrationAttemptContinuing } = await import('../application/v2_ui/src/lib/orchestration.ts');
+const { OrchestrationRecoveryNotice } = await import('../application/v2_ui/src/components/chat/OrchestrationRecoveryNotice.tsx');
 
 // The page's own timers (each followed run is read again every five seconds) run on mock time,
 // so no test waits on a clock and nothing keeps the process alive once the tests are done.
@@ -189,6 +216,52 @@ test('a run restored from the tab\'s storage also follows the next attempt the s
     await settle();
     assert.ok(useOrchestrationStore.getState().inFlight[next], 'the next attempt is followed');
     assert.equal(page.working(), true);
+});
+
+const GAP_MESSAGE = 'The answer was prepared, and it says that part of what was asked is not in what was '
+    + 'gathered. Another search or read may find it. Retry delivers the answer as it stands.';
+
+test('while the server gathers more by itself, the reply says so and offers no Retry', () => {
+    // Test run 18A: the first attempt ended `answer_states_gap`, and the reply offered Retry while
+    // the server prepared the attempt that gathers more, which started on its own 27 s later.
+    const attempt = {
+        run_id: 'run-gap', outcome: 'partial', failure: { code: 'answer_states_gap', message: GAP_MESSAGE },
+        recovery: {
+            source_run_id: 'run-gap', eligible: true, expected_version: 'v1', retry_step_ids: ['s2'],
+            reused_step_ids: ['s1'], requires_confirmation: false,
+        },
+    };
+    const notice = (metadata) => renderToStaticMarkup(React.createElement(OrchestrationRecoveryNotice, {
+        conversationId: 'conversation-gap', runId: 'run-gap', metadata, status: 'failed',
+    }));
+
+    const continuing = notice({ ...attempt, turn_continues: { round: 1, round_limit: 2 } });
+    assert.match(continuing, /Another attempt is gathering more and starts on its own/);
+    assert.doesNotMatch(continuing, /Retry/);
+
+    // Once the server no longer says the turn goes on, the attempt is the turn's end again.
+    const ended = notice(attempt);
+    assert.match(ended, /Retry from failed step/);
+    assert.ok(ended.includes(GAP_MESSAGE.slice(0, 40)));
+});
+
+test("a failed attempt is shown as the turn's end once the server stops going on from it", async () => {
+    const page = scenario('gather-again-ended');
+    page.runs[page.runId] = {
+        status: 'failed', outcome: 'partial', completed_at: '2026-12-07T05:35:00Z',
+        failure: { code: 'answer_states_gap', message: GAP_MESSAGE },
+        turn_continues: { round: 1, round_limit: 2 },
+    };
+    await page.reload();
+    assert.equal(isOrchestrationAttemptContinuing(useOrchestrationStore.getState().runRecovery[page.runId]), true);
+
+    // The server gives up on the next attempt: it stops saying the turn goes on.
+    const { turn_continues: _ended, ...settled } = page.runs[page.runId];
+    page.runs[page.runId] = settled;
+    mock.timers.tick(1500);
+    await settle();
+    assert.equal(isOrchestrationAttemptContinuing(useOrchestrationStore.getState().runRecovery[page.runId]), false);
+    assert.equal(useOrchestrationStore.getState().inFlight[page.runId], undefined);
 });
 
 test('a run waiting on the person shows their form, not Stop', async () => {

@@ -264,7 +264,8 @@ export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAtte
             ? { generated_artifacts: readGeneratedArtifacts({ ...metadata, ...data }) } : {}),
         ...(Array.isArray(data.export_catalog) ? { export_catalog: data.export_catalog } : {}),
         ...(deliverableStates ? { deliverable_states: deliverableStates } : {}),
-        ...(turnContinues ? { turn_continues: turnContinues } : {}),
+        // Always present, so a newer read on which the turn no longer goes on replaces an older one.
+        turn_continues: turnContinues,
         // Always present, so a newer read that is no longer waiting replaces an older answer.
         waiting_on: data.waiting_on === 'person' || data.waiting_on === 'work' ? data.waiting_on : undefined,
     };
@@ -339,6 +340,17 @@ export function isOrchestrationRunWaitingOnPerson(
  */
 export function isOrchestrationRunOpen(run: OrchestrationAttempt & { status?: string | null }): boolean {
     return isOrchestrationRunPending(run) || Boolean(run.turn_continues);
+}
+
+/**
+ * Whether a failed attempt is not its turn's end (from 1.0.82): the server says it goes on with
+ * another attempt (`turn_continues`), which it prepares or has started by itself.
+ *
+ * The attempt's reply then does not show its failure or offer Retry: the turn is still being
+ * worked on. The server stops saying so when no attempt will follow, and the failure shows.
+ */
+export function isOrchestrationAttemptContinuing(attempt: OrchestrationAttempt): boolean {
+    return Boolean(attempt.turn_continues);
 }
 
 /**

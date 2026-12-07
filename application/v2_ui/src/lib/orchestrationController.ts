@@ -1644,7 +1644,10 @@ function holdFailedAttempt(
     }
     void continueFailedRunAutomatically(conversationId, runId).then((followed) => {
         heldAttempts.delete(key);
-        if (!followed) settleFailed();
+        if (followed) return;
+        // No attempt follows after all: this attempt is the turn's end, and its reply shows why.
+        useOrchestrationStore.getState().updateRunRecovery(runId, { turn_continues: undefined });
+        settleFailed();
     });
 }
 
