@@ -10,6 +10,23 @@ SimpleChat is an open-source Flask application for grounded conversations, focus
 
 **[Documentation](https://microsoft.github.io/simplechat/)** · **[Get started](https://microsoft.github.io/simplechat/guides/getting-started/)** · **[Feature catalog](https://microsoft.github.io/simplechat/features/)** · **[Choose a deployment path](https://microsoft.github.io/simplechat/start/deployment-options/)**
 
+## See it
+
+The Modern interface in light and dark mode:
+
+| Light | Dark |
+| --- | --- |
+| <img alt="SimpleChat home page in light mode" src="./docs/images/readme/simplechat-1-0-home-light.png" width="420"> | <img alt="SimpleChat home page in dark mode" src="./docs/images/readme/simplechat-1-0-home-dark.png" width="420"> |
+| <img alt="A cited answer with a ranked table of exceptions, in light mode" src="./docs/images/readme/simplechat-1-0-cited-answer-light.png" width="420"> | <img alt="The same cited answer in dark mode" src="./docs/images/readme/simplechat-1-0-cited-answer-dark.png" width="420"> |
+
+Orchestrate plans multi-step work and waits for your approval, then runs it step by step:
+
+| Plan waiting for approval | Plan running |
+| --- | --- |
+| <img alt="An Orchestrate plan waiting for approval, with Cancel, Review, Edit and Approve, and the plan panel open" src="./docs/images/readme/simplechat-1-0-orchestrate-plan-waiting-light.png" width="420"> | <img alt="The approved plan running: step 1 done, step 2 in progress, step 3 next" src="./docs/images/readme/simplechat-1-0-orchestrate-plan-running-light.png" width="420"> |
+
+The files in these conversations are synthetic sample data.
+
 ## What you can do
 
 Many capabilities are optional and administrator-controlled. Availability also depends on roles, source permissions, configured services, and compatible models. Enabling a tool does not grant access to new sources or approve sharing data with an external destination.
@@ -46,7 +63,17 @@ Start with the documentation rather than copying a partial setup sequence:
 
 AI connections support compatible Azure OpenAI, Foundry, and approved custom endpoints. Azure Commercial and Government deployments need cloud-appropriate configuration; model capabilities, service availability, and quotas vary by provider, cloud, and region. Review [model routing](https://microsoft.github.io/simplechat/features/model-routing/) and [special deployment scenarios](https://microsoft.github.io/simplechat/deploy/special-scenarios/) rather than assuming every integration is available or stays in the hosting cloud.
 
-Read the [architecture](https://microsoft.github.io/simplechat/explanation/architecture/) for application, data, identity, and outbound-service boundaries. Developers can use the dedicated [local development guide](https://microsoft.github.io/simplechat/explanation/running_simplechat_locally/) instead of production deployment instructions.
+Developers can use the dedicated [local development guide](https://microsoft.github.io/simplechat/explanation/running_simplechat_locally/) instead of production deployment instructions.
+
+## Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/simplechat-1-0-architecture-dark.png 1x, ./docs/images/simplechat-1-0-architecture-dark-2x.png 2x">
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/simplechat-1-0-architecture-light.png 1x, ./docs/images/simplechat-1-0-architecture-light-2x.png 2x">
+  <img alt="SimpleChat architecture: users sign in with Microsoft Entra ID and reach the SimpleChat application on Azure App Service, optionally through Front Door. It requires Azure Cosmos DB and an AI connection for chat models, and can use Azure AI Search, Document Intelligence, Video Indexer, Speech, Redis Cache, Content Safety, Application Insights, storage, File Sync sources, agents and actions such as Microsoft 365, Functions, SQL, OpenAPI, MCP servers and web search." src="./docs/images/simplechat-1-0-architecture-light-2x.png" width="1280">
+</picture>
+
+Read the [architecture](https://microsoft.github.io/simplechat/explanation/architecture/) for application, data, identity, and outbound-service boundaries.
 
 ## Help and contributions
 
