@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 1.0.50
+Version: 1.0.89
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -11,6 +11,7 @@ Planner refusal-site helper seeded in: 0.261.495
 Section-built planner prompt and source matches seeded in: 0.261.497
 Accepted-plan record seeded (as disabled telemetry) in: 1.0.19
 Approval modes and states seeded from the approval module in: 1.0.50
+Provider wait around the planner's call seeded (as a single call) in: 1.0.89
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -224,6 +225,10 @@ def _definitions(filename, seed=None, names=None):
             # (see ``log_event`` below); it never changes the plan. Its own behaviour is
             # checked in test_orchestration_plan_shape_logging.py.
             "log_accepted_plan": lambda *_args, **_kwargs: None,
+            # The wait after a provider's rate limit or outage. No evaluation call meets one,
+            # so the call is made once. Its own behaviour is checked in
+            # test_orchestration_run18_transient_waits.py.
+            "call_after_provider_wait": lambda call, **_kwargs: call(),
             # The rule that decides whether the planner is asked again. It depends on nothing
             # but the standard library, so the real functions are loaded, not doubled.
             **_definitions("functions_orchestration_correction.py"),

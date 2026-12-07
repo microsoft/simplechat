@@ -2,6 +2,28 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.89)**
+
+#### Bug Fixes
+
+*   **A Rate Limit On A Model Call No Longer Ends The Turn**
+    *   In test run 18, a 429 on an answer step's model call became `model_failed`, and the step was left running, so no retry followed. A 429 on the planner's call stopped planning.
+    *   A rate limit, an outage (5xx), a timeout or a lost connection on a step's own model request is now typed from the error's type and status: `provider_rate_limited`, `provider_http_error`, `provider_timeout` or `connection_failed`, with the provider's Retry-After when it gave one.
+    *   The step settles as failed with that code and gets its one retry in place after the provider's Retry-After, or 60 seconds for a limit. A step that acts outside the conversation, or needs the person to start it, is not run again by the server.
+    *   After a limit or an outage, the planner waits the same way and makes its call once more. A planner call that timed out still ends planning, as before.
+    *   The OpenAI SDK's own retry already waits the same Retry-After (up to 60 seconds). The server's wait comes after it, so the two never retry back to back.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_model_endpoint_diagnostics.py`, `model_endpoint_clients.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **A Repeated Answer Correction Continues As A Plan Revision**
+    *   When the answer check returned a finding its correction had already been given (`completeness_correction_repeated`), the next attempt checked the same answer again and got the same findings.
+    *   That result is now treated as repeating on retry. The next plan is the server's answer from what is available, or the planner's revision, which is given each requirement the answer did not meet and what the check found.
+    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **Web Search Failures Record Their Cause, And A Search That Stays Unavailable Is Answered Without**
+    *   A failed web search now records the provider run's status, its incomplete reason, whether a run was read, and the type names along the error's cause chain. Each is a closed name; no provider text is recorded.
+    *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
+    *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
 ### **(v1.0.88)**
 
 #### Bug Fixes
@@ -27,6 +49,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `calculation_program_invalid` said "No financial result was published", including on a gate turnaround-time calculation. It now says no calculated result was published.
     *   "Say which rule to use and ask again" was part of the `calculation_rule_undefined` failure itself, so the step list showed it as soon as the step failed, including on attempts the server then retried by itself. The failure now states only what happened. The ask is added to the attempt's reply only, which the page holds back when the server goes on to another attempt.
     *   (Ref: `functions_orchestration_schema.py` `FAILURE_MESSAGES`, `FAILURE_NEXT_STEPS`, `failure_causes`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`)
+
 ### **(v1.0.87)**
 
 #### Bug Fixes
@@ -36,6 +59,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A compiled plan now runs the answer step after every file step that does not read the answer. A file saved from the answer itself is still made after it. Every declared dependency is kept, and a saved plan runs in the new order too.
     *   Each step ran on a copy of the run's context whose list of files starts empty, so the answer step and its answer check were never given the files the run had made. They now are: the answer step is told each file's name, format and row count, and that it is listed after the answer.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md`, `test_orchestration_answer_after_files.py`, `test_orchestration_answer_after_files_order.py`)
+
 
 ### **(v1.0.86)**
 
@@ -48,6 +72,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   On the turn's last attempt (the same mark the answer check reads since 1.0.85: the attempt that reaches the round limit), the answer step leaves out the earlier calculation when exactly one counted input belongs to the plan. That includes the earlier calculation's lineage and coverage inputs. The step answers from the plan's own calculation and ends partial. The reply's note says the earlier answer's calculation was left out. Every other case fails as before.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_composition.py`, `functions_orchestration_executor.py`, `RUN18A_CALCULATION_INPUTS_NOT_SINGLE_FIX.md`, `test_orchestration_run18a_calculation_inputs.py`)
 
+
 ### **(v1.0.85)**
 
 #### Bug Fixes
@@ -58,6 +83,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The attempt is known to be the last from typed state only: the round limit and the attempt's index. If the attempt would still check the answer once more, that check runs first. Earlier attempts are unchanged.
     *   In both run 18A cases the check withheld the answer over one contradicted claim. Since 1.0.83 such a claim is delivered with the difference stated. The Word review copy was planned from an instruction about how to present the review. No typed fact records whether a file was asked for, so that cause is recorded in the fix document and not changed here.
     *   (Ref: `functions_orchestration_final_attempt.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_FINAL_ATTEMPT_DELIVERY_FIX.md`, `test_orchestration_final_attempt_delivery.py`)
+
 
 ### **(v1.0.83)**
 
@@ -90,6 +116,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   An answer that states a gap and is not held says why: `gather_again_skipped` on its check report (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`), an `answer_states_gap` observation in the turn's record with outcome `delivered`, and the log line `Answer states a gap in what was gathered and is delivered without gathering again.` A held answer's observation has outcome `held`.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
 
 ### **(v1.0.82)**
 

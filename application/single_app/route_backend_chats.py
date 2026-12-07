@@ -31964,7 +31964,8 @@ def perform_research_web_searches(
             **({'run': {
                 key: failed_run.get(key) for key in (
                     'status', 'provider_status', 'provider_code', 'provider_timeout',
-                    'provider_connection', 'error_type',
+                    'provider_connection', 'error_type', 'provider_run_status',
+                    'provider_incomplete_reason', 'provider_run_read', 'cause_types',
                 )
             }} if isinstance(failed_run, dict) else {}),
         })
@@ -32094,8 +32095,13 @@ def perform_web_search(
     def record_web_search_run(
         success, status, error=None, result_message_length=0, raw_citation_count=0,
         error_type=None, provider_status=None, provider_timeout=False, provider_connection=False,
-        provider_code=None,
+        provider_code=None, provider_run_status=None, provider_incomplete_reason=None,
+        provider_run_read=None, cause_types=None,
     ):
+        # The provider run's status and incomplete reason, whether a run was read, and the
+        # type names along the error's cause chain (from 1.0.89; run 18: OWEB-02). Closed
+        # names only: describe_web_search_exception checked each.
+        cause_names = [name for name in cause_types or () if isinstance(name, str)][:6]
         if not success:
             # What the provider reported, as a status and its own code. The exception
             # record of a failed search holds only the error's type (from 1.0.2).
@@ -32108,6 +32114,12 @@ def perform_web_search(
                     "provider_code": provider_code if isinstance(provider_code, str) else None,
                     "provider_timeout": bool(provider_timeout),
                     "provider_connection": bool(provider_connection),
+                    "provider_run_status": provider_run_status if isinstance(provider_run_status, str) else None,
+                    "provider_incomplete_reason": (
+                        provider_incomplete_reason if isinstance(provider_incomplete_reason, str) else None
+                    ),
+                    "provider_run_read": provider_run_read if isinstance(provider_run_read, str) else None,
+                    "cause_types": ">".join(cause_names) or None,
                 },
                 level=logging.WARNING,
             )
@@ -32134,6 +32146,12 @@ def perform_web_search(
             'provider_timeout': bool(provider_timeout),
             'provider_connection': bool(provider_connection),
             'provider_code': provider_code if isinstance(provider_code, str) else None,
+            'provider_run_status': provider_run_status if isinstance(provider_run_status, str) else None,
+            'provider_incomplete_reason': (
+                provider_incomplete_reason if isinstance(provider_incomplete_reason, str) else None
+            ),
+            'provider_run_read': provider_run_read if isinstance(provider_run_read, str) else None,
+            'cause_types': cause_names,
         })
 
     enable_web_search = settings.get("enable_web_search")
@@ -32254,7 +32272,8 @@ def perform_web_search(
                     "[WEB_SEARCH] A web search failed and is being made again.",
                     extra={
                         "conversation_id": conversation_id, "search_attempt": search_attempt + 1,
-                        "wait_seconds": search_waits[search_attempt], **facts,
+                        "wait_seconds": search_waits[search_attempt],
+                        **{**facts, "cause_types": ">".join(facts.get("cause_types") or ()) or None},
                     },
                     level=logging.WARNING,
                 )

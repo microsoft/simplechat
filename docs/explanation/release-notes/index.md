@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.89 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.88 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.87 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.86 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.69 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.67 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.64 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.62 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -473,6 +474,28 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.89)**
+
+#### Bug Fixes
+
+*   **A Rate Limit On A Model Call No Longer Ends The Turn**
+    *   In test run 18, a 429 on an answer step's model call became `model_failed`, and the step was left running, so no retry followed. A 429 on the planner's call stopped planning.
+    *   A rate limit, an outage (5xx), a timeout or a lost connection on a step's own model request is now typed from the error's type and status: `provider_rate_limited`, `provider_http_error`, `provider_timeout` or `connection_failed`, with the provider's Retry-After when it gave one.
+    *   The step settles as failed with that code and gets its one retry in place after the provider's Retry-After, or 60 seconds for a limit. A step that acts outside the conversation, or needs the person to start it, is not run again by the server.
+    *   After a limit or an outage, the planner waits the same way and makes its call once more. A planner call that timed out still ends planning, as before.
+    *   The OpenAI SDK's own retry already waits the same Retry-After (up to 60 seconds). The server's wait comes after it, so the two never retry back to back.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_model_endpoint_diagnostics.py`, `model_endpoint_clients.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **A Repeated Answer Correction Continues As A Plan Revision**
+    *   When the answer check returned a finding its correction had already been given (`completeness_correction_repeated`), the next attempt checked the same answer again and got the same findings.
+    *   That result is now treated as repeating on retry. The next plan is the server's answer from what is available, or the planner's revision, which is given each requirement the answer did not meet and what the check found.
+    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **Web Search Failures Record Their Cause, And A Search That Stays Unavailable Is Answered Without**
+    *   A failed web search now records the provider run's status, its incomplete reason, whether a run was read, and the type names along the error's cause chain. Each is a closed name; no provider text is recorded.
+    *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
+    *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
 ### **(v1.0.88)**
 
 #### Bug Fixes
@@ -676,14 +699,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   `test_generated_artifact_paging_and_guidance.py` expects four uses of `_resolve_generated_file_guidance_format(`: the definition, the two chat paths, and the form continuation's file publication added in 1.0.59. It counted three, and only the full suite runs it.
     *   `test_action_credentials_chat_reconstruction.py` held 24 cold-subprocess probes and ran for 14 to 15 minutes in the full suite, against the 900-second per-file limit, until a run went over. Its profile, identity and rejected-change scenarios moved unchanged to `test_action_credentials_chat_reconstruction_lifecycle.py`, 12 probes in each file.
     *   (Ref: `test_generated_artifact_paging_and_guidance.py`, `test_action_credentials_chat_reconstruction.py`, `test_action_credentials_chat_reconstruction_lifecycle.py`, `run_tests.py`)
-
-### **(v1.0.69)**
-
-#### Bug Fixes
-
-*   **CodeQL Findings From The Development To Staging Merge**
-    *   `foundry_agent_runtime.py`, `functions_web_iq.py` and `test_workflow_chat_execution.py` import `uuid` and call `uuid.uuid4()`, so a patched `uuid.uuid4` is seen there too.
-    *   `functions_orchestration_rendering.py` no longer imports `logging` a second time inside a function.
-    *   In the research capture tests, `_fail_the_last_search` returns an empty list of reads on both of its paths. The guarded-stream test doubles in `test_chat_stream_source_recheck_cost.py` name their first parameter `self`.
-    *   The Cosmos boundary reviews for the two changed modules are kept: only their import fingerprints changed.
-    *   (Ref: `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_rendering.py`, `test_workflow_chat_execution.py`, `test_orchestration_research_capture.py`, `test_chat_stream_source_recheck_cost.py`, `cosmos_response_boundaries.json`)
