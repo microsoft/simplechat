@@ -651,7 +651,7 @@ def test_the_runs_record_names_what_each_step_reads_and_the_file_it_makes(initia
     step = Context.plan_steps[1]
     # The answer step's inputs that are pieces of the check, by what they are bound to.
     pieces = composition._input_pieces(step, {"register": REGISTER, "prior": "..."})
-    assert pieces == {("step", "reconcile", "register"): "register", ("existing", "result-earlier"): "prior"}
+    assert pieces == {("step", "reconcile", "register"): "register", ("existing", "result-earlier", None): "prior"}
     assert composition._input_pieces(step, {"register": REGISTER}) == {("step", "reconcile", "register"): "register"}
     record = composition._run_record(step, Context, pieces=pieces)
     # A step that reads the same result as the answer step names it as that piece, and a render
