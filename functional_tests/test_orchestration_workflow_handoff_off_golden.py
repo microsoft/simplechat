@@ -34,6 +34,12 @@ Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference i
 'x-content' mark on the content fields of the prepared slide deck schema, which the answer
 check reads; validation ignores it.
 
+Recaptured in 1.0.55 (calculation operations and output limits). Every difference is the
+calculation program in the capability contracts: the sort, rank, top_n, distinct, window,
+unpivot, pivot, allocate_sequential and resolve_chain steps, the semi join and
+alphanumeric_casefold keys, five aggregate measures, the output's carried columns and field
+limits, rules_not_defined, and the grammar's text on them.
+
 Recaptured in 1.0.50 (the server's next attempt records the server as its approver). Every
 difference is a line number in a log site of functions_orchestration_schema.py: its approval
 modes and states moved to functions_orchestration_approval.py, ten lines above them.

@@ -42,6 +42,12 @@ that applies whatever the gated setting says:
   f2d47fee1 (0.261.445: Plan limits on every request, one correction for an over-budget plan),
   5aea1e9eb (request_resolution.open_question).
 
+Recaptured in 1.0.55 (calculation operations and output limits). Every difference is the
+calculation program in the capability contracts: the sort, rank, top_n, distinct, window,
+unpivot, pivot, allocate_sequential and resolve_chain steps, the semi join and
+alphanumeric_casefold keys, five aggregate measures, the output's carried columns and field
+limits, rules_not_defined, and the grammar's text on them.
+
 Recaptured in 1.0.11 (calculations the design deferred). Every difference is the calculation
 program in the capability contracts: the stack step, a dataset's date_formats, and the grammar's
 text on stacking tables, declared date formats and a declared reading that contradicts the

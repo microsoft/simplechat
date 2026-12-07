@@ -6,8 +6,9 @@ text. These diagnostics therefore name only what the schema itself defines: its 
 property names, the position of an array item, enumerated values and counts. A property name
 the schema does not define is only ever counted.
 
-Version: 0.261.443
+Version: 1.0.55
 Implemented in: 0.261.443
+A caller's own bound on the names a location lists, in: 1.0.55
 """
 
 import re
@@ -82,7 +83,7 @@ def _discriminator(branch, instance):
     return None
 
 
-def schema_error_location(error):
+def schema_error_location(error, *, limit=MAX_REPORTED_NAMES):
     """A content-free description of where, and why, an instance failed its schema.
 
     Always ``argument_keyword`` and ``argument_path`` (empty at the root). ``argument_branch`` is
@@ -90,16 +91,19 @@ def schema_error_location(error):
     keyword adds ``missing_properties``, ``allowed_properties``, ``extra_property_count``,
     ``allowed_values``, ``expected_type`` or ``schema_limit`` when it defines them.
 
+    Each list holds at most ``limit`` names. A schema whose own lists are longer passes its
+    bound, so a correction is never read against part of what is allowed.
+
     A diagnostic must never replace the failure it describes, so an unexpected schema shape
     yields only the failed keyword.
     """
     try:
-        return _locate(error)
+        return _locate(error, limit)
     except (AttributeError, IndexError, KeyError, TypeError, ValueError):
         return {"argument_keyword": str(getattr(error, "validator", "unknown")).lower(), "argument_path": ""}
 
 
-def _locate(error):
+def _locate(error, limit=MAX_REPORTED_NAMES):
     error, branch, alternatives, instance = innermost_schema_error(error)
     schema_path = list(error.absolute_schema_path)
     names = {
@@ -118,13 +122,13 @@ def _locate(error):
     keyword = error.validator
     value = error.validator_value
     if keyword == "required" and isinstance(value, list) and isinstance(error.instance, dict):
-        location["missing_properties"] = _tokens(name for name in value if name not in error.instance)
+        location["missing_properties"] = _tokens((name for name in value if name not in error.instance), limit)
     elif keyword == "additionalProperties" and isinstance(error.instance, dict):
         properties = error.schema.get("properties") or {}
-        location["allowed_properties"] = _tokens(sorted(properties))
+        location["allowed_properties"] = _tokens(sorted(properties), limit)
         location["extra_property_count"] = len(set(error.instance) - set(properties))
     elif keyword == "enum" and isinstance(value, list):
-        location["allowed_values"] = _tokens(value)
+        location["allowed_values"] = _tokens(value, limit)
     elif keyword == "const":
         # A discriminator that matched no alternative is corrected against every alternative.
         name = schema_path[-2] if len(schema_path) > 1 else None
@@ -132,7 +136,7 @@ def _locate(error):
             (alternative.get("properties") or {}).get(name, {}).get("const")
             for alternative in alternatives or () if isinstance(alternative, dict)
         ]
-        location["allowed_values"] = _tokens([item for item in siblings if isinstance(item, str)] or [value])
+        location["allowed_values"] = _tokens([item for item in siblings if isinstance(item, str)] or [value], limit)
     elif keyword == "type":
         expected = value if isinstance(value, str) else None
         if _token(expected):
