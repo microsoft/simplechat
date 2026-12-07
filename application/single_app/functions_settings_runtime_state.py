@@ -1,9 +1,9 @@
 # functions_settings_runtime_state.py
 """Settings keys that record the application's own runtime state, not configuration.
 
-Version: 1.0.54
+Version: 1.0.61
 Implemented in: 0.261.303
-Presentation settings left out of run bindings: 1.0.54
+Presentation settings left out of run bindings: 1.0.61
 
 The settings document also holds values the application writes for itself while it
 runs: storage metadata that changes on every save, background monitor readings and
@@ -70,7 +70,7 @@ def configuration_settings(settings):
 
 # The Admin Settings group whose settings only shape what the pages show: branding, the
 # home page, colours, notices, terms and agreements, static pages and external links
-# (``admin_settings_nav.py``). No orchestration run reads any of them (from 1.0.54).
+# (``admin_settings_nav.py``). No orchestration run reads any of them (from 1.0.61).
 PRESENTATION_NAV_GROUP = "appearance"
 
 # Every setting the sections of that group declare (``admin_settings_fields.py``). Kept here
@@ -113,7 +113,7 @@ def execution_settings(settings):
     Storage metadata, runtime state and the presentation settings are left out. In run 17 an
     administrator turned off the app title on public pages while runs were in flight, and
     the next attempt of two turns was refused because its settings no longer matched the
-    failed attempt's (from 1.0.54). Every other setting an administrator saves stays in, so
+    failed attempt's (from 1.0.61). Every other setting an administrator saves stays in, so
     a change to policy still stops saved work.
     """
     return {

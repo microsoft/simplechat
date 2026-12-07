@@ -139,7 +139,7 @@ def _execution_settings_fingerprint(settings):
     Storage metadata and the runtime state background tasks write are not policy. They
     change on every save, so including them failed waiting runs and retries with
     ``recovery_changed`` whenever anything saved settings. The settings that only shape what
-    the pages show are not either (from 1.0.54): a branding change refused two retries in
+    the pages show are not either (from 1.0.61): a branding change refused two retries in
     run 17.
     """
     return fingerprint(execution_settings(settings) if isinstance(settings, dict) else settings)

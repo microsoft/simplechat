@@ -2654,7 +2654,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
 # The refusals of execution admission that the same attempt meets every time it is run, by
 # ``(code, reason_code)``: the attempt's saved context (its plan, request, settings, model or
 # catalogs) no longer matches the attempt it continues, which only a new plan resolves. A
-# refusal that can pass later, such as storage that could not be read, is not one (1.0.54).
+# refusal that can pass later, such as storage that could not be read, is not one (1.0.61).
 ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT = frozenset({('recovery_unavailable', 'recovery_changed')})
 
 
@@ -2669,12 +2669,12 @@ def _release_server_continuation(record, user_id, conversation_id, refusal_code,
     is recorded as its approver.
 
     An attempt admission refused because its saved context changed is never handed back:
-    running it would be refused again, so it ends as a failed attempt (from 1.0.54).
+    running it would be refused again, so it ends as a failed attempt (from 1.0.61).
     """
     if not isinstance(record, dict) or record.get('started_at') or not record.get('id'):
         return
     # Admission refused the attempt because its saved context no longer matches it. Running
-    # it again is refused the same way, so it ends instead of waiting for a person (1.0.54).
+    # it again is refused the same way, so it ends instead of waiting for a person (1.0.61).
     closes = (refusal_code, reason_code) in ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT
     try:
         outcome = (close_server_continuation if closes else hand_back_server_continuation)(
@@ -5240,7 +5240,7 @@ def register_route_backend_orchestration(bp):
                     'producer_capability_id': exc.producer_capability_id,
                 },
             )
-            # The checkpoint's own code says which of those it was (from 1.0.54): the server ends
+            # The checkpoint's own code says which of those it was (from 1.0.61): the server ends
             # an attempt of its own that can never pass, and hands back one that can.
             return jsonify({
                 'error': 'Saved progress or access changed. Create a new plan.', 'code': 'recovery_unavailable',

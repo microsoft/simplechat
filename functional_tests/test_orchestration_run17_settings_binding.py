@@ -2,8 +2,8 @@
 # test_orchestration_run17_settings_binding.py
 """
 Functional test for the run 17 settings binding, next-attempt and SDK logging fixes.
-Version: 1.0.54
-Implemented in: 1.0.54
+Version: 1.0.61
+Implemented in: 1.0.61
 
 This test ensures that:
 1. The settings an orchestration run is bound to leave out the Admin Settings that only shape
@@ -67,7 +67,7 @@ def _nav_sections(node):
 
 
 def test_version_includes_the_run17_settings_binding_fix():
-    assert_app_version_at_least("1.0.54")
+    assert_app_version_at_least("1.0.61")
 
 
 def test_presentation_settings_are_the_ones_the_appearance_group_declares():

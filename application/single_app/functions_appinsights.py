@@ -1016,7 +1016,7 @@ def setup_appinsights_logging(settings):
 # Application Insights on the root logger at INFO, run 17 (1.0.51) sent 5.3 million of their
 # records in 2 h 17 min: every Cosmos DB, Search and identity request, and each telemetry
 # export, which itself logged its own upload. The application's own records were 26,000.
-# Their warnings and errors still reach Application Insights (from 1.0.54).
+# Their warnings and errors still reach Application Insights (from 1.0.61).
 AZURE_SDK_REQUEST_LOGGERS = (
     'azure.core.pipeline.policies.http_logging_policy',
     'azure.monitor.opentelemetry.exporter',

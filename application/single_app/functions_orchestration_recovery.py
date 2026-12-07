@@ -2074,7 +2074,7 @@ def hand_back_server_continuation(run_id, user_id, conversation_id, *, authorize
 
 
 def close_server_continuation(run_id, user_id, conversation_id, *, authorize):
-    """End an attempt the server prepared and execution admission refused to run (from 1.0.54).
+    """End an attempt the server prepared and execution admission refused to run (from 1.0.61).
 
     Admission refuses an attempt whose saved context no longer matches it with a code that
     says to create a new plan. Running it again is refused the same way, so it is not the

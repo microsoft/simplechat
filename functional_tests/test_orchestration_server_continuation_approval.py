@@ -2,9 +2,9 @@
 # test_orchestration_server_continuation_approval.py
 """
 Functional test for the approval record of an attempt the server continues by itself.
-Version: 1.0.54
+Version: 1.0.55
 Implemented in: 1.0.50
-Corrections scripted as the candidate object a correction is asked for, in: 1.0.54
+Corrections scripted as the candidate object a correction is asked for, in: 1.0.55
 
 This test ensures that a next attempt the server starts after a failed one is created already
 approved, by the server, under the approval the person gave the first attempt, and never waits

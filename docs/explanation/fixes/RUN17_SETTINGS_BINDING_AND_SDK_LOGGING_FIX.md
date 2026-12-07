@@ -1,7 +1,7 @@
 # Run 17: Settings Binding, Attempts That Cannot Start, and Azure SDK Logging
 
-**Version:** 1.0.54
-**Fixed in:** 1.0.54
+**Version:** 1.0.61
+**Fixed in:** 1.0.61
 
 ## Issue Description
 
@@ -28,7 +28,7 @@ Three problems from test run 17 (deployed at 1.0.51):
 | `functions_orchestration_recovery.py` | `close_server_continuation`: ends an attempt that the server prepared and that has not started. It sets the attempt to failed (`context_unavailable`), with `completed_at` set and `server_continuation` false. It is fenced on the record's etag, like `hand_back_server_continuation`. |
 | `route_backend_orchestration.py` | The 409 `recovery_unavailable` response now gives the checkpoint's `reason_code`. `ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT` lists the refusals that can never pass, and only `('recovery_unavailable', 'recovery_changed')` is in it. `_release_server_continuation` ends those attempts and hands back every other one. It logs `An attempt the server could not start was ended.` with `validation_rule`. |
 | `functions_appinsights.py` | `AZURE_SDK_REQUEST_LOGGERS` and `quiet_azure_sdk_loggers()`, which set those loggers to WARNING. It is called from `setup_appinsights_logging`, which the web app, the scheduler and an admin settings save all use. |
-| `config.py` | Version 1.0.54. |
+| `config.py` | Version 1.0.61. |
 
 ### What Still Changes a Binding
 
