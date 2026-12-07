@@ -61,7 +61,7 @@ docxcompose==2.2.0
 et-xmlfile==2.0.0
 ffmpeg-binaries-compat==1.0.1
 ffmpeg-python==0.2.0
-filelock==3.32.7
+filelock==4.3.0
 flask==3.1.3
 flask-executor==1.0.0
 flask-session==0.8.0
