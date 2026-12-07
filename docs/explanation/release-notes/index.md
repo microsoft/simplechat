@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.67 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.48 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.46 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.42 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -463,6 +464,31 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.74)**
+
+#### Bug Fixes
+
+*   **Documents Are Usable Only When Workspaces, AI Search, Embeddings And Document Intelligence Are All Set Up**
+    *   Documents counted as usable whenever a workspace switch was on, and the personal and group workspace switches default to on. On a deployment without Azure AI Search, an embedding model or Document Intelligence, the V2 chat still showed the Documents control, workspace uploads were accepted but could never be indexed, files attached in chat were copied into the workspace, and orchestration could plan a document search.
+    *   One server-side check now decides it. Documents are usable only when a workspace (personal, group or public) is on, Azure AI Search is configured, an embedding model is configured and Document Intelligence is configured. Credentials are checked for presence only, and no key value is returned.
+    *   When documents are not ready:
+        *   V2 chat hides the Documents control, the document picker and `#` workspace suggestions (`features.documents_available` in the bootstrap).
+        *   V2 workspace pages hide the upload controls, and the empty state says why.
+        *   Classic chat hides the Documents button.
+        *   The personal, group, public and external public upload routes return 409 `documents_not_ready`, naming what is missing.
+        *   Chat attachments stay ordinary chat attachments and are not copied into a workspace.
+        *   Chat requests drop hybrid search and selected documents before the turn runs, with a log entry.
+        *   Orchestration does not offer its `document_search` capability.
+    *   Documents being off is a supported setup: people can still attach files in chat and talk to the models.
+    *   (Ref: `functions_document_readiness.py`, `route_backend_v2.py`, `route_backend_chats.py`, `route_frontend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_backend_public_document_management.py`, `route_external_public_documents.py`, `functions_orchestration_registry.py`, `chats.html`, `composerGating.ts`, `Composer.tsx`, `ComposerEditor.tsx`, `DocumentExplorer.tsx`, `test_document_readiness_gate.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
+#### User Interface Enhancements
+
+*   **Admin Settings Show A Documents Readiness Checklist**
+    *   Once any of the four parts is set up, the V2 workspace, AI Search, Embeddings and Document Intelligence sections show a checklist of all four, each marked met or missing, with what to do and a link to its section.
+    *   It shares its requirement row with "Chat with this dashboard" and reads a new admin-only route, `GET /api/v2/admin/document-readiness`. It refreshes after each save.
+    *   (Ref: `DocumentReadinessCard.tsx`, `ReadinessRequirementRow.tsx`, `DashboardChat.tsx`, `AdminSettingsPage.tsx`, `SettingsSection.tsx`, `route_backend_v2.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
 ### **(v1.0.72)**
 
 #### Bug Fixes
@@ -639,17 +665,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The turn ledger's `started` entry adds `approval_mode` and `approval_run_id`. The turn record export adds each attempt's `approval`, with `approver` `person` or `system` and no user ids. In the V2 interface such an attempt has no countdown and nothing to approve. Its plan card says it started automatically under the approval given this turn.
     *   Not yet measured by a run in the deployed app.
     *   (Ref: `functions_orchestration_approval.py`, `functions_orchestration_recovery.py`, `functions_orchestration_plan_revisions.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `functions_orchestration_turn_ledger.py`, `orchestrationPlan.ts`, `OrchestrationPlanCard.tsx`, `test_orchestration_server_continuation_approval.py`, `test_v2_orchestration_automatic_continuation_approval.mjs`, `ORCHESTRATION_SERVER_CONTINUATION_APPROVAL_FIX.md`)
-
-### **(v1.0.48)**
-
-#### Bug Fixes
-
-*   **Yamcs Functions Read Only The Instance The Action Is Configured For**
-    *   Every Yamcs function except `list_instances` took an optional `instance` argument. In a test run, a chat agent asked about a spacecraft's battery voltage passed the spacecraft's name as the instance. The server had no instance by that name, the call was refused, and the agent stopped without reading anything.
-    *   No Yamcs function takes an instance now. Each one reads the instance set on the action, as calls without the argument already did. The argument is gone from the tool schemas the chat agent and the orchestration action step build, and from the plugin's method list.
-    *   The refusal for an unknown instance argument is removed, because no call can name one. If a model still sends `instance`, Semantic Kernel answers that the argument is unexpected before the function runs, so nothing is read.
-    *   `list_instances` still lists the server's instances, and now also names the instance this action reads (`configured_instance`).
-    *   A parameter name that is neither a qualified name (`/SPACE/SYSTEM/Name`) nor a `NAMESPACE/NAME` alias, such as the test run's "Orbit-1 battery voltage", is now refused before anything is read, as the call's argument (`error_type: invalid_argument`, `code: parameter_name_not_qualified`). Before, it came back as a `validation` error, which an orchestration action step recorded as one the model could not correct. `get_parameter_values`, `describe_parameter` and `list_parameter_history` all check names this way.
-    *   To read another instance, add another Yamcs action. The agent then chooses the action, not an instance name. Both action editors say so in the instance field's help. Saved actions keep working unchanged.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `yamcs_plugin.py`, `_plugin_modal.html`, `workspaceActionRegistry.ts`, `yamcs_plugin.additional_settings.schema.json`, `test_yamcs_no_instance_argument.py`, `test_yamcs_parameter_name_refusal.py`, `test_orchestration_run13_findings.py`, `YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md`)

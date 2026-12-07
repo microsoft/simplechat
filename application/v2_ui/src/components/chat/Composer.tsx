@@ -387,7 +387,12 @@ export function Composer({
             : undefined,
         chatLinkReference: initialChatLinkLaunch?.reference,
     });
-    const options = { ...manualOptions, documentSearch: attachments.documentSearch };
+    // A conversation restored from before documents were switched off may carry "search all";
+    // it is not sent while documents are unavailable, so neither chat nor a plan asks for it.
+    const options = {
+        ...manualOptions,
+        documentSearch: attachments.documentSearch && features.documents_available === true,
+    };
     useEffect(() => {
         if (
             !initialChatLinkLaunch
@@ -2482,20 +2487,22 @@ export function Composer({
 
                                 <span className="mx-0.5 h-6 w-px bg-edge-strong" aria-hidden="true" />
 
-                                <ToolToggle
-                                    active={options.documentSearch || contextItems.length > 0 || Boolean(publicWorkspaceSelection)}
-                                    disabled={gating.documentsDisabledByImageGeneration}
-                                    onClick={() => {
-                                        clearAnalysisResultContext();
-                                        setPickerOpen((open) => !open);
-                                    }}
-                                    icon={<Search size={15} />}
-                                    label={
-                                        `Documents${publicWorkspaceSelection
-                                            ? ` · All ${publicLabels.plural.toLowerCase()}`
-                                            : ''}${contextItems.length > 0 ? ` · ${contextItems.length}` : ''}`
-                                    }
-                                />
+                                {gating.showDocuments && (
+                                    <ToolToggle
+                                        active={options.documentSearch || contextItems.length > 0 || Boolean(publicWorkspaceSelection)}
+                                        disabled={gating.documentsDisabledByImageGeneration}
+                                        onClick={() => {
+                                            clearAnalysisResultContext();
+                                            setPickerOpen((open) => !open);
+                                        }}
+                                        icon={<Search size={15} />}
+                                        label={
+                                            `Documents${publicWorkspaceSelection
+                                                ? ` · All ${publicLabels.plural.toLowerCase()}`
+                                                : ''}${contextItems.length > 0 ? ` · ${contextItems.length}` : ''}`
+                                        }
+                                    />
+                                )}
 
                                 {gating.showWeb && (
                                     <ToolToggle

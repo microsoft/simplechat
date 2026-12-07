@@ -81,6 +81,12 @@ def run_probe():
         "enable_user_workspace": True, "enable_group_workspaces": True, "enable_public_workspaces": True,
     }) as world:
         chats, config = world.chats, world.config
+        # Workspace search runs only when AI Search, embeddings and Document Intelligence are set up.
+        # This offline app has no services to configure, so the readiness answer says they are;
+        # test_document_readiness_gate.py tests the real answer.
+        world.stack.enter_context(patch.object(
+            chats, "withhold_unavailable_document_request", lambda settings, data: False,
+        ))
         # Flask 2's test client still reads the version attribute removed in Werkzeug 3.
         world.stack.enter_context(patch.object(werkzeug, "__version__", version("werkzeug"), create=True))
         model_requests = []

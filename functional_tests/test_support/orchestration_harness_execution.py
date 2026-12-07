@@ -27,6 +27,7 @@ from openpyxl import Workbook
 from functions_orchestration_context import build_conversation_snapshot, normalize_history_message
 from functions_orchestration_memory import validate_memory_audience
 from test_native_tabular_compute_service import MemoryBlobs, MemoryContainer, transformation_spec
+from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_results import ResultFixture
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_workflow_result_store import FakeBlobService
@@ -203,7 +204,7 @@ class HarnessEnvironment:
         self.config = importlib.import_module("config")
         self.artifacts = importlib.import_module("functions_orchestration_artifacts")
         self.planner = importlib.import_module("functions_orchestration_planner")
-        self.settings = {
+        self.settings = documents_ready_settings({
             "enable_chat_orchestration": True,
             # Legacy scripted replies exercise composition without a verification model.
             # Completeness integration tests explicitly opt into the new default-on path.
@@ -220,7 +221,7 @@ class HarnessEnvironment:
             "azure_openai_gpt_endpoint": "https://offline.invalid",
             "azure_openai_gpt_api_version": "2024-10-21",
             "azure_openai_gpt_key": "offline-fixture-not-a-credential",
-        }
+        })
         self.conversations = AtomicMemoryContainer("id")
         self.messages = HarnessMessageContainer()
         self.runs = AtomicMemoryContainer("conversation_id")

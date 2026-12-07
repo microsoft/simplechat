@@ -688,6 +688,7 @@ from functions_workflow_result_followup import (
     workflow_result_request_precheck,
 )
 from functions_settings import is_chat_workflow_results_enabled_for_user
+from functions_document_readiness import withhold_unavailable_document_request
 from functions_simplechat_operations import (
     delete_generated_chat_artifact_for_current_user,
     derive_conversation_title_from_message,
@@ -19555,6 +19556,7 @@ def register_route_backend_chats(bp):
                 return jsonify({
                     'error': 'User not authenticated'
                 }), 401
+            withhold_unavailable_document_request(settings, data)
 
             if data.get('workflow_result_context') is not None:
                 payload, status = execute_workflow_result_chat_request(
@@ -24058,6 +24060,7 @@ def register_route_backend_chats(bp):
             current_user_email = current_user_info.get('email')
             current_user_roles = (session.get('user') or {}).get('roles', [])
             settings = get_settings()
+            withhold_unavailable_document_request(settings, data)
             request_start_time = time.time()
         except Exception as e:
             log_event(

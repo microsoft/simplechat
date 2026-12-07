@@ -598,6 +598,10 @@ def chat(saved_chat, monkeypatch):
         "ConversationReferenceError": __import__("functions_conversation_references").ConversationReferenceError,
         # These requests name no other conversations, which the real resolver answers with None.
         "_resolve_chat_conversation_references": lambda *args, **kwargs: None,
+        # The real check: these requests ask for no workspace documents, so nothing is withheld.
+        "withhold_unavailable_document_request": __import__(
+            "functions_document_readiness"
+        ).withhold_unavailable_document_request,
     })
     names = {
         "SavedAnalysisFollowupUnsupported", "_invoke_saved_analysis_chat_reply",

@@ -203,6 +203,11 @@ from functions_terms_of_use import (
     record_terms_of_use_decline,
 )
 from functions_workspace_sections import build_workspace_section_availability
+from functions_document_readiness import (
+    DOCUMENT_READINESS_SECTIONS,
+    build_document_readiness,
+    documents_available,
+)
 from functions_support_latest_features import (
     build_latest_features_payload,
     build_user_latest_features_payload,
@@ -1109,6 +1114,11 @@ def register_route_backend_v2(bp):
 
             measure = timer.measure
             per_user_overrides = {
+                # Workspaces, AI Search, embeddings and Document Intelligence all set up.
+                # Every Documents control branches on this one answer.
+                "documents_available": measure(
+                    "documents_available", documents_available, settings
+                ),
                 "enable_chat_file_uploads": measure(
                     "chat_file_uploads",
                     is_chat_file_upload_enabled_for_user,
@@ -2561,6 +2571,30 @@ def register_route_backend_v2_admin(bp):
                 exceptionTraceback=True,
             )
             return jsonify({"error": "Failed to load Latest Features."}), 500
+
+    @bp.route("/api/v2/admin/document-readiness", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @admin_required
+    def v2_admin_document_readiness():
+        """Report whether workspace documents can be used, and what each missing part needs.
+
+        Read from the saved settings, so the card beside a section reflects what is stored.
+        Only met/unmet flags and remedy text leave here; no endpoint or key value does.
+        """
+        try:
+            readiness = build_document_readiness(get_settings(), is_admin=True)
+            readiness["sections"] = list(DOCUMENT_READINESS_SECTIONS)
+        except Exception as exc:
+            log_event(
+                "[DOCUMENT_READINESS] Readiness could not be built.",
+                extra={"error_type": type(exc).__name__},
+                level=logging.WARNING,
+            )
+            return jsonify({"error": "Document readiness is unavailable right now."}), 503
+        response = jsonify(readiness)
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @bp.route("/api/v2/admin/settings", methods=["PATCH"])
     @swagger_route(security=get_auth_security())

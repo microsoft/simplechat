@@ -2,6 +2,31 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.74)**
+
+#### Bug Fixes
+
+*   **Documents Are Usable Only When Workspaces, AI Search, Embeddings And Document Intelligence Are All Set Up**
+    *   Documents counted as usable whenever a workspace switch was on, and the personal and group workspace switches default to on. On a deployment without Azure AI Search, an embedding model or Document Intelligence, the V2 chat still showed the Documents control, workspace uploads were accepted but could never be indexed, files attached in chat were copied into the workspace, and orchestration could plan a document search.
+    *   One server-side check now decides it. Documents are usable only when a workspace (personal, group or public) is on, Azure AI Search is configured, an embedding model is configured and Document Intelligence is configured. Credentials are checked for presence only, and no key value is returned.
+    *   When documents are not ready:
+        *   V2 chat hides the Documents control, the document picker and `#` workspace suggestions (`features.documents_available` in the bootstrap).
+        *   V2 workspace pages hide the upload controls, and the empty state says why.
+        *   Classic chat hides the Documents button.
+        *   The personal, group, public and external public upload routes return 409 `documents_not_ready`, naming what is missing.
+        *   Chat attachments stay ordinary chat attachments and are not copied into a workspace.
+        *   Chat requests drop hybrid search and selected documents before the turn runs, with a log entry.
+        *   Orchestration does not offer its `document_search` capability.
+    *   Documents being off is a supported setup: people can still attach files in chat and talk to the models.
+    *   (Ref: `functions_document_readiness.py`, `route_backend_v2.py`, `route_backend_chats.py`, `route_frontend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_backend_public_document_management.py`, `route_external_public_documents.py`, `functions_orchestration_registry.py`, `chats.html`, `composerGating.ts`, `Composer.tsx`, `ComposerEditor.tsx`, `DocumentExplorer.tsx`, `test_document_readiness_gate.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
+#### User Interface Enhancements
+
+*   **Admin Settings Show A Documents Readiness Checklist**
+    *   Once any of the four parts is set up, the V2 workspace, AI Search, Embeddings and Document Intelligence sections show a checklist of all four, each marked met or missing, with what to do and a link to its section.
+    *   It shares its requirement row with "Chat with this dashboard" and reads a new admin-only route, `GET /api/v2/admin/document-readiness`. It refreshes after each save.
+    *   (Ref: `DocumentReadinessCard.tsx`, `ReadinessRequirementRow.tsx`, `DashboardChat.tsx`, `AdminSettingsPage.tsx`, `SettingsSection.tsx`, `route_backend_v2.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
 ### **(v1.0.72)**
 
 #### Bug Fixes
