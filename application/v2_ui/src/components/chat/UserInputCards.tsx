@@ -7,7 +7,7 @@ import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { useAppSessionStore } from '../../stores/appSessionStore';
 import { continueInteractionChat, useChatStore } from '../../stores/chatStore';
 import { useUserInputStore, type UserInputRequest } from '../../stores/userInputStore';
-import { fetchUserInput, openUserInputContinuation, saveUserInput, stopUserInput } from '../../lib/userInput';
+import { openUserInputContinuation, saveUserInput, stopUserInput, syncUserInput } from '../../lib/userInput';
 import { continueSavedInteraction } from '../../lib/orchestrationController';
 import type { ElicitationContext, ElicitationResponse } from '../../lib/orchestration';
 import type { ConversationKind } from '../../lib/endpoints';
@@ -27,18 +27,10 @@ export function UserInputCards({ conversationId, conversationKind }: {
         if (sessionStatus === 'changed') return;
         if (!actorId || !conversationKind) return;
         const controller = new AbortController();
-        const before = useUserInputStore.getState().records;
         setCsrf('');
-        void fetchUserInput(conversationId, controller.signal).then((result) => {
+        void syncUserInput(conversationId, conversationKind, controller.signal).then((token) => {
             if (controller.signal.aborted) return;
-            const ids = new Set(result.requests.map((item) => item.id));
-            for (const [id, record] of Object.entries(before)) {
-                if (record.request.conversation_id === conversationId && !ids.has(id)
-                    && useUserInputStore.getState().records[id] === record) useUserInputStore.getState().remove(id);
-            }
-            result.requests.filter((item) => item.conversation_id === conversationId
-                && item.conversation_kind === conversationKind).forEach(useUserInputStore.getState().accept);
-            setCsrf(result.csrf_token);
+            setCsrf(token);
             setError('');
         }).catch(() => {
             if (!controller.signal.aborted) setError('Pending questions could not be checked. Reload requests to try again.');
