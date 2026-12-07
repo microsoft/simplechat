@@ -64,6 +64,12 @@ Two causes, both in how an answer step learned about the turn's files.
   that lists its confirmation before its CSV export compiles with the export first, makes the CSV,
   and writes the confirmation with the made file in its guidance.
 
+- `functional_tests/test_orchestration_v2_plan_backend.py` and
+  `functional_tests/test_orchestration_workflow_results_answer.py`: two existing tests assumed the
+  answer ran before a file step that does not read it. One now finds the file step by its id; the
+  other gives its offline model replies in the new run order (the draft the file is saved from,
+  then the answer). What each test checks is unchanged.
+
 ### Impact
 
 - An answer step listed before independent export steps now runs after them. A turn takes no
