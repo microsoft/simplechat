@@ -586,6 +586,20 @@ def _claim_scope(step, context):
     }
 
 
+def _run_files(context):
+    """The files this run has made so far, from its render steps' committed results (from 1.0.87).
+
+    A step's own context (``_dependency_adapter_context``) holds them as ``run_files``; its
+    ``artifacts`` list collects only that step's own files, so an answer step reading it before
+    1.0.87 was given no files at all. The run's context, which checks a retained final answer,
+    holds them as ``artifacts``.
+    """
+    files = getattr(context, 'run_files', None)
+    if not isinstance(files, list):
+        files = getattr(context, 'artifacts', None)
+    return list(files) if isinstance(files, list) else []
+
+
 def _delivered_outputs(context, *, images=(), charts=()):
     """What the run delivers with this answer whatever its text says (from 1.0.56).
 
@@ -608,7 +622,7 @@ def _delivered_outputs(context, *, images=(), charts=()):
         {'kind': 'file', 'description': ' '.join(
             str(part) for part in (artifact['file_name'], artifact.get('output_format')) if part
         )}
-        for artifact in getattr(context, 'artifacts', None) or ()
+        for artifact in _run_files(context)
         if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
     )
     return delivered
@@ -652,7 +666,7 @@ def _run_record(step, context):
         return None
     files = [
         {key: artifact[key] for key in ('file_name', 'output_format') if isinstance(artifact.get(key), str)}
-        for artifact in getattr(context, 'artifacts', None) or ()
+        for artifact in _run_files(context)
         if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
     ]
     return {
@@ -1123,7 +1137,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         # What the user asked to receive frames the work before the visual guidance.
         messages.extend(
             {'role': 'system', 'content': guidance}
-            for guidance in compose_deliverable_guidance(step, images, workflow_proposals)
+            for guidance in compose_deliverable_guidance(
+                step, images, workflow_proposals, files=_run_files(context),
+            )
         )
         # Visual guidance precedes saved memory, so memory (which it defers to) is read last.
         messages.extend(
@@ -1697,7 +1713,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'task_completeness': public_completeness_report(state),
                     })
 
-            deliverable_guidance = compose_deliverable_guidance(step, images, workflow_proposals)
+            deliverable_guidance = compose_deliverable_guidance(
+                step, images, workflow_proposals, files=_run_files(context),
+            )
             visual_guidance = build_answer_visual_guidance(visuals, has_existing_charts=bool(charts))
             completeness_generation_policy = ' '.join(part for part in (
                 policy,
