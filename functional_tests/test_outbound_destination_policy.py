@@ -187,7 +187,7 @@ def test_requests_keeps_original_sni_and_enabled_verification(monkeypatch):
     monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kwargs: [dns_answer("192.168.4.20")])
     sock = Mock()
     connect = Mock(return_value=sock)
-    tls = Mock(return_value=SimpleNamespace(socket=sock, is_verified=True))
+    tls = Mock(return_value=urllib3.connection._WrappedAndVerifiedSocket(socket=sock, is_verified=True))
     monkeypatch.setattr(transport, "create_connection", connect)
     monkeypatch.setattr(urllib3.connection, "_ssl_wrap_socket_and_match_hostname", tls)
     connection = transport._GuardedHTTPSConnection("yamcs.corp.internal", cert_reqs=ssl.CERT_REQUIRED)
