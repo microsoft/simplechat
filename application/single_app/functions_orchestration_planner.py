@@ -1429,7 +1429,7 @@ def resolve_conversation_request(
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
             # A rate limit or an outage on this call is waited out once, then the call is made
-            # again (from 1.0.79; run 18: FDA-11, OIG-04).
+            # again (from 1.0.89; run 18: FDA-11, OIG-04).
             reply, usage = call_after_provider_wait(
                 lambda: _call_planner(
                     client, deployment, names.outbound(messages),
@@ -2566,7 +2566,7 @@ def plan_request(
         exchange.call(reply_budget=reply_tokens)
         try:
             # A rate limit or an outage on this call is waited out once, then the call is made
-            # again (from 1.0.79; run 18: FDA-11, OIG-04). A second failure ends planning as
+            # again (from 1.0.89; run 18: FDA-11, OIG-04). A second failure ends planning as
             # before.
             reply, usage = call_after_provider_wait(
                 lambda: _call_planner(

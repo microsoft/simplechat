@@ -623,7 +623,7 @@ def _available_information_continuation_plan(record):
     Otherwise it is the plan the planner wrote for this attempt and the server accepted,
     which is saved on the attempt (from 0.261.552). Where the only steps that did not
     complete are a web search that stayed unavailable and the answer that read it, the
-    server writes the approved plan answered without that search (from 1.0.79). Whoever
+    server writes the approved plan answered without that search (from 1.0.89). Whoever
     wrote it, it passes ``check_successor_plan``.
     """
     return _checked_successor(
@@ -939,7 +939,7 @@ def recovery_projection(record):
         and _checked_successor(record, _completed_work_continuation_plan(record)) is not None
     ) or (
         # Only a web search stayed unavailable after its retries: the answer can be written
-        # from the other results, and says the search was not available (from 1.0.79).
+        # from the other results, and says the search was not available (from 1.0.89).
         reason is None
         and _checked_successor(record, _unavailable_gather_continuation_plan(record)) is not None
     )

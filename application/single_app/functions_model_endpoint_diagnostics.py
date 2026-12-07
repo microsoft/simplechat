@@ -1,7 +1,7 @@
 # functions_model_endpoint_diagnostics.py
 """Correlated, user-safe Custom endpoint failures with server-side stack context.
 
-A sanitized failure keeps the provider's Retry-After as a number of seconds (from 1.0.79), so
+A sanitized failure keeps the provider's Retry-After as a number of seconds (from 1.0.89), so
 the caller that waits before trying again can wait what the provider asked.
 """
 
@@ -127,7 +127,7 @@ class SanitizedModelEndpointError(RuntimeError):
         retry_after_seconds=None,
     ):
         super().__init__(public_message)
-        # The provider's Retry-After in whole seconds, or None (from 1.0.79).
+        # The provider's Retry-After in whole seconds, or None (from 1.0.89).
         self.retry_after_seconds = (
             retry_after_seconds if type(retry_after_seconds) is int
             and 0 < retry_after_seconds <= MAX_RETRY_AFTER_SECONDS else None

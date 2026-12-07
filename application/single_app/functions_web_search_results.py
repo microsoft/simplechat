@@ -6,8 +6,8 @@ read what it returned: they replace Foundry's citation placeholders with links t
 sources they annotate, and they describe a provider failure by its type and HTTP status
 without keeping any provider text. Both ordinary chat and orchestration use them.
 
-Version: 1.0.79
-Run status, incomplete reason, run read state and cause types in a failure's facts: 1.0.79
+Version: 1.0.89
+Run status, incomplete reason, run read state and cause types in a failure's facts: 1.0.89
 """
 
 import asyncio
@@ -73,7 +73,7 @@ def _provider_name(value):
 def describe_web_search_exception(exc):
     """Structured facts about a provider failure: its type and HTTP status, never its text.
 
-    From 1.0.79 also the provider run's status and ``incomplete_details.reason``, whether a
+    From 1.0.89 also the provider run's status and ``incomplete_details.reason``, whether a
     run was read at all (``provider_run_read``), and the type names along the error's cause
     chain (``cause_types``). In run 18 six searches failed with no status and no provider
     code, and nothing recorded said why (OWEB-02). Every value is a closed name; no text.

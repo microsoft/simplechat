@@ -32099,7 +32099,7 @@ def perform_web_search(
         provider_run_read=None, cause_types=None,
     ):
         # The provider run's status and incomplete reason, whether a run was read, and the
-        # type names along the error's cause chain (from 1.0.79; run 18: OWEB-02). Closed
+        # type names along the error's cause chain (from 1.0.89; run 18: OWEB-02). Closed
         # names only: describe_web_search_exception checked each.
         cause_names = [name for name in cause_types or () if isinstance(name, str)][:6]
         if not success:

@@ -20,8 +20,8 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.89 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.79 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -469,6 +469,28 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.89)**
+
+#### Bug Fixes
+
+*   **A Rate Limit On A Model Call No Longer Ends The Turn**
+    *   In test run 18, a 429 on an answer step's model call became `model_failed`, and the step was left running, so no retry followed. A 429 on the planner's call stopped planning.
+    *   A rate limit, an outage (5xx), a timeout or a lost connection on a step's own model request is now typed from the error's type and status: `provider_rate_limited`, `provider_http_error`, `provider_timeout` or `connection_failed`, with the provider's Retry-After when it gave one.
+    *   The step settles as failed with that code and gets its one retry in place after the provider's Retry-After, or 60 seconds for a limit. A step that acts outside the conversation, or needs the person to start it, is not run again by the server.
+    *   After a limit or an outage, the planner waits the same way and makes its call once more. A planner call that timed out still ends planning, as before.
+    *   The OpenAI SDK's own retry already waits the same Retry-After (up to 60 seconds). The server's wait comes after it, so the two never retry back to back.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_model_endpoint_diagnostics.py`, `model_endpoint_clients.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **A Repeated Answer Correction Continues As A Plan Revision**
+    *   When the answer check returned a finding its correction had already been given (`completeness_correction_repeated`), the next attempt checked the same answer again and got the same findings.
+    *   That result is now treated as repeating on retry. The next plan is the server's answer from what is available, or the planner's revision, which is given each requirement the answer did not meet and what the check found.
+    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **Web Search Failures Record Their Cause, And A Search That Stays Unavailable Is Answered Without**
+    *   A failed web search now records the provider run's status, its incomplete reason, whether a run was read, and the type names along the error's cause chain. Each is a closed name; no provider text is recorded.
+    *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
+    *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
 ### **(v1.0.82)**
 
 #### Bug Fixes
@@ -491,28 +513,6 @@ This page includes the latest release notes inline. Older release sections are s
     *   While the server says it goes on past a failed attempt (`turn_continues`), that attempt's reply hides its failure text and offers no Retry. Instead it says the answer is still being worked on and that another attempt is gathering more.
     *   If the server stops saying so, or no next attempt follows, the failure and its Retry controls show as before.
     *   (Ref: `orchestration.ts`, `orchestrationStore.ts`, `orchestrationController.ts`, `OrchestrationRecoveryNotice.tsx`, `MessageList.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_v2_orchestration_one_turn.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
-
-### **(v1.0.79)**
-
-#### Bug Fixes
-
-*   **A Rate Limit On A Model Call No Longer Ends The Turn**
-    *   In test run 18, a 429 on an answer step's model call became `model_failed`, and the step was left running, so no retry followed. A 429 on the planner's call stopped planning.
-    *   A rate limit, an outage (5xx), a timeout or a lost connection on a step's own model request is now typed from the error's type and status: `provider_rate_limited`, `provider_http_error`, `provider_timeout` or `connection_failed`, with the provider's Retry-After when it gave one.
-    *   The step settles as failed with that code and gets its one retry in place after the provider's Retry-After, or 60 seconds for a limit. A step that acts outside the conversation, or needs the person to start it, is not run again by the server.
-    *   After a limit or an outage, the planner waits the same way and makes its call once more. A planner call that timed out still ends planning, as before.
-    *   The OpenAI SDK's own retry already waits the same Retry-After (up to 60 seconds). The server's wait comes after it, so the two never retry back to back.
-    *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_model_endpoint_diagnostics.py`, `model_endpoint_clients.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
-
-*   **A Repeated Answer Correction Continues As A Plan Revision**
-    *   When the answer check returned a finding its correction had already been given (`completeness_correction_repeated`), the next attempt checked the same answer again and got the same findings.
-    *   That result is now treated as repeating on retry. The next plan is the server's answer from what is available, or the planner's revision, which is given each requirement the answer did not meet and what the check found.
-    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
-
-*   **Web Search Failures Record Their Cause, And A Search That Stays Unavailable Is Answered Without**
-    *   A failed web search now records the provider run's status, its incomplete reason, whether a run was read, and the type names along the error's cause chain. Each is a closed name; no provider text is recorded.
-    *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
-    *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
 
 ### **(v1.0.78)**
 

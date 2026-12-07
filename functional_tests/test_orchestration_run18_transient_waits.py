@@ -2,8 +2,8 @@
 # test_orchestration_run18_transient_waits.py
 """
 Functional test for run 18's model rate limits, repeated answer corrections and web searches that stayed unavailable.
-Version: 1.0.79
-Implemented in: 1.0.79
+Version: 1.0.89
+Implemented in: 1.0.89
 
 This test ensures that:
 
@@ -142,7 +142,7 @@ def test_a_rate_limit_that_stays_settles_the_step_failed_and_transient(harness, 
     assert step["failure"]["code"] == "provider_rate_limited" and schema.failure_is_transient(step["failure"])
     assert waits == [60] and len(harness.model_calls) == 2
     assert "model_request_failed" not in json.dumps(saved)
-    # Before 1.0.79 the step stayed running and recovery read "result commit unconfirmed".
+    # Before 1.0.89 the step stayed running and recovery read "result commit unconfirmed".
     projection = harness.recovery.recovery_projection(saved)
     assert projection["reason_code"] is None and projection["eligible"] is True
 

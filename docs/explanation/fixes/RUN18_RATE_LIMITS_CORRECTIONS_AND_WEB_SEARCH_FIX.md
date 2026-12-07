@@ -1,7 +1,7 @@
 # Run 18: Model Rate Limits, Repeated Answer Corrections, and Web Searches That Stay Unavailable
 
-**Version:** 1.0.79
-**Fixed in:** 1.0.79
+**Version:** 1.0.89
+**Fixed in:** 1.0.89
 
 ## Issue Description
 
@@ -42,7 +42,7 @@ Three problems from test run 18 (findings 2, 3 and 5):
 | `route_backend_chats.py` (web search record only) | `record_web_search_run` logs and stores the four new facts. |
 | `functions_orchestration_registry.py` | The web search descriptor has `answer_without_when_unavailable: True`. `answer_without_when_unavailable_capability_ids()` reads it. |
 | `functions_orchestration_recovery.py` | `_unavailable_gather_continuation_plan(record)` is chained into `_available_information_continuation_plan` and `recovery_projection`. This is a minimal change in a file another run 18 session owns. |
-| `config.py` | Version 1.0.79. |
+| `config.py` | Version 1.0.89. |
 
 ### Model Rate Limits
 

@@ -2579,7 +2579,7 @@ def _step_findings(record, steps, turn_ledger, authorize):
         if repeated is not None:
             # The answer's check returned a finding its correction was already given, so the
             # attempt is not checked again; the planner is given what the check found (from
-            # 1.0.79). The requirements and the check's reasons, as the run saved them.
+            # 1.0.89). The requirements and the check's reasons, as the run saved them.
             finding = {**finding, **repeated}
         if finding:
             findings[row['step_id']] = finding

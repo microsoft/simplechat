@@ -1,12 +1,12 @@
 # test_orchestration_conversation_context.py
 """
 Functional regressions for bounded, conversation-aware orchestration.
-Version: 1.0.79
+Version: 1.0.89
 Implemented in: 0.261.096
 Resolver response compatibility and bounded recovery: 0.261.103
 Single orchestration contract updated in: 0.261.139
 Empty-history clarification continuation fixed in: 0.261.367
-A rate limit on request resolution waited out once (run 18): 1.0.79
+A rate limit on request resolution waited out once (run 18): 1.0.89
 
 Exercises the real history, resolution, planner prompt, and selected adapter code with external
 model/search boundaries replaced. No Azure resources or credentials are used.
@@ -463,7 +463,7 @@ class ResolutionTests(unittest.TestCase):
 
     def test_provider_failures_are_not_retried_as_json_format_or_schema_failures(self):
         planner = self.modules.planner
-        # A rate limit is waited out once and the call made again (from 1.0.79; run 18). That
+        # A rate limit is waited out once and the call made again (from 1.0.89; run 18). That
         # one retry is the provider's wait, never a format or schema correction. The wait is
         # injected, so the test does not sleep.
         waits = []

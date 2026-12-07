@@ -754,7 +754,7 @@ def test_web_search_failures_are_classified_without_provider_text():
         # The provider's own code for a failed run, where its run record gave one (from 1.0.2).
         "provider_code": None,
         # The provider run's status and incomplete reason, whether a run was read, and the
-        # type names along the cause chain: closed names only (from 1.0.79).
+        # type names along the cause chain: closed names only (from 1.0.89).
         "provider_run_status": None, "provider_incomplete_reason": None, "provider_run_read": None,
         "cause_types": ["RuntimeError", "_StatusError"],
     }

@@ -216,7 +216,7 @@ def correction_repeated(step):
 
     The check's own report says so (``completeness_correction_repeated``). The prepared answer
     is unchanged, so checking it again returns the same finding, and the check stops at once
-    without a correction (run 18: USFS-03, ARMY-10, FDA-10 and TRE-10, from 1.0.79).
+    without a correction (run 18: USFS-03, ARMY-10, FDA-10 and TRE-10, from 1.0.89).
     """
     report = step.get('task_completeness') if isinstance(step, dict) else None
     return (
@@ -374,7 +374,7 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         # A step said the same inputs fail the same way, such as a file refused for its content.
         # The server does not start that attempt by itself; the person may still ask for it.
         # An answer whose check returned a finding its correction was already given is the
-        # same: checking that answer again returns the same finding (from 1.0.79). The plan
+        # same: checking that answer again returns the same finding (from 1.0.89). The plan
         # that follows is the server's own or the planner's, which is given the findings.
         return answer_instead('repeats')
     if rounds >= limit:
@@ -396,7 +396,7 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
             # The same steps stayed unavailable on a provider condition on two attempts, each
             # after its retries in place, and the server has a plan that answers from what
             # the attempt completed: a web search left out, or a file's content written as the
-            # reply. That plan follows, not the approved one a third time (from 1.0.79). In
+            # reply. That plan follows, not the approved one a third time (from 1.0.89). In
             # run 18 one web search failed on all three attempts and the turn ended with no
             # answer although the documents had been analyzed (OWEB-02).
             return {

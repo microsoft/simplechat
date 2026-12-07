@@ -1,12 +1,12 @@
 # functions_orchestration_model_failures.py
 """A model request that met a provider condition that passes, as a typed failure.
 
-Version: 1.0.79
-Implemented in: 1.0.79
+Version: 1.0.89
+Implemented in: 1.0.89
 
 A rate limit (HTTP 429), a provider outage (5xx), a timeout or a lost connection on a model
 call is not a judgment of the request: the same request may succeed a minute later. Before
-1.0.79 such a failure on the answer model ended the turn as ``model_failed``, and the step
+1.0.89 such a failure on the answer model ended the turn as ``model_failed``, and the step
 that made the call was left ``running``, so its recovery read "result commit unconfirmed" and
 nothing followed (run 18: FDA-11). The planner's own call ended planning the same way.
 

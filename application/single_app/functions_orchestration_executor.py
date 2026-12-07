@@ -136,7 +136,7 @@ _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
 _TRANSIENT_RETRY_DELAY_SECONDS = 1.5
 _TRANSIENT_RETRY_SUMMARY = 'Retrying after a temporary service error.'
 # A step result's mark that the step failed on its own model request, on a provider condition
-# that passes (from 1.0.79). Read only by the retry in place; never saved with the step.
+# that passes (from 1.0.89). Read only by the retry in place; never saved with the step.
 MODEL_REQUEST_FAILED = 'model_request_failed'
 
 
@@ -144,7 +144,7 @@ def _model_request_retry_admitted(step, result):
     """Whether a step whose model request met a provider condition that passes may make it again.
 
     The request was the step's own and the provider never judged it, so the step runs again
-    after the provider's wait (from 1.0.79), as a read-only step does. A step that acts outside
+    after the provider's wait (from 1.0.89), as a read-only step does. A step that acts outside
     the conversation, or needs the person to start it, is not run again by the server.
     """
     return (
@@ -228,7 +228,7 @@ def _log_transient_retry(context, step, result):
             'failure_code': failure.get('code'),
             'provider_status': failure.get('provider_status'),
             # Whether the step's own model request failed, and the wait before the retry
-            # (from 1.0.79): the provider's, a minute for a limit, or the short default.
+            # (from 1.0.89): the provider's, a minute for a limit, or the short default.
             'model_request_failed': (result or {}).get(MODEL_REQUEST_FAILED) is True,
             'retry_after_seconds': failure.get('retry_after_seconds'),
             'wait_seconds': transient_retry_wait_seconds(failure, _TRANSIENT_RETRY_DELAY_SECONDS),
@@ -1291,7 +1291,7 @@ def _run_dependency_step(
     except ModelProviderUnavailableError as exc:
         # The step's own model request met a rate limit, an outage, a timeout or a lost
         # connection. The step is settled here as failed with that typed code, never left
-        # running (from 1.0.79; run 18: FDA-11), and the retry in place waits the provider.
+        # running (from 1.0.89; run 18: FDA-11), and the retry in place waits the provider.
         failure = safe_failure(exc.failure)
         log_event(
             f"{_LOG_PREFIX} A step's model request met a provider condition that passes.",

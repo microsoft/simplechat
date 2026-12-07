@@ -1387,7 +1387,7 @@ CAPABILITY_REGISTRY = (
         'adapter': CAPABILITY_WEB_SEARCH,
         'retry_on_transient': True,
         # A search that stays unavailable after its retries may be left out: the answer is
-        # written from the other results and says web results were not available (1.0.79).
+        # written from the other results and says web results were not available (1.0.89).
         'answer_without_when_unavailable': True,
     },
     {
@@ -2224,7 +2224,7 @@ def answer_without_when_unavailable_capability_ids():
 
     A step of one of these that failed on a provider condition that passes, after its
     retries, is left out of the plan that follows, and the answer says it was not available
-    (from 1.0.79). Read from the raw descriptors; only a real True marks a capability.
+    (from 1.0.89). Read from the raw descriptors; only a real True marks a capability.
     """
     return frozenset(
         descriptor['id'] for descriptor in CAPABILITY_REGISTRY

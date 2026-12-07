@@ -152,7 +152,7 @@ def _run_error_codes(run):
     return {name: value for name, value in found.items() if value} or None
 
 
-# Whether the run of a failed invocation was read, as a closed value (from 1.0.79): a run was
+# Whether the run of a failed invocation was read, as a closed value (from 1.0.89): a run was
 # read; the thread was read and held none; no run was ever requested; or the read could not
 # say. A failure with no provider code is then known to be one of these.
 RUN_READ_RUN = "run"
@@ -847,7 +847,7 @@ async def _execute_foundry_agent(
             run_error = _run_error_codes(latest)
             if run_error:
                 invoke_error.provider_run_error = run_error
-            # Whether there was a run to read codes from (from 1.0.79; run 18: OWEB-02).
+            # Whether there was a run to read codes from (from 1.0.89; run 18: OWEB-02).
             invoke_error.provider_run_read = run_read
             raise
 

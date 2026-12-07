@@ -882,7 +882,7 @@ def completed_work_answer_plan(raw, *, retained):
     return plan
 
 
-# What a compose step is told when steps it read stayed unavailable and were left out (1.0.79).
+# What a compose step is told when steps it read stayed unavailable and were left out (1.0.89).
 # The steps are named by their capabilities' labels, from the registry.
 UNAVAILABLE_SOURCE_ANSWER_NOTE = (
     'These planned steps stayed unavailable after they were retried, so their results are not '
@@ -3593,7 +3593,7 @@ def build_failure(
     """Only application-owned text may cross a failure boundary.
 
     ``retry_after_seconds`` is the wait a provider asked for before the request is made again,
-    in whole seconds (from 1.0.79). It is kept only on a failure that passes.
+    in whole seconds (from 1.0.89). It is kept only on a failure that passes.
     """
     code = code if code in FAILURE_MESSAGES else 'step_failed'
     result = {'code': code, 'message': FAILURE_MESSAGES[code]}
@@ -3732,7 +3732,7 @@ TRANSIENT_FAILURE_CODES = frozenset({
 RATE_LIMIT_FAILURE_CODES = frozenset({'provider_rate_limited'})
 RATE_LIMIT_RETRY_WAIT_SECONDS = 60
 TRANSIENT_PROVIDER_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
-# The longest provider Retry-After a failure keeps (from 1.0.79). It is the same bound the
+# The longest provider Retry-After a failure keeps (from 1.0.89). It is the same bound the
 # model endpoint diagnostics read it with.
 MAX_PROVIDER_RETRY_AFTER_SECONDS = 300
 
@@ -3749,7 +3749,7 @@ def failure_is_transient(failure):
 def transient_retry_wait_seconds(failure, default):
     """How long a step waits before its retry in place.
 
-    The wait the provider asked for, where it gave one (from 1.0.79); otherwise a minute for a
+    The wait the provider asked for, where it gave one (from 1.0.89); otherwise a minute for a
     request limit, and ``default`` for any other failure.
     """
     failure = failure if isinstance(failure, dict) else {}

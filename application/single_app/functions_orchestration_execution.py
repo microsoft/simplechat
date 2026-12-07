@@ -532,7 +532,7 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 transient_check = stage == "completeness_check" and is_transient_model_error(exc)
                 # A rate limit, an outage, a timeout or a lost connection passes: the step that
                 # made this request settles as failed with its typed code and is retried after
-                # the provider's wait (from 1.0.79). Before, it ended the turn as model_failed
+                # the provider's wait (from 1.0.89). Before, it ended the turn as model_failed
                 # and left the step running (run 18: FDA-11).
                 provider = None if transient_check else model_provider_failure(exc)
                 if transient_check or provider is not None or isinstance(exc, (OpenAIError, AzureError)):
