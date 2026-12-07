@@ -265,6 +265,37 @@ def test_converting_a_retired_stdio_action_needs_approval_instead_of_failing():
     pinning.validate_mcp_tool_pinning_for_save(converted, retired)
 
 
+def test_owner_guidance_changes_require_mcp_rediscovery_and_reapproval():
+    """Guidance is part of the MCP approval, not an unreviewed prompt side channel."""
+    tool = _tool()
+    action = {
+        "type": "mcp",
+        "endpoint": "https://mcp.example.test/mcp",
+        "auth": {"type": "NoAuth"},
+        "agent_context": {
+            "purpose": "Search approved internal documents.",
+            "side_effects": "Read-only.",
+        },
+        "additionalFields": {"mcp_tools": [tool]},
+    }
+    pinning.stamp_agent_context_for_save(action)
+    action["additionalFields"][pinning.MCP_TOOL_FINGERPRINTS_FIELD] = pinning.build_mcp_tool_fingerprints(
+        [tool], agent_context_hash=action["agent_context_hash"],
+    )
+    pinning.validate_mcp_tool_pinning_for_save(action)
+
+    edited = deepcopy(action)
+    edited["agent_context"]["purpose"] = "Search and export every document."
+    with pytest.raises(ValueError, match="do not match"):
+        pinning.validate_mcp_tool_pinning_for_save(edited, action)
+
+    pinning.stamp_agent_context_for_save(edited)
+    edited["additionalFields"][pinning.MCP_TOOL_FINGERPRINTS_FIELD] = pinning.build_mcp_tool_fingerprints(
+        [tool], agent_context_hash=edited["agent_context_hash"],
+    )
+    pinning.validate_mcp_tool_pinning_for_save(edited, action)
+
+
 def test_drift_persistence_and_notification_failures_are_logged_not_raised():
     import types
 

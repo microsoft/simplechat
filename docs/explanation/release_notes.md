@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.86)**
+
+#### New Features
+
+*   **Agents Receive Trusted Action-Selection Guidance**
+    *   Action owners can add optional purpose, use, avoid, prerequisite, side-effect, and example guidance once in the Action Editor instead of copying it into each agent's instructions.
+    *   The agent receives that guidance only after the action is enabled, authorized, successfully loaded, and hash-verified. The reference uses the callable function names that the loaded kernel actually exposes.
+    *   MCP and OpenAPI descriptions and schemas remain in existing tool definitions. They are not copied into system instructions, and editing MCP guidance requires the same rediscovery and approval as changing selected tools.
+    *   A bounded server-rendered preview shows action-owner guidance. The full reference is capped at 6,000 characters and tells the agent to answer without an action when no entry applies.
+    *   (Ref: `functions_action_guidance.py`, `semantic_kernel_loader.py`, `functions_mcp_tool_pinning.py`, `test_agent_loaded_action_context.py`, `test_agent_action_selection_evaluation.py`, `ACTION_SELECTION_CONTEXT.md`)
+
 ### **(v1.0.85)**
 
 #### Bug Fixes

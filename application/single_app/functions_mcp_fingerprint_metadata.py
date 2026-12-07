@@ -58,4 +58,7 @@ def normalize_mcp_tool_fingerprints(value: Any) -> Dict[str, Any]:
         },
         "discovered_at": str(value.get("discovered_at") or "").strip(),
     }
+    agent_context_hash = str(value.get("agent_context_hash") or "").strip().lower()
+    if agent_context_hash:
+        normalized["agent_context_hash"] = agent_context_hash
     return normalized if normalized["manifest_hash"] and normalized["discovered_at"] else {}

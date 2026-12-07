@@ -66,6 +66,7 @@ from model_endpoint_clients import (
     resolve_openai_style_request_api_version,
 )
 from functions_appinsights import log_event, get_appinsights_logger
+from functions_action_guidance import build_agent_action_reference, verified_agent_context
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCaptureError, require_invocation_capture,
 )
@@ -1580,7 +1581,7 @@ def load_agent_specific_plugins(
     """
     if not plugin_names:
         debug_print(f"[SK_LOADER] No plugin names provided to load_agent_specific_plugins")
-        return
+        return []
         
     print(f"[SK_LOADER] Loading {len(plugin_names)} agent-specific plugins: {plugin_names}")
     
@@ -1676,7 +1677,7 @@ def load_agent_specific_plugins(
             print(f"[SK_LOADER] Warning: No plugin manifests found for names/IDs: {plugin_names}")
             print(f"[SK_LOADER] Available plugin names: {[p.get('name') for p in all_plugin_manifests]}")
             print(f"[SK_LOADER] Available plugin IDs: {[p.get('id') for p in all_plugin_manifests]}")
-            return
+            return []
             
         print(f"[SK_LOADER] Found {len(plugin_manifests)} plugin manifests to load")
         
@@ -1728,8 +1729,7 @@ def load_agent_specific_plugins(
             if has_request_context():
                 failures = sorted(set(failures) | set(getattr(g, "action_recovery_excluded_keys", ())))
             raise ActionLoadRequired(recovery_manifests, failures)
-        if before_plugins_load is not None:
-            return plugin_manifests
+        return _loaded_agent_manifests(kernel, plugin_manifests)
         
     except (AgentCredentialReentryRequired, ActionLoadRequired, ActionRecoveryError, ActionCredentialsRequired, M365PolicyError, ImportError, PermissionError):
         raise
@@ -1754,7 +1754,7 @@ def load_agent_specific_plugins(
         ]
         if failures:
             raise ActionLoadRequired(recovery_manifests, failures) from e
-        return
+        return _loaded_agent_manifests(kernel, plugin_manifests)
 
 
 def _preflight_m365_plugin_manifests(plugin_manifests):
@@ -2021,6 +2021,62 @@ def _load_agent_plugins_original_method(kernel, plugin_manifests, mode_label="gl
         print(f"[SK_LOADER] Error loading agent-specific plugins: {e}")
         log_event(f"[SK_LOADER] Error loading agent-specific plugins: {e}", level=logging.ERROR, exceptionTraceback=True)
 
+def _loaded_action_function_names(kernel, manifest):
+    """Return only the exact function names the loaded kernel exposes to the model."""
+    if not isinstance(manifest, dict):
+        return []
+    plugin_name = runtime_plugin_name(kernel, manifest)
+    plugin = kernel.plugins.get(plugin_name)
+    functions = getattr(plugin, "functions", {}) if plugin is not None else {}
+    if not isinstance(functions, dict) or not functions:
+        return []
+    names = []
+    for function in functions.values():
+        metadata = getattr(function, "metadata", None)
+        qualified_name = getattr(metadata, "fully_qualified_name", "")
+        if isinstance(qualified_name, str) and qualified_name.strip():
+            names.append(qualified_name.strip())
+    return sorted(set(names))
+
+
+def _loaded_agent_manifests(kernel, plugin_manifests):
+    """Return manifests only when their runtime plugin has at least one callable function."""
+    return [
+        manifest for manifest in plugin_manifests or []
+        if isinstance(manifest, dict) and _loaded_action_function_names(kernel, manifest)
+    ]
+
+
+def _build_loaded_action_context(kernel, plugin_manifests) -> str:
+    """Build a bounded reference block from verified owner guidance and loaded functions."""
+    entries = []
+    for order, manifest in enumerate(plugin_manifests or []):
+        function_names = _loaded_action_function_names(kernel, manifest)
+        if not function_names:
+            continue
+        context, verified = verified_agent_context(manifest)
+        if manifest.get("agent_context") and not verified:
+            log_event(
+                "[SK_LOADER] Action guidance omitted: hash mismatch",
+                extra={"action_name": manifest.get("name"), "action_id": manifest.get("id")},
+                level=logging.WARNING,
+            )
+            continue
+        if context:
+            entries.append({
+                "order": order,
+                "action_name": manifest.get("name"),
+                "function_names": function_names,
+                "context": context,
+            })
+    context, truncated, included, omitted = build_agent_action_reference(entries)
+    if truncated:
+        log_event(
+            "[SK_LOADER] Action guidance truncated",
+            extra={"included_actions": included, "omitted_actions": omitted},
+            level=logging.WARNING,
+        )
+    return context
 
 def _extract_sql_schema_for_instructions(kernel) -> str:
     """
@@ -2588,6 +2644,14 @@ def load_single_agent_for_kernel(
                 raise
             if invocation_capture is not None:
                 captured_plugins = prepared_plugins
+
+            action_context = _build_loaded_action_context(kernel, prepared_plugins)
+            if action_context:
+                agent_config["instructions"] = (
+                    agent_config.get("instructions", "")
+                    + "\n\n"
+                    + action_context
+                )
 
             # Auto-inject SQL database schema into agent instructions if SQL plugins are loaded
             try:

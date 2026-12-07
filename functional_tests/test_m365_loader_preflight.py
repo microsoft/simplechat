@@ -680,7 +680,9 @@ def test_registration_exception_fallback_returns_or_preserves_explicit_failure(l
 
     if recovered:
         result = runtime.loader.load_agent_specific_plugins(kernel, ["fixture-calendar"], {})
-        assert result is None
+        assert len(result) == 1
+        assert result[0]["id"] == "fixture-calendar"
+        assert result[0]["name"] == "FED-fixture-calendar"
         alias = runtime_plugin_name(kernel, action)
         assert "create_calendar_invite" in kernel.plugins[alias].functions
     else:
