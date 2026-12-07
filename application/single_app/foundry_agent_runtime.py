@@ -152,6 +152,17 @@ def _run_error_codes(run):
     return {name: value for name, value in found.items() if value} or None
 
 
+# Whether the run of a failed invocation was read, as a closed value (from 1.0.79): a run was
+# read; the thread was read and held none; no run was ever requested; or the read could not
+# say. A failure with no provider code is then known to be one of these.
+RUN_READ_RUN = "run"
+RUN_READ_NO_RUN = "no_run"
+RUN_READ_NOT_STARTED = "not_started"
+RUN_READ_UNKNOWN = "unknown"
+RUN_READ_STATES = frozenset({RUN_READ_RUN, RUN_READ_NO_RUN, RUN_READ_NOT_STARTED, RUN_READ_UNKNOWN})
+_CLOSE_OUTCOME_RUN_READ = {"run": RUN_READ_RUN, "not_started": RUN_READ_NOT_STARTED}
+
+
 class FoundryAgentUserAuthenticationRequired(FoundryAgentInvocationError):
     """Raised when delegated Foundry access needs user consent or sign-in."""
 
@@ -713,7 +724,7 @@ async def _close_failed_invocation(captured_runs, runs):
         },
         level=logging.WARNING if outcome in ("open", "refused") else logging.INFO,
     )
-    return latest
+    return latest, _CLOSE_OUTCOME_RUN_READ.get(outcome, RUN_READ_UNKNOWN)
 
 
 async def _execute_foundry_agent(
@@ -829,12 +840,15 @@ async def _execute_foundry_agent(
             # under capture is closed from what the same read proves (from 1.0.23).
             runs = original_runs or getattr(client.agents, "runs", None)
             if captured_runs is None:
-                latest = (await _read_latest_run(runs, getattr(delegation_thread, "id", None)))[1]
+                read, latest = await _read_latest_run(runs, getattr(delegation_thread, "id", None))
+                run_read = RUN_READ_UNKNOWN if not read else RUN_READ_RUN if latest is not None else RUN_READ_NO_RUN
             else:
-                latest = await _close_failed_invocation(captured_runs, runs)
+                latest, run_read = await _close_failed_invocation(captured_runs, runs)
             run_error = _run_error_codes(latest)
             if run_error:
                 invoke_error.provider_run_error = run_error
+            # Whether there was a run to read codes from (from 1.0.79; run 18: OWEB-02).
+            invoke_error.provider_run_read = run_read
             raise
 
         if invocation_capture is not None:

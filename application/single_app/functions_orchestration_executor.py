@@ -65,6 +65,7 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
+from functions_orchestration_model_failures import ModelProviderUnavailableError
 from functions_orchestration_output_wait import (
     STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
 )
@@ -73,8 +74,8 @@ from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
     CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
-    DEPENDENCY_PLAN_CONTRACT_VERSION, admitted_export_pairs, external_effect_capability_ids, get_capability,
-    resolve_available_capability_ids,
+    DEPENDENCY_PLAN_CONTRACT_VERSION, admitted_export_pairs, approval_floor_capability_ids,
+    external_effect_capability_ids, get_capability, resolve_available_capability_ids,
 )
 from functions_orchestration_result_contracts import (
     InputBinding, PartialInputNotAcceptedError, ProducerIdentity, ResultContractError, ResultRef, TaskResult, digest,
@@ -134,12 +135,32 @@ _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
 # pause is interruptible and never extends past the step or run deadline.
 _TRANSIENT_RETRY_DELAY_SECONDS = 1.5
 _TRANSIENT_RETRY_SUMMARY = 'Retrying after a temporary service error.'
+# A step result's mark that the step failed on its own model request, on a provider condition
+# that passes (from 1.0.79). Read only by the retry in place; never saved with the step.
+MODEL_REQUEST_FAILED = 'model_request_failed'
+
+
+def _model_request_retry_admitted(step, result):
+    """Whether a step whose model request met a provider condition that passes may make it again.
+
+    The request was the step's own and the provider never judged it, so the step runs again
+    after the provider's wait (from 1.0.79), as a read-only step does. A step that acts outside
+    the conversation, or needs the person to start it, is not run again by the server.
+    """
+    return (
+        isinstance(result, dict) and result.get(MODEL_REQUEST_FAILED) is True
+        and step.get('capability_id') not in external_effect_capability_ids() | approval_floor_capability_ids()
+    )
 
 
 def _should_retry_transient(step, result, step_cancel):
-    """Whether a failed read-only step should get its single transient-failure retry."""
+    """Whether a failed step should get its single transient-failure retry.
+
+    A read-only step (``retry_on_transient``) gets it for any transient failure. Any other step
+    gets it when the failure was its own model request's (``_model_request_retry_admitted``).
+    """
     capability = get_capability(step.get('capability_id'))
-    if not capability or not capability.get('retry_on_transient'):
+    if not capability or not (capability.get('retry_on_transient') or _model_request_retry_admitted(step, result)):
         return False
     if not isinstance(result, dict) or result.get('status') != STEP_STATUS_FAILED:
         return False
@@ -199,12 +220,18 @@ def _partial_input_log_fields(error):
 
 
 def _log_transient_retry(context, step, result):
+    failure = (result or {}).get('failure') or {}
     log_event(
         f'{_LOG_PREFIX} Retrying a read-only step after a transient failure.',
         extra={
             **_step_log_context(context, step),
-            'failure_code': ((result or {}).get('failure') or {}).get('code'),
-            'provider_status': ((result or {}).get('failure') or {}).get('provider_status'),
+            'failure_code': failure.get('code'),
+            'provider_status': failure.get('provider_status'),
+            # Whether the step's own model request failed, and the wait before the retry
+            # (from 1.0.79): the provider's, a minute for a limit, or the short default.
+            'model_request_failed': (result or {}).get(MODEL_REQUEST_FAILED) is True,
+            'retry_after_seconds': failure.get('retry_after_seconds'),
+            'wait_seconds': transient_retry_wait_seconds(failure, _TRANSIENT_RETRY_DELAY_SECONDS),
         },
         level=logging.WARNING,
     )
@@ -1261,6 +1288,25 @@ def _run_dependency_step(
         return result
     except (MixedSourceCancellationError, OrchestrationExecutionStopped):
         raise
+    except ModelProviderUnavailableError as exc:
+        # The step's own model request met a rate limit, an outage, a timeout or a lost
+        # connection. The step is settled here as failed with that typed code, never left
+        # running (from 1.0.79; run 18: FDA-11), and the retry in place waits the provider.
+        failure = safe_failure(exc.failure)
+        log_event(
+            f"{_LOG_PREFIX} A step's model request met a provider condition that passes.",
+            level=logging.WARNING,
+            extra={
+                **_step_log_context(context, step), 'failure_code': failure['code'],
+                'provider_status': failure.get('provider_status'),
+                'retry_after_seconds': failure.get('retry_after_seconds'), 'stage': exc.stage,
+            },
+        )
+        failed = build_step_result(
+            status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
+        )
+        failed[MODEL_REQUEST_FAILED] = True
+        return failed
     except Exception as exc:
         _raise_dependency_service_failure(step, exc)
         if isinstance(exc, OrchestrationFilePolicyError):

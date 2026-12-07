@@ -54,6 +54,7 @@ from functions_orchestration_deliverables import build_deliverable_availability
 from functions_orchestration_events import build_model_reasoning_metadata
 from functions_orchestration_result_contracts import InputBinding
 from functions_model_catalog import TASKS, ModelCatalogError
+from functions_orchestration_model_failures import call_after_provider_wait
 from functions_orchestration_model_routing import (
     DEPENDENCY_ROUTING_INSTRUCTIONS, ROUTING_INSTRUCTIONS, assign_step_models, authorized_routing_candidates,
 )
@@ -1427,10 +1428,15 @@ def resolve_conversation_request(
     for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
-            reply, usage = _call_planner(
-                client, deployment, names.outbound(messages),
-                max_tokens=RESOLUTION_MAX_TOKENS, temperature=0,
-                require_complete_response=True,
+            # A rate limit or an outage on this call is waited out once, then the call is made
+            # again (from 1.0.79; run 18: FDA-11, OIG-04).
+            reply, usage = call_after_provider_wait(
+                lambda: _call_planner(
+                    client, deployment, names.outbound(messages),
+                    max_tokens=RESOLUTION_MAX_TOKENS, temperature=0,
+                    require_complete_response=True,
+                ),
+                stage='request_resolution', extra={'attempt': attempt},
             )
         except (APIError, PlannerError) as exc:
             reason = exc.reason if isinstance(exc, PlannerResponseError) else 'model_request_failed'
@@ -2559,9 +2565,15 @@ def plan_request(
     for attempt in range(1, PLAN_REPAIR_ATTEMPTS + 2):
         exchange.call(reply_budget=reply_tokens)
         try:
-            reply, usage = _call_planner(
-                client, deployment, names.outbound(messages), max_tokens=reply_tokens,
-                require_complete_response=True,
+            # A rate limit or an outage on this call is waited out once, then the call is made
+            # again (from 1.0.79; run 18: FDA-11, OIG-04). A second failure ends planning as
+            # before.
+            reply, usage = call_after_provider_wait(
+                lambda: _call_planner(
+                    client, deployment, names.outbound(messages), max_tokens=reply_tokens,
+                    require_complete_response=True,
+                ),
+                stage='model_request', extra={**correlation, 'attempt': attempt, 'revision': revision},
             )
         except (PlannerError, APIError, AzureError) as exc:
             if isinstance(exc, PlannerResponseError) and exc.finish_reason == 'length':

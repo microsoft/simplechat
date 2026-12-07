@@ -58,14 +58,14 @@ from functions_orchestration_plan_successor import (
 )
 from functions_orchestration_output_store import OutputError, build_output_cleanup_intent
 from functions_orchestration_registry import (
-    CAPABILITY_ACTION_INVOKE, CAPABILITY_WORKFLOW_RESULTS, admitted_export_pairs, external_effect_capability_ids,
-    get_capability,
+    CAPABILITY_ACTION_INVOKE, CAPABILITY_WORKFLOW_RESULTS, admitted_export_pairs,
+    answer_without_when_unavailable_capability_ids, external_effect_capability_ids, get_capability,
 )
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, M365_STEP_FAILURE_CODES, PlanValidationError, build_failure,
     COMPLETED_WORK_ANSWER_ID, available_information_plan, build_step_result, completed_work_answer_plan,
-    failure_repeats_on_retry, generated_plan_admission_stamp, is_legacy_plan,
-    safe_failure, step_input_specs, summarize_plan,
+    failure_is_transient, failure_repeats_on_retry, generated_plan_admission_stamp, is_legacy_plan,
+    safe_failure, step_input_specs, summarize_plan, unavailable_gather_answer_plan,
 )
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, ResultRef, TaskResult, uses_available_information,
@@ -620,11 +620,15 @@ def _available_information_continuation_plan(record):
     its narrative steps reading partial results, or, where only a file could not be made,
     the approved plan with that file's content written as the reply (from 0.261.549).
     Otherwise it is the plan the planner wrote for this attempt and the server accepted,
-    which is saved on the attempt (from 0.261.552). Whoever wrote it, it passes
-    ``check_successor_plan``.
+    which is saved on the attempt (from 0.261.552). Where the only steps that did not
+    complete are a web search that stayed unavailable and the answer that read it, the
+    server writes the approved plan answered without that search (from 1.0.79). Whoever
+    wrote it, it passes ``check_successor_plan``.
     """
     return _checked_successor(
         record, _partial_input_continuation_plan(record) or _completed_work_continuation_plan(record),
+    ) or _checked_successor(
+        record, _unavailable_gather_continuation_plan(record),
     ) or _planner_revised_continuation_plan(record)
 
 
@@ -780,6 +784,30 @@ def _completed_work_continuation_plan(record):
     return plan
 
 
+def _unavailable_gather_continuation_plan(record):
+    """``unavailable_gather_answer_plan`` for a failed attempt whose gathering stayed unavailable.
+
+    The steps left out are the failed steps of a capability an answer may be written without
+    (``answer_without_when_unavailable``), each failed on a provider condition that passes.
+    Never for an attempt that is itself such a continuation, so one cannot follow another.
+    """
+    if record.get('status') != 'failed' or record.get('available_information_continuation') is True:
+        return None
+    try:
+        saved = {step['step_id']: step for step in _execution_steps(record)}
+        retained = {step_id for step_id, step in saved.items() if step.get('status') in _retained_statuses(record)}
+        retained -= _reuse_invalidated_by_rerun(record, retained)
+        allowed = answer_without_when_unavailable_capability_ids()
+        unavailable = {
+            step_id for step_id, step in saved.items()
+            if step.get('status') == 'failed' and step.get('capability_id') in allowed
+            and failure_is_transient(step.get('failure'))
+        }
+        return unavailable_gather_answer_plan(record['plan'], retained=retained, unavailable=unavailable)
+    except (CheckpointError, PlanValidationError, ResultContractError, KeyError, TypeError, ValueError):
+        return None
+
+
 def _partial_input_continuation_plan(record):
     """Only change failed narrative consumers; every retained producer stays identical."""
     saved = {step['step_id']: step for step in _execution_steps(record)}
@@ -908,6 +936,11 @@ def recovery_projection(record):
         # or not the same plan may also be tried again.
         reason in (None, 'retry_would_repeat')
         and _checked_successor(record, _completed_work_continuation_plan(record)) is not None
+    ) or (
+        # Only a web search stayed unavailable after its retries: the answer can be written
+        # from the other results, and says the search was not available (from 1.0.79).
+        reason is None
+        and _checked_successor(record, _unavailable_gather_continuation_plan(record)) is not None
     )
     if answer_held(record):
         # A held answer is delivered by the same plan again, or replaced by the planner's

@@ -229,7 +229,7 @@ from functions_orchestration_progress import (
     ANSWER_STATES_GAP_CODE, OFFER_PATH_RETRY_REQUEST, OFFER_PATH_RUN_READ, OFFER_PATH_STREAM_END,
     OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation,
     log_automatic_continuation,
-    log_continuation_offer, one_turn_enabled, reactive_loop_enabled,
+    log_continuation_offer, one_turn_enabled, reactive_loop_enabled, repeated_correction_finding,
 )
 from functions_orchestration_turn_ledger import (
     open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
@@ -2550,6 +2550,12 @@ def _step_findings(record, steps, turn_ledger, authorize):
                 **finding, 'author': 'planner', 'code': ANSWER_STATES_GAP_CODE,
                 'detail': {'the_answer_met_these_only_by_stating_what_was_not_found': stated},
             }
+        repeated = repeated_correction_finding(row)
+        if repeated is not None:
+            # The answer's check returned a finding its correction was already given, so the
+            # attempt is not checked again; the planner is given what the check found (from
+            # 1.0.79). The requirements and the check's reasons, as the run saved them.
+            finding = {**finding, **repeated}
         if finding:
             findings[row['step_id']] = finding
     return findings

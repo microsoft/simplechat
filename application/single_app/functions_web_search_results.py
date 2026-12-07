@@ -6,7 +6,8 @@ read what it returned: they replace Foundry's citation placeholders with links t
 sources they annotate, and they describe a provider failure by its type and HTTP status
 without keeping any provider text. Both ordinary chat and orchestration use them.
 
-Version: 0.261.134
+Version: 1.0.79
+Run status, incomplete reason, run read state and cause types in a failure's facts: 1.0.79
 """
 
 import asyncio
@@ -20,6 +21,12 @@ FOUNDRY_CITATION_MARKER_PATTERN = re.compile(r'【[^】]{0,40}†[^】]{0,80}】
 _CONNECTION_ERROR_NAMES = frozenset({
     'ServiceRequestError', 'APIConnectionError', 'ClientConnectorError', 'ClientConnectionError',
 })
+# A provider's run code, status or reason is a short word; a type name is an identifier.
+_PROVIDER_NAME = re.compile(r'[a-z][a-z0-9_]{0,63}')
+_TYPE_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,79}')
+# Whether the failed search's run was read (foundry_agent_runtime.RUN_READ_STATES).
+_RUN_READ_STATES = frozenset({'run', 'no_run', 'not_started', 'unknown'})
+_CAUSE_DEPTH = 6
 
 
 def link_foundry_citation_markers(content, citations):
@@ -59,30 +66,57 @@ def format_linked_search_results(heading, content, citations):
     )
 
 
+def _provider_name(value):
+    return value if isinstance(value, str) and _PROVIDER_NAME.fullmatch(value) else None
+
+
 def describe_web_search_exception(exc):
-    """Structured facts about a provider failure: its type and HTTP status, never its text."""
+    """Structured facts about a provider failure: its type and HTTP status, never its text.
+
+    From 1.0.79 also the provider run's status and ``incomplete_details.reason``, whether a
+    run was read at all (``provider_run_read``), and the type names along the error's cause
+    chain (``cause_types``). In run 18 six searches failed with no status and no provider
+    code, and nothing recorded said why (OWEB-02). Every value is a closed name; no text.
+    """
     status = None
     timeout = False
     connection = False
     provider_code = None
+    run_status = None
+    incomplete_reason = None
+    run_read = None
+    cause_types = []
+    seen = set()
     current = exc
-    for _depth in range(4):
-        if current is None:
+    for _depth in range(_CAUSE_DEPTH):
+        if current is None or id(current) in seen:
             break
+        seen.add(id(current))
+        name = type(current).__name__
+        if _TYPE_NAME.fullmatch(name):
+            cause_types.append(name)
+        if _depth >= 4:
+            current = current.__cause__ or current.__context__
+            continue
         code = getattr(current, 'status_code', None)
         if not isinstance(code, int):
             code = getattr(getattr(current, 'response', None), 'status_code', None)
         if status is None and isinstance(code, int) and not isinstance(code, bool) and 400 <= code <= 599:
             status = code
-        name = type(current).__name__
         if isinstance(current, (TimeoutError, asyncio.TimeoutError)) or 'Timeout' in name:
             timeout = True
         if isinstance(current, ConnectionError) or name in _CONNECTION_ERROR_NAMES:
             connection = True
         run_error = getattr(current, 'provider_run_error', None)
-        if provider_code is None and isinstance(run_error, dict) and isinstance(run_error.get('code'), str):
-            # Why the provider's own run ended, as the provider names it (from 1.0.2).
-            provider_code = run_error['code'][:64]
+        if isinstance(run_error, dict):
+            if provider_code is None and isinstance(run_error.get('code'), str):
+                # Why the provider's own run ended, as the provider names it (from 1.0.2).
+                provider_code = run_error['code'][:64]
+            run_status = run_status or _provider_name(run_error.get('status'))
+            incomplete_reason = incomplete_reason or _provider_name(run_error.get('incomplete_reason'))
+        read = getattr(current, 'provider_run_read', None)
+        if run_read is None and isinstance(read, str) and read in _RUN_READ_STATES:
+            run_read = read
         current = current.__cause__ or current.__context__
     return {
         'error_type': type(exc).__name__,
@@ -90,4 +124,8 @@ def describe_web_search_exception(exc):
         'provider_timeout': timeout,
         'provider_connection': connection,
         'provider_code': provider_code,
+        'provider_run_status': run_status,
+        'provider_incomplete_reason': incomplete_reason,
+        'provider_run_read': run_read,
+        'cause_types': cause_types,
     }
