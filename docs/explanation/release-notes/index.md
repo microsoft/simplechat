@@ -20,7 +20,8 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.60 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.63 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.46 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.28 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.27 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.26 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.23 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -458,7 +459,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.60)**
+### **(v1.0.63)**
 
 #### New Features
 
@@ -484,6 +485,24 @@ This page includes the latest release notes inline. Older release sections are s
     *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
+### **(v1.0.61)**
+
+#### Bug Fixes
+
+*   **Appearance Settings No Longer Stop A Run In Flight**
+    *   A run is bound to the settings it started with, and its next attempt is refused when they change. In one test run, an administrator turned off the app title on public pages, and two turns lost their next attempt.
+    *   The binding now leaves out the 48 settings of the Admin Settings Appearance group: branding, notices, the landing page, custom pages and external links. No orchestration module reads them. Every other setting still binds the run as before.
+    *   (Ref: `functions_settings_runtime_state.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_run17_settings_binding.py`, `RUN17_SETTINGS_BINDING_AND_SDK_LOGGING_FIX.md`)
+*   **An Attempt The Server Can Never Start Ends Instead Of Waiting**
+    *   When admission refused the server's own next attempt because its saved context changed, the attempt was handed back to the person as waiting for approval. Running it would have been refused again, and the page showed the turn as working for 50 minutes.
+    *   That attempt now ends as failed (`context_unavailable`), and the page shows the failure. Any other refusal is still handed back to the person. The 409 `recovery_unavailable` response now includes `reason_code`.
+    *   (Ref: `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `test_orchestration_run17_settings_binding.py`)
+*   **Azure SDK Request Logging Kept At Warning**
+    *   In one test run, the Azure SDK's own loggers sent 5.3 million records to Application Insights against the application's 26,000: one for every Cosmos DB, Search and identity request, and one for each telemetry upload.
+    *   Those loggers are now set to WARNING when Application Insights logging is set up, in the web app, the scheduler and after an admin settings save. Their warnings and errors still arrive. The application's own records and request telemetry are unchanged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_appinsights.py`, `test_orchestration_run17_settings_binding.py`)
 
 ### **(v1.0.57)**
 
@@ -659,14 +678,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Measured on a test deployment without Redis: 12–17 ms per streamed piece, down from 62–197 ms, and a ~350-word answer in about 11–13 s instead of about 37 s.
     *   Stream timing now reports the source check time and the time to the first answer text (`first_content_ms`).
     *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `functions_stream_timing.py`, `test_chat_stream_source_recheck_cost.py`, `CHAT_STREAM_SOURCE_RECHECK_SLOWDOWN_FIX.md`)
-
-### **(v1.0.28)**
-
-#### Bug Fixes
-
-*   **A Step After An Answer Is Published Cannot Report It As Failed**
-    *   After a run's answer was published and its record saved, three steps ran before the run was closed: refreshing the conversation's cited documents, mirroring the answer to a shared conversation and reporting token usage. An error one of them did not catch itself, such as a module it could not load, saved the run as failed and told the page its message was not saved, although the answer was published.
-    *   Each of the three steps now runs inside its own guard. An error is logged with its type, where it was raised and the step's stage (`conversation_touch`, `shared_thread_mirror`, `usage_report`). The next step still runs, and the page is told the saved outcome.
-    *   A failed mirror of an answer is now logged with the run's other records, with the run's hashed ids. A question's mirror keeps the collaboration record.
-    *   Codes, the error's type and its code location only: no message text or user identifier.
-    *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)

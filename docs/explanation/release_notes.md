@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.60)**
+### **(v1.0.63)**
 
 #### New Features
 
@@ -28,6 +28,24 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
+### **(v1.0.61)**
+
+#### Bug Fixes
+
+*   **Appearance Settings No Longer Stop A Run In Flight**
+    *   A run is bound to the settings it started with, and its next attempt is refused when they change. In one test run, an administrator turned off the app title on public pages, and two turns lost their next attempt.
+    *   The binding now leaves out the 48 settings of the Admin Settings Appearance group: branding, notices, the landing page, custom pages and external links. No orchestration module reads them. Every other setting still binds the run as before.
+    *   (Ref: `functions_settings_runtime_state.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_run17_settings_binding.py`, `RUN17_SETTINGS_BINDING_AND_SDK_LOGGING_FIX.md`)
+*   **An Attempt The Server Can Never Start Ends Instead Of Waiting**
+    *   When admission refused the server's own next attempt because its saved context changed, the attempt was handed back to the person as waiting for approval. Running it would have been refused again, and the page showed the turn as working for 50 minutes.
+    *   That attempt now ends as failed (`context_unavailable`), and the page shows the failure. Any other refusal is still handed back to the person. The 409 `recovery_unavailable` response now includes `reason_code`.
+    *   (Ref: `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `test_orchestration_run17_settings_binding.py`)
+*   **Azure SDK Request Logging Kept At Warning**
+    *   In one test run, the Azure SDK's own loggers sent 5.3 million records to Application Insights against the application's 26,000: one for every Cosmos DB, Search and identity request, and one for each telemetry upload.
+    *   Those loggers are now set to WARNING when Application Insights logging is set up, in the web app, the scheduler and after an admin settings save. Their warnings and errors still arrive. The application's own records and request telemetry are unchanged.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_appinsights.py`, `test_orchestration_run17_settings_binding.py`)
 
 ### **(v1.0.57)**
 

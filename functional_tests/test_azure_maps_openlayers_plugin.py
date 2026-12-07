@@ -1,7 +1,7 @@
 # test_azure_maps_openlayers_plugin.py
 """
 Functional test for the Azure Maps OpenLayers Semantic Kernel action.
-Version: 1.0.60
+Version: 1.0.63
 Implemented in: 0.241.053
 
 This test ensures that the Azure Maps action creates a secure inline map payload,
