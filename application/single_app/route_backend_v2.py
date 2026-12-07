@@ -249,6 +249,7 @@ from functions_cosmos_throughput import get_cosmos_resource_config
 from config import IS_DEVELOPMENT, VERSION
 from support_menu_config import has_visible_support_latest_features
 from swagger_wrapper import are_swagger_routes_registered, get_auth_security, swagger_route
+from functions_route_errors import log_route_exception
 
 logger = logging.getLogger(__name__)
 
@@ -2953,7 +2954,7 @@ def register_route_backend_v2_admin(bp):
                 level=logging.WARNING,
             )
             return (
-                jsonify({"error": f"That image could not be processed: {exc}"}),
+                jsonify({"error": "That image could not be processed."}),
                 400,
             )
 

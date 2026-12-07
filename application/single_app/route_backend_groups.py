@@ -34,6 +34,7 @@ from functions_settings import (
     is_group_workspace_file_download_enabled,
 )
 from swagger_wrapper import swagger_route, get_auth_security
+from functions_route_errors import log_route_exception
 
 # Roles that manage a group's settings, and so read its retention policy.
 GROUP_DETAILS_SETTINGS_ROLES = ("Owner", "Admin")
@@ -254,7 +255,8 @@ def register_route_backend_groups(bp):
 
         except Exception as e:
             print(f"Error in api_list_groups: {str(e)}")
-            return jsonify({"error": f"An error occurred while fetching your groups: {str(e)}"}), 500
+            log_route_exception('api_list_groups', e)
+            return jsonify({"error": "An error occurred while fetching your groups."}), 500
 
 
     @bp.route("/api/groups", methods=["POST"])
@@ -280,7 +282,8 @@ def register_route_backend_groups(bp):
         except PermissionError as ex:
             return jsonify({"error": str(ex)}), 403
         except Exception as ex:
-            return jsonify({"error": str(ex)}), 400
+            log_route_exception('api_create_group', ex)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 400
 
     @bp.route("/api/groups/<group_id>", methods=["GET"])
     @swagger_route(security=get_auth_security())

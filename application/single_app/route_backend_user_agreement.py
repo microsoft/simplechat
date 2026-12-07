@@ -7,6 +7,7 @@ from functions_public_workspaces import find_public_workspace_by_id
 from functions_activity_logging import log_user_agreement_accepted, has_user_accepted_agreement_today
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
+from functions_route_errors import log_route_exception
 
 
 def register_route_backend_user_agreement(bp):
@@ -163,5 +164,5 @@ def register_route_backend_user_agreement(bp):
             log_event(f"Error recording user agreement acceptance: {str(e)}", level=logging.ERROR)
             return jsonify({
                 "success": False,
-                "error": f"Failed to record acceptance: {str(e)}"
+                "error": "Failed to record acceptance."
             }), 500

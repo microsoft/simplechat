@@ -27,6 +27,7 @@ from functions_access_restriction import (
     public_access_restriction,
 )
 from functions_appinsights import log_event
+from functions_route_errors import log_route_exception
 from functions_settings import *
 from functions_debug import debug_print
 
@@ -630,7 +631,8 @@ def validate_bearer_token(token):
     except jwt.exceptions.InvalidTokenError as e:
         return False, f"Invalid token: {e}"
     except Exception as e:
-        return False, f"An unexpected error occurred during token validation: {e}"
+        log_route_exception('validate_bearer_token', e)
+        return False, "An unexpected error occurred during token validation."
 
 def _extract_easy_auth_claims():
     """Extract claims injected by App Service Authentication after token validation."""
