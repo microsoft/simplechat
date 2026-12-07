@@ -74,6 +74,17 @@ admin-settings-overview:
   width: 1600
   height: 900
 
+simplechat-1-0-overview:
+  type: video
+  title: "SimpleChat 1.0: Your work, orchestrated"
+  poster: "video-posters/simplechat-1-0-overview.png"
+  url: "https://www.youtube.com/watch?v=XEzQ7X0D_fQ"
+  caption: "The SimpleChat 1.0 overview: documents, agents, Microsoft 365 and the web, in one plan you approve."
+  group: start
+  width: 1920
+  height: 1080
+  duration: ""
+
 admin-video-series:
   type: video
   title: "Admin video series: deploy, configure, update, operate"

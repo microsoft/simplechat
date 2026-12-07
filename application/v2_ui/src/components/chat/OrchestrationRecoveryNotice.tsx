@@ -12,8 +12,8 @@ import {
     runPreparedOrchestrationRetry,
 } from '../../lib/orchestrationController';
 import {
-    isOrchestrationRunPending, isOrchestrationRunWaiting, normalizeOrchestrationAttempt,
-    type OrchestrationPlan, type PlanStatus,
+    isOrchestrationAttemptContinuing, isOrchestrationRunPending, isOrchestrationRunWaiting,
+    normalizeOrchestrationAttempt, type OrchestrationPlan, type PlanStatus,
 } from '../../lib/orchestration';
 import { legacyPlanErrorMessage } from '../../lib/orchestrationErrors';
 import { filesNeedPlanRetry } from '../../lib/orchestrationOutputs';
@@ -190,6 +190,25 @@ export function OrchestrationRecoveryNotice({
             onClose={() => setConfirmationVersion(null)}
         />
     ) : null;
+
+    if (failed && isOrchestrationAttemptContinuing(attempt) && !saved?.transportUnknown && !saved?.error && !legacy) {
+        // The server goes on with another attempt by itself, such as one that gathers more for
+        // an answer that said something was not found (from 1.0.82). This attempt is not the
+        // turn's end, so neither its failure nor Retry is shown. If no attempt follows, the
+        // server stops saying so and this notice shows the failure and its controls.
+        return (
+            <section aria-label="Orchestration recovery" data-testid="v2-orchestration-continuing"
+                className="mt-3 flex flex-wrap items-center gap-2 text-xs text-text-3">
+                <p role="status">Still working on this answer. Another attempt is gathering more and starts on its own.</p>
+                {replaced ? (
+                    <GlassButton size="sm" variant="ghost"
+                        onClick={() => openOrchestrationRecovery(conversationId, newer as string)}>
+                        View current attempt
+                    </GlassButton>
+                ) : null}
+            </section>
+        );
+    }
 
     if (replaced && !waiting && !saved?.transportUnknown && !saved?.error) {
         // The newer attempt carries the outcome now; its message replaces this one once saved.

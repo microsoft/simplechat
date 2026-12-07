@@ -12,6 +12,10 @@ SimpleChat is an open-source Flask application for grounded conversations, focus
 
 ## See it
 
+Watch the SimpleChat 1.0 overview on YouTube:
+
+<a href="https://www.youtube.com/watch?v=XEzQ7X0D_fQ"><img alt="SimpleChat 1.0: Your work, orchestrated. Watch the overview video on YouTube." src="https://img.youtube.com/vi/XEzQ7X0D_fQ/maxresdefault.jpg" width="640"></a>
+
 The Modern interface in light and dark mode:
 
 | Light | Dark |
