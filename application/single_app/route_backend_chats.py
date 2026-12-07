@@ -3704,7 +3704,7 @@ def _find_existing_validated_xsd_output(existing_outputs, contract):
 
 
 def _build_structured_artifact_rows_payload(output_format, function_results):
-    """The action result the agent named, serialized as the JSON/XML file (from 1.0.80).
+    """The action result the agent named, serialized as the JSON/XML file (from 1.0.90).
 
     ``None`` when no result was named; ``{'finding': code}`` when one was named but this
     turn's calls no longer resolve it, so the caller makes no file.
@@ -3905,7 +3905,7 @@ def maybe_create_assistant_file_generated_output(
     return output_metadata
 
 
-# The files whose rows the reply names (from 1.0.80); another format a request names, such as
+# The files whose rows the reply names (from 1.0.90); another format a request names, such as
 # Markdown, is not made by this contract and gets no note.
 OWED_FILE_NOTE_FORMATS = frozenset({'csv', 'json', 'xml', 'docx', 'pdf'})
 
@@ -3915,7 +3915,7 @@ def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_i
 
     ``file_created`` counts only an output in the owed format that did not fail. A failed
     export shows its own failure, and a withheld export its own notice, so neither gets the
-    reply's note (from 1.0.80).
+    reply's note (from 1.0.90).
     """
     owed = str(owed_format or '').strip().lower()
     if owed not in OWED_FILE_NOTE_FORMATS:
@@ -3936,7 +3936,7 @@ def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_i
 
 
 def note_owed_file_not_made(content, outcome):
-    """A written reply that owed a file the server did not make says so (from 1.0.80).
+    """A written reply that owed a file the server did not make says so (from 1.0.90).
 
     In run 18 (NASA-02 turn 3) a reply said its CSV was attached when none was made. An empty
     reply keeps its own note; ``content`` is returned unchanged when the file was made, failed
@@ -8620,7 +8620,7 @@ async def maybe_create_tabular_generated_output(
             return output_entries
     else:
         # The analysis's own complete row result is the file's rows. Typed checks only (from
-        # 1.0.80): the request's wording no longer decides whether these rows may be written.
+        # 1.0.90): the request's wording no longer decides whether these rows may be written.
         row_source_check = evaluate_generated_file_row_source(rows=rows)
         if not row_source_check.get('allowed'):
             reason_code = str(row_source_check.get('reason_code') or 'source_result_incomplete').strip()
@@ -27628,7 +27628,7 @@ def register_route_backend_chats(bp):
                             # The web results this turn gave the agent, when the person turned
                             # web search on, the file its reply owes, and the document results
                             # the chat's search gave it, from the person's selection or the
-                            # agent's assigned knowledge; zero when no search ran (from 1.0.80).
+                            # agent's assigned knowledge; zero when no search ran (from 1.0.90).
                             web_result_count=(
                                 len(web_search_citations_list or []) if web_search_enabled else None
                             ),
@@ -28385,7 +28385,7 @@ def register_route_backend_chats(bp):
                         accumulated_content = append_request_intent_withheld_notice(
                             accumulated_content, user_message, conversation_id,
                         )
-                    # A reply that owed a file the server did not make says so (from 1.0.80).
+                    # A reply that owed a file the server did not make says so (from 1.0.90).
                     # A schema-bound XML reply reports its own failure above.
                     owed_file_outcome = resolve_owed_file_outcome(
                         '' if xsd_generation_contract else requested_streamed_file_format,

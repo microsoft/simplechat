@@ -212,7 +212,7 @@ MARKDOWN_OUTPUT_REQUEST_PATTERNS = (
     re.compile(r'\b(?:in|as)\s+(?:a\s+)?(?:markdown|md)(?:\s+(?:document|file|report))?\b'),
 )
 
-# The rows of a generated file are the rows the reply names (from 1.0.80): the table in the
+# The rows of a generated file are the rows the reply names (from 1.0.90): the table in the
 # reply, or the result of one action the agent named by calling GeneratedFile.use_action_result.
 # The server no longer picks action rows itself, reaches back to an earlier turn, or reads the
 # request's wording to decide whether action rows may stand in for the reply.
@@ -455,7 +455,7 @@ def evaluate_generated_file_row_source(
     rows: Optional[Sequence[Dict[str, Any]]] = None,
     public_output_schema: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
-    """Whether a complete row result can be written as a file: typed checks only (from 1.0.80).
+    """Whether a complete row result can be written as a file: typed checks only (from 1.0.90).
 
     Rows must be present, and match the public output schema when one is declared. The
     request's wording is not read: it used to decide, from lists of phrases, whether rows could
@@ -800,7 +800,7 @@ def build_structured_artifact_rows_payload(
 ) -> Optional[Dict[str, Any]]:
     """Serialize the action result the agent named, for a JSON or XML reply that did not carry it.
 
-    ``None`` when no result was named (from 1.0.80): the server no longer picks action rows,
+    ``None`` when no result was named (from 1.0.90): the server no longer picks action rows,
     or rows from an earlier turn, for a reply that names none.
     """
     normalized_output_format = str(output_format or '').strip().lower()
@@ -850,7 +850,7 @@ def resolve_named_action_result(
     function_name: Any,
     plugin_name: Any = '',
 ) -> Dict[str, Any]:
-    """The rows of the action result an agent named, read from this turn's calls (from 1.0.80).
+    """The rows of the action result an agent named, read from this turn's calls (from 1.0.90).
 
     ``function_name`` is the function's name as the agent called it, without its plugin prefix;
     ``plugin_name``, when given, is the plugin named in the calls' records. Every successful

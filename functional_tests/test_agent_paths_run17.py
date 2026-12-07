@@ -184,7 +184,7 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background="", w
         },
     }
     tree = ast.parse(CHAT_ROUTE_FILE.read_text(encoding="utf-8"), filename=str(CHAT_ROUTE_FILE))
-    # The owed-file outcome and its note (from 1.0.80) run with the finalizer.
+    # The owed-file outcome and its note (from 1.0.90) run with the finalizer.
     names = {
         "finalize_resumed_agent_reply", "_build_assistant_file_output_handoff",
         "resolve_owed_file_outcome", "note_owed_file_not_made",

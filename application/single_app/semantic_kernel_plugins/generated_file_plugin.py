@@ -1,5 +1,5 @@
 # generated_file_plugin.py
-"""A typed way for an agent to name the rows of the file its reply owes (from 1.0.80).
+"""A typed way for an agent to name the rows of the file its reply owes (from 1.0.90).
 
 A reply that owes a CSV, JSON, XML, DOCX or PDF file gets its rows from what the agent names:
 the table in its reply, or one of its own action results from this turn, named here. Before

@@ -12,7 +12,7 @@ writes its reply. Nothing here reads the request or decides whether it is in sco
 
 When the person turned web search on for the turn and its results were given to the agent,
 the first decline in an invocation is returned to the agent as the typed finding
-``web_results_provided``, with the result count, instead of declining (from 1.0.80; in run 18
+``web_results_provided``, with the result count, instead of declining (from 1.0.90; in run 18
 AGT-05 declined a question its web results answered). A decline made again stands.
 """
 

@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for paged action rows, truncation disclosure, and carried guidance.
-Version: 1.0.80
-Implemented in: 0.260.011; rows from the result the agent names in 1.0.80
+Version: 1.0.90
+Implemented in: 0.260.011; rows from the result the agent names in 1.0.90
 
 A deployment test produced three defects that the log confirmed:
 
@@ -21,7 +21,7 @@ A deployment test produced three defects that the log confirmed:
 
 This test ensures overlapping pages of the action result an agent names collapse to
 distinct rows, truncated source results are disclosed on the artifact, earlier turns are
-never read for rows (from 1.0.80), and the guidance format falls back to the clarification
+never read for rows (from 1.0.90), and the guidance format falls back to the clarification
 the reply is answering.
 """
 
@@ -223,7 +223,7 @@ def test_structured_payload_reports_truncation():
 
 
 def test_earlier_turns_are_never_read_for_rows():
-    """From 1.0.80 a file's rows come from this turn's reply or a result it names, never earlier turns."""
+    """From 1.0.90 a file's rows come from this turn's reply or a result it names, never earlier turns."""
     print("Testing that no earlier turn is read...")
     try:
         assert 'prior_function_results_loader' not in inspect.signature(build_generated_file_export).parameters

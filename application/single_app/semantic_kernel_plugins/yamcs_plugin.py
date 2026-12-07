@@ -481,7 +481,7 @@ class YamcsPlugin(BasePlugin):
         payload.update(extra)
         return payload
 
-    # Qualified names a refused name's answer carries (from 1.0.80): one bounded page of the
+    # Qualified names a refused name's answer carries (from 1.0.90): one bounded page of the
     # instance's parameters, read as list_parameters reads them.
     QUALIFIED_NAME_PAGE_SIZE = 50
 
@@ -548,7 +548,7 @@ class YamcsPlugin(BasePlugin):
         refusal of the argument (``error_type: invalid_argument``), so the model can make
         the call again with a qualified name. The refusal carries a bounded page of the
         instance's qualified names, read as list_parameters reads them, or says, typed, that
-        the list could not be read (from 1.0.80; in run 18 AGT-02 did not reach the names).
+        the list could not be read (from 1.0.90; in run 18 AGT-02 did not reach the names).
         """
         stripped = [name.strip() for name in names]
         # An empty name is left to the function, which reports the name as required.

@@ -1,7 +1,7 @@
 # test_generated_file_structured_renderers.py
 """
 Functional tests for explicit complete-source generated-file serializers.
-Version: 1.0.80
+Version: 1.0.90
 Implemented in: 0.261.126
 
 Exercise production dispatch, independent readback, bounds, authorization,

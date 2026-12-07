@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for CSV artifacts built from the rows a reply names.
-Version: 1.0.80
-Implemented in: 0.260.007; the rows the reply names in 1.0.80
+Version: 1.0.90
+Implemented in: 0.260.007; the rows the reply names in 1.0.90
 
 Two customer conversations asked a telemetry agent to retrieve BatteryVoltage1 and create a
 CSV. The agent retrieved 900 authorized samples, but the published artifact held 3 rows in one
@@ -12,7 +12,7 @@ picked action rows itself, reached back to earlier turns for them, and decided f
 request's wording whether action rows could stand in for the reply. In run 18 (NASA-02 turn 3)
 that choice found no rows it would write, so no CSV was made, and the reply said one was.
 
-From 1.0.80 the file's rows are the rows the reply names: the table in the reply, or the rows of
+From 1.0.90 the file's rows are the rows the reply names: the table in the reply, or the rows of
 one of the agent's own action results from this turn, named with
 GeneratedFile.use_action_result. This test ensures that:
 - a named result supplies every row it returned, its pages merged and the turn's discovery
@@ -48,7 +48,7 @@ from functions_generated_file_exports import (  # noqa: E402
     resolve_pending_generated_file_format,
 )
 
-IMPLEMENTED_VERSION = '1.0.80'
+IMPLEMENTED_VERSION = '1.0.90'
 
 TELEMETRY_COLUMNS = (
     'generation_time_utc',
@@ -187,7 +187,7 @@ def test_a_reply_table_is_the_file_when_nothing_is_named():
 
 
 def test_action_rows_nobody_named_never_become_the_file():
-    """Before 1.0.80 the server chose these rows itself; now no file is made from them."""
+    """Before 1.0.90 the server chose these rows itself; now no file is made from them."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
     assert build_generated_file_export(
         'create a csv',

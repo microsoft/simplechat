@@ -640,7 +640,7 @@ class AgentExecution:
         self.settings = settings
         self.budget = budget if budget is not None else DelegationBudget()
         self.cancel_requested = cancel_requested
-        # What the person's turn gives the agent it was sent to (from 1.0.80): how many web
+        # What the person's turn gives the agent it was sent to (from 1.0.90): how many web
         # results reached it when the person turned web search on, the file the reply owes, and
         # how many document results the chat's search gave it (from the person's selection or
         # the agent's assigned knowledge).
@@ -699,7 +699,7 @@ class AgentExecution:
                 if frame.invocation_capture is not None:
                     frame.invocation_capture.refuse()
                 # A reply that owes a file is given GeneratedFile.use_action_result, which is
-                # added only to a kernel built for this invocation (from 1.0.80).
+                # added only to a kernel built for this invocation (from 1.0.90).
                 if _has_delegation_tool(selected) or frame.identity.supports_user_input or self.owed_file_format:
                     from functions_settings import get_settings
 

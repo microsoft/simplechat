@@ -77,7 +77,7 @@ def _kind(manifest):
 
 
 def describe_read_sources(agent):
-    """What an agent can read before it asks the person anything (from 1.0.80).
+    """What an agent can read before it asks the person anything (from 1.0.90).
 
     ``assigned_knowledge`` is the counts and flags of its enabled assigned knowledge, or
     ``None``. ``read_actions`` lists each attached action whose stored type only reads, or
@@ -105,7 +105,7 @@ def describe_read_sources(agent):
 
 
 def unconsulted_sources(read_sources, calls, *, knowledge_result_count=None):
-    """The agent's own sources, typed, while it has not consulted them (from 1.0.80).
+    """The agent's own sources, typed, while it has not consulted them (from 1.0.90).
 
     ``read_sources`` is ``describe_read_sources(agent)``, ``calls`` the invocation's
     ``(plugin, function)`` call record, and ``knowledge_result_count`` how many document results

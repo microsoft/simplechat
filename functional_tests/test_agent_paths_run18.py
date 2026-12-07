@@ -2,8 +2,8 @@
 # test_agent_paths_run18.py
 """
 Functional test for the run 18 agent-path fixes.
-Version: 1.0.80
-Implemented in: 1.0.80
+Version: 1.0.90
+Implemented in: 1.0.90
 
 This test ensures that:
 - the first AgentScope.decline_request in an invocation whose turn gave the agent web results
@@ -67,7 +67,7 @@ from test_guided_user_input import input_runtime, question_spec  # noqa: E402,F4
 from test_support.app_stubs import stubbed_app_imports  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
-IMPLEMENTED_VERSION = "1.0.80"
+IMPLEMENTED_VERSION = "1.0.90"
 EXPLANATION = {"explanation": "Launch schedules are outside this exercise review."}
 ANSWERS = {
     "revision": 1, "submission_id": "answers-once",

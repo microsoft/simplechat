@@ -2,8 +2,8 @@
 # test_tabular_phase3_public_schema_projection.py
 """
 Functional test for Phase 3 public schema projection and passthrough safety.
-Version: 1.0.80
-Implemented in: 0.250.173; request-order and unchanged-copy guard compatibility updated in 0.250.182; exhaustive Markdown updated in 0.250.201; typed row-source checks and named action rows in 1.0.80
+Version: 1.0.90
+Implemented in: 0.250.173; request-order and unchanged-copy guard compatibility updated in 0.250.182; exhaustive Markdown updated in 0.250.201; typed row-source checks and named action rows in 1.0.90
 
 This test ensures generated tabular artifacts expose only the persisted public
 schema while retaining internal checkpoint lineage, and that action rows become a
@@ -305,12 +305,12 @@ def test_exact_row_markdown_serializes_all_200_rows_and_eight_answers():
 
 def test_row_source_checks_and_generic_finalizer_guard():
     print("Testing row-source checks and generic finalizer guard...")
-    assert_app_version_at_least("1.0.80")
+    assert_app_version_at_least("1.0.90")
     rows = [{"Case": "A", "Amount": 100}]
     ordered_formats = get_requested_artifact_formats("Create XML and JSON files from these rows.")
     assert_equal(ordered_formats, ["xml", "json"], "format token request order")
 
-    # Typed checks only (from 1.0.80): rows present, and the public schema when one is declared.
+    # Typed checks only (from 1.0.90): rows present, and the public schema when one is declared.
     # The request's wording is no longer read to decide whether rows may become the file.
     allowed = evaluate_generated_file_row_source(rows=rows)
     assert_true(allowed["allowed"], "complete row result")

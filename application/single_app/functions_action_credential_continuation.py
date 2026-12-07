@@ -33,7 +33,7 @@ from functions_action_credentials import _continuation, authorize_conversation
 _journal = ContextVar("action_credential_journal", default=None)
 _call_id = agent_tool_call_id
 WAIT_MARKER = "simplechat_action_credentials_waiting"
-# Marks the thread message that gave the agent a finding in place of its reply (from 1.0.80).
+# Marks the thread message that gave the agent a finding in place of its reply (from 1.0.90).
 FINDING_MARKER = "simplechat_returned_finding"
 _services = None
 
@@ -48,7 +48,7 @@ class CredentialContinuationServices:
     # application, which imports this module.
     create_scope_plugin: Callable
     # Builds the plugin that lets an agent name one of its action results as the rows of the
-    # file its reply owes (from 1.0.80). Injected for the same reason.
+    # file its reply owes (from 1.0.90). Injected for the same reason.
     create_file_plugin: Callable
 
 
@@ -73,7 +73,7 @@ def invocation_calls():
     A call is listed once it returns, fails or stops to wait on a person; the call running now
     is not. A form's continuation starts from the calls its restored thread holds, the paused
     one included, so the record covers both sides of the form and a replayed call is never the
-    first of its kind (from 1.0.80). The names are the kernel's, as the model calls them.
+    first of its kind (from 1.0.90). The names are the kernel's, as the model calls them.
     ``None`` outside a journaled invocation.
     """
     journal = _journal.get()
@@ -119,7 +119,7 @@ def _knowledge_finding_due(journal):
 
 
 def knowledge_finding_due():
-    """The agent's own sources, when ``knowledge_not_consulted`` is due now (from 1.0.80).
+    """The agent's own sources, when ``knowledge_not_consulted`` is due now (from 1.0.90).
 
     Due at the first end of a chat agent's invocation, by a question or by a reply, while it has
     not consulted its own sources (``unconsulted_sources``), and once. An invocation ends once:
@@ -382,7 +382,7 @@ def _journal_for(agent, messages):
         if frame.depth == 0 and descriptor.get("mode") == "chat":
             # What the agent the chat turn was sent to can read: its first question or reply in
             # the invocation is given knowledge_not_consulted while it has not consulted it
-            # (from 1.0.80). Orchestration steps and delegated agents are unchanged.
+            # (from 1.0.90). Orchestration steps and delegated agents are unchanged.
             read_sources = describe_read_sources(agent)
         function_present = USER_INPUT_PLUGIN_NAME in agent.kernel.plugins
         if not function_present:
@@ -487,7 +487,7 @@ async def stream_credential_agent(agent, messages, **kwargs):
                     continue
                 if _knowledge_finding_due(journal) is not None:
                     # Held while the agent has not consulted its sources: if its reply ends the
-                    # stream first, the reply goes back to it with the finding (from 1.0.80).
+                    # stream first, the reply goes back to it with the finding (from 1.0.90).
                     held.append(result)
                     continue
                 while held:

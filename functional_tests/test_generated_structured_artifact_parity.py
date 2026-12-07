@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for generated artifact parity across CSV, DOCX, PDF, JSON, and XML.
-Version: 1.0.80
-Implemented in: 0.260.010; rows from the result the agent names in 1.0.80
+Version: 1.0.90
+Implemented in: 0.260.010; rows from the result the agent names in 1.0.90
 
 The CSV work in 0.260.007 through 0.260.009 left three gaps in the sibling
 formats and one loose end:
@@ -18,7 +18,7 @@ formats and one loose end:
   4. The DOCX and PDF passthrough reason code compared one row-source literal,
      so it was dropped when rows came from an earlier turn.
 
-From 1.0.80 every format takes its rows from what the reply names: its own table or payload,
+From 1.0.90 every format takes its rows from what the reply names: its own table or payload,
 or one of the agent's action results from this turn named with GeneratedFile.use_action_result.
 Earlier turns are not read, and the request's wording no longer decides.
 
@@ -49,7 +49,7 @@ from functions_generated_file_exports import (  # noqa: E402
     build_structured_artifact_rows_payload,
 )
 
-IMPLEMENTED_VERSION = '1.0.80'
+IMPLEMENTED_VERSION = '1.0.90'
 
 TELEMETRY_ROWS = [
     {'id': f'R-{index}', 'voltage': 27 + index % 5, 'state': 'CRITICAL'}
@@ -111,7 +111,7 @@ def test_json_and_xml_use_the_named_action_rows():
 
 
 def test_earlier_turns_are_never_read_for_rows():
-    """No format reaches back to rows an earlier turn gathered (from 1.0.80)."""
+    """No format reaches back to rows an earlier turn gathered (from 1.0.90)."""
     print('Testing that no earlier turn is read...')
     assert_app_version_at_least(IMPLEMENTED_VERSION)
 

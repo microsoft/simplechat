@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for assistant-rendered table CSV artifacts.
-Version: 1.0.80
-Implemented in: 0.241.050; non-tabular document CSV parsing in 0.250.065; generated file export framework in 0.250.072; updated in 0.250.073; linear fence parsing coverage in 0.250.112; version assertion compatibility updated in 0.250.172; Word function-result serialization restored in 0.250.178; CSV assistant-text preservation in 0.260.005; action rows only when the reply names them in 1.0.80
+Version: 1.0.90
+Implemented in: 0.241.050; non-tabular document CSV parsing in 0.250.065; generated file export framework in 0.250.072; updated in 0.250.073; linear fence parsing coverage in 0.250.112; version assertion compatibility updated in 0.250.172; Word function-result serialization restored in 0.250.178; CSV assistant-text preservation in 0.260.005; action rows only when the reply names them in 1.0.90
 
 This test ensures that explicit table-format requests with assistant-rendered
 tables, including CSV rows extracted from non-tabular documents, are converted
@@ -210,7 +210,7 @@ Contoso,DCAW1366188
 
 
 def named_action_result(function_name):
-    """The citation GeneratedFile.use_action_result leaves when the agent names a result (1.0.80)."""
+    """The citation GeneratedFile.use_action_result leaves when the agent names a result (1.0.90)."""
     return {
         'plugin_name': 'GeneratedFile',
         'function_name': 'use_action_result',

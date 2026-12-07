@@ -1,7 +1,7 @@
 # Agents Read Their Own Sources First, Yamcs Names On A Refusal, And A File Holds The Rows The Agent Names
 
-Version: 1.0.80
-Fixed in: 1.0.80
+Version: 1.0.90
+Fixed in: 1.0.90
 
 ## Issue
 
@@ -320,7 +320,7 @@ There is no fallback path.
 - `application/single_app/route_backend_chats.py` (the agent's web result count, owed file and
   knowledge result count, the owed-file outcome and note, the reach-back removed)
 - `application/single_app/agent_interaction_contracts.py` (`REPLY_NO_FILE_NOTE`)
-- `application/single_app/config.py` (1.0.80)
+- `application/single_app/config.py` (1.0.90)
 
 **Tests and inventory:**
 

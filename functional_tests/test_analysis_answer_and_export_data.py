@@ -1,7 +1,7 @@
 # test_analysis_answer_and_export_data.py
 """
 Functional tests for readable Analyze answers and authoritative export values.
-Version: 1.0.80
+Version: 1.0.90
 Implemented in: 0.261.109
 
 Display text is not the data handoff, and intermediate notes cannot replace
@@ -304,7 +304,7 @@ def test_generic_export_uses_explicit_final_analysis_without_raw_or_history_fall
     def no_raw_rows(*args, **kwargs):
         raise AssertionError("Accepted final Analyze exports must not read raw or legacy rows.")
 
-    # Action rows reach a file only when named (from 1.0.80); an Analyze export never reads them.
+    # Action rows reach a file only when named (from 1.0.90); an Analyze export never reads them.
     monkeypatch.setattr(exports, "find_named_action_result", no_raw_rows)
     artifact = exports.build_generated_file_export(
         f"Export this analysis as {output_format}.",

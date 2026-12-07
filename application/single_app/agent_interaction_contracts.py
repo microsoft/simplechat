@@ -15,7 +15,7 @@ AGENT_EMPTY_REPLY_NO_FILE_NOTE = (
     'The agent finished without writing a reply, and no {output_format} file was made. '
     'Send the request again to get an answer.'
 )
-# Added to a written reply that owed a file the server did not make (from 1.0.80): the file is
+# Added to a written reply that owed a file the server did not make (from 1.0.90): the file is
 # made only from rows the reply names, and a reply may say a file is attached when none is.
 REPLY_NO_FILE_NOTE = (
     'No {output_format} file was made for this reply. A file is made from a table in the reply, '

@@ -3,7 +3,7 @@
 
 The first time a chat agent would end its invocation before it consulted its own sources, by a
 question or by a reply, it is given the typed finding ``knowledge_not_consulted`` instead (from
-1.0.80; in run 18 AGT-01, AGT-06 and NASA-02 asked the person before reading their own sources,
+1.0.90; in run 18 AGT-01, AGT-06 and NASA-02 asked the person before reading their own sources,
 and in run 18A AGT-01 and AGT-06 wrote that the handbook was missing, unsearched). The finding
 lists the read actions it has not called, its assigned knowledge counts and how many document
 results the chat's search gave it. Asked again, the question opens; written again, the reply
