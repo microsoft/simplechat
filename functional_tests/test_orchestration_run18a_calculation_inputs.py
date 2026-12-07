@@ -8,7 +8,8 @@ Implemented in: 1.0.86
 This test ensures that a plan binding an earlier turn's calculation records beside its own
 calculation is refused with a typed finding that names both inputs; that an answer step
 refused at run time for more than one calculation fails with its own code and an
-observation a plan revision reads; and that on an attempt no revised plan can follow, the
+observation a plan revision reads; and that on the turn's last attempt (as the executor
+marks it, the same mark the answer check reads since 1.0.85), the
 answer is written from the plan's own calculation and its note says the earlier
 calculation was left out.
 """
@@ -173,16 +174,19 @@ def test_the_run_time_rule_names_the_inputs_it_counted(runtime):  # noqa: F811
     print("Test passed!")
 
 
-def test_the_last_attempt_is_known_from_the_rounds_and_the_settings(runtime):  # noqa: F811
-    print("Testing when no revised plan can follow...")
-    progress = sys.modules["functions_orchestration_progress"]
-    on = {progress.REACTIVE_LOOP_SETTING: True, progress.PLAN_REVISION_SETTING: True}
-    assert progress.no_revision_follows(on, 1) is False
-    assert progress.no_revision_follows(on, 2) is False
-    assert progress.no_revision_follows(on, 3) is True
-    assert progress.no_revision_follows({**on, progress.ROUND_LIMIT_SETTING: 0}, 1) is True
-    assert progress.no_revision_follows({**on, progress.PLAN_REVISION_SETTING: False}, 1) is True
-    assert progress.no_revision_follows({}, 1) is True
+def test_the_answer_step_reads_the_turns_one_last_attempt_mark(runtime):  # noqa: F811
+    print("Testing that the answer step reads the executor's last-attempt mark...")
+    # One reading of the turn's last attempt (1.0.85, attempt_is_final), set on the context by
+    # the executor; the answer step reads that mark and computes none of its own.
+    source = runtime.composition.__file__
+    with open(source, encoding="utf-8") as handle:
+        composition = handle.read()
+    assert (
+        "calculation_inputs_left_out(step, readers, refused)\n"
+        "                    if getattr(context, 'final_attempt', False) is True else ()"
+    ) in composition
+    assert "no_revision_follows" not in composition
+    assert not hasattr(sys.modules["functions_orchestration_progress"], "no_revision_follows")
     print("Test passed!")
 
 
@@ -231,9 +235,9 @@ def _two_calculations_run(runtime, monkeypatch, *, last_attempt):  # noqa: F811
 
     monkeypatch.setattr(composition, "resolve_step_inputs", resolve)
     monkeypatch.setattr(composition, "validate_tabular_requirement_readers", validate)
-    # Whether a revised plan can follow is read from the settings and the attempt's number.
-    monkeypatch.setattr(composition, "no_revision_follows", lambda settings, attempt: (
-        seen.setdefault("attempts", []).append(attempt) or last_attempt
+    # The executor marks the turn's last attempt on the context (attempt_is_final, 1.0.85).
+    monkeypatch.setattr(runtime.executor, "attempt_is_final", lambda settings, *, attempt_index: (
+        seen.setdefault("attempts", []).append(attempt_index) or last_attempt
     ))
 
     def run(step, context, **options):
