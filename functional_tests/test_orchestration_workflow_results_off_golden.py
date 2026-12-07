@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.55
+Version: 1.0.56
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -20,6 +20,10 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 - the capability list the V2 bootstrap sends the browser.
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
+
+Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
+'x-content' mark on the content fields of the prepared slide deck schema, which the answer
+check reads; validation ignores it.
 
 Recaptured in 0.261.520 on Development e597f4a06 (batch 14 of the known-failures cleanup). The old
 fixture still passed where it was captured; the encoded documents were then diffed field by field

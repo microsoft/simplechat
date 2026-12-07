@@ -21,6 +21,7 @@ from functions_claim_check import (
     assess_claims,
     budget_refused,
     correction_actor,
+    answer_content,
     emptied_structures,
     finding_identity,
     json_candidate,
@@ -117,7 +118,7 @@ _CLAIM_COUNT_FIELDS = (
     "label_call_count", "carried_claim_count", "asked_claim_count", "rests_on_dropped_count",
     "item_unreferenced_count", "divided_piece_count",
     "source_claim_count", "absence_claim_count", "conclusion_claim_count", "context_claim_count",
-    "general_claim_count",
+    "general_claim_count", "proposal_claim_count", "work_claim_count", "delivered_count", "delivered_item_count",
 )
 # A correction of a text answer replies with one JSON object, whose candidate is the answer
 # (from 1.0.51). A plain reply had no edge the server could read: an edit that copied its
@@ -858,6 +859,7 @@ def check_and_correct(
     candidate, *, instruction, contract, evidence, policy, invoke, validate,
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
+    delivered=(), run_record=None,
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -871,7 +873,9 @@ def check_and_correct(
     1.0.51, before which a claim that did not hold went to an edit given no evidence). Without
     ``answer_again`` the findings are reported and not acted on. A finding the last correction
     was given that comes back unchanged ends the corrections. ``server_owned`` are texts the
-    server wrote into the answer, which the claim check does not check.
+    server wrote into the answer, which the claim check does not check. ``delivered`` are the
+    images, charts and files the run delivers with the answer, and ``run_record`` the run's own
+    record, which a statement about the run's own work is checked against (from 1.0.56).
 
     A correction that leaves a structure of the answer without content (a fenced block, a table
     column, the section under a heading, a list item) is not used: its author is given what it
@@ -1118,6 +1122,7 @@ def check_and_correct(
                         obligations=NARRATIVE_OBLIGATIONS if narrative else (),
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
                         items=state.get("claim_items"), server_owned=server_owned,
+                        delivered=delivered, run_record=run_record,
                     )
                 except ClaimCheckError as error:
                     # The call that failed is asked again; the ones that finished stand in the
@@ -1220,6 +1225,8 @@ def check_and_correct(
         # words, and for a contradiction the source's words (from 1.0.51).
         handed = answer_findings(findings) if actor == ACTOR_ANSWER else []
         as_json = json_candidate(contract)
+        # Only the content fields of a structured output are its structures (from 1.0.56).
+        content = answer_content(contract) if as_json else None
 
         def correct(emptied):
             # One correction of the current answer. ``emptied`` are the structures the last
@@ -1252,7 +1259,7 @@ def check_and_correct(
 
         try:
             corrected = usable(correct([]))
-            emptied = emptied_structures(current, corrected, json_text=as_json)
+            emptied = emptied_structures(current, corrected, json_text=as_json, content=content)
             if emptied and not state.get("emptied_returned"):
                 # What a correction emptied goes back to its author once in a check, with what
                 # it was given (from 1.0.51). Before, an edit that removed what it could not
@@ -1261,7 +1268,7 @@ def check_and_correct(
                 state["emptied_structure_count"] = sum(finding["count"] for finding in emptied)
                 save()
                 corrected = usable(correct(emptied))
-                emptied = emptied_structures(current, corrected, json_text=as_json)
+                emptied = emptied_structures(current, corrected, json_text=as_json, content=content)
         except Exception as error:
             if callable(on_error):
                 on_error(type(error).__name__)
