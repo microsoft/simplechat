@@ -2,8 +2,9 @@
 # test_orchestration_server_continuation_approval.py
 """
 Functional test for the approval record of an attempt the server continues by itself.
-Version: 1.0.50
+Version: 1.0.55
 Implemented in: 1.0.50
+Corrections scripted as the candidate object a correction is asked for, in: 1.0.55
 
 This test ensures that a next attempt the server starts after a failed one is created already
 approved, by the server, under the approval the person gave the first attempt, and never waits
@@ -30,8 +31,10 @@ from test_support.orchestration_harness_execution import compose_step, input_bin
 CONVERSATION = "conversation-1"
 LEDGER_SETTING = "enable_chat_orchestration_turn_ledger"
 # The first attempt fails its answer check every time; a later attempt finds it satisfied.
+# A correction answers with the object it is asked for (from 1.0.51).
 FAILING_REPLIES = [
-    "Evaluation", None, "Evaluation first", None, "Evaluation final", None,
+    "Evaluation", None, json.dumps({"candidate": "Evaluation first"}), None,
+    json.dumps({"candidate": "Evaluation final"}), None,
 ]
 
 
@@ -145,8 +148,8 @@ def test_the_server_continues_an_attempt_it_approved_under_the_persons_approval(
         replies=[
             *_failing_replies(),
             # One round inside the run: checked again, corrected twice, still incomplete.
-            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
-            "Evaluation fourth", _answer_report("unsupported"),
+            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
+            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
             # The attempt the server starts by itself checks the retained answer again.
             _answer_report("satisfied"),
         ],
@@ -276,8 +279,8 @@ def test_an_attempt_the_server_could_not_start_goes_back_to_the_person(real_http
         steps=[compose_step()],
         replies=[
             *_failing_replies(),
-            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
-            "Evaluation fourth", _answer_report("unsupported"),
+            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
+            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
             _answer_report("satisfied"),
         ],
         final_response=input_binding("prepare"),
