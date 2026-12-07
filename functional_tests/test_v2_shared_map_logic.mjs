@@ -1,6 +1,6 @@
 // test_v2_shared_map_logic.mjs
-// Version: 1.0.73
-// Implemented in: 1.0.73
+// Version: 1.0.75
+// Implemented in: 1.0.75
 // Executes the real V2 shared map helpers: which tool results become change cards, how the
 // conversation's map list and a map snapshot are read, and that nothing the map server or the
 // action returns can point tiles at another host, name a map that isn't a map, or slip an

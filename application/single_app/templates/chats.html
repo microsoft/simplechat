@@ -359,7 +359,7 @@
                             <i class="bi bi-image"></i> <span class="search-btn-text">Image</span>
                         </button>
                         {% endif %}
-                        {% if settings.enable_user_workspace or settings.enable_group_workspaces %}
+                        {% if documents_available %}
                         <button
                             id="search-documents-btn"
                             class="btn btn-outline-secondary btn-sm search-btn"

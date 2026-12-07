@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for MCP action manifest workflow.
-Version: 1.0.73
+Version: 1.0.75
 Implemented in: 0.241.103
 Updated in: 0.261.029
 

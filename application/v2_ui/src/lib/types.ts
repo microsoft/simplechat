@@ -1166,6 +1166,12 @@ export interface SendFeedbackNav {
 
 export interface BootstrapFeatures extends Record<string, boolean | undefined> {
     enable_workflow_alert_sounds?: boolean;
+    /**
+     * Workspace documents can be used: a workspace is on and Azure AI Search, an embedding
+     * model and Document Intelligence are configured. Every Documents control and workspace
+     * upload is offered only when this is true.
+     */
+    documents_available?: boolean;
 }
 
 export interface ControlCenterCapabilities {

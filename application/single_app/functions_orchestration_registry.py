@@ -40,6 +40,7 @@ import logging
 from copy import deepcopy
 
 from functions_appinsights import log_event
+from functions_document_readiness import documents_available
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, RESULT_KINDS, ResultContractError, canonical_bytes,
 )
@@ -775,7 +776,9 @@ CAPABILITY_REGISTRY = (
             'enable_group_workspaces',
             'enable_public_workspaces',
         ),
-        'gate': None,
+        # A workspace switch alone is not enough: the passages come from AI Search, built
+        # with the embedding model from files Document Intelligence read.
+        'gate': documents_available,
         'requires_scope': (SCOPE_PERSONAL, SCOPE_GROUP, SCOPE_PUBLIC),
         'inputs': {
             'type': 'object',

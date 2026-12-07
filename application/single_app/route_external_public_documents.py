@@ -21,6 +21,7 @@ from functions_appinsights import log_event
 from functions_activity_logging import log_document_metadata_update_transaction
 from swagger_wrapper import swagger_route, get_auth_security
 from flask import current_app
+from functions_document_readiness import documents_ready_required
 
 
 PUBLIC_WORKSPACE_EXTERNAL_READER_ROLES = ("Owner", "Admin", "DocumentManager", "User")
@@ -73,6 +74,7 @@ def register_route_external_public_documents(bp):
     @swagger_route(security=get_auth_security())
     @accesstoken_required
     @enabled_required("enable_public_workspaces")
+    @documents_ready_required
     def external_upload_public_document():
         """
         Upload one or more documents to the currently active public workspace.

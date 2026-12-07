@@ -98,7 +98,8 @@ export function resolveGating(input: GatingInput): ControlGating {
     const imageGenerationBlocksRetrieval = imageGenerationActive && !input.orchestrating;
 
     return {
-        showDocuments: true,
+        // Workspaces, AI Search, an embedding model and Document Intelligence all set up.
+        showDocuments: enabled(features, 'documents_available'),
         showWeb: enabled(features, 'enable_web_search'),
         showImage: enabled(features, 'enable_image_generation'),
         showUrlAccess,

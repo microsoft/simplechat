@@ -18,7 +18,7 @@ Draws maps in chat from places, routes and areas an agent knows about. The actio
   loaded through SimpleChat using the action's subscription key.
 - **SimpleChat shared map server**: each conversation gets one live map that the agent builds up over several turns.
   The agent opens the map, adds places in phases, updates or retracts what it got wrong, and each reply shows a card
-  saying what changed. People open the live map beside the chat. Available from version **1.0.73**.
+  saying what changed. People open the live map beside the chat. Available from version **1.0.75**.
 
 ## Why and when to use it
 

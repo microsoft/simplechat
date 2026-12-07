@@ -19,6 +19,7 @@ This is an evaluation seam, not a second implementation of planning or authoriza
 
 import ast
 import copy
+import functools
 import hashlib
 import json
 import logging
@@ -33,10 +34,12 @@ from contextvars import ContextVar
 from dataclasses import dataclass, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, ClassVar, Dict, Iterable, List, Optional
+from typing import Any, ClassVar, Dict, Iterable, List, Mapping, Optional
 from unittest.mock import patch
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from jsonschema import Draft202012Validator
+
+from test_support.documents_ready import documents_ready_settings
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -135,7 +138,13 @@ def _definitions(filename, seed=None, names=None):
         seed = {
             "IMAGE_ASSET_KIND": contracts["IMAGE_ASSET_KIND"], "RESULT_KINDS": contracts["RESULT_KINDS"],
             "TABULAR_COLUMN_MAPPING_PROFILE": merge["TABULAR_COLUMN_MAPPING_PROFILE"],
-            "deepcopy": copy.deepcopy, **web_iq, **(seed or {}),
+            "deepcopy": copy.deepcopy, **web_iq,
+            # Document search follows the real readiness answer, a pure function of the settings.
+            **_definitions(
+                "functions_document_readiness.py",
+                seed={"functools": functools, "Mapping": Mapping},
+            ),
+            **(seed or {}),
         }
     elif filename == "functions_orchestration_schema.py":
         contracts = _definitions(RESULT_CONTRACTS_FILE)
@@ -463,7 +472,7 @@ def load_case_suite():
 
 def case_inputs(runtime, suite, case):
     """Adapt synthetic data through the production context builder; no resources are read."""
-    settings = copy.deepcopy(suite["settings"])
+    settings = documents_ready_settings(suite["settings"])
     settings.update(case.get("settings", {}))
     request_context = {
         "user_id": "synthetic-evaluation-user",

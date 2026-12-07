@@ -19,6 +19,7 @@ import importlib
 
 import pytest
 
+from test_support.documents_ready import documents_ready_settings
 from test_orchestration_dependency_runtime import binding, compose, execute, runtime
 from test_orchestration_output_lifecycle import lifecycle, production_modules
 
@@ -34,7 +35,7 @@ LEGACY_SAVED_IDS = [
 
 def _ids(registry, settings=None, *, allowed_ids=None, service=None, unavailable=None):
     capabilities = registry.resolve_available_capabilities(
-        {'enable_user_workspace': True, **(settings or {})},
+        documents_ready_settings(settings),
         allowed_ids=allowed_ids,
         request_context={'rendering_service': service},
         candidate_ids=CANDIDATES,
@@ -227,13 +228,13 @@ def test_registry_metadata_expresses_roles_without_phases_or_a_terminal_step(run
 
 def test_narrowing_never_adds_an_implicit_answer_capability(runtime):
     registry = runtime.registry
-    settings = {'enable_user_workspace': True, CAPABILITIES_KEY: ['document_search']}
+    settings = documents_ready_settings({CAPABILITIES_KEY: ['document_search']})
     default = registry.resolve_available_capability_ids(settings)
     narrowed = registry.resolve_available_capability_ids(settings, allowed_ids=['document_search'])
     assert default == narrowed == ['document_search']
     # A saved list naming the removed answering step reads as Prepare content, and gains
     # nothing else.
     retired = registry.resolve_available_capability_ids(
-        {'enable_user_workspace': True, CAPABILITIES_KEY: ['respond']},
+        documents_ready_settings({CAPABILITIES_KEY: ['respond']}),
     )
     assert retired == ['compose']
