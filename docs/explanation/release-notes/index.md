@@ -490,6 +490,14 @@ This page includes the latest release notes inline. Older release sections are s
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_claim_check.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
 
+*   **An Answer That States A Gap Gathers Again Even When It Is Delivered With A Note**
+    *   In test run 18A, with "Gather again when the answer states a gap" on, three first turns stated a gap and were delivered without gathering again, and nothing recorded why. One also had a claim no source supported, and only an answer whose check passed could be held. Two gave one of the figures asked for and said the others were not in the retrieved material, and the check recorded the item as answered.
+    *   When the attempt may hold its answer, an answer whose check says it met a requirement by stating a gap is now held to gather again, whether or not its other requirements were met. A difference or a claim no source supports does not stop the hold, and the answer is still delivered with its note, never as a failure. When no plan gathers more, the next attempt delivers it from its saved check with no model call.
+    *   Under the claim check, a requested item that the answer says, in whole or in part, is not in what was gathered is met by a stated gap. Its reason quotes the answer's statements with their column and row, and the planner is given it. This is read from the check's labels, the items each claim addresses and its verdicts, never from the wording.
+    *   An answer that states a gap and is not held says why: `gather_again_skipped` on its check report (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`), an `answer_states_gap` observation in the turn's record with outcome `delivered`, and the log line `Answer states a gap in what was gathered and is delivered without gathering again.` A held answer's observation has outcome `held`.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
 ### **(v1.0.75)**
 
 #### New Features

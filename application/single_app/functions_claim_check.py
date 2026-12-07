@@ -84,6 +84,9 @@ CLAIM_CHECK_VERSION = 5
 MET_BY_ANSWER = "answer"
 MET_BY_STATED_GAP = "stated_gap"
 MET_BY_NOT_MET = "not_met"
+# The reason a requirement met by a stated gap gives, for each item: the answer's statements of
+# what was not found, in their places (from 1.0.83). It is what the planner is given to gather.
+STATED_GAP_REASON = 'For "{what}", the answer says the sources do not hold: {said}.'
 # A statement about what this run itself did or did not do: its steps, the files it made, what
 # it changed or left unchanged. It is checked against the run's own record, never the sources
 # (from 1.0.56; before, "The separate internal working memo was left unchanged" was judged
@@ -1334,16 +1337,35 @@ def answer_findings(findings):
     ]
 
 
-def _only_stated_as_absent(claims, outcomes, items):
-    """Requested items that every claim addressing them only says the sources do not hold."""
+def _stated_as_absent(claims, outcomes, items):
+    """Requested items the answer says, in whole or in part, that what was gathered does not hold.
+
+    ``[(item, claims)]``: an item a claim addresses that says the sources do not hold something
+    (kind ``absence``) and holds, because no piece holds what it says is missing, with those
+    claims. Other claims may address the item too, with what was found. Before 1.0.83 every
+    claim that addressed the item had to be one, so an answer that gave one figure of three and
+    said the other two were not in the retrieved material was recorded as meeting the item, and
+    the turn never gathered again (run 18A: OWEB-05, W-09). Read from the kinds the labels call
+    assigns, the items each claim addresses and the evidence call's verdicts, never the wording.
+    """
     stated = []
     for item in items:
-        holding = [
-            claim for claim in claims if item["id"] in claim["addresses"] and outcomes[claim["id"]]["holds"]
+        absent = [
+            claim for claim in claims
+            if claim["kind"] == "absence" and item["id"] in claim["addresses"] and outcomes[claim["id"]]["holds"]
         ]
-        if holding and all(claim["kind"] == "absence" for claim in holding):
-            stated.append(item)
+        if absent:
+            stated.append((item, absent))
     return stated
+
+
+def _stated_gap_reason(stated, limit=6):
+    """What the check found for items met by a stated gap: the answer's own statements of what was
+    not found, each in its place (from 1.0.83). The planner is given this to gather again."""
+    return " ".join(
+        STATED_GAP_REASON.format(what=_quote(item["what"], 160), said=_listed(map(_claim_words, absent)))
+        for item, absent in stated[:limit]
+    ) + (f" And {len(stated) - limit} more requested items." if len(stated) > limit else "")
 
 
 def requirements_from_claims(claims, outcomes, items, addressed, *, obligations, stated_gaps):
@@ -1362,7 +1384,7 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
     holding = [claim for claim in claims if outcomes[claim["id"]]["holds"]]
     pieces = sorted({piece for claim in holding for piece in outcomes[claim["id"]]["pieces"]})
     quote = holding[0]["text"] if holding else ""
-    only_absent = _only_stated_as_absent(claims, outcomes, items)
+    stated = _stated_as_absent(claims, outcomes, items)
 
     def with_met_by(requirement, *, stated=False):
         if stated_gaps:
@@ -1412,9 +1434,8 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
                 "No part of the answer addresses: "
                 + _listed((_quote(finding["requested_item"]) for finding in missing), 6) + "."
             ) if missing else (
-                "The answer says the sources do not hold: "
-                + "; ".join(_quote(item["what"]) for item in only_absent[:6]) + "."
-                if only_absent else f"Each of the {len(items)} requested items is addressed by the answer."
+                _stated_gap_reason(stated)
+                if stated else f"Each of the {len(items)} requested items is addressed by the answer."
             ),
             "evidence_refs": [] if missing else pieces, "answer_quote": "" if missing else quote,
             **({"shown": missing_shown(missing)} if missing else {}),
@@ -1426,9 +1447,9 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
             "evidence_refs": [], "answer_quote": quote,
         }
         return [
-            with_met_by(requested, stated=bool(only_absent)), with_met_by(supported), with_met_by(limits),
+            with_met_by(requested, stated=bool(stated)), with_met_by(supported), with_met_by(limits),
         ], findings
-    absent_ids = {item["id"] for item in only_absent}
+    absent = {item["id"]: claims_absent for item, claims_absent in stated}
     covering = [*claims]
     requirements = []
     for item in items:
@@ -1444,12 +1465,13 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
                 "No part of the answer addresses this." if gap
                 else "An image, chart or file this run delivers with the answer provides this." if delivered
                 else "A part of the answer that states nothing, or a chart or image it places, addresses this."
-                if placed else "A claim of the answer addresses this."
+                if placed else _stated_gap_reason([(item, absent[item["id"]])]) if item["id"] in absent
+                else "A claim of the answer addresses this."
             ),
             "evidence_refs": sorted({piece for claim in held for piece in outcomes[claim["id"]]["pieces"]}),
             "answer_quote": found[0]["text"] if found else "",
             **({"shown": missing_shown(gap)} if gap else {}),
-        }, stated=item["id"] in absent_ids))
+        }, stated=item["id"] in absent))
     requirements.append(with_met_by({
         "id": "claims_hold", "requirement": "Every claim of the answer holds against what it was written from.",
         **claims_requirement,

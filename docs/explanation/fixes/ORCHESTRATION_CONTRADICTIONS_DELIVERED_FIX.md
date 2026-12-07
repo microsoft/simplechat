@@ -5,7 +5,7 @@ Fixed in: 1.0.83
 
 ## Issue
 
-In test run 18, on 1.0.74, four turns ended with `completeness_correction_repeated` after the
+In test run 18, on 1.0.64, four turns ended with `completeness_correction_repeated` after the
 final answer check found one contradicted claim: USFS-03 turn 1, ARMY-10 turn 3, FDA-10 turn 3
 and TRE-10 turn 4. The failed attempt started another one, which checked the same answer, found
 the same claim and stopped. USFS-03 lost its whole answer over one statement.
@@ -29,6 +29,24 @@ The 36 caveats the run delivered also quoted bare values. FDA-10's third attempt
 statements could not be confirmed against the sources: "prior-inspection follow-up";
 "prior-reviewer-request-signed-closure"; ...". Since 1.0.56 the check hides a value's JSON
 path, so a cell of a CSV output was shown with neither its column nor its row.
+
+### Run 18A: stated gaps that never gathered again
+
+Test run 18A repeated run 18's cases on the same build with "Gather again when the answer states
+a gap" on. Three first turns stated a gap and were delivered without gathering again, and nothing
+recorded why:
+
+- **FDA-10 turn 1.** The check recorded `requested_content` as met by a stated gap. It also
+  found claims no source supported, so it did not pass, and the answer was delivered with the
+  caveat. The hold was never reached: it runs only after a check that passed, and the
+  delivered-with-gaps exit comes first.
+- **OWEB-05 turn 1 and W-09 turn 1.** Each answer gave one of the figures asked for and said
+  the others were "Not stated in the retrieved material". The check recorded the requested
+  item as met by the answer, so the gaps never reached gather-again. Public sources hold the
+  missing figures.
+
+This change adds `conflicting` to the statuses an answer is delivered with, so more answers
+would take that exit.
 
 ## Decision
 
@@ -60,6 +78,18 @@ Decided 2026-12-07: a contradiction the final check finds is not a failure.
 4. **A cell of a records output had no place the person can read.** `_segments` gave each value
    a JSON path such as `outstanding_items[0].accountable_role`, and `_claim_words` hides paths. A
    Markdown table cell in the first column had no row.
+5. **Only an answer whose check passed could be held.** `stated_gap_requirements` returned
+   nothing unless the check's status was `complete`. In the answer step,
+   `answer_deliverable_with_gaps` ran before the hold, so an answer that stated a gap and had
+   any other unmet requirement was delivered at once. The next attempt could not have
+   delivered such an answer as it stood either: it checks again any retained check that did
+   not pass.
+6. **A partly stated gap was recorded as an answer.** The claim check recorded an item as met by
+   a stated gap only when every holding claim that addressed it said the sources do not hold
+   something (`_only_stated_as_absent`). One figure given beside two stated as not found made
+   the item `answer`.
+7. **A skipped hold left no record.** The hold logged and recorded itself. An answer that
+   stated a gap and was not held recorded nothing.
 
 ## Design
 
@@ -131,6 +161,55 @@ These labels and places come from typed structure the run already has: the kinds
 assigns, the plan's bindings and render arguments, the result handles, and the declared columns.
 Nothing reads the answer's wording to decide anything.
 
+### D4. An answer delivered with what it could not confirm may still gather again
+
+Added after run 18A, with the decision above unchanged: a contradiction is delivered with its
+note and never fails an attempt.
+
+- `stated_gap_requirements` returns the requirements met by a stated gap whenever the answer may
+  be delivered as it stands. That means the check passed, or it left only what an answer is
+  delivered with (`answer_deliverable_with_gaps`). An answer the check withholds is never held.
+  It fails as before.
+- In the answer step, the hold comes before the delivered-with-gaps exit. When the attempt
+  admits a hold, an answer whose check reports a stated gap is held, whether or not the other
+  requirements were met. A difference or a claim no source supports does not stop the hold.
+  The held answer, or the one a plan that gathers more writes, is delivered with its note.
+- When no plan gathers more, the next attempt delivers the held answer from its saved check
+  with no model call, as it does for a check that passed. A retained check that left only what
+  an answer is delivered with is final: it is not checked again. A retained check whose answer
+  was withheld is checked again, as before.
+- A stated gap that is not held is recorded with why:
+  - `not_the_turns_answer`: the step does not write the turn's answer;
+  - `attempt_not_admitted`: the attempt was not admitted to hold one. An attempt is not
+    admitted when it is a later attempt, nothing follows it, its plan has no step that gathers
+    or has one that acts outside the conversation, or the setting is off;
+  - `retained_final_answer`: the turn's answer is a final report an earlier step made, which is
+    checked but never written again.
+
+  The record is:
+  - `gather_again_skipped` on the step's answer-check report;
+  - an `answer_states_gap` observation in the turn's ledger, with `outcome` `delivered` and the
+    reason as its `rule`;
+  - a log line with the attempt's index and whether the attempt is followed.
+
+  A held answer's observation gets `outcome` `held`.
+
+### D5. A stated gap is the check's own typed outcome
+
+- Under the claim check, a requested item is met by a stated gap when a claim that addresses it
+  says what was gathered does not hold something (kind `absence`) and holds, that is, no piece
+  holds what it says is missing. This holds in whole or in part: claims that give what was
+  found may address the same item. A figure given beside two stated as not found is a stated
+  gap.
+- An absence claim that addresses no requested item, such as a remark about coverage, is not a
+  stated gap. An absence claim a piece contradicts is a difference, stated in the note.
+- For each such item, the requirement's reason names the answer's own statements of what was
+  not found, each with its column and row. The planner is given this reason.
+- It is read from the kinds the labels call assigns, the items each claim addresses and the
+  evidence call's verdicts. Nothing reads the answer's wording.
+- The check made on the whole answer is unchanged. How a requirement was met is that check's
+  own judgment, and its policy already says "in whole or in part".
+
 ### What this does not change
 
 - A conclusion is still judged for following from the claims it rests on. An answer's own
@@ -141,6 +220,15 @@ Nothing reads the answer's wording to decide anything.
 - Framing sentences, form blanks and fenced blocks are checked as before.
 - An item shown as missing although the answer addresses it is not changed here.
 - The check made on the whole answer still withholds an unsupported or conflicting answer.
+- When an attempt may hold its answer (`gather_again_admitted`) is unchanged, and the planner is
+  still asked once per turn.
+- A gap no source could fill, such as a placeholder code, is held like any other. The planner is
+  asked once, and the held answer is delivered when it writes no plan.
+- An answer checked against the application's three requirements that leaves a requested item
+  unaddressed is not held, even when it states a gap for another item. There the requested
+  items are one requirement, which is missing rather than met by a stated gap. The answer is
+  delivered with what is missing stated, as before. An answer checked item by item is held for
+  the item it states as not found.
 
 ## Technical details
 
@@ -149,19 +237,29 @@ Nothing reads the answer's wording to decide anything.
 - `application/single_app/functions_claim_check.py`: proposals are not asked of the evidence
   and hold when they rest on nothing; work claims are asked with the run's record and the
   results the step reads; records cells and first-column table cells carry their column and row;
-  the claims requirement carries `differences`; `CLAIM_CHECK_VERSION` 5.
+  the claims requirement carries `differences`; `CLAIM_CHECK_VERSION` 5. A requested item the
+  answer says, in whole or in part, that what was gathered does not hold is met by a stated gap,
+  and its reason quotes those statements with their places (`_stated_as_absent`,
+  `STATED_GAP_REASON`).
 - `application/single_app/functions_task_completeness.py`: `conflicting` is deliverable under
   the claim check; the note states the differences first; `differences` is in the public report;
-  `check_and_correct` passes the names of the results the step reads.
+  `check_and_correct` passes the names of the results the step reads. `stated_gap_requirements`
+  also gives the stated gaps of an answer delivered with its gaps.
 - `application/single_app/functions_orchestration_composition.py`: the run's record names what
   each step reads and the file each render step makes; both answer checks pass the results the
-  step reads; the delivered log counts the differences.
+  step reads; the delivered log counts the differences. The hold comes before the
+  delivered-with-gaps exit; a retained check that left only what an answer is delivered with is
+  final; a stated gap that is not held is recorded with why (`_gap_not_held`), and a held one's
+  observation has `outcome` `held`.
 - `application/single_app/config.py`: version 1.0.83.
-- `functional_tests/test_orchestration_contradictions_delivered.py`: new.
+- `functional_tests/test_orchestration_contradictions_delivered.py`: new. Its turn's models can
+  label a part of the answer as a stated gap.
+- `functional_tests/test_orchestration_stated_gaps_gather_again.py`: new (run 18A).
 - Updated tests: `test_orchestration_claim_check.py` (a contradiction is now deliverable, the
   first column's row number, the `differences` line) and `test_orchestration_answer_redesign.py`
   (the runtime case now completes with the difference stated instead of failing).
-- `docs/explanation/features/ORCHESTRATION_CLAIM_CHECK.md` and the release notes.
+- `docs/explanation/features/ORCHESTRATION_CLAIM_CHECK.md`,
+  `docs/explanation/features/ORCHESTRATION_GATHER_AGAIN.md` and the release notes.
 
 ### Testing
 
@@ -182,22 +280,50 @@ USFS-03 and the three run 18 misreads:
   and a proposal's judgment carried while it and its reasons are unchanged;
 - `_input_pieces` and `_run_record` with render steps and a result from an earlier turn.
 
+`functional_tests/test_orchestration_stated_gaps_gather_again.py` covers, with cases built from
+run 18A:
+
+- a requested item given in part and stated as not found in part (OWEB-05, W-09) is met by a
+  stated gap, with the answer's statements and their places as its reason. A remark about
+  coverage that addresses no item, and a statement a source contradicts, are not. The same holds
+  for the per-item requirements used without the application's three obligations;
+- which checks give their stated gaps: one that left something missing does; the check made on
+  the whole answer, which withholds an unsupported or conflicting answer, does not, and under the
+  claim check the same findings do; a broken format does not;
+- a full turn whose answer states a gap and differs from a source (FDA-10): it is held, the
+  planner writes no plan, and the next attempt delivers it from its saved check with no model
+  call. The reply carries the difference, and the skip is recorded with why;
+- a full turn nothing follows: the answer is delivered at once, and the skip is recorded on the
+  report, in the turn's ledger and in the log;
+- a step that does not write the turn's answer, an attempt not admitted, and a retained final
+  report, each with its reason.
+
 Targeted runs, one pytest process per file, all passing:
 
 | File | Result |
 |------|--------|
+| `test_orchestration_stated_gaps_gather_again.py` | 6 passed |
 | `test_orchestration_contradictions_delivered.py` | 10 passed |
 | `test_orchestration_claim_check.py` | 14 passed |
+| `test_orchestration_gather_again.py` | 9 passed |
 | `test_orchestration_answer_redesign.py` | 20 passed |
+| `test_task_completeness_runtime.py` | 56 passed |
 | `test_orchestration_answer_check_caveats.py` | 8 passed |
 | `test_task_completeness_presentation_findings.py` | 14 passed |
-| `test_task_completeness_runtime.py` | 56 passed |
 | `test_orchestration_reported_not_refused.py` | 4 passed |
 | `test_orchestration_run12_findings.py` | 17 passed |
 | `test_orchestration_run13_findings.py` | 24 passed |
 | `test_orchestration_run17_settings_binding.py` | 12 passed |
 | `test_orchestration_conversation_references.py` | 5 passed |
 | `test_orchestration_workflow_proposal_answer_outcome.py` | 26 passed |
+| `test_orchestration_server_continuation.py` | 10 passed |
+| `test_orchestration_result_contracts.py` | 47 passed |
+| `test_orchestration_run9_findings.py` | 11 passed |
+| `test_orchestration_turn_ledger_recording.py` | 6 passed |
+| `test_orchestration_document_derivation_reliability.py` | 29 passed |
+| `test_document_analysis_evidence_matching.py` | 193 passed |
+| `test_document_analysis_final_results.py` | 54 passed |
+| `test_document_analysis_observation_identity.py` | 20 passed |
 | `test_docs_release_notes_integrity.py` | 1 passed |
 | `test_docs_release_notes_earlier_major_line.py` | 2 passed |
 | `test_versioning_helper.py` | 2 passed |
@@ -205,7 +331,10 @@ Targeted runs, one pytest process per file, all passing:
 No golden fixture covers these modules, and none of them is in the Cosmos boundary inventory.
 The full suite was not run: `log_event`, settings and shared fixtures are unchanged. The fix has
 not been measured by a test run in the deployed app; the design was checked against the 36
-caveats and four failed checks saved from run 18.
+caveats and four failed checks saved from run 18. The saved checks of the three run 18A first
+turns were recomputed with this code from their saved claims and verdicts, with no model call:
+FDA-10's requested content stays met by a stated gap, and OWEB-05's and W-09's change from
+`answer` to `stated_gap`.
 
 ## Validation
 
@@ -214,6 +343,10 @@ caveats and four failed checks saved from run 18.
 - A contradicted claim withheld the answer, failed the step and started another attempt that
   checked the same answer.
 - A caveat quoted a records cell as `"prior-reviewer-request-signed-closure"`.
+- With gather-again on, an answer that stated a gap and had a claim no source supported was
+  delivered without gathering again, and nothing recorded why (FDA-10 turn 1).
+- An item given in part and stated as not found in part was recorded as met by the answer, so
+  its gap never reached gather-again (OWEB-05 and W-09 turn 1).
 
 ### After
 
@@ -227,3 +360,13 @@ caveats and four failed checks saved from run 18.
 - A records cell reads `"prior-reviewer-request-signed-closure" (record_id, row 4)`, and a cell
   in that row reads `"Signed closure record ..." (supporting_record,
   prior-reviewer-request-signed-closure)`.
+- Such an answer is held when its attempt may hold one, and its requirement reads, for example:
+
+  ```
+  For "FY 2025 receipts, outlays and deficit", the answer says the sources do not hold: "Not stated in the retrieved material" (Amount, Federal receipts); "Not stated in the retrieved material" (Amount, Federal outlays).
+  ```
+
+- When no plan gathers more, the next attempt delivers the held answer from its saved check,
+  with its note. A stated gap that is not held carries `gather_again_skipped`
+  (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`) on its report, an
+  observation in the turn's record, and a log line.

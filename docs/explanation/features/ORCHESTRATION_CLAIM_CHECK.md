@@ -9,7 +9,8 @@ replies as an object, and only a contradiction withholds an answer); 1.0.56 (con
 structured output, proposals, statements about the run's own work, delivered outputs and parts
 written for the reader as providing items); 1.0.83 (a contradiction is delivered with the
 difference stated, a proposal is not asked of the evidence, a statement about the run's own work
-is asked with the results the step reads, and a cell is named by its column and row)
+is asked with the results the step reads, a cell is named by its column and row, and an item
+stated as not found in part is met by a stated gap)
 
 ## Overview
 
@@ -56,7 +57,9 @@ History:
   delivered, and its note states each difference as information. A proposal is not asked of the
   evidence. A `work` statement is asked with the run's record, which now names what each step
   reads and the file each render step makes, and with the results the answer step reads. A value
-  of a records output is named by its column and row.
+  of a records output is named by its column and row. After test run 18A, a requested item the
+  answer says, in whole or in part, that what was gathered does not hold is met by a stated gap,
+  so Gather Again sees it.
 
 Dependencies: the answer check (`enable_chat_orchestration_completeness_check`).
 
@@ -195,8 +198,14 @@ counted as unsupported and its item as missing).
   March.".` A `work` statement names the run's record ("this run's record shows"), and a piece
   that gave no words "says otherwise". `shown` holds only what could not be confirmed, so a
   requirement with both kinds of finding carries both. The status stays `conflicting`.
-- With Gather Again on, an item that every claim addressing it only states as not found is
-  reported as met by stating a gap.
+- With Gather Again on, an item is reported as met by stating a gap when a claim that addresses
+  it says what was gathered does not hold something, and that claim holds. Other claims may give
+  part of the item (from 1.0.83; before, every claim addressing it had to state it as not found,
+  so one figure given beside two not found was met by the answer). The requirement's reason
+  quotes those statements with their places, and the planner is given it. An absence claim that
+  addresses no requested item is not a stated gap, and one a piece contradicts is a difference.
+  This is read from the labels, the items each claim addresses and the verdicts, never from the
+  wording.
 
 ### Which findings withhold an answer
 
@@ -435,6 +444,11 @@ the correction and the answer step that existed before.
   parts; records cells and first-column table cells named by column and row; proposals not
   asked of the evidence, a conclusion still asked, and a proposal's judgment carried; and the
   reads and files of the run's record.
+- `functional_tests/test_orchestration_stated_gaps_gather_again.py` (6 tests, 1.0.83): an item
+  stated as not found in part is met by a stated gap, with the statements as its reason, and a
+  coverage remark or a contradicted statement is not; which checks give their stated gaps; and
+  full turns whose answer states a gap and differs from a source, held and then delivered with
+  the difference, or delivered at once with the skip recorded.
 - `functional_tests/test_orchestration_answer_redesign.py` (20 tests): what the answer step is
   given for each kind of finding, a missing item, a finding that comes back unchanged, a
   retained final answer, a broken format, every part numbered and labeled, a labels reply that

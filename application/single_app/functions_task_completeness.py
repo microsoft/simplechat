@@ -688,12 +688,19 @@ UNMET_NOTE_LINES = {
 
 
 def stated_gap_requirements(state):
-    """The requirements a passed check says the answer met only by stating a gap.
+    """The requirements a check says the answer met by stating a gap in what was gathered.
 
-    Empty unless the check passed and was asked to say how each requirement was met. Each
-    entry is the requirement and the check's reason, which is what the planner is given.
+    Empty unless the check was asked to say how each requirement was met and the answer it
+    assessed may be delivered as it stands: the check passed, or it left only what an answer is
+    delivered with (``answer_deliverable_with_gaps``). Each entry is the requirement and the
+    check's reason, which is what the planner is given. From 1.0.83 an answer delivered with
+    what the check could not confirm, or with a difference stated, has its stated gaps as well:
+    before, only a check that passed had any, so in run 18A an answer that stated a gap and had
+    one unsupported claim was delivered without gathering again (FDA-10).
     """
-    if not isinstance(state, dict) or state.get("status") != "complete":
+    if not isinstance(state, dict) or not (
+        state.get("status") == "complete" or answer_deliverable_with_gaps(state)
+    ):
         return []
     return [
         {"id": item["id"], "requirement": item.get("requirement"), "reason": item.get("reason")}

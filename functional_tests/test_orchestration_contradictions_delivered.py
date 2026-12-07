@@ -151,16 +151,18 @@ def _units(marked):
     return {unit["id"]: unit["text"] for unit in units}
 
 
-def _turn_models(harness, answers, roles=None):
+def _turn_models(harness, answers, roles=None, gaps=()):
     """The models of one turn, each call answered by the response format it asks for.
 
     ``answers`` are what the answer steps write, in order; a correction replies with the object it
     is asked for. ``roles`` gives a part's role by its text; any other part is a source claim that
-    addresses every requested item. A claim a piece states word for word is supported by it, and
-    one that says otherwise than a fact a piece states is contradicted, with that fact's words. A
-    statement about the run's own work is supported by the run's record.
+    addresses every requested item. ``gaps`` are parts that say what was gathered does not hold
+    something: each is an absence claim that addresses every requested item. A claim a piece
+    states word for word is supported by it, and one that says otherwise than a fact a piece
+    states is contradicted, with that fact's words. A statement about the run's own work is
+    supported by the run's record.
     """
-    answers, roles = list(answers), dict(roles or {})
+    answers, roles, gaps = list(answers), dict(roles or {}), set(gaps)
 
     def reply():
         call = harness.model_calls[-1]
@@ -179,7 +181,7 @@ def _turn_models(harness, answers, roles=None):
             texts = _units(payload["answer"])
             return json.dumps({"labels": {
                 unit_id: {
-                    "role": roles.get(texts[unit_id], "source"),
+                    "role": "absence" if texts[unit_id] in gaps else roles.get(texts[unit_id], "source"),
                     "addresses": [] if texts[unit_id] in roles else [item["id"] for item in payload["items"]],
                     "rests_on": [],
                 }
