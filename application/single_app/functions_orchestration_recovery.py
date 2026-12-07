@@ -25,6 +25,7 @@ A next attempt the server starts itself is prepared approved, by the server, und
 a person gave an earlier attempt, and never waits for approval (1.0.50).
 """
 
+import json
 import logging
 import re
 import threading
@@ -1109,6 +1110,78 @@ def public_execution_fields(record):
     return fields
 
 
+def _externalize_agent_citations(document):
+    """Store a message's tool citations apart from it; returns the artifact records to write.
+
+    The message keeps a compact citation for each, naming its artifact. The artifacts' ids
+    are derived from the citations, so the same citations published again name the same
+    records, and other citations never name an earlier publication's.
+    """
+    citations = document.get('agent_citations')
+    if not isinstance(citations, list) or not citations:
+        return []
+    # Resolved at the publication boundary, like the projection adapter in publish_message:
+    # recovery initializes before the chat routes, and the artifact helpers load configuration.
+    from functions_message_artifacts import build_agent_citation_artifact_documents, make_json_serializable
+
+    key = fingerprint(make_json_serializable(citations))[:24]
+    compact, artifacts = build_agent_citation_artifact_documents(
+        conversation_id=document['conversation_id'], assistant_message_id=document['id'],
+        agent_citations=citations, created_timestamp=document.get('timestamp'),
+        artifact_id_prefix=f"{document['id']}_artifact_{key}",
+    )
+    document['agent_citations'] = compact
+    return artifacts
+
+
+def _names_citation_artifacts(message):
+    """Whether a saved message's tool citations name records stored apart from it."""
+    citations = message.get('agent_citations') if isinstance(message, dict) else None
+    return isinstance(citations, list) and any(
+        isinstance(citation, dict) and bool(citation.get('artifact_id')) for citation in citations
+    )
+
+
+def _json_size(value):
+    try:
+        return len(json.dumps(value, ensure_ascii=False, default=str).encode('utf-8'))
+    except (TypeError, ValueError, RecursionError):
+        return None
+
+
+def _log_publication_failure(lease, error, document, artifacts, *, attempt):
+    """A publication that did not save: the store's status and the sizes it was asked to save.
+
+    Codes and sizes only: never the message or its sources (from 1.0.78). Run 18 lost an answer
+    to a refused publication whose status was not recorded. Every value is a number or a code
+    the log keeps: a failed batch names the operation it failed at and that operation's status.
+    """
+    failed_index = getattr(error, 'error_index', None)
+    responses = getattr(error, 'operation_responses', None) or []
+    failed_operation = (
+        responses[failed_index] if type(failed_index) is int and 0 <= failed_index < len(responses) else None
+    )
+    failed_operation = failed_operation if isinstance(failed_operation, dict) else {}
+    log_event(
+        '[ORCHESTRATION_RUNS] The answer could not be published.',
+        level=logging.ERROR, extra={
+            **workflow_log_context(run_id=lease.run_id, conversation_id=lease.conversation_id),
+            'exception_type': type(error).__name__,
+            'failure_code': error.code if isinstance(error, CheckpointError) else 'answer_publication_failed',
+            'cosmos_status_code': getattr(error, 'status_code', None),
+            'cosmos_sub_status': getattr(error, 'sub_status', None),
+            'batch_error_index': failed_index,
+            'batch_operation_status_code': failed_operation.get('statusCode'),
+            'batch_operation_sub_status': failed_operation.get('subStatusCode'),
+            'message_bytes': _json_size(document),
+            'agent_citation_count': len(document.get('agent_citations') or []),
+            'artifact_record_count': len(artifacts),
+            'artifact_bytes': sum(_json_size(artifact) or 0 for artifact in artifacts),
+            'publication_attempt': attempt,
+        },
+    )
+
+
 class ExecutionLease:
     """A worker-independent heartbeat, with fail-closed reads and conditional writes."""
 
@@ -1131,6 +1204,17 @@ class ExecutionLease:
         Returns how the publication ended, as codes, counts and yes-or-no facts (from 1.0.9,
         item 29): which try saved it, whether the store acknowledged the write or it was found
         saved after a lost acknowledgement, and whether the store's reply held the message.
+
+        The message's tool citations are stored apart from it (from 1.0.78), as the chat route
+        stores them: each full citation in artifact records, and the message keeps compact
+        citations that name them. The message then stays under the store's item limit whatever
+        the size of its sources (run 18, NASA-16: a message of more than 2 MB was refused and
+        the answer was lost). The artifacts are written before the guarded batch, which has the
+        same limit, under ids derived from the citations they hold, so nothing points at them
+        until the batch saves the message. A publication that fails removes the ones it wrote,
+        unless the saved message names them; one that succeeds removes this message's earlier
+        artifacts that the saved message no longer names. A failure is logged with the store's
+        status and sub-status and the sizes of the message and its artifacts.
         """
         # Recovery can initialize before chat routes; resolve the projection
         # adapter only at the publication boundary, never during bootstrap.
@@ -1148,54 +1232,166 @@ class ExecutionLease:
             raise CheckpointError('message_not_saved')
         item_id = _publication_id(self.run_id)
         publication = {}
-        for attempt in range(2):
-            guard = self.message_container.read_item(item=item_id, partition_key=self.conversation_id)
-            if not self._owns_publication_guard(guard):
-                raise CheckpointError('ownership_lost')
-            try:
-                previous = self.message_container.read_item(item=document["id"], partition_key=self.conversation_id)
-            except exceptions.CosmosResourceNotFoundError:
-                previous = None
-            if previous is not None and reply_is_retracted(previous):
-                document.clear()
-                document.update(run_store._strip_cosmos_metadata(previous))
-            replacement = run_store._strip_cosmos_metadata(guard)
-            replacement['published_message_id'] = document['id']
-            replacement['document_digest'] = fingerprint(run_store._strip_cosmos_metadata(document))
-            message_operation = (
-                ("replace", (document["id"], document), {"if_match_etag": previous["_etag"]})
-                if previous is not None else ("create", (document,))
-            )
-            try:
-                results = self.message_container.execute_item_batch(
-                    batch_operations=[
-                        ('replace', (item_id, replacement), {'if_match_etag': guard['_etag']}),
-                        message_operation,
-                    ], partition_key=self.conversation_id,
+        artifacts, written = [], []
+        attempt = 0
+        # Whether an earlier publication of this message stored citations apart.
+        stored_before = False
+        try:
+            artifacts = _externalize_agent_citations(document)
+            written = self._write_publication_artifacts(artifacts)
+            for attempt in range(2):
+                guard = self.message_container.read_item(item=item_id, partition_key=self.conversation_id)
+                if not self._owns_publication_guard(guard):
+                    raise CheckpointError('ownership_lost')
+                try:
+                    previous = self.message_container.read_item(item=document["id"], partition_key=self.conversation_id)
+                except exceptions.CosmosResourceNotFoundError:
+                    previous = None
+                stored_before = stored_before or _names_citation_artifacts(previous)
+                if previous is not None and reply_is_retracted(previous):
+                    document.clear()
+                    document.update(run_store._strip_cosmos_metadata(previous))
+                replacement = run_store._strip_cosmos_metadata(guard)
+                replacement['published_message_id'] = document['id']
+                replacement['document_digest'] = fingerprint(run_store._strip_cosmos_metadata(document))
+                message_operation = (
+                    ("replace", (document["id"], document), {"if_match_etag": previous["_etag"]})
+                    if previous is not None else ("create", (document,))
                 )
-                publication = _publication_facts(
-                    results, document['id'], attempt=attempt + 1, operation=message_operation[0], acknowledged=True,
-                )
-                break
-            except Exception:
-                if self._published_message_matches(document, replacement['document_digest']):
+                try:
+                    results = self.message_container.execute_item_batch(
+                        batch_operations=[
+                            ('replace', (item_id, replacement), {'if_match_etag': guard['_etag']}),
+                            message_operation,
+                        ], partition_key=self.conversation_id,
+                    )
                     publication = _publication_facts(
-                        None, document['id'], attempt=attempt + 1, operation=message_operation[0], acknowledged=False,
+                        results, document['id'], attempt=attempt + 1, operation=message_operation[0], acknowledged=True,
                     )
                     break
-                if attempt == 0:
-                    # Probe only for a concurrent retraction; never replace the original failure.
-                    try:
-                        current = self.message_container.read_item(
-                            item=document["id"], partition_key=self.conversation_id,
+                except Exception:
+                    if self._published_message_matches(document, replacement['document_digest']):
+                        publication = _publication_facts(
+                            None, document['id'], attempt=attempt + 1, operation=message_operation[0], acknowledged=False,
                         )
-                    except Exception:
-                        current = None
-                    if current is not None and reply_is_retracted(current):
-                        continue
-                raise
+                        break
+                    if attempt == 0:
+                        # Probe only for a concurrent retraction; never replace the original failure.
+                        try:
+                            current = self.message_container.read_item(
+                                item=document["id"], partition_key=self.conversation_id,
+                            )
+                        except Exception:
+                            current = None
+                        if current is not None and reply_is_retracted(current):
+                            continue
+                    raise
+        except Exception as error:
+            _log_publication_failure(self, error, document, artifacts, attempt=attempt + 1)
+            self._discard_publication_artifacts(document['id'], written)
+            raise
+        if artifacts or stored_before:
+            self._remove_unnamed_artifacts(document)
         self.read()
         return publication
+
+    def _write_publication_artifacts(self, artifacts):
+        """Create the artifact records; returns those created now, which a failure may remove.
+
+        An id is derived from the citations it holds, so a record already saved under it holds
+        the same citation: it is kept, and it is not this publication's to remove.
+        """
+        written = []
+        for artifact in artifacts:
+            try:
+                saved = self.message_container.create_item(body=artifact)
+            except exceptions.CosmosResourceExistsError:
+                continue
+            written.append({
+                'id': artifact['id'], 'parent_message_id': artifact.get('parent_message_id'),
+                'etag': (saved or {}).get('_etag') if isinstance(saved, dict) else None,
+            })
+        return written
+
+    def _discard_publication_artifacts(self, message_id, written):
+        """Remove a failed publication's artifacts that no saved message names.
+
+        When the saved message cannot be read, the records are kept: whether it names them is
+        not known, and a record no message names is never shown.
+        """
+        if not written:
+            return
+        # Resolved here, like the projection adapter: see _externalize_agent_citations.
+        from functions_message_artifacts import agent_citation_artifact_ids
+
+        try:
+            saved = self.message_container.read_item(item=message_id, partition_key=self.conversation_id)
+            named = set(agent_citation_artifact_ids(saved))
+        except exceptions.CosmosResourceNotFoundError:
+            named = set()
+        except Exception as exc:
+            log_event(
+                '[ORCHESTRATION_RUNS] A failed publication kept its citation artifacts.',
+                level=logging.WARNING, extra={
+                    **workflow_log_context(run_id=self.run_id, conversation_id=self.conversation_id),
+                    'outcome': 'artifacts_kept', 'exception_type': type(exc).__name__,
+                    'artifact_record_count': len(written),
+                },
+            )
+            return
+        self._delete_artifact_records([
+            record for record in written
+            if record['id'] not in named and record.get('parent_message_id') not in named
+        ], outcome='failed_publication_artifacts_not_removed')
+
+    def _remove_unnamed_artifacts(self, document):
+        """After a publication, remove this message's artifacts the saved message does not name.
+
+        These are an earlier publication's (a waiting run's answer replaced by its continuation)
+        or ones written for a reply that a retraction kept. The answer is saved; a record left
+        behind is never shown and is removed with the message, so a failure here is logged.
+        """
+        # Resolved here, like the projection adapter: see _externalize_agent_citations.
+        from functions_message_artifacts import agent_citation_artifact_ids, read_message_artifact_documents
+
+        try:
+            named = set(agent_citation_artifact_ids(document))
+            records = read_message_artifact_documents(self.message_container, self.conversation_id, document['id'])
+        except Exception as exc:
+            log_event(
+                '[ORCHESTRATION_RUNS] Superseded citation artifacts could not be listed.',
+                level=logging.WARNING, extra={
+                    **workflow_log_context(run_id=self.run_id, conversation_id=self.conversation_id),
+                    'outcome': 'superseded_artifacts_not_listed', 'exception_type': type(exc).__name__,
+                },
+            )
+            return
+        self._delete_artifact_records([
+            {'id': record['id'], 'parent_message_id': record.get('parent_message_id'), 'etag': record.get('_etag')}
+            for record in records
+            if record['id'] not in named and record.get('parent_message_id') not in named
+        ], outcome='superseded_artifacts_not_removed')
+
+    def _delete_artifact_records(self, records, *, outcome):
+        failed = 0
+        for record in records:
+            try:
+                self.message_container.delete_item(
+                    item=record['id'], partition_key=self.conversation_id,
+                    **({'etag': record['etag'], 'match_condition': MatchConditions.IfNotModified} if record.get('etag') else {}),
+                )
+            except exceptions.CosmosResourceNotFoundError:
+                continue
+            except Exception:
+                failed += 1
+        if failed:
+            log_event(
+                '[ORCHESTRATION_RUNS] Citation artifact records could not be removed.',
+                level=logging.WARNING, extra={
+                    **workflow_log_context(run_id=self.run_id, conversation_id=self.conversation_id),
+                    'outcome': outcome, 'artifact_record_count': len(records), 'failed_delete_count': failed,
+                },
+            )
 
     def _owns_publication_guard(self, guard):
         return (
