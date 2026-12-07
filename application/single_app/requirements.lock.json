@@ -1,12 +1,12 @@
 {
-  "selected_at": "2026-12-07T11:42:40.889777+00:00",
+  "selected_at": "2026-12-07T12:40:54.079206+00:00",
   "minimum_age_days": 14,
   "inputs": {
     "application/single_app/requirements.txt": "9bcf7d780a413ccab10e68f4c2a827b822dbe502ff11b30ea7e8af3e3b92cacb",
-    "requirements-dev.txt": "a9c70dcdcd5d87d54e67cc8d8a52dc53b204f709ae08603f0b29eda725811166",
+    "requirements-dev.txt": "0b55b28a0cf8e8ef7dbfa4d08cca4783c65f081b8ffeaf5188b7c586c893b3a7",
     "ui_tests/requirements.txt": "3e9c0c14d869101fd009a0aa02f5631ff52de3b2ce36d37853633db62e60197c"
   },
-  "lock_sha256": "11430f45ac67589d9355d36b3a49b8a6b6f89a83a904d68928a60b3661426627",
+  "lock_sha256": "0f5766499cfd80480f98a75a6e0134fd5fe40a9ed26220acb574daa3fa19fd9f",
   "packages": {
     "aiohappyeyeballs==2.7.1": {
       "released_at": "2026-07-01T17:11:54.055058Z",
@@ -31,6 +31,11 @@
     "aiosignal==1.4.0": {
       "released_at": "2025-07-03T22:54:42.156277Z",
       "source": "https://pypi.org/pypi/aiosignal/1.4.0/json",
+      "grandfathered_pin": true
+    },
+    "annotated-doc==0.0.6": {
+      "released_at": "2026-11-10T18:17:10.249231Z",
+      "source": "https://pypi.org/pypi/annotated-doc/0.0.6/json",
       "grandfathered_pin": true
     },
     "annotated-types==0.8.0": {
@@ -141,12 +146,12 @@
     "azure-monitor-opentelemetry-exporter==1.0.0b59": {
       "released_at": "2026-11-05T20:51:56.639426Z",
       "source": "https://pypi.org/pypi/azure-monitor-opentelemetry-exporter/1.0.0b59/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "azure-monitor-opentelemetry==1.8.12": {
       "released_at": "2026-11-06T01:33:50.368095Z",
       "source": "https://pypi.org/pypi/azure-monitor-opentelemetry/1.8.12/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "azure-monitor-query==1.4.1": {
       "released_at": "2025-01-14T23:00:47.263763Z",
@@ -251,7 +256,7 @@
     "cryptography==50.0.0": {
       "released_at": "2026-07-31T14:23:33.331759Z",
       "source": "https://pypi.org/pypi/cryptography/50.0.0/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "cycler==0.12.1": {
       "released_at": "2023-10-07T05:32:16.783035Z",
@@ -281,7 +286,7 @@
     "dnspython==2.9.2": {
       "released_at": "2026-11-03T23:56:52.088419Z",
       "source": "https://pypi.org/pypi/dnspython/2.9.2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "docx2txt==0.8": {
       "released_at": "2019-06-23T19:58:36.940643Z",
@@ -298,6 +303,11 @@
       "source": "https://pypi.org/pypi/et-xmlfile/2.0.0/json",
       "grandfathered_pin": true
     },
+    "fastapi==0.141.1": {
+      "released_at": "2026-07-29T17:18:04.364385Z",
+      "source": "https://pypi.org/pypi/fastapi/0.141.1/json",
+      "grandfathered_pin": true
+    },
     "ffmpeg-binaries-compat==1.0.1": {
       "released_at": "2025-03-30T19:06:13.112594Z",
       "source": "https://pypi.org/pypi/ffmpeg-binaries-compat/1.0.1/json",
@@ -311,7 +321,7 @@
     "filelock==4.3.0": {
       "released_at": "2026-11-22T02:15:01.667618Z",
       "source": "https://pypi.org/pypi/filelock/4.3.0/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "flask-executor==1.0.0": {
       "released_at": "2022-08-18T01:14:30.425190Z",
@@ -541,7 +551,7 @@
     "msal==1.39.0": {
       "released_at": "2026-09-17T16:07:45.100699Z",
       "source": "https://pypi.org/pypi/msal/1.39.0/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "msgspec==0.22.0": {
       "released_at": "2026-09-29T14:12:07.599583Z",
@@ -571,7 +581,7 @@
     "oauthlib==4.0.1": {
       "released_at": "2026-10-31T09:52:56.206343Z",
       "source": "https://pypi.org/pypi/oauthlib/4.0.1/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "olefile==0.47": {
       "released_at": "2023-12-01T16:22:51.518738Z",
@@ -606,92 +616,92 @@
     "opentelemetry-api==1.45.2": {
       "released_at": "2026-10-29T17:29:06.955093Z",
       "source": "https://pypi.org/pypi/opentelemetry-api/1.45.2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-asgi==0.66b2": {
       "released_at": "2026-10-29T17:37:13.306602Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-asgi/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-dbapi==0.66b2": {
       "released_at": "2026-10-29T17:37:25.592841Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-dbapi/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-django==0.66b2": {
       "released_at": "2026-10-29T17:37:26.716279Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-django/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-fastapi==0.66b2": {
       "released_at": "2026-10-29T17:37:30.465292Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-fastapi/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-flask==0.66b2": {
       "released_at": "2026-10-29T17:37:31.538568Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-flask/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-httpx==0.66b2": {
       "released_at": "2026-10-29T17:37:33.735286Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-httpx/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-logging==0.66b2": {
       "released_at": "2026-10-29T17:37:36.938617Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-logging/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-psycopg2==0.66b2": {
       "released_at": "2026-10-29T17:37:42.823540Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-psycopg2/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-requests==0.66b2": {
       "released_at": "2026-10-29T17:37:51.421340Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-requests/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-urllib3==0.66b2": {
       "released_at": "2026-10-29T17:38:02.084040Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-urllib3/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-urllib==0.66b2": {
       "released_at": "2026-10-29T17:38:01.078613Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-urllib/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation-wsgi==0.66b2": {
       "released_at": "2026-10-29T17:38:03.150802Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation-wsgi/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-instrumentation==0.66b2": {
       "released_at": "2026-10-29T17:37:06.994261Z",
       "source": "https://pypi.org/pypi/opentelemetry-instrumentation/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-resource-detector-azure==0.4.0": {
       "released_at": "2026-11-19T20:03:06.815840Z",
       "source": "https://pypi.org/pypi/opentelemetry-resource-detector-azure/0.4.0/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-sdk==1.45.2": {
       "released_at": "2026-10-29T17:29:33.722226Z",
       "source": "https://pypi.org/pypi/opentelemetry-sdk/1.45.2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-semantic-conventions==0.66b2": {
       "released_at": "2026-10-29T17:29:35.062112Z",
       "source": "https://pypi.org/pypi/opentelemetry-semantic-conventions/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "opentelemetry-util-http==0.66b2": {
       "released_at": "2026-10-29T17:38:07.462401Z",
       "source": "https://pypi.org/pypi/opentelemetry-util-http/0.66b2/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "orjson==3.13.0": {
       "released_at": "2026-10-07T14:07:54.539211Z",
@@ -841,7 +851,7 @@
     "pyopenssl==26.4.0": {
       "released_at": "2026-08-01T19:50:48.940195Z",
       "source": "https://pypi.org/pypi/pyopenssl/26.4.0/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "pyparsing==3.3.3": {
       "released_at": "2026-09-20T20:59:04.025856Z",
@@ -1011,7 +1021,7 @@
     "snowflake-connector-python==4.8.1": {
       "released_at": "2026-10-26T16:28:28.494558Z",
       "source": "https://pypi.org/pypi/snowflake-connector-python/4.8.1/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "sortedcontainers==2.4.0": {
       "released_at": "2021-05-16T22:03:41.177807Z",
@@ -1021,7 +1031,7 @@
     "soupsieve==4.0": {
       "released_at": "2026-11-03T14:28:53.988819Z",
       "source": "https://pypi.org/pypi/soupsieve/4.0/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "sse-starlette==3.6.0": {
       "released_at": "2026-10-25T20:31:58.134689Z",
@@ -1096,7 +1106,7 @@
     "urllib3==2.8.0": {
       "released_at": "2026-09-15T19:29:34.577402Z",
       "source": "https://pypi.org/pypi/urllib3/2.8.0/json",
-      "grandfathered_pin": false
+      "grandfathered_pin": true
     },
     "uuid-utils==0.19.0": {
       "released_at": "2026-10-26T10:54:06.751264Z",

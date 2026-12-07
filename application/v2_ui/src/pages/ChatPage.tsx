@@ -55,6 +55,8 @@ import { ConversationDetails } from '../components/chat/ConversationDetails';
 import { ConversationBadges } from '../components/chat/ConversationBadges';
 import { WorkflowActivityHeaderLink } from '../components/workflowActivity/WorkflowActivityLinks';
 import { ParticipantsPanel } from '../components/chat/ParticipantsPanel';
+import { SharedMapHeaderButton, SharedMapPanel } from '../components/chat/SharedMapPanel';
+import { useSharedMapStore } from '../stores/sharedMapStore';
 import { InviteBanner } from '../components/chat/InviteBanner';
 import { FileApprovals } from '../components/chat/FileApprovals';
 import { useTourLauncher } from '../components/tour/TourLauncher';
@@ -503,6 +505,8 @@ function ChatHeader({ onOpenDetails }: { onOpenDetails: () => void }) {
 
                     <WorkflowActivityHeaderLink conversationId={activeConversationId} sources={[metadata, active]} />
 
+                    <SharedMapHeaderButton />
+
                     <button
                         type="button"
                         onClick={onOpenDetails}
@@ -650,6 +654,14 @@ export function ChatPage() {
         return () => setOrchestrationVisible(null);
     }, [activeConversationId, setOrchestrationVisible]);
 
+    // The shared maps linked to the conversation on screen. Switching conversations closes the map panel.
+    const sharedMapsEnabled = useBootstrapStore((state) =>
+        Boolean(state.data?.features?.enable_shared_map_server),
+    );
+    useEffect(() => {
+        void useSharedMapStore.getState().loadMaps(sharedMapsEnabled ? (activeConversationId ?? null) : null);
+    }, [activeConversationId, sharedMapsEnabled]);
+
     // Read the conversation's stored runs once it is genuinely on screen.
     //
     // Waits for the thread because both things this does need it: the plan drawer's history is
@@ -713,6 +725,7 @@ export function ChatPage() {
                 <ConversationDetails onClose={() => setDetailsOpen(false)} />
             )}
             <ParticipantsPanel />
+            <SharedMapPanel />
         </div>
     );
 }

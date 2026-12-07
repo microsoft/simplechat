@@ -6,6 +6,9 @@
 !application/single_app/**
 !application/v2_ui/
 !application/v2_ui/**
+!application/external_apps/
+!application/external_apps/map_server/
+!application/external_apps/map_server/**
 !docker-customization/
 !docker-customization/**
 !LICENSE

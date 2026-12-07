@@ -15,6 +15,32 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
     *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
     *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)
+### **(v1.0.75)**
+
+#### New Features
+
+*   **Shared Maps: The Azure Maps Action Can Draw On A Persistent Map Server**
+    *   The Azure Maps action now has a **Map source**. **Azure Maps directly** works as before and needs a key. **SimpleChat shared map server** needs no key: the agent keeps one persistent map per conversation, adds to it in phases, updates or retracts places, and every change is versioned. It stays one action type with two sources.
+    *   The map server, from microsoft/simplechat PR 1638, now lives in `application/external_apps/map_server`. It is a FastAPI service with a Cosmos DB store, Entra ID app-role authentication (`MapServer.ActOnBehalf`), an Azure Maps tile proxy and a live change stream. This change supersedes PR 1638.
+    *   `deploy/Deploy-MapServer.ps1` deploys it next to an existing SimpleChat: it builds the image in SimpleChat's registry, registers the API and its app role for SimpleChat's identity, and deploys a container web app on SimpleChat's plan with its own `mapserver` database and, optionally, an Azure Maps account. It can be run again safely, and prints the URL and token audience to enter in Admin Settings.
+    *   A map takes the scope of its conversation. In a group collaboration conversation, Owners, Admins and Document Managers can change it and other members can view it; anyone who cannot open the conversation gets nothing. The map server checks the scope again.
+    *   Large additions are sent in batches of 40, and a place the map already holds from the same source record is skipped and counted.
+    *   (Ref: `application/external_apps/map_server/`, `functions_shared_maps.py`, `functions_shared_map_action.py`, `shared_map_settings.py`, `azure_maps_openlayers_plugin.py`, `functions_action_connection_tests.py`, `SHARED_MAP_SERVER_DESIGN.md`, `test_map_server_api.py`, `test_map_server_storage_tiles_events.py`, `test_shared_map_server_integration.py`)
+
+*   **Shared Map Server Settings**
+    *   Admin Settings, Actions has a **Shared Map Server** card with a switch, the map server URL and its token audience. The URL must use https (http only on localhost) with no query, fragment or credentials. Shared maps stay off until both values are set.
+    *   The action's **Test connection** fetches one tile through the map server when the shared source is chosen.
+    *   (Ref: `admin_settings_fields.py`, `route_frontend_admin_settings.py`, `templates/admin/_panes/actions.html`, `functions_settings.py`, `docs/admin/agents-actions.md`)
+
+#### User Interface Enhancements
+
+*   **Map Change Cards And A Live Map Panel**
+    *   Each change the agent makes to a shared map shows as a card in the reply: what changed, the phase, and the places' names.
+    *   In V2, the chat header has a map button, and the card opens a live map panel docked beside the chat or full screen. It has a timeline to see the map as of any version, phase toggles, a category legend, a list of places and the photo viewer. New changes arrive live and are highlighted.
+    *   In the classic UI, the card opens a full-page viewer at `/maps/<map_id>` with the same timeline, phases, legend and live updates.
+    *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
+    *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
+    *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
 
 ### **(v1.0.74)**
 

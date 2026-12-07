@@ -1,5 +1,11 @@
 # azure_maps_openlayers_plugin.py
-"""Semantic Kernel plugin for inline Azure Maps visualizations rendered with OpenLayers."""
+"""Semantic Kernel plugin for Azure Maps visualizations rendered with OpenLayers.
+
+One action type, two map sources. With ``azure_maps`` the action calls Azure Maps with its own key and
+draws one self-contained map per message (``create_map_visualization``). With ``shared_map_server`` it
+keeps one persistent map per piece of work on SimpleChat's shared map server and exposes the shared map
+functions instead (functions_shared_map_action.py).
+"""
 
 import json
 import logging
@@ -8,6 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
 from semantic_kernel.functions import kernel_function
+from semantic_kernel.functions.kernel_plugin import KernelPlugin
 
 from functions_appinsights import log_event
 from functions_azure_maps import (
@@ -17,10 +24,13 @@ from functions_azure_maps import (
     AZURE_MAPS_PLUGIN_DISPLAY_NAME,
     AZURE_MAPS_PLUGIN_TYPE,
     AZURE_MAPS_RENDER_TYPE,
+    AZURE_MAPS_SOURCE_SHARED_SERVER,
     AZURE_MAPS_TILE_ATTRIBUTION,
     build_tile_proxy_url_template,
     create_tile_proxy_token,
+    get_azure_maps_source,
 )
+from functions_shared_map_action import SHARED_MAP_FUNCTION_NAMES, SharedMapActionFunctions
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
@@ -33,10 +43,30 @@ MARKER_FIELD_VALUE_MAX_LENGTH = 300
 UNSAFE_URL_CHARACTERS = re.compile(r"[\s\"'<>\\]")
 
 
-class AzureMapsOpenLayersPlugin(BasePlugin):
+DIRECT_FUNCTION_NAMES = ("create_map_visualization",)
+
+
+class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
         self.manifest = manifest or {}
+        self.map_source = get_azure_maps_source(self.manifest)
+
+    @property
+    def uses_shared_map_server(self) -> bool:
+        return self.map_source == AZURE_MAPS_SOURCE_SHARED_SERVER
+
+    def get_functions(self) -> List[str]:
+        """Only the chosen map source's functions reach the model."""
+        return list(SHARED_MAP_FUNCTION_NAMES if self.uses_shared_map_server else DIRECT_FUNCTION_NAMES)
+
+    def get_kernel_plugin(self, plugin_name: str = AZURE_MAPS_PLUGIN_TYPE) -> KernelPlugin:
+        functions = {
+            function_name: getattr(self, function_name)
+            for function_name in self.get_functions()
+            if hasattr(getattr(self, function_name, None), "__kernel_function__")
+        }
+        return KernelPlugin.from_object(plugin_name, functions, description=self.metadata.get("description"))
 
     @property
     def display_name(self) -> str:
@@ -44,6 +74,24 @@ class AzureMapsOpenLayersPlugin(BasePlugin):
 
     @property
     def metadata(self) -> Dict[str, Any]:
+        if self.uses_shared_map_server:
+            return {
+                "name": self.manifest.get("name", AZURE_MAPS_PLUGIN_TYPE),
+                "type": AZURE_MAPS_PLUGIN_TYPE,
+                "description": (
+                    "Build one persistent map per piece of work on SimpleChat's shared map server. Agents add places, "
+                    "routes and areas in phases over a conversation, and people follow one live map."
+                ),
+                "methods": [
+                    {
+                        "name": function_name,
+                        "description": str(getattr(getattr(self, function_name), "__kernel_function_description__", "") or ""),
+                        "parameters": [],
+                        "returns": {"type": "dict", "description": "The change, or what the map holds."},
+                    }
+                    for function_name in SHARED_MAP_FUNCTION_NAMES
+                ],
+            }
         return {
             "name": self.manifest.get("name", AZURE_MAPS_PLUGIN_TYPE),
             "type": AZURE_MAPS_PLUGIN_TYPE,
