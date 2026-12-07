@@ -12,8 +12,8 @@ got nothing, while the run before had answered both.
 From 1.0.85 the turn's last attempt is known before its steps run (``attempt_is_final``),
 from typed state only: the round limit and the attempt's index. On that attempt an answer
 whose check did not pass is delivered when its format rules passed and no recheck of it
-follows in the attempt, with the existing delivered-with-gaps path: the step completes, the files that depend on it
-are made, and the reply's note says what the check could not confirm. The check's state is
+follows in the attempt, with the existing delivered-with-gaps path: the step completes, the
+files that depend on it are made, and the reply's note says what the check could not confirm. The check's state is
 marked with ``FINAL_ATTEMPT_KEY``; ``answer_deliverable_with_gaps`` reads that mark. A broken
 format still withholds the answer, because the files cannot be made from it.
 
@@ -25,18 +25,12 @@ import logging
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_progress import round_limit
-from functions_task_completeness import (
-    FINAL_ATTEMPT_KEY, UNMET_NOTE_LINES, _NOTED_STATUSES, answer_deliverable_with_gaps, fails_content_check,
-)
+from functions_task_completeness import FINAL_ATTEMPT_KEY, answer_deliverable_with_gaps
 
 FINAL_ATTEMPT_NOTE_HEADING = "This answer was delivered without passing its final check:"
-# What the note says for a verdict the delivered-with-gaps note does not list. Closed words:
-# the check's own reason is its working and stays in the run details.
-FINAL_ATTEMPT_STATUS_LINES = {
-    "conflicting": "Some statements may differ from what the answer was written from.",
-}
+# The delivered-with-gaps note lists every verdict the check gave (from 1.0.83 a difference
+# too). What it cannot say is that the check never finished.
 CHECK_UNFINISHED_LINE = "The final check of this answer could not be completed."
-FINAL_ATTEMPT_NOTE_LINE_LIMIT = 8
 
 
 def attempt_is_final(settings, *, attempt_index):
@@ -110,34 +104,13 @@ def final_attempt_note(reports):
     """What the reply adds after an answer the turn's last attempt delivered, or ''.
 
     ``reports`` are public completeness reports of the turn's steps. Only a report marked by
-    ``deliver_on_final_attempt`` counts. It lists what ``unmet_requirements_note`` does not: a
-    check that could not finish, and each verdict outside the statuses that note lists. Each
-    line is closed words, or the claim check's ``shown`` line, never the check's reasoning.
+    ``deliver_on_final_attempt`` and delivered counts. ``unmet_requirements_note`` lists every
+    verdict its check gave; this note adds the one thing it cannot: a check that never finished,
+    whose requirements were never all assessed. Closed words only.
     """
-    lines = []
-    for report in reports or ():
-        if (
-            not isinstance(report, dict) or report.get(FINAL_ATTEMPT_KEY) is not True
-            or report.get('delivered_with_gaps') is not True
-        ):
-            continue
-        if report.get('status') == 'verification_unavailable' and CHECK_UNFINISHED_LINE not in lines:
-            lines.append(CHECK_UNFINISHED_LINE)
-        for item in report.get('requirements') or ():
-            if (
-                not isinstance(item, dict) or item.get('status') in ('satisfied', *_NOTED_STATUSES)
-                or not fails_content_check(item)
-            ):
-                continue
-            text = (
-                (item.get('shown') if isinstance(item.get('shown'), str) else '')
-                or FINAL_ATTEMPT_STATUS_LINES.get(item.get('status'))
-                or UNMET_NOTE_LINES.get(item.get('id'))
-                or ''
-            )
-            text = ' '.join(text.split()).replace('`', "'").replace('[', '(').replace(']', ')')[:400]
-            if text and text not in lines:
-                lines.append(text)
-    if not lines:
-        return ''
-    return FINAL_ATTEMPT_NOTE_HEADING + '\n' + '\n'.join(f'- {line}' for line in lines[:FINAL_ATTEMPT_NOTE_LINE_LIMIT])
+    unfinished = any(
+        isinstance(report, dict) and report.get(FINAL_ATTEMPT_KEY) is True
+        and report.get('delivered_with_gaps') is True and report.get('status') == 'verification_unavailable'
+        for report in reports or ()
+    )
+    return f'{FINAL_ATTEMPT_NOTE_HEADING}\n- {CHECK_UNFINISHED_LINE}' if unfinished else ''

@@ -8,8 +8,8 @@ Implemented in: 1.0.85
 This test ensures that the attempt that reaches the round limit delivers an answer whose check
 did not pass, through the delivered-with-gaps path and its note, once no recheck of it follows
 in the attempt; that an earlier attempt, a broken format and a check still to be repeated keep
-the step failing as before; and that the reply's note says what the check found, in closed
-words, without the check's reasoning.
+the step failing as before; that a stated gap on the last attempt is recorded and never held;
+and that the reply's note says, in closed words, what the delivered-with-gaps note cannot.
 """
 
 import importlib
@@ -25,12 +25,11 @@ from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
 
-from test_orchestration_answer_redesign import (  # noqa: E402
-    DELIVERED, FEE, STAGED_ITEMS, WRONG_FEE, StagedModel,
-)
+from test_orchestration_answer_redesign import DELIVERED, FEE  # noqa: E402
 from test_orchestration_dependency_runtime import (  # noqa: E402,F401
     binding, compose, execute, runtime, source_input,
 )
+from test_orchestration_server_continuation import _answer_report  # noqa: E402
 
 completeness = importlib.import_module("functions_task_completeness")
 final_attempt = importlib.import_module("functions_orchestration_final_attempt")
@@ -156,6 +155,38 @@ def test_the_mark_is_set_only_when_it_changes_the_outcome(monkeypatch):
     print("Test passed!")
 
 
+def test_a_stated_gap_on_the_last_attempt_is_recorded_and_never_held():
+    print("Testing a stated gap on the turn's last attempt...")
+    # The answer the last attempt delivers has its stated gaps, as any delivered answer does
+    # (from 1.0.83), so the step records them with the reason it does not gather again.
+    gap = {
+        "id": "i2", "status": "satisfied", "met_by": completeness.MET_BY_STATED_GAP,
+        "requirement": "The renewal date.", "reason": "The answer says the record does not hold it.",
+    }
+    state = _state([CONFLICTING])
+    state["requirements"].append(gap)
+    assert completeness.stated_gap_requirements(state) == []
+    state[completeness.FINAL_ATTEMPT_KEY] = True
+    assert [item["id"] for item in completeness.stated_gap_requirements(state)] == ["i2"]
+    # The last attempt is never one admitted to hold its answer, whatever the round limit.
+    steps = [{"step_id": "find", "capability_id": "document_search", "role": "gather", "enabled": True}]
+    for limit in range(progress.MAX_ROUND_LIMIT + 1):
+        settings = {
+            progress.REACTIVE_LOOP_SETTING: True, progress.PLAN_REVISION_SETTING: True,
+            progress.GATHER_AGAIN_SETTING: True, progress.ROUND_LIMIT_SETTING: limit,
+        }
+        for index in range(1, progress.MAX_ROUND_LIMIT + 3):
+            if final_attempt.attempt_is_final(settings, attempt_index=index):
+                assert progress.gather_again_admitted(settings, steps, attempt_index=index, followed=True) is False
+    # The setting is real: the first attempt of a turn with rounds left may hold.
+    admitted = {
+        progress.REACTIVE_LOOP_SETTING: True, progress.PLAN_REVISION_SETTING: True,
+        progress.GATHER_AGAIN_SETTING: True,
+    }
+    assert progress.gather_again_admitted(admitted, steps, attempt_index=1, followed=True) is True
+    print("Test passed!")
+
+
 def test_the_ledger_says_whether_a_recheck_follows_without_changing_anything():
     print("Testing the progress ledger's question...")
     step = {"step_id": "answer", "capability_id": "compose"}
@@ -176,37 +207,57 @@ def test_the_ledger_says_whether_a_recheck_follows_without_changing_anything():
     print("Test passed!")
 
 
-def test_the_note_names_what_the_delivered_with_gaps_note_does_not():
+def test_the_note_says_only_what_the_delivered_with_gaps_note_cannot():
     print("Testing the last attempt's note...")
     marked = {
         "delivered_with_gaps": True, completeness.FINAL_ATTEMPT_KEY: True, "status": "incomplete",
         "requirements": [
             {"id": "i1", "status": "satisfied", "requirement": "Summarize."},
             CONFLICTING, MISSING,
-            {**CONFLICTING, "id": "c2", "aspect": completeness.PRESENTATION_ASPECT},
         ],
     }
-    note = final_attempt.final_attempt_note([None, marked])
-    # A contradiction in closed words, once; the missing item is the other note's.
-    assert note == final_attempt.FINAL_ATTEMPT_NOTE_HEADING + "\n- " + final_attempt.FINAL_ATTEMPT_STATUS_LINES[
-        "conflicting"
-    ]
-    assert "MATCHING_SUPPORT_RETENTION" not in note
-    assert completeness.unmet_requirements_note([marked]) == completeness.UNMET_NOTE_HEADING + "\n- Cite each row."
-    # A claim check's own line is used where it has one.
-    shown = {**marked, "requirements": [{**CONFLICTING, "shown": "The fee is stated as 5,000 euros."}]}
-    assert final_attempt.final_attempt_note([shown]).endswith("\n- The fee is stated as 5,000 euros.")
-    unfinished = {**marked, "status": "verification_unavailable", "requirements": []}
-    assert final_attempt.final_attempt_note([unfinished]).endswith("\n- " + final_attempt.CHECK_UNFINISHED_LINE)
+    # Every verdict the check gave is the delivered-with-gaps note's (from 1.0.83 a
+    # contradiction too), so a finished check adds nothing here.
+    assert final_attempt.final_attempt_note([None, marked]) == ""
+    assert completeness.unmet_requirements_note([marked]).startswith(completeness.UNMET_NOTE_HEADING)
+    # A check that never finished says so, in closed words, once.
+    unfinished = {**marked, "status": "verification_unavailable"}
+    assert final_attempt.final_attempt_note([unfinished, unfinished]) == "\n- ".join((
+        final_attempt.FINAL_ATTEMPT_NOTE_HEADING, final_attempt.CHECK_UNFINISHED_LINE,
+    ))
+    assert "MATCHING_SUPPORT_RETENTION" not in final_attempt.final_attempt_note([unfinished])
     # A report the last attempt did not mark, or one not delivered, adds nothing.
     for report in (
-        {**marked, completeness.FINAL_ATTEMPT_KEY: False}, {**marked, "delivered_with_gaps": False},
+        {**unfinished, completeness.FINAL_ATTEMPT_KEY: False}, {**unfinished, "delivered_with_gaps": False},
     ):
         assert final_attempt.final_attempt_note([report]) == ""
     print("Test passed!")
 
 
-def _run(runtime, monkeypatch, answers, *, last, settings=None):
+ANSWER = "Evaluation."
+
+
+class WholeAnswerModel:
+    """The content-generation endpoint of a run whose answer is checked as a whole.
+
+    Every check finds a claim no input supports, which that check withholds (the claim check
+    delivers every verdict from 1.0.83), and every rewrite returns the same answer.
+    """
+
+    def __init__(self, budget):
+        self.model_metadata = budget
+        self.output_tokens = 512
+        self.provider = "openai"
+        self.usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+        self.stages = []
+
+    def __call__(self, messages, **kwargs):
+        stage = kwargs.get("stage")
+        self.stages.append(stage)
+        return _answer_report("unsupported") if stage == "completeness_check" else ANSWER
+
+
+def _run(runtime, monkeypatch, *, last, settings=None):
     """One attempt of a run whose answer step reads ``FEE``; ``last`` says whether it is the turn's last.
 
     The fixture's results belong to the first attempt, so the executor's question is answered
@@ -214,11 +265,11 @@ def _run(runtime, monkeypatch, answers, *, last, settings=None):
     """
     steps = [compose("upstream"), compose("answer", inputs={"facts": source_input("upstream", "answer")})]
     case = runtime.make(steps, final_response=binding("answer"), settings={
-        "enable_chat_orchestration_completeness_check": True, completeness.CLAIM_CHECK_SETTING: True,
+        "enable_chat_orchestration_completeness_check": True, completeness.CLAIM_CHECK_SETTING: False,
         **(settings or {}),
     })
     monkeypatch.setattr(runtime.executor, "attempt_is_final", lambda settings, *, attempt_index: last)
-    model = StagedModel(case.model.model_metadata, answers, items=STAGED_ITEMS[:1])
+    model = WholeAnswerModel(case.model.model_metadata)
     case.context.invoke_prompt = model
     case.context.prompt_token_usage = model.usage
     logs = []
@@ -243,19 +294,19 @@ def _messages(logs):
     return [message for message, _extra in logs]
 
 
-def test_a_contradicted_answer_is_withheld_before_the_last_attempt(runtime, monkeypatch):
-    print("Testing an earlier attempt's contradicted answer...")
-    result, logs = _run(runtime, monkeypatch, [WRONG_FEE] * 4, last=False)
+def test_a_withheld_answer_stays_withheld_before_the_last_attempt(runtime, monkeypatch):
+    print("Testing an earlier attempt's withheld answer...")
+    result, logs = _run(runtime, monkeypatch, last=False)
     assert result["status"] == "failed"
     assert LAST_DELIVERED not in _messages(logs) and DELIVERED not in _messages(logs)
     print("Test passed!")
 
 
-def test_the_last_attempt_delivers_a_contradicted_answer_with_its_note(runtime, monkeypatch):
-    print("Testing the last attempt's contradicted answer...")
-    result, logs = _run(runtime, monkeypatch, [WRONG_FEE] * 4, last=True)
+def test_the_last_attempt_delivers_a_withheld_answer(runtime, monkeypatch):
+    print("Testing the last attempt's withheld answer...")
+    result, logs = _run(runtime, monkeypatch, last=True)
     assert result["status"] == "completed", result
-    assert result["message"].startswith(WRONG_FEE)
+    assert result["message"].startswith(ANSWER)
     assert _messages(logs).count(LAST_DELIVERED) == 1 and DELIVERED in _messages(logs)
     assert not [message for message in _messages(logs) if message.endswith("Answer check did not pass.")]
     print("Test passed!")
@@ -263,10 +314,7 @@ def test_the_last_attempt_delivers_a_contradicted_answer_with_its_note(runtime, 
 
 def test_with_the_loop_on_the_last_attempt_checks_once_more_before_it_delivers(runtime, monkeypatch):
     print("Testing the last attempt's recheck before delivery...")
-    result, logs = _run(
-        runtime, monkeypatch, [WRONG_FEE] * 8, last=True,
-        settings={progress.REACTIVE_LOOP_SETTING: True},
-    )
+    result, logs = _run(runtime, monkeypatch, last=True, settings={progress.REACTIVE_LOOP_SETTING: True})
     assert result["status"] == "completed", result
     messages = _messages(logs)
     # The first check failed the step and its recheck ran; the answer was delivered after it.

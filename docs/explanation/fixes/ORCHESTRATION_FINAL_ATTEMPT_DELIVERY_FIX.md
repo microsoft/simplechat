@@ -59,12 +59,7 @@ The public report is marked too. A broken format still withholds the answer, bec
 
 **One more check comes first.** Within an attempt, the progress ledger gives a failed check one recheck (`recheck_answer`). The last attempt asks the ledger first, with `would_recover`, which changes nothing. If a recheck would follow, the step fails as before and the recheck runs. The answer is delivered only once nothing more follows. A retained final answer is never checked again, so that path does not ask.
 
-**The note.** `final_attempt_note` adds what the delivered-with-gaps note does not list:
-
-- a check that could not finish ("The final check of this answer could not be completed.");
-- each verdict outside `_NOTED_STATUSES`, in closed words, or in the claim check's own `shown` line.
-
-It never uses the check's reasoning. Once 1.0.83 lists contradictions in the delivered-with-gaps note, this note adds nothing for them.
+**The note.** Since 1.0.83 the delivered-with-gaps note lists every verdict the check gave, a difference included. `final_attempt_note` adds the one thing that note cannot say: that the check never finished ("The final check of this answer could not be completed."). It uses closed words only, never the check's reasoning.
 
 **Telemetry.** One record, `[ORCHESTRATION_EXECUTOR] Answer delivered on the turn's last attempt without passing its check.`, holds only codes and counts:
 
@@ -88,9 +83,10 @@ The existing "Answer delivered with unmet requirements stated." record follows i
 - On the last attempt, any answer whose format passed is delivered, including one whose check could not finish. A broken format, a format not yet checked, an empty answer or a passed check is not.
 - The mark is set only when it changes the outcome, and its record holds no requirement's words. It is not set while the ledger says a recheck follows. The retained path does not ask the ledger.
 - `ProgressLedger.would_recover` is true before a recheck, false after one, and false with the loop off. Asking it adds no entry.
-- The note names a contradiction in closed words, or by the claim check's line, and a check that could not finish. It adds nothing for a report that was not marked or not delivered.
-- Through the executor, with the claim check:
-  - an earlier attempt still withholds a contradicted answer;
+- The note adds nothing for a finished check, whose verdicts the delivered-with-gaps note lists. It says once, in closed words, that a check could not finish. It adds nothing for a report that was not marked or not delivered.
+- A stated gap on the last attempt is found (since 1.0.83 a delivered answer has its stated gaps), and the last attempt is never one admitted to hold its answer, whatever the round limit. So the gap is recorded as not held, and the answer is delivered.
+- Through the executor, with the check made on the whole answer, which still withholds an unsupported claim (the claim check delivers every verdict from 1.0.83):
+  - an earlier attempt still withholds the answer;
   - the last attempt delivers it;
   - with the loop on, the last attempt runs its recheck first and then delivers.
 
@@ -101,7 +97,7 @@ The existing "Answer delivered with unmet requirements stated." record follows i
 
 ## Validation
 
-**Test results.** `test_orchestration_final_attempt_delivery.py` passes, 9 tests. These files also pass, each run in its own process:
+**Test results.** `test_orchestration_final_attempt_delivery.py` passes, 10 tests. These files also pass, each run in its own process:
 
 - `test_orchestration_answer_redesign.py`
 - `test_orchestration_reported_not_refused.py`
