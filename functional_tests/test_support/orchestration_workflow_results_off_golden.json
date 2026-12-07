@@ -6425,7 +6425,8 @@
        "title": {
         "type": "string",
         "maxLength": 255,
-        "default": ""
+        "default": "",
+        "x-content": "text"
        },
        "size": {
         "enum": [
@@ -6481,7 +6482,8 @@
         ],
         "properties": {
          "text": {
-          "type": "string"
+          "type": "string",
+          "x-content": "text"
          },
          "list_kind": {
           "enum": [
@@ -6593,7 +6595,8 @@
            "type": "array",
            "minItems": 1,
            "items": {
-            "type": "string"
+            "type": "string",
+            "x-content": "text"
            }
           },
           "description": "A rectangular table of prepared literal strings; no scalar coercion."
@@ -6631,7 +6634,8 @@
          },
          "alt": {
           "type": "string",
-          "default": ""
+          "default": "",
+          "x-content": "text"
          }
         }
        },
@@ -6655,11 +6659,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 20000,
-          "description": "Mermaid source only, without the ```mermaid fence."
+          "description": "Mermaid source only, without the ```mermaid fence.",
+          "x-content": "block"
          },
          "alt": {
           "type": "string",
           "default": "",
+          "x-content": "text",
           "description": "What the diagram shows, for screen readers."
          }
         }
@@ -6681,11 +6687,13 @@
           "description": "title_and_content reserves a title rectangle at left=0.5, top=0.25, width=slide width minus 1, height=1. Do not add a second title shape or place content in that rectangle. Place body content at top >= 1.25 to clear it. blank reserves no title rectangle and requires an empty title."
          },
          "title": {
-          "type": "string"
+          "type": "string",
+          "x-content": "text"
          },
          "notes": {
           "type": "string",
-          "default": ""
+          "default": "",
+          "x-content": "text"
          },
          "shapes": {
           "type": "array",
@@ -11353,7 +11361,8 @@
        "title": {
         "type": "string",
         "maxLength": 255,
-        "default": ""
+        "default": "",
+        "x-content": "text"
        },
        "size": {
         "enum": [
@@ -11409,7 +11418,8 @@
         ],
         "properties": {
          "text": {
-          "type": "string"
+          "type": "string",
+          "x-content": "text"
          },
          "list_kind": {
           "enum": [
@@ -11521,7 +11531,8 @@
            "type": "array",
            "minItems": 1,
            "items": {
-            "type": "string"
+            "type": "string",
+            "x-content": "text"
            }
           },
           "description": "A rectangular table of prepared literal strings; no scalar coercion."
@@ -11559,7 +11570,8 @@
          },
          "alt": {
           "type": "string",
-          "default": ""
+          "default": "",
+          "x-content": "text"
          }
         }
        },
@@ -11583,11 +11595,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 20000,
-          "description": "Mermaid source only, without the ```mermaid fence."
+          "description": "Mermaid source only, without the ```mermaid fence.",
+          "x-content": "block"
          },
          "alt": {
           "type": "string",
           "default": "",
+          "x-content": "text",
           "description": "What the diagram shows, for screen readers."
          }
         }
@@ -11609,11 +11623,13 @@
           "description": "title_and_content reserves a title rectangle at left=0.5, top=0.25, width=slide width minus 1, height=1. Do not add a second title shape or place content in that rectangle. Place body content at top >= 1.25 to clear it. blank reserves no title rectangle and requires an empty title."
          },
          "title": {
-          "type": "string"
+          "type": "string",
+          "x-content": "text"
          },
          "notes": {
           "type": "string",
-          "default": ""
+          "default": "",
+          "x-content": "text"
          },
          "shapes": {
           "type": "array",
@@ -16181,7 +16197,8 @@
        "title": {
         "type": "string",
         "maxLength": 255,
-        "default": ""
+        "default": "",
+        "x-content": "text"
        },
        "size": {
         "enum": [
@@ -16237,7 +16254,8 @@
         ],
         "properties": {
          "text": {
-          "type": "string"
+          "type": "string",
+          "x-content": "text"
          },
          "list_kind": {
           "enum": [
@@ -16349,7 +16367,8 @@
            "type": "array",
            "minItems": 1,
            "items": {
-            "type": "string"
+            "type": "string",
+            "x-content": "text"
            }
           },
           "description": "A rectangular table of prepared literal strings; no scalar coercion."
@@ -16387,7 +16406,8 @@
          },
          "alt": {
           "type": "string",
-          "default": ""
+          "default": "",
+          "x-content": "text"
          }
         }
        },
@@ -16411,11 +16431,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 20000,
-          "description": "Mermaid source only, without the ```mermaid fence."
+          "description": "Mermaid source only, without the ```mermaid fence.",
+          "x-content": "block"
          },
          "alt": {
           "type": "string",
           "default": "",
+          "x-content": "text",
           "description": "What the diagram shows, for screen readers."
          }
         }
@@ -16437,11 +16459,13 @@
           "description": "title_and_content reserves a title rectangle at left=0.5, top=0.25, width=slide width minus 1, height=1. Do not add a second title shape or place content in that rectangle. Place body content at top >= 1.25 to clear it. blank reserves no title rectangle and requires an empty title."
          },
          "title": {
-          "type": "string"
+          "type": "string",
+          "x-content": "text"
          },
          "notes": {
           "type": "string",
-          "default": ""
+          "default": "",
+          "x-content": "text"
          },
          "shapes": {
           "type": "array",
@@ -20875,7 +20899,8 @@
        "title": {
         "type": "string",
         "maxLength": 255,
-        "default": ""
+        "default": "",
+        "x-content": "text"
        },
        "size": {
         "enum": [
@@ -20931,7 +20956,8 @@
         ],
         "properties": {
          "text": {
-          "type": "string"
+          "type": "string",
+          "x-content": "text"
          },
          "list_kind": {
           "enum": [
@@ -21043,7 +21069,8 @@
            "type": "array",
            "minItems": 1,
            "items": {
-            "type": "string"
+            "type": "string",
+            "x-content": "text"
            }
           },
           "description": "A rectangular table of prepared literal strings; no scalar coercion."
@@ -21081,7 +21108,8 @@
          },
          "alt": {
           "type": "string",
-          "default": ""
+          "default": "",
+          "x-content": "text"
          }
         }
        },
@@ -21105,11 +21133,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 20000,
-          "description": "Mermaid source only, without the ```mermaid fence."
+          "description": "Mermaid source only, without the ```mermaid fence.",
+          "x-content": "block"
          },
          "alt": {
           "type": "string",
           "default": "",
+          "x-content": "text",
           "description": "What the diagram shows, for screen readers."
          }
         }
@@ -21131,11 +21161,13 @@
           "description": "title_and_content reserves a title rectangle at left=0.5, top=0.25, width=slide width minus 1, height=1. Do not add a second title shape or place content in that rectangle. Place body content at top >= 1.25 to clear it. blank reserves no title rectangle and requires an empty title."
          },
          "title": {
-          "type": "string"
+          "type": "string",
+          "x-content": "text"
          },
          "notes": {
           "type": "string",
-          "default": ""
+          "default": "",
+          "x-content": "text"
          },
          "shapes": {
           "type": "array",

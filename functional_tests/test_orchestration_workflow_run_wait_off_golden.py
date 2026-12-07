@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 1.0.55
+Version: 1.0.56
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -30,6 +30,10 @@ regenerate it to make this test pass. After merging an upstream change to these 
 it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
+
+Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
+'x-content' mark on the content fields of the prepared slide deck schema, which the answer
+check reads; validation ignores it.
 
 Recaptured in 0.261.520 on Development e597f4a06 (batch 14 of the known-failures cleanup). The old
 fixture still passed where it was captured; the encoded documents were then diffed field by field
