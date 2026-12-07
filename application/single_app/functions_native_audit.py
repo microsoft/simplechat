@@ -298,24 +298,33 @@ def build_native_audit(payload, *, _source_records=None):
     }
 
 
-def _native_page_chain_progress(pages):
-    """Return ``(complete, whole records contiguous from the start)`` for the returned pages.
+def native_page_chain_state(pages):
+    """The returned pages of one native inventory chain, read from its first record.
 
-    A last page alone is insufficient: records and record fragments must continue exactly where the
-    previous page ended. The count states how much was actually returned, not how much exists.
+    ``complete`` holds only when records and record fragments continue exactly where each
+    previous page ended, through the last record. ``returned_records_from_start`` counts whole
+    records actually returned contiguously, not how many exist. ``resume_cursor`` is the
+    ``next_cursor`` of the last page that continued the chain, so a read can go on from exactly
+    where the returned records end (``None`` when the chain is complete or has no such page).
+    ``pages_in_chain`` counts the distinct pages that continued it.
     """
+    state = {
+        "complete": False, "returned_records_from_start": 0, "total_records": None,
+        "resume_cursor": None, "pages_in_chain": 0,
+    }
     if not pages:
-        return False, 0
+        return state
     expected_offset = expected_fragment = 0
     total = pages[0].get("total_records")
     if type(total) is not int or total < 0:
-        return False, 0
+        return state
+    state["total_records"] = total
     if any(
         type(page.get("start_record")) is not int or page["start_record"] < 0
         or type(page.get("fragment_offset", 0)) is not int or page.get("fragment_offset", 0) < 0
         for page in pages
     ):
-        return False, 0
+        return state
     unique = {_encoded(page): page for page in pages}
     ordered = sorted(unique.values(), key=lambda page: (
         page.get("start_record", -1), page.get("fragment_offset", 0),
@@ -327,28 +336,53 @@ def _native_page_chain_progress(pages):
             or page.get("fragment_offset", 0) != expected_fragment
             or type(page.get("records")) is not list
         ):
-            return False, expected_offset
+            return state
+        offset, fragment, accepted = expected_offset, expected_fragment, True
         for record in page["records"]:
             if not isinstance(record, dict):
-                return False, expected_offset
+                accepted = False
+                break
             if record.get("record_fragment"):
                 piece, length = record.get("record_json_fragment"), record.get("record_characters")
                 if (
                     not isinstance(piece, str) or not piece or type(length) is not int
-                    or record.get("fragment_offset") != expected_fragment
-                    or expected_fragment + len(piece) > length
+                    or record.get("fragment_offset") != fragment
+                    or fragment + len(piece) > length
                 ):
-                    return False, expected_offset
-                expected_fragment += len(piece)
-                if expected_fragment == length:
-                    expected_offset, expected_fragment = expected_offset + 1, 0
+                    accepted = False
+                    break
+                fragment += len(piece)
+                if fragment == length:
+                    offset, fragment = offset + 1, 0
             else:
-                if expected_fragment:
-                    return False, expected_offset
-                expected_offset += 1
-        if page.get("has_more") is not (expected_offset < total or bool(expected_fragment)):
-            return False, expected_offset
-    return expected_offset == total and expected_fragment == 0, expected_offset
+                if fragment:
+                    accepted = False
+                    break
+                offset += 1
+        if not accepted or page.get("has_more") is not (offset < total or bool(fragment)):
+            # Whole records this page returned before it stopped continuing the chain are
+            # still returned records; its cursor is not trusted to resume from them.
+            state["returned_records_from_start"] = offset
+            return state
+        expected_offset, expected_fragment = offset, fragment
+        state["returned_records_from_start"] = expected_offset
+        state["pages_in_chain"] += 1
+        cursor = page.get("next_cursor")
+        state["resume_cursor"] = cursor if isinstance(cursor, str) and cursor and page.get("has_more") else None
+    state["complete"] = expected_offset == total and expected_fragment == 0
+    if state["complete"]:
+        state["resume_cursor"] = None
+    return state
+
+
+def _native_page_chain_progress(pages):
+    """Return ``(complete, whole records contiguous from the start)`` for the returned pages.
+
+    A last page alone is insufficient: records and record fragments must continue exactly where the
+    previous page ended. The count states how much was actually returned, not how much exists.
+    """
+    state = native_page_chain_state(pages)
+    return state["complete"], state["returned_records_from_start"]
 
 
 def _native_page_chain_complete(pages):

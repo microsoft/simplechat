@@ -6,6 +6,7 @@ order: 120
 category: Version History
 ---
 
+- [A Document Action Reads the Whole Native Inventory of Each Selected Document Fix](NATIVE_INVENTORY_CONTINUATION_FIX.md)
 - [Answer Check Caveats on Correct Answers Fix](ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md)
 - [Calculation Engine Operations Fix](CALCULATION_ENGINE_OPERATIONS_FIX.md)
 - [Yamcs Functions Read Only the Configured Instance Fix](YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md)
