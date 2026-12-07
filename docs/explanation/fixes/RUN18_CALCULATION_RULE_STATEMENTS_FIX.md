@@ -1,7 +1,7 @@
 # A Refuted Rule Statement No Longer Stands When Made Again, and the Author Sees Text Values and Usable Prefixes
 
-Version: 1.0.81
-Fixed in: 1.0.81
+Version: 1.0.88
+Fixed in: 1.0.88
 
 Finding 6 of run 18. Three calculation attempts ended `calculation_rule_undefined`: TRIB-04
 attempts 1 and 2, and TRE-14 attempt 1. Each recovered on a later attempt, but each cost an

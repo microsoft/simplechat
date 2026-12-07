@@ -1757,7 +1757,7 @@ def _rule_contract_was_given(told):
 
 
 def _rules_refuted_as_declarable(told):
-    """The rules this step's author stated that the server answered as declarable (from 1.0.81)."""
+    """The rules this step's author stated that the server answered as declarable (from 1.0.88)."""
     return {
         item["feedback"].get("rule")
         for item in told or ()
@@ -1849,7 +1849,7 @@ def _judge_author_statement(program, source_headers, told, *, last_program=None)
         # statement is answered with the program part that states it, because most of what a
         # question asks can still be computed.
         #
-        # Until 1.0.81 a rule stated again stood as its own outcome. In run 18 an author was
+        # Until 1.0.88 a rule stated again stood as its own outcome. In run 18 an author was
         # told a rule was declarable, wrote a program whose rules_not_defined named fields its
         # output did not write (rule_fields), then stated the same rule again, and the step
         # ended calculation_rule_undefined (TRIB-04). Now the refuted statement does not
@@ -2596,7 +2596,7 @@ def _execute_prepared_relational(
                                 "[ORCHESTRATION_NATIVE] Calculation author's statement was checked and returned.",
                                 extra={
                                     **statement_log, "statement_check": refuted.detail.get("check"),
-                                    # A rule refuted before and stated again (from 1.0.81).
+                                    # A rule refuted before and stated again (from 1.0.88).
                                     "statement_made_again": (refuted.feedback or {}).get("statement_made_again") is True,
                                 },
                             )
@@ -3015,7 +3015,7 @@ def _execute_preparation(
         "complete": True, "limitations": [],
     }
     # The text columns' listed values give way to the preparation's size limit, last first and
-    # each saying so, before that limit refuses the preparation (from 1.0.81). The digest is a
+    # each saying so, before that limit refuses the preparation (from 1.0.88). The digest is a
     # fixed length, so it is counted before it is known.
     withdraw_text_column_listings(
         datasets, len(canonical_bytes({**context_value, "profile_sha256": "0" * 64})),

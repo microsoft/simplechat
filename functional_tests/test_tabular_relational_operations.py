@@ -2,9 +2,9 @@
 # test_tabular_relational_operations.py
 """
 Functional test for the calculation engine's analysis operations, output limits and missing rules.
-Version: 1.0.81
+Version: 1.0.88
 Implemented in: 1.0.55
-A missing rule stated again after it was refuted as declarable no longer stands, in: 1.0.81
+A missing rule stated again after it was refuted as declarable no longer stands, in: 1.0.88
 
 This test ensures that each calculation operation added in 1.0.55 (sort, rank, top_n,
 distinct, window, unpivot, pivot, allocate_sequential and resolve_chain, with semi joins,
@@ -946,7 +946,7 @@ def test_an_author_stating_a_missing_rule_is_given_the_program_part_and_only_ano
     error = error.value
     assert (error.code, error.detail) == (native.STATEMENT_REFUTED, {"check": "statement_rule_declarable"})
     assert error.feedback["rule"] == "materiality threshold"
-    # 1.0.81: the same rule stated again does not stand (run 18, TRIB-04).
+    # 1.0.88: the same rule stated again does not stand (run 18, TRIB-04).
     assert error.feedback["statement_stands_when_made_again"] is False
     assert error.feedback["rules_not_defined"]["items"]["required"] == ["name", "reason", "fields"]
     assert error.feedback["last_program"] == {"written": False}

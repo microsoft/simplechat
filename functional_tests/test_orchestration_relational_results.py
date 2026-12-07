@@ -1,10 +1,10 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 1.0.81
+Version: 1.0.88
 Implemented in: 0.261.437; 0.261.446
 A statement that stands names an operation the schema lacks (pivot is one from 1.0.55) in: 1.0.55
-A missing rule stated again after it was refuted is refused with its program's gap in: 1.0.81
+A missing rule stated again after it was refuted is refused with its program's gap in: 1.0.88
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
 Previous attempt's program carried forward, incomplete replies asked again added in: 0.261.478
@@ -248,7 +248,7 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # 1.0.46: an operation named in the author's own words is given every operation's
         # contract once; a statement after that stands, in whatever words.
         "statement_paraphrased",
-        # 1.0.81 (run 18, TRIB-04): a rule refuted as declarable and stated again is refused
+        # 1.0.88 (run 18, TRIB-04): a rule refuted as declarable and stated again is refused
         # again with what the author's last program lacks to state it; another rule stands;
         # the same refusal given twice ends the step.
         "rule_stated_again", "rule_stands", "rule_repeated_unchanged",
@@ -725,7 +725,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             ]
             stated = [item for item in failures if (item or {}).get("statement_kind") and not item.get("statement_check")]
             if mutation == "rule_stated_again":
-                # Before 1.0.81 the third call's statement stood and the step ended
+                # Before 1.0.88 the third call's statement stood and the step ended
                 # calculation_rule_undefined. Now it is refused again, with the gap of the
                 # program the author wrote, and the author's next program states the rule.
                 assert result["status"] == "completed", result

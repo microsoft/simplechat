@@ -2,11 +2,11 @@
 # test_tabular_formatted_numbers_and_column_profile.py
 """
 Functional test for formatted numbers in tabular calculations and the per-column value profile.
-Version: 1.0.81
+Version: 1.0.88
 Implemented in: 0.261.470
 ISO currency codes, declared comma-decimal columns and listed text values added in: 0.261.471
 A decimal comma declared over a column a point reads is a finding with both readings, in: 1.0.11
-The distinct values of a column of text alone listed too, in: 1.0.81
+The distinct values of a column of text alone listed too, in: 1.0.88
 
 This test ensures that a number written with presentation marks is calculated as a number,
 that text which writes no number is still refused, that the preparation tells the author of a
@@ -213,7 +213,7 @@ def test_preparation_says_what_every_column_holds_without_being_asked():
     assert context["context_columns"] == []
     assert context["column_values"] == [
         # 0.261.524: reads_as is how every program reads the column, from all of its cells.
-        # 1.0.81: a column of text alone lists its distinct values too, after the text among
+        # 1.0.88: a column of text alone lists its distinct values too, after the text among
         # numbers.
         {"column": "vendor", "text": 4, "reads_as": "text", "text_values": [
             {"value": "A", "count": 1}, {"value": "B", "count": 1},
@@ -298,7 +298,7 @@ def test_the_profile_does_not_grow_with_the_number_of_rows():
     small, large = _profile(table(60)), _profile(table(50_000))
     assert large["physical_row_count"] == 50_000
     assert large["column_values"] == [
-        # 1.0.81: a text column lists its distinct values while they are few, and says when not.
+        # 1.0.88: a text column lists its distinct values while they are few, and says when not.
         {"column": "vendor", "text": 50_000, "reads_as": "text",
          "text_values_not_listed": "more_distinct_values_than_listed"},
         {"column": "amount", "numeric_text": 50_000, "reads_as": "number"},

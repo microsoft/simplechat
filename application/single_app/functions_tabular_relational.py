@@ -1080,7 +1080,7 @@ RULE_FIELDS_BROKEN = (
     "A rule the sources do not define names the output fields it leaves without a value; "
     "each is a field the output writes and may hold no value."
 )
-# The expression of an output field that holds no value: a literal null (from 1.0.81).
+# The expression of an output field that holds no value: a literal null (from 1.0.88).
 EXPRESSION_FOR_NO_VALUE = {"value": None}
 
 
@@ -1116,7 +1116,7 @@ def _rule_gap_entry(rule, unknown, refused):
 def _rule_fields_feedback(rule, unknown, refused, fields):
     return {
         **_rule_gap_entry(rule, unknown, refused),
-        # What the output does write, and how a field it writes holds no value (from 1.0.81).
+        # What the output does write, and how a field it writes holds no value (from 1.0.88).
         "fields_the_output_writes": list(fields)[:MODEL_FEEDBACK_MAX_NAMES],
         "expression_for_no_value": deepcopy(EXPRESSION_FOR_NO_VALUE),
         "rule_broken": RULE_FIELDS_BROKEN,
@@ -1141,7 +1141,7 @@ def relational_rule_fields_gap(program):
     that meets the ``rule_fields`` finding with the fields it names that the output cannot leave
     without a value. What the output writes and how a field holds no value are said once, not
     for each rule: the result is kept with every finding of the step. Read without normalizing,
-    so a program that fails another check still says this (from 1.0.81): an author that states
+    so a program that fails another check still says this (from 1.0.88): an author that states
     a rule again is given what its last program lacks to state it.
     """
     if not isinstance(program, dict):
@@ -1284,7 +1284,7 @@ class _Budget:
         self.bytes = 0
         # Aliases and step ids, and the running step's position, only to describe a missing column.
         self.prefixes = frozenset()
-        # Each step's operation and each table evaluated so far, for the same (from 1.0.81).
+        # Each step's operation and each table evaluated so far, for the same (from 1.0.88).
         self.steps = {}
         self.tables = {}
         # The dataset aliases alone: where a column's date format can be declared.
@@ -1361,7 +1361,7 @@ def _missing_columns_error(columns, requested, role, prefixes, where, steps=None
     """The failure for requested names a table does not have, or None when it has them all.
 
     ``steps`` maps each step id to its operation and ``tables`` each dataset and step to its
-    columns, where known. From 1.0.81 a name whose prefix is the program's own but not one this
+    columns, where known. From 1.0.88 a name whose prefix is the program's own but not one this
     input holds (``prefix_not_in_input``) is answered with the prefixes the input holds, what
     that prefix names, and the input's columns of the same name. In run 18 one program read
     ``sep_posted.program`` and nine more such names from a join of two filter steps, whose

@@ -2,8 +2,8 @@
 # test_orchestration_run18_calculation_rules.py
 """
 Functional test for run 18 finding 6: calculations that ended calculation_rule_undefined.
-Version: 1.0.81
-Implemented in: 1.0.81
+Version: 1.0.88
+Implemented in: 1.0.88
 
 This test ensures that the three causes found in run 18 are answered with typed facts:
 
@@ -168,7 +168,7 @@ def test_a_preparation_too_large_with_text_lists_is_kept_by_withdrawing_them(mon
             {"name": output.name, "kind": output.kind} for output in runtime.bound.output_specs
         ]
         result = native_harness.execute(runtime)
-        # Before 1.0.81 nothing was listed for these columns. Listed, the two tables exceed
+        # Before 1.0.88 nothing was listed for these columns. Listed, the two tables exceed
         # the preparation's limit; the last lists give way and the preparation completes.
         assert result["status"] == "completed", result
         context = runtime.service.open_result(result["task_result"].output("context")).read_value()
@@ -359,7 +359,7 @@ def test_a_rule_refuted_as_declarable_is_refused_again_with_its_programs_rule_fi
     assert rule_fields.feedback["fields_the_output_writes"] == ["program"]
     assert rule_fields.feedback["expression_for_no_value"] == {"value": None}
     told.append(_told(rule_fields, program))
-    # Call 3: the same rule again. Before 1.0.81 it stood and the step ended
+    # Call 3: the same rule again. Before 1.0.88 it stood and the step ended
     # calculation_rule_undefined; now it is refused again with that program's gap.
     again = _refused(_statement(RULE), headers, told, last_program=program)
     assert again.detail == {"check": "statement_rule_declarable"}

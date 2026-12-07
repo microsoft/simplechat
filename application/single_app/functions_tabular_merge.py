@@ -889,7 +889,7 @@ TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES = 24 * 1024
 # The most bytes one prepared table, and the whole preparation, may take.
 TABULAR_CALCULATION_CONTEXT_MAX_BYTES = 96 * 1024
 # Why a column's distinct text values are not listed: it has more than are listed, the table's
-# budget for listed text is spent, or the preparation's size limit is reached (from 1.0.81).
+# budget for listed text is spent, or the preparation's size limit is reached (from 1.0.88).
 TABULAR_TEXT_VALUES_NOT_LISTED = ("more_distinct_values_than_listed", "table_limit", "preparation_limit")
 _MORE_THAN_LISTED, _TABLE_LIMIT, _PREPARATION_LIMIT = TABULAR_TEXT_VALUES_NOT_LISTED
 _NUMERIC_VALUE_KINDS = ("number", "numeric_text", "comma_decimal_text")
@@ -901,7 +901,7 @@ def _column_values(
     """What each column's cells hold, and the distinct text values a column holds.
 
     Counts for every column. For a column that holds text, the distinct text values and how
-    often each occurs, so a calculation can name them. Until 1.0.81 only text among a column's
+    often each occurs, so a calculation can name them. Until 1.0.88 only text among a column's
     numbers was listed: a column of text alone was counted, never listed, and in run 18 a
     calculation author stated that a rule was missing when the rule was the values of such a
     column (TRE-14). The text among numbers keeps its place: those columns are listed first,
@@ -970,7 +970,7 @@ def withdraw_text_column_listings(datasets, total, limit, measure):
     them, as ``measure`` counts a JSON value; one entry's change in size is the whole's, so
     each withdrawal moves ``total`` by exactly that. Returns the new total.
 
-    The text values of a column of text alone are listed from 1.0.81. A preparation that fit
+    The text values of a column of text alone are listed from 1.0.88. A preparation that fit
     its size limit before they were listed still fits: only those lists give way, and each one
     says why (``preparation_limit``). A list is withdrawn only when that makes its entry smaller.
     """
