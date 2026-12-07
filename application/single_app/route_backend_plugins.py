@@ -112,7 +112,12 @@ from functions_activity_logging import (
     log_action_update,
     log_action_deletion,
 )
-from functions_azure_maps import AZURE_MAPS_DEFAULT_ENDPOINT, AZURE_MAPS_PLUGIN_TYPE
+from functions_azure_maps import (
+    AZURE_MAPS_DEFAULT_ENDPOINT,
+    AZURE_MAPS_PLUGIN_TYPE,
+    AZURE_MAPS_SOURCE_SHARED_SERVER,
+    get_azure_maps_source,
+)
 from functions_action_connection_tests import (
     test_azure_maps_connection,
     test_blob_storage_connection,
@@ -329,6 +334,12 @@ def _apply_plugin_runtime_defaults(plugin_payload):
             plugin_payload['endpoint'] = AZURE_MAPS_DEFAULT_ENDPOINT
         auth = plugin_payload.get('auth') if isinstance(plugin_payload.get('auth'), dict) else {}
         auth['type'] = 'key'
+        additional_fields = plugin_payload.get('additionalFields') if isinstance(plugin_payload.get('additionalFields'), dict) else {}
+        additional_fields['map_source'] = get_azure_maps_source({'additionalFields': additional_fields})
+        if additional_fields['map_source'] == AZURE_MAPS_SOURCE_SHARED_SERVER:
+            # The shared map server is reached with SimpleChat's identity, so the action keeps no key.
+            auth['key'] = ''
+        plugin_payload['additionalFields'] = additional_fields
         plugin_payload['auth'] = auth
     elif plugin_type == BLOB_STORAGE_PLUGIN_TYPE:
         auth = plugin_payload.get('auth') if isinstance(plugin_payload.get('auth'), dict) else {}

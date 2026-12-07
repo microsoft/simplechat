@@ -2,7 +2,7 @@
 # test_azure_maps_marker_photos_and_fields.py
 """
 Functional test for photos and labelled fields on Azure Maps markers.
-Version: 0.261.225
+Version: 1.0.75
 Implemented in: 0.261.225
 
 This test ensures that:
@@ -25,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "application" / "single_app"
 CARD = ROOT / "application" / "v2_ui" / "src" / "components" / "chat" / "InlineMapCard.tsx"
+POPUP = ROOT / "application" / "v2_ui" / "src" / "components" / "chat" / "mapPopup.ts"
 
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
@@ -79,6 +80,13 @@ def _load_plugin():
         "functions_appinsights": _module("functions_appinsights", log_event=lambda *args, **kwargs: None),
         "semantic_kernel": _module("semantic_kernel"),
         "semantic_kernel.functions": _module("semantic_kernel.functions", kernel_function=passthrough_decorator),
+        # The action also carries the shared map functions; these tests cover the direct Azure Maps source.
+        "semantic_kernel.functions.kernel_plugin": _module("semantic_kernel.functions.kernel_plugin", KernelPlugin=type("KernelPlugin", (), {})),
+        "functions_shared_map_action": _module(
+            "functions_shared_map_action",
+            SHARED_MAP_FUNCTION_NAMES=(),
+            SharedMapActionFunctions=type("SharedMapActionFunctions", (), {}),
+        ),
         "semantic_kernel_plugins": package,
         "semantic_kernel_plugins.base_plugin": _module("semantic_kernel_plugins.base_plugin", BasePlugin=BasePlugin),
         "semantic_kernel_plugins.plugin_invocation_logger": _module(
@@ -204,7 +212,8 @@ def test_stored_map_keeps_signed_photo_links():
 
 def test_card_shows_photos_and_fields_as_text():
     print("Testing the V2 map card's photo and field handling...")
-    card = CARD.read_text(encoding="utf-8")
+    # The popup that shows photos and fields is shared with the shared map panel, so it lives in mapPopup.ts.
+    card = CARD.read_text(encoding="utf-8") + "\n" + POPUP.read_text(encoding="utf-8")
 
     # Captions and fields are action output, so they are written only as text.
     assert "caption.textContent = image.caption;" in card

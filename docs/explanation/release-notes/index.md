@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.80 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -491,6 +492,33 @@ This page includes the latest release notes inline. Older release sections are s
     *   A written reply that owed a file the server did not make now ends with a note saying so. This holds on the streaming chat route and after a form. The saved message records the typed outcome.
     *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `route_backend_chats.py`, `agent_interaction_contracts.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run18.py`, `test_generated_csv_uses_authorized_action_rows.py`, `cosmos_response_boundaries.json`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
 
+### **(v1.0.75)**
+
+#### New Features
+
+*   **Shared Maps: The Azure Maps Action Can Draw On A Persistent Map Server**
+    *   The Azure Maps action now has a **Map source**. **Azure Maps directly** works as before and needs a key. **SimpleChat shared map server** needs no key: the agent keeps one persistent map per conversation, adds to it in phases, updates or retracts places, and every change is versioned. It stays one action type with two sources.
+    *   The map server, from microsoft/simplechat PR 1638, now lives in `application/external_apps/map_server`. It is a FastAPI service with a Cosmos DB store, Entra ID app-role authentication (`MapServer.ActOnBehalf`), an Azure Maps tile proxy and a live change stream. This change supersedes PR 1638.
+    *   `deploy/Deploy-MapServer.ps1` deploys it next to an existing SimpleChat: it builds the image in SimpleChat's registry, registers the API and its app role for SimpleChat's identity, and deploys a container web app on SimpleChat's plan with its own `mapserver` database and, optionally, an Azure Maps account. It can be run again safely, and prints the URL and token audience to enter in Admin Settings.
+    *   A map takes the scope of its conversation. In a group collaboration conversation, Owners, Admins and Document Managers can change it and other members can view it; anyone who cannot open the conversation gets nothing. The map server checks the scope again.
+    *   Large additions are sent in batches of 40, and a place the map already holds from the same source record is skipped and counted.
+    *   (Ref: `application/external_apps/map_server/`, `functions_shared_maps.py`, `functions_shared_map_action.py`, `shared_map_settings.py`, `azure_maps_openlayers_plugin.py`, `functions_action_connection_tests.py`, `SHARED_MAP_SERVER_DESIGN.md`, `test_map_server_api.py`, `test_map_server_storage_tiles_events.py`, `test_shared_map_server_integration.py`)
+
+*   **Shared Map Server Settings**
+    *   Admin Settings, Actions has a **Shared Map Server** card with a switch, the map server URL and its token audience. The URL must use https (http only on localhost) with no query, fragment or credentials. Shared maps stay off until both values are set.
+    *   The action's **Test connection** fetches one tile through the map server when the shared source is chosen.
+    *   (Ref: `admin_settings_fields.py`, `route_frontend_admin_settings.py`, `templates/admin/_panes/actions.html`, `functions_settings.py`, `docs/admin/agents-actions.md`)
+
+#### User Interface Enhancements
+
+*   **Map Change Cards And A Live Map Panel**
+    *   Each change the agent makes to a shared map shows as a card in the reply: what changed, the phase, and the places' names.
+    *   In V2, the chat header has a map button, and the card opens a live map panel docked beside the chat or full screen. It has a timeline to see the map as of any version, phase toggles, a category legend, a list of places and the photo viewer. New changes arrive live and are highlighted.
+    *   In the classic UI, the card opens a full-page viewer at `/maps/<map_id>` with the same timeline, phases, legend and live updates.
+    *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
+    *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
+    *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
 ### **(v1.0.74)**
 
 #### Bug Fixes
@@ -662,20 +690,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   **Missing rules, stated by the author.** An author can also say `missing: "rule"`. The first time, it is given that contract. Said again, the statement stands: the step ends with its own cause, `calculation_rule_undefined`. That cause asks the person for the rule and is not retried automatically.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_result_contracts.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_operations.py`, `test_tabular_relational_calculations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
-
-### **(v1.0.51)**
-
-#### Bug Fixes
-
-*   **The Answer Check Reads The Answer's Parts And The Person's Own Request**
-    *   In one test run, the check that reads an answer claim by claim passed 29 of its 448 checks and ended 137 of the run's 159 failed runs. Answers it let through could show a correction's raw JSON (`{"candidate": ...}`), empty charts, table columns and sections, or a caveat that listed the planner's own instruction lines as things the person asked for.
-    *   The server now numbers the answer's parts by the grammar of Markdown (each sentence, table cell, heading, fenced block, chart and image), or a JSON answer's values, and the check labels them by number. Nothing is copied, so a copy that differs by a character no longer ends the check, and every part is checked.
-    *   What the answer must cover comes from the person's own request and what the approved plan has this answer provide. The planner's instruction to the step is not read. What another step provides, a workflow proposal card and what cannot be provided here are not counted as missing.
-    *   Each finding counts once: a requested item is missing only when no part of the answer addresses it.
-    *   The step's knowledge basis decides what needs a supporting source. A general-knowledge answer's values need none; what the answer says the person or the conversation said always does.
-    *   Every finding goes back to the answer step, which writes the answer again from its inputs. It is given the earlier answer and each finding in the answer's own words, with the source's words for a contradiction. The edit that removed what it could not confirm is gone. A correction that leaves a chart, table column, section, list item or JSON value without content is returned once; if it empties one again, it is set aside and the earlier answer is kept.
-    *   A correction of a text answer replies with the object `{"candidate": text}`, which the server reads, in a chat and in a saved workflow. A reply that is not that object is asked for once more; a second ends the correction (`candidate_object_required`).
-    *   Only a claim a source contradicts withholds an answer. An answer with missing items, unsupported claims or uncertain requirements is delivered with the caveat after it, which names the person's words or the answer's. A report another step wrote is delivered with its caveat under the rule of the check that was made, where any finding used to withhold it.
-    *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)

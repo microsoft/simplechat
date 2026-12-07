@@ -1722,6 +1722,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_math_plugin': True,
         'enable_text_plugin': True,
         'enable_default_embedding_model_plugin': False,
+        # SimpleChat's shared map server, a map source for the Azure Maps action (functions_shared_maps.py).
+        'enable_shared_map_server': False,
+        'shared_map_server_url': '',
+        'shared_map_server_audience': '',
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,

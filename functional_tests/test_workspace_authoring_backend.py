@@ -1,7 +1,7 @@
 # test_workspace_authoring_backend.py
 """Executable contracts for native personal agent/action authoring.
 
-Version: 0.261.557
+Version: 1.0.75
 Implemented in: 0.261.096
 
 Real Flask route definitions, validators, payload normalizers, Key Vault helpers,
@@ -248,6 +248,9 @@ def environment(monkeypatch):
             "functions_azure_maps": module_stub(
                 "functions_azure_maps", AZURE_MAPS_PLUGIN_TYPE="azure_maps_openlayers",
                 AZURE_MAPS_DEFAULT_ENDPOINT="https://atlas.microsoft.com",
+                # These tests save Azure Maps actions only with the direct source.
+                AZURE_MAPS_SOURCE_SHARED_SERVER="shared_map_server",
+                get_azure_maps_source=lambda _manifest: "azure_maps",
             ),
         }
         stack.enter_context(patch.dict(sys.modules, stubs))

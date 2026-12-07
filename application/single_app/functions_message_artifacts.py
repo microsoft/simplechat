@@ -112,6 +112,10 @@ def build_agent_citation_tool_label(
         )
         return _format_tool_label('Map', title, fallback_label=fallback_label)
 
+    shared_map_change = _get_mapping_value(parsed_result, 'shared_map')
+    if normalized_plugin_name == 'AzureMapsOpenLayersPlugin' and isinstance(shared_map_change, dict):
+        return _format_tool_label('Shared map', _get_mapping_value(shared_map_change, 'title'), fallback_label=fallback_label)
+
     image_gallery_payload = _get_image_gallery_payload(parsed_result)
     if image_gallery_payload:
         title = _first_non_empty(

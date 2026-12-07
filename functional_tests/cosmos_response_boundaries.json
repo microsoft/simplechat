@@ -5713,6 +5713,24 @@
         "functional_tests/test_security_authorization_hardening.py"
       ]
     },
+    "functional_tests/test_shared_map_server_integration.py::_Conversations": {
+      "boundary": {
+        "sha256": "dde96d98fc738ab8836f219e1c6b0b8121a08526aedb7725a6458fc1df8c0548",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "c8e23cc54aa47ced9f8964d9b2eeb9455222f5825d3e80613536d3613b07845c"
+      },
+      "classification": "sdk-default",
+      "tests": [
+        "functional_tests/test_shared_map_server_integration.py::test_map_scope_follows_the_conversation",
+        "functional_tests/test_shared_map_server_integration.py::test_group_members_without_a_writing_role_only_read",
+        "functional_tests/test_shared_map_server_integration.py::test_action_builds_a_shared_map_against_the_map_server"
+      ],
+      "contract": "Point reads return installed-SDK CosmosDict objects and missing conversations raise the SDK's CosmosResourceNotFoundError; no query, write or batch is modeled."
+    },
     "functional_tests/test_simplechat_conversation_messages.py::FakeConversationsContainer": {
       "boundary": {
         "sha256": "4c1886ca8ab93f6433e126fe90ba050ace06d3f41d7d54fb1ccf09397465d12f",
@@ -7762,6 +7780,146 @@
     "functional_tests/test_workflow_structured_flow.py::JournalContainer": "22617222c341f976e6438a50dad225229aba459fb17ae631c2da34a931e488f6"
   },
   "owners": {
+    "application/external_apps/map_server/mapserver/cosmos_store.py::CosmosMapStore._query": {
+      "boundary": {
+        "sha256": "01c917e56b34e7c972c2875a1abfa1999bbb34f441117e94e958593d27b47c9e",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+      },
+      "classification": "normalized-strict",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_map_server_storage_tiles_events.py::test_cosmos_reads_and_queries_are_partitioned_and_parameterized"
+      ],
+      "contract": "Query rows are copied into plain dicts by _clean, which drops Cosmos system properties, before the engine sees them. Queries are partition-scoped and parameterized; SDK errors become StoreError."
+    },
+    "application/external_apps/map_server/mapserver/cosmos_store.py::CosmosMapStore.commit": {
+      "boundary": {
+        "sha256": "5f320a4d0dcb0ab7a0bf3c4ac6678c866fead43d5776cb25b6a96ceeb42866c4",
+        "points": [],
+        "queries": [],
+        "batches": [
+          {
+            "method": "execute_item_batch",
+            "receiver": "self._maps",
+            "response": "consumed"
+          }
+        ],
+        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+      },
+      "classification": "sdk-compatible",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_map_server_storage_tiles_events.py::test_cosmos_commit_is_one_etag_conditioned_batch"
+      ],
+      "contract": "The transactional batch result is read only for the first operation's eTag (or its resourceBody _etag) as a string. 409 and 412 become ConflictError, other failures StoreError; no response document is returned."
+    },
+    "application/external_apps/map_server/mapserver/cosmos_store.py::CosmosMapStore.delete_link": {
+      "boundary": {
+        "sha256": "0a21d59c065046205530b4665c545461a780bd43e03cb8eb71ac8707027bc375",
+        "points": [
+          {
+            "method": "delete_item",
+            "receiver": "self._links",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+      },
+      "classification": "response-unused",
+      "evidence_scope": "source-review",
+      "tests": [],
+      "contract": "The delete response is discarded; not found is ignored and other errors become StoreError."
+    },
+    "application/external_apps/map_server/mapserver/cosmos_store.py::CosmosMapStore.read_item": {
+      "boundary": {
+        "sha256": "7dbaf80e62cfd72c79c96a5f1cc7e943d00c8dc9702563a7a3a44b1a7c23f72f",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "self._maps",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+      },
+      "classification": "normalized-strict",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_map_server_storage_tiles_events.py::test_cosmos_reads_and_queries_are_partitioned_and_parameterized"
+      ],
+      "contract": "The CosmosDict point read is returned through _clean as a plain dict. keep_etag=True returns the SDK mapping only to read_map, which reads _etag and cleans it. Not found is None; other errors become StoreError."
+    },
+    "application/external_apps/map_server/mapserver/cosmos_store.py::CosmosMapStore.read_map": {
+      "boundary": {
+        "sha256": "d72433605ee32e03e932eaf70eaa209b03d949c7fc45cef33ba80ef1888e8519",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "self",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+      },
+      "classification": "normalized-strict",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_map_server_storage_tiles_events.py::test_cosmos_reads_and_queries_are_partitioned_and_parameterized"
+      ],
+      "contract": "Reads the map document with its ETag, checks type == map, and returns a plain cleaned dict and the ETag string. The SDK wrapper never leaves the store."
+    },
+    "application/external_apps/map_server/mapserver/cosmos_store.py::CosmosMapStore.upsert_link": {
+      "boundary": {
+        "sha256": "af28a1002c5b6293332153055c573a8348d91f5d5691c427f2ecaee98d71daf0",
+        "points": [
+          {
+            "method": "upsert_item",
+            "receiver": "self._links",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b74d7ac725e9246739c282ca4539a356d5480afb5af2370f0473d03b84686a98"
+      },
+      "classification": "response-unused",
+      "evidence_scope": "source-review",
+      "tests": [],
+      "contract": "The upsert response is discarded; write errors become StoreError."
+    },
+    "application/external_apps/map_server/mapserver/engine.py::MapEngine._read_feature": {
+      "boundary": {
+        "sha256": "d7c66c529aa496bd3cf876b3a7b5eaff7d91abd2ea78e2c36a059a24d1971918",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "self._store",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "db50b5f93f4f1974f762eb8e49df2341b660f689017d084214441ef3490623f7"
+      },
+      "classification": "not-cosmos",
+      "tests": [],
+      "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the engine."
+    },
     "application/single_app/app_settings_cache.py::_append_stream_session_event_fallback": {
       "boundary": {
         "sha256": "e7933be26466289b7f6efbb46975a020c40638713ebaa538ba75dcb5f2b8794c",
@@ -24577,7 +24735,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6c161259b924732b1c8a85c9266cf2aed143930f34dc9234bf606c190cfc79c6"
+        "module_sha256": "f03435fc155a3d9330a394e4146013c14893d30a3d160243b08681aacd3ca10e"
       },
       "classification": "sdk-compatible",
       "contract": "SDK mapping reads and ETag-fenced replacement preserve unrelated settings; stale-group recovery tests execute the real owner. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged.",
@@ -24599,7 +24757,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6c161259b924732b1c8a85c9266cf2aed143930f34dc9234bf606c190cfc79c6"
+        "module_sha256": "f03435fc155a3d9330a394e4146013c14893d30a3d160243b08681aacd3ca10e"
       },
       "classification": "sdk-compatible",
       "contract": "Bootstrap reads only mapping.get for Redis policy and passes the container into AppSettingsStore; interface and stale-group probes execute the real bootstrap. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged.",
@@ -24626,7 +24784,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6c161259b924732b1c8a85c9266cf2aed143930f34dc9234bf606c190cfc79c6"
+        "module_sha256": "f03435fc155a3d9330a394e4146013c14893d30a3d160243b08681aacd3ca10e"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping.get supplies a plain nested history list; deduplication and bounded history update the mapping before upsert, whose return is unused. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged.",
@@ -24653,7 +24811,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6c161259b924732b1c8a85c9266cf2aed143930f34dc9234bf606c190cfc79c6"
+        "module_sha256": "f03435fc155a3d9330a394e4146013c14893d30a3d160243b08681aacd3ca10e"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping is mutated and upserted; returned SDK write response is unused and the owner returns a boolean. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged.",
@@ -24675,7 +24833,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6c161259b924732b1c8a85c9266cf2aed143930f34dc9234bf606c190cfc79c6"
+        "module_sha256": "f03435fc155a3d9330a394e4146013c14893d30a3d160243b08681aacd3ca10e"
       },
       "classification": "sdk-compatible",
       "contract": "Point mapping.get returns the plain nested history list; the SDK top-level wrapper never enters a strict domain validator. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged.",
@@ -24707,7 +24865,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6c161259b924732b1c8a85c9266cf2aed143930f34dc9234bf606c190cfc79c6"
+        "module_sha256": "f03435fc155a3d9330a394e4146013c14893d30a3d160243b08681aacd3ca10e"
       },
       "classification": "sdk-compatible",
       "contract": "Authorized SDK mapping is read/mutated through mapping operations and cloned by the existing cache boundary; interface persistence tests cover real reads and writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged.",
@@ -24729,7 +24887,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6c161259b924732b1c8a85c9266cf2aed143930f34dc9234bf606c190cfc79c6"
+        "module_sha256": "f03435fc155a3d9330a394e4146013c14893d30a3d160243b08681aacd3ca10e"
       },
       "classification": "sdk-compatible",
       "contract": "Authorized SDK point response is cloned by the existing settings boundary before nested defaults, without writes. Re-reviewed 0.261.463: the module change adds two orchestration setting defaults (enable_chat_orchestration_reactive_loop, chat_orchestration_max_recovery_rounds); this owner's body, Cosmos response consumers and storage calls are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged.",
@@ -24766,7 +24924,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6c161259b924732b1c8a85c9266cf2aed143930f34dc9234bf606c190cfc79c6"
+        "module_sha256": "f03435fc155a3d9330a394e4146013c14893d30a3d160243b08681aacd3ca10e"
       },
       "classification": "sdk-compatible",
       "contract": "The read response is used only as a Mapping, ETag and nested-dict owner; replace/create/upsert responses are unused. The owner remains compatible with CosmosDict while the returned public value is the boolean save result. Re-reviewed 0.261.489: the module change adds one default, enable_context_usage_display, to the default settings dictionary; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.513: the module change imports CONTENT_SCREENING_AVAILABLE and ScreeningUnavailableError and adds normalize_content_screening_availability, which turns enable_content_screening off in the loaded settings dict; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 0.261.559: the module change adds the v2_glass_opacity_percent setting default; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 1.0.8: the module change turns on the default of enable_chat_orchestration_claim_check; this owner's body, Cosmos response consumers and storage calls are unchanged.",
@@ -24911,6 +25069,29 @@
       "contract": "set_shared_cache_entry: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
       "evidence_scope": "source-review",
       "tests": []
+    },
+    "application/single_app/functions_shared_maps.py::_read_conversation": {
+      "boundary": {
+        "sha256": "b836350ebcbdd0375953ce1c79156dab024407891667b2e5dccf7f5c16ede9a0",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_conversations_container",
+            "response": "returned"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "8ffc6aa70a67e26f25ae13c3bccd14acc18bed14d4c964283d8b61b7cf771ae4"
+      },
+      "classification": "sdk-compatible",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_shared_map_server_integration.py::test_map_scope_follows_the_conversation",
+        "functional_tests/test_shared_map_server_integration.py::test_group_members_without_a_writing_role_only_read",
+        "functional_tests/test_shared_map_server_integration.py::test_action_builds_a_shared_map_against_the_map_server"
+      ],
+      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError."
     },
     "application/single_app/functions_simplechat_operations.py::_cleanup_failed_fork": {
       "boundary": {
@@ -33481,7 +33662,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2f4ca0ab6a5268e663930c9e5b499b4016397a474c944159be31aa398ce2726b"
+        "module_sha256": "fc19008ac130dfc89f269e016f7457b0894d56a5ba6ba5679de3a6d83dfba374"
       },
       "classification": "sdk-compatible",
       "contract": "The admin route still passes its exact scoped CosmosDict point read to the mapping-compatible legacy validator; IDs, ETags, destination retention checks, and missing/mismatched-record refusal remain intact. Re-reviewed for the 0.261.442 Yamcs-only module/import change: this owner's AST and storage calls are unchanged, and both affected real-owner suites passed all 13 SDK-default cases with network access blocked. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -33504,7 +33685,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2f4ca0ab6a5268e663930c9e5b499b4016397a474c944159be31aa398ce2726b"
+        "module_sha256": "fc19008ac130dfc89f269e016f7457b0894d56a5ba6ba5679de3a6d83dfba374"
       },
       "classification": "sdk-compatible",
       "contract": "The classic collection save retains its actor-partitioned SDK point mapping and mapping-compatible legacy validator; IDs, ETags, destination checks, and foreign/missing exact-record refusal remain intact. Re-reviewed for the 0.261.442 Yamcs-only module/import change: this owner's AST and storage calls are unchanged, and both affected real-owner suites passed all 13 SDK-default cases with network access blocked. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -33527,7 +33708,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2f4ca0ab6a5268e663930c9e5b499b4016397a474c944159be31aa398ce2726b"
+        "module_sha256": "fc19008ac130dfc89f269e016f7457b0894d56a5ba6ba5679de3a6d83dfba374"
       },
       "classification": "response-unused",
       "contract": "The authorized probe drains scalar SELECT TOP 1 VALUE c.id query rows to verify permission; no strict document contract consumes them. Re-reviewed for the 0.261.442 Yamcs-only module/import change: this owner's AST and query consumer are unchanged, and the 13 network-blocked SDK-default owner cases preserve metadata handling, lazy draining, routing, and response-hook headers. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",

@@ -237,6 +237,7 @@ from functions_workflow_limits import (
     validate_workflow_max_repeat_iterations,
     validate_workflow_min_schedule_interval_seconds,
 )
+from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from support_menu_config import (
     get_support_latest_feature_catalog,
     normalize_support_latest_features_visibility,
@@ -6066,6 +6067,44 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_semantic_kernel", "equals": True},
         },
     ],
+    # The shared map server is a map source for the Azure Maps action. SimpleChat calls it with its own
+    # managed identity, so there is no key here: only where it is and which token audience it accepts.
+    "shared-map-server-card": [
+        {
+            "key": "enable_shared_map_server",
+            "type": "switch",
+            "label": "Enable Shared Map Server",
+            "help": (
+                "Lets Azure Maps actions use SimpleChat's shared map server, which keeps one persistent map per "
+                "piece of work that agents add to in phases. Deploy it with "
+                "application/external_apps/map_server/deploy/Deploy-MapServer.ps1 first."
+            ),
+            "default": False,
+        },
+        {
+            "key": "shared_map_server_url",
+            "type": "text",
+            "input_type": "url",
+            "group": "Connection",
+            "label": "Map Server URL",
+            "help": "The URL the deploy script prints. It must use https.",
+            "default": "",
+            "max_length": 500,
+            "placeholder": "https://my-simplechat-mapserver.azurewebsites.net",
+            "depends_on": {"key": "enable_shared_map_server", "equals": True},
+        },
+        {
+            "key": "shared_map_server_audience",
+            "type": "text",
+            "group": "Connection",
+            "label": "Token Audience",
+            "help": "The map server's application ID URI. SimpleChat's identity needs its MapServer.ActOnBehalf role.",
+            "default": "",
+            "max_length": 300,
+            "placeholder": "api://00000000-0000-0000-0000-000000000000",
+            "depends_on": {"key": "enable_shared_map_server", "equals": True},
+        },
+    ],
     # --- Inbound MCP ------------------------------------------------------
     #
     # The whole card is gated by ENABLE_MCP_UI, an App Service application
@@ -11229,6 +11268,16 @@ def normalize_admin_settings_updates(updates, current_settings=None):
                 errors[key] = enablement_error
             else:
                 normalized[key] = enablement
+            continue
+
+        if key in ("shared_map_server_url", "shared_map_server_audience"):
+            normalize_shared_map_value = (
+                normalize_map_server_url if key == "shared_map_server_url" else normalize_map_server_audience
+            )
+            try:
+                normalized[key] = normalize_shared_map_value(value)
+            except ValueError as exc:
+                errors[key] = str(exc)
             continue
 
         if key == "front_door_url":
