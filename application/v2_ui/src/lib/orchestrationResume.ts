@@ -27,7 +27,7 @@ import {
 } from '../stores/orchestrationStore';
 import {
     fetchConversationRuns, fetchOrchestrationRun, fetchRunSteps,
-    isOrchestrationRunPending, persistedRunPlan,
+    isOrchestrationRunOpen, isOrchestrationRunPending, normalizeOrchestrationAttempt, persistedRunPlan,
 } from './orchestration';
 import {
     loadOrchestrationRecovery, reconcileOrchestrationRun, refreshOrchestrationPlanEditor,
@@ -118,7 +118,12 @@ export async function resumeOrchestrationForConversation(
                 current.adoptPersistedPlan(conversationId, newest.turnId, persistedRunPlan(record), steps);
                 current.setActiveTurn(conversationId, newest.turnId);
             }
-            if (record && (pending || isOrchestrationRunPending(record))) {
+            // Followed whenever the server still has it open, including a failed attempt the
+            // server goes on from: following it finds the next attempt, and never starts one.
+            // Whether it shows as working, with Stop, is the composer's reading of the record.
+            if (record && (pending || isOrchestrationRunOpen({
+                ...normalizeOrchestrationAttempt(record), status: record.status,
+            }))) {
                 current.beginRun({
                     conversationId, turnId: newest.turnId, runId: newest.runId,
                     planId: newest.planId, startedAt: Date.now(),
