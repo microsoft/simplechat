@@ -24,6 +24,7 @@ import {
     type MapField,
     type MapImage,
 } from '../../lib/inlineMaps';
+import { createPopup, openedImage, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { loadOpenLayers } from '../../lib/vendorAssets';
 import type { OlFeature, OpenLayersStatic } from '../../lib/vendor';
 import { ImageLightbox } from './ImageLightbox';
@@ -38,107 +39,6 @@ const TILE_CROSS_ORIGIN = CREDENTIALS_MODE === 'include' ? 'use-credentials' : '
 const ZOOM_HINT = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
     ? '\u2318 + scroll to zoom'
     : 'Ctrl + scroll to zoom';
-
-/** What the popup and the list show for one marker, path or area. */
-interface FeatureDetails {
-    label: string;
-    description: string;
-    image: MapImage | null;
-    fields: MapField[];
-    /** A marker's own position, so its popup stays put while the pointer moves over the marker. */
-    anchor?: number[];
-}
-
-/** A marker's photo opened full size, named by its caption or else by the marker's label. */
-interface OpenedImage {
-    url: string;
-    title: string;
-}
-
-type OpenImage = (image: OpenedImage) => void;
-
-function openedImage(image: MapImage, label: string): OpenedImage {
-    return { url: image.url, title: image.caption || label };
-}
-
-/** A clickable photo and its caption, for the popup. */
-function createPhoto(image: MapImage, label: string, onOpenImage: OpenImage): HTMLElement[] {
-    const opened = openedImage(image, label);
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.title = 'View the full-size photo';
-    button.setAttribute('aria-label', `View the full-size photo: ${opened.title}`);
-    button.setAttribute('aria-haspopup', 'dialog');
-    button.className = 'mb-1.5 block w-full cursor-zoom-in overflow-hidden rounded-md bg-black';
-    const photo = document.createElement('img');
-    photo.alt = opened.title;
-    photo.referrerPolicy = 'no-referrer';
-    photo.decoding = 'async';
-    // A fixed height, so the popup has its final size before the photo arrives.
-    photo.className = 'block h-36 w-full object-contain';
-    photo.addEventListener('error', () => {
-        const note = document.createElement('div');
-        note.className = 'mb-1.5 italic text-text-3';
-        note.textContent = 'The photo could not be loaded.';
-        button.replaceWith(note);
-    });
-    photo.src = image.url;
-    button.append(photo);
-    button.addEventListener('click', () => onOpenImage(opened));
-    if (!image.caption) {
-        return [button];
-    }
-    const caption = document.createElement('div');
-    caption.className = '-mt-0.5 mb-1.5 text-[11px] text-text-3';
-    caption.textContent = image.caption;
-    return [button, caption];
-}
-
-/** The popup shown for a hovered or clicked marker, path or area. Built here so React never owns it. */
-function createPopup(onOpenImage: OpenImage) {
-    const element = document.createElement('div');
-    element.className =
-        'hidden max-w-[16rem] rounded-lg border border-edge bg-surface-solid px-2.5 py-1.5 text-xs text-text-1 shadow-lift';
-    const media = document.createElement('div');
-    const title = document.createElement('div');
-    title.className = 'font-medium';
-    const description = document.createElement('div');
-    description.className = 'mt-0.5 text-text-2';
-    const fieldList = document.createElement('dl');
-    fieldList.className = 'mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5';
-    element.append(media, title, description, fieldList);
-    let shown: FeatureDetails | null = null;
-
-    return {
-        element,
-        show(details: FeatureDetails) {
-            element.classList.remove('hidden');
-            if (details === shown) {
-                return;
-            }
-            shown = details;
-            element.classList.toggle('w-72', Boolean(details.image));
-            element.classList.toggle('max-w-[16rem]', !details.image);
-            media.replaceChildren(...(details.image ? createPhoto(details.image, details.label, onOpenImage) : []));
-            title.textContent = details.label;
-            description.textContent = details.description;
-            description.classList.toggle('hidden', !description.textContent);
-            fieldList.replaceChildren(...details.fields.flatMap((field) => {
-                const term = document.createElement('dt');
-                term.className = 'text-text-3';
-                term.textContent = field.label;
-                const value = document.createElement('dd');
-                value.className = 'min-w-0 break-words';
-                value.textContent = field.value;
-                return [term, value];
-            }));
-            fieldList.classList.toggle('hidden', details.fields.length === 0);
-        },
-        hide() {
-            element.classList.add('hidden');
-        },
-    };
-}
 
 /** Draw a map into `target` and return the function that tears it down. */
 function drawMap(ol: OpenLayersStatic, target: HTMLElement, map: InlineMap, onOpenImage: OpenImage): () => void {

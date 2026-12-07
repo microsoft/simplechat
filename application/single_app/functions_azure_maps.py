@@ -28,6 +28,19 @@ AZURE_MAPS_TILE_PROXY_ROUTE = "/api/azure-maps/tile"
 AZURE_MAPS_TILE_TOKEN_TTL_MINUTES = 240
 AZURE_MAPS_TILE_ATTRIBUTION = "© Microsoft Corporation © OpenStreetMap contributors"
 AZURE_MAPS_INLINE_BLOCK_PREFIX = "{{map:"
+# Where an Azure Maps action draws its maps: straight from Azure Maps with the action's key, one map per
+# message, or on SimpleChat's shared map server, one persistent map per piece of work (functions_shared_maps.py).
+AZURE_MAPS_SOURCE_DIRECT = "azure_maps"
+AZURE_MAPS_SOURCE_SHARED_SERVER = "shared_map_server"
+AZURE_MAPS_SOURCES = (AZURE_MAPS_SOURCE_DIRECT, AZURE_MAPS_SOURCE_SHARED_SERVER)
+
+
+def get_azure_maps_source(manifest: Any) -> str:
+    """The map source an Azure Maps action uses. Actions saved before the choice existed call Azure Maps."""
+    manifest = manifest if isinstance(manifest, dict) else {}
+    fields = manifest.get("additionalFields") or manifest.get("additional_fields") or {}
+    source = str(fields.get("map_source") or "").strip().lower() if isinstance(fields, dict) else ""
+    return source if source in AZURE_MAPS_SOURCES else AZURE_MAPS_SOURCE_DIRECT
 
 
 def _build_fernet_cipher() -> Fernet:

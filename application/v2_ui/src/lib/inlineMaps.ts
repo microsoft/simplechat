@@ -17,6 +17,11 @@ export const AZURE_MAPS_RENDER_TYPE = 'azure_maps_openlayers';
 /** The Azure Maps plugin function whose results are maps. */
 const MAP_FUNCTION_NAME = 'create_map_visualization';
 
+/** The Azure Maps action's functions when it uses SimpleChat's shared map server. */
+const SHARED_MAP_FUNCTION_NAMES = new Set([
+    'open_map', 'start_phase', 'add_to_map', 'update_map_feature', 'retract_map_feature', 'get_map_summary', 'show_map',
+]);
+
 /** SimpleChat's Azure Maps tile proxy (`AZURE_MAPS_TILE_PROXY_ROUTE` in functions_azure_maps.py). */
 export const TILE_PROXY_PATH = '/api/azure-maps/tile';
 
@@ -169,7 +174,7 @@ function parseJson(value: unknown): unknown {
 }
 
 /** The tool result inside a citation, which may be stored as an object or as JSON text. */
-function citationResult(citation: unknown): UnknownRecord | null {
+export function citationResult(citation: unknown): UnknownRecord | null {
     if (!isRecord(citation)) {
         return null;
     }
@@ -242,7 +247,7 @@ function readFields(raw: unknown): MapField[] {
     return fields;
 }
 
-function readMarkers(raw: unknown): MapMarker[] {
+export function readMarkers(raw: unknown): MapMarker[] {
     if (!Array.isArray(raw)) {
         return [];
     }
@@ -265,7 +270,7 @@ function readMarkers(raw: unknown): MapMarker[] {
     });
 }
 
-function readPaths(raw: unknown): MapPath[] {
+export function readPaths(raw: unknown): MapPath[] {
     if (!Array.isArray(raw)) {
         return [];
     }
@@ -288,7 +293,7 @@ function readPaths(raw: unknown): MapPath[] {
     });
 }
 
-function readAreas(raw: unknown): MapArea[] {
+export function readAreas(raw: unknown): MapArea[] {
     if (!Array.isArray(raw)) {
         return [];
     }
@@ -315,7 +320,7 @@ function readAreas(raw: unknown): MapArea[] {
     });
 }
 
-function readView(raw: unknown, markers: MapMarker[], paths: MapPath[], areas: MapArea[]): MapView {
+export function readView(raw: unknown, markers: MapMarker[], paths: MapPath[], areas: MapArea[]): MapView {
     const view = isRecord(raw) ? raw : {};
     const fallbackCenter: LonLat = markers[0]?.lonLat ?? areas[0]?.coordinates[0] ?? paths[0]?.coordinates[0] ?? [0, 20];
     const zoom = finiteNumber(view.zoom);
@@ -383,8 +388,10 @@ function storedMapArtifactId(citation: unknown): string | null {
     if (!artifactId) {
         return null;
     }
-    const isMapFunction = text(citation.function_name) === MAP_FUNCTION_NAME
-        || /azuremaps/i.test(text(citation.plugin_name));
+    const functionName = text(citation.function_name);
+    // The same action's shared-map functions return change cards, not maps, so they are never fetched here.
+    const isMapFunction = functionName === MAP_FUNCTION_NAME
+        || (/azuremaps/i.test(text(citation.plugin_name)) && !SHARED_MAP_FUNCTION_NAMES.has(functionName));
     return isMapFunction ? artifactId : null;
 }
 

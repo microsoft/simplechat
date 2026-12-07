@@ -76,6 +76,7 @@ from route_frontend_safety import *
 from route_frontend_feedback import *
 from route_frontend_support import *
 from route_frontend_notifications import *
+from route_frontend_shared_maps import register_route_frontend_shared_maps
 from route_frontend_terms_of_use import register_route_frontend_terms_of_use
 from route_frontend_v2 import register_route_frontend_v2
 from route_access_restriction import register_route_access_restriction
@@ -152,6 +153,7 @@ from route_backend_thoughts import register_route_backend_thoughts
 from route_backend_speech import register_route_backend_speech
 from route_backend_tts import register_route_backend_tts
 from route_backend_collaboration import register_route_backend_collaboration
+from route_backend_shared_maps import register_route_backend_shared_maps
 from route_backend_data_management import register_route_backend_data_management
 from route_backend_content_screening import register_route_backend_content_screening
 from route_frontend_content_screening import register_route_frontend_content_screening
@@ -1502,6 +1504,7 @@ register_route_blueprint('frontend_support', register_route_frontend_support, us
 
 # ------------------- Notifications Routes --------------
 register_route_blueprint('frontend_notifications', register_route_frontend_notifications, user_required_blueprint)
+register_route_blueprint('frontend_shared_maps', register_route_frontend_shared_maps, user_required_blueprint)
 
 # ------------------- Custom Pages Routes ---------------
 register_route_blueprint('custom_pages', register_route_custom_pages, login_required_blueprint)
@@ -1532,6 +1535,9 @@ register_route_blueprint('chat_links', register_route_chat_links, user_required_
 
 # ------------------- API Collaboration Routes -----------
 register_route_blueprint('backend_collaboration', register_route_backend_collaboration, user_required_blueprint)
+
+# ------------------- API Shared Map Routes ------------
+register_route_blueprint('backend_shared_maps', register_route_backend_shared_maps, user_required_blueprint)
 
 # ------------------- API MS Graph Pending Action Routes -
 register_route_blueprint('backend_msgraph_pending_actions', register_route_backend_msgraph_pending_actions, user_required_blueprint)

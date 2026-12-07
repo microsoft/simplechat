@@ -28,7 +28,9 @@ from functions_azure_maps import (
     AZURE_MAPS_DEFAULT_LANGUAGE,
     AZURE_MAPS_DEFAULT_TILESET_ID,
     AZURE_MAPS_DEFAULT_VIEW,
+    AZURE_MAPS_SOURCE_SHARED_SERVER,
     AZURE_MAPS_TILE_API_VERSION,
+    get_azure_maps_source,
 )
 from functions_mcp_operations import MCP_CUSTOM_HEADERS_FIELD
 
@@ -276,8 +278,38 @@ def test_openapi_connection(manifest: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
+def test_shared_map_server_connection() -> Dict[str, Any]:
+    """Fetch one basemap tile through SimpleChat's shared map server.
+
+    The tile route needs SimpleChat's token and the server's own Azure Maps access, so one tile
+    checks the admin's URL and audience, the app role, and the basemap together.
+    """
+    # Imported here: functions_shared_maps pulls in Cosmos and identity clients this module avoids.
+    from functions_shared_maps import MapServerClient, SharedMapError, get_shared_map_server_config
+
+    config = get_shared_map_server_config()
+    if config is None:
+        return build_failure_result(
+            "The shared map server isn't set up. An admin turns it on under Admin Settings, Actions, Shared Map Server."
+        )
+    try:
+        MapServerClient(config).tile(AZURE_MAPS_DEFAULT_TILESET_ID, 0, 0, 0)
+    except SharedMapError as exc:
+        result = build_failure_result(exc.message, status=exc.status if exc.status >= 500 else 400)
+        _log_connection_test("azure_maps_openlayers", result, {"map_source": AZURE_MAPS_SOURCE_SHARED_SERVER})
+        return result
+    result = build_success_result("Connected to the shared map server and loaded a basemap tile.")
+    _log_connection_test("azure_maps_openlayers", result, {"map_source": AZURE_MAPS_SOURCE_SHARED_SERVER})
+    return result
+
+
 def test_azure_maps_connection(manifest: Dict[str, Any]) -> Dict[str, Any]:
-    """Fetch a road tile, trying one alternate tile only after a no-content response."""
+    """Fetch a road tile, trying one alternate tile only after a no-content response.
+
+    An action that uses the shared map server is tested through that server instead.
+    """
+    if get_azure_maps_source(manifest) == AZURE_MAPS_SOURCE_SHARED_SERVER:
+        return test_shared_map_server_connection()
     auth = manifest.get("auth") if isinstance(manifest.get("auth"), dict) else {}
     subscription_key = str(auth.get("key") or "").strip()
     endpoint = str(manifest.get("endpoint") or AZURE_MAPS_DEFAULT_ENDPOINT).strip().rstrip("/")

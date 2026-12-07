@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for route blueprint policy inventory.
-Version: 0.261.557
+Version: 1.0.75
 Implemented in: 0.242.069
 Plan editor policy coverage: 0.261.102
 Selected-group context policy coverage: 0.261.126
@@ -25,6 +25,7 @@ Native personal identity policy coverage: 0.261.315
 V2 user input policy coverage: 0.261.411
 Workspace chat-link policy coverage: 0.261.473
 Enterprise Connections admin policy coverage: 0.261.557
+Shared map policy coverage: 1.0.75
 
 This test ensures every SimpleChat route is assigned to a Blueprint-based
 security policy or an explicit reviewed route exemption.
@@ -97,6 +98,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_notifications": ("login_required", "user_required"),
     "backend_orchestration": ("login_required", "user_required"),
     "backend_prompts": ("login_required", "user_required"),
+    "backend_shared_maps": ("login_required", "user_required"),
     "backend_public_documents": ("login_required", "user_required"),
     "backend_public_document_reads": ("login_required", "user_required"),
     "backend_public_document_management": ("login_required", "user_required"),
@@ -143,6 +145,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "frontend_profile": ("login_required",),
     "frontend_public_workspaces": ("login_required", "user_required"),
     "frontend_safety": ("login_required",),
+    "frontend_shared_maps": ("login_required", "user_required"),
     "frontend_support": ("login_required", "user_required"),
     "frontend_v2": ("login_required", "user_required"),
     "frontend_workspace": ("login_required", "user_required"),
