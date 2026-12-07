@@ -55,6 +55,7 @@ from functions_mixed_source_orchestration import (
     MixedSourceCancellationError,
 )
 from functions_orchestration_adapters import (
+    RESEARCH_SEARCH_FAILED,
     get_adapter as _default_get_adapter,
     resolve_context_source_manifest,
 )
@@ -64,6 +65,9 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
+from functions_orchestration_output_wait import (
+    STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
+)
 from functions_orchestration_progress import ProgressLedger, gather_again_admitted
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
@@ -106,6 +110,7 @@ from functions_orchestration_schema import (
     failure_from_exception,
     failure_explanation,
     failure_is_transient,
+    transient_retry_wait_seconds,
     optional_input_producers,
     step_input_specs,
     plan_contract_version,
@@ -218,17 +223,42 @@ def _log_step_over_budget(context, step, reason, elapsed_seconds, step_timeout):
     )
 
 
-def _log_render_step_failure(context, step, result, diagnostic, *, resumed):
+def _content_producer_capability(context, step):
+    """The capability of the plan step whose output a file step renders, or None.
+
+    A file step reads one output, its ``source``. Content a compose step writes for a Word or
+    PDF file is held to the file's rules when it is written (from 1.0.9). A report written by
+    a document analysis or comparison is not: neither has a correction that can return a
+    refusal to the report's author. So a failed file step names which wrote its content
+    (from 1.0.18), and a run's log tells the two kinds of refused content apart.
+    """
+    inputs = step.get('inputs')
+    source = inputs.get('source') if isinstance(inputs, dict) else None
+    binding = source.get('binding') if isinstance(source, dict) else None
+    producer_id = binding.get('step_id') if isinstance(binding, dict) else None
+    if not isinstance(producer_id, str):
+        return None
+    return next((
+        candidate.get('capability_id') for candidate in getattr(context, 'plan_steps', None) or ()
+        if isinstance(candidate, dict) and candidate.get('step_id') == producer_id
+        and isinstance(candidate.get('capability_id'), str)
+    ), None)
+
+
+def _log_render_step_failure(context, step, result, diagnostic, *, resumed, refusal_fields=None):
     """Why a file step did not produce its file: closed codes, never a message or a name.
 
     A step that fails before its render attempt reports no attempt, so without this record its
-    outcome carried a failure code and nothing about the cause.
+    outcome carried a failure code and nothing about the cause. A file refused for its content
+    also names the rule, where it is and the measurements here (from 1.0.9, item 46), and the
+    capability of the step that wrote the content (from 1.0.18).
     """
     error = result.get('output_error') if type(result.get('output_error')) is dict else {}
     outputs = result.get('outputs') if type(result.get('outputs')) is list else []
     output = outputs[0] if outputs and type(outputs[0]) is dict else {}
     failure = result.get('failure') if type(result.get('failure')) is dict else {}
     diagnostic = diagnostic if type(diagnostic) is dict else {}
+    producer_capability = _content_producer_capability(context, step)
     log_event(
         f'{_LOG_PREFIX} A file step did not produce its file.',
         level=logging.WARNING,
@@ -240,6 +270,8 @@ def _log_render_step_failure(context, step, result, diagnostic, *, resumed):
             'output_format': step['arguments'].get('output_format'),
             'render_attempted': diagnostic.get('attempted'), 'render_resumed': resumed,
             'error_type': diagnostic.get('error_type'), 'execution_code': diagnostic.get('error_code'),
+            **({'producer_capability_id': producer_capability} if producer_capability else {}),
+            **(refusal_fields or {}),
         },
     )
 
@@ -488,7 +520,10 @@ class RunContext:
         self.export_catalog = deepcopy(export_catalog)
         # The server-only workflow proposal context stored with the turn, including the map
         # from each planner handle to the record it names, and the user's validated browser
-        # time zone. Both are None when workflow proposals do not apply to this request.
+        # time zone. The planning context is None when workflow proposals do not apply to this
+        # request. The zone is the turn's whenever the request carried one, whatever workflow
+        # features are on, because Microsoft 365 times are shown and bounded in it (from
+        # 1.0.6); it is None when the request carried none.
         self.workflow_planning = deepcopy(workflow_planning) if isinstance(workflow_planning, dict) else None
         self.time_zone = time_zone if isinstance(time_zone, str) and time_zone else None
 
@@ -577,6 +612,9 @@ class RunContext:
         # Which model each request ran on, kept apart from the usage totals, which are counts.
         self.model_observations = {}
         self.failures = []
+        # What became of each workflow proposal, by its step id, once that step ended
+        # (``workflow_proposal_outcome``). The answer that reports a proposal is given it.
+        self.workflow_proposal_outcomes = {}
         self.step_token_usage = {}
 
         # Documents any step produced evidence for, in first-seen order.
@@ -710,6 +748,14 @@ def _record_step_ended(context, step, record, result):
         )
 
 
+def _recorded_observation_codes():
+    """The observation codes a step record keeps."""
+    # Imported here: the calculation engine is loaded where a calculation runs.
+    from functions_tabular_relational import CALCULATION_OBSERVATION_CODES
+
+    return (RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES)
+
+
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
     result = result if isinstance(result, dict) else {}
     record = {
@@ -746,6 +792,13 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
+    observation = result.get('observation')
+    if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
+        # Which of a research step's searches returned nothing, by position and the provider's
+        # code (from 1.0.19), and which of a calculation's filters kept none of their rows,
+        # with what they asked for and what the data holds (from 1.0.46). A plan revision reads
+        # it. Server-only: public_step_record does not name it.
+        record['observation'] = deepcopy(observation)
     record['role'] = step['role']
     task = result.get('task_result')
     if task is not None:
@@ -1335,6 +1388,21 @@ def _dependency_file_outcomes(context, *, settings, user_id):
     return service.list_public_outputs(context.run_id), service.committed_artifacts(context.run_id)
 
 
+def _log_output_wait_started(context, output_id, *, settings, user_id):
+    """Record what a file step starts waiting on (from 1.0.19). Never changes the wait.
+
+    Before, a run that waited on a file to its deadline left no record of the file, since when,
+    who held its attempt or which attempt it was (item 70).
+    """
+    try:
+        service = _context_rendering_service(context, settings=settings, user_id=user_id)
+    except Exception:
+        return
+    facts = read_output_wait_facts(service, output_id)
+    if facts is not None:
+        log_output_wait(STAGE_WAIT_STARTED, facts)
+
+
 def _render_dependency_step(
     step, context, *, settings, user_id, emit=None, cancel_requested=None, saved_result=None,
 ):
@@ -1358,8 +1426,16 @@ def _render_dependency_step(
     pending = saved_result is None or (
         type(saved_result) is dict and saved_result.get('status') == STEP_STATUS_WAITING
     )
+    refusals = []
+
+    def observe(facts):
+        facts = dict(facts or {})
+        refusal = facts.pop(rendering.RENDER_REFUSAL_FACT, None)
+        if isinstance(refusal, dict):
+            refusals.append(refusal)
+        _log_render_attempt(context, step, facts)
+
     with orchestration_file_policy(allow_generated_files=pending):
-        observe = lambda facts: _log_render_attempt(context, step, facts)
         if saved_result is None:
             result = rendering.execute_render_file(step, context, **arguments, observe_render=observe)
         else:
@@ -1368,7 +1444,13 @@ def _render_dependency_step(
             )
     diagnostic = result.pop('render_diagnostic', None) if type(result) is dict else None
     if type(result) is dict and result.get('status') == STEP_STATUS_FAILED:
-        _log_render_step_failure(context, step, result, diagnostic, resumed=saved_result is not None)
+        refusal = refusals[-1] if refusals else None
+        refusal_fields = (
+            {'render_rule': refusal['rule'], **rendering.refusal_log_fields(refusal)} if refusal else None
+        )
+        _log_render_step_failure(
+            context, step, result, diagnostic, resumed=saved_result is not None, refusal_fields=refusal_fields,
+        )
         error = result.get('output_error') if type(result.get('output_error')) is dict else {}
         outputs = result.get('outputs') if type(result.get('outputs')) is list else []
         code = error.get('code') or (outputs[0].get('error_code') if outputs and type(outputs[0]) is dict else None)
@@ -1377,9 +1459,16 @@ def _render_dependency_step(
             # attempt, with the two files that had already been delivered: twelve more minutes
             # for the same outcome.
             result['failure']['repeats_on_retry'] = True
+            if refusals:
+                # The rule the renderer refused the content for (from 1.0.2). It is what the
+                # planner is given when it revises the plan, so the content is written again
+                # to that rule and not rendered again as it stands.
+                result['failure']['render_refusal'] = refusals[-1]
     result = _validate_render_step_result(step, result)
     if result['status'] == STEP_STATUS_WAITING:
         wait = result['wait']
+        if saved_result is None:
+            _log_output_wait_started(context, wait['output_id'], settings=settings, user_id=user_id)
         result['wait'] = {'kind': 'orchestration_output', 'output_id': wait['output_id']}
         if wait.get('error_code') is not None:
             result['wait']['error_code'] = wait['error_code']
@@ -1642,6 +1731,7 @@ def _execute_dependency_plan(
     context.accepted_partial_inputs = set()
     # Steps that ran an action whose functions only read, added by the action adapter.
     context.read_only_action_steps = set()
+    context.workflow_proposal_outcomes = {}
     # Where this context's ledger entries belong: this run and, below, the running step.
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
@@ -1831,7 +1921,9 @@ def _execute_dependency_plan(
                             'type': 'step', 'phase': STEP_STATUS_RUNNING, **running,
                             'summary': _TRANSIENT_RETRY_SUMMARY, 'completed': index, 'total': len(steps),
                         })
-                        if _pause_before_retry(step_cancel):
+                        if _pause_before_retry(step_cancel, delay=transient_retry_wait_seconds(
+                            result.get('failure'), _TRANSIENT_RETRY_DELAY_SECONDS,
+                        )):
                             result = _run_dependency_step(
                                 step, context, settings, user_id, emit, step_cancel, resolver,
                                 input_fingerprint=input_fingerprint, finished_stop=finished_stop,
@@ -1923,6 +2015,7 @@ def _execute_dependency_plan(
             context.pending_results.pop(step_id, None)
         if status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED) or result.get('failure'):
             completeness = result.get('task_completeness')
+            observation = result.get('observation')
             delivery = {
                 field: deepcopy(result[field]) for field in ('outputs', 'output_error')
                 if step['role'] == 'render' and field in result
@@ -1939,6 +2032,11 @@ def _execute_dependency_plan(
             result.update(delivery)
             if completeness:
                 result['task_completeness'] = completeness
+            if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
+                # A step that failed on what it observed keeps the observation, so its step
+                # record carries it to the plan revision (from 1.0.58: a filter whose values
+                # lie outside the data, with each column's range).
+                result['observation'] = deepcopy(observation)
             context.failures.append(failure)
         if result.get('replan_hint') and len(hints) < hint_limit:
             hints.append({'step_id': step_id, 'capability_id': step['capability_id'], 'hint': result['replan_hint']})
@@ -1948,6 +2046,12 @@ def _execute_dependency_plan(
         if step['role'] == 'render' and status == STEP_STATUS_COMPLETED:
             context.artifacts.extend(deepcopy(result['artifacts']))
         result = _restore_workflow_proposal(step, context, status, result, settings=settings, user_id=user_id)
+        if step['capability_id'] == CAPABILITY_WORKFLOW_PROPOSE:
+            # The plan runs a proposal before every other step, so the answer that reports it
+            # is given what its card will show (from 1.0.10).
+            from functions_orchestration_workflows import workflow_proposal_outcome
+
+            context.workflow_proposal_outcomes[step_id] = workflow_proposal_outcome(step, status, result)
         result = _restore_workflow_run(step, context, status, result, user_id=user_id)
         result = _restore_workflow_results(step, context, status, result, user_id=user_id)
         result = _restore_workflow_handoff(step, context, status, result, settings=settings, user_id=user_id)

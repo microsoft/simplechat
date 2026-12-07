@@ -285,6 +285,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "prepare_chat_image_references": chat_refs.prepare_chat_image_references,
             "compose_chat_reference_prompt": chat_refs.compose_chat_reference_prompt,
             "resolve_request_image_options": Mock(return_value={"size": "", "quality": "", "background": ""}),
+            "read_model_selection": __import__("functions_model_connection_requests").read_model_selection,
             "chat_reference_thoughts": chat_refs.chat_reference_thoughts,
             "references_from_metadata": reference_helpers.references_from_metadata,
             "build_json_error_response": lambda message="Chat request failed", status_code=500, **extra: (

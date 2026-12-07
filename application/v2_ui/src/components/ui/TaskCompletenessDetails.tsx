@@ -20,6 +20,12 @@ function record(value: unknown): Record<string, unknown> | null {
         ? value as Record<string, unknown> : null;
 }
 
+// A requirement the check left unmet only in how the answer is laid out. It never fails the
+// check, so it is labelled rather than shown as a plain unmet requirement.
+function presentationOnly(item: Record<string, unknown>): boolean {
+    return item.aspect === 'presentation' && item.status !== 'satisfied';
+}
+
 export function TaskCompletenessDetails({ value }: { value: unknown }) {
     const report = completenessReport(value);
     if (!report || typeof report.status !== 'string' || !Object.hasOwn(labels, report.status)) {
@@ -49,9 +55,10 @@ export function TaskCompletenessDetails({ value }: { value: unknown }) {
                     ? <p>{report.semantic_skip_reason}</p> : null}
                 <ul className="space-y-2">
                     {requirements.map((item, index) => (
-                        <li key={index} className="break-words">
+                        <li key={index} className="break-words" data-requirement-aspect={presentationOnly(item) ? 'presentation' : undefined}>
                             <span className="font-medium">{String(item.requirement ?? '')}</span>
                             {' — '}{String(item.status ?? '')}
+                            {presentationOnly(item) ? ' (layout only, not a gap in the answer)' : null}
                             {typeof item.reason === 'string' && item.reason ? <p>{item.reason}</p> : null}
                         </li>
                     ))}

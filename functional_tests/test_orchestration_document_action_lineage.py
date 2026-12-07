@@ -170,7 +170,7 @@ def test_bound_native_findings_reach_the_final_composed_answer(
                 return f"{ANSWER} {case.payload['citation']}"
             return json.dumps({"requirements": [{
                 "id": identifier, "requirement": requirement, "status": "satisfied",
-                "reason": "", "evidence_refs": [], "answer_quote": ANSWER,
+                "reason": "", "evidence_refs": [], "answer_quote": ANSWER, "aspect": "content",
             } for identifier, requirement in NARRATIVE_OBLIGATIONS]})
 
     model = Model()

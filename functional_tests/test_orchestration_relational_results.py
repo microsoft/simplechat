@@ -1,8 +1,9 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 0.261.514
+Version: 1.0.55
 Implemented in: 0.261.437; 0.261.446
+A statement that stands names an operation the schema lacks (pivot is one from 1.0.55) in: 1.0.55
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
 Previous attempt's program carried forward, incomplete replies asked again added in: 0.261.478
@@ -240,6 +241,12 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         "source_labels",
         # 0.261.514: the call in which the author reads its result fails; the result stands.
         "review_reply_refused", "review_reply_unreadable",
+        # 1.0.2: the author's statement that no program can be written names one thing, and
+        # the server checks the name against the schema and the preparation.
+        "statement_refuted", "statement_stands", "statement_unnamed", "statement_at_review",
+        # 1.0.46: an operation named in the author's own words is given every operation's
+        # contract once; a statement after that stands, in whatever words.
+        "statement_paraphrased",
     ],
 )
 def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(monkeypatch, mutation):
@@ -414,11 +421,33 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                     raise harness_error("model_failed", rule="reply_refused", stage=stage)
                 if mutation == "review_reply_unreadable":
                     return "kept"
+                if mutation == "statement_at_review" and len(reviews) == 1:
+                    return json.dumps({"cannot_be_written": {
+                        "missing": "operation", "name": "join", "reason": "The tables cannot be joined.",
+                    }})
                 return json.dumps({"result_accepted": True})
             calls.append((stage, metadata))
             prompts.append(json.loads(prompt))
             if len(calls) in no_program[1]:
                 raise harness_error("model_failed", rule=no_program[0], stage=stage)
+            if mutation == "statement_refuted" and len(calls) == 1:
+                return json.dumps({"cannot_be_written": {
+                    "missing": "operation", "name": "join", "reason": "The schema cannot join two tables.",
+                }})
+            if mutation == "statement_stands":
+                return json.dumps({"cannot_be_written": {
+                    "missing": "operation", "name": "fuzzy match", "reason": "A fuzzy match is needed.",
+                }})
+            if mutation == "statement_unnamed":
+                return json.dumps({"cannot_be_written": {"reason": "It cannot be done."}})
+            if mutation == "statement_paraphrased":
+                return json.dumps({"cannot_be_written": {
+                    "missing": "operation", "name": "union (row stacking)",
+                    "reason": "The relational grammar has no union or row stacking.",
+                } if len(calls) == 1 else {
+                    "missing": "operation", "name": "full outer join",
+                    "reason": "There is no full outer join.",
+                }})
             if len(calls) <= faulty_replies:
                 faulty = deepcopy(spec)
                 if mutation.startswith("evaluation"):
@@ -574,6 +603,99 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 "header_row"
             ] = 2
         result = execute(runtime)
+        if (mutation or "").startswith("statement_"):
+            checked = [item for item in failures if (item or {}).get("statement_check")]
+            stated = [item for item in failures if (item or {}).get("statement_kind") and not item.get("statement_check")]
+            if mutation == "statement_refuted":
+                # The schema has the operation the author said was missing: that is a finding
+                # for the author, which then writes the program.
+                assert result["status"] == "completed", result
+                assert len(calls) == 2 and not stated
+                assert [(item["statement_kind"], item["statement_check"], item["after_result_review"])
+                        for item in checked] == [("operation", "statement_operation_exists", False)]
+                second = prompts[1]
+                assert "rejected_program" not in second
+                assert second["rejection"]["feedback"]["operation"] == "join"
+                assert "join" in second["rejection"]["feedback"]["operations"]
+                # 1.0.46: with the contract of the operation it named.
+                contract = second["rejection"]["feedback"]["contract"]
+                assert contract["operation"] == "join"
+                assert "full" in contract["parameters"]["how"]["enum"]
+                assert "relational_statement_refuted" in second["instructions"]
+            elif mutation == "statement_stands":
+                # The schema has no such operation. From 1.0.46 the first statement is given
+                # every operation's contract, once; the same statement after that stands, the
+                # author is not asked again, and the same plan is not run again.
+                assert result["status"] == "failed", result
+                assert len(calls) == 2
+                assert [(item["statement_check"], item["after_operation_contracts"]) for item in checked] == [
+                    ("statement_operation_unknown", False),
+                ]
+                feedback = prompts[1]["rejection"]["feedback"]
+                assert feedback["operation"] == "fuzzy match" and feedback["statement_stands_when_made_again"] is True
+                assert {item["operation"] for item in feedback["operation_contracts"]} >= {"join", "stack"}
+                assert [(item["statement_kind"], item["after_operation_contracts"]) for item in stated] == [
+                    ("operation", True),
+                ]
+                assert result["failure"]["calculation_cause"] == "calculation_program_invalid"
+                assert result["failure"].get("calculation_revisable") is not True
+                assert len(commits(runtime)) == initial_commits
+                state = checkpoint_store.load_lowering_state(
+                    "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert state["last_failure"]["feedback"] == {
+                    "author_reason": "A fuzzy match is needed.", "missing": "operation", "name": "fuzzy match",
+                }
+            elif mutation == "statement_paraphrased":
+                # "union" and "full outer join" are no operation's name. The first statement is
+                # given every operation's contract, among them stack and join with how full;
+                # the second, in other words, stands.
+                assert result["status"] == "failed", result
+                assert len(calls) == 2
+                assert [(item["statement_check"], item["after_operation_contracts"]) for item in checked] == [
+                    ("statement_operation_unknown", False),
+                ]
+                feedback = prompts[1]["rejection"]["feedback"]
+                assert feedback["operation"] == "union (row stacking)"
+                assert feedback["author_reason"] == "The relational grammar has no union or row stacking."
+                contracts = {item["operation"]: item for item in feedback["operation_contracts"]}
+                assert contracts["stack"]["required"] == ["inputs", "name"]
+                assert "full" in contracts["join"]["parameters"]["how"]["enum"]
+                assert [(item["statement_kind"], item["after_operation_contracts"]) for item in stated] == [
+                    ("operation", True),
+                ]
+                assert result["failure"]["calculation_cause"] == "calculation_program_invalid"
+                state = checkpoint_store.load_lowering_state(
+                    "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert state["last_failure"]["feedback"] == {
+                    "author_reason": "There is no full outer join.", "missing": "operation",
+                    "name": "full outer join",
+                }
+                # The author's words are not logged, nor the contracts it was given.
+                logged = json.dumps(failures, default=str)
+                assert "row stacking" not in logged and "outer join" not in logged and "anti" not in logged
+            elif mutation == "statement_unnamed":
+                # A statement that names nothing the server can check is returned once; the
+                # same statement again is the same finding, which ends the step.
+                assert result["status"] == "failed", result
+                assert len(calls) == 2
+                assert [item["statement_check"] for item in checked] == ["statement_names_nothing"] * 2
+                assert [item["statement_kind"] for item in checked] == ["not_named"] * 2
+                # The step ended on a finding its author is given, so a next attempt authors again.
+                assert result["failure"].get("calculation_revisable") is True
+                assert len(commits(runtime)) == initial_commits
+            else:
+                # The program ran and its author then said no program can be written. The
+                # statement is refuted and the program that ran is the one it is shown with.
+                assert result["status"] == "completed", result
+                assert [(item["statement_check"], item["after_result_review"]) for item in checked] == [
+                    ("statement_operation_exists", True),
+                ]
+                assert len(reviews) == 1 and len(calls) == 2
+                assert prompts[1]["rejected_program"]["steps"][0]["op"] == "join"
+            assert "The schema cannot join" not in json.dumps(failures, default=str)
+            return
         if mutation == "source_labels":
             # The preparation the author read names documents by label and never by ID, and
             # the program it wrote with labels is the one that ran.

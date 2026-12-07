@@ -4786,8 +4786,24 @@ ADMIN_SETTINGS_FIELDS = {
                 "Has no effect unless Recover From Step Failures and Revise The Plan After A "
                 "Failed Step are on."
             ),
-            "default": False,
+            "default": True,
             "depends_on": {"key": "enable_chat_orchestration_plan_revision", "equals": True},
+        },
+        {
+            "key": "enable_chat_orchestration_claim_check",
+            "type": "switch",
+            "label": "Check Answers Claim By Claim",
+            "help": (
+                "The check of an answer lists what the request asks for and every claim the "
+                "answer makes, then asks the gathered evidence about each claim, in as many "
+                "model calls as the evidence needs. A claim no evidence supports or a source "
+                "contradicts is edited out of the answer, and a requested item no claim "
+                "addresses sends the answer step back to its inputs for it. The answer step "
+                "writes from its inputs in as many calls as they need. Adds model calls to each "
+                "checked answer. Off: the answer is written and checked in one call each, with "
+                "all the evidence."
+            ),
+            "default": True,
         },
         {
             "key": "enable_chat_orchestration_sources_by_name",
@@ -4834,6 +4850,20 @@ ADMIN_SETTINGS_FIELDS = {
             "min": 0,
             "max": 5,
             "depends_on": {"key": "enable_chat_orchestration_completeness_check", "equals": True},
+        },
+        {
+            "key": "enable_chat_orchestration_file_content_check",
+            "type": "switch",
+            "label": "Check Word And PDF Content When It Is Written",
+            "help": (
+                "Content prepared for a Word or PDF file is laid out with that file's own rules "
+                "before it is kept. A rule the content breaks goes back to its author with the rule, "
+                "where it is and the measurements, for the same bounded correction a slide deck "
+                "gets. Adds the time of one render for each such file. Off: the rules are applied "
+                "only when the file is rendered."
+            ),
+            "default": True,
+            "depends_on": {"key": "enable_chat_orchestration", "equals": True},
         },
         {
             "key": "chat_orchestration_step_timeout_seconds",

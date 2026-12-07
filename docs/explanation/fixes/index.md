@@ -6,6 +6,14 @@ order: 120
 category: Version History
 ---
 
+- [Agent Scope In The Turn Context, A Typed Decline, And Files After A Form Fix](AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md)
+- [A Document Action Reads the Whole Native Inventory of Each Selected Document Fix](NATIVE_INVENTORY_CONTINUATION_FIX.md)
+- [Answer Check Caveats on Correct Answers Fix](ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md)
+- [Calculation Engine Operations Fix](CALCULATION_ENGINE_OPERATIONS_FIX.md)
+- [Yamcs Functions Read Only the Configured Instance Fix](YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md)
+- [Ask AI on Diagrams and Charts Uses the Chat Model Fix](ASK_AI_BLOCK_EDIT_MODEL_CONNECTION_FIX.md)
+- [Calculation Filter Range and Operation Statements Fix](CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md)
+- [PDF and Image Uploads With Enhanced Citations Off Fix](PDF_IMAGE_UPLOAD_WITHOUT_ENHANCED_CITATIONS_FIX.md)
 - [Streamed Chat Action Recovery Continue Fix](STREAM_ACTION_RECOVERY_CONTINUE_FIX.md)
 - [CodeQL Alert and Contract Check Fix](CODEQL_ALERT_AND_CONTRACT_CHECK_FIX.md)
 - [V2 Follow-Up File Paging Fix](V2_FOLLOW_UP_FILE_PAGING_FIX.md)

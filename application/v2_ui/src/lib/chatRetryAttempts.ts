@@ -25,6 +25,8 @@ export interface ResponseAttempt {
     state?: string;
     error?: string;
     run_id?: string;
+    /** What a turn that ended without a reply is waiting on, such as a form the agent raised. */
+    waiting_on?: string;
 }
 
 export function initialPlanningState(message: ChatMessage | undefined): {
@@ -57,6 +59,7 @@ export function savedResponseAttempt(message: ChatMessage | undefined): Response
         state: typeof value.state === 'string' ? value.state : undefined,
         error: typeof value.error === 'string' ? value.error : undefined,
         run_id: typeof value.run_id === 'string' ? value.run_id : undefined,
+        waiting_on: typeof value.waiting_on === 'string' ? value.waiting_on : undefined,
     };
 }
 
@@ -166,6 +169,9 @@ export function selectedAttemptError(question: ChatMessage, messages: ChatMessag
     }
     const attempt = savedResponseAttempt(question);
     if (!['failed', 'interrupted'].includes(attempt.state ?? '')) return undefined;
+    // A turn that stopped for a form the agent raised is waiting on the person. The form
+    // says so; the turn was not interrupted and there is nothing to retry.
+    if (attempt.waiting_on === 'user_input') return undefined;
     const thread = messageThreadId(question);
     const safetyNotice = thread && messages.some((message) =>
         message.role === 'safety' && messageThreadId(message) === thread

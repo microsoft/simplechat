@@ -35,6 +35,10 @@ class CredentialContinuationServices:
     collect_sources: Callable
     authorize_source: Callable
     resolve_agent: Callable
+    # Builds the plugin that lets an agent decline a request outside its scope, offered beside
+    # the question form (from 1.0.59). Injected: the plugin's invocation logger imports the
+    # application, which imports this module.
+    create_scope_plugin: Callable
 
 
 def configure_action_credential_continuation_services(services):
@@ -260,6 +264,10 @@ def _journal_for(agent, messages):
         function_present = "UserInput" in agent.kernel.plugins
         if not function_present:
             agent.kernel.add_plugin(UserInputPlugin(), plugin_name="UserInput")
+        # The agent's other interaction: a typed decline for a request outside its scope.
+        scope_plugin_name, scope_plugin = continuation_services().create_scope_plugin()
+        if scope_plugin_name not in agent.kernel.plugins:
+            agent.kernel.add_plugin(scope_plugin, plugin_name=scope_plugin_name)
         instructions = agent.instructions or ""
         instructions_present = instructions.endswith(INTERACTIVE_INPUT_INSTRUCTIONS)
         if not instructions_present:

@@ -51,6 +51,7 @@ import zipfile
 from xml.etree import ElementTree
 
 from functions_ooxml_package_guard import UnreadablePackageError, first_unsafe_xml_part
+from functions_tabular_date_formats import DateFormatCandidates
 from functions_tabular_transformations import (
     TABULAR_VALUE_KINDS, tabular_cell_date, tabular_column_reading, tabular_number_readings,
     tabular_value_kind,
@@ -887,7 +888,9 @@ TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH = 120
 TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES = 24 * 1024
 
 
-def _column_values(value_kinds, two_readings, text_values, long_text, point_only=None, date_ranges=None):
+def _column_values(
+    value_kinds, two_readings, text_values, long_text, point_only=None, date_ranges=None, date_formats=None,
+):
     """What each column's cells hold, and the text that sits among a column's numbers.
 
     Counts for every column. For a column that holds numbers and also text, the distinct text
@@ -906,6 +909,12 @@ def _column_values(value_kinds, two_readings, text_values, long_text, point_only
         entry["reads_as"] = reading["reads_as"]
         if "decimal_mark" in reading:
             entry["decimal_mark"] = reading["decimal_mark"]
+        formats = (date_formats or {}).get(column)
+        if formats and reading["reads_as"] != "date":
+            # The formats of a closed list that read every filled cell of a column that does
+            # not read as ISO 8601 dates (from 1.0.11), as the decimal mark is reported. The
+            # program declares one in its dataset's date_formats; nothing here chooses.
+            entry["date_formats"] = formats
         if (date_ranges or {}).get(column):
             # The earliest and latest date the column's date cells write (from 0.261.546). A
             # question that says "yesterday" or "tonight" is read against today's date,
@@ -984,6 +993,8 @@ def prepare_tabular_source_context(
         two_readings = dict.fromkeys(columns, 0)
         point_only = dict.fromkeys(columns, 0)
         date_ranges = dict.fromkeys(columns)
+        # The date formats that still read every filled cell of each column; None once none does.
+        date_candidates = {column: DateFormatCandidates() for column in columns}
         # The distinct text a column holds, kept only while it is a short list: None once a
         # column has more distinct text values than can be listed.
         text_values = {column: {} for column in columns}
@@ -1010,6 +1021,11 @@ def prepare_tabular_source_context(
                 cell = row[column]
                 kind = tabular_value_kind(cell)
                 kinds[kind] += 1
+                candidates = date_candidates[column]
+                if candidates is not None:
+                    candidates.add(cell)
+                    if candidates.exhausted:
+                        date_candidates[column] = None
                 if kind in ("numeric_text", "comma_decimal_text"):
                     point, comma = tabular_number_readings(cell)
                     two_readings[column] += int(point is not None and comma is not None and point != comma)
@@ -1112,7 +1128,10 @@ def prepare_tabular_source_context(
             # What each column's cells hold, as the calculation reads them. numeric_text is
             # text that writes a number; text is a cell no numeric operation can read.
             "column_values": _column_values(
-                value_kinds, two_readings, text_values, long_text, point_only, date_ranges,
+                value_kinds, two_readings, text_values, long_text, point_only, date_ranges, {
+                    column: candidates.formats()
+                    for column, candidates in date_candidates.items() if candidates is not None
+                },
             ),
         }
         if len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 96 * 1024:
@@ -1952,11 +1971,36 @@ def _parse_date(value):
 # ---------------------------------------------------------------------------
 
 
+def _date_extents(header, kinds, days):
+    """Each column every filled cell of which reads as a date, with its earliest and latest day.
+
+    The reading is the calculation's own (``tabular_column_reading``), so a column is listed
+    here exactly when a calculation reads it as dates. ``cells_read`` counts its filled cells.
+    """
+    extents = []
+    for index, name in enumerate(header):
+        if tabular_column_reading(kinds[index])["reads_as"] != "date":
+            continue
+        extents.append({
+            "column": name,
+            "earliest_day": days[index][0].isoformat(), "latest_day": days[index][1].isoformat(),
+            "cells_read": kinds[index]["date_text"],
+        })
+    return extents
+
+
 def preview_tabular_source(source):
-    """Read headers and at most three rows per visible sheet; never count the dataset.
+    """Read headers and at most three rows per visible sheet, and every date column's extent.
 
     Planning uses much smaller limits than execution. An explicit first-row header
     also prevents a blank/malicious input from triggering an unbounded header scan.
+
+    ``date_columns`` (from 1.0.58) names each column every filled cell of which reads as a
+    date, with the earliest and latest day it holds, measured over every row of the bytes
+    read. The samples stay discovery only. Run 17 (FAA-02): asked about "yesterday" over
+    exercise data dated 2026-11-15, the planner read the day from today's calendar alone,
+    because nothing it was given said which days the data holds, and every row was filtered
+    out.
     """
     limits = TabularMergeLimits(
         max_source_bytes=8 * 1024 * 1024, max_columns=50,
@@ -1985,14 +2029,23 @@ def preview_tabular_source(source):
                 if len({value.casefold() for value in header}) != len(header):
                     raise TabularMergeError("duplicate_columns", "This source needs unambiguous column headers.")
                 samples = []
+                kinds = [dict.fromkeys(TABULAR_VALUE_KINDS, 0) for _ in header]
+                days = [[None, None] for _ in header]
                 for _row_number, values in table.rows():
-                    samples.append([_clip_sample(value) for value in values[:len(header)]])
-                    if len(samples) >= options.sample_rows:
-                        break
+                    if len(samples) < options.sample_rows:
+                        samples.append([_clip_sample(value) for value in values[:len(header)]])
+                    for index, value in enumerate(values[:len(header)]):
+                        kind = tabular_value_kind(value)
+                        kinds[index][kind] += 1
+                        if kind == "date_text":
+                            day = tabular_cell_date(value)
+                            low, high = days[index]
+                            days[index] = [day if low is None else min(low, day), day if high is None else max(high, day)]
                 tables.append({
                     "sheet": sheet, "header_row": table.header_row,
                     "columns": header,
                     "sample_rows": samples, "content_complete": False,
+                    "date_columns": _date_extents(header, kinds, days),
                 })
             finally:
                 table.close()

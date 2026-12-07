@@ -1,14 +1,14 @@
 {
-  "selected_at": "2026-11-19T12:33:32.920324+00:00",
+  "selected_at": "2026-12-05T13:28:38.506066+00:00",
   "minimum_age_days": 14,
   "inputs": {
-    "scripts/requirements-dependency-locks.txt": "5a63a36c0fd827ff1a598eb672e83f4f492adc576b90d2ab03ad7c77a2e394f2"
+    "scripts/requirements-dependency-locks.txt": "73271e32d6d4d3616ac0d4548b2ce33ac158d152630932fa18eda4c54c2a1039"
   },
-  "lock_sha256": "24d4d7f98998083f74fd07837a9cfb022ca5ca2a28697f041673d3874fc89293",
+  "lock_sha256": "63448fb8a560f63ce71ae8b11647afc7bda1fe093c8cf85f5e877ba6e30e2c55",
   "packages": {
-    "uv==0.8.22": {
-      "released_at": "2025-09-23T20:34:26.549579Z",
-      "source": "https://pypi.org/pypi/uv/0.8.22/json",
+    "uv==0.13.4": {
+      "released_at": "2026-10-20T15:11:02.468575Z",
+      "source": "https://pypi.org/pypi/uv/0.13.4/json",
       "grandfathered_pin": false
     }
   }

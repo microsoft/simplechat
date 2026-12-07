@@ -64,6 +64,7 @@ class StreamTiming:
         self._origin = perf_counter_ns()
         self._event_sequence = 0
         self._last_yield_ms = 0.0
+        self._first_content_ms: float | None = None
 
     def start(self, redis_selected: bool) -> None:
         self._emit("start", {"redis_selected": redis_selected})
@@ -80,6 +81,11 @@ class StreamTiming:
             self._emit("yield", {"event_sequence": sequence, "elapsed_ms": self._last_yield_ms})
         return f": sc-timing {sequence}\n{event}"
 
+    def mark_first_content(self) -> None:
+        """Record when the producer published its first answer text, once."""
+        if self._first_content_ms is None:
+            self._first_content_ms = _milliseconds(perf_counter_ns() - self._origin)
+
     @contextmanager
     def report_on_exit(self, actor: str, phases: PhaseTimings) -> Iterator[None]:
         start = perf_counter_ns()
@@ -92,6 +98,8 @@ class StreamTiming:
             if phases is self.consumer:
                 fields["event_count"] = self._event_sequence
                 fields["last_yield_ms"] = self._last_yield_ms
+            elif self._first_content_ms is not None:
+                fields["first_content_ms"] = self._first_content_ms
             self._emit(actor, fields)
 
     def _emit(self, stage: str, fields: dict[str, _Field]) -> None:

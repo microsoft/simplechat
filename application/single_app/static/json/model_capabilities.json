@@ -6,7 +6,7 @@
     "anthropic": {"api_type": "anthropic", "url_mode": "auto"},
     "google": {"api_type": "gemini", "url_mode": "auto"}
   },
-  "lastUpdated": "2026-11-28",
+  "lastUpdated": "2026-12-06",
   "description": "SimpleChat model capability, reasoning-policy, embedding-policy, and token-capacity catalog. Published chat/generation limits retain independently verified evidence and hosting profiles. Embedding input, dimension, and batch policies are separate operation contracts and never supply a chat-token budget.",
   "capabilityFields": {
     "processesText": "Accepts text input.",
@@ -27,6 +27,7 @@
     "generatesEmbeddings": "Produces embedding vectors. Runtime eligibility additionally requires validated embeddingPolicy metadata and a supported OpenAI-compatible operation; this is not chat or image generation."
   },
   "coverageNotes": [
+    "A 2026-12-06 review declares the reasoning flag of seven of the nine GPT-4o, GPT-4.1 and o-series text records from their OpenAI model pages, which name o1, o3, o3-mini and o4-mini as reasoning models and GPT-4.1, GPT-4.1 mini and GPT-4.1 nano as non-reasoning. The GPT-4o and GPT-4o mini pages do not say, so those two flags stay absent. Reasoning-policy-only records declare no capabilities.",
     "A 2026-11-28 audit declares the tokenizer of OpenAI text models that OpenAI's tiktoken model table resolves, by exact name or by name prefix. A model without a declared tokenizer is counted by an upper bound, never by another model's encoding. No capacity was changed by that audit.",
     "Schema version 4 adds sourced task-selection profiles reviewed on 2026-09-21. Other models expose capability-derived suitability rather than invented quality scores. This does not re-date or replace the independent token-capacity, image, embedding, or reasoning audits.",
     "The original audited OpenAI token-capacity subset starts at GPT-5.0. A separate 2026-10-20 audit adds the nine existing GPT-4o, GPT-4.1 and o-series text records without changing that original inventory.",
@@ -11050,7 +11051,8 @@
         "processesBinaryFiles": true,
         "optimizedForCoding": false,
         "toolCalling": true,
-        "structuredOutput": true
+        "structuredOutput": true,
+        "reasoning": false
       },
       "notes": [
         "OpenAI documents text/image input, text output, and the image_generation Responses tool. Azure lists version 2025-04-14 for Responses; this is not a native image model."
@@ -11221,7 +11223,8 @@
         "processesBinaryFiles": true,
         "optimizedForCoding": false,
         "toolCalling": true,
-        "structuredOutput": true
+        "structuredOutput": true,
+        "reasoning": false
       },
       "notes": [
         "The model-specific OpenAI Responses tool list omits image_generation. Vision and function calling do not establish this tool, and GPT-4.1's flag must not be inherited."
@@ -11395,7 +11398,8 @@
         "processesBinaryFiles": true,
         "optimizedForCoding": false,
         "toolCalling": true,
-        "structuredOutput": true
+        "structuredOutput": true,
+        "reasoning": false
       },
       "notes": [
         "OpenAI's model-specific tool matrix explicitly includes image_generation; this decision is not inherited from GPT-4.1.",
@@ -11568,7 +11572,8 @@
         "processesBinaryFiles": true,
         "optimizedForCoding": false,
         "toolCalling": true,
-        "structuredOutput": true
+        "structuredOutput": true,
+        "reasoning": true
       },
       "notes": [
         "OpenAI documents image input but does not list image_generation among this model's Responses tools.",
@@ -11766,7 +11771,8 @@
         "processesBinaryFiles": true,
         "optimizedForCoding": true,
         "toolCalling": true,
-        "structuredOutput": true
+        "structuredOutput": true,
+        "reasoning": true
       },
       "notes": [
         "OpenAI explicitly lists the image_generation Responses tool; native output remains text.",
@@ -11937,7 +11943,8 @@
         "processesBinaryFiles": true,
         "optimizedForCoding": false,
         "toolCalling": true,
-        "structuredOutput": true
+        "structuredOutput": true,
+        "reasoning": true
       },
       "notes": [
         "OpenAI lists text-only input while explicitly documenting image_generation among this model's Responses tools. Hosted image generation and image understanding are distinct capabilities.",
@@ -12120,7 +12127,8 @@
         "processesBinaryFiles": true,
         "optimizedForCoding": true,
         "toolCalling": true,
-        "structuredOutput": true
+        "structuredOutput": true,
+        "reasoning": true
       },
       "notes": [
         "OpenAI documents image input and generic tools but does not list image_generation in this model's Responses tool matrix.",

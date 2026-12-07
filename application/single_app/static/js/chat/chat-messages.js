@@ -7154,8 +7154,9 @@ function getCurrentModelSelection() {
 
   if (window.appSettings?.enable_multi_model_endpoints && modelSelect) {
     const selectedOption = modelSelect.options[modelSelect.selectedIndex];
-    modelId = selectedOption?.dataset?.modelId || selectedOption?.value || null;
     modelEndpointId = selectedOption?.dataset?.endpointId || null;
+    // A classic deployment row has no endpoint; the server rejects a model id without one.
+    modelId = selectedOption?.dataset?.modelId || (modelEndpointId ? selectedOption?.value : null) || null;
     modelProvider = selectedOption?.dataset?.provider || null;
     modelScopeType = selectedOption?.dataset?.scopeType || null;
     modelScopeId = selectedOption?.dataset?.scopeId || null;
@@ -7333,8 +7334,11 @@ function buildCollaborativeModelTarget(option = {}) {
     || option.value
     || ''
   ).trim() || null;
-  const modelId = String(dataset.modelId || option.model_id || option.value || '').trim() || null;
   const modelEndpointId = String(dataset.endpointId || option.endpoint_id || '').trim() || null;
+  // A classic deployment row has no endpoint; the server rejects a model id without one.
+  const modelId = String(
+    dataset.modelId || option.model_id || (modelEndpointId ? option.value : '') || ''
+  ).trim() || null;
   const modelProvider = String(dataset.provider || option.provider || '').trim() || null;
   const modelScopeType = String(dataset.scopeType || option.scope_type || '').trim() || null;
   const modelScopeId = String(dataset.scopeId || option.scope_id || '').trim() || null;

@@ -62,7 +62,7 @@ def test_document_intelligence_auto_reprocess_contract():
     assert_contains(documents, "Selection marks detected:", "selection mark Auto signal")
     assert_contains(documents, "DI_MARKDOWN_TABLE_SEPARATOR_PATTERN", "table Auto signal")
     assert_contains(documents, "source_file_available", "source blob metadata")
-    assert_contains(documents, '"mark_enhanced_citations": False', "source-only blob upload")
+    assert_contains(documents, "mark_enhanced_citations=False", "source-only blob upload")
     assert_contains(documents, "def validate_document_reprocess_source", "extraction change source validation")
     assert_contains(documents, "Only PDF and image documents can change extraction", "PDF/image validation message")
     assert_contains(documents, "def process_document_reprocess_extraction_background", "extraction change worker")

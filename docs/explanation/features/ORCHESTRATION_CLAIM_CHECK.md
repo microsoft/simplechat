@@ -1,0 +1,412 @@
+# Orchestration: The Answer Check, Claim by Claim
+
+Version: 1.0.56
+Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
+calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
+come from the person's request, each finding counts once, support follows the knowledge basis,
+every finding goes back to the answer step, a correction may not empty a structure, a correction
+replies as an object, and only a contradiction withholds an answer); 1.0.56 (content fields of a
+structured output, proposals, statements about the run's own work, delivered outputs and parts
+written for the reader as providing items)
+
+## Overview
+
+The check of an answer is made claim by claim, every finding goes back to the answer step, and
+the answer step writes from its inputs in as many calls as they need. This is section 6 of the
+orchestration loop proposal
+([ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md](ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md), sections
+6.3 to 6.5). Every change of behaviour is behind one setting, **Check Answers Claim By Claim**
+(`enable_chat_orchestration_claim_check`), which is on by default from 1.0.8. The logging is
+added whichever way an answer is checked.
+
+With the setting off, the check that existed before is used. It sends the request, the
+contract, every piece of evidence and the whole answer in one model call, and returns one
+verdict for "every claim is supported". That call is the first to fail when the evidence is
+large. One verdict for all claims gives a correction nothing to act on, and the correction
+rewrites the whole answer from all the evidence. The answer step needs all its inputs in one
+call.
+
+History:
+
+- 1.0.4 built the check (6.3), off by default.
+- 1.0.8 built the rest of section 6: corrections from findings (6.4), verdicts carried across a
+  correction, every part of the answer accounted for (6.7, decision 2), the answer step in as
+  many calls as its inputs need (6.5), image tokens read where their author wrote them (item
+  51), and the measures of 6.6.
+- 1.0.51 rebuilt the check after test run 16
+  ([ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md](../fixes/ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md)).
+  One call used to copy every claim of the answer and list the requested items from the
+  planner's instruction. Copies that differed by a character were errors, the instruction's
+  lines were checked and shown to people as requests, one claim was counted twice, values a
+  general-knowledge answer was given were unsupported, and an edit that was given no evidence
+  emptied tables, charts and sections.
+- 1.0.56 removed caveats test run 17 put on correct answers
+  ([ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md](../fixes/ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md)).
+  Only the fields a structured output's own schema marks `x-content` are parts of the answer, and
+  no path is shown to the person. A `proposal` rests on the claims it uses as a conclusion does.
+  A `work` statement, about what the run itself did, is asked only with the run's record (its
+  plan steps, their states and the files it made). The items call is given the images, charts
+  and files the run delivers with the answer, and an item one of them provides is provided. A
+  part labeled `address` keeps the items it provides.
+
+Dependencies: the answer check (`enable_chat_orchestration_completeness_check`).
+
+## Technical specifications
+
+### The check
+
+The server numbers the parts of the answer (`number_answer`), and four kinds of call ask closed
+questions about them. Nothing is copied by a model.
+
+| Call | What it is sent | What it returns |
+| --- | --- | --- |
+| Items (`completeness_claim_items`, format `requested_items`) | The person's own request, its parts marked `⟦r1⟧`, `⟦r2⟧`; the deliverables the approved plan gives this answer (`this_step_delivers`); what other steps provide (`other_steps_deliver`); what cannot be provided here (`not_available`). Never the planner's instruction to the step | What the answer must provide. Each item names the parts of the request or the deliverables it comes from |
+| Labels (`completeness_claim_labels`, format `answer_part_labels`) | The request, the items, the answer with each part marked `⟦u1⟧`, the parts to label (at most 80), and where some of them are | For each part, by its id: its role, the items it provides and, for a conclusion, the parts it rests on |
+| Evidence (`completeness_claim_evidence`, format `claim_verdicts`) | The marked answer, the claims to ask about (at most 120) and some pieces of evidence | For each claim: supports, contradicts or silent, the piece, and for a contradiction the piece's own words |
+| Conclusions (`completeness_claim_conclusions`, format `claim_conclusions`) | Each conclusion and the claims it rests on. No evidence | Whether it follows, and why not |
+
+**The parts.** The server divides the answer by the grammar of Markdown:
+
+- A fenced block is one part, with `{"fenced": info}`.
+- Each table cell is a part. A header cell has `{"table_header": true}`; a body cell has its
+  column and row.
+- Each heading is a part.
+- Each sentence of a paragraph line or a list item is a part.
+- A token the server replaces with a chart or an image (`[[chart:...]]`, `[[image:...]]`, and a
+  Markdown image whose address begins `asset:`) is a part of its own, labeled `placed`. It
+  provides what it shows and is not asked about.
+- A JSON answer (records or structured values) is divided at its values, each with its path. A
+  text value is divided as Markdown.
+- The server's own citation markers (`(Source: ...) [#...]`, `[#...]`) and HTML tags are not
+  parts. Text the server wrote into the answer, such as a native audit table, holds no part.
+
+Every other letter and digit lies in one part. At most 800 parts are checked in one answer; an
+answer with more ends the check as one that could not be made (rule `unit_limit`).
+
+**The items** are listed once for a request. Every later check of an answer to the same request
+is given the same items. An item that names neither a part of the request nor a deliverable is
+not from the request: it is left out and counted (`item_unreferenced_count`). What an item says
+to the person is the server's: the person's own words, or else the deliverables' descriptions
+from the approved plan. At most 60 items.
+
+**The labels.** A role is a kind of claim (`source`, `absence`, `conclusion`, `context`,
+`general`), a part that states nothing (`heading`, `connective`, `citation`, `address`),
+`continuation` (the rest of the part before it, in the same block, which the numbering divided)
+or `placed`. The reply's format names every part of its call, so a reply that leaves one out
+does not match the format. A conclusion rests on the claims that hold the parts it names; a
+part that is no claim's is left out and counted (`rests_on_dropped_count`).
+
+**The evidence.** All the evidence is given to one call. A call whose input does not fit the
+model is divided in two and asked again, down to one piece. A single piece that does not fit is
+divided by its own structure (`divide`):
+
+- A list is divided between its items.
+- An object is divided by dividing its largest member, and its other members go with both
+  parts, so each part keeps what describes it; otherwise it is divided between its members.
+- A text is divided at the line break nearest its middle, or else the space nearest it.
+
+A part is named after its piece (`contract (part 1.2)`), and a verdict that names a part is a
+verdict of its piece. Nothing is left out. Only a part that cannot be divided and does not fit
+ends the check as one that could not be made. At most 24 evidence calls are made for one check;
+a check that would need more ends as one that could not be made (`completeness_context_limit`,
+rule `evidence_call_limit`).
+
+**Every reply is checked.** Every part must have a label, a continuation must follow the part
+before it in the same block, every claim must have a verdict, and a verdict must name a piece of
+its own call. A reply that fails is asked once more with the rule it broke (`problem`); a second
+ends the check as `verification_unavailable`. What each call returned is saved as it arrives,
+so a check that is entered again repeats no call that finished. A check that could not be made
+is never a pass.
+
+### The rules
+
+The server decides, from the calls' answers, whether each claim holds. From 1.0.51 the step's
+knowledge basis decides which kinds of claim need a supporting piece:
+
+| Knowledge basis | Needs a supporting piece |
+| --- | --- |
+| `general_knowledge` | `context` only: what the answer says the person or the conversation said |
+| `sources_and_general_knowledge` | `source` and `context` |
+| Any other | `source`, `context` and `general` |
+
+- A claim a piece contradicts never holds.
+- A claim that the sources do not contain something holds unless a piece contains it.
+- A conclusion holds when a piece states it, or when it follows from the claims it rests on and
+  those hold. One that rests on nothing holds unless general knowledge needs a piece.
+
+A requested item is met when a part of the answer addresses it: a claim, or a chart or image the
+answer places. Whether that claim holds is the claims' requirement. So a claim that does not
+hold is one finding and never also a missing item (from 1.0.51; before, the same sentence was
+counted as unsupported and its item as missing).
+
+### What comes back
+
+- The result has the shape every reader of a check already reads. For an answer written from
+  what is available it is the application's three requirements: the requested content
+  (missing when no part addresses an item), the supported claims (conflicting or unsupported,
+  with the sentences) and the limits. Otherwise it is one requirement for each requested item
+  and one, `claims_hold`, for the claims.
+- The findings are kept beside it, by kind:
+  - `missing`: the item, and what the person asked in their own words (`asked`).
+  - `unsupported`: the sentence, and where it is.
+  - `contradicted`: the sentence, the piece and the piece's own words.
+  - `does_not_follow`: the sentence, the claims it rests on and why.
+- Each unmet requirement carries `shown`, what the reply's caveat says of it: closed words
+  followed by the person's own words or the answer's, never the planner's instruction.
+  - "Part of what you asked for may not be covered: "When does it renew?"."
+  - "Some statements could not be confirmed against the sources: "The supplier is Northwind."."
+    A table cell is named with its column and row. A fenced block is named as "a chart, diagram
+    or code block in the answer".
+  - "A source states otherwise than: ...".
+- With Gather Again on, an item that every claim addressing it only states as not found is
+  reported as met by stating a gap.
+
+### Which findings withhold an answer
+
+From 1.0.51, by the project owner's decision, under the check made claim by claim only a claim a
+source contradicts withholds an answer. An answer whose check left only missing items,
+unsupported claims or uncertain requirements is delivered with the caveat after it ("A final
+check of this answer could not confirm all of it:" and one line per requirement). Under the
+check made on the whole answer, missing and uncertain requirements are delivered as before, and
+an unsupported or conflicting one withholds the answer.
+
+A retained final answer (a report a step other than the answer step wrote) is delivered with its
+caveat under the rule of the check that was made, as an answer the answer step wrote is. Before
+1.0.51 any finding withheld it.
+
+### Corrections from findings
+
+Section 6.4. From 1.0.51 every finding goes back to the answer step, which writes the answer
+again from its inputs. Before, a claim that did not hold went to an edit that was given no
+evidence, which removed what it could not confirm and left empty tables, charts and sections.
+
+| Finding | Who acts | Given |
+| --- | --- | --- |
+| Any finding of the check made claim by claim | The answer step, writing again (`answer`) | Its inputs, the earlier answer (`previous_answer`) and the findings |
+| A broken format | The correction given everything (`format`, stage `completeness_correct`) | As before: the request, all the evidence, the answer and the broken rules |
+| Any finding of the check made on the whole answer | The same correction (`rewrite`) | As before |
+
+- The answer step reads its inputs for what the findings name: when it gathers, the missing
+  items' words and the findings' sentences are the focus of every gathering call. Its reply is
+  given the length of the answer it rewrites.
+- An answer that carries a native audit table, and a document transformation, are written again
+  in one call from their whole inputs.
+- **The reply is an object.** A correction of a text answer, and a writing again of one, reply
+  with `{"candidate": text}` (response format `corrected_answer`), under either check, and so
+  does the correction of a saved workflow task's text result. Before, a plain reply had no edge
+  the server could read, and an edit that copied its input's shape back was saved and shown as
+  the answer. A reply that is not that object is asked for once more with the rule it broke
+  (`ask_for_candidate`); a second ends the correction (`completeness_correction_invalid`, rule
+  `candidate_object_required`).
+- **A correction may not empty a structure.** The server compares the corrected answer with the
+  answer it corrected (`emptied_structures`): a fenced block, a table column, the section under
+  a heading, a list item that holds only a citation or a marker, rows of a table that lost its
+  header or separator, and in a JSON answer a value. A structure counts when the corrected
+  answer has more of it without content; one removed with what it held does not. What a
+  correction emptied goes back to its author once in a check, as `emptied` findings with the
+  structure, its name, the count and the rule. A correction that empties again is set aside,
+  the answer it corrected is kept with its findings, and the check ends `incomplete` with
+  `completeness_correction_emptied`.
+- The limits: the correction allowance (`chat_orchestration_completeness_max_corrections`, 2
+  unless saved otherwise); a correction that changes nothing ends the corrections
+  (`completeness_no_progress`); and a finding the last correction was given that comes back
+  unchanged ends them (`completeness_correction_repeated`). Two findings are the same when
+  their kind, their words and their place are the same.
+- A retained final answer is checked and never corrected.
+
+### Verdicts carried across a correction
+
+- A claim whose wording, kind and place did not change keeps its verdicts while the evidence is
+  the same by digest. For a conclusion, the claims it rests on must not have changed either.
+  Only new or reworded claims are asked again. A wording the earlier check held twice is asked
+  again.
+- A check record saved under an earlier version of the check (1.0.4 to 1.0.38) is neither
+  resumed nor carried, and items listed by an earlier version are listed again from the
+  request.
+
+### The answer step in as many calls as its inputs need
+
+Section 6.5; from 1.0.8 (`functions_answer_gathering.py`).
+
+1. When the named inputs fit one call, the answer is written from them directly. That is the
+   smallest case, and there is no other path.
+2. When they do not, one call per group of inputs (stage `compose_gather`) returns the
+   statements that bear on the request. Each statement names its input and the citation
+   values it rests on. The answer is written from the statements. The inputs are grouped and
+   divided exactly as the check groups and divides its evidence.
+3. Statements that do not fit one call are gathered again the same way. Each round must leave
+   less to write from than the one before (`result_statements_not_smaller`).
+4. Every statement must name a piece of its own call, and each of its citations must be
+   copied from that piece. A reply that fails is asked once more with the rule it broke; a
+   second ends the step (`result_statements_invalid`).
+5. The check asks the original inputs, never the statements. A statement gathered wrongly
+   comes back as a finding.
+6. Each call reserves the reply length it needs: the binding's own and, for a call whose reply
+   copies a text (a correction, a writing again), the length of that text too, within the
+   model's output limit.
+
+Nothing is cut off and nothing is dropped without being reported. `result_input_too_large`
+remains only for a single input that cannot be divided and does not fit one call.
+`result_gather_call_limit` ends a writing that would need more than 24 gathering calls, the
+ceiling of the check's evidence calls. The step fails as `result_invalid` marked
+`repeats_on_retry`: the same inputs need as many calls again, so the server does not start
+that attempt again by itself.
+
+With the setting on, inputs of more than 8 MiB in total are no longer refused as
+`result_requires_streaming`. They are gathered, or, where gathering is not used, refused as
+`result_input_too_large` when they do not fit one call.
+
+### Image tokens
+
+Item 51; from 1.0.8, under the setting. The check made claim by claim, and its corrections, read
+each image token where its author wrote it, as chart tokens are read since 0.261.509, and are
+told that the server places each image at its token when the answer is delivered. The format
+validation still reads the images placed. From 1.0.51 a token is a part of its own, labeled
+`placed`, and it addresses what it shows. With the setting off, the check reads the images
+placed and is told so, as before.
+
+### Decisions taken
+
+Section 6.7 of the proposal lists seven open decisions. This build takes these:
+
+1. Who lists the claims: the server numbers the parts, and a call of the check labels them
+   (1.0.51). The answer step does not label its own.
+2. Every part of the answer is checked: the server's numbering puts every letter and digit in a
+   part, and the labels' format names every part (1.0.51; from 1.0.8 to 1.0.38 the server
+   confirmed by position that a listing's copies accounted for the answer).
+3. A single piece of evidence that does not fit one call is divided by its own structure.
+   Only a part that cannot be divided and does not fit ends the check as one that could not
+   be made (1.0.8).
+4. A check saved before the setting changed finishes under the policy it was saved with. A
+   saved policy that differs from the current one only in the claim check is kept, so
+   turning the setting on or off does not restart a check part way through. Any other
+   difference is a check of something else, as before (1.0.8).
+5. Saved workflows keep the existing check: the setting applies to chat orchestration only. A
+   saved workflow task's text correction replies as an object, as a chat's does (1.0.51).
+6. A check asks the evidence in at most 24 calls, and a writing of the answer gathers in at
+   most 24 calls. A check that reaches its ceiling is one that could not be made. A writing
+   that reaches it ends the step (`result_gather_call_limit`). Neither is divided further.
+7. Gathered statements are not retained as a result and not reused by a next attempt: each
+   writing gathers afresh, for its own focus.
+
+### Measures and logging
+
+Section 6.6. Counts, codes, kinds and positions only: never a request's, a claim's, a finding's
+or a source's words, and no identifier of a person.
+
+**`Answer check measured.`** One record for each checked answer (stage `task_completeness`),
+whichever way it was checked, and for a retained final answer (`retained_final_answer`). It is
+a harness detail record: it reaches telemetry only while
+`enable_orchestration_harness_telemetry` is on, which is off by default.
+
+| Fields | What they count |
+| --- | --- |
+| `checked_by_claims`, `check_status`, `reason_code` | Which check was made, and how it ended |
+| `check_count`, `semantic_check_count`, `correction_count` | Checks made, those of them judged by a model, and corrections |
+| `whole_answer_call_count`, `items_call_count`, `labels_call_count`, `evidence_call_count`, `conclusion_call_count`, `check_call_count` | Model calls of the checks, by stage, and their sum (from 1.0.51 the items and labels calls replace `listing_call_count`) |
+| `correction_call_count` | Model calls of the correction given everything |
+| `format_correction_count`, `rewrite_correction_count`, `answer_correction_count` | Corrections by who made them (from 1.0.51 `edit_correction_count` and `edit_call_count` are gone) |
+| `requirement_<status>_count` | The last check's requirements by status |
+| `repeated_finding_count` | Findings that came back unchanged, when that ended the corrections |
+| `emptied_structure_count`, `emptied_returned` | Structures a correction left without content, and whether they went back to its author (1.0.51) |
+| `<kind>_finding_count` | Claim by claim: the last check's findings by kind |
+| `unit_count`, `item_count`, `claim_count`, `<kind>_claim_count`, `part_count`, `placed_count`, `continuation_count`, `label_call_count`, `carried_claim_count`, `asked_claim_count`, `rests_on_dropped_count`, `item_unreferenced_count`, `divided_piece_count` | Claim by claim: the last check's parts, labels and what it asked (1.0.51) |
+| `answer_write_count`, `gather_round_count`, `gather_call_count`, `gather_asked_again_count`, `divided_input_count`, `gathered_statement_count`, `candidate_reply_asked_again_count` | Writing the answer: writings (the first and each writing again), gathering rounds and calls, replies asked again, inputs divided, the statements of the last round, and replies that were not `{"candidate": text}` |
+
+Added to records that are always sent:
+
+- **`Answer check did not pass.`** (item 25): `checked_by_claims` and the findings by kind.
+- **`Answer delivered with unmet requirements stated.`**: from 1.0.51 also for a retained final
+  answer (`retained_final_answer`).
+- **`Task completeness verification unavailable.`** and **`Retained final-answer verification
+  unavailable.`**: `validation_rule` names why a check made claim by claim could not be made
+  (`input_too_large`, `evidence_call_limit`, `unit_limit`, or the rule a reply broke, such as
+  `labels_incomplete`), and a correction that failed names who made it (`correction_actor`)
+  and, for a reply that was not the object it is asked for, `error_code`
+  `candidate_object_required`.
+- **`Content preparation could not complete.`** (item 14): for a calculation a compose step
+  cannot answer from, `validation_rule` names the rule, with `calculation_input`,
+  `producer_step_id_hash`, `calculation_attempt_index`, `calculation_input_count` and
+  `outputs_not_produced`. The gathering counts are added when the answer step had gathered or
+  written.
+- **`[DOCUMENT_ANALYSIS] Final findings validated`** (item 26): `source_count`,
+  `read_source_count`, `refused_finding_count` and `refused_rule_<code>_count`.
+
+Telemetry carries no content, so whether a finding was right is read from the report in the
+conversation.
+
+### Configuration
+
+Admin Settings, Chat Orchestration: **Check Answers Claim By Claim**
+(`enable_chat_orchestration_claim_check`), on by default from 1.0.8 by the project owner's
+decision. A deployment that saved the Chat Orchestration settings while the setting was off
+(1.0.4 to 1.0.7) keeps it off until an administrator turns it on.
+
+### Files
+
+- `application/single_app/functions_claim_check.py` (1.0.4; rebuilt in 1.0.51)
+- `application/single_app/functions_answer_gathering.py` (new in 1.0.8)
+- `application/single_app/functions_task_completeness.py`
+- `application/single_app/functions_orchestration_composition.py`
+- `application/single_app/functions_orchestration_result_runtime.py` (item 14)
+- `application/single_app/functions_document_analysis.py` (item 26)
+- `application/single_app/functions_appinsights.py`
+- `application/single_app/functions_settings.py`
+- `application/single_app/admin_settings_fields.py`
+- `application/single_app/route_frontend_admin_settings.py` (1.0.4)
+- `application/single_app/templates/admin/_panes/chat-orchestration.html`
+
+## Usage
+
+The setting is on by default. Every checked answer of a chat orchestration run is checked
+claim by claim, written again by the answer step from its findings, and written from its inputs
+in as many calls as they need. The reply and the run's check report read as before; a caveat
+names the person's own words or the answer's. Turn the setting off to go back to the check,
+the correction and the answer step that existed before.
+
+## Testing and validation
+
+- `functional_tests/test_orchestration_claim_check.py` (14 tests): the numbering (Markdown,
+  text the server wrote, JSON, the request), the four calls, each rule by kind and knowledge
+  basis, items from the request and the plan and never the instruction, evidence divided into
+  calls, a check entered again, every kind of reply the check cannot use, an item only stated as
+  absent, emptied structures, every finding to the answer step, which findings withhold an
+  answer, an emptied structure returned once and then set aside, the reply object, and the
+  setting.
+- `functional_tests/test_orchestration_answer_redesign.py` (20 tests): what the answer step is
+  given for each kind of finding, a missing item, a finding that comes back unchanged, a
+  retained final answer, a broken format, every part numbered and labeled, a labels reply that
+  leaves a part out, evidence divided by its structure, the evidence-call ceiling, carried
+  verdicts, the gathering rules, an answer written from gathered statements through the compose
+  step (its check asks the original inputs, and the writing again is given its finding and
+  replies as an object), a contradicted answer withheld and an unsupported one delivered with
+  its caveat, an input that cannot be divided, a writing that reaches its ceiling of gathering
+  calls, each new log field reaching telemetry as its value, image tokens, and the setting's
+  default.
+- `functional_tests/test_orchestration_workflow_proposal_answer_outcome.py`: a proposal reaches
+  the items call as what the card after the answer shows, never as an item.
+- `functional_tests/test_task_completeness_runtime.py`: a saved workflow task's text correction
+  replies as `{"candidate": text}`, a plain reply is asked for once more, and a second ends the
+  correction with the result kept; a retained final report with a missing requirement is
+  delivered with its caveat.
+- `functional_tests/test_task_completeness_presentation_findings.py`,
+  `functional_tests/test_orchestration_prepared_file_content_check.py`,
+  `functional_tests/test_orchestration_unfound_source_handling.py`,
+  `functional_tests/test_orchestration_attachment_native_evidence.py`,
+  `functional_tests/test_orchestration_server_continuation.py` and
+  `functional_tests/test_orchestration_turn_ledger_recording.py`: corrections reply as
+  `{"candidate": text}`.
+
+Limitations:
+
+- Not measured through the application yet: the next test run measures it.
+- It costs more model calls for each checked answer than one whole-answer call: an items call
+  per request, one labels call per 80 parts, at least one evidence call and, for an answer with
+  conclusions, a conclusions call; and a writing again for each correction. Each writing of an
+  answer whose inputs do not fit one call adds its gathering calls.
+- A correction of a broken format is still given all the evidence in one call, so it can fail
+  on size.
+- The review text the existing check adds for a native audit answer is not sent to the claim
+  calls.
+- A retained final answer is never corrected.
+- Inputs that need more than 24 gathering calls are found out only by making the 24 calls.

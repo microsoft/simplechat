@@ -1,9 +1,10 @@
 # test_workflow_chat_execution.py
 """Functional regression tests for workflow-owned chat execution.
 
-Version: 0.261.463
+Version: 1.0.23
 Implemented in: 0.261.343
 Exact scoped model seed coverage: 0.261.463
+The web search double opens its invocation with a definition record in: 1.0.23
 
 Exercise admitted-plan reuse, required capabilities, identity isolation and the
 real initialized chat runtime with only external storage/provider I/O doubled.
@@ -19,6 +20,7 @@ from threading import Barrier
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
+import uuid
 
 import pytest
 
@@ -328,16 +330,21 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
         overrides = {
             key: definition[key] for key in ("model", "instructions", "temperature", "top_p", "response_format")
         }
-        kwargs["invocation_capture"]("web", settings=kwargs["settings"], source={
+        run = {
             "version": configuration.EXTERNAL_ACQUISITION_VERSION,
-            "kind": "foundry", "phase": "run",
+            "kind": "foundry", "phase": "run", "invocation": uuid.uuid4().hex,
             "endpoint": settings["endpoint"], "api_version": settings["api_version"],
             "foundry_settings": settings, "definition": definition, "overrides": overrides,
             "run": {
                 "id": "provider-run", "thread_id": "provider-thread", "agent_id": definition["id"],
                 **{key: value for key, value in definition.items() if key != "id"},
             },
-        })
+        }
+        # As the engine does: the definition record opens the invocation, and its run, named
+        # by the same id, closes it (from 1.0.23).
+        opening = {**{key: value for key, value in run.items() if key != "run"}, "phase": "definition"}
+        for source in (opening, run):
+            kwargs["invocation_capture"]("web", settings=kwargs["settings"], source=source)
         searches.append(kwargs["web_search_query_text"])
         kwargs["system_messages_for_augmentation"].append({"content": "Upcoming event with a confirmed date."})
         kwargs["web_search_citations_list"].append({

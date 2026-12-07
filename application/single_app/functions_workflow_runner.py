@@ -34,7 +34,9 @@ from azure.identity import (
 from flask import Flask, g, has_request_context, session
 from content_screening.access import isolate_request_source_fence
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
-from functions_m365_citations import attach_m365_message_citations, merge_m365_items_into_conversation
+from functions_m365_citations import (
+    attach_m365_message_citations, m365_display_time_zone, merge_m365_items_into_conversation,
+)
 from functions_workflow_alert_safety import sanitize_workflow_alert_decision
 from m365_interaction import M365_AUTH_INTERACTION_CODES, M365SignInRequired
 from functions_m365_runtime import (
@@ -377,7 +379,8 @@ from semantic_kernel_loader import (
 )
 from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger, sanitize_plugin_invocation_value
 from functions_task_completeness import (
-    CompletenessError, MAX_PAYLOAD_BYTES, check_and_correct, completeness_policy, public_completeness_report,
+    CANDIDATE_RESPONSE_FORMAT, CompletenessError, MAX_PAYLOAD_BYTES, ask_for_candidate, candidate_messages,
+    check_and_correct, completeness_policy, public_completeness_report,
 )
 from semantic_kernel_plugins.plugin_invocation_thoughts import register_plugin_invocation_thought_callback
 
@@ -7567,6 +7570,17 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
         )
 
     def invoke(messages, stage, *, response_format=None):
+        if stage == 'completeness_correct' and output_kind == 'text':
+            # A correction of a text answer replies with the object {"candidate": text}, read
+            # by the server (from 1.0.51), as in a chat. A plain reply was used as it came, so
+            # one in the shape of its input was saved as the task's result.
+            return ask_for_candidate(
+                candidate_messages(messages),
+                lambda request: complete(request, stage, response_format=CANDIDATE_RESPONSE_FORMAT),
+            )
+        return complete(messages, stage, response_format=response_format)
+
+    def complete(messages, stage, *, response_format=None):
         recheck()
         if evidence_overflow:
             raise CompletenessError('completeness_context_limit')
@@ -13685,346 +13699,306 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
         started_at = run_record['started_at']
     _save_workflow_run_record(workflow, run_record)
 
-    conversation = None
-    thought_tracker = None
-    execution_workflow = workflow
-    file_sync_result = None
-    try:
-        _raise_if_workflow_run_cancelled(workflow, run_id)
-        if prior_run.get('file_sync_checked'):
-            file_sync_result = prior_run.get('file_sync')
-        else:
-            file_sync_result = _execute_cancelable_workflow_step(
-                workflow,
-                run_id,
-                lambda: workflow_unit(
-                    'file_sync',
-                    lambda: _execute_workflow_file_sync(workflow, run_id, trigger_source),
-                    inputs={'file_sync': workflow.get('file_sync') or {}},
-                    replay_safe=not (workflow.get('file_sync') or {}).get('enabled'),
-                ),
-            )
-            run_record['file_sync_checked'] = True
-            run_record['file_sync'] = file_sync_result
-            _save_workflow_run_record(workflow, run_record)
-        if file_sync_result and file_sync_result.get('enabled'):
-            run_record['file_sync'] = file_sync_result
-            _save_workflow_run_record(workflow, run_record)
-
-            if not file_sync_result.get('should_continue', True):
-                _raise_if_workflow_run_cancelled(workflow, run_id)
-                completed_at = _utc_now_iso()
-                response_preview = 'No new or changed files were detected by File Sync.'
-                run_record.update({
-                    'status': 'skipped',
-                    'success': True,
-                    'completed_at': completed_at,
-                    'response_preview': response_preview,
-                    'error': '',
-                })
-                _save_workflow_run_record(workflow, run_record)
-                log_workflow_run(
-                    user_id=run_record.get('triggered_by') or user_id,
-                    scope_id=group_id or user_id,
-                    workflow_id=workflow_id,
-                    workflow_name=workflow.get('name', ''),
-                    status='skipped',
-                    trigger_source=trigger_source,
-                    run_id=run_id,
-                    conversation_id=run_record.get('conversation_id'),
-                    runner_type=workflow.get('runner_type'),
-                    workspace_type=workspace_type,
-                    group_id=group_id or None,
-                    started_at=started_at,
-                    completed_at=completed_at,
+    # The run's Microsoft 365 steps read a date or time without a UTC offset in the run's time zone
+    # and show their times in it, as Orchestrate's steps do with their turn's zone (from 1.0.7;
+    # before, a classic run gave them none, so they read the user's dates as UTC days). The zone is
+    # the one this run records. The run's steps run in this thread, and asyncio.run and Semantic
+    # Kernel's function calls copy the current context, so the tools read it. A replayed plan runs
+    # as Orchestrate does, in the zone its own turn records.
+    with m365_display_time_zone(run_record['time_zone']):
+        conversation = None
+        thought_tracker = None
+        execution_workflow = workflow
+        file_sync_result = None
+        try:
+            _raise_if_workflow_run_cancelled(workflow, run_id)
+            if prior_run.get('file_sync_checked'):
+                file_sync_result = prior_run.get('file_sync')
+            else:
+                file_sync_result = _execute_cancelable_workflow_step(
+                    workflow,
+                    run_id,
+                    lambda: workflow_unit(
+                        'file_sync',
+                        lambda: _execute_workflow_file_sync(workflow, run_id, trigger_source),
+                        inputs={'file_sync': workflow.get('file_sync') or {}},
+                        replay_safe=not (workflow.get('file_sync') or {}).get('enabled'),
+                    ),
                 )
-                return {
-                    'success': True,
-                    'run': run_record,
-                    'notification': None,
-                    'workflow_updates': {
-                        'last_run_started_at': started_at,
-                        'last_run_at': completed_at,
-                        'last_run_id': run_id,
-                        'last_run_status': 'skipped',
-                        'last_run_error': '',
-                        'last_run_response_preview': response_preview,
-                        'last_run_trigger_source': trigger_source,
-                        'run_count': int(workflow.get('run_count') or 0) + 1,
-                        'conversation_id': run_record.get('conversation_id'),
-                        'active_run_id': '',
-                        'cancellation_requested_at': None,
-                        'cancellation_requested_by': '',
-                    },
-                }
+                run_record['file_sync_checked'] = True
+                run_record['file_sync'] = file_sync_result
+                _save_workflow_run_record(workflow, run_record)
+            if file_sync_result and file_sync_result.get('enabled'):
+                run_record['file_sync'] = file_sync_result
+                _save_workflow_run_record(workflow, run_record)
 
-            execution_workflow = _apply_file_sync_context_to_workflow(workflow, file_sync_result)
+                if not file_sync_result.get('should_continue', True):
+                    _raise_if_workflow_run_cancelled(workflow, run_id)
+                    completed_at = _utc_now_iso()
+                    response_preview = 'No new or changed files were detected by File Sync.'
+                    run_record.update({
+                        'status': 'skipped',
+                        'success': True,
+                        'completed_at': completed_at,
+                        'response_preview': response_preview,
+                        'error': '',
+                    })
+                    _save_workflow_run_record(workflow, run_record)
+                    log_workflow_run(
+                        user_id=run_record.get('triggered_by') or user_id,
+                        scope_id=group_id or user_id,
+                        workflow_id=workflow_id,
+                        workflow_name=workflow.get('name', ''),
+                        status='skipped',
+                        trigger_source=trigger_source,
+                        run_id=run_id,
+                        conversation_id=run_record.get('conversation_id'),
+                        runner_type=workflow.get('runner_type'),
+                        workspace_type=workspace_type,
+                        group_id=group_id or None,
+                        started_at=started_at,
+                        completed_at=completed_at,
+                    )
+                    return {
+                        'success': True,
+                        'run': run_record,
+                        'notification': None,
+                        'workflow_updates': {
+                            'last_run_started_at': started_at,
+                            'last_run_at': completed_at,
+                            'last_run_id': run_id,
+                            'last_run_status': 'skipped',
+                            'last_run_error': '',
+                            'last_run_response_preview': response_preview,
+                            'last_run_trigger_source': trigger_source,
+                            'run_count': int(workflow.get('run_count') or 0) + 1,
+                            'conversation_id': run_record.get('conversation_id'),
+                            'active_run_id': '',
+                            'cancellation_requested_at': None,
+                            'cancellation_requested_by': '',
+                        },
+                    }
 
-        execution_workflow = _apply_workflow_run_time_context(execution_workflow, started_at)
-        _raise_if_workflow_run_cancelled(workflow, run_id)
-        conversation = workflow_unit(
-            'conversation', lambda: _ensure_workflow_conversation(execution_workflow, run_record, run_id),
-            inputs={'workflow_id': workflow_id}, replay_safe=True,
-        )
-        if durable is not None:
-            conversation = _ensure_workflow_conversation(
-                execution_workflow, {**run_record, 'conversation_id': conversation['id']}, run_id,
-            )
-        run_record['conversation_id'] = conversation.get('id')
-        _raise_if_workflow_run_cancelled(workflow, run_id)
-        if run_record.get('user_message_id'):
-            user_message_doc = cosmos_messages_container.read_item(
-                item=run_record['user_message_id'], partition_key=conversation['id'],
-            )
-        else:
-            user_message_doc = workflow_unit(
-                'user_message',
-                lambda: _create_user_message(conversation.get('id'), execution_workflow, trigger_source, run_id),
-                inputs={'conversation_id': conversation['id']}, replay_safe=True,
-            )
-        _raise_if_workflow_run_cancelled(workflow, run_id)
-        assistant_message_id, thought_tracker = _initialize_workflow_assistant_tracking(
-            conversation.get('id'),
-            user_id,
-            user_message_doc,
-            assistant_message_id=run_record.get('assistant_message_id'),
-        )
-        run_record['user_message_id'] = user_message_doc.get('id')
-        run_record['assistant_message_id'] = assistant_message_id
-        _save_workflow_run_record(workflow, run_record)
+                execution_workflow = _apply_file_sync_context_to_workflow(workflow, file_sync_result)
 
-        _add_workflow_activity_thought(
-            thought_tracker,
-            execution_workflow,
-            run_id,
-            step_type='workflow',
-            content='Workflow run started',
-            detail=f'trigger_source={trigger_source}',
-            activity_key=f'run:{run_id}',
-            kind='workflow_run',
-            title='Workflow run',
-            status='running',
-        )
+            execution_workflow = _apply_workflow_run_time_context(execution_workflow, started_at)
+            _raise_if_workflow_run_cancelled(workflow, run_id)
+            conversation = workflow_unit(
+                'conversation', lambda: _ensure_workflow_conversation(execution_workflow, run_record, run_id),
+                inputs={'workflow_id': workflow_id}, replay_safe=True,
+            )
+            if durable is not None:
+                conversation = _ensure_workflow_conversation(
+                    execution_workflow, {**run_record, 'conversation_id': conversation['id']}, run_id,
+                )
+            run_record['conversation_id'] = conversation.get('id')
+            _raise_if_workflow_run_cancelled(workflow, run_id)
+            if run_record.get('user_message_id'):
+                user_message_doc = cosmos_messages_container.read_item(
+                    item=run_record['user_message_id'], partition_key=conversation['id'],
+                )
+            else:
+                user_message_doc = workflow_unit(
+                    'user_message',
+                    lambda: _create_user_message(conversation.get('id'), execution_workflow, trigger_source, run_id),
+                    inputs={'conversation_id': conversation['id']}, replay_safe=True,
+                )
+            _raise_if_workflow_run_cancelled(workflow, run_id)
+            assistant_message_id, thought_tracker = _initialize_workflow_assistant_tracking(
+                conversation.get('id'),
+                user_id,
+                user_message_doc,
+                assistant_message_id=run_record.get('assistant_message_id'),
+            )
+            run_record['user_message_id'] = user_message_doc.get('id')
+            run_record['assistant_message_id'] = assistant_message_id
+            _save_workflow_run_record(workflow, run_record)
 
-        url_access_workflow = execution_workflow
-        if execution_workflow.get('tasks'):
-            url_access_workflow = dict(execution_workflow)
-            url_access_workflow['task_prompt'] = '\n\n'.join(
-                str(task.get('instructions') or '').strip()
-                for task in execution_workflow.get('tasks') or []
-                if str(task.get('instructions') or '').strip()
-            )
-        url_access_context = _execute_cancelable_workflow_step(
-            execution_workflow,
-            run_id,
-            lambda: workflow_unit(
-                'url_context',
-                lambda: _prepare_workflow_url_access_context(
-                    url_access_workflow, settings, conversation.get('id'), run_id,
-                    thought_tracker=thought_tracker, user_roles=user_roles,
-                ),
-                inputs={'enabled': _workflow_url_access_enabled(workflow)}, replay_safe=True,
-            ),
-        )
-        conversation_id = str(conversation.get('id') or '')
-        if execution_workflow.get('tasks'):
-            execution_result = _execute_workflow_task_sequence(
-                execution_workflow,
-                settings,
-                conversation_id,
-                run_id=run_id,
-                thought_tracker=thought_tracker,
-                url_access_context=url_access_context,
-                file_sync_result=file_sync_result,
-                actor_user_id=actor_user_id or user_id,
-            )
-        else:
-            execution_result = _execute_workflow_dispatch(
-                execution_workflow,
-                settings,
-                conversation_id,
-                run_id,
-                thought_tracker,
-                url_access_context,
-                file_sync_result=file_sync_result,
-            )
-        _raise_if_workflow_run_cancelled(execution_workflow, run_id)
-        execution_result = _attach_workflow_url_access_result(execution_result, url_access_context)
-        outcome = execution_result.get('workflow_outcome') or {'status': 'completed', 'success': True}
-        outcome_error = (
-            '' if outcome['success']
-            else 'One or more tasks failed or did not meet their output requirements. Review the task results.'
-        )
-
-        _raise_if_workflow_run_cancelled(execution_workflow, run_id)
-        if durable is not None and not outcome['success']:
-            # Failed durable attempts remain visible in task history; do not
-            # cache a provisional message as the final answer before a retry.
-            assistant_doc = {'id': assistant_message_id}
-        else:
-            assistant_doc = workflow_unit(
-                'assistant_message',
-                lambda: _create_assistant_message(
-                    conversation, execution_workflow, execution_result, trigger_source, run_id,
-                    user_message_doc, assistant_message_id=assistant_message_id,
-                ),
-                inputs={'assistant_message_id': assistant_message_id}, replay_safe=False,
-            )
-            _raise_if_workflow_run_cancelled(execution_workflow, run_id)
-            workflow_unit(
-                'mirror_outputs',
-                lambda: {'result': _mirror_workflow_visualizations_to_created_conversations(
-                    execution_workflow, assistant_doc, execution_result,
-                )},
-                inputs={'assistant_message_id': assistant_message_id}, replay_safe=False,
-            )
-            receipt = workflow_unit(
-                'results_delivery',
-                lambda: {'receipt': _publish_configured_workflow_results(
-                    execution_workflow, run_record, assistant_doc, execution_result,
-                )},
-                inputs={'assistant_message_id': assistant_message_id}, replay_safe=True,
-            ).get('receipt')
-            if receipt:
-                run_record[RESULTS_RECEIPT_KEY] = receipt
-        _raise_if_workflow_run_cancelled(execution_workflow, run_id)
-
-        _add_workflow_activity_thought(
-            thought_tracker,
-            execution_workflow,
-            run_id,
-            step_type='workflow',
-            content=f'Workflow run finished: {outcome["status"]}',
-            detail=f"message_id={assistant_doc.get('id')}",
-            activity_key=f'run:{run_id}',
-            kind='workflow_run',
-            title='Workflow run',
-            status=outcome['status'],
-        )
-        _raise_if_workflow_run_cancelled(execution_workflow, run_id)
-
-        completed_at = _utc_now_iso()
-        run_record.update({
-            'status': outcome['status'],
-            'success': outcome['success'],
-            'completed_at': completed_at,
-            'conversation_id': conversation.get('id'),
-            'user_message_id': user_message_doc.get('id'),
-            'assistant_message_id': assistant_doc.get('id'),
-            'model_deployment_name': execution_result.get('model_deployment_name'),
-            'agent_name': execution_result.get('agent_name'),
-            'agent_display_name': execution_result.get('agent_display_name'),
-            'analysis_coverage': execution_result.get('analysis_coverage') or {},
-            'task_results': execution_result.get('task_results') or [],
-            **({'workflow_outputs': execution_result.get('workflow_outputs') or []}
-               if workflow.get('definition_version') == 3 else {}),
-            'task_error_count': int(execution_result.get('task_error_count') or 0),
-            'url_access': execution_result.get('url_access') or {},
-            'source_review': execution_result.get('source_review') or {},
-            'file_sync': file_sync_result or {},
-            'response_preview': _build_response_preview(execution_result.get('reply')),
-            'error': outcome_error,
-        })
-        _raise_if_workflow_run_cancelled(execution_workflow, run_id)
-        _save_workflow_run_record(workflow, run_record)
-        _raise_if_workflow_run_cancelled(execution_workflow, run_id)
-        log_workflow_run(
-            user_id=run_record.get('triggered_by') or user_id,
-            scope_id=group_id or user_id,
-            workflow_id=workflow_id,
-            workflow_name=workflow.get('name', ''),
-            status=outcome['status'],
-            trigger_source=trigger_source,
-            run_id=run_id,
-            conversation_id=conversation.get('id'),
-            runner_type=workflow.get('runner_type'),
-            workspace_type=workspace_type,
-            group_id=group_id or None,
-            started_at=started_at,
-            completed_at=completed_at,
-        )
-        alert_notification = _execute_cancelable_workflow_step(
-            execution_workflow,
-            run_id,
-            lambda: workflow_unit(
-                f'notification:{outcome["status"]}',
-                lambda: _create_workflow_priority_alert(
-                    execution_workflow, run_record, conversation,
-                    execution_result=execution_result, settings=settings,
-                ),
-                inputs={'run_id': run_id}, replay_safe=False,
-            ),
-        )
-
-        return {
-            'success': outcome['success'],
-            'run': run_record,
-            'notification': alert_notification,
-            'workflow_updates': {
-                'conversation_id': conversation.get('id'),
-                'last_run_started_at': started_at,
-                'last_run_at': completed_at,
-                'last_run_id': run_id,
-                'last_run_status': outcome['status'],
-                'last_run_error': outcome_error,
-                'last_run_response_preview': run_record.get('response_preview', ''),
-                'last_run_trigger_source': trigger_source,
-                'run_count': int(workflow.get('run_count') or 0) + 1,
-                'active_run_id': '',
-                'cancellation_requested_at': None,
-                'cancellation_requested_by': '',
-            },
-        }
-    except (M365ApprovalRequired, M365SignInRequired):
-        raise
-    except (WorkflowRunCancelledError, AgentExecutionCancelled):
-        return _finalize_cancelled_workflow_run(
-            workflow,
-            run_record,
-            run_id,
-            started_at,
-            trigger_source,
-            execution_workflow,
-            thought_tracker=thought_tracker,
-            file_sync_result=file_sync_result,
-        )
-    except Exception as exc:
-        if _is_workflow_run_cancellation_requested(workflow, run_id):
-            return _finalize_cancelled_workflow_run(
-                workflow,
-                run_record,
-                run_id,
-                started_at,
-                trigger_source,
-                execution_workflow,
-                thought_tracker=thought_tracker,
-                file_sync_result=file_sync_result,
-            )
-        if thought_tracker:
             _add_workflow_activity_thought(
                 thought_tracker,
                 execution_workflow,
                 run_id,
                 step_type='workflow',
-                content='Workflow run failed',
-                detail=str(exc),
+                content='Workflow run started',
+                detail=f'trigger_source={trigger_source}',
                 activity_key=f'run:{run_id}',
                 kind='workflow_run',
                 title='Workflow run',
-                status='failed',
+                status='running',
             )
-        completed_at = _utc_now_iso()
-        run_record.update({
-            'status': 'failed',
-            'success': False,
-            'completed_at': completed_at,
-            'error': str(exc),
-            **(workflow_policy_failure(exc) or {}),
-            'file_sync': file_sync_result or {},
-            'response_preview': '',
-        })
-        _save_workflow_run_record(workflow, run_record)
-        if _is_workflow_run_cancellation_requested(workflow, run_id):
+
+            url_access_workflow = execution_workflow
+            if execution_workflow.get('tasks'):
+                url_access_workflow = dict(execution_workflow)
+                url_access_workflow['task_prompt'] = '\n\n'.join(
+                    str(task.get('instructions') or '').strip()
+                    for task in execution_workflow.get('tasks') or []
+                    if str(task.get('instructions') or '').strip()
+                )
+            url_access_context = _execute_cancelable_workflow_step(
+                execution_workflow,
+                run_id,
+                lambda: workflow_unit(
+                    'url_context',
+                    lambda: _prepare_workflow_url_access_context(
+                        url_access_workflow, settings, conversation.get('id'), run_id,
+                        thought_tracker=thought_tracker, user_roles=user_roles,
+                    ),
+                    inputs={'enabled': _workflow_url_access_enabled(workflow)}, replay_safe=True,
+                ),
+            )
+            conversation_id = str(conversation.get('id') or '')
+            if execution_workflow.get('tasks'):
+                execution_result = _execute_workflow_task_sequence(
+                    execution_workflow,
+                    settings,
+                    conversation_id,
+                    run_id=run_id,
+                    thought_tracker=thought_tracker,
+                    url_access_context=url_access_context,
+                    file_sync_result=file_sync_result,
+                    actor_user_id=actor_user_id or user_id,
+                )
+            else:
+                execution_result = _execute_workflow_dispatch(
+                    execution_workflow,
+                    settings,
+                    conversation_id,
+                    run_id,
+                    thought_tracker,
+                    url_access_context,
+                    file_sync_result=file_sync_result,
+                )
+            _raise_if_workflow_run_cancelled(execution_workflow, run_id)
+            execution_result = _attach_workflow_url_access_result(execution_result, url_access_context)
+            outcome = execution_result.get('workflow_outcome') or {'status': 'completed', 'success': True}
+            outcome_error = (
+                '' if outcome['success']
+                else 'One or more tasks failed or did not meet their output requirements. Review the task results.'
+            )
+
+            _raise_if_workflow_run_cancelled(execution_workflow, run_id)
+            if durable is not None and not outcome['success']:
+                # Failed durable attempts remain visible in task history; do not
+                # cache a provisional message as the final answer before a retry.
+                assistant_doc = {'id': assistant_message_id}
+            else:
+                assistant_doc = workflow_unit(
+                    'assistant_message',
+                    lambda: _create_assistant_message(
+                        conversation, execution_workflow, execution_result, trigger_source, run_id,
+                        user_message_doc, assistant_message_id=assistant_message_id,
+                    ),
+                    inputs={'assistant_message_id': assistant_message_id}, replay_safe=False,
+                )
+                _raise_if_workflow_run_cancelled(execution_workflow, run_id)
+                workflow_unit(
+                    'mirror_outputs',
+                    lambda: {'result': _mirror_workflow_visualizations_to_created_conversations(
+                        execution_workflow, assistant_doc, execution_result,
+                    )},
+                    inputs={'assistant_message_id': assistant_message_id}, replay_safe=False,
+                )
+                receipt = workflow_unit(
+                    'results_delivery',
+                    lambda: {'receipt': _publish_configured_workflow_results(
+                        execution_workflow, run_record, assistant_doc, execution_result,
+                    )},
+                    inputs={'assistant_message_id': assistant_message_id}, replay_safe=True,
+                ).get('receipt')
+                if receipt:
+                    run_record[RESULTS_RECEIPT_KEY] = receipt
+            _raise_if_workflow_run_cancelled(execution_workflow, run_id)
+
+            _add_workflow_activity_thought(
+                thought_tracker,
+                execution_workflow,
+                run_id,
+                step_type='workflow',
+                content=f'Workflow run finished: {outcome["status"]}',
+                detail=f"message_id={assistant_doc.get('id')}",
+                activity_key=f'run:{run_id}',
+                kind='workflow_run',
+                title='Workflow run',
+                status=outcome['status'],
+            )
+            _raise_if_workflow_run_cancelled(execution_workflow, run_id)
+
+            completed_at = _utc_now_iso()
+            run_record.update({
+                'status': outcome['status'],
+                'success': outcome['success'],
+                'completed_at': completed_at,
+                'conversation_id': conversation.get('id'),
+                'user_message_id': user_message_doc.get('id'),
+                'assistant_message_id': assistant_doc.get('id'),
+                'model_deployment_name': execution_result.get('model_deployment_name'),
+                'agent_name': execution_result.get('agent_name'),
+                'agent_display_name': execution_result.get('agent_display_name'),
+                'analysis_coverage': execution_result.get('analysis_coverage') or {},
+                'task_results': execution_result.get('task_results') or [],
+                **({'workflow_outputs': execution_result.get('workflow_outputs') or []}
+                   if workflow.get('definition_version') == 3 else {}),
+                'task_error_count': int(execution_result.get('task_error_count') or 0),
+                'url_access': execution_result.get('url_access') or {},
+                'source_review': execution_result.get('source_review') or {},
+                'file_sync': file_sync_result or {},
+                'response_preview': _build_response_preview(execution_result.get('reply')),
+                'error': outcome_error,
+            })
+            _raise_if_workflow_run_cancelled(execution_workflow, run_id)
+            _save_workflow_run_record(workflow, run_record)
+            _raise_if_workflow_run_cancelled(execution_workflow, run_id)
+            log_workflow_run(
+                user_id=run_record.get('triggered_by') or user_id,
+                scope_id=group_id or user_id,
+                workflow_id=workflow_id,
+                workflow_name=workflow.get('name', ''),
+                status=outcome['status'],
+                trigger_source=trigger_source,
+                run_id=run_id,
+                conversation_id=conversation.get('id'),
+                runner_type=workflow.get('runner_type'),
+                workspace_type=workspace_type,
+                group_id=group_id or None,
+                started_at=started_at,
+                completed_at=completed_at,
+            )
+            alert_notification = _execute_cancelable_workflow_step(
+                execution_workflow,
+                run_id,
+                lambda: workflow_unit(
+                    f'notification:{outcome["status"]}',
+                    lambda: _create_workflow_priority_alert(
+                        execution_workflow, run_record, conversation,
+                        execution_result=execution_result, settings=settings,
+                    ),
+                    inputs={'run_id': run_id}, replay_safe=False,
+                ),
+            )
+
+            return {
+                'success': outcome['success'],
+                'run': run_record,
+                'notification': alert_notification,
+                'workflow_updates': {
+                    'conversation_id': conversation.get('id'),
+                    'last_run_started_at': started_at,
+                    'last_run_at': completed_at,
+                    'last_run_id': run_id,
+                    'last_run_status': outcome['status'],
+                    'last_run_error': outcome_error,
+                    'last_run_response_preview': run_record.get('response_preview', ''),
+                    'last_run_trigger_source': trigger_source,
+                    'run_count': int(workflow.get('run_count') or 0) + 1,
+                    'active_run_id': '',
+                    'cancellation_requested_at': None,
+                    'cancellation_requested_by': '',
+                },
+            }
+        except (M365ApprovalRequired, M365SignInRequired):
+            raise
+        except (WorkflowRunCancelledError, AgentExecutionCancelled):
             return _finalize_cancelled_workflow_run(
                 workflow,
                 run_record,
@@ -14035,59 +14009,106 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 thought_tracker=thought_tracker,
                 file_sync_result=file_sync_result,
             )
-        log_workflow_run(
-            user_id=run_record.get('triggered_by') or user_id,
-            scope_id=group_id or user_id,
-            workflow_id=workflow_id,
-            workflow_name=workflow.get('name', ''),
-            status='failed',
-            outcome=exception_outcome(exc),
-            trigger_source=trigger_source,
-            run_id=run_id,
-            conversation_id=run_record.get('conversation_id'),
-            runner_type=workflow.get('runner_type'),
-            workspace_type=workspace_type,
-            group_id=group_id or None,
-            started_at=started_at,
-            completed_at=completed_at,
-        )
-        log_event(
-            f'[WORKFLOW_RUNNER] Workflow execution failed: {exc}',
-            extra={
-                'workflow_id': workflow_id,
-                'workflow_name': workflow.get('name'),
-                'user_id': user_id,
-                'trigger_source': trigger_source,
-            },
-            level=logging.ERROR,
-            exceptionTraceback=True,
-        )
-        alert_notification = workflow_unit(
-            'notification:failed',
-            lambda: _create_workflow_priority_alert(
-                execution_workflow, run_record, conversation, settings=settings,
-            ),
-            inputs={'run_id': run_id}, replay_safe=False,
-        )
-        return {
-            'success': False,
-            'run': run_record,
-            'notification': alert_notification,
-            'workflow_updates': {
-                'last_run_started_at': started_at,
-                'last_run_at': completed_at,
-                'last_run_id': run_id,
-                'last_run_status': 'failed',
-                'last_run_error': str(exc),
-                'last_run_response_preview': '',
-                'last_run_trigger_source': trigger_source,
-                'run_count': int(workflow.get('run_count') or 0) + 1,
-                'conversation_id': run_record.get('conversation_id'),
-                'active_run_id': '',
-                'cancellation_requested_at': None,
-                'cancellation_requested_by': '',
-            },
-        }
+        except Exception as exc:
+            if _is_workflow_run_cancellation_requested(workflow, run_id):
+                return _finalize_cancelled_workflow_run(
+                    workflow,
+                    run_record,
+                    run_id,
+                    started_at,
+                    trigger_source,
+                    execution_workflow,
+                    thought_tracker=thought_tracker,
+                    file_sync_result=file_sync_result,
+                )
+            if thought_tracker:
+                _add_workflow_activity_thought(
+                    thought_tracker,
+                    execution_workflow,
+                    run_id,
+                    step_type='workflow',
+                    content='Workflow run failed',
+                    detail=str(exc),
+                    activity_key=f'run:{run_id}',
+                    kind='workflow_run',
+                    title='Workflow run',
+                    status='failed',
+                )
+            completed_at = _utc_now_iso()
+            run_record.update({
+                'status': 'failed',
+                'success': False,
+                'completed_at': completed_at,
+                'error': str(exc),
+                **(workflow_policy_failure(exc) or {}),
+                'file_sync': file_sync_result or {},
+                'response_preview': '',
+            })
+            _save_workflow_run_record(workflow, run_record)
+            if _is_workflow_run_cancellation_requested(workflow, run_id):
+                return _finalize_cancelled_workflow_run(
+                    workflow,
+                    run_record,
+                    run_id,
+                    started_at,
+                    trigger_source,
+                    execution_workflow,
+                    thought_tracker=thought_tracker,
+                    file_sync_result=file_sync_result,
+                )
+            log_workflow_run(
+                user_id=run_record.get('triggered_by') or user_id,
+                scope_id=group_id or user_id,
+                workflow_id=workflow_id,
+                workflow_name=workflow.get('name', ''),
+                status='failed',
+                outcome=exception_outcome(exc),
+                trigger_source=trigger_source,
+                run_id=run_id,
+                conversation_id=run_record.get('conversation_id'),
+                runner_type=workflow.get('runner_type'),
+                workspace_type=workspace_type,
+                group_id=group_id or None,
+                started_at=started_at,
+                completed_at=completed_at,
+            )
+            log_event(
+                f'[WORKFLOW_RUNNER] Workflow execution failed: {exc}',
+                extra={
+                    'workflow_id': workflow_id,
+                    'workflow_name': workflow.get('name'),
+                    'user_id': user_id,
+                    'trigger_source': trigger_source,
+                },
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+            alert_notification = workflow_unit(
+                'notification:failed',
+                lambda: _create_workflow_priority_alert(
+                    execution_workflow, run_record, conversation, settings=settings,
+                ),
+                inputs={'run_id': run_id}, replay_safe=False,
+            )
+            return {
+                'success': False,
+                'run': run_record,
+                'notification': alert_notification,
+                'workflow_updates': {
+                    'last_run_started_at': started_at,
+                    'last_run_at': completed_at,
+                    'last_run_id': run_id,
+                    'last_run_status': 'failed',
+                    'last_run_error': str(exc),
+                    'last_run_response_preview': '',
+                    'last_run_trigger_source': trigger_source,
+                    'run_count': int(workflow.get('run_count') or 0) + 1,
+                    'conversation_id': run_record.get('conversation_id'),
+                    'active_run_id': '',
+                    'cancellation_requested_at': None,
+                    'cancellation_requested_by': '',
+                },
+            }
 
 
 def run_group_workflow(workflow, trigger_source='manual', user_roles=None, actor_user_id=None, run_id=None):

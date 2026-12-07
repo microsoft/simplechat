@@ -2,8 +2,9 @@
 # test_orchestration_unfound_source_handling.py
 """
 Functional test for orchestrator unfound source information handling and linked PDF page coverage.
-Version: 0.261.385
+Version: 1.0.51
 Implemented in: 0.261.385
+Correction replies as {"candidate": text}: 1.0.51
 
 This test ensures that when a user asks a question about a linked PDF or document
 and the searched content does not contain the requested information:
@@ -168,6 +169,7 @@ def test_completeness_and_compose_policies_accept_unfound_source_answer_with_cov
         "reason": "The manual does not contain that setting, so the answer must also state how many pages were inspected and what programs were found.",
         "evidence_refs": [],
         "answer_quote": "",
+        "aspect": "content",
     }]})
     corrected_answer = (
         "The provided Cycle Timer User Manual does not contain a program that alternates 10 seconds on and "
@@ -181,13 +183,15 @@ def test_completeness_and_compose_policies_accept_unfound_source_answer_with_cov
         "reason": "The answer accurately explains that the setting is not in the manual and cites all 5 of 5 inspected pages and the programs found.",
         "evidence_refs": [],
         "answer_quote": "I inspected all 5 of 5 pages in the manual",
+        "aspect": "content",
     }]})
 
     step = compose_step()
     step["arguments"]["knowledge_basis"] = "sources"
     harness.create(
         [step],
-        replies=[initial_draft, missing_coverage_report, corrected_answer, satisfied_report],
+        # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
+        replies=[initial_draft, missing_coverage_report, json.dumps({"candidate": corrected_answer}), satisfied_report],
         final_response=input_binding("prepare", "answer"),
     )
     harness.prepare().execute()

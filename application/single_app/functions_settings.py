@@ -1803,8 +1803,15 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_chat_orchestration_plan_revision': True,
         # An answer whose check says it could only state that something was not found is
         # held, and the planner is asked once for a plan that gathers more (from
-        # 0.261.555). Off until a test run has measured it. Needs the two settings above.
-        'enable_chat_orchestration_gather_again': False,
+        # 0.261.555). On from 1.0.4 by the project owner's decision; no test run had measured
+        # it. Needs the two settings above.
+        'enable_chat_orchestration_gather_again': True,
+        # The answer check asks about each claim of the answer in turn (loop proposal,
+        # section 6.3), corrections act on its findings (6.4) and the answer step writes from
+        # its inputs in as many calls as they need (6.5). On from 1.0.8 by the project owner's
+        # decision; no test run had measured it. A deployment that saved this setting off
+        # keeps it off.
+        'enable_chat_orchestration_claim_check': True,
         # Keeps one record per message of what was done to answer it
         # (calls, findings, attempts, step outcomes) as codes and counts, with the
         # conversation's own run records.
@@ -1814,6 +1821,11 @@ def get_settings(use_cosmos=False, include_source=False):
         # and says so, instead of being refused.
         'enable_chat_orchestration_sources_by_name': True,
         'chat_orchestration_completeness_max_corrections': 2,
+        # Content prepared for a Word or PDF file is laid out with that file's own rules
+        # before it is kept, and a refusal goes back to its author with the rule, place and
+        # measurements for a bounded correction (from 1.0.9). Off, the rules apply only when
+        # the file is rendered.
+        'enable_chat_orchestration_file_content_check': True,
         'enable_chat_orchestration_actions': False,
         'chat_orchestration_default_approval_mode': 'manual',
         'chat_orchestration_timed_approval_seconds': 10,

@@ -55,6 +55,11 @@
                     </div>
                     <p class="form-text" id="orchestration-gather-again-help">When the check of an answer reports that the answer could only say that something asked for was not in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands. Adds planner calls and time to those turns. Has no effect unless Recover from step failures and Revise the plan after a failed step are on.</p>
                     <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_claim_check" name="enable_chat_orchestration_claim_check" aria-describedby="orchestration-claim-check-help" {% if settings.get('enable_chat_orchestration_claim_check', true) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_claim_check">Check answers claim by claim</label>
+                    </div>
+                    <p class="form-text" id="orchestration-claim-check-help">The check of an answer lists what the request asks for and every claim the answer makes, then asks the gathered evidence about each claim, in as many model calls as the evidence needs. A claim no evidence supports or a source contradicts is edited out of the answer, and a requested item no claim addresses sends the answer step back to its inputs for it. The answer step writes from its inputs in as many calls as they need. Adds model calls to each checked answer. Off: the answer is written and checked in one call each, with all the evidence.</p>
+                    <div class="form-check form-switch mb-2">
                         <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_sources_by_name" name="enable_chat_orchestration_sources_by_name" aria-describedby="orchestration-sources-by-name-help" {% if settings.get('enable_chat_orchestration_sources_by_name', false) %}checked{% endif %} />
                         <label class="form-check-label" for="enable_chat_orchestration_sources_by_name">Refer to sources by short names</label>
                     </div>
@@ -74,6 +79,11 @@
                         <input type="number" class="form-control" id="chat_orchestration_completeness_max_corrections" name="chat_orchestration_completeness_max_corrections" min="0" max="5" step="1" value="{{ settings.get('chat_orchestration_completeness_max_corrections', 2) }}" aria-describedby="orchestration-corrections-help" />
                         <div class="form-text" id="orchestration-corrections-help">Default: 2, shared by format, visual and completeness repairs. Every correction is checked again. Zero checks without repairing; disabling restores the previous single structural/visual correction.</div>
                     </div>
+                    <div class="form-check form-switch mb-2">
+                        <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_file_content_check" name="enable_chat_orchestration_file_content_check" aria-describedby="orchestration-file-content-check-help" {% if settings.get('enable_chat_orchestration_file_content_check', true) %}checked{% endif %} />
+                        <label class="form-check-label" for="enable_chat_orchestration_file_content_check">Check Word and PDF content when it is written</label>
+                    </div>
+                    <p class="form-text mb-4" id="orchestration-file-content-check-help">Content prepared for a Word or PDF file is laid out with that file's own rules before it is kept. A rule the content breaks goes back to its author with the rule, where it is and the measurements, for the same bounded correction a slide deck gets. Adds the time of one render for each such file. Off: the rules are applied only when the file is rendered.</p>
                     <h5>
                         <i class="bi bi-check2-square me-2"></i>Plan Approval
                     </h5>

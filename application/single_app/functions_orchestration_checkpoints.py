@@ -31,7 +31,7 @@ from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, ResultRef, TaskResult, canonical_bytes, digest as validate_result_digest,
 )
 from functions_orchestration_result_runtime import encode_step_result
-from functions_settings_runtime_state import configuration_settings
+from functions_settings_runtime_state import execution_settings
 
 
 CHECKPOINT_VERSION = 1
@@ -138,9 +138,11 @@ def _execution_settings_fingerprint(settings):
 
     Storage metadata and the runtime state background tasks write are not policy. They
     change on every save, so including them failed waiting runs and retries with
-    ``recovery_changed`` whenever anything saved settings.
+    ``recovery_changed`` whenever anything saved settings. The settings that only shape what
+    the pages show are not either (from 1.0.61): a branding change refused two retries in
+    run 17.
     """
-    return fingerprint(configuration_settings(settings) if isinstance(settings, dict) else settings)
+    return fingerprint(execution_settings(settings) if isinstance(settings, dict) else settings)
 
 
 def _memory_fingerprint(memory):

@@ -5,6 +5,9 @@ import base64
 import hashlib
 import json
 import tempfile
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import deepcopy
 from pathlib import Path
 
 from functions_accessibility import extract_office_accessibility_metadata, extract_pdf_accessibility_metadata
@@ -15,6 +18,41 @@ NATIVE_DOCUMENT_INSPECTION_VERSION = "1.2"
 NATIVE_DOCUMENT_FOCUSED_INSPECTION_VERSION = "1.3"
 NATIVE_DOCUMENT_MAX_BYTES = 64 * 1024 * 1024
 NATIVE_DOCUMENT_SECTIONS = frozenset({"all", "properties", "structure", "objects", "artifacts", "content", "issues"})
+
+
+_extractions = ContextVar("native_document_extractions", default=None)
+
+
+@contextmanager
+def native_extraction_reuse():
+    """Within this scope, the same source bytes are extracted once, whichever page is read.
+
+    Every page of a native inventory is cut from one extraction of the source, so reading an
+    inventory page by page used to extract the whole document once per page. The scope keys the
+    extraction by the bytes' digest, so a page of other bytes is never served from it, and each
+    read gets its own copy. Access to the source is still checked by the caller on every read.
+    """
+    token = _extractions.set({})
+    try:
+        yield
+    finally:
+        _extractions.reset(token)
+
+
+def _extract(source_bytes, digest, extension):
+    held = _extractions.get()
+    if held is not None and (digest, extension) in held:
+        return deepcopy(held[(digest, extension)])
+    with tempfile.TemporaryDirectory(prefix="simplechat_native_inspection_") as folder:
+        path = Path(folder) / ("source" + extension)
+        path.write_bytes(source_bytes)
+        extracted = (
+            extract_pdf_accessibility_metadata(str(path)) if extension == ".pdf"
+            else extract_office_accessibility_metadata(str(path), extension)
+        )
+    if held is not None:
+        held[(digest, extension)] = deepcopy(extracted)
+    return extracted
 
 
 def has_retained_native_source(document):
@@ -122,13 +160,7 @@ def inspect_native_document(document, source_bytes, extension, *, section="all",
                     "native_cursor_source_changed", field="native_cursor",
                     rule=f"native_cursor_{key}_changed",
                 )
-    with tempfile.TemporaryDirectory(prefix="simplechat_native_inspection_") as folder:
-        path = Path(folder) / ("source" + extension)
-        path.write_bytes(source_bytes)
-        metadata, details = (
-            extract_pdf_accessibility_metadata(str(path)) if extension == ".pdf"
-            else extract_office_accessibility_metadata(str(path), extension)
-        )
+    metadata, details = _extract(source_bytes, digest, extension)
     if metadata.get("native_inspection_status") == "inaccessible":
         raise ValueError("The native document could not be inspected.")
     if extension == ".pptx" and not metadata.get("native_package_verified"):

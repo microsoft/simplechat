@@ -145,10 +145,13 @@ def configure_action_credential_runtime():
         capture_chat_origin=capture_chat_origin,
         publish_chat_result=publish_chat_result,
     ))
+    from semantic_kernel_plugins.agent_scope_plugin import create_agent_scope_plugin
+
     continuation.configure_action_credential_continuation_services(continuation.CredentialContinuationServices(
         collect_sources=access.current_request_source_provenance,
         authorize_source=access.assert_document_available,
         resolve_agent=resolve_agent,
+        create_scope_plugin=create_agent_scope_plugin,
     ))
     # Bind initialized validators rather than importing orchestration/bootstrap in a tool.
     from functions_user_input import (

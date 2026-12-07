@@ -57,6 +57,7 @@ Source-aware action admission and format rechecks added in: 0.261.437
 import inspect
 import json
 import logging
+import re
 from copy import deepcopy
 
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
@@ -75,6 +76,7 @@ from functions_orchestration_result_contracts import (
 )
 from functions_orchestration_result_runtime import retain_document_search_result, source_selection_provenance
 from functions_orchestration_timing import OrchestrationExecutionStopped
+from functions_orchestration_turn_ledger import ledger_of
 from functions_mixed_source_orchestration import (
     AUTHORIZATION_STATUS_AUTHORIZED,
     MixedSourceCancellationError,
@@ -119,6 +121,8 @@ from functions_orchestration_schema import (
     build_step_result,
     build_failure,
     failure_from_exception,
+    failure_is_transient,
+    transient_retry_wait_seconds,
 )
 from functions_orchestration_visuals import (
     agent_visual_note,
@@ -1083,6 +1087,62 @@ def _require_internal_narrative_sources(manifest, document_ids):
         raise error
 
 
+UNREAD_SOURCE_NAME_CHARS = 120
+UNREAD_SOURCES_NAMED = 20
+
+
+def _readable_narrative_sources(manifest, document_ids, *, required=()):
+    """The sources a text-reading step can read, and what it says about the others.
+
+    A step that was given spreadsheets or files that cannot be read as text beside documents
+    it can read was refused whole (open item 87). It now reads the documents and reports the
+    others, as principle 5 of the loop proposal says a source that cannot be used is reported
+    and not refused (from 1.0.3). A step with nothing it can read, or without a source it
+    cannot do without (``required``, such as the document a comparison starts from), is
+    refused as before.
+
+    Returns ``(manifest, document_ids, limitation)``: the readable sources in their order,
+    and one sentence naming the others, or None when every source is readable.
+    """
+    try:
+        _require_internal_narrative_sources(manifest, document_ids)
+        return manifest, document_ids, None
+    except ResultContractError as error:
+        if getattr(error, 'code', None) != 'result_native_compute_required':
+            raise
+        partitions = partition_source_manifest(manifest)
+        readable = {source.get('document_id') for source in partitions['narrative_sources']}
+        if not readable or any(value not in readable for value in required):
+            raise
+        kept = [source for source in manifest if source.get('document_id') in readable]
+        unread = [source for source in manifest if source.get('document_id') not in readable]
+        names = [
+            (_text(source.get('file_name')) or 'a source without a name')[:UNREAD_SOURCE_NAME_CHARS]
+            for source in unread[:UNREAD_SOURCES_NAMED]
+        ]
+        more = len(unread) - len(names)
+        limitation = (
+            f'{len(unread)} of the {len(manifest)} sources given to this step are spreadsheets or files '
+            f'that cannot be read as text. They were not read: {"; ".join(names)}'
+            + (f'; and {more} more' if more > 0 else '') + '.'
+        )
+        return kept, [source.get('document_id') for source in kept], limitation
+
+
+def _log_unread_sources(step, context, capability_id, given, read):
+    log_event(
+        f'{_LOG_PREFIX} A text-reading step read the sources it can read and reported the others.',
+        level=logging.WARNING, extra={
+            **workflow_log_context(
+                run_id=_ctx(context, 'run_id'), conversation_id=_ctx(context, 'conversation_id'),
+                step_id=(step or {}).get('step_id'),
+            ),
+            'capability_id': capability_id, 'source_count': given, 'read_source_count': read,
+            'unread_source_count': given - read,
+        },
+    )
+
+
 def _narrative_sources_failure(error):
     """The failed result of a text-reading step that was given sources it cannot read, or None.
 
@@ -1159,7 +1219,13 @@ def run_document_analyze(step, context, *, settings, user_id, emit, cancel_reque
             manifest = resolve_context_source_manifest(
                 context, document_ids, settings=settings, user_id=user_id, cancel_requested=cancel_requested,
             )
-            _require_internal_narrative_sources(manifest, document_ids)
+            given_count = len(manifest)
+            manifest, document_ids, unread_limitation = _readable_narrative_sources(manifest, document_ids)
+            if unread_limitation:
+                # Told to the analysis and kept with its result, so the answer can say so.
+                selection_limitations = (*selection_limitations, unread_limitation)
+                prompt += '\n\nSources not read:\n' + unread_limitation
+                _log_unread_sources(step, context, CAPABILITY_DOCUMENT_ANALYZE, given_count, len(manifest))
             _emit(emit, _progress(step, CAPABILITY_DOCUMENT_ANALYZE, 'Analyzing documents'))
             result = run_document_analysis(
                 user_id, prompt, document_ids, invoke_prompt,
@@ -1262,7 +1328,16 @@ def run_document_compare(step, context, *, settings, user_id, emit, cancel_reque
             manifest = resolve_context_source_manifest(
                 context, document_ids, settings=settings, user_id=user_id, cancel_requested=cancel_requested,
             )
-            _require_internal_narrative_sources(manifest, document_ids)
+            given_count = len(manifest)
+            manifest, document_ids, unread_limitation = _readable_narrative_sources(
+                manifest, document_ids, required=(left_id,),
+            )
+            if unread_limitation:
+                # The document the comparison starts from is read; the others it can read
+                # are compared with it, and the rest are reported with the result.
+                right_ids = [value for value in right_ids if value in document_ids]
+                prompt += '\n\nSources not read:\n' + unread_limitation
+                _log_unread_sources(step, context, CAPABILITY_DOCUMENT_COMPARE, given_count, len(manifest))
             _emit(emit, _progress(step, CAPABILITY_DOCUMENT_COMPARE, 'Comparing documents'))
             result = run_document_comparison(
                 user_id, prompt, {
@@ -1276,6 +1351,8 @@ def run_document_compare(step, context, *, settings, user_id, emit, cancel_reque
                 result_version='comparison-v1',
             )
             raise_if_mixed_source_cancelled(cancel_requested, 'orchestration_comparison_saving')
+            if unread_limitation and isinstance(result, dict):
+                result = {**result, 'limitations': [*(result.get('limitations') or ()), unread_limitation]}
             task_result = persist_comparison_result(
                 service=service, producer=producer, result=result, sources=manifest, guard_token=token,
                 input_fingerprint=input_fingerprint,
@@ -1578,6 +1655,12 @@ def run_tabular_analyze(step, context, *, settings, user_id, emit, cancel_reques
 # web_search -> route_backend_chats.perform_web_search (lazy: circular import otherwise)
 # --------------------------------------------------------------------------------------
 
+# The run error codes the agent service documents: a limit that passes, and a request it
+# will not run. Read as names; no message is read.
+PROVIDER_RATE_LIMIT_CODES = frozenset({'rate_limit_exceeded'})
+PROVIDER_REQUEST_REFUSED_CODES = frozenset({'invalid_prompt'})
+
+
 def _web_search_failure(run):
     """An application-owned failure for a web search run, from its structured facts only."""
     run = run if isinstance(run, dict) else {}
@@ -1590,7 +1673,110 @@ def _web_search_failure(run):
         return build_failure('provider_timeout')
     if run.get('provider_connection'):
         return build_failure('connection_failed')
+    # The provider's own code for why its run ended (from 1.0.2). A limit passes and the
+    # step waits for it; a refused request is the same request the next time, so the plan
+    # is revised. Any other code, or none, is a provider failure as before.
+    provider_code = run.get('provider_code')
+    if provider_code in PROVIDER_RATE_LIMIT_CODES:
+        return build_failure('provider_rate_limited')
+    if provider_code in PROVIDER_REQUEST_REFUSED_CODES:
+        return build_failure('provider_request_refused', repeats_on_retry=True)
     return build_failure('provider_failed')
+
+
+# A research step whose searches did not all return results (from 1.0.19). Before, the first
+# failed search ended the step and what the other searches had found was lost (item 92).
+RESEARCH_SEARCH_FAILED = 'research_search_failed'
+_PROVIDER_CODE = re.compile(r'[a-z][a-z0-9_]{0,63}')
+_NO_RESEARCH_EVIDENCE_NOTE = (
+    'Research returned no usable evidence for this request. Do not present '
+    'current information or requested details as verified by research.'
+)
+
+
+def _failed_research_search(query_result):
+    """One failed research search as its position and codes: never the provider's text."""
+    run = query_result.get('run') if isinstance(query_result.get('run'), dict) else {}
+    failure = _web_search_failure(run)
+    provider_code = run.get('provider_code')
+    provider_status = run.get('provider_status')
+    return {
+        'position': query_result.get('query_index'),
+        'code': failure['code'],
+        'provider_code': (
+            provider_code if isinstance(provider_code, str) and _PROVIDER_CODE.fullmatch(provider_code)
+            else None
+        ),
+        'provider_status': (
+            provider_status if type(provider_status) is int and 400 <= provider_status <= 599 else None
+        ),
+        'failure': failure,
+    }
+
+
+def _research_search_note(failed, total):
+    """What the answer and its check are told about one search that returned nothing."""
+    return (
+        f"Research search {failed['position']} of {total} returned no results: "
+        f"{failed['failure']['message']} What that search would have found is missing from "
+        'this research.'
+    )
+
+
+def _research_search_observation(failed_searches, total):
+    """The step result's record of its failed searches, by position and code."""
+    return {
+        'code': RESEARCH_SEARCH_FAILED,
+        'search_count': total,
+        'failed_search_count': len(failed_searches),
+        'failed_searches': [
+            {key: failed[key] for key in ('position', 'code', 'provider_code', 'provider_status')}
+            for failed in failed_searches
+        ],
+    }
+
+
+def _research_failure(failed_searches):
+    """The failure of a research step none of whose searches returned anything it can use.
+
+    A failure that passes is preferred, and of those the one the schema waits longest for: a
+    step that met a request limit on one search and another error on the next is retried
+    after the limit, as one web search step is. Otherwise the first search's failure.
+    """
+    passing = [failed['failure'] for failed in failed_searches if failure_is_transient(failed['failure'])]
+    if passing:
+        return max(passing, key=lambda failure: transient_retry_wait_seconds(failure, 0))
+    return failed_searches[0]['failure']
+
+
+def _record_failed_searches(step, context, failed_searches, total, *, kept):
+    """Log each failed research search and add one observation to the turn's ledger.
+
+    ``kept`` says whether the step goes on with what its other searches returned. Positions,
+    counts and codes only: never a query, the provider's text or a result.
+    """
+    correlation = workflow_log_context(
+        run_id=_ctx(context, 'run_id'), conversation_id=_ctx(context, 'conversation_id'),
+        step_id=(step or {}).get('step_id'),
+    )
+    for failed in failed_searches:
+        log_event(
+            f'{_LOG_PREFIX} A research search returned no results.',
+            extra={
+                **correlation, 'capability_id': CAPABILITY_DEEP_RESEARCH,
+                'search_position': failed['position'], 'search_count': total,
+                'failure_code': failed['code'], 'provider_code': failed['provider_code'],
+                'provider_status': failed['provider_status'], 'step_kept_results': kept,
+            },
+            level=logging.WARNING,
+        )
+    ledger_of(context).append(
+        'step', 'server', 'observation', run_id=_ctx(context, 'run_id'),
+        step_id=(step or {}).get('step_id'), capability_id=CAPABILITY_DEEP_RESEARCH,
+        code=RESEARCH_SEARCH_FAILED, rule=failed_searches[0]['code'], count=len(failed_searches),
+        outcome='kept' if kept else 'failed',
+    )
+    return _research_search_observation(failed_searches, total)
 
 
 def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
@@ -2015,6 +2201,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
     search_notes = []
     search_citations = []
     query_results = []
+    failed_searches = []
     if settings.get('enable_web_search'):
         # Lazy for the same circular-import boundary as run_web_search.
         from route_backend_chats import build_web_search_query_text, perform_research_web_searches
@@ -2066,11 +2253,25 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
         ):
             raise
         except ResultContractError as exc:
+            run = getattr(exc, 'web_search_run', None)
+            if (
+                isinstance(run, dict) and run.get('success') is False
+                and run.get('status') in ('foundry_invocation_error', 'unexpected_error', 'web_iq_error')
+            ):
+                # One of the step's searches failed at the provider. The step reports what
+                # the provider said, as a web search step does, so a limit is waited for.
+                failure = _web_search_failure(run)
+                return build_step_result(
+                    status=STEP_STATUS_FAILED, summary=failure['message'], error=failure['message'],
+                    failure=failure,
+                )
             return _failed_result('Deep research configuration could not be attested.', exc)
 
         query_results = search_result['query_results']
         for query_result in query_results:
             if not query_result['success']:
+                # A failed search's messages hold the provider's error text: never evidence.
+                failed_searches.append(_failed_research_search(query_result))
                 continue
             search_notes.extend(
                 _text(message.get('content'))
@@ -2092,6 +2293,33 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 },
                 level=logging.WARNING if query_plan.get('error') else logging.INFO,
             )
+
+    # A failed search no longer ends the step (from 1.0.19, item 92). Each is reported by its
+    # position and the provider's code, and the step goes on with what its other searches
+    # returned. When no search returned anything, the step fails with what the provider said,
+    # as a web search step does, before any page is reviewed, and the planner's revision sees
+    # which searches failed.
+    successful_queries = sum(item['success'] for item in query_results)
+    observation = None
+    if failed_searches:
+        kept = bool(search_notes or search_citations)
+        observation = _record_failed_searches(step, context, failed_searches, len(query_results), kept=kept)
+        if not kept:
+            failure = _research_failure(failed_searches)
+            failed_result = build_step_result(
+                status=STEP_STATUS_FAILED,
+                summary=(
+                    f'Completed {successful_queries} of {len(query_results)} research searches. '
+                    f"{failure['message']}"
+                ),
+                error=failure['message'], failure=failure,
+                notes=[
+                    *(_research_search_note(failed, len(query_results)) for failed in failed_searches),
+                    _NO_RESEARCH_EVIDENCE_NOTE,
+                ],
+            )
+            failed_result['observation'] = observation
+            return failed_result
 
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before reviewing research sources.')
@@ -2157,6 +2385,8 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
         found_summary='Reviewed {count} source(s) for the research question.',
     )
     if finalized['status'] == STEP_STATUS_FAILED:
+        if observation is not None:
+            finalized['observation'] = observation
         return finalized
 
     citations_by_url = {citation['url']: citation for citation in search_citations}
@@ -2164,17 +2394,20 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
         citations_by_url[citation['url']] = {**citation, **citations_by_url.get(citation['url'], {})}
     finalized['citations'] = list(citations_by_url.values())
     finalized['notes'] = _string_list(finalized['notes'] + search_notes)
-    successful_queries = sum(item['success'] for item in query_results)
     if query_results:
         finalized['summary'] = (
             f'Completed {successful_queries} of {len(query_results)} research searches. '
             f"{finalized['summary']}"
         )
+    if observation is not None:
+        # The answer and its check are told which searches are missing, so a gap is seen and
+        # can be gathered again; what the other searches found is kept.
+        finalized['notes'] = _string_list(finalized['notes'] + [
+            _research_search_note(failed, len(query_results)) for failed in failed_searches
+        ])
+        finalized['observation'] = observation
     if not finalized['notes'] and not finalized['citations']:
-        finalized['notes'] = [
-            'Research returned no usable evidence for this request. Do not present '
-            'current information or requested details as verified by research.'
-        ]
+        finalized['notes'] = [_NO_RESEARCH_EVIDENCE_NOTE]
         if query_results and not successful_queries:
             finalized['status'] = STEP_STATUS_FAILED
             finalized['error'] = 'Research searches did not return usable sources.'
