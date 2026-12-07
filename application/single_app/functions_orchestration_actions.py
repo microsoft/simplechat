@@ -43,6 +43,7 @@ from functions_chart_operations import (
     normalize_chart_kind,
 )
 from functions_m365_approvals import M365PolicyError
+from functions_native_audit import native_page_chain_state
 from functions_orchestration_invocation_capture import require_invocation_capture
 from functions_orchestration_turn_ledger import (
     FINDING_ASKED_AGAIN, FINDING_CEILING, FINDING_NOT_CORRECTABLE, record_in_step,
@@ -445,6 +446,59 @@ def _compact_value(value):
     return str(value)[:80]
 
 
+def _track_native_inventory_page(native_chains, invocation):
+    """Keep a native report page under its inventory: document, section and source bytes.
+
+    Only the paged native inventories (``native_inspection`` for PDF/PPTX, ``excel_inspection``
+    for workbooks) are kept; a report without one has no continuation to follow. With the pages
+    are kept the function and arguments that read them, so the inventory can be read on from
+    where they end with the same request.
+    """
+    if getattr(invocation.function, 'name', '') != DOCUMENT_NATIVE_INSPECTION_FUNCTION:
+        return
+    value = invocation.result.value
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError):
+            return
+    document_id = invocation.arguments.get('document_id')
+    if not isinstance(value, dict) or not isinstance(document_id, str) or not document_id:
+        return
+    for kind in ('native_inspection', 'excel_inspection'):
+        inspection = value.get(kind)
+        page = inspection.get('page') if isinstance(inspection, dict) else None
+        if not isinstance(page, dict) or type(page.get('records')) is not list:
+            continue
+        key = (
+            document_id, kind, str(page.get('section') or ''), str(page.get('source_sha256') or ''),
+            page.get('native_slide_number') if type(page.get('native_slide_number')) is int else None,
+        )
+        chain = native_chains.setdefault(key, {'pages': []})
+        chain['pages'].append(deepcopy(page))
+        chain['plugin_name'] = getattr(invocation.function, 'plugin_name', None)
+        chain['arguments'] = {
+            name: deepcopy(argument) for name, argument in invocation.arguments.items()
+            if name != 'native_cursor'
+        }
+        chain['file_name'] = str((value.get('document') or {}).get('file_name') or 'Selected document')
+
+
+def _unfinished_native_inventories(native_chains):
+    """Each native inventory this step began and did not finish, with its chain state.
+
+    An inventory is unfinished when its pages, read from the first record, stop before its last
+    record and the last page that continued it carries a cursor to resume from. One with no such
+    page (it was never read from its start) has no cursor and is left to the answer's coverage.
+    """
+    unfinished = []
+    for key, chain in native_chains.items():
+        state = native_page_chain_state(chain['pages'])
+        if not state['complete'] and state['resume_cursor']:
+            unfinished.append((key, state))
+    return unfinished
+
+
 def _describe_retrieved(retrieved):
     """Shapes of the gathered results, so the chart sub-step can choose fields by name."""
     described = []
@@ -681,7 +735,7 @@ async def invoke_action(
     from semantic_kernel.connectors.ai.function_choice_behavior import FunctionChoiceBehavior
     from semantic_kernel.contents import ChatHistory
     from semantic_kernel.filters import FilterTypes
-    from semantic_kernel.functions import FunctionResult
+    from semantic_kernel.functions import FunctionResult, KernelArguments
     from semantic_kernel_loader import get_max_auto_invoke_attempts, prepare_action_plugin_manifest
     from semantic_kernel_plugins.logged_plugin_loader import create_logged_plugin_loader
     from agent_delegation_runtime import await_agent_operation
@@ -786,8 +840,12 @@ async def invoke_action(
             ], user_id, restrict_ids=True))
             # Native readers must surface authority failures rather than use legacy fallbacks.
             from content_screening.access import strict_source_authority
+            from functions_native_document_inspection import native_extraction_reuse
 
             m365_scope.enter_context(strict_source_authority())
+            # Each page of a native inventory, the model's or the server's, is cut from one
+            # extraction of the source bytes for the length of this step.
+            m365_scope.enter_context(native_extraction_reuse())
         if invocation_capture is not None:
             current_settings = deepcopy(current_settings)
             manifest = deepcopy(manifest)
@@ -838,6 +896,11 @@ async def invoke_action(
         failure = None
         request_corrections = 0
         call_findings = 0
+        # Native inventory pages this step's reader returned, by document, section and source.
+        native_chains = {}
+        # Reads the server makes to finish an inventory: not the model's calls, not its limit.
+        server_reading = False
+        server_reads = 0
         call_lock = asyncio.Lock()
         limit = get_max_auto_invoke_attempts(current_settings)
 
@@ -900,9 +963,11 @@ async def invoke_action(
             )
 
         async def guard_function(invocation, next):
-            nonlocal calls, failure, request_corrections
+            nonlocal calls, failure, request_corrections, server_reads
             # Providers can return a batch despite parallel_tool_calls=False. Serialize it
             # so cancellation, failure and the function-call budget apply between calls.
+            # A read the server makes to finish a native inventory passes every check here
+            # except the model's function-call limit, which bounds the model's own calls.
             async with call_lock:
                 if cancel_requested():
                     raise AgentExecutionCancelled('Action execution was cancelled.')
@@ -910,10 +975,10 @@ async def invoke_action(
                     raise failure
                 if invocation_capture is not None:
                     invocation_capture.require_valid(captured=True)
-                if calls >= limit:
+                if calls >= limit and not server_reading:
                     failure = ActionExecutionError('The action function-call limit was reached.')
                     raise failure
-                call_index = calls + 1
+                call_index = calls + server_reads + 1
                 if bound_ids:
                     trace_document_read(invocation, 'started', call_index)
                 try:
@@ -991,6 +1056,13 @@ async def invoke_action(
                                         cell_range=invocation.arguments.get('cell_range'),
                                     )
                                 except NativeInspectionRequestError as error:
+                                    if server_reading:
+                                        # The server repeats a request the reader accepted, with
+                                        # its cursor; a refusal here is not the model's to correct.
+                                        raise ActionExecutionError(
+                                            error.public_message,
+                                            failure_code='document_action_read_unsupported',
+                                        ) from error
                                     calls += 1
                                     if request_corrections:
                                         # One correction is given; the next refused request ends the step.
@@ -1025,7 +1097,10 @@ async def invoke_action(
                                 'This function does not support the document source binding.',
                                 rule='function_not_document_reader',
                             )
-                    calls += 1
+                    if server_reading:
+                        server_reads += 1
+                    else:
+                        calls += 1
                     for reader in getattr(context, 'integration_input_readers', {}).values():
                         reader.recheck()
                     journal = current_operation_journal()
@@ -1089,7 +1164,7 @@ async def invoke_action(
                         payload=invocation.result.value if invocation.result is not None else None,
                     )
                 if (
-                    document_error and not request_corrections
+                    document_error and not request_corrections and not server_reading
                     and invocation.result.value.get('error_code') in NATIVE_INSPECTION_ERROR_MESSAGES
                     and invocation.result.value.get('source_read_performed') is not True
                 ):
@@ -1111,6 +1186,8 @@ async def invoke_action(
                     )
                     raise failure
                 _note_function_result(context, invocation, call_index, manifest)
+                if bound_ids and invocation.result is not None:
+                    _track_native_inventory_page(native_chains, invocation)
                 if invocation.result is not None:
                     outputs.append(invocation.result.value)
                     retrieved.append({
@@ -1316,6 +1393,84 @@ async def invoke_action(
                     service.get_chat_message_contents(history, execution_settings, kernel=kernel), frame,
                 )
 
+            async def finish_native_inventories():
+                """Read each native inventory the step began through its last record.
+
+                A native report is paged to fit the model's context: the reader returns a
+                byte-bounded page and a cursor. Whether the rest was read used to be the model's
+                choice, so a step could end with part of a document (FAA-11, run 17: 30 of 94
+                records when two documents were selected). The server now reads on from where
+                the returned pages end, with the request that read them and the page's cursor,
+                through the same function and the same checks as the model's calls. These reads
+                are the server's, so the model's function-call limit does not bound them; each
+                must continue the inventory, which bounds them by the inventory itself. The
+                pages join the step's results; the model's reply is not asked for again.
+                Returns what was read, one entry per inventory.
+                """
+                nonlocal server_reading
+                finished = []
+                for key, state in _unfinished_native_inventories(native_chains):
+                    chain = native_chains[key]
+                    function = kernel.get_function(chain['plugin_name'], DOCUMENT_NATIVE_INSPECTION_FUNCTION)
+                    started_at, reads = state['returned_records_from_start'], 0
+                    while not state['complete'] and state['resume_cursor']:
+                        if failure is not None or cancel_requested():
+                            return finished
+                        before = (state['returned_records_from_start'], state['pages_in_chain'])
+                        server_reading = True
+                        try:
+                            await function.invoke(kernel, KernelArguments(
+                                **deepcopy(chain['arguments']), native_cursor=state['resume_cursor'],
+                            ))
+                        finally:
+                            server_reading = False
+                        reads += 1
+                        state = native_page_chain_state(chain['pages'])
+                        if (state['returned_records_from_start'], state['pages_in_chain']) == before:
+                            # The read did not continue the inventory; reading again would not.
+                            break
+                    finished.append({
+                        'file_name': chain['file_name'], 'section': key[2], 'reads': reads,
+                        'from_record': started_at, 'returned': state['returned_records_from_start'],
+                        'total': state['total_records'], 'complete': state['complete'],
+                    })
+                if finished:
+                    stalled = [item for item in finished if not item['complete']]
+                    log_fields = {
+                        **workflow_log_context(
+                            conversation_id=getattr(context, 'conversation_id', None),
+                            turn_id=getattr(context, 'turn_id', None), run_id=getattr(context, 'run_id', None),
+                            step_id=m365_origin.get('step_id') if isinstance(m365_origin, dict) else None,
+                        ),
+                        'stage': 'document_action_read',
+                        'unfinished_inventory_count': len(finished),
+                        'server_read_count': sum(item['reads'] for item in finished),
+                        'bound_document_count': len(bound_ids),
+                        # Sums over the inventories read on: where they stood and where they ended.
+                        'returned_records_from_start': sum(item['returned'] for item in finished),
+                        'model_returned_records_from_start': sum(item['from_record'] for item in finished),
+                        'total_records': sum(item['total'] or 0 for item in finished),
+                        'function_calls_started': calls, 'function_call_limit': limit,
+                    }
+                    record_in_step(
+                        context, 'server', 'call', code='native_inventory_read_on',
+                        rule='native_inventory_read_complete', calls=log_fields['server_read_count'],
+                        outcome='no_progress' if stalled else 'complete',
+                    )
+                    if stalled:
+                        log_event(
+                            '[ORCHESTRATION_ADAPTERS] Native inventory read stopped before its end.',
+                            level=logging.WARNING,
+                            extra={**log_fields, 'outcome': 'no_progress',
+                                   'validation_code': 'native_inventory_continuation_stalled'},
+                        )
+                    else:
+                        log_event(
+                            '[ORCHESTRATION_ADAPTERS] Native inventory read to its end by the server.',
+                            extra=log_fields,
+                        )
+                return finished
+
             descriptor = _continuation.get()
             credential_journal = None
             if descriptor:
@@ -1336,6 +1491,7 @@ async def invoke_action(
                         raise credential_journal.pending
             else:
                 replies = await model_reply()
+            read_on = await finish_native_inventories()
             if cancel_requested():
                 raise AgentExecutionCancelled('Action execution was cancelled.')
             if failure is not None:
@@ -1374,6 +1530,19 @@ async def invoke_action(
             if not findings:
                 findings = '\n\n'.join(
                     json.dumps(output, default=str) for output in outputs
+                )
+            if read_on:
+                # The reply above was written before these pages were read, so what it says of
+                # their coverage is out of date. The records themselves are in the step's results.
+                findings = f'{findings}\n\n' + ' '.join(
+                    f'After this reply, the server read the native inventory of "{item["file_name"]}" '
+                    f'(section {item["section"]}) on from record {item["from_record"] + 1}: '
+                    + (
+                        f'all {item["total"]} records are in this step\'s results.' if item['complete']
+                        else f'{item["returned"]} of {item["total"]} records are in this step\'s results; '
+                             'the rest could not be read.'
+                    )
+                    for item in read_on
                 )
             artifacts = []
             for output in outputs:
