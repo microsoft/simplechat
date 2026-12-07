@@ -78,7 +78,9 @@ def deliver_on_final_attempt(state, report, context, step, *, retained=False):
         'failure': {
             'code': 'completeness_incomplete' if state['status'] == 'incomplete' else 'completeness_unavailable',
         },
-        'observation': {'preparation_status': (report or {}).get('preparation_status', 'prepared')},
+        # The observation the failed step would carry (adapter_compose), so the answer is the
+        # ledger's own: a report without a preparation status admits no recheck.
+        'observation': {'preparation_status': (report or {}).get('preparation_status')},
     }):
         return False
     state[FINAL_ATTEMPT_KEY] = True

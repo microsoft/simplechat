@@ -134,6 +134,21 @@ def test_the_mark_is_set_only_when_it_changes_the_outcome(monkeypatch):
     held = _state([CONFLICTING], status="verification_unavailable")
     assert final_attempt.deliver_on_final_attempt(held, {}, waiting, step) is False
     assert waiting.progress_ledger.asked[0]["failure"]["code"] == "completeness_unavailable"
+    # The ledger is asked with the observation the failed step would carry, as it is.
+    legacy = SimpleNamespace(
+        final_attempt=True, run_id="run-1", progress_ledger=progress.ProgressLedger(
+            {progress.REACTIVE_LOOP_SETTING: True}, SimpleNamespace(run_id="run-1"),
+        ),
+    )
+    assert final_attempt.deliver_on_final_attempt(_state([CONFLICTING]), {}, legacy, step) is True
+    prepared = SimpleNamespace(
+        final_attempt=True, run_id="run-1", progress_ledger=progress.ProgressLedger(
+            {progress.REACTIVE_LOOP_SETTING: True}, SimpleNamespace(run_id="run-1"),
+        ),
+    )
+    assert final_attempt.deliver_on_final_attempt(
+        _state([CONFLICTING]), {"preparation_status": "prepared"}, prepared, step,
+    ) is False
     # A retained final answer is never checked again, so the ledger is not asked.
     retained = SimpleNamespace(final_attempt=True, progress_ledger=_Ledger(True))
     assert final_attempt.deliver_on_final_attempt(_state([CONFLICTING]), {}, retained, step, retained=True) is True
