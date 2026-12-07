@@ -2,7 +2,7 @@
 # test_map_server_storage_tiles_events.py
 """
 Functional test for the map server's Cosmos DB store, tile proxy and live change events.
-Version: 1.0.63
+Version: 1.0.65
 Implemented in: 0.261.254
 
 This test ensures each map write reaches Cosmos DB as one ETag-conditioned transactional batch with parameterized

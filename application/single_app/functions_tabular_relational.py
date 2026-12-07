@@ -3573,19 +3573,30 @@ def _filter_observation(step, normalized, table):
     no code, and nothing past the calculation's own coverage read it.
     """
     condition = _filter_conditions(normalized["fields"][0]["expression"], set(table.columns))
+    return filter_conditions_observation(condition, table.rows, step["id"])
+
+
+def filter_conditions_observation(condition, rows, step_id):
+    """The typed observation of a condition that kept none of ``rows`` (from 1.0.58).
+
+    ``condition`` is the tree ``_filter_conditions`` builds (a relational filter) or
+    ``functions_tabular_csv_query.tabular_csv_query_conditions`` builds (a native query's row
+    expression); ``rows`` are ``RelationalRow`` values. One reading for both, so a date a
+    query writes is compared with what its column holds exactly as a calculation's filter is.
+    """
     groups, reads_as = {}, {}
     for leaf in _condition_leaves(condition):
         reading = _RANGE_READING.get(leaf["value_type"])
         if reading is None:
             if leaf["column"] not in reads_as:
-                reads_as[leaf["column"]] = _column_cells_reading(table.rows, leaf["column"])[1]["reads_as"]
+                reads_as[leaf["column"]] = _column_cells_reading(rows, leaf["column"])[1]["reads_as"]
             reading = _COLUMN_RANGE_READING.get(reads_as[leaf["column"]], reads_as[leaf["column"]])
         groups.setdefault((leaf["column"], reading), []).append(leaf)
     ranged = {
         key: {"lowest": None, "highest": None, "read": 0, "empty": 0, "not_read": 0, "unordered": False}
         for key in groups if key[1] in _RANGE_NAMES
     }
-    for row in table.rows:
+    for row in rows:
         for (column, reading), held in ranged.items():
             value = row.values[column]
             if is_no_value(value):
@@ -3640,7 +3651,7 @@ def _filter_observation(step, normalized, table):
         described.append(item)
     return {
         "code": FILTER_OUTSIDE_DATA_RANGE if _excluded(condition) else FILTER_MATCHED_NO_ROWS,
-        "step": step["id"], "rows_given": len(table.rows), "rows_kept": 0,
+        "step": step_id, "rows_given": len(rows), "rows_kept": 0,
         "columns_compared": described,
     }
 

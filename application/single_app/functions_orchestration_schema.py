@@ -3314,6 +3314,12 @@ FAILURE_MESSAGES = {
         "The calculation's column assertion does not match the complete source header. "
         'Review the source schema and calculation plan; no result was published.'
     ),
+    # From 1.0.58: a step whose filters ask for values its columns do not hold, such as a
+    # day the data does not reach. Its record keeps the observation with each column's range.
+    'filter_outside_data_range': (
+        'The step selected values outside the range its data holds, so no row was kept. '
+        'No empty result was published.'
+    ),
     STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
     'completeness_incomplete': 'Part of the response did not pass its final check and was held back.',
     'completeness_unavailable': "I couldn't finish checking the prepared answer. Your progress is saved.",

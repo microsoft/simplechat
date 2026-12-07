@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Offline functional tests for trusted outbound MCP execution context.
-Version: 1.0.63
+Version: 1.0.65
 Implemented in: 0.261.029
 
 Exercise real normalization, destination/preconfiguration policy, descriptors,

@@ -20,7 +20,8 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.63 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.65 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.64 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.62 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.48 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.47 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.46 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.42 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.38 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.28 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.27 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -460,7 +461,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.63)**
+### **(v1.0.65)**
 
 #### New Features
 
@@ -486,6 +487,18 @@ This page includes the latest release notes inline. Older release sections are s
     *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
+### **(v1.0.64)**
+
+#### Bug Fixes
+
+*   **Relative Dates Are Read Against the Data's Own Date Range**
+    *   Asked about "yesterday" over exercise flight data dated 2026-11-15, the planner read the day from today's calendar (2026-12-05) in every test run since at least run 14. Every row was filtered out, and the steps completed as empty results.
+    *   The planner is now told, for each selected table, each date column's earliest and latest day, measured by the server over every row (`date_columns`). When a relative date names a day outside them, it either asks which day the person means or reads the date from the latest day the data holds and says so in its assumptions.
+    *   A native query or transform's row expression is now read into the same typed conditions as a calculation filter, and a step that keeps no row is compared with what its columns hold.
+    *   A step that kept no row because what it selects lies outside the data (a calculation, a prepared calculation, a native query or a native transform) now fails with `filter_outside_data_range` before any result is published. Its observation (each compared column and its range) reaches the planner's plan revision. A filter that keeps no row while what it asks lies inside the data still completes, as before.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_tabular_merge.py`, `functions_orchestration_planner.py`, `functions_tabular_csv_query.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_schema.py`, `test_orchestration_relative_dates_data_range.py`, `RELATIVE_DATES_DATA_RANGE_FIX.md`)
 
 ### **(v1.0.62)**
 
@@ -678,16 +691,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The first such statement now gets a typed finding, `statement_operation_unknown`, with every operation's contract, read from the schema: its parameters, which are required, and the values each closed one takes. No list maps words to operations.
     *   A statement made after that stands, as before, so it is one round per step. A statement that names an operation exactly is refuted with that operation's contract, and column, dataset and limit statements are unchanged.
     *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `test_orchestration_calculation_filter_range_statements.py`, `test_orchestration_relational_results.py`, `CALCULATION_FILTER_RANGE_AND_OPERATION_STATEMENTS_FIX.md`)
-
-### **(v1.0.42)**
-
-#### Bug Fixes
-
-*   **A File Is Not Failed While Its Run Is Working**
-    *   Since 1.0.19 a file that nothing works on for 240 seconds (two of its leases) is failed with `output_wait_limit`. The rule read only the file's own record. In the sixteenth test run a Word file was failed at 259 seconds while its run was still checking a parallel step's answer. Nothing could have made the file's attempt in that time: the run makes it under its own execution lease, and the scheduler claims the run before it makes one.
-    *   A live execution lease on the file's run now stops the clock, as a live lease on the file does. Otherwise the wait counts from the later of the moment the file became due and the end of the run's last lease. A run lease that expired with no successor is still caught.
-    *   The rule is applied to the file and its run as the failure's write reads them, and the write is conditional on both, so a claim of either made meanwhile keeps the file.
-    *   A run that needs the person's sign-in now makes the next attempt at each of its files that is due. The scheduler leaves all of such a run's files to it, but the run tried again only a file whose results named an external source, so its other files were never tried again.
-    *   The wait records gain `run_lease_live` and `run_lease_ended_seconds`: codes and durations only.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_output_wait.py`, `functions_orchestration_output_store.py`, `functions_orchestration_rendering.py`, `test_orchestration_output_wait_run_lease.py`, `test_orchestration_output_wait_limit.py`, `ORCHESTRATION_OUTPUT_WAIT_RUN_LEASE_FIX.md`, `ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md`)
