@@ -2,6 +2,22 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.78)**
+
+#### Bug Fixes
+
+*   **A Large Native Read-On No Longer Loses The Answer**
+    *   In run 18, case NASA-16 read a PDF inventory of 119 records in 13 pages. Every page carried the document's whole accessibility report again, and the answer that cited them was larger than Cosmos DB's 2 MB item limit. The publication was refused and the answer was lost.
+    *   A native report read with a cursor now returns only the page being read and that page's audit facts. The report (metadata, styles, issues) and the document's facts come once, with the first call. The facts of all the pages merge into the same set as before, so the answer step still sees the whole inventory and the report once.
+    *   The server's read-on continues the inventory only. It no longer repeats the first call's stored page text or saved-cell reads (`page_number`, `sheet_name`, `cell_range`).
+    *   (Ref: `functions_search_service.py`, `functions_native_audit.py`, `functions_orchestration_actions.py`, `test_orchestration_native_read_on_message_size.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
+
+*   **Orchestrated Answers Store Large Tool Citations Apart From The Message**
+    *   Orchestration publication now stores each full tool citation in artifact records, as the chat route does. The message keeps compact citations that name them, so it stays under the 2 MB limit whatever the size of its sources. Every reader rebuilds the citations whole: the message API both UIs read, the agent-citation endpoint, exports, fork and delete.
+    *   The records are written before the guarded publication batch, under ids derived from the citations, so no saved message points at a missing record. A failed publication removes the records it wrote, and a republished answer removes the records it no longer names.
+    *   A failed publication is logged with the Cosmos status code, the sub-status, the failed batch operation and the sizes of the message and its records, and never with their content.
+    *   (Ref: `functions_orchestration_recovery.py`, `functions_message_artifacts.py`, `functions_orchestration_execution.py`, `test_orchestration_native_read_on_message_size.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
+
 ### **(v1.0.76)**
 
 #### Bug Fixes
@@ -15,6 +31,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
     *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
     *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)
+
 ### **(v1.0.75)**
 
 #### New Features
