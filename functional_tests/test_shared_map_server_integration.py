@@ -2,8 +2,8 @@
 # test_shared_map_server_integration.py
 """
 Functional test for SimpleChat's shared map source on the Azure Maps action.
-Version: 1.0.71
-Implemented in: 1.0.71
+Version: 1.0.73
+Implemented in: 1.0.73
 
 This test ensures that the Azure Maps action's shared map source works end to end against the real
 map server engine (in memory): an agent opens a map, adds features in parts of 40, starts a phase,
@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support import map_server_harness as harness  # noqa: E402
 
-IMPLEMENTED_IN = "1.0.71"
+IMPLEMENTED_IN = "1.0.73"
 MAP_SERVER_URL = "http://localhost"
 PERSONAL_CONVERSATION = "conv-personal"
 GROUP_CONVERSATION = "conv-group"

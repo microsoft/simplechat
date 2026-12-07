@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.71)**
+### **(v1.0.73)**
 
 #### New Features
 
@@ -28,6 +28,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
+### **(v1.0.72)**
+
+#### Bug Fixes
+
+*   **Full Functional Suite On The Development To Staging Merge**
+    *   `test_generated_artifact_paging_and_guidance.py` expects four uses of `_resolve_generated_file_guidance_format(`: the definition, the two chat paths, and the form continuation's file publication added in 1.0.59. It counted three, and only the full suite runs it.
+    *   `test_action_credentials_chat_reconstruction.py` held 24 cold-subprocess probes and ran for 14 to 15 minutes in the full suite, against the 900-second per-file limit, until a run went over. Its profile, identity and rejected-change scenarios moved unchanged to `test_action_credentials_chat_reconstruction_lifecycle.py`, 12 probes in each file.
+    *   (Ref: `test_generated_artifact_paging_and_guidance.py`, `test_action_credentials_chat_reconstruction.py`, `test_action_credentials_chat_reconstruction_lifecycle.py`, `run_tests.py`)
 
 ### **(v1.0.69)**
 
