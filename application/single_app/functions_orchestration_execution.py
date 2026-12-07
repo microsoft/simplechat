@@ -209,6 +209,7 @@ from functions_workflow_context import (
     WorkflowContextBudgetError,
     calculate_workflow_context_budget,
 )
+from functions_orchestration_final_attempt import final_attempt_note
 from functions_task_completeness import CompletenessError, unmet_requirements_note
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
@@ -1928,12 +1929,18 @@ class HarnessExecution:
                 content.append(unused_sources)
             # Deterministic, model-free: what the answer's own check left unmet in an answer
             # that was delivered anyway.
-            unmet = unmet_requirements_note(
+            reports = [
                 step.get("task_completeness") for step in current.get("execution_steps") or []
                 if isinstance(step, dict)
-            ) if prepared else ""
+            ]
+            unmet = unmet_requirements_note(reports) if prepared else ""
             if unmet:
                 content.append(unmet)
+            # What that note does not list for an answer the turn's last attempt delivered
+            # without passing its check (from 1.0.85).
+            final_draft = final_attempt_note(reports) if prepared else ""
+            if final_draft:
+                content.append(final_draft)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never

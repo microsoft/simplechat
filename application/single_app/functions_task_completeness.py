@@ -694,6 +694,11 @@ def stated_gap_requirements(state):
     ]
 
 
+# Set on a check's state on the turn's last attempt (functions_orchestration_final_attempt;
+# from 1.0.85): an answer whose format passed is then delivered whatever the check found.
+FINAL_ATTEMPT_KEY = "final_attempt"
+
+
 def answer_deliverable_with_gaps(state):
     """Whether a check that did not pass leaves an answer that may be delivered with its gaps stated.
 
@@ -701,9 +706,18 @@ def answer_deliverable_with_gaps(state):
     every content requirement it left unmet is one of ``DELIVERABLE_UNMET_STATUSES``, or under
     the check made claim by claim one of ``CLAIM_CHECK_DELIVERABLE_STATUSES``. A presentation
     finding never withholds an answer.
+
+    On the turn's last attempt (``FINAL_ATTEMPT_KEY``) the answer only has to have passed its
+    format rules: no attempt follows that could do better, and before 1.0.85 the turn ended
+    with no answer at all. A check that could not finish is delivered the same way.
     """
     if not isinstance(state, dict) or state.get("status") not in ("incomplete", "verification_unavailable"):
         return False
+    if state.get(FINAL_ATTEMPT_KEY) is True:
+        candidate = state.get("candidate")
+        return (
+            state.get("deterministic_status") == "passed" and isinstance(candidate, str) and bool(candidate.strip())
+        )
     attempts = state.get("attempts") or []
     if (
         state.get("deterministic_status") != "passed" or not attempts
