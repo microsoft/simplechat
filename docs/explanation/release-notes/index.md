@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.62 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.46 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.42 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.38 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.28 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.28 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.27 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.26 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.23 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -458,6 +459,30 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.62)**
+
+#### Bug Fixes
+
+*   **An Agent Turn Continued After A Form Makes The Requested File**
+    *   In one test run, a person asked an agent for a CSV, the agent asked about the CSV's rows and columns in a form, and the continued turn ended with "The agent finished without writing a reply" and no file.
+    *   The first part of the turn tells the agent that the server makes the requested file after the reply. The continuation after a form saved only the agent's text and never made the file. It now runs the same file publication as a first reply, with the turn's own request and the results of both parts of the turn.
+    *   If the agent wrote nothing, the reply names the file that was made, or says that the requested file could not be made from the results the conversation holds. The saved reply records `agent_reply_outcome` (`reply_written`, `owed_file_format`, `file_created`), and so does the log record for an empty continuation.
+    *   (Ref: `route_backend_user_input.py`, `route_backend_chats.py` `finalize_resumed_agent_reply`, `agent_interaction_contracts.py`, `test_agent_paths_run17.py`, `test_guided_user_input_routes.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
+*   **An Agent Is Told Its Own Scope**
+    *   An agent's turn context named only the agent and its model, beside the chat's own search state. With document search off in the chat, an agent whose own action is also called `document_search` asked the person for a handbook its action could read, and an agent asked a question outside its purpose asked for files instead of saying so.
+    *   The turn context now carries `runtime.agent.scope`: the agent's description, each action attached to it (name, type, description and functions, marked callable), and its assigned knowledge as counts and flags. No document ids or tag values are included. The agent's instructions and the chat's search state are unchanged.
+    *   The test agent's own settings were checked and need no change: its question asked for the handbook, which its instruction allows it to search for, and its action already reads the workspace that holds it. The fix document gives the reasoning for each setting.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_agent_turn_scope.py`, `functions_assigned_knowledge.py`, `functions_conversation_context.py`, `semantic_kernel_loader.py`, `agent_logging_chat_completion.py`, `route_backend_chats.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
+*   **An Agent Can Decline A Request Outside Its Scope**
+    *   An agent that may ask the person a question had no other way to interact, so a request outside its purpose could only be met by asking for material. In one test run, an agent asked to reconcile a Treasury ledger asked for the Treasury files.
+    *   Wherever the question form is offered, the agent is now also offered `AgentScope.decline_request(explanation)`. The call is recorded like any action call, so the reply's agent citations carry it as typed data (`declined`, code `outside_agent_scope`), and the agent then writes its reply.
+    *   An empty or over-long explanation goes back to the agent as a typed finding. Log records hold the code and the explanation's length, never its text. Nothing reads the request to decide whether it is in scope; the agent decides from its own description, instructions and scope.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `semantic_kernel_plugins/agent_scope_plugin.py`, `functions_action_credential_continuation.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+
 ### **(v1.0.61)**
 
 #### Bug Fixes
@@ -650,14 +675,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Measured on a test deployment without Redis: 12–17 ms per streamed piece, down from 62–197 ms, and a ~350-word answer in about 11–13 s instead of about 37 s.
     *   Stream timing now reports the source check time and the time to the first answer text (`first_content_ms`).
     *   (Ref: `route_backend_chats.py`, `content_screening/access.py`, `functions_stream_timing.py`, `test_chat_stream_source_recheck_cost.py`, `CHAT_STREAM_SOURCE_RECHECK_SLOWDOWN_FIX.md`)
-
-### **(v1.0.28)**
-
-#### Bug Fixes
-
-*   **A Step After An Answer Is Published Cannot Report It As Failed**
-    *   After a run's answer was published and its record saved, three steps ran before the run was closed: refreshing the conversation's cited documents, mirroring the answer to a shared conversation and reporting token usage. An error one of them did not catch itself, such as a module it could not load, saved the run as failed and told the page its message was not saved, although the answer was published.
-    *   Each of the three steps now runs inside its own guard. An error is logged with its type, where it was raised and the step's stage (`conversation_touch`, `shared_thread_mirror`, `usage_report`). The next step still runs, and the page is told the saved outcome.
-    *   A failed mirror of an answer is now logged with the run's other records, with the run's hashed ids. A question's mirror keeps the collaboration record.
-    *   Codes, the error's type and its code location only: no message text or user identifier.
-    *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_run_endings_after_publish.py`, `ORCHESTRATION_RUN_ENDINGS_AFTER_PUBLISH_FIX.md`)

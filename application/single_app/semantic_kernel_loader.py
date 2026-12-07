@@ -2666,6 +2666,10 @@ def load_single_agent_for_kernel(
             }
             # Don't pass plugins to agent since they're already loaded in kernel
             agent_obj = LoggingChatCompletionAgent(**kwargs)
+            # Imported here as build_assigned_knowledge_runtime_filters is: the knowledge module
+            # reaches the chat routes, which import this loader.
+            from functions_assigned_knowledge import describe_assigned_knowledge
+            agent_obj.assigned_knowledge_scope = describe_assigned_knowledge(agent_cfg)
             if invocation_capture is not None:
                 if agent_obj.instructions != agent_config["instructions"]:
                     invocation_capture.refuse()
@@ -3737,6 +3741,10 @@ def load_semantic_kernel(kernel: Kernel, settings):
                     if agent_config.get("actions_to_load"):
                         kwargs["plugins"] = agent_config["actions_to_load"]
                     agent_obj = LoggingChatCompletionAgent(**kwargs)
+                    # Imported here as build_assigned_knowledge_runtime_filters is: the knowledge module
+                    # reaches the chat routes, which import this loader.
+                    from functions_assigned_knowledge import describe_assigned_knowledge
+                    agent_obj.assigned_knowledge_scope = describe_assigned_knowledge(agent_cfg)
                     
                     # PATCH: Badge global agents
                     if agent_cfg.get('is_global'):
