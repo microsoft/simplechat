@@ -15,6 +15,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The other 89 high-severity alerts were reviewed and dismissed in GitHub with a reason on each: 63 false positives, 24 in test or script code and 2 intended behaviors.
     *   (Ref: `route_backend_conversation_export.py`, `functions_simplechat_operations.py`, `functions_native_audit.py`, `functions_message_block_revisions.py`, `functions_tex_export.py`, `agent_modal_stepper.js`, `chat-conversation-details.js`, `messageText.ts`, `azure_billing_plugin.py`, `CODE_SCANNING_HIGH_SEVERITY_FIX.md`, `test_code_scanning_regex_hardening.py`)
 
+### **(v1.0.87)**
+
+#### Bug Fixes
+
+*   **An Answer That Describes The Turn's Files Is Written After The Files Are Made**
+    *   A plan whose answer step was listed before its export steps ran the answer first, so a confirmation could say "the CSV files are not ready" while the same message listed both files as ready, or its answer check failed because the files did not exist yet (test run 18A, FAA-02 and TRIB-04).
+    *   A compiled plan now runs the answer step after every file step that does not read the answer. A file saved from the answer itself is still made after it. Every declared dependency is kept, and a saved plan runs in the new order too.
+    *   Each step ran on a copy of the run's context whose list of files starts empty, so the answer step and its answer check were never given the files the run had made. They now are: the answer step is told each file's name, format and row count, and that it is listed after the answer.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md`, `test_orchestration_answer_after_files.py`, `test_orchestration_answer_after_files_order.py`)
+
 ### **(v1.0.86)**
 
 #### Bug Fixes

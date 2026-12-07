@@ -6,6 +6,7 @@ order: 120
 category: Version History
 ---
 
+- [Answer Written After the Turn's Files Fix](ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md)
 - [Agent Scope In The Turn Context, A Typed Decline, And Files After A Form Fix](AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md)
 - [A Document Action Reads the Whole Native Inventory of Each Selected Document Fix](NATIVE_INVENTORY_CONTINUATION_FIX.md)
 - [Answer Check Caveats on Correct Answers Fix](ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md)
