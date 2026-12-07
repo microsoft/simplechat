@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.68)**
+### **(v1.0.71)**
 
 #### New Features
 
@@ -28,6 +28,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
     *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
     *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
+### **(v1.0.69)**
+
+#### Bug Fixes
+
+*   **CodeQL Findings From The Development To Staging Merge**
+    *   `foundry_agent_runtime.py`, `functions_web_iq.py` and `test_workflow_chat_execution.py` import `uuid` and call `uuid.uuid4()`, so a patched `uuid.uuid4` is seen there too.
+    *   `functions_orchestration_rendering.py` no longer imports `logging` a second time inside a function.
+    *   In the research capture tests, `_fail_the_last_search` returns an empty list of reads on both of its paths. The guarded-stream test doubles in `test_chat_stream_source_recheck_cost.py` name their first parameter `self`.
+    *   The Cosmos boundary reviews for the two changed modules are kept: only their import fingerprints changed.
+    *   (Ref: `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_rendering.py`, `test_workflow_chat_execution.py`, `test_orchestration_research_capture.py`, `test_chat_stream_source_recheck_cost.py`, `cosmos_response_boundaries.json`)
 
 ### **(v1.0.67)**
 

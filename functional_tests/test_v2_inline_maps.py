@@ -2,7 +2,7 @@
 # test_v2_inline_maps.py
 """
 Functional test for V2 interactive maps from Azure Maps action results.
-Version: 1.0.68
+Version: 1.0.71
 Implemented in: 0.261.223
 Tile token kept through tool-result redaction in: 0.261.224
 
