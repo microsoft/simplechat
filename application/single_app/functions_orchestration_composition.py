@@ -615,11 +615,16 @@ def _delivered_outputs(context, *, images=(), charts=()):
 
 
 def _binding_key(binding):
-    """What an input of a plan step is bound to, the same for every step that reads it (from 1.0.83)."""
+    """What an input of a plan step is bound to, the same for every step that reads it (from 1.0.83).
+
+    ``(source, id, output)``: an output of a step of this plan, ``('step', step_id,
+    output_name)``, or a result an earlier turn made, ``('existing', result_id, None)``. One
+    shape for both, so every key is read the same way.
+    """
     if not isinstance(binding, dict):
         return None
     if isinstance(binding.get('existing_result'), str) and binding['existing_result']:
-        return ('existing', binding['existing_result'])
+        return ('existing', binding['existing_result'], None)
     if isinstance(binding.get('step_id'), str) and isinstance(binding.get('output_name'), str):
         return ('step', binding['step_id'], binding['output_name'])
     return None
