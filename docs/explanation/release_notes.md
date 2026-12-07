@@ -27,6 +27,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `calculation_program_invalid` said "No financial result was published", including on a gate turnaround-time calculation. It now says no calculated result was published.
     *   "Say which rule to use and ask again" was part of the `calculation_rule_undefined` failure itself, so the step list showed it as soon as the step failed, including on attempts the server then retried by itself. The failure now states only what happened. The ask is added to the attempt's reply only, which the page holds back when the server goes on to another attempt.
     *   (Ref: `functions_orchestration_schema.py` `FAILURE_MESSAGES`, `FAILURE_NEXT_STEPS`, `failure_causes`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`)
+### **(v1.0.87)**
+
+#### Bug Fixes
+
+*   **An Answer That Describes The Turn's Files Is Written After The Files Are Made**
+    *   A plan whose answer step was listed before its export steps ran the answer first, so a confirmation could say "the CSV files are not ready" while the same message listed both files as ready, or its answer check failed because the files did not exist yet (test run 18A, FAA-02 and TRIB-04).
+    *   A compiled plan now runs the answer step after every file step that does not read the answer. A file saved from the answer itself is still made after it. Every declared dependency is kept, and a saved plan runs in the new order too.
+    *   Each step ran on a copy of the run's context whose list of files starts empty, so the answer step and its answer check were never given the files the run had made. They now are: the answer step is told each file's name, format and row count, and that it is listed after the answer.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md`, `test_orchestration_answer_after_files.py`, `test_orchestration_answer_after_files_order.py`)
+
 ### **(v1.0.86)**
 
 #### Bug Fixes

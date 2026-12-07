@@ -1974,7 +1974,7 @@ def validate_dependency_plan(
     compiled.update({
         'planner_contract_version': DEPENDENCY_PLAN_CONTRACT_VERSION,
         'deliverables': deliverables,
-        'steps': _workflow_proposals_first(order_dependency_steps(accepted)),
+        'steps': _workflow_proposals_first(answer_after_independent_files(order_dependency_steps(accepted), final_binding)),
         'validation': {'ok': True, 'errors': [], 'repairs': []},
     })
     return compiled
@@ -4206,3 +4206,40 @@ def validate_elicitation_response(elicitation, response):
         return None, errors
 
     return {'action': action, 'content': cleaned}, []
+
+
+def answer_after_independent_files(steps, final_response):
+    """Run the answer step after every render step that does not read it (from 1.0.87).
+
+    ``steps`` are in dependency order. A render step that neither reads the answer nor reads a
+    step computed from it can run before the answer, so it does: the answer is then written
+    with the files the run made, and is never written while they are still to be made. Before,
+    an answer listed ahead of the export steps in the plan ran first and said "the export
+    operation has not run, so the CSV files are not ready" while the same turn made both
+    files (run 18A, FAA-02 and TRIB-04).
+
+    The answer step moves to just after the last such render step, and every step computed
+    from the answer that stood before that place moves with it, in its order. Every other step
+    keeps its place, so every declared edge is kept: nothing that the moved steps read moves
+    after them, and nothing that reads them moves before them. ``final_response`` is the plan's
+    answer binding (``InputBinding``) or the answer step's id; this function sits at the end of
+    the module so that the line numbers the planner fixtures pin stay where they were.
+    """
+    final_step_id = getattr(final_response, 'step_id', final_response)
+    if not isinstance(final_step_id, str) or not any(step['step_id'] == final_step_id for step in steps):
+        return steps
+    after_answer = {final_step_id}
+    for step in steps:
+        if set(step.get('depends_on') or ()) & after_answer:
+            after_answer.add(step['step_id'])
+    independent = [
+        index for index, step in enumerate(steps)
+        if step['capability_id'] == 'render_file' and step['step_id'] not in after_answer
+    ]
+    answer_index = next(index for index, step in enumerate(steps) if step['step_id'] == final_step_id)
+    if not independent or independent[-1] < answer_index:
+        return steps
+    last = independent[-1]
+    moved = [step for step in steps[:last + 1] if step['step_id'] in after_answer]
+    kept = [step for step in steps[:last + 1] if step['step_id'] not in after_answer]
+    return kept + moved + steps[last + 1:]
