@@ -891,6 +891,7 @@ TABULAR_CALCULATION_CONTEXT_MAX_BYTES = 96 * 1024
 # Why a column's distinct text values are not listed: it has more than are listed, the table's
 # budget for listed text is spent, or the preparation's size limit is reached (from 1.0.81).
 TABULAR_TEXT_VALUES_NOT_LISTED = ("more_distinct_values_than_listed", "table_limit", "preparation_limit")
+_MORE_THAN_LISTED, _TABLE_LIMIT, _PREPARATION_LIMIT = TABULAR_TEXT_VALUES_NOT_LISTED
 _NUMERIC_VALUE_KINDS = ("number", "numeric_text", "comma_decimal_text")
 
 
@@ -942,7 +943,7 @@ def _column_values(
             if long_text[column]:
                 entry["text_longer_than_listed"] = long_text[column]
             if listed is None:
-                entry["text_values_not_listed"] = "more_distinct_values_than_listed"
+                entry["text_values_not_listed"] = _MORE_THAN_LISTED
             elif listed:
                 # Text among numbers first, then text columns; each in column order.
                 pending.append((0 if numeric else 1, len(described), entry, listed))
@@ -955,7 +956,7 @@ def _column_values(
         ]
         size = len(json.dumps(values, ensure_ascii=False).encode("utf-8"))
         if size > remaining:
-            entry["text_values_not_listed"] = "table_limit"
+            entry["text_values_not_listed"] = _TABLE_LIMIT
         else:
             remaining -= size
             entry["text_values"] = values
@@ -982,7 +983,7 @@ def withdraw_text_column_listings(datasets, total, limit, measure):
         if total <= limit:
             break
         withdrawn = {key: value for key, value in entry.items() if key != "text_values"}
-        withdrawn["text_values_not_listed"] = "preparation_limit"
+        withdrawn["text_values_not_listed"] = _PREPARATION_LIMIT
         before, after = measure(entry), measure(withdrawn)
         if after < before:
             entry.clear()

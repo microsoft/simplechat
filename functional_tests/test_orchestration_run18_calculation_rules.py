@@ -38,7 +38,6 @@ from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
 
-import functions_tabular_merge as merge  # noqa: E402
 from functions_orchestration_result_contracts import canonical_bytes  # noqa: E402
 from functions_tabular_merge import (  # noqa: E402
     TABULAR_CALCULATION_CONTEXT_MAX_BYTES, TABULAR_TEXT_VALUES_NOT_LISTED, TabularMergeLimits,
@@ -49,6 +48,9 @@ from functions_tabular_relational import (  # noqa: E402
     relational_program_findings, relational_rule_fields_gap, with_operation_version,
 )
 from test_tabular_relational_calculations import field, run, transform  # noqa: E402
+
+# The module itself, for the limits a test reads or patches.
+merge = importlib.import_module("functions_tabular_merge")
 
 
 def _native():
