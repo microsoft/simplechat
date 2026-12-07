@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.75 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.74 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -465,6 +466,20 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.76)**
+
+#### Bug Fixes
+
+*   **Security Updates For Open Dependabot Alerts**
+    *   Application Python packages: cryptography 50.0.0 (from 46.0.7), urllib3 2.8.0, filelock 4.3.0, dnspython 2.9.2, soupsieve 4.0.0, oauthlib 4.0.1 and OpenTelemetry 1.45.2 / 0.66b2 (from 1.43.0 / 0.64b0). These close alerts for the OpenSSL bundled in cryptography wheels, certificate path building, urllib3 proxy TLS and unbounded chunk reads, filelock lock-file races, and denial-of-service issues in dnspython, soupsieve and OpenTelemetry header parsing.
+    *   Moving those packages needed three direct upgrades: msal 1.39.0 (1.33.0 capped cryptography below 48), snowflake-connector-python 4.8.1 (4.7.3 capped filelock below 4) and azure-monitor-opentelemetry 1.8.12 (1.8.9 pinned OpenTelemetry 1.43).
+    *   The bulk loader and database seeder move to msal 1.39.0 and cryptography 50.0.0.
+    *   V2 front end: react-router-dom 7.18.3 (from 6.30.6; no 6.x release has the fixes), vite 6.4.4 and source-map-js 1.2.2. The router setup needed no code change.
+    *   Playwright workspace tests: `@azure/identity` 4.14.1, which brings `@azure/msal-node` 7.2.3.
+    *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
+    *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
+    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)
+
 ### **(v1.0.75)**
 
 #### New Features
@@ -663,20 +678,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   **Missing rules, stated by the author.** An author can also say `missing: "rule"`. The first time, it is given that contract. Said again, the statement stands: the step ends with its own cause, `calculation_rule_undefined`. That cause asks the person for the rule and is not retried automatically.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_result_contracts.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_operations.py`, `test_tabular_relational_calculations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
-
-### **(v1.0.51)**
-
-#### Bug Fixes
-
-*   **The Answer Check Reads The Answer's Parts And The Person's Own Request**
-    *   In one test run, the check that reads an answer claim by claim passed 29 of its 448 checks and ended 137 of the run's 159 failed runs. Answers it let through could show a correction's raw JSON (`{"candidate": ...}`), empty charts, table columns and sections, or a caveat that listed the planner's own instruction lines as things the person asked for.
-    *   The server now numbers the answer's parts by the grammar of Markdown (each sentence, table cell, heading, fenced block, chart and image), or a JSON answer's values, and the check labels them by number. Nothing is copied, so a copy that differs by a character no longer ends the check, and every part is checked.
-    *   What the answer must cover comes from the person's own request and what the approved plan has this answer provide. The planner's instruction to the step is not read. What another step provides, a workflow proposal card and what cannot be provided here are not counted as missing.
-    *   Each finding counts once: a requested item is missing only when no part of the answer addresses it.
-    *   The step's knowledge basis decides what needs a supporting source. A general-knowledge answer's values need none; what the answer says the person or the conversation said always does.
-    *   Every finding goes back to the answer step, which writes the answer again from its inputs. It is given the earlier answer and each finding in the answer's own words, with the source's words for a contradiction. The edit that removed what it could not confirm is gone. A correction that leaves a chart, table column, section, list item or JSON value without content is returned once; if it empties one again, it is set aside and the earlier answer is kept.
-    *   A correction of a text answer replies with the object `{"candidate": text}`, which the server reads, in a chat and in a saved workflow. A reply that is not that object is asked for once more; a second ends the correction (`candidate_object_required`).
-    *   Only a claim a source contradicts withholds an answer. An answer with missing items, unsupported claims or uncertain requirements is delivered with the caveat after it, which names the person's words or the answer's. A report another step wrote is delivered with its caveat under the rule of the check that was made, where any finding used to withhold it.
-    *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
