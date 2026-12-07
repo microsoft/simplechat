@@ -2,7 +2,7 @@
 # test_azure_maps_marker_photos_and_fields.py
 """
 Functional test for photos and labelled fields on Azure Maps markers.
-Version: 1.0.52
+Version: 1.0.60
 Implemented in: 0.261.225
 
 This test ensures that:

@@ -1,7 +1,7 @@
 # test_orchestration_planner_contract_recovery.py
 """
 Functional regressions for effective planner contracts and document action binding.
-Version: 1.0.11
+Version: 1.0.55
 Implemented in: 0.261.419; 0.261.422
 Source-schema preflight and native semantic correction added in: 0.261.439
 Column preflight and content-free schema locations added in: 0.261.443
@@ -10,6 +10,7 @@ Effective-limit and protocol recovery added in: 0.261.445
 Prepared multi-source admission added in: 0.261.446
 Unselected source returned to the planner, never accepted: 0.261.481
 The stack step among the operations a rejected step is told it may use: 1.0.11
+Every one of the 18 operations a rejected step is told it may use: 1.0.55
 
 Real registry, planner, validation, source preparation and logger owners run with
 external model/storage I/O isolated. A corrected draft must retain the original
@@ -694,7 +695,8 @@ def test_a_relational_schema_rejection_names_the_step_and_what_is_allowed(planni
     elif fault == "unknown_operation":
         assert (
             '"allowed_values": ["join", "filter", "derive", "project", "aggregate", '
-            '"allocate", "cumulative_sum", "split", "stack"]'
+            '"allocate", "cumulative_sum", "split", "stack", "sort", "rank", "top_n", "distinct", '
+            '"window", "unpivot", "pivot", "allocate_sequential", "resolve_chain"]'
         ) in repair
     elif fault == "derive_with_several_faults":
         marker = "Content-free diagnostics: "

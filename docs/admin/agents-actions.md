@@ -342,7 +342,7 @@ Values outside the range are clamped on save rather than rejected.
 
 ### Shared Map Server {#shared-map-server-card}
 
-Since **1.0.52**, the Azure Maps action can use SimpleChat's shared map server
+Since **1.0.60**, the Azure Maps action can use SimpleChat's shared map server
 instead of Azure Maps directly. With it, each conversation gets one live map that
 agents add to over several turns, in phases, and people follow it in a panel
 beside the chat. Each action chooses its **Map source**; this section connects
