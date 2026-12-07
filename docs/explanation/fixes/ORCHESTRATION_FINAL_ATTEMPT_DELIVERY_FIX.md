@@ -15,7 +15,7 @@ Test run 18A (build 1.0.64) had 18 such failures, against 10 in run 18. Two case
 
 **Root cause.** The delivered-with-gaps rule (`answer_deliverable_with_gaps`) delivers an answer whose check left something missing or uncertain. It still withholds an answer whose check found a claim that a source contradicts. Under the check made on the whole answer, it also withholds an unsupported claim. An attempt with no attempt after it applied the same rule as every earlier attempt, so the answer was withheld once more. Nothing then followed that could deliver it.
 
-**Why each case failed.** Both are recorded from the saved runs:
+**Why each case failed.** From the saved runs and the run's telemetry:
 
 - **The Excel worksheet.** On all three attempts the claim check gave the requirement "Every claim of the answer holds against what it was written from" the verdict `conflicting`. In the first two attempts the contradicted claim was one identifier-style term. In the third, it was a sentence saying some fields remain unknown until they are validated. The answer passed its format rules every time and met every requested item. Only the contradiction verdict withheld it, and with it the workbook.
 - **The Word review copy.** All three attempts were withheld by one `conflicting` verdict, on the sentence "All twelve kits are fully accepted in the supplied review file."
