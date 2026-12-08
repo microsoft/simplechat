@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.98 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.97 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.96 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.95 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.87 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.86 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.83 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.82 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.78 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.76 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -480,6 +481,29 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.98)**
+
+#### Bug Fixes
+
+*   **A Document Search Step That Met A Rate Limit Runs Again Without Confirmation**
+    *   In run 19 an orchestration step that ran a Document Search action got an HTTP 429 (FAA-11). Recovery waited for the person to confirm the step, because Document Search was not on the list of action types that only read. So the turn had no answer.
+    *   All four Document Search functions were read: search, chunk retrieval, the accessibility report and the summary. Each only reads. The accessibility report can also rebuild a missing Excel inventory cache from the workbook itself.
+    *   Document Search, under every type name the app already accepts for it, is now on that list. A failed step of it runs again as a Yamcs step does.
+    *   A test fails if the plugin ever gains a function, until that function has been read.
+    *   (Ref: `functions_action_manifest.py`, `document_search_plugin.py`, `test_run19_provider_throttling.py`, `PROVIDER_THROTTLING_AND_YAMCS_QUALIFIED_NAMES_FIX.md`)
+*   **Classic Chat Waits Out A Rate Limit Once Before Giving Up**
+    *   In run 19 the model deployment was over its quota for about seven minutes (WEB-01). Classic chat retried for only a few seconds, as the SDK does, so it saved no reply.
+    *   When the provider says to come back later, classic chat now waits once and then makes the request again. The wait is the provider's Retry-After, or a minute for a rate limit that gives none. Orchestration already waited this way.
+    *   During the wait the page shows "The model service asked to wait; trying again in N seconds." The stream's keep-alive holds the connection. Cancelling ends the wait.
+    *   The rate-limit message is shown only if the second request also fails.
+    *   A rate limit on a message with images no longer makes classic chat drop the images and retry.
+    *   (Ref: `route_backend_chats.py`, `functions_orchestration_model_failures.py`, `test_run19_provider_throttling.py`)
+*   **Yamcs Functions Say Up Front That Parameter Names Must Be Qualified**
+    *   In run 19 a Yamcs refusal listed the qualified name the agent needed, and the agent still answered without calling again (AGT-02).
+    *   `get_parameter_values`, `describe_parameter` and `list_parameter_history` now say in their own descriptions that a parameter is named by its qualified name, never in words, and that `list_parameters` returns those names. Each function's name argument says the same.
+    *   The refusal now says to make the call again with the qualified names. The plugin does not guess or match names, and agent configurations are unchanged.
+    *   (Ref: `yamcs_plugin.py`, `test_run19_provider_throttling.py`)
+
 ### **(v1.0.97)**
 
 #### Bug Fixes
@@ -673,35 +697,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The attempt is known to be the last from typed state only: the round limit and the attempt's index. If the attempt would still check the answer once more, that check runs first. Earlier attempts are unchanged.
     *   In both run 18A cases the check withheld the answer over one contradicted claim. Since 1.0.83 such a claim is delivered with the difference stated. The Word review copy was planned from an instruction about how to present the review. No typed fact records whether a file was asked for, so that cause is recorded in the fix document and not changed here.
     *   (Ref: `functions_orchestration_final_attempt.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_FINAL_ATTEMPT_DELIVERY_FIX.md`, `test_orchestration_final_attempt_delivery.py`)
-
-### **(v1.0.83)**
-
-#### Bug Fixes
-
-*   **A Contradiction The Answer Check Finds Is Delivered With The Difference Stated**
-    *   In test run 18, four turns ended as failed after the final answer check found one contradicted claim, and the attempt that started next checked the same answer again. One of them lost its whole answer over one statement.
-    *   By the project owner's decision (2026-12-07), a contradiction is not a failure. The answer step still gets its correction round. If the difference remains, the answer is delivered in the same attempt: the step does not fail and no further attempt starts.
-    *   The note after the answer states each difference first, under "A final check found where this answer differs from what it was written from:", as `The answer says "..." (column, row); a source says "...".` What could not be confirmed follows under its own heading, as before. Each part holds at most 8 lines.
-    *   The check made on the whole answer, used when Check Answers Claim By Claim is off, is unchanged. A broken format still withholds an answer.
-    *   Logging: `Answer delivered with unmet requirements stated.` adds `difference_count`. Records saved by the previous version of the check are not reused.
-    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
-
-*   **The Answer Check No Longer Checks The Answer's Own Content As A Claim About Its Sources**
-    *   A proposal is not asked of the evidence, and one that rests on nothing holds under every knowledge basis. The new accountable role an answer gave each item at the person's request, and the records an answer listed to request, had been contradicted or left unconfirmed by the sources they change.
-    *   A statement about the run's own work is asked with the run's record and the results the answer step reads. The record now names what each step reads and the file each render step makes, whether or not it has run yet. A description of the CSV a later step exports had been checked against an empty list of files.
-    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
-
-*   **Caveats Name A Record By Its ID And A Column By Its Header**
-    *   A caveat quoted a value of a CSV output bare, such as `"prior-reviewer-request-signed-closure"`, with nothing to say what it was. A value of a records output is now named by its column and its row, as `"..." (supporting_record, prior-reviewer-request-signed-closure)`. The row is named by the row's key column, and a cell of that column by its row number.
-    *   A cell in a Markdown table's first column now has its row number.
-    *   No path or internal field name is shown. The answer step is still given the path with each finding.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
-
-*   **An Answer That States A Gap Gathers Again Even When It Is Delivered With A Note**
-    *   In test run 18A, with "Gather again when the answer states a gap" on, three first turns stated a gap and were delivered without gathering again, and nothing recorded why. One also had a claim no source supported, and only an answer whose check passed could be held. Two gave one of the figures asked for and said the others were not in the retrieved material, and the check recorded the item as answered.
-    *   When the attempt may hold its answer, an answer whose check says it met a requirement by stating a gap is now held to gather again, whether or not its other requirements were met. A difference or a claim no source supports does not stop the hold, and the answer is still delivered with its note, never as a failure. When no plan gathers more, the next attempt delivers it from its saved check with no model call.
-    *   Under the claim check, a requested item that the answer says, in whole or in part, is not in what was gathered is met by a stated gap. Its reason quotes the answer's statements with their column and row, and the planner is given it. This is read from the check's labels, the items each claim addresses and its verdicts, never from the wording.
-    *   An answer that states a gap and is not held says why: `gather_again_skipped` on its check report (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`), an `answer_states_gap` observation in the turn's record with outcome `delivered`, and the log line `Answer states a gap in what was gathered and is delivered without gathering again.` A held answer's observation has outcome `held`.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
