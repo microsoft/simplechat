@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.83
+Version: 1.0.96
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -10,7 +10,8 @@ structured output, proposals, statements about the run's own work, delivered out
 written for the reader as providing items); 1.0.83 (a contradiction is delivered with the
 difference stated, a proposal is not asked of the evidence, a statement about the run's own work
 is asked with the results the step reads, a cell is named by its column and row, and an item
-stated as not found in part is met by a stated gap)
+stated as not found in part is met by a stated gap); 1.0.96 (a page of the public web stands for
+a claim only when it states it of what the claim names, or a piece links the two)
 
 ## Overview
 
@@ -60,6 +61,12 @@ History:
   of a records output is named by its column and row. After test run 18A, a requested item the
   answer says, in whole or in part, that what was gathered does not hold is met by a stated gap,
   so Gather Again sees it.
+- 1.0.96 acted on test run 19
+  ([ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md](../fixes/ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md)).
+  A forecast page for a town supported "the forecast for the exercise area", a place only the
+  person's documents named, and nothing linked the two. A verdict that rests on a page of the
+  public web now says whether the page states it of what the claim names, or which piece links
+  them.
 
 Dependencies: the answer check (`enable_chat_orchestration_completeness_check`).
 
@@ -139,6 +146,18 @@ verdict of its piece. Nothing is left out. Only a part that cannot be divided an
 ends the check as one that could not be made. At most 24 evidence calls are made for one check;
 a check that would need more ends as one that could not be made (`completeness_context_limit`,
 rule `evidence_call_limit`).
+
+**Pages of the public web** (from 1.0.96). A piece produced by `web_search`, `url_fetch` or
+`deep_research` (`public_web_results` in the registry) is a page of the public web, named by the
+capability that produced it and never by its content. A call that holds one names it in
+`web_pieces`, adds `WEB_PIECES_POLICY` to its policy, and asks two more fields of every verdict:
+`same_subject`, whether the page states it of the very place, organization, person, event or
+thing the claim names, and `link`, the piece of the call that states that what the page is about
+is what the claim names, or an empty string. A verdict of supports or contradicts on a page with
+`same_subject` false and no other piece as its link is silent, and the page is kept as
+`unlinked`: such a page knows nothing of the person's own material, and does not bear on the
+claim. An unsupported claim's finding names its `unlinked` pages, and the answer step is told
+what they are. A call with no page of the web is asked as before, with the same schema.
 
 **Every reply is checked.** Every part must have a label, a continuation must follow the part
 before it in the same block, every claim must have a verdict, and a verdict must name a piece of
@@ -283,7 +302,7 @@ evidence, which removed what it could not confirm and left empty tables, charts 
   again.
 - A proposal, which has no verdicts, keeps its judgment while it and the claims it rests on are
   unchanged (from 1.0.83).
-- A check record saved under an earlier version of the check (before 1.0.83, version 4 or
+- A check record saved under an earlier version of the check (before 1.0.96, version 5 or
   lower) is neither resumed nor carried, and items listed by an earlier version are listed again
   from the request.
 
@@ -449,6 +468,10 @@ the correction and the answer step that existed before.
   coverage remark or a contradicted statement is not; which checks give their stated gaps; and
   full turns whose answer states a gap and differs from a source, held and then delivered with
   the difference, or delivered at once with the skip recorded.
+- `functional_tests/test_orchestration_gather_again_new_gather.py` (1.0.96): a page of the
+  public web that states a claim of something else with nothing linking it, a linked page, a page
+  of the same subject, a contradiction from an unlinked page, evidence with no page of the web,
+  the strict reading of the new fields, and which inputs are pages of the web, by producer.
 - `functional_tests/test_orchestration_answer_redesign.py` (20 tests): what the answer step is
   given for each kind of finding, a missing item, a finding that comes back unchanged, a
   retained final answer, a broken format, every part numbered and labeled, a labels reply that

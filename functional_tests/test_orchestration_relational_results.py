@@ -252,6 +252,10 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # again with what the author's last program lacks to state it; another rule stands;
         # the same refusal given twice ends the step.
         "rule_stated_again", "rule_stands", "rule_repeated_unchanged",
+        # 1.0.95 (run 19, TRE-14 and TRE-10): a rule stated again that the last program already
+        # states fully is answered with the finding that program was returned for; a next
+        # attempt starts from that program and finding, not from the refused statement.
+        "rule_after_program_finding", "prior_attempt_refused_after_program",
     ],
 )
 def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(monkeypatch, mutation):
@@ -445,6 +449,25 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 }})
             if mutation == "statement_unnamed":
                 return json.dumps({"cannot_be_written": {"reason": "It cannot be done."}})
+            if mutation == "rule_after_program_finding":
+                # TRE-14 t1: the rule is stated (call 1), then declared fully in a program that
+                # has another finding, a column the input does not hold (call 2). The author
+                # states the declared rule again twice (calls 3, 4), then corrects the column.
+                rule = {"missing": "rule", "name": "materiality threshold", "reason": "No source states one."}
+                if len(calls) in (1, 3, 4):
+                    return json.dumps({"cannot_be_written": {
+                        **rule, **({"reason": "Still no source states one."} if len(calls) == 4 else {}),
+                    }})
+                declared = deepcopy(spec)
+                declared["rules_not_defined"] = [{
+                    "name": rule["name"], "reason": rule["reason"], "fields": ["material"],
+                }]
+                declared["output"]["fields"].append({
+                    "name": "material", "type": "boolean", "nullable": True, "expression": {"value": None},
+                })
+                if len(calls) == 2:
+                    declared["steps"][0]["on"][0]["right"] = "catalog.missing"
+                return json.dumps(declared)
             if (mutation or "").startswith("rule_"):
                 # TRIB-04 a1: the rule is stated, then declared in a program whose output does
                 # not write the field it names, then stated again, then declared correctly.
@@ -538,6 +561,18 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 "step_index": 0, "program": rejected,
                 "feedback": {"missing_columns": ["catalog.missing"]},
             }
+            if mutation == "prior_attempt_refused_after_program":
+                # TRE-14 a1 ended on the declared rule stated again, after its program was
+                # returned for a column the input does not hold. The refusal holds that finding.
+                last_failure = {
+                    "category": "relational_statement_refuted", "check": "statement_rule_declarable",
+                    "step_index": 0, "program": rejected,
+                    "feedback": {"rule": "materiality threshold", "statement_made_again": True},
+                    "program_finding": {
+                        "category": "relational_column_missing", "check": "column_missing",
+                        "step_index": 0, "feedback": {"missing_columns": ["catalog.missing"]},
+                    },
+                }
             if mutation == "prior_attempt_repeated":
                 # The finding exactly as the previous attempt saved it, so that meeting it
                 # again is recognised: the one the validator raises for this program.
@@ -753,6 +788,33 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                     input_fingerprint=fingerprint(runtime.step, runtime.context),
                 )
                 assert saved["program"]["rules_not_defined"][0]["name"] == "currency conversion basis"
+            elif mutation == "rule_after_program_finding":
+                # Before 1.0.95 each restatement was told only that the rule was declarable,
+                # which the program already did, and TRE-14 spent its calls on it. Now each
+                # refusal carries the finding the last program was returned for, and the
+                # author's next program corrects it.
+                assert result["status"] == "completed", result
+                assert len(calls) == 5 and not stated
+                assert checked == [("statement_rule_declarable", False)] + [("statement_rule_declarable", True)] * 2
+                assert "check column_missing" in prompts[2]["instructions"]
+                for later in prompts[3:5]:
+                    feedback = later["rejection"]["feedback"]
+                    assert feedback["statement_made_again"] is True
+                    assert feedback["last_program_states_this_rule"] is True
+                    assert feedback["last_program"]["rule_fields_gap"] == []
+                    finding = feedback["last_program_finding"]
+                    assert (finding["category"], finding["check"]) == ("relational_column_missing", "column_missing")
+                    assert finding["feedback"]["missing_columns"] == ["catalog.missing"]
+                    assert "last_program_finding" in feedback["what_blocks_the_last_program"]
+                    assert later["rejected_program"]["steps"][0]["on"][0]["right"] == "catalog.missing"
+                given = [item for item in failures if "last_program_finding_given" in (item or {})]
+                assert [item["last_program_finding_given"] for item in given] == [False, True, True]
+                saved = checkpoint_store.load_lowering_state(
+                    runtime.step["step_id"], binding=binding,
+                    input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert saved["program"]["steps"][0]["on"][0]["right"] == spec["steps"][0]["on"][0]["right"]
+                assert saved["program"]["rules_not_defined"][0]["name"] == "materiality threshold"
             elif mutation == "rule_stands":
                 # Another rule, after the author was given the program part, is a statement
                 # the server cannot refute: it stands as its own outcome, not retried.
@@ -867,7 +929,16 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert result["status"] == "completed", result
             carried = [item for item in failures if (item or {}).get("stage") == "tabular_program_lowering"
                        and "calls_used" not in (item or {}) and "correction_category" in (item or {})]
-            if mutation == "prior_attempt":
+            if mutation == "prior_attempt_refused_after_program":
+                # Before 1.0.95 the refusal was carried and the next author stated the rule
+                # again. Now it starts from the program and the finding it was returned for.
+                assert len(calls) == 1
+                assert prompts[0]["rejected_program"]["steps"][0]["on"][0]["right"] == "catalog.missing"
+                assert "check column_missing" in prompts[0]["instructions"]
+                assert prompts[0]["rejection"]["feedback"] == {"missing_columns": ["catalog.missing"]}
+                assert "program_finding" not in json.dumps(prompts[0]["rejection"])
+                assert len(carried) == 1 and carried[0]["correction_category"] == "relational_column_missing"
+            elif mutation == "prior_attempt":
                 # The first call of the new attempt is given the previous attempt's last
                 # program and what it was told, and uses none of this attempt's calls for it.
                 assert len(calls) == 1

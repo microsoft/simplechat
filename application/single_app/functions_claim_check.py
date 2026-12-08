@@ -77,9 +77,10 @@ from copy import deepcopy
 # proposal and a statement about the run's own work are kinds of their own, and items name
 # the outputs the run delivers. 5 from 1.0.83: a value of a records output and a cell of a
 # table's first column have their column and row, a proposal is not asked of the evidence, and
-# a statement about the run's own work is asked with the results the step reads. A record saved
-# under an earlier version is not used.
-CLAIM_CHECK_VERSION = 5
+# a statement about the run's own work is asked with the results the step reads. 6 from 1.0.96:
+# a verdict that rests on a page of the public web says whether the page states it of what the
+# claim names, or which piece links them. A record saved under an earlier version is not used.
+CLAIM_CHECK_VERSION = 6
 # How a satisfied requirement was met. The answer check reads these from here.
 MET_BY_ANSWER = "answer"
 MET_BY_STATED_GAP = "stated_gap"
@@ -233,6 +234,18 @@ the record changes it.
 piece is the name of the piece that supports or contradicts the claim, or an empty string.
 wording is the piece's own words for a contradiction, copied from it, or an empty string.
 Return only the JSON object the response format describes."""
+
+# Added to ASK_POLICY for a call that holds a page of the public web (from 1.0.96). The server
+# names those pieces from the capability that produced them, never from their content. In run 19
+# (OWEB-06) a forecast page for another town supported "the forecast for the exercise area",
+# a place only the person's documents name, and nothing linked the two.
+WEB_PIECES_POLICY = """web_pieces names the pieces of this request that are pages of the public web,
+which know nothing of the person's own material. For a claim whose verdict is supports or
+contradicts and whose piece is in web_pieces, same_subject is true when that piece states what it
+states of the very place, organization, person, event or thing the claim names, and false when it
+states it of something else. link is then the name of the piece of this request that states that
+what the web piece is about is what the claim names, or an empty string when no piece states it.
+For any other verdict same_subject is true and link is an empty string."""
 
 FOLLOWS_POLICY = """For each conclusion or proposal say whether it follows from the claims it rests on,
 taking those claims as true. A proposal follows when those claims are reasons for what it proposes.
@@ -938,7 +951,17 @@ def labels_response_format(units, item_ids):
     })
 
 
-def verdicts_response_format(claim_ids, pieces):
+def verdicts_response_format(claim_ids, pieces, web=()):
+    """One verdict for each claim of a call. A call that holds a page of the public web (``web``)
+    also asks, for each verdict, ``same_subject`` and ``link`` (``WEB_PIECES_POLICY``; from 1.0.96)."""
+    properties = {
+        "verdict": {"type": "string", "enum": list(VERDICTS)},
+        "piece": {"type": "string", "enum": ["", *pieces]},
+        "wording": {"type": "string"},
+    }
+    if web:
+        properties["same_subject"] = {"type": "boolean"}
+        properties["link"] = {"type": "string", "enum": ["", *pieces]}
     return _strict("claim_verdicts", {
         "type": "object", "additionalProperties": False, "required": ["verdicts"],
         "properties": {"verdicts": {
@@ -946,12 +969,8 @@ def verdicts_response_format(claim_ids, pieces):
             "properties": {claim_id: {"$ref": "#/$defs/verdict"} for claim_id in claim_ids},
         }},
         "$defs": {"verdict": {
-            "type": "object", "additionalProperties": False, "required": ["verdict", "piece", "wording"],
-            "properties": {
-                "verdict": {"type": "string", "enum": list(VERDICTS)},
-                "piece": {"type": "string", "enum": ["", *pieces]},
-                "wording": {"type": "string"},
-            },
+            "type": "object", "additionalProperties": False, "required": list(properties),
+            "properties": properties,
         }},
     })
 
@@ -1113,7 +1132,15 @@ def claims_from_labels(units, labels):
     return claims, parts, dropped
 
 
-def normalize_verdicts(reply, claim_ids, pieces):
+def normalize_verdicts(reply, claim_ids, pieces, web=()):
+    """The verdicts an evidence call gave, one for each of its claims.
+
+    ``web`` are the pieces of the call that are pages of the public web (from 1.0.96). A
+    verdict that rests on one, from a page that states it of something other than what the
+    claim names (``same_subject`` false), stands only with a ``link``: another piece of the call
+    that states the two are the same. Without one the page does not bear on the claim, so the
+    verdict is silent, and ``unlinked`` keeps the page's name for the record.
+    """
     reply = _object(reply, "completeness_report_invalid")
     verdicts = reply.get("verdicts")
     if type(verdicts) is not dict or set(verdicts) != set(claim_ids):
@@ -1123,16 +1150,24 @@ def normalize_verdicts(reply, claim_ids, pieces):
         raw = verdicts[claim_id]
         verdict = raw.get("verdict") if isinstance(raw, dict) else None
         piece = raw.get("piece") if isinstance(raw, dict) else None
-        if verdict not in VERDICTS or not isinstance(piece, str):
+        # Asked only in a call that holds a page of the public web, and then required.
+        same = raw.get("same_subject") if isinstance(raw, dict) and web else True
+        link = raw.get("link") if isinstance(raw, dict) and web else ""
+        if verdict not in VERDICTS or not isinstance(piece, str) or type(same) is not bool or not isinstance(link, str):
             raise ClaimCheckError("completeness_report_invalid", details={"reply_rule": "verdict_invalid"})
-        if verdict != "silent" and piece not in pieces:
+        if (verdict != "silent" and piece not in pieces) or (link and link not in pieces):
             # A verdict that names no piece of this call is not one the evidence gave.
             raise ClaimCheckError("completeness_evidence_invalid", details={
                 "evidence_rule": "evidence_reference_unknown",
             })
+        if verdict != "silent" and piece in web and same is False and link in ("", piece):
+            # The page states it of something else, and no piece says that is what the claim names.
+            result[claim_id] = {"verdict": "silent", "piece": "", "wording": "", "unlinked": piece}
+            continue
         result[claim_id] = {
             "verdict": verdict, "piece": piece if verdict != "silent" else "",
             "wording": _text(raw.get("wording"), WORDING_CHARS) if verdict == "contradicts" else "",
+            **({"link": link} if verdict != "silent" and piece in web and same is False else {}),
         }
     return result
 
@@ -1160,20 +1195,29 @@ def decide(claims, verdict_sets, conclusions, *, basis):
     basis, and a proposal is decided by the claims it rests on (from 1.0.56; from 1.0.83 it has
     no verdicts, and one that rests on nothing holds). Returns ``{claim_id: {"holds",
     "finding", "pieces", "wording"}}`` where ``finding`` is None for a claim that holds, else
-    ``unsupported``, ``contradicted`` or ``does_not_follow``.
+    ``unsupported``, ``contradicted`` or ``does_not_follow``. From 1.0.96 an outcome may also
+    have ``links``, the pieces that tie a web page to what the claim names, and an unsupported
+    one ``unlinked``, the web pages that stated it of something else with nothing linking them.
     """
     needs = _NEEDS_SUPPORT.get(basis, _NEEDS_SUPPORT_SOURCES) | {WORK}
-    outcomes, supported = {}, set()
+    outcomes, supported, unlinked = {}, set(), {}
     # A proposal has no verdicts: it is not asked of the evidence (from 1.0.83).
     for claim in claims:
         answers = [verdicts[claim["id"]] for verdicts in verdict_sets if claim["id"] in verdicts]
         against = [answer for answer in answers if answer["verdict"] == "contradicts"]
         support = [answer for answer in answers if answer["verdict"] == "supports"]
+        # A page of the public web that states it of something else, with no piece linking the
+        # two, was given as silent (``normalize_verdicts``; from 1.0.96). Kept for the record.
+        unlinked[claim["id"]] = sorted({answer["unlinked"] for answer in answers if answer.get("unlinked")})
         outcome = {
             "holds": False, "finding": None,
             "pieces": sorted({answer["piece"] for answer in (against or support) if answer["piece"]}),
             "wording": against[0]["wording"] if against else "",
         }
+        links = sorted({answer["link"] for answer in (against or support) if answer.get("link")})
+        if links:
+            # The pieces that state that what a web page is about is what the claim names.
+            outcome["links"] = links
         if support:
             supported.add(claim["id"])
         if against:
@@ -1220,6 +1264,10 @@ def decide(claims, verdict_sets, conclusions, *, basis):
     for claim_id in pending:
         # Conclusions that rest on each other in a circle rest on nothing they could hold by.
         outcomes[claim_id].update(holds=False, finding="unsupported")
+    for claim_id, pages in unlinked.items():
+        if pages and outcomes[claim_id]["finding"] == "unsupported":
+            # The web pages that stated it of something else (from 1.0.96).
+            outcomes[claim_id]["unlinked"] = pages
     return outcomes
 
 
@@ -1291,6 +1339,8 @@ def claim_findings(claims, outcomes, items, addressed):
             **({"why": outcome["wording"]} if outcome["finding"] == "does_not_follow" and outcome["wording"] else {}),
             **({"rests_on": [by_id[other]["text"] for other in claim["rests_on"]]}
                if claim["kind"] in RESTING_KINDS and claim["rests_on"] else {}),
+            # Pages of the public web that state it of something else, nothing linking the two (from 1.0.96).
+            **({"unlinked": list(outcome["unlinked"])} if outcome.get("unlinked") else {}),
         })
     for item in items:
         if item["id"] not in addressed:
@@ -1324,7 +1374,7 @@ def correction_actor(findings):
 
 _ANSWER_FINDING_KEYS = (
     "kind", "requested_item", "asked", "sentence", "where", "source_wording", "pieces", "rests_on", "why",
-    "structure", "name", "count", "rule",
+    "structure", "name", "count", "rule", "unlinked",
 )
 
 
@@ -1687,12 +1737,14 @@ def delivered_outputs(delivered):
     return found
 
 
-def _ask_claims(pieces, claims, ask, record, marked, evidence, remember):
+def _ask_claims(pieces, claims, ask, record, marked, evidence, remember, web=frozenset()):
     """Ask what ``pieces`` say about ``claims``, in as many calls as they need.
 
     Each answer is kept in ``record["verdicts"]`` by the pieces and claims it was asked about,
-    so a check entered again does not ask it twice. Returns the names of the pieces that were
-    divided to fit.
+    so a check entered again does not ask it twice. ``web`` names the pieces that are pages of
+    the public web: a call that holds one, or a part of one, names them in ``web_pieces`` and
+    asks ``WEB_PIECES_POLICY`` of each verdict (from 1.0.96). Returns the names of the pieces
+    that were divided to fit.
     """
     divided = set()
     if not pieces or not claims:
@@ -1717,17 +1769,26 @@ def _ask_claims(pieces, claims, ask, record, marked, evidence, remember):
                 raise ClaimCheckError("completeness_context_limit", details={
                     "context_limit_rule": LIMIT_CALLS, "evidence_key_count": len(evidence),
                 })
+            # The pages of the public web in this call, named as the call names them (a part of a
+            # piece is named after it).
+            pages = [name for name in names if origins.get(name, name) in web]
             try:
-                reply = ask(ASK_POLICY, {"answer": marked, "claims": chunk_claims, "evidence": group},
-                            "completeness_claim_evidence", verdicts_response_format(chunk_ids, names))
+                reply = ask(
+                    f"{ASK_POLICY}\n{WEB_PIECES_POLICY}" if pages else ASK_POLICY,
+                    {"answer": marked, "claims": chunk_claims, "evidence": group,
+                     **({"web_pieces": pages} if pages else {})},
+                    "completeness_claim_evidence", verdicts_response_format(chunk_ids, names, pages),
+                )
             except Exception as error:
                 if budget_refused(error):
                     record["refused"].append(key)
                 raise
-            verdicts = normalize_verdicts(reply, chunk_ids, names)
+            verdicts = normalize_verdicts(reply, chunk_ids, names, pages)
             for verdict in verdicts.values():
                 # A verdict that named a part of a piece is a verdict of that piece.
-                verdict["piece"] = origins.get(verdict["piece"], verdict["piece"])
+                for field in ("piece", "link", "unlinked"):
+                    if verdict.get(field):
+                        verdict[field] = origins.get(verdict[field], verdict[field])
             record["verdicts"][key] = verdicts
             remember()
             return verdicts
@@ -1740,7 +1801,7 @@ def _ask_claims(pieces, claims, ask, record, marked, evidence, remember):
 def assess_claims(
     candidate, *, instruction, contract, evidence, invoke, saved=None, save=None, problem=None,
     obligations=(), stated_gaps=False, max_payload_bytes=None, on_call=None, items=None, server_owned=(),
-    delivered=(), run_record=None, results=(),
+    delivered=(), run_record=None, results=(), public=(),
 ):
     """Check one answer claim by claim. Returns ``(requirements, record)``.
 
@@ -1766,12 +1827,23 @@ def assess_claims(
     with the run's record and those results, which are the run's own outputs, and with neither
     it is unsupported. A proposal is not asked of the evidence: it is the answer's own, judged by
     the claims it rests on (``decide``).
+
+    From 1.0.96: ``public`` names the pieces of ``evidence`` that are pages of the public web,
+    by the capability that produced them. A claim such a page supports or contradicts stands on
+    it only when the page states it of what the claim names, or another piece links the two:
+    a forecast for one town is not the forecast for a site the person's documents name.
     """
     own = sorted(
         name for name in dict.fromkeys(results or ())
         if isinstance(name, str) and isinstance(evidence, dict) and name in evidence and name != RUN_RECORD_PIECE
     )
-    evidence_digest = _digest([evidence, run_record, own])
+    web = frozenset(
+        name for name in public or ()
+        if isinstance(name, str) and isinstance(evidence, dict) and name in evidence and name != RUN_RECORD_PIECE
+    )
+    # The pages of the web are part of what the evidence is: the same evidence asked with them
+    # is asked other questions. An answer with none keeps the digest it always had.
+    evidence_digest = _digest([evidence, run_record, own, *([sorted(web)] if web else [])])
     json_text = json_candidate(contract)
     content = answer_content(contract) if json_text else None
     units, marked = number_answer(
@@ -1887,7 +1959,7 @@ def assess_claims(
             [claim for claim in asked if claim["kind"] == WORK],
         ),
     ):
-        divided.update(_ask_claims(judged_by, judged, ask, record, marked, evidence, remember))
+        divided.update(_ask_claims(judged_by, judged, ask, record, marked, evidence, remember, web=web))
     verdict_sets = [*record["verdicts"].values(), *record["carried"]]
     answered = {
         claim_id for verdicts in verdict_sets for claim_id, verdict in verdicts.items()
@@ -1931,6 +2003,10 @@ def assess_claims(
         "asked_claim_count": len(asked), "rests_on_dropped_count": record.get("rests_on_dropped_count", 0),
         "item_unreferenced_count": record.get("item_unreferenced_count", 0),
         "divided_piece_count": len(divided),
+        # Pages of the public web among the pieces, and the claims left unsupported because a page
+        # stated them of something else and nothing linked the two (from 1.0.96).
+        "web_piece_count": len(web),
+        "unlinked_claim_count": sum(1 for outcome in outcomes.values() if outcome.get("unlinked")),
         "delivered_count": len(outputs),
         "delivered_item_count": sum(1 for item in listed_items if item.get("delivered")),
         **{f"{kind}_claim_count": sum(1 for claim in claims if claim["kind"] == kind) for kind in CLAIM_KINDS},

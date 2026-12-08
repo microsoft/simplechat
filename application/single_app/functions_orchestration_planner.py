@@ -70,6 +70,7 @@ from functions_orchestration_registry import (
     CapabilityResolutionError,
     build_planner_capability_projection,
     get_capability_document_limit,
+    planner_capabilities_for_workflows,
     required_capability_ids,
     resolve_available_capabilities,
 )
@@ -483,8 +484,16 @@ Run a task that needs actions on an agent whose catalog action_kinds include the
 model ({"type":"model"}) when workflow_planning.default_model.action_kinds include them: those are
 the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as
 "self" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with
-the user's access. catalog.workflows are the user's existing workflows: when one already does what
-the user asks, say so in the answer instead of proposing a duplicate, unless the user wants another.
+the user's access.
+
+catalog.workflows are the user's existing workflows. When one already does what the user asks and
+the user has not said whether to use it or to create another, use the existing elicitation shape to
+ask before planning: one required single-choice string enum with "Use <its name>" for each such
+workflow and "Create a new workflow". When the user uses an existing workflow, propose none: name its
+handle in "workflows" of the compose step that answers, which is given that workflow's name,
+schedule and tasks, and say in the answer that it already does this. When the user wants another,
+propose it as usual. Either way, a recurring request still gets its preview of the current period,
+gathered and answered with the usual steps as above.
 """
 
 # Appended to the system prompt only when the request offers the workflow_run capability, so a
@@ -2118,6 +2127,11 @@ def plan_request(
         )
         if projection is not None:
             context['workflow_planning'] = waitable_projection(projection, workflow_planning)
+    # A compose step names saved workflows by catalog handle, so only a request whose catalog lists
+    # one is shown that argument (from 1.0.97).
+    context['capabilities'] = planner_capabilities_for_workflows(
+        context['capabilities'], context.get('workflow_planning'),
+    )
     # Hand-off is offered only with its own projection; a request without it plans exactly as before.
     handoff_offered = (
         CAPABILITY_WORKFLOW_HANDOFF in available_ids

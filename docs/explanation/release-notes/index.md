@@ -21,53 +21,58 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.100 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.99 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.98 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.97 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.96 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.95 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.93 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.92 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.90 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.89 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.88 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.87 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.86 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.76 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.75 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.74 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.72 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.69 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.67 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.64 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.62 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.61 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.57 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.56 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.55 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.51 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.50 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.48 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.46 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.42 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.38 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.28 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.27 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.26 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.23 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.19 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.18 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.16 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.11 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.9 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.8 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.7 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.6 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.2 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.1 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.0 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
+| v1.0.86 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.85 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.83 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.82 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.78 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.76 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.75 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.74 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.72 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.69 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.67 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.64 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.62 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.61 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.57 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.56 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.55 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.50 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.48 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.47 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.46 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.42 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.38 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.28 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.27 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.26 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.23 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.19 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.18 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.16 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.11 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.9 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.8 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.7 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.6 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.4 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.3 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.2 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.1 | [Release notes 1.0.86 – 1.0.1]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.0 | [Release notes 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -489,6 +494,93 @@ This page includes the latest release notes inline. Older release sections are s
     *   A "which item did you mean" question offers the selected files the planner names as choices, beside the items from the conversation. The server writes those choices from the files' records, labelled with their titles. A question that names files but not the field to put them in goes back to the planner with a typed reason.
     *   (Ref: `functions_orchestration_source_context.py`, `functions_mixed_source_orchestration.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `test_orchestration_selected_source_titles.py`, `ORCHESTRATION_SELECTED_SOURCE_TITLES_FIX.md`)
 
+### **(v1.0.99)**
+
+#### Bug Fixes
+
+*   **A Planner Is Shown the Step It Wrote as a String**
+    *   When a plan step is not an object, the correction sent back to the planner now includes the value it wrote in that place, up to 600 characters (it says so when the value was cut), and the shape a step needs: an object with `step_id` and `capability_id`, and the kind of each field.
+    *   Before, the planner was told only the kind of value and its length. In a test run it wrote the same string step again, and planning stopped at its second attempt.
+    *   The value goes only to the planner that wrote it and is never logged.
+    *   (Ref: `functions_orchestration_schema.py`, `step_value_feedback`, `PLANNER_STEP_SHAPE_CORRECTION_FIX.md`, `test_orchestration_planner_step_shape_value.py`)
+
+#### User Interface Enhancements
+
+*   **A Failed Planning Shows Its Error Code**
+    *   In V2, the alert under a question whose planning failed keeps its plain sentence and adds a small line with the error's code and rule, for example "Error code: plan_structure_invalid (step_shape_invalid)". Retry is unchanged.
+    *   (Ref: `functions_orchestration_planning.py`, `chatRetryAttempts.ts`, `MessageList.tsx`, `orchestrationController.ts`, `test_orchestration_planning_failure_detail_logic.ts`)
+
+### **(v1.0.98)**
+
+#### Bug Fixes
+
+*   **A Document Search Step That Met A Rate Limit Runs Again Without Confirmation**
+    *   In run 19 an orchestration step that ran a Document Search action got an HTTP 429 (FAA-11). Recovery waited for the person to confirm the step, because Document Search was not on the list of action types that only read. So the turn had no answer.
+    *   All four Document Search functions were read: search, chunk retrieval, the accessibility report and the summary. Each only reads. The accessibility report can also rebuild a missing Excel inventory cache from the workbook itself.
+    *   Document Search, under every type name the app already accepts for it, is now on that list. A failed step of it runs again as a Yamcs step does.
+    *   A test fails if the plugin ever gains a function, until that function has been read.
+    *   (Ref: `functions_action_manifest.py`, `document_search_plugin.py`, `test_run19_provider_throttling.py`, `PROVIDER_THROTTLING_AND_YAMCS_QUALIFIED_NAMES_FIX.md`)
+*   **Classic Chat Waits Out A Rate Limit Once Before Giving Up**
+    *   In run 19 the model deployment was over its quota for about seven minutes (WEB-01). Classic chat retried for only a few seconds, as the SDK does, so it saved no reply.
+    *   When the provider says to come back later, classic chat now waits once and then makes the request again. The wait is the provider's Retry-After, or a minute for a rate limit that gives none. Orchestration already waited this way.
+    *   During the wait the page shows "The model service asked to wait; trying again in N seconds." The stream's keep-alive holds the connection. Cancelling ends the wait.
+    *   The rate-limit message is shown only if the second request also fails.
+    *   A rate limit on a message with images no longer makes classic chat drop the images and retry.
+    *   (Ref: `route_backend_chats.py`, `functions_orchestration_model_failures.py`, `test_run19_provider_throttling.py`)
+*   **Yamcs Functions Say Up Front That Parameter Names Must Be Qualified**
+    *   In run 19 a Yamcs refusal listed the qualified name the agent needed, and the agent still answered without calling again (AGT-02).
+    *   `get_parameter_values`, `describe_parameter` and `list_parameter_history` now say in their own descriptions that a parameter is named by its qualified name, never in words, and that `list_parameters` returns those names. Each function's name argument says the same.
+    *   The refusal now says to make the call again with the qualified names. The plugin does not guess or match names, and agent configurations are unchanged.
+    *   (Ref: `yamcs_plugin.py`, `test_run19_provider_throttling.py`)
+
+### **(v1.0.97)**
+
+#### Bug Fixes
+
+*   **An Answer Is Given The Saved Workflow It States**
+    *   In run 19 (FAA-10) the user asked for a repeatable daily briefing while a saved workflow already did that. The planner was told to say so in the answer, so it planned one answer step with no inputs. That step was given nothing of the workflow and wrote that its inputs did not establish that the workflow existed. The selected files were not read.
+    *   A compose step now names the saved workflows it states in a new `workflows` argument, by their catalog handles. The planner sees that argument only when its workflows catalog lists one, so other requests plan exactly as before.
+    *   When the step runs, each named workflow is read as it is saved now. The answer is given its name, schedule, whether it is turned on, and its tasks' names and instructions, with no ids. The answer check reads the same values as a source.
+    *   The plan check refuses a handle the catalog did not offer (`compose_workflow_unknown`). It also refuses a step whose knowledge basis is general knowledge, under which a stated source needs no support (`compose_workflows_general_knowledge`). Both go back to the planner to correct.
+    *   When a saved workflow already does what the user asks and they have not said which they want, the planner now asks: use that workflow, or create a new one. Either way, a recurring request still gets its preview of the current period.
+    *   A compose step that names no saved workflow keeps the checkpoint fingerprint an earlier version saved, so a run waiting across the upgrade still resumes.
+    *   (Ref: `functions_orchestration_registry.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_checkpoints.py`, `ORCHESTRATION_EXISTING_WORKFLOW_ANSWER_FIX.md`, `test_orchestration_existing_workflow_answer.py`)
+
+### **(v1.0.96)**
+
+#### Bug Fixes
+
+*   **Gathering Again After a Held Answer Now Has to Gather Something New**
+    *   When an answer says that what was gathered leaves a gap, the attempt holds that answer and the planner is asked once for a plan that gathers more. That plan is now accepted only if it runs a gather step the attempt did not already complete: a search, a page fetch, a document read or another gather capability with different arguments or inputs. A completed step written again under a new step ID does not count.
+    *   A plan that only writes the answer again does not run. The held answer is delivered as it stands, from its saved check, with no further model call.
+    *   In test run 19, 11 of 13 revisions after a held answer gathered nothing new, and 10 of the 13 answers stated the same gap again, 3 to 24 minutes later.
+    *   The planner is told the rule before it writes. A plan that gathers nothing new is saved on the attempt as not accepted, with rule `no_new_gather_step`, and the turn's record and log say so.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md`, `test_orchestration_gather_again_new_gather.py`)
+
+*   **The Gather-Again Decision Is Recorded With Its Reason**
+    *   Every answer whose check says it states a gap now records `gather_again: held` or `gather_again: delivered` on its check report.
+    *   A delivered one names the condition that was not met: `setting_off`, `not_followed`, `not_first_attempt`, `no_rounds`, `acting_step` or `no_gather_step`. Before, all of these were recorded as `attempt_not_admitted`. Most answers in run 19 that were not held came from plans whose only reads were analyses, which now shows as `no_gather_step`.
+    *   The turn's record carries the same reason.
+    *   (Ref: `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
+*   **A Web Page About Something Else No Longer Supports a Claim About the User's Own Subject**
+    *   The answer check now tells apart evidence from the public web (web search, URL fetch and Deep Research results), by the capability that produced it.
+    *   For each claim such a page supports or contradicts, the check asks whether the page says it about the place, organization, person, event or thing the claim names, or which other evidence links the two.
+    *   A page about something else, with nothing linking it to the claim's subject, no longer supports the claim. The claim is reported as unsupported, and when the answer is written again, the answer step is told which pages were about something else.
+    *   In run 19 a forecast page for a town was taken as the forecast for an exercise area that only the user's documents located.
+    *   Answers with no web evidence are checked exactly as before. Checks saved by earlier versions are not reused.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_answer_gathering.py`, `functions_orchestration_registry.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+### **(v1.0.95)**
+
+#### Bug Fixes
+
+*   **Calculations No Longer Stall on a Rule They Already Declared**
+    *   When a calculation's program had already declared a missing business rule and was returned for a different problem (for example, overlapping exchange-rate date ranges), the step could state the same rule again until it failed. Each refusal now includes the problem the last program was returned for: its category, check and details.
+    *   An overlapping date-range finding now names the colliding rows: their key values, start and end dates, and row positions, for up to five pairs. It also says how many pairs it left out. Before, it gave counts only.
+    *   When a calculation is retried after ending this way, the retry starts from the last program and the problem it was returned for, instead of the repeated rule statement.
+    *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `RUN19_CALCULATION_AUTHOR_DECLARED_RULE_LOOP_FIX.md`, `test_orchestration_run19_calculation_author.py`)
+
 ### **(v1.0.93)**
 
 #### New Features
@@ -612,96 +704,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   A compiled plan now runs the answer step after every file step that does not read the answer. A file saved from the answer itself is still made after it. Every declared dependency is kept, and a saved plan runs in the new order too.
     *   Each step ran on a copy of the run's context whose list of files starts empty, so the answer step and its answer check were never given the files the run had made. They now are: the answer step is told each file's name, format and row count, and that it is listed after the answer.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md`, `test_orchestration_answer_after_files.py`, `test_orchestration_answer_after_files_order.py`)
-
-### **(v1.0.86)**
-
-#### Bug Fixes
-
-*   **An Answer Given Two Calculations Of The Same Sources Is Planned Right, And The Last Attempt Still Answers**
-    *   In run 18A one turn got no answer. Its first attempt failed on a calculation rule. Both revised plans then bound two calculations of the same ten sources into the answer step: the new plan's own and an earlier answer's saved calculation. An answer in calculation mode reads exactly one, so the answer step refused its inputs on both attempts and the turn ended with "The operation did not produce the complete named results declared by the plan."
-    *   The plan check now counts a bound earlier calculation. It looks up what the saved result is and which documents it was made from. A plan that binds an earlier calculation of every required source beside its own is sent back to the planner with the typed rule `tabular_calculation_not_single`. The finding names the plan's own calculation input and the earlier one, and says to bind one, or use mode `complete_records` to set the two side by side.
-    *   At run time the refusal has its own failure code, `calculation_inputs_not_single`, and plain text. The answer step's record keeps a typed observation listing each input it counted and whether it reads a plan step or an earlier result. A revised plan is given that observation. Before, the revision saw only the generic text and bound the same two calculations again.
-    *   On the turn's last attempt (the same mark the answer check reads since 1.0.85: the attempt that reaches the round limit), the answer step leaves out the earlier calculation when exactly one counted input belongs to the plan. That includes the earlier calculation's lineage and coverage inputs. The step answers from the plan's own calculation and ends partial. The reply's note says the earlier answer's calculation was left out. Every other case fails as before.
-    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_composition.py`, `functions_orchestration_executor.py`, `RUN18A_CALCULATION_INPUTS_NOT_SINGLE_FIX.md`, `test_orchestration_run18a_calculation_inputs.py`)
-
-### **(v1.0.85)**
-
-#### Bug Fixes
-
-*   **The Turn's Last Attempt Delivers Its Answer When Only The Check Failed**
-    *   Before, when the last attempt of a turn failed only because the answer's check did not pass, the turn ended with no answer. The files built from the answer were not made, and the reply said only that the file "was not created". Test run 18A had 18 such failures, including an Excel reviewer worksheet and a Word review copy that the run before had delivered.
-    *   On the attempt that reaches the round limit, an answer whose format passed is now delivered whatever its check found. It goes through the existing delivered-with-gaps path: the step completes, its files are made, and the reply says what the check could not confirm. A broken format still withholds the answer.
-    *   The attempt is known to be the last from typed state only: the round limit and the attempt's index. If the attempt would still check the answer once more, that check runs first. Earlier attempts are unchanged.
-    *   In both run 18A cases the check withheld the answer over one contradicted claim. Since 1.0.83 such a claim is delivered with the difference stated. The Word review copy was planned from an instruction about how to present the review. No typed fact records whether a file was asked for, so that cause is recorded in the fix document and not changed here.
-    *   (Ref: `functions_orchestration_final_attempt.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_FINAL_ATTEMPT_DELIVERY_FIX.md`, `test_orchestration_final_attempt_delivery.py`)
-
-### **(v1.0.83)**
-
-#### Bug Fixes
-
-*   **A Contradiction The Answer Check Finds Is Delivered With The Difference Stated**
-    *   In test run 18, four turns ended as failed after the final answer check found one contradicted claim, and the attempt that started next checked the same answer again. One of them lost its whole answer over one statement.
-    *   By the project owner's decision (2026-12-07), a contradiction is not a failure. The answer step still gets its correction round. If the difference remains, the answer is delivered in the same attempt: the step does not fail and no further attempt starts.
-    *   The note after the answer states each difference first, under "A final check found where this answer differs from what it was written from:", as `The answer says "..." (column, row); a source says "...".` What could not be confirmed follows under its own heading, as before. Each part holds at most 8 lines.
-    *   The check made on the whole answer, used when Check Answers Claim By Claim is off, is unchanged. A broken format still withholds an answer.
-    *   Logging: `Answer delivered with unmet requirements stated.` adds `difference_count`. Records saved by the previous version of the check are not reused.
-    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
-
-*   **The Answer Check No Longer Checks The Answer's Own Content As A Claim About Its Sources**
-    *   A proposal is not asked of the evidence, and one that rests on nothing holds under every knowledge basis. The new accountable role an answer gave each item at the person's request, and the records an answer listed to request, had been contradicted or left unconfirmed by the sources they change.
-    *   A statement about the run's own work is asked with the run's record and the results the answer step reads. The record now names what each step reads and the file each render step makes, whether or not it has run yet. A description of the CSV a later step exports had been checked against an empty list of files.
-    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
-
-*   **Caveats Name A Record By Its ID And A Column By Its Header**
-    *   A caveat quoted a value of a CSV output bare, such as `"prior-reviewer-request-signed-closure"`, with nothing to say what it was. A value of a records output is now named by its column and its row, as `"..." (supporting_record, prior-reviewer-request-signed-closure)`. The row is named by the row's key column, and a cell of that column by its row number.
-    *   A cell in a Markdown table's first column now has its row number.
-    *   No path or internal field name is shown. The answer step is still given the path with each finding.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
-
-*   **An Answer That States A Gap Gathers Again Even When It Is Delivered With A Note**
-    *   In test run 18A, with "Gather again when the answer states a gap" on, three first turns stated a gap and were delivered without gathering again, and nothing recorded why. One also had a claim no source supported, and only an answer whose check passed could be held. Two gave one of the figures asked for and said the others were not in the retrieved material, and the check recorded the item as answered.
-    *   When the attempt may hold its answer, an answer whose check says it met a requirement by stating a gap is now held to gather again, whether or not its other requirements were met. A difference or a claim no source supports does not stop the hold, and the answer is still delivered with its note, never as a failure. When no plan gathers more, the next attempt delivers it from its saved check with no model call.
-    *   Under the claim check, a requested item that the answer says, in whole or in part, is not in what was gathered is met by a stated gap. Its reason quotes the answer's statements with their column and row, and the planner is given it. This is read from the check's labels, the items each claim addresses and its verdicts, never from the wording.
-    *   An answer that states a gap and is not held says why: `gather_again_skipped` on its check report (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`), an `answer_states_gap` observation in the turn's record with outcome `delivered`, and the log line `Answer states a gap in what was gathered and is delivered without gathering again.` A held answer's observation has outcome `held`.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
-
-### **(v1.0.82)**
-
-#### Bug Fixes
-
-*   **The Page Pauses Its Checks While The Sign-In Needs Renewing, And Renews It In Place**
-    *   In test run 18 the platform's own sign-in ended for nine open tabs. The page showed its banner but kept polling, and 319 polls failed in one minute. The banner offered only the app's own sign-in, in a new tab, which does not renew the platform's session.
-    *   Every read now waits at one shared gate while the session needs renewing, so all pollers pause together. They go on by themselves once the session is renewed. A read its owner stops while waiting is dropped, never sent later. Writes are still refused at once.
-    *   When the platform's sign-in ended, the banner offers **Renew sign-in**. This is a top-level navigation through the platform's sign-in that returns to the same conversation, without a prompt while the identity provider's session is still valid. When SimpleChat's own session ended, the banner keeps the sign-in in a new tab.
-    *   (Ref: `appSessionStore.ts`, `apiClient.ts`, `SessionNotice.tsx`, `idleSessionRuntime.ts`, `test_v2_page_session_and_run_restore.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
-
-*   **Runs The Server Is Still Advancing Show As Working, With Stop, After A Reload**
-    *   After a reload, runs that were still working showed no working state and no Stop. A form answered in another tab left its run's own tab with neither the form nor Stop.
-    *   Any run the server reports as open or still publishing now shows as working, with Stop. This covers a running run, a run waiting on the server's own work (such as the next automatic continuation), a run publishing its final message, and a failed attempt the server goes on from. In that last case the page follows the next attempt, including for runs restored from the tab's storage.
-    *   Run rows now say who a waiting run waits on (`waiting_on`: `person` or `work`), read from each waiting step's typed wait. A run waiting on the person shows their form and no Stop. When a followed run stops or starts waiting on the person, the page re-reads the conversation's forms, so a form answered in another tab clears.
-    *   A run waiting on the server's own work now keeps the composer busy with Stop, as a running run does.
-    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationStore.ts`, `Composer.tsx`, `orchestrationResume.ts`, `orchestrationController.ts`, `userInput.ts`, `UserInputCards.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_orchestration_run_hydration_routes.py`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
-
-*   **A Reply Says The Turn Is Still Being Worked On While The Server Gathers More By Itself**
-    *   In test run 18A an answer said that part of what was asked was not found. Its reply showed "I couldn't finish all of this request" and offered Retry while the server prepared the attempt that gathers more, which started on its own 27 seconds later.
-    *   While the server says it goes on past a failed attempt (`turn_continues`), that attempt's reply hides its failure text and offers no Retry. Instead it says the answer is still being worked on and that another attempt is gathering more.
-    *   If the server stops saying so, or no next attempt follows, the failure and its Retry controls show as before.
-    *   (Ref: `orchestration.ts`, `orchestrationStore.ts`, `orchestrationController.ts`, `OrchestrationRecoveryNotice.tsx`, `MessageList.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_v2_orchestration_one_turn.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
-
-### **(v1.0.78)**
-
-#### Bug Fixes
-
-*   **A Large Native Read-On No Longer Loses The Answer**
-    *   In run 18, case NASA-16 read a PDF inventory of 119 records in 13 pages. Every page carried the document's whole accessibility report again, and the answer that cited them was larger than Cosmos DB's 2 MB item limit. The publication was refused and the answer was lost.
-    *   A native report read with a cursor now returns only the page being read and that page's audit facts. The report (metadata, styles, issues) and the document's facts come once, with the first call. The facts of all the pages merge into the same set as before, so the answer step still sees the whole inventory and the report once.
-    *   The server's read-on continues the inventory only. It no longer repeats the first call's stored page text or saved-cell reads (`page_number`, `sheet_name`, `cell_range`).
-    *   (Ref: `functions_search_service.py`, `functions_native_audit.py`, `functions_orchestration_actions.py`, `test_orchestration_native_read_on_message_size.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
-
-*   **Orchestrated Answers Store Large Tool Citations Apart From The Message**
-    *   Orchestration publication now stores each full tool citation in artifact records, as the chat route does. The message keeps compact citations that name them, so it stays under the 2 MB limit whatever the size of its sources. Every reader rebuilds the citations whole: the message API both UIs read, the agent-citation endpoint, exports, fork and delete.
-    *   The records are written before the guarded publication batch, under ids derived from the citations, so no saved message points at a missing record. A failed publication removes the records it wrote, and a republished answer removes the records it no longer names.
-    *   A failed publication is logged with the Cosmos status code, the sub-status, the failed batch operation and the sizes of the message and its records, and never with their content.
-    *   (Ref: `functions_orchestration_recovery.py`, `functions_message_artifacts.py`, `functions_orchestration_execution.py`, `test_orchestration_native_read_on_message_size.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)

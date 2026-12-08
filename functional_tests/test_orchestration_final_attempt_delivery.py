@@ -2,7 +2,7 @@
 # test_orchestration_final_attempt_delivery.py
 """
 Functional test for delivering the turn's last attempt when only its answer check failed.
-Version: 1.0.85
+Version: 1.0.96
 Implemented in: 1.0.85
 
 This test ensures that the attempt that reaches the round limit delivers an answer whose check
@@ -177,13 +177,16 @@ def test_a_stated_gap_on_the_last_attempt_is_recorded_and_never_held():
         }
         for index in range(1, progress.MAX_ROUND_LIMIT + 3):
             if final_attempt.attempt_is_final(settings, attempt_index=index):
-                assert progress.gather_again_admitted(settings, steps, attempt_index=index, followed=True) is False
+                # Its reason is typed (from 1.0.96): a later attempt, or no rounds left for the first.
+                assert progress.gather_again_decision(settings, steps, attempt_index=index, followed=True) == (
+                    progress.GATHER_AGAIN_NOT_FIRST_ATTEMPT if index != 1 else progress.GATHER_AGAIN_NO_ROUNDS
+                )
     # The setting is real: the first attempt of a turn with rounds left may hold.
     admitted = {
         progress.REACTIVE_LOOP_SETTING: True, progress.PLAN_REVISION_SETTING: True,
         progress.GATHER_AGAIN_SETTING: True,
     }
-    assert progress.gather_again_admitted(admitted, steps, attempt_index=1, followed=True) is True
+    assert progress.gather_again_decision(admitted, steps, attempt_index=1, followed=True) is None
     print("Test passed!")
 
 

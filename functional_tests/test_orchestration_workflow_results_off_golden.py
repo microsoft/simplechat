@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.58
+Version: 1.0.97
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -20,6 +20,13 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 - the capability list the V2 bootstrap sends the browser.
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
+
+Recaptured in 1.0.97 (run 19: an answer that states a saved workflow). Every difference is
+the end of the workflow proposal instructions in the planner prompt (a saved workflow that
+already does what the user asks is asked about through the elicitation shape, and an answer
+that states it names it in compose's "workflows"), that compose argument in the capability
+contracts where the request's catalog lists a workflow, or a line number of a plan check in
+an error_site.
 
 Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
 'x-content' mark on the content fields of the prepared slide deck schema, which the answer

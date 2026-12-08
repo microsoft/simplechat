@@ -86,7 +86,9 @@ import { ImageEditor } from './ImageEditor';
 import { ImageReferenceThumbnail } from './ImageReferenceThumbnail';
 import { ImageProposalScope } from './ImageProposalContext';
 import { normalizeFoundryAuthUrl } from '../../lib/foundryAuth';
-import { initialPlanningState, messageOrchestrationTurn, savedResponseAttempt, selectedAttemptError } from '../../lib/chatRetryAttempts';
+import {
+    initialPlanningState, messageOrchestrationTurn, savedResponseAttempt, selectedAttemptError, selectedAttemptErrorDetail,
+} from '../../lib/chatRetryAttempts';
 import {
     answerGeneratedImages,
     extractProposalSpecs,
@@ -1679,8 +1681,10 @@ function ActiveOrchestrationCard({ conversationId }: { conversationId: string })
     return null;
 }
 
-function ResponseError({ message, authUrl, agentCredentialRecovery }: {
+function ResponseError({ message, detail, authUrl, agentCredentialRecovery }: {
     message: string;
+    /** A typed code for support, shown small under the sentence. */
+    detail?: string;
     authUrl?: string | null;
     agentCredentialRecovery?: AgentCredentialRecovery | null;
 }) {
@@ -1696,6 +1700,7 @@ function ResponseError({ message, authUrl, agentCredentialRecovery }: {
             <TriangleAlert size={16} className="mt-0.5 shrink-0" />
             <div className="min-w-0 space-y-2 break-words">
                 <p>{message}</p>
+                {detail && <p className="text-xs text-text-2" data-error-detail>{detail}</p>}
                 {safeAuthUrl && (
                     <>
                         <a href={safeAuthUrl} target="_blank" rel="noopener noreferrer"
@@ -1879,6 +1884,7 @@ export function MessageList() {
                                     {here && <StreamingBubble />}
                                     {here && <StreamingPendingActions />}
                                     {error && <div data-retry-error={message.id}><ResponseError message={error}
+                                        detail={localRetry?.error ? undefined : selectedAttemptErrorDetail(message)}
                                         authUrl={localRetry?.authUrl} agentCredentialRecovery={localRetry?.agentCredentialRecovery} /></div>}
                                     {!here && savedResponseAttempt(message).state === 'prepared' && (
                                         <p role="status" className="px-1 text-sm text-text-3">This retry is prepared. Select Retry to generate its response.</p>

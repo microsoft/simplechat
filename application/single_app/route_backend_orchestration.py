@@ -2595,6 +2595,11 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
     which is what makes it the plan the next attempt runs; anything else is saved as not
     accepted, so the planner is asked once per attempt and no reader counts the turn as
     going on. Returns whether a plan was accepted. Never raises.
+
+    After an attempt that holds an answer stating a gap, a plan is accepted only if it gathers
+    again (``PlanRevision.require_gather``; from 1.0.96). A plan that only writes the answer
+    again is not accepted (``no_new_gather_step``), and the held answer is delivered as it
+    stands by the path that follows. In run 19, 11 of 13 such revisions gathered nothing new.
     """
     run_id, conversation_id = record['id'], record['conversation_id']
     authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
@@ -2625,6 +2630,8 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             **_plan_result_options(record, user_id, settings),
         )
         plan = successor.check(outcome['document'])
+        # A plan that follows a held answer gathers again, or it is not run (from 1.0.96).
+        successor.require_gather(plan)
         update_orchestration_run(
             run_id, user_id, {'plan_revision': accepted_plan_revision(plan, wider=successor.wider)},
             conversation_id=conversation_id,
@@ -2670,6 +2677,12 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             if plan is not None else None,
             'added_source_count': len((getattr(successor, 'wider', None) or {}).get('sources') or ())
             if plan is not None else None,
+            # Whether the attempt held an answer that states a gap, and how many steps of the
+            # planner's plan gather again (from 1.0.96); None when no plan reached that check.
+            'held_answer': bool(getattr(successor, 'held', None)),
+            'new_gather_step_count': (
+                len(successor.new_gather) if isinstance(getattr(successor, 'new_gather', None), list) else None
+            ),
             'duration_ms': int((time.monotonic() - started) * 1000),
         },
     )
@@ -2983,6 +2996,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 # The attempt holds a prepared answer and no plan that gathers more was
                 # accepted. The same plan again delivers that answer from its saved check.
                 decision, reason = _automatic_continuation(record, recovery, user_id, settings)
+                refused = record.get('plan_revision') if isinstance(record.get('plan_revision'), dict) else {}
                 log_event(
                     '[ORCHESTRATION_RUNS] No plan gathers more; the held answer is delivered as it stands.',
                     level=logging.INFO if decision is not None else logging.WARNING, extra={
@@ -2991,6 +3005,9 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                         ),
                         'stage': 'gather_again', 'continuation_kind': (decision or {}).get('kind'),
                         'validation_code': reason,
+                        # Why the planner's revision was not accepted, as saved on the attempt:
+                        # ``no_new_gather_step`` when its plan gathered nothing new (from 1.0.96).
+                        'revision_code': refused.get('code'), 'revision_rule': refused.get('rule'),
                     },
                 )
                 if decision is None or decision['kind'] != 'retry':

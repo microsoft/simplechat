@@ -489,8 +489,16 @@
    "model ({\"type\":\"model\"}) when workflow_planning.default_model.action_kinds include them: those are",
    "the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as",
    "\"self\" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with",
-   "the user's access. catalog.workflows are the user's existing workflows: when one already does what",
-   "the user asks, say so in the answer instead of proposing a duplicate, unless the user wants another.",
+   "the user's access.",
+   "",
+   "catalog.workflows are the user's existing workflows. When one already does what the user asks and",
+   "the user has not said whether to use it or to create another, use the existing elicitation shape to",
+   "ask before planning: one required single-choice string enum with \"Use <its name>\" for each such",
+   "workflow and \"Create a new workflow\". When the user uses an existing workflow, propose none: name its",
+   "handle in \"workflows\" of the compose step that answers, which is given that workflow's name,",
+   "schedule and tasks, and say in the answer that it already does this. When the user wants another,",
+   "propose it as usual. Either way, a recurring request still gets its preview of the current period,",
+   "gathered and answered with the usual steps as above.",
    "",
    "",
    "Starting saved workflows. workflow_planning.catalog.workflows lists the user's saved workflows",
@@ -2244,8 +2252,16 @@
    "model ({\"type\":\"model\"}) when workflow_planning.default_model.action_kinds include them: those are",
    "the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as",
    "\"self\" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with",
-   "the user's access. catalog.workflows are the user's existing workflows: when one already does what",
-   "the user asks, say so in the answer instead of proposing a duplicate, unless the user wants another.",
+   "the user's access.",
+   "",
+   "catalog.workflows are the user's existing workflows. When one already does what the user asks and",
+   "the user has not said whether to use it or to create another, use the existing elicitation shape to",
+   "ask before planning: one required single-choice string enum with \"Use <its name>\" for each such",
+   "workflow and \"Create a new workflow\". When the user uses an existing workflow, propose none: name its",
+   "handle in \"workflows\" of the compose step that answers, which is given that workflow's name,",
+   "schedule and tasks, and say in the answer that it already does this. When the user wants another,",
+   "propose it as usual. Either way, a recurring request still gets its preview of the current period,",
+   "gathered and answered with the usual steps as above.",
    "",
    "",
    "Reading saved workflow results. workflow_planning.catalog.workflows lists the user's saved workflows",
@@ -2765,8 +2781,16 @@
    "model ({\"type\":\"model\"}) when workflow_planning.default_model.action_kinds include them: those are",
    "the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as",
    "\"self\" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with",
-   "the user's access. catalog.workflows are the user's existing workflows: when one already does what",
-   "the user asks, say so in the answer instead of proposing a duplicate, unless the user wants another.",
+   "the user's access.",
+   "",
+   "catalog.workflows are the user's existing workflows. When one already does what the user asks and",
+   "the user has not said whether to use it or to create another, use the existing elicitation shape to",
+   "ask before planning: one required single-choice string enum with \"Use <its name>\" for each such",
+   "workflow and \"Create a new workflow\". When the user uses an existing workflow, propose none: name its",
+   "handle in \"workflows\" of the compose step that answers, which is given that workflow's name,",
+   "schedule and tasks, and say in the answer that it already does this. When the user wants another,",
+   "propose it as usual. Either way, a recurring request still gets its preview of the current period,",
+   "gathered and answered with the usual steps as above.",
    "",
    "",
    "Starting saved workflows. workflow_planning.catalog.workflows lists the user's saved workflows",
@@ -3180,8 +3204,16 @@
    "model ({\"type\":\"model\"}) when workflow_planning.default_model.action_kinds include them: those are",
    "the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as",
    "\"self\" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with",
-   "the user's access. catalog.workflows are the user's existing workflows: when one already does what",
-   "the user asks, say so in the answer instead of proposing a duplicate, unless the user wants another.",
+   "the user's access.",
+   "",
+   "catalog.workflows are the user's existing workflows. When one already does what the user asks and",
+   "the user has not said whether to use it or to create another, use the existing elicitation shape to",
+   "ask before planning: one required single-choice string enum with \"Use <its name>\" for each such",
+   "workflow and \"Create a new workflow\". When the user uses an existing workflow, propose none: name its",
+   "handle in \"workflows\" of the compose step that answers, which is given that workflow's name,",
+   "schedule and tasks, and say in the answer that it already does this. When the user wants another,",
+   "propose it as usual. Either way, a recurring request still gets its preview of the current period,",
+   "gathered and answered with the usual steps as above.",
    "",
    "",
    "Starting saved workflows. workflow_planning.catalog.workflows lists the user's saved workflows",
@@ -6641,6 +6673,17 @@
         },
         "uniqueItems": true,
         "maxItems": 3
+       },
+       "workflows": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
        }
       },
       "required": [
@@ -20798,6 +20841,17 @@
         },
         "uniqueItems": true,
         "maxItems": 3
+       },
+       "workflows": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
        }
       },
       "required": [
@@ -25676,6 +25730,17 @@
         },
         "uniqueItems": true,
         "maxItems": 3
+       },
+       "workflows": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
        }
       },
       "required": [
@@ -30641,6 +30706,17 @@
         },
         "uniqueItems": true,
         "maxItems": 3
+       },
+       "workflows": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
        }
       },
       "required": [
@@ -41782,6 +41858,17 @@
         },
         "uniqueItems": true,
         "maxItems": 3
+       },
+       "workflows": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
        }
       },
       "required": [
@@ -46586,6 +46673,17 @@
         },
         "uniqueItems": true,
         "maxItems": 3
+       },
+       "workflows": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
        }
       },
       "required": [
@@ -51476,6 +51574,17 @@
         },
         "uniqueItems": true,
         "maxItems": 3
+       },
+       "workflows": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
        }
       },
       "required": [
@@ -58463,7 +58572,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -58565,7 +58674,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -58808,7 +58917,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:368 < functions_orchestration_schema.py:validate_dependency_plan:1768 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:368 < functions_orchestration_schema.py:validate_dependency_plan:1772 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821"
        }
       },
       {
@@ -59037,7 +59146,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1650 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1652 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821"
        }
       },
       {
@@ -59621,7 +59730,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -59723,7 +59832,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -60271,7 +60380,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60373,7 +60482,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -61162,7 +61271,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61262,7 +61371,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -62331,7 +62440,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -62431,7 +62540,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -63500,7 +63609,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63600,7 +63709,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -64168,7 +64277,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64270,7 +64379,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -64846,7 +64955,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64948,7 +65057,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -66032,7 +66141,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -66134,7 +66243,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -66834,7 +66943,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -66936,7 +67045,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -67752,7 +67861,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67854,7 +67963,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -68444,7 +68553,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1564 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68546,7 +68655,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1865 < functions_orchestration_schema.py:validate_plan:2114 < functions_orchestration_schema.py:normalize_plan:3171 < functions_orchestration_planner.py:_normalize:2490 < functions_orchestration_planner.py:plan_request:2807",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
