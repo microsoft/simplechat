@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for Azure Commercial Databricks action configuration.
-Version: 0.241.104
-Implemented in: 0.241.104
+Version: 1.0.102
+Implemented in: 0.241.104; refusals in the shared argument shape in 1.0.102
 
 This test ensures the Databricks action factory, plugin, manifest validation,
 and read-only SQL execution contract work without requiring a live Databricks
@@ -119,7 +119,8 @@ def test_databricks_read_only_query_enforcement():
         result = plugin.execute_sql_query('DELETE FROM main.default.people')
 
     assert result['success'] is False
-    assert result['error_type'] == 'validation'
+    assert result['error_type'] == 'invalid_argument'
+    assert result['code'] == 'statement_not_read_only' and result['argument'] == 'query'
     assert post_mock.call_count == 0
 
     print('Databricks read-only query enforcement verified.')

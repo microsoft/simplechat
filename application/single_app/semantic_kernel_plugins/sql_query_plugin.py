@@ -14,6 +14,7 @@ from typing import Dict, Any, List, Optional, Union
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from functions_appinsights import log_event
+from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 from semantic_kernel_plugins.sql_odbc_utils import (
@@ -37,6 +38,13 @@ class ResultWithMetadata:
         return f"ResultWithMetadata(data={self.data!r}, metadata={self.metadata!r})"
 
 class SQLQueryPlugin(BasePlugin):
+    """SQL query action.
+
+    A query the plugin's own check refuses is answered as an argument refusal
+    (``functions_argument_refusal``) with the check's issues and the statement form it admits
+    (from 1.0.102). Before, it was raised and returned as a query error.
+    """
+
     def __init__(self, manifest: Dict[str, Any]):
         super().__init__(manifest)
         self.manifest = manifest
@@ -304,7 +312,7 @@ class SQLQueryPlugin(BasePlugin):
             validation_result = self._validate_query(cleaned_query)
             
             if not validation_result["is_valid"]:
-                raise ValueError(f"Invalid query: {validation_result['issues']}")
+                return self._query_refusal(query, validation_result)
             
             debug_print(
                 f"[SQL_QUERY_PLUGIN] Executing query database_type={self.database_type} "
@@ -397,7 +405,7 @@ class SQLQueryPlugin(BasePlugin):
             validation_result = self._validate_query(cleaned_query)
             
             if not validation_result["is_valid"]:
-                raise ValueError(f"Invalid query: {validation_result['issues']}")
+                return self._query_refusal(query, validation_result)
             
             debug_print(
                 f"[SQL_QUERY_PLUGIN] Executing scalar query database_type={self.database_type} "
@@ -488,7 +496,7 @@ class SQLQueryPlugin(BasePlugin):
             validation_result = self._validate_query(cleaned_query)
             
             if not validation_result["is_valid"]:
-                raise ValueError(f"Invalid query: {validation_result['issues']}")
+                return self._query_refusal(query, validation_result)
             
             debug_print(
                 f"[SQL_QUERY_PLUGIN] Executing query_database database_type={self.database_type} "
@@ -560,6 +568,17 @@ class SQLQueryPlugin(BasePlugin):
             if isinstance(e, SqlConnectionError):
                 error_result["error_code"] = e.diagnostic.code
             return ResultWithMetadata(error_result, self.metadata)
+
+    def _query_refusal(self, query: str, validation_result: Dict[str, Any]) -> Dict[str, Any]:
+        """The argument refusal of a query ``_validate_query`` found invalid."""
+        return argument_refusal(
+            f"Invalid query: {validation_result['issues']}",
+            code="query_failed_validation",
+            argument="query",
+            expected_format="One SELECT statement." if self.read_only else "One SQL statement.",
+            issues=list(validation_result["issues"]),
+            query=query,
+        )
 
     def _clean_query(self, query: str) -> str:
         """Clean query from unnecessary characters and formatting"""

@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for the Yamcs refusal of parameter names it cannot address.
-Version: 1.0.90
-Implemented in: 1.0.48; the page of qualified names in 1.0.90
+Version: 1.0.102
+Implemented in: 1.0.48; the page of qualified names in 1.0.90; the shared refusal shape in 1.0.102
 
 This test ensures that a Yamcs function given a parameter name that is neither a qualified
 name nor a NAMESPACE/NAME alias refuses that argument before the named parameters are read,
@@ -159,8 +159,13 @@ def test_the_orchestration_ledger_records_the_refusal_as_one_the_model_may_corre
     )
     with open(path, encoding="utf-8") as handle:
         source = handle.read()
-    assert "FUNCTION_REFUSED_ARGUMENTS = 'invalid_argument'" in source
-    assert plugin.get_parameter_values(IN_WORDS)["error_type"] == "invalid_argument"
+    # The shared refusal shape's type (functions_argument_refusal, from 1.0.102).
+    assert "FUNCTION_REFUSED_ARGUMENTS = ARGUMENT_REFUSED" in source
+    from functions_argument_refusal import ARGUMENT_REFUSED, read_argument_refusal
+
+    result = plugin.get_parameter_values(IN_WORDS)
+    assert ARGUMENT_REFUSED == "invalid_argument" == result["error_type"]
+    assert read_argument_refusal(result) is result
 
 
 if __name__ == "__main__":
