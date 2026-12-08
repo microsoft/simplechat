@@ -87,7 +87,7 @@ Cache Management:
 - Memory-efficient single-entry cache per app instance
 """
 
-from flask import Blueprint, Flask, jsonify, render_template_string, request, make_response
+from flask import Blueprint, Flask, jsonify, request, make_response
 from functools import wraps
 from typing import Dict, List, Optional, Any, Union
 import json
@@ -95,7 +95,7 @@ import re
 import inspect
 import ast
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 import hashlib
 import time
 import threading
@@ -105,8 +105,6 @@ from functions_authentication import *
 # reintroduce the circular import that get_settings is imported lazily to avoid.
 from functions_rate_limit import build_rate_limit_error_payload
 
-# Global registry to store route documentation
-_swagger_registry: Dict[str, Dict[str, Any]] = {}
 
 # Swagger spec cache with rate limiting
 class SwaggerCache:
@@ -673,7 +671,6 @@ def _analyze_function_parameters(func) -> List[Dict[str, Any]]:
             # If source code analysis fails, just return path parameters
             debug_print(f"Note: Could not analyze source code for query parameters in {func.__name__}: {e}")
             log_event(f"Query parameter analysis failed for {func.__name__}: {str(e)}", level=logging.WARNING)
-            pass
         
         return parameters
         
@@ -1053,7 +1050,6 @@ def _extract_doc_scope_enum_from_source(source_code: str) -> List[str]:
         List of enum values
     """
     # Look for doc_scope comparisons and assignments in the source
-    import re
     
     # Default values
     default_values = ["user", "group", "all", "personal"]
@@ -1098,7 +1094,6 @@ def _is_field_required(field_name: str, source_code: str) -> bool:
         return True
     
     # Check if field is validated or has error handling that suggests it's required
-    import re
     
     required_patterns = [
         rf"if\s+not\s+{re.escape(field_name)}",

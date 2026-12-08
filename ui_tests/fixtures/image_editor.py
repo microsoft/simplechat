@@ -416,7 +416,7 @@ class ImageEditorFixture:
             try:
                 route.abort()
             except PlaywrightError:
-                pass
+                pass  # The request may already be finished when it is dropped.
 
     def wait_for_requests(self, count):
         """Let the page's requests reach the route handler, which runs while Playwright waits."""

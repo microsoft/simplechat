@@ -18,11 +18,10 @@ import json
 import sys
 from copy import deepcopy
 from types import SimpleNamespace
-from unittest.mock import patch
 
 import pytest
 
-from test_analyze_backend_saved_integration import access, budget, model_budget, saved
+from test_analyze_backend_saved_integration import budget, model_budget, saved
 from test_analyze_native_saved_integration import native_run  # noqa: F401  # imported by downstream tests
 from test_orchestration_conversation_context import load_modules
 from test_support.app_stubs import import_app_module

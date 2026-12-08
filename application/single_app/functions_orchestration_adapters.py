@@ -136,9 +136,6 @@ from functions_orchestration_visuals import (
 
 _LOG_PREFIX = '[ORCHESTRATION_ADAPTERS]'
 
-# The synthesis fallback when the model returns nothing. A visible sentence beats an empty
-# assistant turn, which reads as the feature having silently broken.
-_EMPTY_ANSWER = "I wasn't able to produce an answer for this request."
 
 
 # --------------------------------------------------------------------------------------

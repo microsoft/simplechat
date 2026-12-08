@@ -240,8 +240,8 @@ def register_route_backend_public_documents(bp):
             tmp_path = None
             try:
                 with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
-                    f.save(tmp.name)
                     tmp_path = tmp.name
+                    f.save(tmp.name)
             except Exception as e:
                 errors.append(f'Failed save tmp for {orig}: {e}')
                 if tmp_path and os.path.exists(tmp_path): os.remove(tmp_path)
@@ -321,11 +321,13 @@ def register_route_backend_public_documents(bp):
 
         # pagination
         try:
-            page = int(request.args.get('page', 1));
-        except: page = 1
+            page = int(request.args.get('page', 1))
+        except (TypeError, ValueError):
+            page = 1
         try:
-            page_size = int(request.args.get('page_size', 10));
-        except: page_size = 10
+            page_size = int(request.args.get('page_size', 10))
+        except (TypeError, ValueError):
+            page_size = 10
         if page < 1: page = 1
         if page_size < 1: page_size = 10
         offset = (page - 1) * page_size

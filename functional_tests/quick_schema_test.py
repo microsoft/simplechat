@@ -7,7 +7,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'application', 
 
 from flask import Flask
 from swagger_wrapper import extract_route_info, swagger_route
-import json
 
 app = Flask(__name__)
 

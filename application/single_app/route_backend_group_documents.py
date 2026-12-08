@@ -81,7 +81,6 @@ from functions_document_provenance import (
 )
 from utils_cache import invalidate_group_search_cache
 from functions_debug import *
-from functions_activity_logging import log_document_upload
 from flask import current_app, g
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_document_readiness import documents_ready_required
@@ -861,8 +860,8 @@ def register_route_backend_group_documents(bp):
 
             try:
                 with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp_file:
-                    file.save(tmp_file.name)
                     temp_file_path = tmp_file.name
+                    file.save(tmp_file.name)
             except Exception as e:
                 upload_errors.append(f"Failed to save temporary file for {original_filename}: {e}")
                 if temp_file_path and os.path.exists(temp_file_path):
@@ -894,7 +893,7 @@ def register_route_backend_group_documents(bp):
                     original_filename=original_filename,
                     group_id=active_group_id,
                 )
-                future = current_app.extensions['executor'].submit_stored(
+                current_app.extensions['executor'].submit_stored(
                     parent_document_id,
                     process_document_upload_background,
                     document_id=parent_document_id,
@@ -1699,7 +1698,7 @@ def register_route_backend_group_documents(bp):
             return error_response
 
         # Queue the group metadata extraction task
-        future = current_app.extensions['executor'].submit_stored(
+        current_app.extensions['executor'].submit_stored(
             f"{document_id}_group_metadata",
             process_metadata_extraction_background,
             document_id=document_id,

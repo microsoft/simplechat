@@ -50,7 +50,7 @@ from azure.core import MatchConditions
 from azure.cosmos import exceptions as cosmos_exceptions
 
 from test_file_sync_concurrent_write_safety import FakeContainer
-from test_support.agent_delegation import APP_ROOT, module_stub
+from test_support.agent_delegation import APP_ROOT
 from test_support.app_source import definitions as source_definitions, refusing_module_stub
 from test_support.versioning import assert_app_version_at_least
 

@@ -84,12 +84,8 @@ def test_save_chunks_returns_token_usage():
     
     try:
         from functions_documents import save_chunks
-        import uuid
         
         # Create test data
-        test_user_id = f"test-user-{uuid.uuid4()}"
-        test_document_id = f"test-doc-{uuid.uuid4()}"
-        test_content = "This is test content for a document chunk that will be embedded."
         
         # Note: This will actually call Azure OpenAI and create records
         # In a real test environment, you might want to mock these calls

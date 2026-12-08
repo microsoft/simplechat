@@ -20,7 +20,7 @@ from playwright.sync_api import expect
 # Fixtures stay under ui_tests; the import also registers Azure connect_options.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
-from v2_admin_settings import AGENT_SECTION_IDS, AdminSettingsFixture, connect_options
+from v2_admin_settings import AGENT_SECTION_IDS, AdminSettingsFixture
 
 
 pytestmark = pytest.mark.ui

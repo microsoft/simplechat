@@ -25,10 +25,7 @@ mimetypes.add_type('application/vnd.ms-outlook', '.msg')
 mimetypes.add_type('application/onenote', '.one')
 mimetypes.add_type('application/onenote', '.onepkg')
 mimetypes.add_type('application/xml', '.xsd')
-import openpyxl
-import xlrd
 import traceback
-import subprocess
 import ffmpeg_binaries as ffmpeg_bin
 ffmpeg_bin.init()
 import ffmpeg as ffmpeg_py
@@ -87,13 +84,11 @@ from azure.cosmos import PartitionKey, exceptions
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.core.credentials import AzureKeyCredential
 from azure.ai.documentintelligence import DocumentIntelligenceClient
-from azure.ai.formrecognizer import DocumentAnalysisClient
-from azure.search.documents import SearchClient, IndexDocumentsBatch
+from azure.search.documents import SearchClient
 from azure.search.documents.models import VectorizedQuery
 from azure.search.documents.indexes import SearchIndexClient
 from azure.search.documents.indexes.models import SearchIndex, SearchField, SearchFieldDataType
 from azure.core.exceptions import AzureError, ResourceNotFoundError, HttpResponseError, ServiceRequestError
-from azure.core.polling import LROPoller
 from azure.mgmt.cognitiveservices import CognitiveServicesManagementClient
 from azure.identity import ClientSecretCredential, DefaultAzureCredential, get_bearer_token_provider, AzureAuthorityHosts
 from azure.ai.contentsafety import ContentSafetyClient
@@ -417,7 +412,6 @@ if AZURE_ENVIRONMENT == "custom":
     search_resource_manager = CUSTOM_SEARCH_RESOURCE_MANAGER_URL_VALUE
     KEY_VAULT_DOMAIN = os.getenv("KEY_VAULT_DOMAIN", ".vault.azure.net")
 elif AZURE_ENVIRONMENT == "usgovernment":
-    OIDC_METADATA_URL = f"https://login.microsoftonline.us/{TENANT_ID}/v2.0/.well-known/openid-configuration"
     OIDC_METADATA_URL = CUSTOM_OIDC_METADATA_URL_VALUE or f"https://login.microsoftonline.us/{TENANT_ID}/v2.0/.well-known/openid-configuration"
     resource_manager = "https://management.usgovcloudapi.net"
     credential_scopes=[resource_manager + "/.default"]
@@ -1328,8 +1322,6 @@ def initialize_clients(settings):
         azure_apim_ai_search_subscription_key = settings.get("azure_apim_ai_search_subscription_key")
 
         enable_enhanced_citations = settings.get("enable_enhanced_citations")
-        enable_video_file_support = settings.get("enable_video_file_support")
-        enable_audio_file_support = settings.get("enable_audio_file_support")
 
         try:
             if enable_document_intelligence_apim:

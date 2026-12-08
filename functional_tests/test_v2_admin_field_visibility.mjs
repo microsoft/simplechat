@@ -162,7 +162,6 @@ check('a field with no dependency is always visible', () => {
 
 check('a dependency cycle terminates instead of hanging the page', () => {
     const a = { key: 'a', type: 'switch', label: 'A', default: true, depends_on: { key: 'b', equals: true } };
-    const b = { key: 'b', type: 'switch', label: 'B', default: true, depends_on: { key: 'a', equals: true } };
     assert.equal(isFieldVisible(a, { a: true, b: true }, {}), true);
 });
 

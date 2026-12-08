@@ -464,11 +464,11 @@ def _style_definitions(state, archive, workbook_rels):
                 raw = color.get("val") if _local(color.tag) == "srgbClr" else color.get("lastClr")
                 if raw:
                     theme[_local(child.tag)] = "#" + raw[-6:]
-        for kind in ("major", "minor"):
-            container = _first(root, kind + "Font")
+        for font_kind in ("major", "minor"):
+            container = _first(root, font_kind + "Font")
             latin = _first(container, "latin") if container is not None else None
             if latin is not None:
-                theme_fonts[kind] = latin.get("typeface")
+                theme_fonts[font_kind] = latin.get("typeface")
     style_path = next((path for kind, path in workbook_rels.values() if kind == "styles"), None)
     if not style_path:
         state.note("No saved workbook style definitions were available.")

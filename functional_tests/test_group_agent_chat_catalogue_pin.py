@@ -115,7 +115,7 @@ def catalog_env():
             "get_group_workflow_management_roles": lambda settings: ("Owner", "Admin"),
             "normalize_agents_page_promoted_popular_agents": lambda value: value or [],
             "normalize_agents_page_promoted_popular_order": lambda value: value or "before",
-            "normalize_agents_page_promoted_popular_tag_enabled": lambda value: bool(value),
+            "normalize_agents_page_promoted_popular_tag_enabled": bool,
             "normalize_agents_page_promoted_popular_tag_label": lambda value: value or "Promoted",
             "normalize_agents_page_promoted_popular_window": lambda value: value or "both",
             "normalize_model_endpoints": lambda endpoints: (endpoints or [], []),

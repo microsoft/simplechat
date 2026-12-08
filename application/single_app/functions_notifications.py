@@ -20,7 +20,6 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from azure.core import MatchConditions
 from azure.cosmos import exceptions
-from flask import current_app
 import logging
 from config import cosmos_notifications_container
 from functions_appinsights import log_event
@@ -1221,7 +1220,6 @@ def get_user_notifications(
         filtered_notifications = []
         for notif in all_notifications:
             notif = sanitize_workflow_alert_record(notif)
-            notif_id = notif.get('id', 'unknown')
             read_by = notif.get('read_by', [])
             dismissed_by = notif.get('dismissed_by', [])
             

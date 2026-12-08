@@ -255,8 +255,8 @@ def build_native_audit(payload, *, _source_records=None, document_facts=True):
             "description": inaccessible_field("legacy_native_state_unavailable"),
             "title": inaccessible_field("legacy_native_state_unavailable"),
         })
-        for index, run in enumerate(obj.get("text_runs", [])):
-            add(f"{identity}:run:{index}", location, "text_style", {
+        for run_index, run in enumerate(obj.get("text_runs", [])):
+            add(f"{identity}:run:{run_index}", location, "text_style", {
                 "text": run["text"], "text_complete": run["text_complete"],
                 "style": {key: field["value"] for key, field in run["native_fields"].items()},
                 "style_field_states": {key: field["state"] for key, field in run["native_fields"].items()},
@@ -771,10 +771,10 @@ def render_native_audit(contract):
         ).replace("`", "\\`").replace("\r", "\\r").replace("\n", "\\n")
     lines = [
         "## Native file evidence",
-        "These are the inspected source records. Absent, present-empty and inaccessible are different states. "
+        ("These are the inspected source records. Absent, present-empty and inaccessible are different states. "
         "Absent means not stored; present-empty means stored as an empty string; inaccessible means "
         "the inspection cannot establish the value. Graphics counts describe the returned native "
-        "coverage, not a rendered-page review or a conformance certificate.",
+        "coverage, not a rendered-page review or a conformance certificate."),
         "| Location | Field | Source state | Exact value / supported record |",
         "| --- | --- | --- | --- |",
     ]

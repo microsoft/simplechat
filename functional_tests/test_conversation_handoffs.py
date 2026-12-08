@@ -14,14 +14,12 @@ cancellation, loop/hop bounds, and Flask route contracts.
 """
 
 import copy
-import json
 import re
 import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
 
-from azure.core import MatchConditions
 from azure.cosmos import exceptions
 from azure.cosmos._cosmos_responses import CosmosDict
 from flask import Blueprint, Flask
@@ -31,7 +29,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "si
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from functions_conversation_handoffs import (
-    CONTROL_ID,
     LEASE_SECONDS,
     ConversationHandoffError,
     ConversationHandoffService,
@@ -212,7 +209,7 @@ def handoff_env():
         try:
             messages.create_item(user_msg)
         except exceptions.CosmosResourceExistsError:
-            pass
+            pass  # The seeded message already exists from an earlier run.
         before_effect()
         model_calls.append({"job_id": job["id"], "instruction": job["instruction"], "evidence": evidence})
         if model_hook[0] is not None:
@@ -368,7 +365,7 @@ def test_busy_destination_fifo_queueing_and_dispatch_after_lease_release(handoff
 
 
 def test_parallel_worker_contention_and_lease_loss_transitions_to_needs_attention(handoff_env):
-    job = handoff_env.service.enqueue(
+    handoff_env.service.enqueue(
         "owner", "source", "target", "Run once under contention", request_id="contention-1",
     )
     entered_model = threading.Event()
@@ -449,7 +446,7 @@ def test_cancellation_while_queued_vs_running(handoff_env):
     assert handoff_env.model_calls == []
 
     # Cancel while running (before external model effect completes):
-    running_job = handoff_env.service.enqueue(
+    handoff_env.service.enqueue(
         "owner", "source", "target", "Cancel during execution", request_id="cancel-running",
     )
 

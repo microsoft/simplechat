@@ -170,7 +170,6 @@ export async function handleRetryButtonClick(messageDiv, messageId, messageType)
             showReasoning = selectedModel && selectedModel.includes('o1');
         } else if (retryModeAgent && retryModeAgent.checked) {
             // Check if agent uses o1 model (you could enhance this by checking agent config)
-            const selectedAgent = retryAgentSelect ? retryAgentSelect.value : null;
             // For now, we'll show reasoning for agents too if they use o1 models
             // This could be enhanced by fetching agent model info
             showReasoning = false; // Default to false for agents unless we can determine model
@@ -244,12 +243,11 @@ window.executeMessageRetry = function() {
         return;
     }
     
-    const { messageDiv, messageId, messageType } = pendingRetry;
+    const { messageId, messageType } = pendingRetry;
     
     console.log(`🚀 Executing retry for ${messageType} message: ${messageId}`);
     
     // Determine retry mode (model or agent)
-    const retryModeModel = document.getElementById('retry-mode-model');
     const retryModeAgent = document.getElementById('retry-mode-agent');
     const isAgentMode = retryModeAgent && retryModeAgent.checked;
     

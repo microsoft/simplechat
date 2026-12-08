@@ -53,7 +53,7 @@ import json
 import time
 import logging
 import re
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
@@ -185,7 +185,6 @@ class OpenApiPlugin(BasePlugin):
             allowed_operations: Optional list of operation IDs/function names to expose.
                 Missing or empty lists allow every operation for backward compatibility.
         """
-        import logging
         logging.info(f"[OPEN_API_PLUGIN] Initializing plugin with base_url: {base_url}")
         
         if not base_url:
@@ -323,7 +322,6 @@ class OpenApiPlugin(BasePlugin):
         }
 
     def _generate_metadata(self) -> Dict[str, Any]:
-        info = self.openapi.get("info", {})
         paths = self.openapi.get("paths", {})
         methods = []
         for path, ops in paths.items():
@@ -459,7 +457,6 @@ class OpenApiPlugin(BasePlugin):
     def _create_operation_functions(self):
         """Dynamically create kernel functions for each OpenAPI operation."""
         import types
-        import logging
         
         logging.info(f"[OPEN_API_PLUGIN] Creating dynamic functions for {len(self._metadata['methods'])} operations")
         
@@ -562,7 +559,6 @@ class OpenApiPlugin(BasePlugin):
             KernelPlugin: A kernel plugin with all API operations as functions
         """
         from semantic_kernel.functions.kernel_plugin import KernelPlugin
-        import logging
         
         logging.info(f"[OPEN_API_PLUGIN] Creating kernel plugin for {plugin_name}")
         logging.info(f"[OPEN_API_PLUGIN] Available methods on self: {[m for m in dir(self) if not m.startswith('_') and callable(getattr(self, m))]}")
@@ -595,7 +591,6 @@ class OpenApiPlugin(BasePlugin):
     
     def _to_snake_case(self, name: str) -> str:
         """Convert kebab-case or camelCase to snake_case."""
-        import re
         # Handle camelCase/PascalCase
         s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
         s2 = re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1)
@@ -641,13 +636,11 @@ class OpenApiPlugin(BasePlugin):
             'max': ['maximum', 'Maximum'],
             'min': ['minimum', 'Minimum'],
             'num': ['number', 'Number'],
-            'src': ['source', 'Source'],
             'dst': ['destination', 'Destination'],
             'auth': ['authentication', 'Authentication'],
             'config': ['configuration', 'Configuration'],
             'info': ['information', 'Information'],
             'desc': ['description', 'Description'],
-            'temp': ['temporary', 'Temporary', 'template', 'Template'],
             'lang': ['language', 'Language'],
             'loc': ['location', 'Location'],
             'addr': ['address', 'Address'],
@@ -685,7 +678,6 @@ class OpenApiPlugin(BasePlugin):
             'total': ['Total'],
             'sum': ['Sum'],
             'avg': ['average', 'Average'],
-            'std': ['standard', 'Standard'],
             'dev': ['development', 'Development', 'device', 'Device'],
             'env': ['environment', 'Environment'],
             'sys': ['system', 'System'],
@@ -836,7 +828,6 @@ class OpenApiPlugin(BasePlugin):
     def _call_api_operation(self, operation_id: str, path: str, method: str, operation_data: Dict[str, Any], **kwargs) -> Any:
         """Internal method to call a specific API operation."""
         import requests
-        import logging
         import datetime
         import time
 
@@ -1321,7 +1312,6 @@ class OpenApiPlugin(BasePlugin):
         Returns:
             Dict containing the operation result
         """
-        import logging
         
         logging.info(f"[OPEN_API_PLUGIN] call_operation called with operation_id: {operation_id}, kwargs: {kwargs}")
         

@@ -13,7 +13,6 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from config import *
 from flask import make_response
 from functions_authentication import *
-from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 from functions_control_center_schedule import (
     calculate_next_control_center_auto_refresh_run,
     get_control_center_auto_refresh_schedule,
@@ -1699,19 +1698,7 @@ def enhance_public_workspace_with_activity(workspace, force_refresh=False):
             debug_print(f"📊 [PUBLIC WORKSPACE DOCUMENT DEBUG] Workspace {workspace_id}: {total_documents} documents, {total_pages} pages, {ai_search_size} AI search size")
             
             # Find last upload date
-            last_upload_query = """
-                SELECT c.upload_date
-                FROM c 
-                WHERE c.public_workspace_id = @workspace_id
-                AND c.type = 'document_metadata'
-            """
-            last_upload_params = [{"name": "@workspace_id", "value": workspace_id}]
             
-            upload_docs = list(cosmos_public_documents_container.query_items(
-                query=last_upload_query,
-                parameters=last_upload_params,
-                enable_cross_partition_query=True
-            ))
             
             # Last day upload tracking removed - keeping only document count and sizes
             debug_print(f"� [PUBLIC WORKSPACE DEBUG] Document metrics calculation complete for workspace {workspace_id}")
@@ -5139,7 +5126,7 @@ def register_route_backend_control_center(bp):
                     days_int = int(days)
                     cutoff_date = (datetime.utcnow() - timedelta(days=days_int)).isoformat()
                 except ValueError:
-                    pass
+                    pass  # An invalid day count means no date filter.
             
             # Build queries - use two separate queries to avoid nested property access issues
             # Query 1: Activities with the nested group.group_id (member/status changes)
@@ -5975,8 +5962,8 @@ def register_route_backend_control_center(bp):
                             'displayName': user.get('display_name', user.get('email', '')),
                             'role': 'admin'
                         })
-                    except Exception as ex:
-                        pass
+                    except Exception:
+                        pass  # Skip members whose user record cannot be read.
             
             # Add document managers - documentManagers is an array of objects with userId, email, displayName
             doc_managers = workspace.get('documentManagers', [])
@@ -6002,8 +5989,8 @@ def register_route_backend_control_center(bp):
                             'displayName': user.get('display_name', user.get('email', '')),
                             'role': 'documentManager'
                         })
-                    except Exception as ex:
-                        pass
+                    except Exception:
+                        pass  # Skip members whose user record cannot be read.
             
             return jsonify({
                 'success': True,
@@ -6287,7 +6274,7 @@ def register_route_backend_control_center(bp):
                     days_int = int(days)
                     cutoff_date = (datetime.utcnow() - timedelta(days=days_int)).isoformat()
                 except ValueError:
-                    pass
+                    pass  # An invalid day count means no date filter.
             
             time_filter = "AND c.timestamp >= @cutoff_date" if cutoff_date else ""
             
@@ -7298,7 +7285,7 @@ def register_route_backend_control_center(bp):
                     debug_print(f"🔄 [REFRESH DEBUG] Processing user {user_id}")
                     
                     # Force refresh of metrics for this user
-                    enhanced_user = enhance_user_with_activity(user, force_refresh=True)
+                    enhance_user_with_activity(user, force_refresh=True)
                     refreshed_count += 1
                     
                     debug_print(f"✅ [REFRESH DEBUG] Successfully refreshed user {user_id}")
@@ -7333,7 +7320,7 @@ def register_route_backend_control_center(bp):
                         debug_print(f"🔄 [REFRESH DEBUG] Processing group {group_id}")
                         
                         # Force refresh of metrics for this group
-                        enhanced_group = enhance_group_with_activity(group, force_refresh=True)
+                        enhance_group_with_activity(group, force_refresh=True)
                         groups_refreshed_count += 1
                         
                         debug_print(f"✅ [REFRESH DEBUG] Successfully refreshed group {group_id}")
@@ -7685,7 +7672,6 @@ def register_route_backend_control_center(bp):
             page_size = int(request.args.get('page_size', 20))
             status_filter = request.args.get('status', 'all')
             action_type_filter = request.args.get('action_type', 'all')
-            search_query = request.args.get('search', '')
             
             # Determine include_completed based on status filter
             include_completed = (status_filter == 'all' or status_filter in ['approved', 'denied'])
@@ -7923,7 +7909,6 @@ def register_route_backend_control_center(bp):
             page_size = int(request.args.get('page_size', 20))
             status_filter = request.args.get('status', 'pending')
             action_type_filter = request.args.get('action_type', 'all')
-            search_query = request.args.get('search', '')
             
             debug_print(f"📋 [APPROVALS API] Fetching approvals - status_filter: {status_filter}, action_type: {action_type_filter}")
             
@@ -9289,5 +9274,3 @@ def register_route_backend_control_center(bp):
         except Exception as e:
             debug_print(f"Error deleting user documents: {e}")
             return {'success': False, 'message': f'Failed to delete user documents: {str(e)}'}
-
-            return jsonify({'error': 'Failed to retrieve activity logs'}), 500

@@ -191,10 +191,10 @@ class ResearchSelectionContracts(OfflineTestCase):
 
     def test_balanced_fixture_has_evidence_based_review_not_a_research_quota(self):
         self.assertEqual(len(self.cases), len(self.suite["cases"]))
-        self.assertTrue({
+        self.assertLessEqual({
             "coastal-tide-planning", "short-tide-question", "coastal-planning-paraphrase",
             "explicit-web-selection", "explicit-research-selection", "neutral-web-selection",
-        } <= set(self.cases))
+        }, set(self.cases))
         self.assertEqual(
             set(self.cases["original-playlist"]["acceptable_choices"]),
             {"web_search", "deep_research"},

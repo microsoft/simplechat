@@ -15,7 +15,6 @@ by fixtures/artifact_actions. Only HTTP answers are replaced; no live applicatio
 modified.
 """
 
-import json
 import mimetypes
 import re
 import sys

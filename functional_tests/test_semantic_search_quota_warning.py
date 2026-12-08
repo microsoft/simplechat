@@ -34,7 +34,6 @@ def test_semantic_search_quota_warning() -> bool:
     print("Testing semantic search quota warning surfacing")
     print("=" * 70)
 
-    config_content = read_workspace_file("application/single_app/config.py")
     service_health_content = read_workspace_file("application/single_app/functions_service_health.py")
     settings_content = read_workspace_file("application/single_app/functions_settings.py")
     search_content = read_workspace_file("application/single_app/functions_search.py")

@@ -131,8 +131,8 @@ def register_route_external_public_documents(bp):
 
             try:
                 with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp_file:
-                    file.save(tmp_file.name)
                     temp_file_path = tmp_file.name
+                    file.save(tmp_file.name)
             except Exception as e:
                 upload_errors.append(f"Failed to save temporary file for {original_filename}: {e}")
                 if temp_file_path and os.path.exists(temp_file_path):
@@ -164,7 +164,7 @@ def register_route_external_public_documents(bp):
                     original_filename=original_filename,
                     public_workspace_id=active_workspace_id,
                 )
-                future = current_app.extensions['executor'].submit_stored(
+                current_app.extensions['executor'].submit_stored(
                     parent_document_id, 
                     process_document_upload_background, 
                     document_id=parent_document_id, 
@@ -567,7 +567,7 @@ def register_route_external_public_documents(bp):
             return doc_response, status_code
 
         # Queue the public metadata extraction task
-        future = current_app.extensions['executor'].submit_stored(
+        current_app.extensions['executor'].submit_stored(
             f"{document_id}_public_metadata",
             process_metadata_extraction_background,
             document_id=document_id,

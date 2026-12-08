@@ -21,7 +21,6 @@ from test_support.agent_delegation import (
     MatchConditions,
     delegation_environment,
     delegation_route_app,
-    manifest,
     reference,
 )
 

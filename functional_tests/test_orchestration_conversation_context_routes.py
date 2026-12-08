@@ -17,12 +17,11 @@ context guarantees that still apply after legacy plan execution was removed.
 """
 
 import json
-import importlib
 import sys
 import unittest
 from types import ModuleType
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 from azure.core.exceptions import AzureError
@@ -349,7 +348,7 @@ class ConversationRouteTests(unittest.TestCase):
                             system_messages_for_augmentation=augmentation,
                         )
                     except Exception:
-                        pass
+                        pass  # Web search failures leave the augmentation empty, as the route does.
                     if augmentation:
                         claimed["resolved_message"] = (
                             f"{claimed.get('resolved_message')}\n"

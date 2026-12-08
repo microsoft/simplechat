@@ -34,7 +34,7 @@ from ui_tests.fixtures.group_agents import (  # noqa: F401
 )
 from ui_tests.fixtures.group_workspace import GROUP_AGENTS_DISABLED_REASON, GROUP_FOUNDRY_ENDPOINT_ID  # noqa: F401
 from ui_tests.test_v2_workspace_authoring import (
-    begin_action, collection_item, configure_agent, editor_section, name_field,
+    begin_action, configure_agent, editor_section, name_field,
 )
 
 

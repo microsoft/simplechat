@@ -1559,6 +1559,7 @@ class ExecutionLease:
             self.thread.join(timeout=HEARTBEAT_SECONDS + 1)
         if release:
             return self.update({'execution_lease': None})
+        return None
 
 
 def claim_waiting_continuation(run_id, user_id, data, *, authorize, message_container=None):

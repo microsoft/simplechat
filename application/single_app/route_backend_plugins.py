@@ -1,9 +1,7 @@
 # route_backend_plugins.py
 
 import asyncio
-import re
 import builtins
-import json
 import time
 import uuid
 from copy import deepcopy
@@ -12,7 +10,7 @@ from azure.cosmos.exceptions import CosmosHttpResponseError
 from azure.identity import DefaultAzureCredential
 from flask import Blueprint, jsonify, request, current_app, session
 from semantic_kernel_plugins.plugin_loader import get_all_plugin_metadata
-from semantic_kernel_plugins.plugin_health_checker import PluginHealthChecker, PluginErrorRecovery
+from semantic_kernel_plugins.plugin_health_checker import PluginHealthChecker
 from semantic_kernel_plugins.sql_odbc_utils import (
     DEFAULT_SQL_SERVER_ODBC_DRIVER,
     build_sql_server_odbc_connection_string,
@@ -77,7 +75,6 @@ from functions_editor_assist_runtime import (
 # Action Ask AI uses the same deployment as agent instruction drafting.
 from route_backend_agents import _resolve_agent_instruction_client
 from functions_group_actions import (
-    get_group_actions,
     get_governed_group_actions,
     get_group_action,
     save_group_action,

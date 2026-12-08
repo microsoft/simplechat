@@ -424,7 +424,7 @@ class SnowflakePlugin(BasePlugin):
                     cursor.close()
                     debug_print("[SNOWFLAKE_PLUGIN] Snowflake cursor closed.")
                 except Exception:
-                    pass
+                    pass  # Closing is best effort; the connection is closed next.
             if connection is not None:
                 try:
                     connection.close()

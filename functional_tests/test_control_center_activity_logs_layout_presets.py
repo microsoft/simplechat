@@ -84,7 +84,6 @@ def test_activity_logs_javascript_contains_layout_preset_logic() -> bool:
 def test_config_version_bumped_for_activity_logs_layout_presets() -> bool:
     """Validate the repository version bump for the Activity Logs preset feature."""
     print("Testing config version bump for activity log layout presets...")
-    config_content = read_text("application/single_app/config.py")
 
     if not app_version_is_at_least("0.241.016"):
         print("Config version was not bumped to 0.241.016")

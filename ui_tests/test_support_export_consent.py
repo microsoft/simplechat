@@ -13,8 +13,7 @@ from playwright.sync_api import expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
-from playwright_connection import connect_options
-from support_export_backend import API_PATTERN, ORIGIN, ClassicSupportPage, SupportBackend
+from support_export_backend import API_PATTERN, ClassicSupportPage, SupportBackend
 from test_v2_approvals_and_terms_pages import ApprovalsFixture
 
 

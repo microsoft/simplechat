@@ -12,7 +12,7 @@ $(document).ready(function () {
   const searchBtn            = $("#searchBtn");
   const clearSearchBtn       = $("#clearSearchBtn");
   const createModal          = window.canCreatePublicWorkspaces ? new bootstrap.Modal(document.getElementById('createPublicWorkspaceModal')) : null;
-  const findModal            = new bootstrap.Modal(document.getElementById('findPublicWorkspaceModal'));
+  new bootstrap.Modal(document.getElementById('findPublicWorkspaceModal'));
   const publicWorkspaceSingular = window.getPublicWorkspaceLabel ? window.getPublicWorkspaceLabel('singular') : 'Public Workspace';
   const publicWorkspaceLowerPlural = window.getPublicWorkspaceLabel ? window.getPublicWorkspaceLabel('lower_plural') : 'public workspaces';
 

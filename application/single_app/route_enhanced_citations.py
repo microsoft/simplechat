@@ -8,7 +8,6 @@ import hashlib
 import logging
 import os
 import tempfile
-import requests
 import mimetypes
 import io
 import uuid
@@ -109,7 +108,7 @@ def _sanitize_tabular_preview_value(value):
         try:
             value = value.item()
         except (TypeError, ValueError):
-            pass
+            pass  # Keep values that have no Python scalar form.
 
     if value is None:
         return ''
@@ -119,7 +118,7 @@ def _sanitize_tabular_preview_value(value):
             if pandas.isna(value):
                 return ''
         except (TypeError, ValueError):
-            pass
+            pass  # Values that cannot be tested for NaN are formatted below.
 
     if isinstance(value, bytes):
         return value.decode('utf-8', errors='replace')
@@ -1181,7 +1180,7 @@ def serve_enhanced_citation_content(raw_doc, content_type=None, force_download=F
     try:
         raw_doc, container_name, blob_name = get_available_blob_reference(raw_doc, purpose="citation")
         workspace_type, _ = determine_workspace_type_and_container(raw_doc)
-        container_client = blob_service_client.get_container_client(container_name)
+        blob_service_client.get_container_client(container_name)
 
         _log_enhanced_citations_debug(
             "Downloading citation content from blob storage",
@@ -1290,7 +1289,7 @@ def serve_enhanced_citation_pdf_content(raw_doc, page_number, show_all=False):
     try:
         raw_doc, container_name, blob_name = get_available_blob_reference(raw_doc, purpose="citation")
         workspace_type, _ = determine_workspace_type_and_container(raw_doc)
-        container_client = blob_service_client.get_container_client(container_name)
+        blob_service_client.get_container_client(container_name)
 
         _log_enhanced_citations_debug(
             "Downloading PDF citation blob",

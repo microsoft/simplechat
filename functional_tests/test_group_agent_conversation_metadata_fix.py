@@ -10,7 +10,6 @@ primary context and chat type metadata even when no documents are retrieved.
 """
 
 import sys
-import os
 from pathlib import Path
 from unittest.mock import patch
 

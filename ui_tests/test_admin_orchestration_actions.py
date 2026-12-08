@@ -21,7 +21,7 @@ from playwright.sync_api import expect
 # Shared fixtures provide isolated application imports and Azure connect_options.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
-from v2_admin_settings import AdminSettingsFixture, connect_options
+from v2_admin_settings import AdminSettingsFixture
 from test_support.app_stubs import import_app_module
 from test_support.nav import ADMIN_NAV
 

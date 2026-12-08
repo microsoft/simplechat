@@ -17,14 +17,12 @@ from azure.identity import AzureAuthorityHosts, ClientSecretCredential, DefaultA
 from agent_orchestrator_groupchat import OrchestratorAgent, SCGroupChatManager
 from semantic_kernel import Kernel
 from semantic_kernel.agents import Agent
-from semantic_kernel.connectors.ai.prompt_execution_settings import PromptExecutionSettings
 from semantic_kernel.connectors.ai.function_choice_behavior import FunctionChoiceBehavior
 from semantic_kernel.filters import FilterTypes
 from semantic_kernel_plugins.time_plugin import TimePlugin
 from semantic_kernel_plugins.wait_plugin import WaitPlugin
 from semantic_kernel_plugins.math_plugin import MathPlugin
 from semantic_kernel_plugins.text_plugin import TextPlugin
-from semantic_kernel.functions.kernel_plugin import KernelPlugin
 from semantic_kernel_plugins.embedding_model_plugin import EmbeddingModelPlugin
 from functions_ai_connections import AIConnectionError
 from functions_embedding_profile import resolve_embedding_profile
@@ -59,7 +57,6 @@ from model_endpoint_clients import (
     MODEL_ENDPOINT_PROTOCOL_ANTHROPIC,
     MODEL_ENDPOINT_PROTOCOL_OPENAI_STYLE,
     AnthropicSemanticKernelChatCompletion,
-    build_openai_client_timeout_options,
     infer_model_endpoint_protocol,
     normalize_openai_style_base_url,
     resolve_model_inference_endpoint,
@@ -95,7 +92,6 @@ from action_runtime_contracts import (
     runtime_plugin_name, runtime_plugin_names,
 )
 from action_credential_contracts import ActionCredentialsRequired
-from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger
 from semantic_kernel_plugins.smart_http_plugin import SmartHttpPlugin
 from functions_debug import debug_print
 from flask import g, has_request_context, request
@@ -112,7 +108,6 @@ from functions_keyvault import (
     keyvault_agent_get_helper,
     keyvault_model_endpoint_get_helper,
     resolve_secret_reference_for_context,
-    retrieve_secret_from_key_vault,
     retrieve_secret_from_key_vault_by_full_name,
     validate_secret_name_dynamic,
 )
@@ -1580,7 +1575,7 @@ def load_agent_specific_plugins(
     """
     if not plugin_names:
         debug_print(f"[SK_LOADER] No plugin names provided to load_agent_specific_plugins")
-        return
+        return None
         
     print(f"[SK_LOADER] Loading {len(plugin_names)} agent-specific plugins: {plugin_names}")
     
@@ -1676,7 +1671,7 @@ def load_agent_specific_plugins(
             print(f"[SK_LOADER] Warning: No plugin manifests found for names/IDs: {plugin_names}")
             print(f"[SK_LOADER] Available plugin names: {[p.get('name') for p in all_plugin_manifests]}")
             print(f"[SK_LOADER] Available plugin IDs: {[p.get('id') for p in all_plugin_manifests]}")
-            return
+            return None
             
         print(f"[SK_LOADER] Found {len(plugin_manifests)} plugin manifests to load")
         
@@ -1754,7 +1749,8 @@ def load_agent_specific_plugins(
         ]
         if failures:
             raise ActionLoadRequired(recovery_manifests, failures) from e
-        return
+        return None
+    return None
 
 
 def _preflight_m365_plugin_manifests(plugin_manifests):
@@ -1944,7 +1940,6 @@ def _load_agent_plugins_original_method(kernel, plugin_manifests, mode_label="gl
                 _log_unavailable_mcp_action(manifest)
                 continue
             name = manifest.get('name')
-            description = manifest.get('description', '')
             
             # Normalize for matching
             def normalize(s):
@@ -3152,7 +3147,6 @@ def _load_plugins_original_method(kernel, plugin_manifests, settings, mode_label
             if plugin_type == 'agent':
                 continue
             name = manifest.get('name')
-            description = manifest.get('description', '')
             # Normalize for matching
             def normalize(s):
                 return s.replace('_', '').replace('-', '').replace('plugin', '').lower() if s else ''
@@ -3999,7 +3993,7 @@ def set_prompt_settings_for_agent(chat_service, agent_config: dict):
     from the chat_service itself.
     """
     if not (chat_service and agent_config):
-        return
+        return None
 
     PromptExecutionSettingsClass = chat_service.get_prompt_execution_settings_class()
 
@@ -4071,7 +4065,6 @@ def set_prompt_settings_for_agent(chat_service, agent_config: dict):
             print(f"[SK_LOADER] Set reasoning_effort={reasoning_effort} for agent: {agent_config.get('name')}")
         except Exception as e:
             print(f"[SK_LOADER] Failed to set reasoning_effort for agent {agent_config.get('name')}: {e}")
-            pass
     
     if hasattr(prompt_exec_settings, 'function_choice_behavior'):
         if getattr(prompt_exec_settings, 'function_choice_behavior', None) is None:

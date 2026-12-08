@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from azure.core import MatchConditions
 from model_catalog_runtime import catalog_scope
 
-from config import cosmos_m365_execution_runs_container, cosmos_settings_container, exceptions
+from config import cosmos_m365_execution_runs_container, cosmos_settings_container
 from content_screening.jobs import check_due_scan_jobs_once
 from functions_appinsights import log_event
 from functions_control_center import execute_control_center_refresh
@@ -250,6 +250,7 @@ def check_logging_timers_once():
 
     if settings_updates:
         return update_settings(settings_updates, expected_etag=settings.get('_etag'))
+    return None
 
 
 def check_expired_approvals_once():
@@ -658,7 +659,7 @@ def check_due_workflows_once():
                         if datetime.fromisoformat(next_run_at) > datetime.now(timezone.utc):
                             continue
                     except Exception:
-                        pass
+                        pass  # Run the workflow when its next run time cannot be parsed.
 
                 if refreshed_workflow.get('durable_execution') is True:
                     if not refreshed_workflow.get('active_run_id'):
@@ -756,7 +757,7 @@ def check_due_workflows_once():
                         if datetime.fromisoformat(next_run_at) > datetime.now(timezone.utc):
                             continue
                     except Exception:
-                        pass
+                        pass  # Run the workflow when its next run time cannot be parsed.
 
                 if refreshed_workflow.get('durable_execution') is True:
                     if not refreshed_workflow.get('active_run_id'):

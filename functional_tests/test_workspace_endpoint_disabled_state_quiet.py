@@ -23,7 +23,6 @@ GROUP_TEMPLATE = REPO_ROOT / "application" / "single_app" / "templates" / "group
 
 def test_workspace_endpoint_disabled_state_quiet():
     """Verify endpoint management stays quiet when the feature is unavailable."""
-    config_content = CONFIG_FILE.read_text(encoding="utf-8")
     js_content = WORKSPACE_JS.read_text(encoding="utf-8")
     workspace_template = WORKSPACE_TEMPLATE.read_text(encoding="utf-8")
     group_template = GROUP_TEMPLATE.read_text(encoding="utf-8")

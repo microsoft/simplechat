@@ -466,7 +466,7 @@ def test_version_updated_for_feature():
     """Verify config.py reflects the new chat completion notification version."""
     print("🔍 Testing version update for chat completion notifications...")
 
-    config_file_path = os.path.join(
+    os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
         '..',
         'application',
@@ -474,8 +474,6 @@ def test_version_updated_for_feature():
         'config.py'
     )
 
-    with open(config_file_path, 'r', encoding='utf-8') as handle:
-        config_content = handle.read()
 
     # This file has recorded Cosmos doubles, so it must not gain import statements.
     versioning = __import__('test_support.versioning', fromlist=['app_version_is_at_least'])

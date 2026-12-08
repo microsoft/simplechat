@@ -315,7 +315,6 @@ def _log_render_attempt(context, step, facts):
 # Budget fallbacks for when a setting is absent or unparseable. Chosen to match the shipped
 # defaults in functions_settings so a missing settings dict behaves like the default config
 # rather than like an unbounded run.
-_DEFAULT_MAX_STEPS = 8
 _DEFAULT_MAX_REPLANS = 2
 # Stops that bound time rather than express intent; a step that already finished keeps its result.
 _BUDGET_STOP_REASONS = frozenset({'step_timeout', 'run_timeout'})

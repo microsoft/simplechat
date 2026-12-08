@@ -112,7 +112,6 @@ from functions_workflow_chat_delivery import (
     PLAN_WAIT_POSTED,
     PLAN_WAIT_RELEASED,
     RESULT_RUN_STATES,
-    RUNTIME_TERMINAL_STATES,
     WORKFLOW_RUN_DELIVERY_FOLLOW_UP,
     WORKFLOW_RUN_DELIVERY_FOLLOW_UP_MANY,
     apply_plan_wait_consume,

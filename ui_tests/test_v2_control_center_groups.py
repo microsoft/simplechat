@@ -19,7 +19,6 @@ from playwright.sync_api import expect
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
-from playwright_connection import connect_options
 from test_v2_control_center_users import ORIGIN, UsersFixture
 
 

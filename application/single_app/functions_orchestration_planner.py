@@ -53,7 +53,7 @@ from functions_orchestration_context import (
 from functions_orchestration_deliverables import build_deliverable_availability
 from functions_orchestration_events import build_model_reasoning_metadata
 from functions_orchestration_result_contracts import InputBinding
-from functions_model_catalog import TASKS, ModelCatalogError
+from functions_model_catalog import TASKS
 from functions_orchestration_model_failures import call_after_provider_wait
 from functions_orchestration_model_routing import (
     DEPENDENCY_ROUTING_INSTRUCTIONS, ROUTING_INSTRUCTIONS, assign_step_models, authorized_routing_candidates,

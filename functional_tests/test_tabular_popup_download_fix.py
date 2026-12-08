@@ -99,7 +99,7 @@ def test_version_updated_for_fix():
     """Verify config.py reflects the new fix version."""
     print("🔍 Testing version update for tabular popup download fix...")
 
-    config_file_path = os.path.join(
+    os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
         '..',
         'application',
@@ -107,8 +107,6 @@ def test_version_updated_for_fix():
         'config.py'
     )
 
-    with open(config_file_path, 'r', encoding='utf-8') as handle:
-        config_content = handle.read()
 
     if not app_version_is_at_least("0.239.124"):
         print("❌ Version not updated to 0.239.124")

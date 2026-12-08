@@ -21,7 +21,6 @@ and the searched content does not contain the requested information:
 import importlib
 import json
 import sys
-from copy import deepcopy
 from pathlib import Path
 
 import fitz
@@ -32,8 +31,7 @@ APP_ROOT = TEST_ROOT.parent / "application" / "single_app"
 sys.path.insert(0, str(TEST_ROOT))
 sys.path.insert(0, str(APP_ROOT))
 
-from test_orchestration_dependency_runtime import binding, compose, execute, runtime, source_input  # noqa: E402
-from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402
+from test_orchestration_dependency_runtime import binding, compose, execute, source_input  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 

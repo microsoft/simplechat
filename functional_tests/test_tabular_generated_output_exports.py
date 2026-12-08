@@ -42,7 +42,6 @@ def read_current_version() -> str:
 def test_generated_tabular_output_backend_plumbing() -> None:
     print("Testing generated tabular output backend plumbing...")
 
-    current_version = read_current_version()
     chat_route_content = read_text(CHAT_ROUTE_FILE)
     simplechat_operations_content = read_text(SIMPLECHAT_OPERATIONS_FILE)
     functions_settings_content = read_text(FUNCTIONS_SETTINGS_FILE)
@@ -94,7 +93,6 @@ def test_generated_tabular_output_backend_plumbing() -> None:
 def test_generated_tabular_output_diagnostics_hooks() -> None:
     print("Testing generated tabular output diagnostics hooks...")
 
-    current_version = read_current_version()
     chat_route_content = read_text(CHAT_ROUTE_FILE)
 
     assert app_version_is_at_least(EXPECTED_VERSION), (
@@ -132,7 +130,6 @@ def test_generated_tabular_output_diagnostics_hooks() -> None:
 def test_generated_tabular_output_attachment_context_normalization() -> None:
     print("Testing generated tabular output attachment-context normalization...")
 
-    current_version = read_current_version()
     chat_route_content = read_text(CHAT_ROUTE_FILE)
 
     assert app_version_is_at_least(EXPECTED_VERSION), (

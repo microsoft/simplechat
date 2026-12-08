@@ -11,7 +11,6 @@ Implemented in: 0.230.043
 """
 
 import sys
-import os
 import yaml
 import json
 import requests

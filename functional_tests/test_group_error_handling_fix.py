@@ -159,8 +159,6 @@ def test_version_consistency():
         if not os.path.exists(config_path):
             raise FileNotFoundError(f"config.py not found at {config_path}")
         
-        with open(config_path, 'r', encoding='utf-8') as f:
-            content = f.read()
         
         if not app_version_is_at_least("0.227.009"):
             raise AssertionError("Version not updated to 0.227.009 in config.py")

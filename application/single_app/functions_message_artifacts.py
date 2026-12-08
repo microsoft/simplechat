@@ -43,7 +43,7 @@ def _normalize_json_scalar(value: Any) -> Any:
         try:
             value = value.item()
         except (TypeError, ValueError):
-            pass
+            pass  # Keep values that have no Python scalar form.
 
     if value is None:
         return None

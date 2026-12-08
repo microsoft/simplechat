@@ -43,7 +43,6 @@ def test_entra_application_graph_mfa_auth_flow() -> bool:
     print("=" * 80)
 
     script_content = SCRIPT_PATH.read_text(encoding="utf-8")
-    config_content = CONFIG_PATH.read_text(encoding="utf-8")
     fix_doc_content = FIX_DOC_PATH.read_text(encoding="utf-8")
 
     require_contains(

@@ -10,7 +10,6 @@ reusable identity contract, and read-only content discovery work without
 requiring a live Tableau Server or Tableau Cloud site.
 """
 
-import os
 import sys
 import traceback
 import types
@@ -365,7 +364,6 @@ def test_tableau_identity_and_modal_contract():
     modal_source = (APP_DIR / "static" / "js" / "plugin_modal_stepper.js").read_text(encoding="utf-8")
     template_source = (APP_DIR / "templates" / "_plugin_modal.html").read_text(encoding="utf-8")
     requirements_source = (APP_DIR / "requirements.txt").read_text(encoding="utf-8")
-    config_source = (APP_DIR / "config.py").read_text(encoding="utf-8")
 
     assert 'ACTION_IDENTITY_TABLEAU_AUTH_TYPES = {"api_key", "username_password"}' in identity_source
     assert 'action_auth["identity"] = additional_fields.get("pat_name", "")' in identity_source

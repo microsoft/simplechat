@@ -6,7 +6,7 @@ import logging
 import builtins
 from copy import deepcopy
 from azure.cosmos.exceptions import CosmosHttpResponseError
-from flask import Blueprint, jsonify, redirect, request, current_app, session
+from flask import Blueprint, jsonify, redirect, request, session
 from config import (
     cosmos_global_agents_container,
     cosmos_group_agents_container,
@@ -33,7 +33,6 @@ from functions_assigned_knowledge import (
 )
 from functions_group_agents import (
     get_group_agents,
-    get_group_agent,
     save_group_agent,
     delete_group_agent,
     validate_group_agent_payload,

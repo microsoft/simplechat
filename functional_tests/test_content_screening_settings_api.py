@@ -46,7 +46,6 @@ from content_screening.contracts import (
     ScreeningValidationError,
     Subject,
     content_fingerprint,
-    hash_payload,
 )
 from content_screening.policies import compose_policy, default_policy
 from app_settings_store import AppSettingsStore, COSMOS_METADATA_FIELDS, SETTINGS_REVISION_FIELD

@@ -95,7 +95,6 @@ def test_version_bumped_for_document_picker_full_width_fix():
     """Verify config version was bumped for the full-width document picker fix."""
     print('Testing config version bump...')
 
-    config_content = read_file(CONFIG_FILE)
     assert_app_version_at_least("0.241.030")
 
     print('Config version bump passed')

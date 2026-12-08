@@ -121,7 +121,6 @@ def test_control_center_javascript_wires_token_filter_requests() -> bool:
 def test_config_version_bumped_for_token_filters() -> bool:
     """Validate the repository version bump for the feature."""
     print("Testing config version bump...")
-    config_content = read_text("application/single_app/config.py")
 
     if not app_version_is_at_least("0.239.164"):
         print("Config version was not bumped to 0.239.164")

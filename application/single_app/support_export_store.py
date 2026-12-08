@@ -93,7 +93,7 @@ class SupportExportStore:
             try:
                 self.blobs.create_container()
             except ResourceExistsError:
-                pass
+                pass  # Another request created the container first.
             properties = self.blobs.get_container_properties()
         public_access = properties.get("public_access")
         if public_access:
@@ -137,7 +137,7 @@ class SupportExportStore:
             try:
                 self.blobs.delete_blob(blob.name)
             except ResourceNotFoundError:
-                pass
+                pass  # Another cleanup already removed the blob.
 
     def sweep_expired_blobs(self):
         """Bounded orphan recovery also works after a job document's TTL elapsed."""
@@ -159,7 +159,7 @@ class SupportExportStore:
                     try:
                         self.blobs.delete_blob(blob.name)
                     except ResourceNotFoundError:
-                        pass
+                        pass  # Another cleanup already removed the expired blob.
         document = {
             "id": "blob-cleanup", "partition_key": "configuration", "record_kind": "cleanup",
             "continuation": pages.continuation_token,

@@ -115,6 +115,7 @@ class CustomConnectionsFixture(AdminSettingsFixture):
             route.fulfill(body="export const getIconPayload = () => ({}); export const setIconPayload = () => {};", content_type="text/javascript")
         else:
             super()._route(route)
+        return None
 
     def _markup(self):
         environment = Environment(

@@ -6,7 +6,6 @@ Version: 0.261.474
 Implemented in: 0.230.024
 """
 
-import json
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'application', 'single_app'))

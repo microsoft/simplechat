@@ -8,11 +8,8 @@ This test validates the PDF URL support functionality in the Smart HTTP Plugin.
 Implemented in: 0.229.001
 """
 
-import asyncio
 import sys
 import os
-import tempfile
-import unittest
 from unittest.mock import Mock, patch, AsyncMock
 
 def test_smart_http_plugin_pdf_support():

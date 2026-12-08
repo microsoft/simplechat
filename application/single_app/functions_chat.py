@@ -1,6 +1,5 @@
 import json
 import logging
-import types
 from semantic_kernel import Kernel
 from functions_appinsights import log_event
 

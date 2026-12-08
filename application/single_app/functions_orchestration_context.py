@@ -1962,7 +1962,6 @@ def continue_requested_sources(
         ))
     ):
         return resolved
-    message_ids = set(resolution.get('message_ids') or [])
     matches = exact_requested_source_matches(resolution, ledger)
     if not matches:
         return resolved
@@ -2685,7 +2684,6 @@ def build_conversation_signals(messages, user_message, *, truncated=False, messa
 
 def _extract_urls(text):
     """URLs present in the message, matching the client's own detection."""
-    import re
 
     return _string_list(re.findall(r'https?://[^\s<>\'"]+', _text(text)), limit=8)
 

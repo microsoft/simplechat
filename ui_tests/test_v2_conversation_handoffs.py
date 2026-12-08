@@ -16,7 +16,6 @@ Covers:
 Run: python .\\ui_tests\\test_v2_conversation_handoffs.py
 """
 
-import json
 import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit

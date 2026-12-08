@@ -842,27 +842,33 @@ def test_read_switch_query_failure_reports_source_fallback_status():
 
 def test_wave5b_route_and_admin_contract_are_wired():
     """Routes and Admin Settings should expose the Wave 5B default read path."""
-    config_source = open(os.path.join(SINGLE_APP_DIR, "config.py"), "r", encoding="utf-8").read()
-    index_source = open(
+    with open(
         os.path.join(SINGLE_APP_DIR, "functions_document_access_index.py"),
         "r",
         encoding="utf-8",
-    ).read()
-    personal_route = open(os.path.join(SINGLE_APP_DIR, "route_backend_documents.py"), "r", encoding="utf-8").read()
-    group_route = open(os.path.join(SINGLE_APP_DIR, "route_backend_group_documents.py"), "r", encoding="utf-8").read()
-    public_route = open(os.path.join(SINGLE_APP_DIR, "route_external_public_documents.py"), "r", encoding="utf-8").read()
-    backend_public_route = open(
+    ) as source_file:
+        index_source = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_backend_documents.py"), "r", encoding="utf-8") as source_file:
+        personal_route = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_backend_group_documents.py"), "r", encoding="utf-8") as source_file:
+        group_route = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_external_public_documents.py"), "r", encoding="utf-8") as source_file:
+        public_route = source_file.read()
+    with open(
         os.path.join(SINGLE_APP_DIR, "route_backend_public_documents.py"),
         "r",
         encoding="utf-8",
-    ).read()
+    ) as source_file:
+        backend_public_route = source_file.read()
     admin_template = read_admin_settings_template()
-    admin_route = open(
+    with open(
         os.path.join(SINGLE_APP_DIR, "route_frontend_admin_settings.py"),
         "r",
         encoding="utf-8",
-    ).read()
-    settings_source = open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8").read()
+    ) as source_file:
+        admin_route = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8") as source_file:
+        settings_source = source_file.read()
 
     assert_app_version_at_least("0.250.047")
     assert "DOCUMENT_ACCESS_INDEX_SCHEMA_VERSION = 4" in index_source

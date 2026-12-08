@@ -326,29 +326,6 @@ def test_version_consistency():
         import traceback
         traceback.print_exc()
         return False
-    """Test that the version has been properly updated."""
-    print("🔍 Testing Version Consistency...")
-    
-    try:
-        print("  📋 Checking config.py version...")
-        
-        with open(os.path.join(REPO_ROOT, "application/single_app/config.py"), 'r', encoding='utf-8') as f:
-            content = f.read()
-            
-        if app_version_is_at_least("0.229.013"):
-            print("    ✅ Version updated to 0.229.013 in config.py")
-        else:
-            print("    ❌ Version not properly updated in config.py")
-            return False
-            
-        print("  ✅ Version consistency validated")
-        return True
-        
-    except Exception as e:
-        print(f"    ❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
 
 def run_comprehensive_test():
     """Run all multi-workspace document access tests."""

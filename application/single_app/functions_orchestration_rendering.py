@@ -1431,7 +1431,6 @@ class OrchestrationRenderingService:
             # (run 10, OIG-09) and no record said which attempt failed, why, or when the
             # next was due.
             # Imported here: this module loads without the application's owners.
-            import logging
             from functions_appinsights import log_event, workflow_log_context
 
             producer = failed.get("producer") if isinstance(failed.get("producer"), dict) else {}

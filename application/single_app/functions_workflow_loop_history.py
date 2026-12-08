@@ -5,7 +5,6 @@ import base64
 import binascii
 import json
 
-from functions_analysis_access import AnalysisResultUnavailable
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_identity import canonical_digest, workflow_execution_id, workflow_node_identity
 from functions_workflow_iterations import (

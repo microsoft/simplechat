@@ -8,7 +8,6 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 from functions_debug import debug_print
 from azure.cosmos import exceptions
-from flask import current_app
 
 from config import cosmos_group_agents_container
 from functions_keyvault import (
@@ -95,9 +94,9 @@ def save_group_agent(group_id: str, agent_data: Dict[str, Any], user_id: Optiona
             partition_key=group_id,
         )
     except exceptions.CosmosResourceNotFoundError:
-        pass
+        pass  # No existing agent; this is a new one.
     except Exception:
-        pass
+        pass  # Treat an unreadable agent as new; validation below handles it.
 
     validate_agent_delegation_bindings(
         payload, user_id=user_id, scope_type="group", scope_id=group_id,

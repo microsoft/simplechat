@@ -95,7 +95,6 @@ from content_screening import reviews
 from content_screening.contracts import (
     ContentUnit,
     ScreeningConfigurationError,
-    ScreeningConflictError,
     ScreeningError,
     ScreeningValidationError,
     Subject,
@@ -643,7 +642,7 @@ def register_route_backend_content_screening(bp):
             assert_scope_access(actor, scope_type, scope_id)
             can_review = bool(summary.get("review_id"))
         except ScreeningPermissionError:
-            pass
+            pass  # A user without scope access sees the summary but cannot review it.
         return jsonify({
             "document_id": document_id, **summary, "can_review": can_review,
             "review_url": (

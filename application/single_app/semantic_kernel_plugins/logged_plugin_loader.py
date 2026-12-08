@@ -4,15 +4,13 @@ Enhanced plugin loader that automatically wraps plugins with invocation logging.
 """
 
 import importlib
-import inspect
 import logging
 import time
 from datetime import datetime
-from typing import Dict, Any, List, Optional, Type
+from typing import Dict, Any, List, Optional
 from semantic_kernel import Kernel
-from semantic_kernel.functions import kernel_function
 from semantic_kernel_plugins.base_plugin import BasePlugin
-from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger, plugin_function_logger, auto_wrap_plugin_functions
+from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger, auto_wrap_plugin_functions
 from semantic_kernel_plugins.plugin_loader import discover_plugins
 from functions_appinsights import log_event
 from functions_action_manifest import (
@@ -142,7 +140,6 @@ class LoggedPluginLoader:
         """Create a plugin instance from manifest."""
         manifest = copy_action_manifest(manifest)
         manifest["type"] = resolve_action_type(manifest)
-        plugin_name = manifest.get('name')
         plugin_type = manifest.get('type')
         
         # Handle different plugin types
@@ -170,7 +167,6 @@ class LoggedPluginLoader:
                 discovered_plugins = discover_plugins()
                 plugin_type = manifest.get('type')
                 name = manifest.get('name')
-                description = manifest.get('description', '')
                 # Normalize for matching
                 def normalize(s):
                     return s.replace('_', '').replace('-', '').replace('plugin', '').lower() if s else ''
@@ -198,6 +194,7 @@ class LoggedPluginLoader:
                     log_event(f"[LOGGED_PLUGIN_LOADER] Unknown plugin type: {plugin_type} for plugin '{name}'", {"plugin_name": name, "plugin_type": plugin_type}, level=logging.WARNING)
             except Exception as e:
                 log_event(f"[LOGGED_PLUGIN_LOADER] Error discovering plugin types: {e}", {"error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
+        return None
     
     def _create_openapi_plugin(self, manifest: Dict[str, Any]):
         """Create an OpenAPI plugin instance."""

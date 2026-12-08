@@ -1,7 +1,6 @@
 # functions_group_document_publication.py
 """Scoped adapters for the existing durable artifact-publication lifecycle."""
 
-from copy import deepcopy
 import logging
 from urllib.parse import quote
 import uuid

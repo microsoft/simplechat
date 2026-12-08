@@ -20,7 +20,6 @@ Run: python -m pytest .\\ui_tests\\test_v2_inline_maps.py -q
 """
 
 import base64
-import json
 import math
 import re
 from pathlib import Path

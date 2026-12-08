@@ -13,7 +13,7 @@ from pathlib import Path
 import sys
 from unittest.mock import patch
 
-from flask import Blueprint, Flask, session
+from flask import Blueprint, Flask
 
 
 ROOT = Path(__file__).resolve().parents[1]

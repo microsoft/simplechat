@@ -8,7 +8,6 @@ Run the real service/store/collectors with real CosmosDict point responses,
 ETags, isolated Blob transport, and no application/Azure bootstrap.
 """
 
-import copy
 import hashlib
 import io
 import json
@@ -22,9 +21,6 @@ from azure.cosmos._cosmos_responses import CosmosDict
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
 
 from support_export_contracts import SupportExportError, iso, utc_now
-from support_export_service import SupportExportService
-from support_export_sources import SupportExportSources
-from support_export_store import SupportExportStore
 from test_support.support_exports import build_service
 
 

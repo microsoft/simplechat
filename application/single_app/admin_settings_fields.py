@@ -146,7 +146,6 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from admin_settings_secret_utils import (
-    ADMIN_SETTINGS_SECRET_REDACTED_VALUE,
     resolve_admin_settings_secret_value,
 )
 from functions_ai_connections import supports_model_capability
@@ -175,7 +174,6 @@ from functions_model_endpoint_identity_header import (
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_NAME,
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_VALUE_TYPE,
     normalize_model_endpoint_identity_header_name,
-    normalize_model_endpoint_identity_header_value_type,
 )
 from functions_model_endpoint_types import resolve_model_endpoint_request_model
 from functions_group_assignment_ids import (
@@ -191,7 +189,6 @@ from functions_model_endpoint_identity_header import (
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_NAME,
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_VALUE_TYPE,
     normalize_model_endpoint_identity_header_name,
-    normalize_model_endpoint_identity_header_value_type,
 )
 from functions_rate_limit import (
     RATE_LIMIT_MESSAGE_MAX_LENGTH,
@@ -10764,7 +10761,7 @@ _DELEGATED_NORMALIZERS = {
     "rate_limit_message": lambda value, field: normalize_rate_limit_message(value),
     "admin_review_ai_guidance": lambda value, field: normalize_admin_review_guidance(value),
     # This component builds an editable text setting, not a separately persisted resource.
-    "speech_service_resource_id": lambda value, field: _normalize_text(value, field),
+    "speech_service_resource_id": _normalize_text,
     # Declared as a component field, so it never reaches the type-driven
     # normalization below and would otherwise be written through unvalidated.
     "agents_page_promoted_popular_agents": lambda value, field: (

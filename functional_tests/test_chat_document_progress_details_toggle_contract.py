@@ -22,7 +22,6 @@ def read_text(relative_path):
 
 
 def test_chat_document_progress_details_toggle_contract():
-    config_content = read_text("application/single_app/config.py")
     thoughts_content = read_text("application/single_app/static/js/chat/chat-thoughts.js")
     chats_css_content = read_text("application/single_app/static/css/chats.css")
     ui_test_content = read_text("ui_tests/test_chat_document_progress_details_toggle.py")

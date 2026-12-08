@@ -46,7 +46,7 @@ def analysis_runtime(monkeypatch):
     monkeypatch.setattr("functions_document_analysis_checkpoints.analysis_checkpoints_for_workflow", factory)
     namespace = {
         "uuid": uuid, "current_workflow_execution": current_workflow_execution,
-        "_get_current_workflow_runtime": lambda wf: copy.deepcopy(wf),
+        "_get_current_workflow_runtime": copy.deepcopy,
         "_get_workflow_run_record": lambda *args: {"workflow_id": WORKFLOW["id"], "status": "running"},
         "_get_workflow_group_id": lambda wf: None,
         "_raise_if_workflow_run_cancelled": lambda *args: current_workflow_execution().check(),

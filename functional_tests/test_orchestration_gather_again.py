@@ -18,7 +18,7 @@ import importlib
 import json
 import os
 import sys
-from copy import copy, deepcopy
+from copy import copy
 
 import pytest
 

@@ -13,7 +13,6 @@ collaborative deep-link targets.
 
 from pathlib import Path
 import importlib
-import os
 import sys
 from test_support.versioning import assert_app_version_at_least
 
@@ -27,7 +26,6 @@ def read_text(relative_path):
 
 
 def test_workflow_priority_alert_contracts():
-    config_content = read_text("application/single_app/config.py")
     workflow_store_content = read_text("application/single_app/functions_personal_workflows.py")
     workflow_runner_content = read_text("application/single_app/functions_workflow_runner.py")
     notifications_content = read_text("application/single_app/functions_notifications.py")

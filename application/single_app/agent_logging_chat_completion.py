@@ -1,7 +1,6 @@
 # agent_logging_chat_completion.py
 from contextlib import aclosing
 from copy import deepcopy
-import json
 import logging
 from pydantic import Field
 from semantic_kernel.agents import ChatCompletionAgent
@@ -17,7 +16,6 @@ from functions_model_capabilities import ModelTokenBudget, ModelTokenBudgetError
 from functions_model_budget_runtime import prepare_model_execution_settings
 from functions_model_message_names import wrap_agent_message_names
 import datetime
-import re
 from typing import Literal
 
 
@@ -128,7 +126,6 @@ class LoggingChatCompletionAgent(ChatCompletionAgent):
         log_event(f"[AGENT_LOGGING] Skipping plugin method patching - using plugin invocation logger instead",
                  extra={"agent_name": getattr(self, 'name', 'unknown')}, 
                  level=logging.DEBUG)
-        pass
     
     def infer_sql_query_from_context(self, user_question, response_content):
         """Infer the likely SQL query based on user question and response."""
@@ -225,7 +222,6 @@ class LoggingChatCompletionAgent(ChatCompletionAgent):
         response = None
         try:
             # Store initial message count to detect new messages from tool usage
-            initial_message_count = len(args[0]) if args and args[0] else 0
             result = super().invoke(*args, **kwargs)
 
             log_event(

@@ -15,7 +15,6 @@ from playwright.sync_api import expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
-from playwright_connection import connect_options
 from support_export_backend import API_PATTERN, SupportBackend
 from v2_admin_settings import AdminSettingsFixture
 

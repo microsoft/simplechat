@@ -652,7 +652,7 @@ class YamcsPlugin(BasePlugin):
                         close_client()
                     debug_print("[YAMCS_PLUGIN] Yamcs connection closed.")
                 except Exception:
-                    pass
+                    pass  # Closing is best effort; the client is released in the finally block.
                 finally:
                     session = getattr(getattr(client, "ctx", None), "session", None)
                     close_session = getattr(session, "close", None)

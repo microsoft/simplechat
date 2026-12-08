@@ -265,7 +265,6 @@ def test_oversized_context_is_bounded_and_valid_json():
 def test_chat_and_document_action_paths_are_wired():
     route_source = ROUTE_FILE.read_text(encoding='utf-8')
     workflow_source = WORKFLOW_RUNNER_FILE.read_text(encoding='utf-8')
-    config_source = CONFIG_FILE.read_text(encoding='utf-8')
 
     assert_app_version_at_least("0.250.101")
     assert route_source.count('_prepare_conversation_context_for_invocation(') >= 5

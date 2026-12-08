@@ -127,7 +127,6 @@ from functions_image_references import ImageReferenceError
 import functions_conversation_reference_runtime as _conversation_reference_runtime
 from functions_conversation_references import ConversationReferenceError
 from functions_orchestration_events import (
-    build_cancelled_event,
     build_conversation_metadata_event,
     build_elicitation_event,
     build_error_event,
@@ -247,7 +246,6 @@ from functions_orchestration_runs import (
     complete_elicitation_submission,
     create_orchestration_run,
     create_pending_elicitation,
-    clear_pending_turn_context,
     get_latest_turn_run,
     get_pending_elicitation,
     get_pending_turn_context,
@@ -264,7 +262,6 @@ from functions_orchestration_runs import (
     update_orchestration_run,
 )
 from functions_orchestration_schema import (
-    build_failure,
     ELICITATION_ACTION_ACCEPT,
     ELICITATION_ACTION_CANCEL,
     LEGACY_PLAN_CODE,

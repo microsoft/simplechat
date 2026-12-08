@@ -34,7 +34,6 @@ import logging
 import tempfile
 import time
 import os
-from typing import Optional
 import aiohttp
 import html2text
 from bs4 import BeautifulSoup
@@ -478,7 +477,6 @@ class SmartHttpPlugin:
                     
                     # Calculate final metrics
                     final_char_count = len(summarized_text) if summarized_text else 0
-                    final_word_count = len(summarized_text.split()) if summarized_text else 0
                     final_token_estimate = final_char_count // 4
                     
                     # Calculate reduction percentages

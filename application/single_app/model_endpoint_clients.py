@@ -12,7 +12,7 @@ from copy import deepcopy
 from inspect import iscoroutinefunction
 from types import SimpleNamespace
 from typing import Any, Dict, Iterable, Iterator, List
-from urllib.parse import quote, urlparse, urlunparse
+from urllib.parse import urlparse, urlunparse
 
 import anyio
 import httpcore
@@ -54,7 +54,6 @@ from functions_model_endpoint_providers import (
     MODEL_ENDPOINT_PROTOCOL_OPENAI_STYLE,
     MODEL_ENDPOINT_PROTOCOL_ANTHROPIC,
     MODEL_ENDPOINT_PROVIDER_CUSTOM,
-    URL_POLICY_AS_GIVEN,
     get_model_endpoint_provider,
     normalize_custom_endpoint_url_mode,
 )
@@ -417,7 +416,7 @@ def bind_callable_with_timeout(
             if callable(scoped_create):
                 return scoped_create
         except Exception:
-            pass
+            pass  # Fall back to the unscoped client below.
     inner_client = getattr(client, "_client", None) if client is not None else None
     inner_with_options = getattr(inner_client, "with_options", None) if inner_client is not None else None
     if callable(inner_with_options) and isinstance(client, OpenAIStyleChatCompletionClient):
@@ -632,6 +631,7 @@ def create_completion_with_response_format(create_callable, parameters, *, respo
                     "requested_format": requested["type"],
                     "next_format": formats[index + 1]["type"] if formats[index + 1] else "prompt_only",
                 })
+    return None
 
 
 def is_transient_model_error(error):

@@ -487,7 +487,8 @@ def test_a_delete_after_a_document_failed_finishes_when_repeated(env):
     define(env, alpha=DEFINED)
     seed_tagged_documents(env)
     env.tags.documents.fail_on.add("d2")
-    assert delete(env).status_code == 500
+    delete_response = delete(env)
+    assert delete_response.status_code == 500
     assert definitions(env) == {} and env.tags.documents.tags()["d2"] == ["alpha", "beta"]
 
     env.tags.events.clear()

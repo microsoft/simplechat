@@ -10,7 +10,7 @@ $(document).ready(function () {
   const clearBtn = $("#directory-clear-btn");
   const allVisibleBtn = $("#allVisibleBtn");
   const allHiddenBtn = $("#allHiddenBtn");
-  const viewModal = new bootstrap.Modal(document.getElementById('viewWorkspaceModal'));
+  new bootstrap.Modal(document.getElementById('viewWorkspaceModal'));
   const publicWorkspaceSingular = window.getPublicWorkspaceLabel ? window.getPublicWorkspaceLabel('singular') : 'Public Workspace';
   const publicWorkspaceLowerPlural = window.getPublicWorkspaceLabel ? window.getPublicWorkspaceLabel('lower_plural') : 'public workspaces';
 

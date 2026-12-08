@@ -16,7 +16,7 @@ import importlib
 from pathlib import Path
 import re
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 from azure.cosmos._cosmos_responses import CosmosDict
 from azure.core import MatchConditions

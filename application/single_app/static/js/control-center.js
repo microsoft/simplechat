@@ -1286,7 +1286,6 @@ class ControlCenter {
         try {
             // Show loading state
             const exportBtn = document.getElementById('exportUsersBtn');
-            const originalText = exportBtn.innerHTML;
             exportBtn.disabled = true;
             exportBtn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Exporting...';
             
@@ -2596,7 +2595,6 @@ class ControlCenter {
             
             // Show loading state
             const exportBtn = document.getElementById('executeExportBtn');
-            const originalText = exportBtn.innerHTML;
             exportBtn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Exporting...';
             exportBtn.disabled = true;
             
@@ -4733,7 +4731,6 @@ class ControlCenter {
         try {
             // Show loading state
             const exportBtn = document.getElementById('exportGroupsBtn');
-            const originalText = exportBtn.innerHTML;
             exportBtn.disabled = true;
             exportBtn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Exporting...';
             
@@ -4787,7 +4784,6 @@ class ControlCenter {
         try {
             // Show loading state
             const exportBtn = document.getElementById('exportPublicWorkspacesBtn');
-            const originalText = exportBtn.innerHTML;
             exportBtn.disabled = true;
             exportBtn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Exporting...';
             

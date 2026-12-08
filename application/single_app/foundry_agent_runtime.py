@@ -38,7 +38,6 @@ from functions_appinsights import log_event
 from functions_authentication import get_valid_access_token_for_plugins
 from functions_debug import debug_print
 from functions_keyvault import (
-    retrieve_secret_from_key_vault_by_full_name,
     validate_secret_name_dynamic,
 )
 from agent_credential_contracts import AgentCredentialReentryRequired
@@ -196,7 +195,7 @@ def _resolve_jwt_expires_on(token: str) -> int:
             if expires_on > int(time.time()):
                 return expires_on
         except (BinasciiError, TypeError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
-            pass
+            pass  # Use the default expiry when the token cannot be decoded.
     return int(time.time()) + 300
 
 
@@ -2496,9 +2495,6 @@ def _build_async_credential(
     )
     client_id = foundry_settings.get("client_id") or global_settings.get(
         "azure_ai_foundry_client_id"
-    )
-    client_secret = foundry_settings.get("client_secret") or global_settings.get(
-        "azure_ai_foundry_client_secret"
     )
 
     if auth_type == "service_principal":

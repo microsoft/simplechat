@@ -18,7 +18,7 @@ from config import (
 from functions_appinsights import log_event
 from functions_ai_connections import require_model_capability
 from functions_debug import debug_print
-from functions_document_actions import DOCUMENT_ACTION_TYPE_ANALYZE, build_analyze_config
+from functions_document_actions import build_analyze_config
 from functions_file_sync import (
     FILE_SYNC_SCOPE_GROUP,
     get_authorized_sync_source,

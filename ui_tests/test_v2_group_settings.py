@@ -304,7 +304,7 @@ def test_profile_network_failure_keeps_draft(group_settings_ui):
         try:
             route.abort()
         except Exception:
-            pass
+            pass  # The route may already be handled when the page closes.
 
     ui.page.route(target, _abort)
     by_testid(ui, "group-settings-name").fill("Kept through a dropped connection")

@@ -16,7 +16,6 @@ import logging
 from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import urlparse
 
-import requests
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event, sanitize_log_message

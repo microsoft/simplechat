@@ -20,7 +20,7 @@ from playwright.sync_api import expect
 
 # Register the shared UI fixture and Azure connection options.
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'fixtures'))
-from v2_admin_settings import AdminSettingsFixture, ORIGIN, connect_options
+from v2_admin_settings import AdminSettingsFixture, ORIGIN
 
 
 pytestmark = pytest.mark.ui

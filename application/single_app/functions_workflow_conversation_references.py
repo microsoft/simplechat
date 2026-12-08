@@ -8,7 +8,7 @@ from copy import deepcopy
 import hashlib
 import json
 
-from functions_conversation_references import ConversationReferenceError, normalize_conversation_references
+from functions_conversation_references import ConversationReferenceError
 from functions_orchestration_conversation_capabilities import (
     normalize_conversation_send,
     resolve_conversation_snapshot,

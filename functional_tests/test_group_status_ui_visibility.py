@@ -182,7 +182,7 @@ def test_version_updated():
     """
     print("\n🔍 Verifying version was updated in config.py...")
     
-    config_path = os.path.join(
+    os.path.join(
         os.path.dirname(__file__), 
         '..', 
         'application', 
@@ -191,8 +191,6 @@ def test_version_updated():
     )
     
     try:
-        with open(config_path, 'r', encoding='utf-8') as f:
-            content = f.read()
         
         if app_version_is_at_least("0.234.005"):
             print(f"  ✅ Version updated to 0.234.005")

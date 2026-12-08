@@ -410,26 +410,6 @@ function setAssignedKnowledgeControlState(isActive) {
   syncAssignedKnowledgeButtonState();
 }
 
-function applyTagSelectionForValues(tags = []) {
-  const selectedTags = new Set(normalizeAssignedKnowledgeArray(tags));
-  if (chatTagsFilter) {
-    Array.from(chatTagsFilter.options).forEach(option => {
-      option.selected = selectedTags.has(option.value);
-    });
-  }
-  if (tagsDropdownItems) {
-    tagsDropdownItems.querySelectorAll('.dropdown-item').forEach(item => {
-      const checkbox = item.querySelector('.tag-checkbox');
-      const value = item.getAttribute('data-tag-value');
-      if (checkbox) {
-        checkbox.checked = selectedTags.has(value);
-      }
-    });
-  }
-  syncTagsDropdownButtonText();
-  filterDocumentsBySelectedTags();
-}
-
 export function isAssignedKnowledgeActive() {
   return assignedKnowledgeActive;
 }

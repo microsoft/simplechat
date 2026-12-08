@@ -65,13 +65,11 @@ def test_version_update():
     print("🔍 Testing version update...")
     
     try:
-        config_path = os.path.join(
+        os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
             '..', 'application', 'single_app', 'config.py'
         )
         
-        with open(config_path, 'r', encoding='utf-8') as f:
-            content = f.read()
         
         if app_version_is_at_least("0.229.065"):
             print("   - Version updated to 0.229.065")

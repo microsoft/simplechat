@@ -64,7 +64,6 @@ from model_endpoint_clients import (
     MODEL_ENDPOINT_PROTOCOL_ANTHROPIC,
     MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI,
     MODEL_ENDPOINT_PROTOCOL_OPENAI_STYLE,
-    build_anthropic_chat_client,
     build_openai_style_chat_client,
     infer_model_endpoint_protocol,
     normalize_anthropic_messages_url,
@@ -73,7 +72,7 @@ from model_endpoint_clients import (
     resolve_model_inference_endpoint,
 )
 from swagger_wrapper import swagger_route, get_auth_security
-from azure.identity import DefaultAzureCredential, ClientSecretCredential, get_bearer_token_provider
+from azure.identity import DefaultAzureCredential, ClientSecretCredential
 import re
 import requests
 import uuid

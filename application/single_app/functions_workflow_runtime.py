@@ -256,7 +256,7 @@ def queue_durable_workflow_run(
         try:
             services["runs"].delete_item(item=run_id, partition_key=services["partition"])
         except CosmosResourceNotFoundError:
-            pass
+            pass  # The run record was already deleted.
         raise
     return {"success": True, "run": saved, "workflow": bound, "runtime": workflow_runtime_projection(control)}
 
@@ -556,7 +556,7 @@ def continue_durable_workflow_run(workflow, run_id):
                     final_state = "failed"
                 store.transition(lease.token, state=final_state, completion_ref=reference)
             except WorkflowSuspended:
-                pass
+                pass  # A suspended workflow keeps its current state; it resumes later.
         return _project_runtime_run(services, current, run_id, store.read(), result=result)
 
 

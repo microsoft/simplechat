@@ -189,8 +189,10 @@ def test_actual_typescript_command_save_payload_has_the_canonical_compiler_meani
         assert actual[field] == expected[field], field
     for saved, authored in zip(actual["tasks"], expected["tasks"], strict=True):
         saved, authored = copy.deepcopy(saved), copy.deepcopy(authored)
-        assert saved.pop("runner") == {"type": "inherit", "model_endpoint_id": "", "model_id": ""}
-        assert authored.pop("runner") == {"type": "inherit"}
+        popped = saved.pop("runner")
+        assert popped == {"type": "inherit", "model_endpoint_id": "", "model_id": ""}
+        popped = authored.pop("runner")
+        assert popped == {"type": "inherit"}
         assert saved == authored
     assert payload["definition_revision"] == CONTRACT["initial"]["definition_revision"]
     assert payload["metadata"] == CONTRACT["initial"]["metadata"]

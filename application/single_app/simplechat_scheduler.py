@@ -3,7 +3,6 @@
 """Dedicated scheduler entrypoint for SimpleChat background tasks."""
 
 import logging
-import os
 import sys
 
 from background_tasks import run_scheduler_forever

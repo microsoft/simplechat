@@ -8,7 +8,6 @@ CosmosClient module import cleanup updated in: 0.250.047
 This script debugs why message counts show 0 for users with conversations.
 """
 import os
-import sys
 import azure.cosmos as azure_cosmos
 
 # Set up environment

@@ -114,7 +114,6 @@ def load_artifact_set_helpers():
         "TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS": "hierarchical_analysis",
         "TABULAR_RUN_TASK_COMBINED": "combined",
         "TABULAR_RUN_TASK_TYPES": {"structured_export", "hierarchical_analysis", "combined"},
-        "TABULAR_RUN_TASK_TYPES": {"structured_export", "hierarchical_analysis", "combined"},
         "TABULAR_EXPORT_STATUS_RUNNING": "running",
         "TABULAR_EXPORT_STATUS_COMPLETED": "completed",
         "TABULAR_EXPORT_STATUS_FAILED": "failed",

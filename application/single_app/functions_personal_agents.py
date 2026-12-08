@@ -12,10 +12,8 @@ personal_agents container with user_id partitioning.
 import uuid
 from datetime import datetime
 from azure.cosmos import exceptions
-from flask import current_app
-import logging
 from config import cosmos_personal_agents_container
-from functions_settings import get_settings, get_user_settings, update_user_settings
+from functions_settings import get_user_settings, update_user_settings
 from functions_keyvault import keyvault_agent_save_helper, keyvault_agent_get_helper, keyvault_agent_delete_helper, keyvault_agent_cleanup_helper, SecretReturnType
 from functions_agent_payload import sanitize_agent_payload
 from functions_agent_delegation import validate_agent_delegation_bindings
@@ -163,9 +161,9 @@ def save_personal_agent(user_id, agent_data, actor_user_id=None):
                 partition_key=user_id
             )
         except exceptions.CosmosResourceNotFoundError:
-            pass
+            pass  # No existing agent; this is a new one.
         except Exception:
-            pass
+            pass  # Treat an unreadable agent as new; validation below handles it.
 
         validate_agent_delegation_bindings(
             cleaned_agent, user_id=user_id, scope_type="personal", scope_id=user_id,

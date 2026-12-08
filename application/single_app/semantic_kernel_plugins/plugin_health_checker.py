@@ -5,7 +5,6 @@ Provides comprehensive validation and error reporting for plugin instances.
 """
 
 import logging
-import traceback
 from typing import Dict, Any, List, Optional, Tuple
 from urllib.parse import urlparse
 from semantic_kernel_plugins.base_plugin import BasePlugin

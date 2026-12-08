@@ -1090,7 +1090,7 @@ def build_deep_research_ledger(
     source_review_result: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
     """Build a compact research ledger for metadata and optional artifact upload."""
-    source_settings = get_deep_research_config(settings)
+    get_deep_research_config(settings)
     direct_urls = extract_urls_from_text(user_message)
     direct_url_limit = get_url_access_max_urls(URL_ACCESS_CONTEXT_CHAT, settings)
     source_result = source_review_result if isinstance(source_review_result, dict) else {}
@@ -2125,7 +2125,7 @@ def _extract_text_or_json_evidence(
             parsed_json = json.loads(text_content)
             text_content = json.dumps(parsed_json, ensure_ascii=False, indent=2)
         except (TypeError, ValueError):
-            pass
+            pass  # Keep text that is not valid JSON as it is.
 
     page_text = _clean_text(text_content)
     links = [
@@ -3488,7 +3488,7 @@ async def _click_rendered_load_more_controls(page: Any, user_message: str, sourc
         try:
             await page.wait_for_load_state("networkidle", timeout=2000)
         except Exception:
-            pass
+            pass  # Continue when the page keeps network activity open.
         await _wait_for_rendered_content_change(
             page,
             previous_signature,
@@ -3516,7 +3516,7 @@ async def _wait_for_rendered_page_hydration(page: Any, source_settings: Dict[str
     try:
         await page.wait_for_load_state("networkidle", timeout=wait_ms)
     except Exception:
-        pass
+        pass  # Continue when the page keeps network activity open.
     try:
         await page.wait_for_function(
             r"""
@@ -3546,7 +3546,7 @@ async def _wait_for_rendered_page_hydration(page: Any, source_settings: Dict[str
             timeout=wait_ms,
         )
     except Exception:
-        pass
+        pass  # Continue with whatever content has rendered.
     await _wait_for_rendered_content_stability(page, timeout_ms=min(2500, wait_ms), interval_ms=400)
 
 
@@ -3871,7 +3871,7 @@ def _normalize_date(value: Any) -> str:
         if parsed_email_date:
             return parsed_email_date.date().isoformat()
     except (TypeError, ValueError, IndexError):
-        pass
+        pass  # An unparseable date returns an empty value below.
 
     normalized = raw_value.replace("Z", "+00:00")
     try:

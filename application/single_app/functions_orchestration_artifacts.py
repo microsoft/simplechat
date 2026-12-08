@@ -482,7 +482,7 @@ class OrchestrationOutputCleanupService:
                         container=address["blob_container"], blob=address["blob_path"],
                     ).delete_blob(delete_snapshots="include")
                 except ResourceNotFoundError:
-                    pass
+                    pass  # The artifact blob was already deleted.
                 if message is not None:
                     self._check(output_id, intent["intent_id"])
                     try:
@@ -491,7 +491,7 @@ class OrchestrationOutputCleanupService:
                             etag=message["_etag"], match_condition=MatchConditions.IfNotModified,
                         )
                     except CosmosResourceNotFoundError:
-                        pass
+                        pass  # The artifact message was already deleted.
                 processed += 1
         except AzureError as exc:
             if getattr(exc, "status_code", None) in (409, 412):

@@ -12,7 +12,6 @@ generation system, producing accurate YAML specifications from actual route anal
 import sys
 import os
 import yaml
-import json
 
 # Add the application directory to the path
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app'))

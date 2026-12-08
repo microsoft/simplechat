@@ -34,6 +34,7 @@ def _get_storage_state_path():
         if candidate and Path(candidate).exists():
             return candidate
     pytest.skip('Set SIMPLECHAT_UI_STORAGE_STATE or SIMPLECHAT_UI_ADMIN_STORAGE_STATE to a valid authenticated Playwright storage state file.')
+    return None
 
 
 @pytest.mark.ui

@@ -10,7 +10,6 @@ left-navigation sections and that Admin Settings does not call the agent
 catalog endpoint while Semantic Kernel is disabled.
 """
 
-import os
 import sys
 from pathlib import Path
 
