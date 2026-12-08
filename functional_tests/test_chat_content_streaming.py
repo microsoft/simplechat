@@ -1,16 +1,19 @@
 # test_chat_content_streaming.py
 """
 Functional regressions for content-check streaming and processing-note visibility.
-Version: 0.261.471
+Version: 1.0.104
 Implemented in: 0.261.127
 Semantic outcome and cancellation diagnostics implemented in: 0.261.341
 Atomic Redis publication coverage implemented in: 0.261.467
 Cosmos discovery pointer coverage implemented in: 0.261.468
 Cosmos single-write content coverage implemented in: 0.261.469
 Request-scoped settings reuse implemented in: 0.261.471
+Batched Cosmos replay saves implemented in: 1.0.104
 
 Execute the shipped stream session/bridge classes against an isolated cache.
 Cold-import probes use real modules with network access blocked.
+From 1.0.104, without Redis a stream's answer text after its first piece is saved
+in batches by the replay writer, so the Cosmos tests run the writer explicitly.
 """
 
 import ast
@@ -90,8 +93,10 @@ class Cache:
         self.events.setdefault(key, []).append(event)
         if (chars := kwargs.get("progress_chars")) is not None:
             prior = self.progress.get(key, StreamReplayProgress())
+            pieces = kwargs.get("progress_events")
             self.progress[key] = StreamReplayProgress(
-                prior.event_count + 1, prior.content_chars + chars, datetime.utcnow().isoformat(),
+                prior.event_count + (1 if pieces is None else pieces),
+                prior.content_chars + chars, datetime.utcnow().isoformat(),
             )
 
     def get_cosmos_stream_progress(self, key, *, shared=False):
@@ -100,6 +105,24 @@ class Cache:
     def get_stream_session_events(self, key, start_index=0):
         return list(self.events.get(key, [])[start_index:])
 
+    def get_local_stream_session_events(self, key, start_index=0):
+        return list(self.events[key][start_index:]) if key in self.events else None
+
+
+class ManualReplayWriter:
+    """Hold scheduled replay saves until a test runs them."""
+
+    def __init__(self):
+        self.jobs = []
+
+    def schedule(self, job):
+        if job not in self.jobs:
+            self.jobs.append(job)
+
+    def run(self):
+        while self.jobs:
+            self.jobs.pop(0).write_pending_replay()
+
 
 def stream_classes(cache, authoritative):
     source = APP / "route_backend_chats.py"
@@ -107,7 +130,7 @@ def stream_classes(cache, authoritative):
     names = {
         "BackgroundStreamBridge", "ActiveConversationStreamSession", "ActiveConversationStreamRegistry",
         "_safe_int", "_utcnow_iso", "_parse_iso_datetime", "_truncate_log_text",
-        "_build_stream_status_payload", "_extract_sse_event_payload",
+        "_build_stream_status_payload", "_extract_sse_event_payload", "_merge_replay_pieces",
     }
     definitions = []
     for node in tree.body:
@@ -130,7 +153,7 @@ def stream_classes(cache, authoritative):
         "retracted_stream_payload": authoritative,
         "ChatAttemptStore": Mock(), "cosmos_conversation_handoffs_container": object(),
         "cosmos_messages_container": object(), "_authorize_personal_conversation_access": Mock(return_value={}),
-        "AzureError": AzureError,
+        "AzureError": AzureError, "STREAM_REPLAY_WRITER": ManualReplayWriter(),
     }
     exec(compile(ast.Module(body=definitions, type_ignores=[]), str(source), "exec"), namespace)
     return SimpleNamespace(**namespace)
@@ -145,6 +168,7 @@ class ChatContentStreamTests(unittest.TestCase):
         self.cache = Cache()
         self.authoritative = Mock(return_value=None)
         self.module = stream_classes(self.cache, self.authoritative)
+        self.writer = self.module.STREAM_REPLAY_WRITER
         self.session = self.module.ActiveConversationStreamSession("owner", "conversation")
         self.session.initialize()
         self.replacement = {
@@ -270,11 +294,14 @@ class ChatContentStreamTests(unittest.TestCase):
         self.cache.get_stream_session_meta = Mock(wraps=self.cache.get_stream_session_meta)
         self.cache.renew_cosmos_stream_discovery = Mock(wraps=self.cache.renew_cosmos_stream_discovery)
 
-        expected = [frame({"content": str(index)}) for index in range(50)]
-        for event in expected:
+        published = [frame({"content": str(index)}) for index in range(50)]
+        for event in published:
             session.publish(event)
+        self.writer.run()
+        # The first piece records the stream's first content; the other 49 are one batched save.
+        expected = [published[0], frame({"content": "".join(str(index) for index in range(1, 50))})]
         self.assertEqual(self.cache.events[session.cache_key], expected)
-        self.assertEqual(self.cache.set_stream_session_meta.call_count, len(expected))
+        self.assertEqual(self.cache.set_stream_session_meta.call_count, 1)
         self.assertTrue(all(call.args[0] == session.cache_key for call in self.cache.set_stream_session_meta.call_args_list))
         self.assertTrue(all(call.args[0] == session.cache_key for call in self.cache.get_stream_session_meta.call_args_list))
         self.cache.renew_cosmos_stream_discovery.assert_not_called()
@@ -286,7 +313,7 @@ class ChatContentStreamTests(unittest.TestCase):
         session.publish(frame({"done": True}))
         self.assertEqual(self.cache.renew_cosmos_stream_discovery.call_count, 2)
 
-    def test_cosmos_direct_deltas_commit_immediately_without_metadata_upserts(self):
+    def test_cosmos_direct_deltas_are_saved_in_one_batch_without_metadata_upserts(self):
         self.cache.app_cache_is_using_redis = False
         session = self.module.ActiveConversationStreamSession("owner", "conversation", submission_id="turn")
         session.initialize()
@@ -296,10 +323,13 @@ class ChatContentStreamTests(unittest.TestCase):
         self.cache.append_stream_session_event = Mock(wraps=self.cache.append_stream_session_event)
 
         for payload in ("second", "third"):
-            event = frame({"content": payload})
-            self.assertTrue(session.publish(event, require_shared=True))
-            self.assertEqual(self.cache.events[session.cache_key][-1], event)
-        self.assertEqual(self.cache.append_stream_session_event.call_count, 2)
+            self.assertTrue(session.publish(frame({"content": payload}), require_shared=True))
+        # Accepted pieces reach the reader before any Cosmos write.
+        self.cache.append_stream_session_event.assert_not_called()
+        self.writer.run()
+        self.assertEqual(self.cache.events[session.cache_key][-1], frame({"content": "secondthird"}))
+        self.assertEqual(self.cache.append_stream_session_event.call_count, 1)
+        self.assertEqual(self.cache.append_stream_session_event.call_args.kwargs["progress_events"], 2)
         self.cache.set_stream_session_meta.assert_not_called()
         other_worker = self.module.ActiveConversationStreamSession("owner", "conversation", submission_id="turn")
         status = other_worker.get_status_snapshot(shared_progress=True)
@@ -351,6 +381,7 @@ class ChatContentStreamTests(unittest.TestCase):
         session.publish(frame({"content": "first"}), require_shared=True)
         session.publish(frame({"content": "recover shared state"}), require_shared=True)
         session.publish(frame({"content": "now optimized"}), require_shared=True)
+        self.writer.run()
         self.assertEqual(self.cache.set_stream_session_meta.call_count, 2)
         self.assertEqual(session.get_status_snapshot()["content_event_count"], 3)
 
@@ -435,6 +466,9 @@ class ChatContentStreamTests(unittest.TestCase):
         session = self.module.ActiveConversationStreamSession("owner", "conversation", submission_id="turn")
         session.initialize()
         self.cache.renew_cosmos_stream_discovery = Mock(side_effect=[StreamDiscoveryUnavailable("Temporary"), "renewed"])
+        # From 1.0.104 text after the first piece renews the attempt's metadata lease
+        # on its own timer; this test is about the discovery pointer only.
+        self.cache.renew_cosmos_stream_metadata = Mock(return_value="renewed")
         clock.return_value = 60
         session.publish(frame({"content": "first"}))
         clock.return_value = 61
