@@ -119,7 +119,6 @@ from docx import Document as DocxDocument
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
-from functions_route_errors import log_route_exception
 
 
 TRANSCRIPT_ROLES = {'user', 'assistant'}

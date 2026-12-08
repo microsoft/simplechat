@@ -31844,7 +31844,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "afd2bbdfe5bdf4fad505457df8fd30a40063e2cba55816e2da53f8888399e1e8"
+        "module_sha256": "359019eed5a20996fa9c4ef02fe1b386605b39d7ea3772ee166f8d415e52f2b4"
       },
       "classification": "sdk-compatible",
       "contract": "The real message-export owner consumes SDK conversation/message point mappings, preserves message identity and ETag through public-history projection, enforces ownership, and carries the material evidence notice into rendered output. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -31871,7 +31871,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "afd2bbdfe5bdf4fad505457df8fd30a40063e2cba55816e2da53f8888399e1e8"
+        "module_sha256": "359019eed5a20996fa9c4ef02fe1b386605b39d7ea3772ee166f8d415e52f2b4"
       },
       "classification": "sdk-compatible",
       "contract": "The real conversation-export owner accepts the SDK point mapping and its ETag, rejects a different owner, and queries ordinary JSON message rows in the conversation partition. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -31892,7 +31892,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "afd2bbdfe5bdf4fad505457df8fd30a40063e2cba55816e2da53f8888399e1e8"
+        "module_sha256": "359019eed5a20996fa9c4ef02fe1b386605b39d7ea3772ee166f8d415e52f2b4"
       },
       "classification": "sdk-compatible",
       "contract": "The real image-export owner selects proposal metadata from plain query rows and reopens the SDK point mapping through the real image-content helper. Only the point record contains image bytes, preventing a failed SDK read from passing through the existing query-content fallback. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.545: the module change adds the checklist task-item route (set_message_task_item_api) and export-side ballot-box rendering; this owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -33948,7 +33948,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2c90f8c0d3b69fb23a3b2ea6bf408bec7671bb471caa8158bd85b8d423c0d36d"
+        "module_sha256": "6d411e6684bca8297671e9e9b3ba7a7fd21b02dfaa7b789cd3011de38664b141"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_retention_policy.force_push_retention_defaults: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",

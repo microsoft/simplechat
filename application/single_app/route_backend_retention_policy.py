@@ -7,7 +7,6 @@ from functions_retention_policy import execute_retention_policy, get_all_user_se
 from functions_activity_logging import log_retention_policy_force_push
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
-from functions_route_errors import log_route_exception
 
 
 def register_route_backend_retention_policy(bp):

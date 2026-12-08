@@ -249,7 +249,6 @@ from functions_cosmos_throughput import get_cosmos_resource_config
 from config import IS_DEVELOPMENT, VERSION
 from support_menu_config import has_visible_support_latest_features
 from swagger_wrapper import are_swagger_routes_registered, get_auth_security, swagger_route
-from functions_route_errors import log_route_exception
 
 logger = logging.getLogger(__name__)
 
