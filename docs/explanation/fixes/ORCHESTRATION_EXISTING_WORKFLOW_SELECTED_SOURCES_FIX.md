@@ -67,7 +67,10 @@ the eight sources the person selected.
   so it is checked exactly as before.
 - A compose step that names no workflow, a workflow that reads none of the selected sources, a
   turn with nothing selected, and a plan the person edits are all checked as before.
-- No planner prompt or capability schema changed, so the golden planner fixtures are unchanged.
+- No planner prompt or capability schema changed. The workflow-off golden fixtures (runs,
+  results, hand-off and run wait) were recaptured through pytest. Compared field by field, they
+  differ only in the new `document_ids` of each stored workflow handle record and in the schema
+  line numbers their recorded refusal sites name.
 
 ### Tests
 
