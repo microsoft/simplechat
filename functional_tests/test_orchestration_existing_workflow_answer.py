@@ -2,7 +2,7 @@
 # test_orchestration_existing_workflow_answer.py
 """
 Functional test for an answer that states a saved workflow the user already has.
-Version: 1.0.97
+Version: 1.0.122
 Implemented in: 1.0.97
 
 This test ensures that an answer step can be given a saved workflow as a typed input. In run 19
@@ -427,7 +427,7 @@ def _claim_checker(env, seen):
                 "rests_on": [],
             }
             for unit in payload["label"]
-        }})
+        }, "person_only": []})
 
     def verdicts():
         payload = given()

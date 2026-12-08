@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 1.0.96
+Version: 1.0.122
 Implemented in: 0.261.555
 
 This test ensures that the answer check says how each satisfied requirement was met only
@@ -46,11 +46,15 @@ GATHER = {"step_id": "look", "capability_id": "web_search", "role": "gather", "e
 WRITE = {"step_id": "write", "capability_id": "compose", "role": "reason", "enabled": True}
 
 
-def _judgment(status="satisfied", met_by=None, quote="Three sites are listed."):
+def _judgment(status="satisfied", met_by=None, quote="Three sites are listed.", gap_kind=None):
     value = {"status": status, "reason": "The answer says the figure is not in the register.",
              "evidence_refs": [], "answer_quote": quote if status == "satisfied" else "", "aspect": "content"}
     if met_by is not None:
         value["met_by"] = met_by
+        # What would fill a stated gap (from 1.0.122); empty for any other met_by.
+        value["gap_kind"] = gap_kind if gap_kind is not None else (
+            "information_missing" if met_by == "stated_gap" else ""
+        )
     return value
 
 
@@ -90,16 +94,30 @@ def test_the_check_says_how_a_requirement_was_met_only_while_the_setting_is_on()
     assert completeness.stated_gap_requirements(state) == [{
         "id": "r1", "requirement": "Give the 2025 figure.",
         "reason": "The answer says the figure is not in the register.",
+        "gap_kinds": ["information_missing"], "gap_deliverables": [],
     }]
     schema = sent[0]["response_format"]["json_schema"]["schema"]["properties"]["requirements"]["items"]
     assert schema["properties"]["met_by"]["enum"] == ["answer", "stated_gap", "not_met"]
     assert "met_by" in schema["required"]
+    # What would fill a stated gap is the check's own typed field (from 1.0.122).
+    assert schema["properties"]["gap_kind"]["enum"] == [
+        "", "deliverable_missing", "information_missing", "person_only",
+    ]
+    assert "gap_kind" in schema["required"]
+    assert completeness.public_completeness_report(state)["requirements"][0]["gap_kinds"] == ["information_missing"]
+    person, _sent = _check({"requirements": [{**item, "gap_kind": "person_only"}]}, on)
+    assert completeness.stated_gap_requirements(person)[0]["gap_kinds"] == ["person_only"]
+    # A stated gap without what would fill it is not a report; any other judgment keeps none.
+    unkinded, _sent = _check({"requirements": [{**item, "gap_kind": ""}]}, on)
+    assert unkinded["status"] == "verification_unavailable"
+    assert unkinded["reason_code"] == "completeness_report_invalid"
     assert completeness.STATED_GAPS_CHECK_POLICY in sent[0]["messages"][0]["content"]
     assert completeness.public_completeness_report(state)["requirements"][0]["met_by"] == "stated_gap"
 
     # An answer that provides what was asked is not a stated gap.
     answered, _sent = _check({"requirements": [{**item, "met_by": "answer"}]}, on)
     assert answered["status"] == "complete" and completeness.stated_gap_requirements(answered) == []
+    assert "gap_kinds" not in answered["requirements"][0] and "gap_kind" not in answered["requirements"][0]
     # A requirement that is not satisfied is never one: whatever the reply wrote is replaced.
     unmet = {**item, **_judgment("missing", met_by="stated_gap")}
     missing, _sent = _check({"requirements": [unmet]}, {**on, "max_corrections": 0})
@@ -113,7 +131,7 @@ def test_the_check_says_how_a_requirement_was_met_only_while_the_setting_is_on()
 
     # Off, the check is exactly what it was: no field in the schema, no sentence in the policy,
     # and a reply that carries the field is refused as before.
-    plain = {key: value for key, value in item.items() if key != "met_by"}
+    plain = {key: value for key, value in item.items() if key not in ("met_by", "gap_kind")}
     state, sent = _check({"requirements": [plain]}, off)
     schema = sent[0]["response_format"]["json_schema"]["schema"]["properties"]["requirements"]["items"]
     assert state["status"] == "complete" and "met_by" not in schema["properties"]
@@ -241,6 +259,7 @@ def _check_reply(met_by):
         "id": "figure", "requirement": "Give the 2025 figure.", "status": "satisfied",
         "reason": "The answer says the register does not give the figure.", "evidence_refs": [],
         "answer_quote": "Three sites are listed.", "met_by": met_by, "aspect": "content",
+        "gap_kind": "information_missing" if met_by == "stated_gap" else "",
     }]})
 
 
@@ -256,13 +275,23 @@ def _plan(harness):
     )
 
 
-def _admit_as_if_the_plan_gathered(monkeypatch):
-    """The fixture's plan has no step that gathers; every other condition is the real one."""
+def _admit_as_if_the_plan_gathered(monkeypatch, *, unused=("deep_research",)):
+    """The fixture's plan has no step that gathers; every other condition is the real one.
+
+    From 1.0.122 an answer that states a gap a source could fill is held only while there is
+    something the plan did not read. The fixture's plan reads no page of the web, and the turn
+    may use the web capabilities ``unused``; with none there is nothing new to gather.
+    """
     executor = importlib.import_module("functions_orchestration_executor")
     real = progress.gather_again_decision
     monkeypatch.setattr(
         executor, "gather_again_decision",
         lambda settings, steps, **facts: real(settings, [*steps, GATHER], **facts),
+    )
+    real_new = progress.gather_again_new
+    monkeypatch.setattr(
+        executor, "gather_again_new",
+        lambda steps, **facts: real_new(steps, **{**facts, "available_capability_ids": list(unused)}),
     )
 
 
@@ -422,6 +451,7 @@ def test_a_plan_that_gathers_more_replaces_the_held_answer_and_is_asked_for_once
     judged = lambda met_by: {
         "status": "satisfied", "reason": "Checked against the gathered text.", "evidence_refs": [],
         "answer_quote": "Three sites are listed", "met_by": met_by, "aspect": "content",
+        "gap_kind": "information_missing" if met_by == "stated_gap" else "",
     }
     harness.replies = ["The 2025 figure is 41.", BETTER, json.dumps({"requirements": {
         "requested_content": judged("stated_gap"), "supported_claims": judged("answer"),
@@ -450,6 +480,7 @@ def test_an_answer_is_delivered_at_once_when_nothing_holds_it(harness, monkeypat
         # The check is not asked how a requirement was met, and its reply has no such field.
         plain = json.loads(_check_reply("stated_gap"))
         del plain["requirements"][0]["met_by"]
+        del plain["requirements"][0]["gap_kind"]
         harness.replies[-1] = json.dumps(plain)
     if case == "answered":
         harness.replies[-1] = _check_reply("answer")

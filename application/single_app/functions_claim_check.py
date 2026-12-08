@@ -58,6 +58,26 @@ what the answer says and what the piece says, as information (``difference_line`
 2026-12-07, from 1.0.83). Before, one such claim withheld the answer and started another
 attempt, which checked the same answer again.
 
+From 1.0.122 three things change, all read from typed facts:
+
+- The server's own citation markers are taken out of the parts before they are labeled. The
+  markers are the exact strings the server built for the step's inputs (``markers``), found where
+  they stand; no pattern guesses at them. A part never starts or ends with one, and the text of a
+  part and of the marked answer leave them out. In run 20 (OIG-08) a part began with a marker
+  that ended the sentence before it, and the marker was checked as a claim.
+- A stated gap has a kind (``gap_kinds``): ``deliverable_missing`` when its item comes only from
+  deliverables of this answer that are not the text answer (a chart, a diagram, an image or a
+  file), ``person_only`` when the labels call says a part that states the gap names what only the
+  person can supply (``person_only``), and ``information_missing`` otherwise. The server decides
+  from the kind whether gathering again can help (functions_orchestration_progress). A
+  ``person_only`` gap has the lines the reply's note asks the person with (``person_only_shown``):
+  the requested item and the answer's own words that say what is missing.
+- The turn's own context is a piece of evidence (``TURN_PIECE``): the person's display name and
+  their local date, time and time zone when they asked. A statement about the person or about
+  when they asked is asked with it, a statement about the run's own work too. In run 20
+  (USFS-08) "prepared for <the person>" was judged against the sources alone and shown as
+  unconfirmed.
+
 Every finding goes back to the answer step, which writes the answer again from its inputs
 (section 6.4). Before 1.0.51 a claim that did not hold went to an edit that was given no
 evidence: it removed what it could not confirm and left empty tables, charts and sections
@@ -79,8 +99,10 @@ from copy import deepcopy
 # table's first column have their column and row, a proposal is not asked of the evidence, and
 # a statement about the run's own work is asked with the results the step reads. 6 from 1.0.96:
 # a verdict that rests on a page of the public web says whether the page states it of what the
-# claim names, or which piece links them. A record saved under an earlier version is not used.
-CLAIM_CHECK_VERSION = 6
+# claim names, or which piece links them. 7 from 1.0.122: the server's citation markers are not in
+# the parts, the labels say which absence parts name what only the person can supply, and the
+# turn's context is a piece. A record saved under an earlier version is not used.
+CLAIM_CHECK_VERSION = 7
 # How a satisfied requirement was met. The answer check reads these from here.
 MET_BY_ANSWER = "answer"
 MET_BY_STATED_GAP = "stated_gap"
@@ -88,6 +110,17 @@ MET_BY_NOT_MET = "not_met"
 # The reason a requirement met by a stated gap gives, for each item: the answer's statements of
 # what was not found, in their places (from 1.0.83). It is what the planner is given to gather.
 STATED_GAP_REASON = 'For "{what}", the answer says the sources do not hold: {said}.'
+# What would fill a gap the answer states (from 1.0.122), the kinds a stated gap has. The server
+# reads them to decide what follows; they are never read from the answer's wording.
+# deliverable_missing: what is missing is a chart, diagram, image or file of the plan, which the
+# step that makes it makes, not another search. information_missing: a source could hold it.
+# person_only: only the person can supply it, such as their own location, plans or preferences.
+GAP_DELIVERABLE = "deliverable_missing"
+GAP_INFORMATION = "information_missing"
+GAP_PERSON = "person_only"
+GAP_KINDS = (GAP_DELIVERABLE, GAP_INFORMATION, GAP_PERSON)
+# A deliverable that is the text answer itself: an item that comes from it is information.
+ANSWER_DELIVERABLE_KIND = "answer"
 # A statement about what this run itself did or did not do: its steps, the files it made, what
 # it changed or left unchanged. It is checked against the run's own record, never the sources
 # (from 1.0.56; before, "The separate internal working memo was left unchanged" was judged
@@ -163,8 +196,17 @@ SHOWN_DIFFERENCE_WORK = "The answer says {said}; this run's record shows {source
 # What a difference says when the piece's own words were not given.
 SHOWN_OTHERWISE = "otherwise"
 SHOWN_FENCED = "a chart, diagram or code block in the answer"
+# What the reply's note says of a gap only the person can fill (from 1.0.122): the requested item,
+# and the answer's own words that say what is missing. No form follows a run, so the note is how
+# the person is asked; they give it in their next message.
+SHOWN_PERSON_ONLY = 'For "{what}": {said}'
 # The name of the piece a statement about the run's own work is checked against (from 1.0.56).
 RUN_RECORD_PIECE = "run_record"
+# The name of the piece that holds the turn's own context (from 1.0.122): the person this answer
+# is written for and their local date, time and time zone when they asked. It is given with the
+# evidence and with the run's record, so a statement about the person or the turn is asked with it
+# whatever its label.
+TURN_PIECE = "turn_context"
 # What carries content in a structured output, as its own schema declares it (from 1.0.56).
 # A field whose schema holds CONTENT_KEY is content: CONTENT_TEXT is text divided into parts
 # as an answer is, CONTENT_BLOCK one part as a fenced block is. An output whose schema marks no
@@ -214,6 +256,9 @@ image the server places is placed.
 addresses lists the ids of the items the part provides, or is empty.
 rests_on lists, for a conclusion or a proposal, the ids of the parts it is drawn from, and is empty
 for any other role.
+person_only lists the ids of the parts labeled absence whose missing information only the person
+can supply, such as their own location, plans, preferences or intent, which no source could hold.
+It is empty when there are none.
 Return only the JSON object the response format describes."""
 
 ASK_POLICY = """For each claim say what the supplied pieces of evidence say about it. Use only the
@@ -230,7 +275,9 @@ state (this_step is the step that writes the answer, and a step not_run_yet runs
 it reads (a piece of this request by its name, an output of another step, or a result an earlier
 turn made) and the file it makes; and the files the run has made so far. The run does only what
 its record lists, so a statement that it left something unchanged is supported when no step of
-the record changes it.
+the record changes it. turn_context, when it is supplied, names the person this answer is written
+for and their local date, time and time zone when they asked: a statement about the person or
+about when they asked is supported or contradicted by it.
 piece is the name of the piece that supports or contradicts the claim, or an empty string.
 wording is the piece's own words for a contradiction, copied from it, or an empty string.
 Return only the JSON object the response format describes."""
@@ -265,6 +312,7 @@ REPLY_PROBLEMS = {
     "too_many": f"A request is checked for at most {MAX_ITEMS} items.",
     "labels_incomplete": "The reply labels each part listed in label, by its id, and no other.",
     "label_invalid": "Each label needs a role the response format allows, and addresses and rests_on, lists of ids.",
+    "person_only_invalid": "The reply needs person_only, a list of ids of parts of this request labeled absence.",
     "continuation_invalid": (
         "A part is a continuation only of the part just before it in the same paragraph, list item, "
         "heading or table cell, and a chart or image the server places has no continuation."
@@ -298,12 +346,11 @@ _TOKEN_RE = re.compile(
     r"\[\[(?P<kind>[a-z]{1,20}):[A-Za-z0-9_-]{1,64}\]\]"
     r"|!\[[^\]\n]{0,300}\]\(asset:[A-Za-z0-9][A-Za-z0-9._-]{0,127}\)"
 )
-# Text the server writes that states nothing: a citation marker and a citation reference
-# (functions_document_citations.build_inline_citation_marker), and an HTML tag.
-_MARKER_RE = re.compile(
-    r"\(Source:[^\n]{1,400}?\)\s*\[#[^\]\s]{1,200}\]|\[#[^\]\s]{1,200}\]"
-    r"|</?[A-Za-z][A-Za-z0-9-]{0,30}(?:\s[^<>\n]{0,300})?/?>"
-)
+# An HTML tag, which states nothing. The server's own citation markers are not found by a
+# pattern: they are the exact strings the server built for the step's inputs
+# (functions_document_citations.build_inline_citation_marker), given to the check as ``markers``
+# (from 1.0.122; before, a pattern over the answer found them).
+_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9-]{0,30}(?:\s[^<>\n]{0,300})?/?>")
 _FENCE_RE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})(.*)")
 _HEADING_RE = re.compile(r"[ \t]{0,3}(#{1,6})(?:[ \t]+|$)")
 _HEADING_CLOSE_RE = re.compile(r"(?:[ \t]+#+)?[ \t]*$")
@@ -472,60 +519,99 @@ def _content(text, start, end, mask):
     return any(text[index].isalnum() and not mask[index] for index in range(start, end))
 
 
-def _sentences(text, start, end, mask):
-    """The sentences of text[start:end] that hold a letter or a digit, as (start, end)."""
+def _sentences(text, start, end, mask, cited=None):
+    """The sentences of text[start:end] that hold a letter or a digit, as (start, end).
+
+    ``cited`` marks the server's own citation markers (from 1.0.122): a sentence never ends
+    inside one, and a sentence never starts or ends with one. A marker that closes one sentence
+    and stands before the next is in neither.
+    """
+    cited = cited if cited is not None else bytearray(len(text))
     spans, cursor = [], start
     for match in _SENTENCE_END_RE.finditer(text, start, end):
+        if cited[match.start()]:
+            continue
         spans.append((cursor, match.end()))
         cursor = match.end()
     spans.append((cursor, end))
     found = []
     for left, right in spans:
-        while left < right and text[left].isspace():
+        while left < right and (text[left].isspace() or cited[left]):
             left += 1
-        while right > left and text[right - 1].isspace():
+        while right > left and (text[right - 1].isspace() or cited[right - 1]):
             right -= 1
         if left < right and _content(text, left, right, mask):
             found.append((left, right))
     return found
 
 
-def _masks(text, server_owned=()):
-    """The text that states nothing (``structure``) and the text the server wrote (``owned``)."""
-    structure, owned = bytearray(len(text)), bytearray(len(text))
-    for written in server_owned:
-        if isinstance(written, str) and written:
-            start = text.find(written)
+def _found(text, written, mask):
+    """Mark in ``mask`` every place ``text`` holds one of the exact strings ``written``."""
+    for value in written or ():
+        if isinstance(value, str) and value:
+            start = text.find(value)
             while start != -1:
-                _mark(owned, start, start + len(written))
-                start = text.find(written, start + 1)
-    for pattern in (_TOKEN_RE, _MARKER_RE):
+                _mark(mask, start, start + len(value))
+                start = text.find(value, start + 1)
+
+
+def _masks(text, server_owned=(), markers=()):
+    """What states nothing (``structure``), what the server wrote (``owned``) and the server's own
+    citation markers (``cited``; from 1.0.122), each a mask over ``text``.
+
+    ``server_owned`` and ``markers`` are exact strings the server wrote or built; each is found
+    where it stands, never guessed at by a pattern.
+    """
+    structure, owned, cited = bytearray(len(text)), bytearray(len(text)), bytearray(len(text))
+    _found(text, server_owned, owned)
+    _found(text, markers, cited)
+    for pattern in (_TOKEN_RE, _TAG_RE):
         for match in pattern.finditer(text):
             _mark(structure, match.start(), match.end())
-    for index, flag in enumerate(owned):
-        if flag:
+    for index in range(len(text)):
+        if owned[index] or cited[index]:
             structure[index] = 1
-    return structure, owned
+    return structure, owned, cited
 
 
-def _spans(text, server_owned=()):
+def _uncited(text, start, end, cited):
+    """text[start:end] without the server's citation markers, nor the spaces just before each."""
+    if not any(cited[start:end]):
+        return text[start:end]
+    kept, index = [], start
+    while index < end:
+        if cited[index]:
+            while kept and kept[-1] in " \t":
+                kept.pop()
+            while index < end and cited[index]:
+                index += 1
+            continue
+        kept.append(text[index])
+        index += 1
+    return "".join(kept)
+
+
+def _spans(text, server_owned=(), markers=()):
     """The parts of a Markdown text: ``(start, end, where, block, placed)`` in order.
 
     ``block`` numbers the block a part lies in: a paragraph, a list item, a heading, a table
     cell or a fenced block. ``placed`` is the kind of a chart or image token, or None.
     """
-    structure, owned = _masks(text, server_owned)
+    structure, owned, cited = _masks(text, server_owned, markers)
     spans, block = [], 0
+
+    def sentences(start, end):
+        return _sentences(text, start, end, structure, cited)
 
     def pieces(start, end, where, number):
         cursor = start
         for match in _TOKEN_RE.finditer(text, start, end):
             if owned[match.start()]:
                 continue
-            spans.extend((left, right, where, number, None) for left, right in _sentences(text, cursor, match.start(), structure))
+            spans.extend((left, right, where, number, None) for left, right in sentences(cursor, match.start()))
             spans.append((match.start(), match.end(), where, number, match.group("kind") or "image"))
             cursor = match.end()
-        spans.extend((left, right, where, number, None) for left, right in _sentences(text, cursor, end, structure))
+        spans.extend((left, right, where, number, None) for left, right in sentences(cursor, end))
 
     paragraphs = {}
     for item in _blocks(text):
@@ -773,9 +859,9 @@ def _segments(candidate, json_text, *, with_empty=False, content=None, records=N
     return found
 
 
-def _block_span(text, server_owned):
+def _block_span(text, server_owned, markers=()):
     """A content value numbered whole, as a fenced block is: ``(spans, blocks)``."""
-    structure, _owned = _masks(text, server_owned)
+    structure, _owned, _cited = _masks(text, server_owned, markers)
     start, end = 0, len(text)
     while start < end and text[start].isspace():
         start += 1
@@ -786,7 +872,9 @@ def _block_span(text, server_owned):
     return [(start, end, {"fenced": CONTENT_BLOCK}, 1, None)], 1
 
 
-def number_answer(candidate, *, json_text=False, server_owned=(), prefix="u", content=None, records=None):
+def number_answer(
+    candidate, *, json_text=False, server_owned=(), prefix="u", content=None, records=None, markers=(),
+):
     """The parts of an answer, numbered by the server: ``(units, marked)``.
 
     Each unit is ``{"id", "text", "block"}``, with ``where`` (a table cell's column and row, a
@@ -795,13 +883,19 @@ def number_answer(candidate, *, json_text=False, server_owned=(), prefix="u", co
     it. ``server_owned`` are texts the server wrote into the answer, which hold no unit.
     ``content`` says which values of a JSON answer are content (``answer_content``); only they
     are numbered and marked (from 1.0.56). ``records`` gives each value of a records output its
-    column and row (``answer_records``; from 1.0.83).
+    column and row (``answer_records``; from 1.0.83). ``markers`` are the citation markers the
+    server built for the answer's inputs: no unit starts or ends with one, and neither a unit's
+    text nor ``marked`` holds them (from 1.0.122).
     """
     units, marked, base = [], [], 0
     for path, text, kind, cell in _segments(
         candidate if isinstance(candidate, str) else "", json_text, content=content, records=records,
     ):
-        spans, blocks = _block_span(text, server_owned) if kind == CONTENT_BLOCK else _spans(text, server_owned)
+        spans, blocks = (
+            _block_span(text, server_owned, markers) if kind == CONTENT_BLOCK
+            else _spans(text, server_owned, markers)
+        )
+        _structure, _owned, cited = _masks(text, (), markers)
         pieces, cursor = [], 0
         for start, end, where, block, placed in spans:
             unit_id = f"{prefix}{len(units) + 1}"
@@ -809,22 +903,25 @@ def number_answer(candidate, *, json_text=False, server_owned=(), prefix="u", co
             if placed:
                 place["placed"] = placed
             units.append({
-                "id": unit_id, "text": text[start:end], "block": base + block,
+                "id": unit_id, "text": _uncited(text, start, end, cited), "block": base + block,
                 **({"where": place} if place else {}), **({"placed": placed} if placed else {}),
             })
-            pieces.extend((text[cursor:start], _MARK.format(unit_id)))
+            pieces.extend((_uncited(text, cursor, start, cited), _MARK.format(unit_id)))
             cursor = start
-        pieces.append(text[cursor:])
+        pieces.append(_uncited(text, cursor, len(text), cited))
         marked.append((f"{path}: " if path is not None else "") + "".join(pieces))
         base += blocks
     return units, "\n".join(marked)
 
 
-def _markdown_empties(text):
-    """The structures of a Markdown text that hold no content, counted by kind and name."""
+def _markdown_empties(text, markers=()):
+    """The structures of a Markdown text that hold no content, counted by kind and name.
+
+    The server's own citation markers (``markers``) and HTML tags are not content.
+    """
     counts = Counter()
-    mask = bytearray(len(text))
-    for match in _MARKER_RE.finditer(text):
+    _structure, _owned, mask = _masks(text, (), markers)
+    for match in _TAG_RE.finditer(text):
         _mark(mask, match.start(), match.end())
     blocks = _blocks(text)
 
@@ -865,7 +962,7 @@ def _markdown_empties(text):
     return counts
 
 
-def empty_structures(candidate, *, json_text=False, content=None):
+def empty_structures(candidate, *, json_text=False, content=None, markers=()):
     """Every structure of an answer that holds no content, counted by ``(structure, name)``.
 
     A fenced block, a table column, the section under a heading, a list item that holds
@@ -884,20 +981,22 @@ def empty_structures(candidate, *, json_text=False, content=None):
             continue
         if kind == CONTENT_BLOCK:
             continue
-        for (structure, name), count in _markdown_empties(text).items():
+        for (structure, name), count in _markdown_empties(text, markers).items():
             counts[(structure, f"{general}: {name}" if general and name else general or name)] += count
     return counts
 
 
-def emptied_structures(before, after, *, json_text=False, content=None):
+def emptied_structures(before, after, *, json_text=False, content=None, markers=()):
     """The structures a correction left without content, as findings of its own (from 1.0.51).
 
     A structure counts when the corrected answer has more of it without content than the answer
-    it corrected. A structure removed with what it held is not one.
+    it corrected. A structure removed with what it held is not one. ``markers`` are the server's
+    own citation markers, which are not content (from 1.0.122).
     """
-    was = empty_structures(before, json_text=json_text, content=content)
+    was = empty_structures(before, json_text=json_text, content=content, markers=markers)
     found = []
-    for (structure, name), count in sorted(empty_structures(after, json_text=json_text, content=content).items()):
+    after_counts = empty_structures(after, json_text=json_text, content=content, markers=markers)
+    for (structure, name), count in sorted(after_counts.items()):
         added = count - was.get((structure, name), 0)
         if added > 0:
             found.append({
@@ -939,14 +1038,20 @@ def labels_response_format(units, item_ids):
             },
         }
 
+    # The parts that may be labeled absence and name what only the person can supply (from 1.0.122).
+    stated = [unit["id"] for unit in units if not unit.get("placed")]
     return _strict("answer_part_labels", {
-        "type": "object", "additionalProperties": False, "required": ["labels"],
-        "properties": {"labels": {
-            "type": "object", "additionalProperties": False, "required": [unit["id"] for unit in units],
-            "properties": {
-                unit["id"]: {"$ref": "#/$defs/placed" if unit.get("placed") else "#/$defs/label"} for unit in units
+        "type": "object", "additionalProperties": False, "required": ["labels", "person_only"],
+        "properties": {
+            "labels": {
+                "type": "object", "additionalProperties": False, "required": [unit["id"] for unit in units],
+                "properties": {
+                    unit["id"]: {"$ref": "#/$defs/placed" if unit.get("placed") else "#/$defs/label"} for unit in units
+                },
             },
-        }},
+            "person_only": {"type": "array", "items": {"type": "string", **({"enum": stated} if stated else {})},
+                            **({} if stated else {"maxItems": 0})},
+        },
         "$defs": {"label": label(UNIT_ROLES), "placed": label((PLACED,))},
     })
 
@@ -1086,6 +1191,25 @@ def normalize_labels(reply, units, item_ids, previous):
             "rests_on": [value for value in dict.fromkeys(rests_on) if isinstance(value, str)],
         }
     return result
+
+
+def normalize_person_only(reply, units, labels):
+    """The parts of a labeling call's units that state a gap only the person can fill (from 1.0.122).
+
+    ``labels`` are the call's own labels (``normalize_labels``). Only a part labeled absence, or
+    the rest of one, is kept: what another part names is not a gap the answer states. A claim of
+    kind absence that holds one of them names what only the person can supply. Sorted unit ids.
+    """
+    reply = _object(reply, "completeness_report_invalid")
+    named = reply.get("person_only")
+    if type(named) is not list:
+        raise ClaimCheckError("completeness_report_invalid", details={"reply_rule": "person_only_invalid"})
+    ids = {unit["id"] for unit in units}
+    return sorted({
+        value for value in named
+        if isinstance(value, str) and value in ids
+        and (labels.get(value) or {}).get("role") in ("absence", CONTINUATION)
+    })
 
 
 def claims_from_labels(units, labels):
@@ -1418,7 +1542,25 @@ def _stated_gap_reason(stated, limit=6):
     ) + (f" And {len(stated) - limit} more requested items." if len(stated) > limit else "")
 
 
-def requirements_from_claims(claims, outcomes, items, addressed, *, obligations, stated_gaps):
+def gap_of(item, absent, deliverables=None):
+    """What would fill a gap the answer states for ``item``: ``(kind, deliverable_ids)`` (from 1.0.122).
+
+    ``absent`` are the absence claims that state it, and ``deliverables`` maps the ids of this
+    answer's deliverables to their kinds. An item that comes only from deliverables that are not
+    the text answer (a chart, a diagram, an image or a file) is a missing deliverable, with their
+    ids. Otherwise an item a claim says only the person can supply is ``person_only``, and any
+    other is ``information_missing``. Read from the items and the labels, never the wording.
+    """
+    kinds = deliverables if isinstance(deliverables, dict) else {}
+    named = [value for value in item.get("deliverables") or () if value in kinds]
+    if named and all(kinds[value] != ANSWER_DELIVERABLE_KIND for value in named):
+        return GAP_DELIVERABLE, sorted(named)
+    if any(claim.get("person_only") for claim in absent):
+        return GAP_PERSON, []
+    return GAP_INFORMATION, []
+
+
+def requirements_from_claims(claims, outcomes, items, addressed, *, obligations, stated_gaps, deliverables=None):
     """The check's result in the shape every reader of a check already reads.
 
     With ``obligations`` (the application's three for an answer written from what is
@@ -1426,6 +1568,12 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
     and one for the claims. An item's requirement says only whether a part of the answer
     addresses it; whether what addresses it holds is the claims' requirement (from 1.0.51).
     ``shown`` is what a requirement left unmet says to the person.
+
+    A requirement met by a stated gap has ``gap_kinds``, what would fill each gap it states, and
+    ``gap_deliverables``, the ids of the deliverables missing among them (``gap_of``; from
+    1.0.122). One with a gap only the person can fill has ``person_only_shown``, a line for each
+    such item (``SHOWN_PERSON_ONLY``). ``deliverables`` maps this answer's deliverable ids to their
+    kinds.
     """
     findings = claim_findings(claims, outcomes, items, addressed)
     missing = [finding for finding in findings if finding["kind"] == "missing"]
@@ -1436,12 +1584,29 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
     quote = holding[0]["text"] if holding else ""
     stated = _stated_as_absent(claims, outcomes, items)
 
-    def with_met_by(requirement, *, stated=False):
+    def with_met_by(requirement, *, stated=()):
         if stated_gaps:
             requirement["met_by"] = (
                 MET_BY_NOT_MET if requirement["status"] != "satisfied"
                 else MET_BY_STATED_GAP if stated else MET_BY_ANSWER
             )
+            if requirement["met_by"] == MET_BY_STATED_GAP:
+                gaps = [(item, absent, *gap_of(item, absent, deliverables)) for item, absent in stated]
+                requirement["gap_kinds"] = sorted({kind for _item, _absent, kind, _named in gaps})
+                requirement["gap_deliverables"] = sorted({
+                    value for _item, _absent, _kind, named in gaps for value in named
+                })
+                # What only the person can give, as the reply's note asks for it (from 1.0.122):
+                # the requested item and the answer's own words that say it is missing.
+                person = [
+                    SHOWN_PERSON_ONLY.format(
+                        what=_quote(item["what"], 160),
+                        said=_listed(map(_claim_words, [claim for claim in absent if claim.get("person_only")])),
+                    )
+                    for item, absent, kind, _named in gaps if kind == GAP_PERSON
+                ]
+                if person:
+                    requirement["person_only_shown"] = person
         return requirement
 
     def sentences(group):
@@ -1497,7 +1662,7 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
             "evidence_refs": [], "answer_quote": quote,
         }
         return [
-            with_met_by(requested, stated=bool(stated)), with_met_by(supported), with_met_by(limits),
+            with_met_by(requested, stated=stated), with_met_by(supported), with_met_by(limits),
         ], findings
     absent = {item["id"]: claims_absent for item, claims_absent in stated}
     covering = [*claims]
@@ -1521,7 +1686,7 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
             "evidence_refs": sorted({piece for claim in held for piece in outcomes[claim["id"]]["pieces"]}),
             "answer_quote": found[0]["text"] if found else "",
             **({"shown": missing_shown(gap)} if gap else {}),
-        }, stated=item["id"] in absent))
+        }, stated=[(item, absent[item["id"]])] if item["id"] in absent else ()))
     requirements.append(with_met_by({
         "id": "claims_hold", "requirement": "Every claim of the answer holds against what it was written from.",
         **claims_requirement,
@@ -1801,7 +1966,7 @@ def _ask_claims(pieces, claims, ask, record, marked, evidence, remember, web=fro
 def assess_claims(
     candidate, *, instruction, contract, evidence, invoke, saved=None, save=None, problem=None,
     obligations=(), stated_gaps=False, max_payload_bytes=None, on_call=None, items=None, server_owned=(),
-    delivered=(), run_record=None, results=(), public=(),
+    delivered=(), run_record=None, results=(), public=(), markers=(),
 ):
     """Check one answer claim by claim. Returns ``(requirements, record)``.
 
@@ -1832,6 +1997,12 @@ def assess_claims(
     by the capability that produced them. A claim such a page supports or contradicts stands on
     it only when the page states it of what the claim names, or another piece links the two:
     a forecast for one town is not the forecast for a site the person's documents name.
+
+    From 1.0.122: ``markers`` are the citation markers the server built for the answer's inputs,
+    which no part holds (``number_answer``). The piece ``TURN_PIECE`` of ``evidence``, the turn's
+    own context, is asked with every claim, a statement about the run's own work too. The labels
+    call names the absence parts that state what only the person can supply, and a requirement
+    met by a stated gap says what would fill it (``gap_of``).
     """
     own = sorted(
         name for name in dict.fromkeys(results or ())
@@ -1846,9 +2017,10 @@ def assess_claims(
     evidence_digest = _digest([evidence, run_record, own, *([sorted(web)] if web else [])])
     json_text = json_candidate(contract)
     content = answer_content(contract) if json_text else None
+    markers = tuple(sorted({value for value in markers or () if isinstance(value, str) and value}))
     units, marked = number_answer(
         candidate, json_text=json_text, server_owned=server_owned, content=content,
-        records=answer_records(contract) if json_text else None,
+        records=answer_records(contract) if json_text else None, markers=markers,
     )
     if len(units) > MAX_UNITS:
         raise ClaimCheckError("completeness_context_limit", details={"context_limit_rule": LIMIT_UNITS})
@@ -1856,12 +2028,13 @@ def assess_claims(
     identity = _digest({
         "version": CLAIM_CHECK_VERSION, "candidate": candidate, "instruction": instruction,
         "contract": contract, "evidence": evidence_digest, "items": items, "server_owned": list(server_owned),
-        "delivered": outputs,
+        "delivered": outputs, "markers": list(markers),
     })
     resumed = isinstance(saved, dict) and saved.get("identity") == identity
     record = deepcopy(saved) if resumed else {
         "version": CLAIM_CHECK_VERSION, "identity": identity, "evidence_digest": evidence_digest,
-        "items": deepcopy(items), "labels": {}, "claims": None, "parts": None, "verdicts": {}, "refused": [],
+        "items": deepcopy(items), "labels": {}, "person_only": {}, "claims": None, "parts": None,
+        "verdicts": {}, "refused": [],
         "carried": [], "conclusions": {}, "carried_conclusions": {}, "calls": 0, "prior": _prior_of(saved),
     }
     problems = [problem] if isinstance(problem, dict) else []
@@ -1932,9 +2105,15 @@ def assess_claims(
                     **({"places": places} if places else {}),
                 }, "completeness_claim_labels", labels_response_format(group, item_ids))
                 record["labels"][key] = normalize_labels(reply, group, item_ids, previous)
+                # The absence parts that state what only the person can supply (from 1.0.122).
+                record["person_only"][key] = normalize_person_only(reply, group, record["labels"][key])
                 remember()
             labels.update(record["labels"][key])
         claims, parts, dropped = claims_from_labels(units, labels)
+        person = {unit_id for named in record["person_only"].values() for unit_id in named}
+        for claim in claims:
+            if claim["kind"] == "absence" and person.intersection(claim["units"]):
+                claim["person_only"] = True
         record.update(claims=claims, parts=parts, rests_on_dropped_count=dropped)
         record["carried"], record["carried_conclusions"] = carried_verdicts(
             record.pop("prior", None), claims, evidence_digest,
@@ -1952,10 +2131,16 @@ def assess_claims(
     # reads, which are the run's own outputs (from 1.0.83; from 1.0.56 with the record alone, whose
     # file list was empty while a run's files were still to be made). Every other claim is asked
     # with the evidence, which does not hold the run's record.
+    # The turn's own context is asked with every claim, a statement about the run's work too: a
+    # line such as "prepared for <the person>" may be labeled either way (from 1.0.122).
+    turn = {TURN_PIECE: evidence[TURN_PIECE]} if isinstance(evidence, dict) and TURN_PIECE in evidence else {}
     for judged_by, judged in (
         (evidence, [claim for claim in asked if claim["kind"] != WORK]),
         (
-            {**({RUN_RECORD_PIECE: run_record} if run_record else {}), **{name: evidence[name] for name in own}},
+            {
+                **({RUN_RECORD_PIECE: run_record} if run_record else {}), **{name: evidence[name] for name in own},
+                **turn,
+            },
             [claim for claim in asked if claim["kind"] == WORK],
         ),
     ):
@@ -1992,6 +2177,7 @@ def assess_claims(
     } | {item["id"] for item in listed_items if item.get("delivered")}
     requirements, findings = requirements_from_claims(
         claims, outcomes, listed_items, addressed, obligations=obligations, stated_gaps=stated_gaps,
+        deliverables={entry["id"]: entry.get("kind") for entry in delivers},
     )
     record["counts"] = {
         "unit_count": len(units), "item_count": len(listed_items), "claim_count": len(claims),
@@ -2009,6 +2195,10 @@ def assess_claims(
         "unlinked_claim_count": sum(1 for outcome in outcomes.values() if outcome.get("unlinked")),
         "delivered_count": len(outputs),
         "delivered_item_count": sum(1 for item in listed_items if item.get("delivered")),
+        # The server's citation markers found in the answer, which no part holds, and the absence
+        # claims that state what only the person can supply (from 1.0.122).
+        "marker_count": sum(1 for value in markers if value in (candidate if isinstance(candidate, str) else "")),
+        "person_only_claim_count": sum(1 for claim in claims if claim.get("person_only")),
         **{f"{kind}_claim_count": sum(1 for claim in claims if claim["kind"] == kind) for kind in CLAIM_KINDS},
         **{f"{kind}_finding_count": sum(1 for finding in findings if finding["kind"] == kind)
            for kind in FINDING_KINDS},

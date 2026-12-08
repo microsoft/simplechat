@@ -2,7 +2,7 @@
 # test_orchestration_contradictions_delivered.py
 """
 Functional test for answers delivered with the differences their final check found.
-Version: 1.0.83
+Version: 1.0.122
 Implemented in: 1.0.83
 
 This test ensures, with cases built from the answers of test run 18, that:
@@ -77,7 +77,7 @@ class Checker:
                     "rests_on": list(self.roles.get(unit_id, ("source", ()))[1]),
                 }
                 for unit_id in payload["label"]
-            }})
+            }, "person_only": []})
         if stage == "completeness_claim_evidence":
             verdicts = {}
             for claim in payload["claims"]:
@@ -186,7 +186,7 @@ def _turn_models(harness, answers, roles=None, gaps=()):
                     "rests_on": [],
                 }
                 for unit_id in payload["label"]
-            }})
+            }, "person_only": []})
         if name == "claim_verdicts":
             pieces = {piece: json.dumps(value, ensure_ascii=False) for piece, value in payload["evidence"].items()}
             verdicts = {}
@@ -293,8 +293,8 @@ def test_a_statement_about_the_file_the_run_makes_is_checked_against_the_step_th
     asked = _payloads(harness, "claim_verdicts")
     [work] = [payload for payload in asked if any(claim["kind"] == claims.WORK for claim in payload["claims"])]
     # The statement about the run's work is asked with the run's record and the result the answer
-    # step reads, by the name of its input.
-    assert sorted(work["evidence"]) == ["notes", claims.RUN_RECORD_PIECE]
+    # step reads, by the name of its input, and the turn's own context (from 1.0.122).
+    assert sorted(work["evidence"]) == sorted(["notes", claims.RUN_RECORD_PIECE, claims.TURN_PIECE])
     assert [claim["text"] for claim in work["claims"]] == [SAVED_AS]
     record = work["evidence"][claims.RUN_RECORD_PIECE]
     # Each step says what it reads, and the render step names the file it makes before it runs.

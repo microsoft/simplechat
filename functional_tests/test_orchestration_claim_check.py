@@ -2,7 +2,7 @@
 # test_orchestration_claim_check.py
 """
 Functional test for the check of an answer claim by claim.
-Version: 1.0.83
+Version: 1.0.122
 Implemented in: 1.0.4; corrections from findings and the setting on by default in 1.0.8;
 server-numbered parts, items from the person's request, findings counted once, support by
 knowledge basis, every finding back to the answer step and emptied structures in 1.0.51;
@@ -108,7 +108,7 @@ class Model:
             return json.dumps({"labels": {
                 unit_id: {"role": labels[unit_id][0], "addresses": labels[unit_id][1], "rests_on": labels[unit_id][2]}
                 for unit_id in payload["label"]
-            }})
+            }, "person_only": []})
         if stage == "completeness_claim_evidence":
             pieces = list(payload["evidence"])
             if self.too_large_above is not None and len(pieces) > self.too_large_above:
@@ -163,7 +163,11 @@ def test_the_server_numbers_the_parts_of_the_answer():
         "- The file covers 2025 only. (Source: recalls.csv, Page: 1) [#doc_1]\n"
         "- (Source: recalls.csv, Page: 2) [#doc_2]\n"
     )
-    units, marked = claims.number_answer(answer)
+    # The citation markers the server wrote into the answer's inputs, exactly as written (from
+    # 1.0.122): they are taken out of the parts, found where the answer copied them, never by a
+    # pattern over its text.
+    markers = ("(Source: recalls.csv, Page: 1) [#doc_1]", "(Source: recalls.csv, Page: 2) [#doc_2]")
+    units, marked = claims.number_answer(answer, markers=markers)
     # Nothing is copied: every part is the answer's own text, found by the grammar of Markdown.
     assert [(unit["id"], unit["text"], unit.get("where"), unit["block"]) for unit in units] == [
         ("u1", "Recalls", None, 1),
@@ -175,7 +179,7 @@ def test_the_server_numbers_the_parts_of_the_answer():
         ("u7", "Count", {"table_header": True}, 6),
         # A cell of the first column is named by its row's number (from 1.0.83).
         ("u8", "Acme Foods", {"column": "Firm", "row_number": 1}, 7),
-        ("u9", "5 (Source: recalls.csv, Page: 1) [#doc_1]", {"column": "Count", "row": "Acme Foods"}, 8),
+        ("u9", "5", {"column": "Count", "row": "Acme Foods"}, 8),
         # A citation marker states nothing, and a list item of nothing else is no part.
         ("u10", "The file covers 2025 only.", None, 9),
     ]
@@ -183,8 +187,12 @@ def test_the_server_numbers_the_parts_of_the_answer():
     assert "# ⟦u1⟧Recalls" in marked
     assert "⟦u2⟧The data holds 12 recalls. ⟦u3⟧Most are Class II." in marked
     assert "| ⟦u6⟧Firm | ⟦u7⟧Count |" in marked and "⟦u5⟧[[chart:abc123]]" in marked
-    assert "- (Source: recalls.csv, Page: 2) [#doc_2]" in marked
+    assert "| ⟦u8⟧Acme Foods | ⟦u9⟧5 |" in marked and "[#doc_" not in marked
     assert marked.replace("⟦", "").count("⟧") == 10
+    # Text that only looks like a marker is the answer's own: without the server's markers it is
+    # a part like any other.
+    plain, _marked = claims.number_answer("Most are Class II. (Source: recalls.csv, Page: 1) [#doc_1]")
+    assert [unit["text"] for unit in plain] == ["Most are Class II.", "(Source: recalls.csv, Page: 1) [#doc_1]"]
     # Text the server wrote into the answer holds no part.
     owned = "## Native file evidence\n\n| Location | Field |\n| --- | --- |\n| a.docx | title |"
     units, _marked = claims.number_answer(f"The title is set.\n\n{owned}", server_owned=(owned,))
@@ -435,7 +443,7 @@ def test_an_error_in_any_call_is_an_error_of_the_check_and_never_a_pass():
             if stage == "completeness_claim_labels":
                 labels = json.loads(reply)["labels"]
                 labels.pop("u2")
-                return json.dumps({"labels": labels})
+                return json.dumps({"labels": labels, "person_only": []})
             return reply
 
     # Every part of a labels call is labeled, by its id.
@@ -529,7 +537,10 @@ def test_a_correction_that_empties_a_structure_is_found():
         "| Firm | Count |\n| --- | --- |\n| Acme | |\n| Beta | (Source: recalls.csv, Page: 1) [#doc_1] |\n\n"
         "## Notes\n\n- (Source: recalls.csv, Page: 1) [#doc_1]\n"
     )
-    found = claims.emptied_structures(before, after)
+    # A cell or list item that holds only a citation marker the server wrote holds nothing: the
+    # check is given the markers exactly as written (from 1.0.122).
+    marker = "(Source: recalls.csv, Page: 1) [#doc_1]"
+    found = claims.emptied_structures(before, after, markers=(marker,))
     assert [(item["structure"], item.get("name"), item["count"]) for item in found] == [
         ("fence", "simplechart", 1), ("list_item", None, 1), ("section", "Notes", 1), ("table_column", "Count", 1),
     ]

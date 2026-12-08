@@ -1,7 +1,7 @@
 # test_task_completeness_presentation_findings.py
 """
 Functional test for answer-check findings about layout alone.
-Version: 1.0.51
+Version: 1.0.122
 Implemented in: 1.0.6
 
 This test ensures that a finding about how an answer is laid out (a separator, punctuation,
@@ -205,9 +205,9 @@ def test_a_layout_finding_is_neither_set_aside_nor_a_stated_gap():
     # Asked how each requirement was met (0.261.555), the check says a layout finding was not
     # met. It is never a gap the answer stated, so it never sends the turn back to gather.
     reply = json.dumps({"requirements": {
-        "requested_content": {**LAYOUT, "met_by": "not_met"},
-        "supported_claims": {**judgment(), "met_by": "answer"},
-        "information_limits": {**judgment(), "met_by": "answer"},
+        "requested_content": {**LAYOUT, "met_by": "not_met", "gap_kind": ""},
+        "supported_claims": {**judgment(), "met_by": "answer", "gap_kind": ""},
+        "information_limits": {**judgment(), "met_by": "answer", "gap_kind": ""},
     }})
     _, state, calls = check([reply], policy={STATED_GAPS_POLICY_KEY: True})
     assert (state["status"], state["corrections"]) == ("complete", 0)

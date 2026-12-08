@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.122)**
+
+#### Bug Fixes
+
+*   **An Answer Is Held To Gather Again Only When Gathering Could Fill Its Gap**
+    *   In run 20, 14 answers that said something was not found were held for another gather, and 3 gaps closed. A held turn took a median of 503 s. Two of the useful second attempts made a missing chart (W-09) and a missing Word file (OWEB-02), which a search cannot make. One gap was where the person's exercise takes place (OWEB-06), which no source holds.
+    *   The answer check now gives each stated gap a kind: a missing deliverable, missing information, or something only the person can supply. A missing chart or file, and a gap only the person can fill, are delivered at once. The render step makes the file in the same attempt, and a chart the answer does not show is drawn again by the answer step alone.
+    *   For a gap only the person can fill, such as where they are, the reply carries a note that names what only they can give, so they can add it in their next message. No form is asked after a run.
+    *   Missing information is held only when the attempt left something new to read: a document the person selected that its plan did not read, or the web when its plan read none of it. Otherwise the answer is delivered at once with the gap stated. A plan that follows a held answer must read one of those. A new query over what was already read no longer counts. A plan that adds the web waits for the person's approval, as any wider plan does.
+    *   The record says why each such answer was not held: `nothing_new_to_gather`, `person_only` or `deliverable_made_by_its_step`.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_execution.py`, `functions_orchestration_composition.py`, `functions_orchestration_plan_successor.py`, `ORCHESTRATION_GAP_KINDS_FIX.md`, `test_orchestration_gap_kinds.py`)
+
+*   **The Claim Check No Longer Checks Citation Markers Or Lines About The Person**
+    *   In run 20 a citation marker that closed one sentence began the next part of the answer and was checked as a claim (OIG-08). The line saying who a review was prepared for was checked against the sources and left unconfirmed (USFS-08).
+    *   The server's own citation markers are now found as the exact strings it built for the answer's inputs, never by a pattern, and are left out of every part.
+    *   The turn's context is a piece of evidence for every claim: the person's display name and their local date, time and time zone. The display name is never logged.
+    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_GAP_KINDS_FIX.md`, `test_orchestration_gap_kinds.py`)
+
 ### **(v1.0.106)**
 
 #### Bug Fixes

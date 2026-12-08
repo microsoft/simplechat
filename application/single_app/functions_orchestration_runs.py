@@ -322,6 +322,8 @@ def create_orchestration_run(
         'memory_audience', 'memory_scope',
         'result_aliases', 'time_zone', 'workflow_planning',
         'regeneration_of_run_id', 'requires_fresh_review', 'web_search_request',
+        # The person's display name, which the answer check is given (from 1.0.122).
+        'user_display_name',
     ):
         if isinstance(turn_context, dict) and key in turn_context:
             record[key] = deepcopy(turn_context[key])

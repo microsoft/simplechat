@@ -3,7 +3,7 @@
 """
 Functional test for the answer redesign: corrections from the check's findings, every part of
 the answer labeled, and the answer step in as many calls as its inputs need.
-Version: 1.0.83
+Version: 1.0.122
 Implemented in: 1.0.8; every finding back to the answer step and the parts numbered by the
 server in 1.0.51; a contradicted claim delivered with the difference stated in 1.0.83
 
@@ -154,7 +154,7 @@ class Checker:
             if self.unlabeled:
                 self.unlabeled -= 1
                 labeled = labeled[:-1]
-            return json.dumps({"labels": {unit_id: _label(texts[unit_id], ids) for unit_id in labeled}})
+            return json.dumps({"labels": {unit_id: _label(texts[unit_id], ids) for unit_id in labeled}, "person_only": []})
         if stage == "completeness_claim_evidence":
             verdicts = {}
             for claim in payload["claims"]:
@@ -623,7 +623,7 @@ class StagedModel:
             return json.dumps({"labels": {
                 unit_id: {"role": "source", "addresses": [STAGED_CLAIMS[texts[unit_id]]], "rests_on": []}
                 for unit_id in payload["label"]
-            }})
+            }, "person_only": []})
         if stage == "completeness_claim_evidence":
             verdicts = {}
             for claim in payload["claims"]:

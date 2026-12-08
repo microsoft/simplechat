@@ -10,12 +10,16 @@ from functions_claim_check import (
     ACTOR_ANSWER,
     CLAIM_CHECK_VERSION,
     FINDING_KINDS,
+    GAP_INFORMATION,
+    GAP_KINDS,
+    GAP_PERSON,
     LIMIT_CALLS,
     LIMIT_INPUT,
     LIMIT_UNITS,
     MET_BY_ANSWER,
     MET_BY_NOT_MET,
     MET_BY_STATED_GAP,
+    TURN_PIECE,
     ClaimCheckError,
     answer_findings,
     assess_claims,
@@ -79,6 +83,11 @@ For a satisfied requirement, use stated_gap when the candidate satisfies it, in 
 only by stating that the supplied evidence does not contain information the request asks for,
 and answer when the candidate provides everything the requirement asks for. For every other
 status use not_met.
+Each value also has gap_kind. When met_by is stated_gap it says what would fill the gap:
+deliverable_missing when what is missing is a chart, diagram, image or file the request asks to
+be made, person_only when only the person can supply it, such as their own location, plans,
+preferences or intent, and information_missing for anything a source could hold. Otherwise
+gap_kind is an empty string.
 """
 
 
@@ -172,6 +181,8 @@ _DIAGNOSTIC_RULES = frozenset({
     # answer, and a correction's reply that was not the object it is asked for.
     LIMIT_UNITS, "items_required", "labels_incomplete", "label_invalid", "continuation_invalid",
     "candidate_object_required",
+    # From 1.0.122: a stated gap without what would fill it, and the labels call's person_only.
+    "gap_kind_invalid", "person_only_invalid",
 })
 _OPTIONAL_CHECKER_ERRORS = _REPAIRABLE_REPORT_CODES | {"completeness_checker_unavailable"}
 _EVIDENCE_BASIS_LABELS = {
@@ -370,7 +381,9 @@ def assessment_response_format(previous=(), *, evidence=None, stated_gaps=False)
     }
     if stated_gaps:
         judgment["properties"]["met_by"] = {"type": "string", "enum": list(MET_BY_VALUES)}
-        judgment["required"].append("met_by")
+        # What would fill a gap the answer states (from 1.0.122): empty for any other met_by.
+        judgment["properties"]["gap_kind"] = {"type": "string", "enum": ["", *GAP_KINDS]}
+        judgment["required"].extend(("met_by", "gap_kind"))
     if previous:
         requirements = {
             "type": "object",
@@ -566,7 +579,7 @@ def _resolve_evidence_refs(refs, evidence, aliases):
 def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_gaps=False):
     if type(payload) is not str or len(payload.encode("utf-8")) > 65536:
         raise CompletenessError("completeness_report_invalid")
-    judgment_fields = (*JUDGMENT_FIELDS, *(("met_by",) if stated_gaps else ()))
+    judgment_fields = (*JUDGMENT_FIELDS, *(("met_by", "gap_kind") if stated_gaps else ()))
 
     def unique_object(pairs):
         value = {}
@@ -617,6 +630,15 @@ def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_ga
             elif item["met_by"] == MET_BY_NOT_MET:
                 # Satisfied and not met at once: the report contradicts itself.
                 raise CompletenessError("completeness_report_invalid")
+            # A gap the answer states has what would fill it, as the check made claim by claim
+            # gives it (``gap_kinds``; from 1.0.122). Any other judgment has none.
+            kind = item.pop("gap_kind")
+            if item["met_by"] == MET_BY_STATED_GAP:
+                if type(kind) is not str or kind not in GAP_KINDS:
+                    raise CompletenessError("completeness_report_invalid", details={
+                        "report_rule": "gap_kind_invalid", "gap_kinds": list(GAP_KINDS),
+                    })
+                item["gap_kinds"] = [kind]
         if item.get("status") != "satisfied" and item.get("answer_quote") is None:
             item["answer_quote"] = ""
         for field, maximum in (("id", 80), ("requirement", 1000), ("reason", 1000), ("answer_quote", 2000)):
@@ -676,6 +698,10 @@ UNMET_NOTE_HEADING = "A final check of this answer could not confirm all of it:"
 # What the reply says before the differences the claim check found (from 1.0.83): where the
 # answer and what it was written from say different things, each in their own words.
 DIFFERENCES_NOTE_HEADING = "A final check found where this answer differs from what it was written from:"
+# What the reply says before what only the person can give (from 1.0.122). An answer whose gap
+# only the person can fill is delivered at once, and no form follows a run: this note is the ask,
+# and the person gives it in their next message.
+PERSON_ONLY_NOTE_HEADING = "Only you can give what this answer is missing. You can add it in your next message:"
 # The most lines each part of the note holds, and the most characters a line holds.
 NOTE_LINE_LIMIT = 8
 NOTE_LINE_CHARS = 400
@@ -700,13 +726,30 @@ def stated_gap_requirements(state):
     what the check could not confirm, or with a difference stated, has its stated gaps as well:
     before, only a check that passed had any, so in run 18A an answer that stated a gap and had
     one unsupported claim was delivered without gathering again (FDA-10).
+
+    From 1.0.122 each entry has ``gap_kinds``, what would fill the gaps it states
+    (``deliverable_missing``, ``information_missing`` or ``person_only``), and
+    ``gap_deliverables``, the ids of the deliverables missing among them. A requirement a check
+    saved before 1.0.122 has no kinds, and is read as ``information_missing``, which is what
+    every stated gap was taken to be then.
     """
     if not isinstance(state, dict) or not (
         state.get("status") == "complete" or answer_deliverable_with_gaps(state)
     ):
         return []
+
+    def kinds(item):
+        values = [value for value in item.get("gap_kinds") or () if value in GAP_KINDS]
+        return sorted(set(values)) or [GAP_INFORMATION]
+
     return [
-        {"id": item["id"], "requirement": item.get("requirement"), "reason": item.get("reason")}
+        {
+            "id": item["id"], "requirement": item.get("requirement"), "reason": item.get("reason"),
+            "gap_kinds": kinds(item),
+            "gap_deliverables": sorted({
+                value for value in item.get("gap_deliverables") or () if isinstance(value, str)
+            }),
+        }
         for item in state.get("requirements") or ()
         if isinstance(item, dict) and item.get("status") == "satisfied"
         and item.get("met_by") == MET_BY_STATED_GAP and isinstance(item.get("id"), str)
@@ -818,6 +861,40 @@ def unmet_requirements_note(reports):
     return "\n\n".join(parts)
 
 
+def person_only_note(reports):
+    """What the reply asks the person for: each gap the answer states that only they can fill, or ''.
+
+    From 1.0.122 an answer whose gap only the person can fill is delivered on the attempt that
+    found it, with nothing gathered and no other attempt (run 20: OWEB-06, where only the person
+    knew where the exercise takes place). No form follows a run, so this note is the ask, and the
+    person gives what it names in their next message. Which gaps it names is the check's typed
+    gap (``gap_kinds``), never read from the answer's wording. Under the check made claim by
+    claim each line is the requested item and the answer's own words that say what is missing
+    (``person_only_shown``); under the whole-answer check it is the requirement, flattened to
+    one line.
+    """
+    lines = []
+    for report in reports or ():
+        if not isinstance(report, dict):
+            continue
+        for item in report.get("requirements") or ():
+            if not (
+                isinstance(item, dict) and item.get("status") == "satisfied"
+                and item.get("met_by") == MET_BY_STATED_GAP
+                and isinstance(item.get("gap_kinds"), list) and GAP_PERSON in item["gap_kinds"]
+            ):
+                continue
+            shown = item.get("person_only_shown")
+            texts = [text for text in shown if isinstance(text, str)] if isinstance(shown, list) else [
+                " ".join(str(item.get("requirement") or "").split()),
+            ]
+            for text in texts:
+                line = _note_line(text)
+                if line and line not in lines:
+                    lines.append(line)
+    return PERSON_ONLY_NOTE_HEADING + "\n" + "\n".join(lines[:NOTE_LINE_LIMIT]) if lines else ""
+
+
 def candidate_from_reply(reply):
     """The answer a correction's reply holds: the value of its one key, candidate (from 1.0.51).
 
@@ -904,7 +981,12 @@ def public_completeness_report(state):
         "requirements": [
             {
                 key: item[key]
-                for key in ("id", "requirement", "status", "reason", "met_by", "aspect", "shown", "differences")
+                for key in (
+                    "id", "requirement", "status", "reason", "met_by", "aspect", "shown", "differences",
+                    # What would fill each gap an answer states, and what the reply's note asks
+                    # the person for a gap only they can fill (from 1.0.122).
+                    "gap_kinds", "gap_deliverables", "person_only_shown",
+                )
                 if key in item
             }
             for item in state.get("requirements", [])
@@ -926,7 +1008,7 @@ def check_and_correct(
     candidate, *, instruction, contract, evidence, policy, invoke, validate,
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
-    delivered=(), run_record=None, results=(), public_results=(),
+    delivered=(), run_record=None, results=(), public_results=(), citation_markers=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -946,7 +1028,10 @@ def check_and_correct(
     ``results``, the names of the pieces of ``evidence`` that are results the step reads (from
     1.0.83). ``public_results`` names those that are pages of the public web, by the capability
     that produced them: a claim one of them states is checked for whether the page states it of
-    what the claim names (from 1.0.96).
+    what the claim names (from 1.0.96). ``citation_markers`` are the citation markers the server
+    wrote into the answer's inputs, each exactly as written: where the answer carries one it is
+    taken out of the parts the claim check labels and checks, and it is not a structure a
+    correction may leave empty (from 1.0.122).
 
     Under the claim check a contradiction that remains after the corrections is delivered with
     the answer, stated in the note (``answer_deliverable_with_gaps``; from 1.0.83).
@@ -1109,7 +1194,8 @@ def check_and_correct(
             or state.get("deterministic_status") != "passed"
             or not narrative or type(evidence.get("user_provided_content")) is not str
             or not evidence["user_provided_content"].strip()
-            or set(evidence) - {"user_provided_content", "saved_memory", "conversation_history"}
+            # The turn's own context is not a source the answer was written from (from 1.0.122).
+            or set(evidence) - {"user_provided_content", "saved_memory", "conversation_history", TURN_PIECE}
             or len(contract.get("outputs") or []) != 1
             or contract["outputs"][0].get("kind") not in ("text-v1", "markdown-v1")
         ):
@@ -1197,7 +1283,7 @@ def check_and_correct(
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
                         items=state.get("claim_items"), server_owned=server_owned,
                         delivered=delivered, run_record=run_record, results=results,
-                        public=public_results,
+                        public=public_results, markers=citation_markers,
                     )
                 except ClaimCheckError as error:
                     # The call that failed is asked again; the ones that finished stand in the
@@ -1334,7 +1420,9 @@ def check_and_correct(
 
         try:
             corrected = usable(correct([]))
-            emptied = emptied_structures(current, corrected, json_text=as_json, content=content)
+            emptied = emptied_structures(
+                current, corrected, json_text=as_json, content=content, markers=citation_markers,
+            )
             if emptied and not state.get("emptied_returned"):
                 # What a correction emptied goes back to its author once in a check, with what
                 # it was given (from 1.0.51). Before, an edit that removed what it could not
@@ -1343,7 +1431,9 @@ def check_and_correct(
                 state["emptied_structure_count"] = sum(finding["count"] for finding in emptied)
                 save()
                 corrected = usable(correct(emptied))
-                emptied = emptied_structures(current, corrected, json_text=as_json, content=content)
+                emptied = emptied_structures(
+                    current, corrected, json_text=as_json, content=content, markers=citation_markers,
+                )
         except Exception as error:
             if callable(on_error):
                 on_error(type(error).__name__)

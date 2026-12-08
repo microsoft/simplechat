@@ -30,9 +30,10 @@ import logging
 from datetime import datetime, timezone
 
 from functions_appinsights import log_event, workflow_log_context
+from functions_claim_check import GAP_INFORMATION, GAP_PERSON
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
-    external_effect_capability_ids, get_capability,
+    external_effect_capability_ids, get_capability, public_web_capability_ids,
 )
 from functions_orchestration_schema import ANSWER_STATES_GAP_CODE, failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
@@ -201,6 +202,79 @@ def answer_is_held(context, step):
         getattr(context, 'gather_again_admitted', False) is True
         and step.get('step_id') == getattr(context, 'completeness_final_step', None)
     )
+
+
+# Why an answer that states a gap is delivered without gathering again, from what would fill
+# each gap it states (``gap_kinds``; from 1.0.122). In run 20 every one of 14 held answers
+# gathered again, three closed their gap, and a held turn took a median of 503 s:
+# - ``nothing_new_to_gather``: a source could fill the gap, and the attempt left no source
+#   unread: no document the person selected that its plan does not read, and no web when its
+#   plan read none of it and the turn may. Another gather reads what was read.
+# - ``person_only``: only the person can supply what is missing, such as their own location.
+# - ``deliverable_made_by_its_step``: what is missing is a chart, diagram, image or file. The
+#   step that makes it does: a render step runs once the answer is delivered (holding the answer
+#   skipped it), and a missing chart is drawn again by the answer's own finalization.
+GAP_NOT_HELD_NOTHING_NEW = 'nothing_new_to_gather'
+GAP_NOT_HELD_PERSON_ONLY = 'person_only'
+GAP_NOT_HELD_DELIVERABLE = 'deliverable_made_by_its_step'
+# What another gather could read that this attempt's plan does not (from 1.0.122), as the
+# executor records it before the answer step runs (``gather_again_new``).
+NEW_SOURCES = 'unread_sources'
+NEW_CAPABILITIES = 'unused_capabilities'
+
+
+def gather_again_new(steps, *, selected_document_ids=(), read_document_ids=(), available_capability_ids=()):
+    """What another gather could read that this attempt's plan does not (from 1.0.122).
+
+    A source the attempt left unread, never another way to read one it read:
+
+    - ``unread_sources``: the documents the person selected for the turn that the plan does not
+      read (``read_document_ids``).
+    - ``unused_capabilities``: when no enabled step of the plan reads the public web, the
+      capabilities that do (``public_web_capability_ids``) and that this turn may use
+      (``available_capability_ids``, resolved for the turn as the planner's are). A plan that
+      read the web has read that source: another query of it, or a deeper read, is not new.
+
+    Not counted: documents the person did not select, which the server's candidate probe
+    searched for the planner when none was named; capabilities that read no source of the
+    question, such as conversation search or document inspection, which every turn is
+    offered; and capabilities that act. Facts the server holds before the answer step runs,
+    never read from the answer.
+    """
+    used = {
+        step.get('capability_id') for step in steps or ()
+        if isinstance(step, dict) and step.get('enabled', True)
+    }
+    read = {value for value in read_document_ids or () if isinstance(value, str)}
+    web = public_web_capability_ids()
+    return {
+        NEW_SOURCES: sorted({
+            value for value in selected_document_ids or () if isinstance(value, str) and value not in read
+        }),
+        NEW_CAPABILITIES: [] if used & web else sorted({
+            value for value in available_capability_ids or () if value in web
+        }),
+    }
+
+
+def gap_not_held_reason(stated_gaps, new):
+    """Why an answer stating ``stated_gaps`` is delivered without gathering again, or None to hold it.
+
+    Decided from what would fill each gap (``gap_kinds``; from 1.0.122). A gap a source could
+    fill holds the answer only while there is something new to gather (``new``, from
+    ``gather_again_new``); without it the answer is delivered at once with the gap stated
+    (``nothing_new_to_gather``). A gap only the person can fill (``person_only``) and a missing
+    chart, diagram, image or file (``deliverable_made_by_its_step``) never hold it: gathering
+    again fills neither. A stated gap saved before 1.0.122 has no kinds and is read as
+    ``information_missing`` (``stated_gap_requirements``).
+    """
+    kinds = {kind for gap in stated_gaps or () for kind in gap.get('gap_kinds') or (GAP_INFORMATION,)}
+    if GAP_INFORMATION in kinds:
+        new = new if isinstance(new, dict) else {}
+        return None if new.get(NEW_SOURCES) or new.get(NEW_CAPABILITIES) else GAP_NOT_HELD_NOTHING_NEW
+    if GAP_PERSON in kinds:
+        return GAP_NOT_HELD_PERSON_ONLY
+    return GAP_NOT_HELD_DELIVERABLE
 
 
 def answer_held(record):

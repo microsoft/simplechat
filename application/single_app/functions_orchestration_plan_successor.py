@@ -1,7 +1,7 @@
 # functions_orchestration_plan_successor.py
 """The plan that follows a failed attempt, and the one check every such plan passes.
 
-Version: 1.0.96
+Version: 1.0.122
 Implemented in: 0.261.552
 
 A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The
@@ -36,6 +36,13 @@ gathered, and the held answer is delivered as it stands. In run 19, 11 of 13 rev
 held answer kept every gather step and only wrote the answer again, and 10 of those 13 answers
 stated the same gap again, three to 24 minutes later.
 
+From 1.0.122 that step must read something the attempt did not: a document the person
+selected that the attempt's plan did not read, or the web when the plan read none of it and
+the turn may (``something_new``, which the server recorded with the held answer). An answer is held only when
+there is such a thing. A plan whose new gather steps read only what was read before is not run
+(``gather_reads_nothing_new``), and the held answer is delivered as it stands. In run 20 every
+one of 14 held answers gathered again and three closed their gap.
+
 Nothing here reads storage or calls a model. Design: section 7.5 of
 docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
 """
@@ -46,6 +53,7 @@ from copy import deepcopy
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
+from functions_orchestration_progress import NEW_CAPABILITIES, NEW_SOURCES
 from functions_orchestration_schema import (
     ANSWER_STATES_GAP_CODE, PlanValidationError, plan_document_ids, safe_failure,
     validate_generated_plan_tabular_admission,
@@ -71,11 +79,30 @@ def _steps(plan):
 
 
 # What the planner is told about an attempt that holds an answer stating a gap in what was
-# gathered (from 1.0.96), beside the held step's failure and finding: which plan runs next.
+# gathered (from 1.0.96), beside the held step's failure and finding: which plan runs next. From
+# 1.0.122 the step must read something the attempt did not, which ``something_new`` names.
 HELD_ANSWER_RULE = {
     'a_plan_runs_next_only_with': 'a_step_of_role_gather_that_runs_now_and_is_not_a_completed_step_again',
+    'that_step_reads': 'a_source_in_something_new_unread_sources_or_uses_a_capability_in_something_new_unused_capabilities',
     'without_one': 'the_held_answer_is_delivered_as_it_stands_and_the_plan_does_not_run',
 }
+
+
+def _something_new(rows):
+    """What the held answers' attempt did not read, as the server recorded it with each (1.0.122).
+
+    The selected documents its plan did not read, and the web capabilities of the turn when it
+    read none of the web (``gather_again_new`` on the held step's answer check). A held answer saved without them
+    names nothing, so no plan that follows it reads anything new.
+    """
+    sources, capabilities = set(), set()
+    for row in rows:
+        report = row.get('task_completeness') if isinstance(row, dict) else None
+        new = report.get('gather_again_new') if isinstance(report, dict) else None
+        if isinstance(new, dict):
+            sources.update(value for value in new.get(NEW_SOURCES) or () if isinstance(value, str))
+            capabilities.update(value for value in new.get(NEW_CAPABILITIES) or () if isinstance(value, str))
+    return {NEW_SOURCES: sorted(sources), NEW_CAPABILITIES: sorted(capabilities)}
 
 
 def _definition(step):
@@ -331,6 +358,8 @@ class PlanRevision:
         )
         # The steps of the last plan given to ``require_gather`` that gather again.
         self.new_gather = None
+        # What the attempt did not read, which a step that gathers again must read (from 1.0.122).
+        self.something_new = _something_new(self.rows.get(step_id) for step_id in self.held)
 
     # What the planner reads ---------------------------------------------------------
 
@@ -395,7 +424,9 @@ class PlanRevision:
             },
             'completed_steps': completed, 'failed_steps': failed, 'steps_not_run': not_run,
             # The answer the attempt holds, and which plan runs next (from 1.0.96).
-            **({'held_answer': {'step_ids': list(self.held), **HELD_ANSWER_RULE}} if self.held else {}),
+            **({'held_answer': {
+                'step_ids': list(self.held), **HELD_ANSWER_RULE, 'something_new': deepcopy(self.something_new),
+            }} if self.held else {}),
             'deliverables': [
                 {
                     'id': identifier, 'kind': item.get('kind'),
@@ -450,6 +481,31 @@ class PlanRevision:
                     if step.get('step_id') in self.completed and step.get('role') == ROLE_GATHER
                 ),
             )
+        # From 1.0.122 a step that gathers again reads something the attempt did not.
+        by_id = {step.get('step_id'): step for step in _steps(plan)}
+        if not any(self.reads_something_new(by_id[step_id]) for step_id in self.new_gather):
+            raise _refused(
+                'gather_reads_nothing_new',
+                'The attempt holds an answer that states a gap in what was gathered, and no step of '
+                'the plan that gathers again reads a source the attempt did not read or uses a '
+                'capability it did not use. The held answer is delivered as it stands.',
+                held_answer_steps=list(self.held), new_gather_steps=list(self.new_gather),
+                something_new=deepcopy(self.something_new),
+            )
+
+    def reads_something_new(self, step):
+        """Whether a step that gathers again reads what the attempt did not (from 1.0.122).
+
+        It uses a capability in ``unused_capabilities``, names a source in ``unread_sources``, or
+        is a search of the person's selection, which holds those sources.
+        """
+        unread = set(self.something_new[NEW_SOURCES])
+        arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+        return (
+            step.get('capability_id') in self.something_new[NEW_CAPABILITIES]
+            or bool(unread & set(plan_document_ids({'steps': [step]})))
+            or (bool(unread) and step.get('capability_id') == 'document_search' and not arguments.get('document_ids'))
+        )
 
     # What the planner wrote ---------------------------------------------------------
 

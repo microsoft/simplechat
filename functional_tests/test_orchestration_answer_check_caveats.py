@@ -2,7 +2,7 @@
 # test_orchestration_answer_check_caveats.py
 """
 Functional test for the caveats the final answer check put on correct answers.
-Version: 1.0.56
+Version: 1.0.122
 Implemented in: 1.0.56
 
 This test ensures, with a case built from each answer of test run 17 that ended "A final check
@@ -100,7 +100,7 @@ class Model:
             return json.dumps({"labels": {
                 unit_id: {"role": labels[unit_id][0], "addresses": labels[unit_id][1], "rests_on": labels[unit_id][2]}
                 for unit_id in payload["label"]
-            }})
+            }, "person_only": []})
         if stage == "completeness_claim_evidence":
             answer = {}
             for claim in payload["claims"]:
