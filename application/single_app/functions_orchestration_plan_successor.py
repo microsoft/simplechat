@@ -1,7 +1,7 @@
 # functions_orchestration_plan_successor.py
 """The plan that follows a failed attempt, and the one check every such plan passes.
 
-Version: 0.261.552
+Version: 1.0.96
 Implemented in: 0.261.552
 
 A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The
@@ -28,6 +28,14 @@ Whoever wrote it, a successor that is not the approved plan passes ``check_succe
 A plan that breaks one of these is refused with what broke it, by name. The planner is told
 through the same bounded correction as for a first plan.
 
+A plan that follows an attempt holding an answer that states a gap in what was gathered must
+gather again (``PlanRevision.require_gather``; from 1.0.96): it runs a step of role gather that
+no completed step already is. The planner is told so in ``held_answer`` before it writes. A plan
+without one is not run and not corrected: it is the planner's word that nothing more can be
+gathered, and the held answer is delivered as it stands. In run 19, 11 of 13 revisions after a
+held answer kept every gather step and only wrote the answer again, and 10 of those 13 answers
+stated the same gap again, three to 24 minutes later.
+
 Nothing here reads storage or calls a model. Design: section 7.5 of
 docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
 """
@@ -36,7 +44,7 @@ import json
 from copy import deepcopy
 
 from functions_orchestration_registry import (
-    CAPABILITY_COMPOSE, approval_floor_capability_ids, external_effect_capability_ids,
+    CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
 from functions_orchestration_schema import (
     PlanValidationError, plan_document_ids, safe_failure, validate_generated_plan_tabular_admission,
@@ -59,6 +67,22 @@ _FAILURE_FIELDS = ('code', 'message', 'calculation_cause', 'provider_status', 'r
 
 def _steps(plan):
     return [step for step in (plan or {}).get('steps') or [] if isinstance(step, dict)]
+
+
+# What the planner is told about an attempt that holds an answer stating a gap in what was
+# gathered (from 1.0.96), beside the held step's failure and finding: which plan runs next.
+HELD_ANSWER_RULE = {
+    'a_plan_runs_next_only_with': 'a_step_of_role_gather_that_runs_now_and_is_not_a_completed_step_again',
+    'without_one': 'the_held_answer_is_delivered_as_it_stands_and_the_plan_does_not_run',
+}
+
+
+def _definition(step):
+    """What a step does, whatever its step ID: its capability, arguments and inputs."""
+    return json.dumps(
+        {name: step.get(name) for name in ('capability_id', 'arguments', 'inputs')},
+        sort_keys=True, ensure_ascii=False, default=str,
+    )
 
 
 def _same_step(left, right):
@@ -296,6 +320,19 @@ class PlanRevision:
         self._wider_told = False
         self.declared_not_delivered = []
         self._not_delivered_invalid = False
+        # Imported here, not at the top, as in ``_same_step``: the planner loads this module.
+        from functions_orchestration_progress import ANSWER_STATES_GAP_CODE
+
+        # The steps whose prepared answer the attempt holds because it states a gap in what was
+        # gathered (functions_orchestration_progress.answer_held). A plan that follows one must
+        # gather again (``require_gather``; from 1.0.96).
+        self.held = sorted(
+            step_id for step_id, row in self.rows.items()
+            if isinstance(step_id, str) and row.get('status') == 'failed'
+            and (row.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE
+        )
+        # The steps of the last plan given to ``require_gather`` that gather again.
+        self.new_gather = None
 
     # What the planner reads ---------------------------------------------------------
 
@@ -359,6 +396,8 @@ class PlanRevision:
                    if type(self.round_number) is int and type(self.round_limit) is int else {}),
             },
             'completed_steps': completed, 'failed_steps': failed, 'steps_not_run': not_run,
+            # The answer the attempt holds, and which plan runs next (from 1.0.96).
+            **({'held_answer': {'step_ids': list(self.held), **HELD_ANSWER_RULE}} if self.held else {}),
             'deliverables': [
                 {
                     'id': identifier, 'kind': item.get('kind'),
@@ -374,6 +413,45 @@ class PlanRevision:
             1 for row in self.rows.values()
             if row.get('status') == 'failed' and (row.get('failure') or {}).get('code') != 'dependency_unavailable'
         )
+
+    def new_gather_steps(self, plan):
+        """The steps of ``plan`` that gather again, by step ID (from 1.0.96).
+
+        Each is enabled, of role gather and to run now, not a kept step, and not a step the
+        attempt completed written again: its capability, arguments and inputs are not those of
+        any completed step, whatever its step ID. Such a copy reads what was read before.
+        """
+        ran = {
+            _definition(step) for step in _steps(self.approved) if step.get('step_id') in self.completed
+        }
+        return [
+            step.get('step_id') for step in _steps(plan)
+            if step.get('enabled', True) and step.get('role') == ROLE_GATHER
+            and step.get('step_id') not in self.kept and _definition(step) not in ran
+        ]
+
+    def require_gather(self, plan):
+        """Refuse a plan that follows a held answer and gathers nothing new (from 1.0.96).
+
+        Asked by the server once the planner's plan has passed ``check``, never inside the
+        planner's correction: the planner was told the rule in ``held_answer``, so a plan without
+        a new gather step is its word that nothing more can be gathered. The held answer is then
+        delivered as it stands, with no other model call. Anything else passes unchanged.
+        """
+        if not self.held:
+            return
+        self.new_gather = self.new_gather_steps(plan)
+        if not self.new_gather:
+            raise _refused(
+                'no_new_gather_step',
+                'The attempt holds an answer that states a gap in what was gathered, and the plan '
+                'runs no step that gathers again. The held answer is delivered as it stands.',
+                held_answer_steps=list(self.held),
+                completed_gather_steps=sorted(
+                    step.get('step_id') for step in _steps(self.approved)
+                    if step.get('step_id') in self.completed and step.get('role') == ROLE_GATHER
+                ),
+            )
 
     # What the planner wrote ---------------------------------------------------------
 

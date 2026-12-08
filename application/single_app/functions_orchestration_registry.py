@@ -33,7 +33,7 @@ Reason prepares content, and Render delivers a file. Purposes are not ordered ph
 plan can gather, reason, and gather again. Steps exchange typed, retained results named in
 their ``inputs`` and ``outputs``.
 
-Version: 0.261.139
+Version: 1.0.96
 """
 
 import logging
@@ -1386,6 +1386,10 @@ CAPABILITY_REGISTRY = (
         'max_per_plan': 2,
         'adapter': CAPABILITY_WEB_SEARCH,
         'retry_on_transient': True,
+        # Its results are pages of the public web, which do not know the person's own material:
+        # the answer check asks whether such a page states a claim of what the claim names
+        # (public_web_capability_ids, from 1.0.96).
+        'public_web_results': True,
         # A search that stays unavailable after its retries may be left out: the answer is
         # written from the other results and says web results were not available (1.0.89).
         'answer_without_when_unavailable': True,
@@ -1431,6 +1435,10 @@ CAPABILITY_REGISTRY = (
         'max_per_plan': 1,
         'adapter': CAPABILITY_URL_FETCH,
         'retry_on_transient': True,
+        # Its results are pages of the public web, which do not know the person's own material:
+        # the answer check asks whether such a page states a claim of what the claim names
+        # (public_web_capability_ids, from 1.0.96).
+        'public_web_results': True,
     },
     {
         'id': CAPABILITY_DEEP_RESEARCH,
@@ -1478,6 +1486,10 @@ CAPABILITY_REGISTRY = (
         'max_per_plan': 1,
         'adapter': CAPABILITY_DEEP_RESEARCH,
         'retry_on_transient': True,
+        # Its results are pages of the public web, which do not know the person's own material:
+        # the answer check asks whether such a page states a claim of what the claim names
+        # (public_web_capability_ids, from 1.0.96).
+        'public_web_results': True,
     },
     {
         'id': CAPABILITY_ACTION_INVOKE,
@@ -2240,6 +2252,18 @@ def external_effect_capability_ids():
     """
     return frozenset(
         descriptor['id'] for descriptor in CAPABILITY_REGISTRY if descriptor.get('external_effects') is True
+    )
+
+
+def public_web_capability_ids():
+    """The capabilities whose results are pages of the public web (from 1.0.96).
+
+    A web page knows nothing of the person's own material, so the answer check asks whether
+    such a result states a claim of the very thing the claim names, or another piece links
+    them (functions_claim_check.py). Read from the raw descriptors; only a real True marks one.
+    """
+    return frozenset(
+        descriptor['id'] for descriptor in CAPABILITY_REGISTRY if descriptor.get('public_web_results') is True
     )
 
 

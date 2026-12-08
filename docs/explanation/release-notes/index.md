@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.96 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.93 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.92 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.90 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.76 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.75 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.74 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.72 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -477,6 +478,31 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.96)**
+
+#### Bug Fixes
+
+*   **Gathering Again After a Held Answer Now Has to Gather Something New**
+    *   When an answer says that what was gathered leaves a gap, the attempt holds that answer and the planner is asked once for a plan that gathers more. That plan is now accepted only if it runs a gather step the attempt did not already complete: a search, a page fetch, a document read or another gather capability with different arguments or inputs. A completed step written again under a new step ID does not count.
+    *   A plan that only writes the answer again does not run. The held answer is delivered as it stands, from its saved check, with no further model call.
+    *   In test run 19, 11 of 13 revisions after a held answer gathered nothing new, and 10 of the 13 answers stated the same gap again, 3 to 24 minutes later.
+    *   The planner is told the rule before it writes. A plan that gathers nothing new is saved on the attempt as not accepted, with rule `no_new_gather_step`, and the turn's record and log say so.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md`, `test_orchestration_gather_again_new_gather.py`)
+
+*   **The Gather-Again Decision Is Recorded With Its Reason**
+    *   Every answer whose check says it states a gap now records `gather_again: held` or `gather_again: delivered` on its check report.
+    *   A delivered one names the condition that was not met: `setting_off`, `not_followed`, `not_first_attempt`, `no_rounds`, `acting_step` or `no_gather_step`. Before, all of these were recorded as `attempt_not_admitted`. Most answers in run 19 that were not held came from plans whose only reads were analyses, which now shows as `no_gather_step`.
+    *   The turn's record carries the same reason.
+    *   (Ref: `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
+*   **A Web Page About Something Else No Longer Supports a Claim About the User's Own Subject**
+    *   The answer check now tells apart evidence from the public web (web search, URL fetch and Deep Research results), by the capability that produced it.
+    *   For each claim such a page supports or contradicts, the check asks whether the page says it about the place, organization, person, event or thing the claim names, or which other evidence links the two.
+    *   A page about something else, with nothing linking it to the claim's subject, no longer supports the claim. The claim is reported as unsupported, and when the answer is written again, the answer step is told which pages were about something else.
+    *   In run 19 a forecast page for a town was taken as the forecast for an exercise area that only the user's documents located.
+    *   Answers with no web evidence are checked exactly as before. Checks saved by earlier versions are not reused.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_answer_gathering.py`, `functions_orchestration_registry.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
 ### **(v1.0.93)**
 
 #### New Features
@@ -693,17 +719,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The records are written before the guarded publication batch, under ids derived from the citations, so no saved message points at a missing record. A failed publication removes the records it wrote, and a republished answer removes the records it no longer names.
     *   A failed publication is logged with the Cosmos status code, the sub-status, the failed batch operation and the sizes of the message and its records, and never with their content.
     *   (Ref: `functions_orchestration_recovery.py`, `functions_message_artifacts.py`, `functions_orchestration_execution.py`, `test_orchestration_native_read_on_message_size.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
-
-### **(v1.0.76)**
-
-#### Bug Fixes
-
-*   **Security Updates For Open Dependabot Alerts**
-    *   Application Python packages: cryptography 50.0.0 (from 46.0.7), urllib3 2.8.0, filelock 4.3.0, dnspython 2.9.2, soupsieve 4.0.0, oauthlib 4.0.1 and OpenTelemetry 1.45.2 / 0.66b2 (from 1.43.0 / 0.64b0). These close alerts for the OpenSSL bundled in cryptography wheels, certificate path building, urllib3 proxy TLS and unbounded chunk reads, filelock lock-file races, and denial-of-service issues in dnspython, soupsieve and OpenTelemetry header parsing.
-    *   Moving those packages needed three direct upgrades: msal 1.39.0 (1.33.0 capped cryptography below 48), snowflake-connector-python 4.8.1 (4.7.3 capped filelock below 4) and azure-monitor-opentelemetry 1.8.12 (1.8.9 pinned OpenTelemetry 1.43).
-    *   The bulk loader and database seeder move to msal 1.39.0 and cryptography 50.0.0.
-    *   V2 front end: react-router-dom 7.18.3 (from 6.30.6; no 6.x release has the fixes), vite 6.4.4 and source-map-js 1.2.2. The router setup needed no code change.
-    *   Playwright workspace tests: `@azure/identity` 4.14.1, which brings `@azure/msal-node` 7.2.3.
-    *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
-    *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
-    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)

@@ -22,7 +22,7 @@ turn in one place.
 
 The loop is off unless ``enable_chat_orchestration_reactive_loop`` is set.
 
-Version: 0.261.501
+Version: 1.0.96
 Implemented in: 0.261.457
 """
 
@@ -56,6 +56,16 @@ PLAN_REVISION_SETTING = 'enable_chat_orchestration_plan_revision'
 # plan that gathers more (from 0.261.555). Off unless an administrator turns it on.
 GATHER_AGAIN_SETTING = 'enable_chat_orchestration_gather_again'
 ANSWER_STATES_GAP_CODE = 'answer_states_gap'
+# Why an attempt may not hold an answer that states a gap, one code for each condition of
+# ``gather_again_decision`` (from 1.0.96). Before, every one was recorded as
+# ``attempt_not_admitted``, and run 19 could not tell a plan with nothing that gathers from a
+# later attempt.
+GATHER_AGAIN_SETTING_OFF = 'setting_off'
+GATHER_AGAIN_NOT_FOLLOWED = 'not_followed'
+GATHER_AGAIN_NOT_FIRST_ATTEMPT = 'not_first_attempt'
+GATHER_AGAIN_NO_ROUNDS = 'no_rounds'
+GATHER_AGAIN_ACTING_STEP = 'acting_step'
+GATHER_AGAIN_NO_GATHER_STEP = 'no_gather_step'
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -152,29 +162,38 @@ def gather_again_enabled(settings):
     )
 
 
-def gather_again_admitted(settings, steps, *, attempt_index, followed):
-    """Whether this attempt may hold an answer that states a gap, so the turn can gather again.
+def gather_again_decision(settings, steps, *, attempt_index, followed):
+    """Why this attempt may not hold an answer that states a gap, or None when it may.
 
-    Every condition is a fact the server holds before the answer step runs:
+    Every condition is a fact the server holds before the answer step runs, and each has its
+    own code, in the order they are read (from 1.0.96):
 
-    - The setting is on, and at least one more attempt is allowed.
-    - This is the turn's first attempt. The planner is asked once per turn.
-    - The server follows this attempt when it ends (``followed``). An attempt nothing
-      follows, such as one the scheduler resumed, delivers its answer as it always did.
-    - The plan has a step that gathers, so a revised plan has something it may gather with.
-    - No step of the plan acts outside the conversation or needs the person to start it. The
-      server never starts such a step again by itself, and an attempt it could not follow
-      would leave the held answer undelivered.
+    - ``setting_off``: the setting is off, or the loop or the planner's revision it needs.
+    - ``not_followed``: the server does not follow this attempt when it ends. An attempt
+      nothing follows, such as one the scheduler resumed, delivers its answer as it always did.
+    - ``not_first_attempt``: the planner is asked once per turn, after its first attempt.
+    - ``no_rounds``: no further attempt is allowed (``chat_orchestration_max_recovery_rounds``).
+    - ``acting_step``: a step of the plan acts outside the conversation or needs the person to
+      start it. The server never starts such a step again by itself, and an attempt it could
+      not follow would leave the held answer undelivered.
+    - ``no_gather_step``: the plan has no step that gathers, so a revised plan has nothing it
+      may gather with. A plan whose only reads are analyses is one.
     """
-    if not gather_again_enabled(settings) or followed is not True:
-        return False
-    if attempt_index != 1 or round_limit(settings) < 1:
-        return False
+    if not gather_again_enabled(settings):
+        return GATHER_AGAIN_SETTING_OFF
+    if followed is not True:
+        return GATHER_AGAIN_NOT_FOLLOWED
+    if attempt_index != 1:
+        return GATHER_AGAIN_NOT_FIRST_ATTEMPT
+    if round_limit(settings) < 1:
+        return GATHER_AGAIN_NO_ROUNDS
     enabled = [step for step in steps or () if isinstance(step, dict) and step.get('enabled', True)]
     acting = external_effect_capability_ids() | approval_floor_capability_ids()
     if any(step.get('capability_id') in acting for step in enabled):
-        return False
-    return any(step.get('role') == ROLE_GATHER for step in enabled)
+        return GATHER_AGAIN_ACTING_STEP
+    if not any(step.get('role') == ROLE_GATHER for step in enabled):
+        return GATHER_AGAIN_NO_GATHER_STEP
+    return None
 
 
 def answer_is_held(context, step):
