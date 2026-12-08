@@ -647,9 +647,12 @@ def _owed_file_helpers(withheld=False):
     }
     tree = ast.parse(CHAT_ROUTE_FILE.read_text(encoding="utf-8"), filename=str(CHAT_ROUTE_FILE))
     nodes = [node for node in tree.body if (
-        isinstance(node, ast.FunctionDef) and node.name in {"resolve_owed_file_outcome", "note_owed_file_not_made"}
+        isinstance(node, ast.FunctionDef) and node.name in {
+            "resolve_owed_file_outcome", "note_owed_file_not_made",
+            "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
+        }
     ) or (isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "OWED_FILE_NOTE_FORMATS" for target in node.targets))]
-    assert len(nodes) == 3
+    assert len(nodes) == 6
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
     return namespace["resolve_owed_file_outcome"], namespace["note_owed_file_not_made"]
 
@@ -659,11 +662,12 @@ def test_a_reply_that_owed_a_file_and_got_none_says_so():
     resolve, note = _owed_file_helpers()
     claim = "The filtered exceptions are attached as a CSV."
     outcome = resolve("csv", [], "Put the exceptions in a CSV.", "c1")
-    assert outcome == {"owed_file_format": "csv", "file_created": False, "file_failure_reported": False,
-                       "file_export_withheld": False}
+    assert outcome == {"owed_file_format": "csv", "file_created": False, "file_pending": False,
+                       "file_failure_reported": False, "file_export_withheld": False}
     assert note(claim, outcome) == f"{claim}\n\n{REPLY_NO_FILE_NOTE.format(output_format='CSV')}"
     # Made, failed visibly, withheld, not owed, or empty: the reply is left as it is.
-    made = resolve("csv", [{"output_format": "csv", "file_name": "exceptions.csv"}], "m", "c1")
+    made = resolve("csv", [{"output_format": "csv", "file_name": "exceptions.csv",
+                            "artifact_message_id": "c1_generated_file_1"}], "m", "c1")
     assert made["file_created"] is True and note(claim, made) == claim
     failed = resolve("csv", [{"output_format": "csv", "status": "failed"}], "m", "c1")
     assert failed["file_failure_reported"] is True and failed["file_created"] is False and note(claim, failed) == claim
