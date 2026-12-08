@@ -35,7 +35,8 @@ from flask import Flask, g, has_request_context, session
 from content_screening.access import isolate_request_source_fence
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
 from functions_m365_citations import (
-    attach_m365_message_citations, m365_display_time_zone, merge_m365_items_into_conversation,
+    attach_m365_message_citations, get_m365_display_time_zone, m365_display_time_zone,
+    merge_m365_items_into_conversation,
 )
 from functions_workflow_alert_safety import sanitize_workflow_alert_decision
 from m365_interaction import M365_AUTH_INTERACTION_CODES, M365SignInRequired
@@ -4121,6 +4122,8 @@ def _prepare_workflow_url_access_context(workflow, settings, conversation_id, ru
         url_access_context=URL_ACCESS_CONTEXT_WORKFLOW,
         include_direct_user_urls=True,
         url_access_authorization_prechecked=bool(workflow.get('url_access_authorized')),
+        # The run's own zone, set around the run (from 1.0.101): page dates are read against it.
+        time_zone=get_m365_display_time_zone(),
     )
     url_access_context['source_review_result'] = source_review_result if isinstance(source_review_result, dict) else {}
     url_access_context['system_message'] = url_access_context['source_review_result'].get('system_message')
