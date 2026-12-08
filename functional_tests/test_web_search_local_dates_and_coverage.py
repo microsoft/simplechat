@@ -3,7 +3,7 @@
 """
 Functional test for classic chat web search dates in the user's time zone and the
 search coverage check.
-Version: 1.0.101
+Version: 1.0.111
 Implemented in: 1.0.101
 
 This test ensures that research and web search temporal context is built in the request's
@@ -112,13 +112,15 @@ def _client(*replies):
 
 
 def test_coverage_check_returns_a_typed_verdict():
-    """One strict-schema call; an answered verdict clears missing and follow_up_query."""
-    client, completions = _client({'answered': True, 'missing': 'x', 'follow_up_query': 'y'})
+    """One strict-schema call; an answered verdict clears its missing items."""
+    client, completions = _client({'answered': True, 'missing_items': [
+        {'item': 'x', 'follow_up': 'search', 'query': 'y'},
+    ]})
     verdict = check_web_search_coverage(
         client, 'model', question='When is the next crewed launch?', results_text='Web search results: ...',
         temporal_line='Current date and time: ...',
     )
-    assert verdict == {'answered': True, 'missing': '', 'follow_up_query': ''}
+    assert verdict == {'answered': True, 'missing_items': []}
     request = completions.requests[0]
     assert request['response_format']['json_schema']['strict'] is True
     assert json.loads(request['messages'][1]['content'])['question'] == 'When is the next crewed launch?'
@@ -130,14 +132,17 @@ def test_coverage_check_returns_a_typed_verdict():
     assert check_web_search_coverage(client, 'model', question='q', results_text='  ', temporal_line='t') is None
 
     message = web_search_not_found_message(
-        {'answered': False, 'missing': 'date of the next crewed launch', 'follow_up_query': ''},
+        {'answered': False, 'missing_items': [
+            {'item': 'date of the next crewed launch', 'follow_up': 'none', 'query': '', 'source_id': ''},
+        ]},
         ['next crewed launch', 'crewed spaceflight schedule December 2026'],
     )
     fact = json.loads(message['content'].split('\n')[1])
     assert fact == {
         'type': 'web_search_coverage', 'question_answered_by_results': False,
-        'not_found': 'date of the next crewed launch',
+        'not_found': ['date of the next crewed launch'],
         'searches_made': ['next crewed launch', 'crewed spaceflight schedule December 2026'],
+        'earlier_sources_read': [],
     }
 
 
@@ -172,9 +177,10 @@ def _run_searches(monkeypatch, replies, *, deep_research_enabled=False):
 def test_classic_search_follows_up_once_and_states_not_found(monkeypatch):
     """Unanswered results get one follow-up search; still unanswered, the reply model is told."""
     result, searches, messages, completions = _run_searches(monkeypatch, [
-        {'answered': False, 'missing': 'date of the next crewed launch',
-         'follow_up_query': 'next crewed spaceflight launch date'},
-        {'answered': False, 'missing': 'date of the next crewed launch', 'follow_up_query': 'another'},
+        {'answered': False, 'missing_items': [{'item': 'date of the next crewed launch',
+         'follow_up': 'search', 'query': 'next crewed spaceflight launch date'}]},
+        {'answered': False, 'missing_items': [{'item': 'date of the next crewed launch',
+         'follow_up': 'search', 'query': 'another'}]},
     ])
     assert [search['web_search_query_text'] for search in searches] == [
         'When is the next crewed launch planned?', 'next crewed spaceflight launch date',
@@ -183,7 +189,7 @@ def test_classic_search_follows_up_once_and_states_not_found(monkeypatch):
     assert searches[1]['search_context_label'] == 'follow-up search'
     assert len(completions.requests) == 2
     assert 'next crewed spaceflight launch date' in json.loads(completions.requests[1]['messages'][1]['content'])['results']
-    assert result['coverage']['follow_up_query'] == 'next crewed spaceflight launch date'
+    assert [made['query'] for made in result['coverage']['follow_ups']] == ['next crewed spaceflight launch date']
     assert result['coverage']['final']['answered'] is False
     assert messages[-1]['content'].startswith('[WEB_SEARCH_COVERAGE]')
     fact = json.loads(messages[-1]['content'].split('\n')[1])
@@ -193,8 +199,9 @@ def test_classic_search_follows_up_once_and_states_not_found(monkeypatch):
 def test_classic_search_answered_after_follow_up_adds_no_fact(monkeypatch):
     """A follow-up search that answers the question leaves only its results."""
     result, searches, messages, _ = _run_searches(monkeypatch, [
-        {'answered': False, 'missing': 'a date', 'follow_up_query': 'crewed launch schedule'},
-        {'answered': True, 'missing': '', 'follow_up_query': ''},
+        {'answered': False, 'missing_items': [{'item': 'a date', 'follow_up': 'search',
+         'query': 'crewed launch schedule'}]},
+        {'answered': True, 'missing_items': []},
     ])
     assert len(searches) == 2
     assert result['coverage']['final']['answered'] is True
@@ -204,10 +211,10 @@ def test_classic_search_answered_after_follow_up_adds_no_fact(monkeypatch):
 def test_classic_search_answered_first_time_makes_no_follow_up(monkeypatch):
     """Results that answer the question: one check, no second search, no fact."""
     result, searches, messages, completions = _run_searches(monkeypatch, [
-        {'answered': True, 'missing': '', 'follow_up_query': ''},
+        {'answered': True, 'missing_items': []},
     ])
     assert len(searches) == 1 and len(completions.requests) == 1
-    assert result['coverage']['follow_up_query'] == ''
+    assert result['coverage']['follow_ups'] == []
     assert len(messages) == 1
 
 
