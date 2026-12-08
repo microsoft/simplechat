@@ -6,6 +6,7 @@ order: 120
 category: Version History
 ---
 
+- [Staging Smoke Test Drives The Modern Interface Fix](STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md)
 - [Streamed Answers Saved to Cosmos in the Background Fix](STREAM_REPLAY_BATCHED_COSMOS_SAVES_FIX.md)
 - [Selected Sources Described by Their Stored Titles, and Offered as Choices Fix](ORCHESTRATION_SELECTED_SOURCE_TITLES_FIX.md)
 - [Answer Given the Saved Workflow It States Fix](ORCHESTRATION_EXISTING_WORKFLOW_ANSWER_FIX.md)
