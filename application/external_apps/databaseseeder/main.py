@@ -1,7 +1,6 @@
 import errno
 import os
 import sys
-import csv
 import requests
 import json
 from msal import ConfidentialClientApplication
@@ -100,6 +99,7 @@ def groups_get(user_id, access_token=g_ACCESS_TOKEN):
         print(f"HTTP Error: {e}")
         logger.error(f"Response content: {e}")
         return False
+    return None
 
 def application_settings_get(access_token=g_ACCESS_TOKEN):
     global logger
@@ -139,6 +139,7 @@ def application_settings_set(settings_json, access_token=g_ACCESS_TOKEN):
         print(f"HTTP Error: {e}")
         logger.error(f"Response content: {e}")
         return False
+    return None
 
 def main():
     """

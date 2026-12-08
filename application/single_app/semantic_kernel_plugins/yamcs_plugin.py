@@ -662,7 +662,7 @@ class YamcsPlugin(BasePlugin):
                         close_client()
                     debug_print("[YAMCS_PLUGIN] Yamcs connection closed.")
                 except Exception:
-                    pass
+                    pass  # Closing is best effort; the client is released in the finally block.
                 finally:
                     session = getattr(getattr(client, "ctx", None), "session", None)
                     close_session = getattr(session, "close", None)
@@ -670,7 +670,7 @@ class YamcsPlugin(BasePlugin):
                         try:
                             close_session()
                         except Exception:
-                            pass
+                            pass  # Closing the session is best effort.
 
     def _first_word(self, statement: str) -> str:
         first_word_match = self._FIRST_WORD_PATTERN.match(statement or "")

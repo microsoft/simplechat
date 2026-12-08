@@ -51,7 +51,6 @@ from functions_office_media import extract_docx_comments
 from functions_native_document_inspection import has_retained_native_source, inspect_native_document
 from functions_native_audit import build_native_audit
 from native_document_evidence import NativeInspectionRequestError, validate_native_report_request
-from model_endpoint_clients import build_openai_client_timeout_options
 from public_source_access import get_public_source_workspace_ids
 from public_source_policy import uses_all_public_sources
 from functions_search import (
@@ -497,6 +496,7 @@ def _read_strict_document_context(document_id, user_id, group_id=None, public_wo
         raise_source_authority_error(error)
     except Exception as error:
         raise_source_authority_error(error)
+    return None
 
 
 def _resolve_personal_document_context(document_id, user_id):

@@ -235,7 +235,7 @@ def get_allowed_auth_types_for_plugin_type(plugin_type):
                 if isinstance(allowed_auth_types, list) and allowed_auth_types:
                     return frozenset(str(auth_type) for auth_type in allowed_auth_types)
             except (OSError, ValueError):
-                pass
+                pass  # Fall back to the default authentication types below.
 
     schema = load_schema('plugin.schema.json')
     enum_values = schema.get('definitions', {}).get('AuthType', {}).get('enum', [])

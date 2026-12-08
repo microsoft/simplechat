@@ -252,7 +252,7 @@ def _build_feedback_stats(items):
                 if parsed_timestamp.replace(tzinfo=None) >= recent_cutoff:
                     stats['recent_30_day_count'] += 1
             except ValueError:
-                pass
+                pass  # Skip timestamps that cannot be parsed when counting recent items.
 
     return stats
 

@@ -196,7 +196,7 @@ def _resolve_jwt_expires_on(token: str) -> int:
             if expires_on > int(time.time()):
                 return expires_on
         except (BinasciiError, TypeError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
-            pass
+            pass  # Use the default expiry when the token cannot be decoded.
     return int(time.time()) + 300
 
 
@@ -2496,9 +2496,6 @@ def _build_async_credential(
     )
     client_id = foundry_settings.get("client_id") or global_settings.get(
         "azure_ai_foundry_client_id"
-    )
-    client_secret = foundry_settings.get("client_secret") or global_settings.get(
-        "azure_ai_foundry_client_secret"
     )
 
     if auth_type == "service_principal":

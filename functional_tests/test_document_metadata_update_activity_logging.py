@@ -231,8 +231,8 @@ def test_metadata_update_logging():
                     item=log['id'],
                     partition_key=log['user_id']
                 )
-            except Exception as ex:
-                pass
+            except Exception:
+                pass  # Test cleanup is best effort.
         print("✓ Activity logs cleaned up")
         
         print("\n✅ All tests passed! Document metadata update activity logging is working correctly.")

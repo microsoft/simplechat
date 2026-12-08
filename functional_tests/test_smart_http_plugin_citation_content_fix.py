@@ -12,13 +12,12 @@ Implemented in: 0.229.001
 import sys
 import os
 import asyncio
-import time
 
 # Add the application path for imports
 app_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'application', 'single_app')
 sys.path.insert(0, app_path)
 
-from semantic_kernel_plugins.smart_http_plugin import SmartHttpPlugin, log_plugin_invocation
+from semantic_kernel_plugins.smart_http_plugin import SmartHttpPlugin
 
 def test_citation_content_fix():
     """Test that citations show actual results, not coroutine objects."""

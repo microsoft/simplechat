@@ -187,7 +187,7 @@ def _check_request(messages, model, *, provider=None, tools=None, output_tokens=
     assert_workflow_execution_owned()
     workflow = _active_workflow.get()
     if workflow is None:
-        return
+        return None
     try:
         audit = calculate_workflow_context_budget(
             messages, model, provider=provider, tools=tools, output_tokens=output_tokens,

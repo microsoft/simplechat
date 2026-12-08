@@ -32,7 +32,7 @@ from agent_execution_context import capture_execution_identity, current_workflow
 from functions_workflow_chat_execution import (
     WorkflowChatExecutionError, WorkflowChatRuntime, build_workflow_chat_seeds,
     _legacy_request_digest, _binding, child_execution_id, execute_workflow_chat_task, validate_required_outputs,
-    workflow_capability_roles, workflow_chat_identity, workflow_chat_result,
+    workflow_capability_roles, workflow_chat_identity,
 )
 from test_orchestration_harness_execution import current_metadata, harness, initialized_application
 from test_support.orchestration_revisions import AtomicMemoryContainer

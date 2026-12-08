@@ -352,7 +352,6 @@ def test_latest_features_sidebar_navigation():
     if missing_markers:
         raise AssertionError(f'Missing Latest Features sidebar markers: {missing_markers}')
 
-    latest_features_index = sidebar_content.index('data-tab="latest-features"')
     assert '<span class="badge bg-warning text-dark text-uppercase ms-2">New</span>' in sidebar_content, 'Sidebar Latest Features item should include a New badge'
 
     # Tab order is defined once in the nav map, which the sidebar renders from,

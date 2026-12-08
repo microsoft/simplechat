@@ -36,7 +36,7 @@ def checkpoint_runtime():
     policy = compose_policy(raw)
     check = policy["ai_checks"][0]
     content_hash = content_fingerprint([ContentUnit("unit", "source")])
-    scan = repository.create({
+    repository.create({
         "id": "scan", "partition_key": "scan", "kind": "scan",
         "subject": subject.to_dict(), "state": "scanning",
         "content_fingerprint": content_hash, "policy": policy, "policy_fingerprint": hash_payload(policy),

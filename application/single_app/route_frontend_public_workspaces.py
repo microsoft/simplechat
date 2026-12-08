@@ -48,7 +48,6 @@ def register_route_frontend_public_workspaces(bp):
         """
         Renders the Public Workspaces directory page (templates/public_workspaces.html).
         """
-        user_id = get_current_user_id()
         settings = get_settings()
         public_settings = sanitize_settings_for_user(settings)
 

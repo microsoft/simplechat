@@ -52,7 +52,6 @@ from functions_tabular_model_diagnostics import build_tabular_model_http_options
 from model_endpoint_ca_bundles import normalize_ca_bundle_reference
 from model_endpoint_profiles import GENAI_MIL_PROFILE, get_custom_endpoint_profile
 from model_endpoint_clients import (
-    AUXILIARY_MODEL_CALL_TIMEOUT_SECONDS,
     DEFAULT_DOCUMENT_ACTION_TIMEOUT_SECONDS,
     DEFAULT_MODEL_CALL_MAX_RETRIES,
     DEFAULT_MODEL_STREAM_READ_TIMEOUT_SECONDS,

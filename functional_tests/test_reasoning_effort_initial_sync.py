@@ -163,7 +163,6 @@ def test_config_version_bumped_for_reasoning_sync_fix():
     print('🔍 Testing config version bump...')
 
     try:
-        content = read_file(CONFIG_FILE)
         assert_app_version_at_least("0.240.010")
 
         print('✅ Config version bump passed')

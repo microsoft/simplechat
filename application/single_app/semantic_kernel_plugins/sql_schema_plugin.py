@@ -8,7 +8,7 @@ SQL Schema Plugin for Semantic Kernel
 
 import logging
 import os
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from functions_appinsights import log_event
@@ -208,6 +208,7 @@ class SQLSchemaPlugin(BasePlugin):
                 extra={**diagnostic.log_properties(), **context.log_properties(), "operation": "sql_schema_connect"},
             )
             raise SqlConnectionError(diagnostic) from None
+        return None
 
     @property
     def display_name(self) -> str:
@@ -480,6 +481,7 @@ class SQLSchemaPlugin(BasePlugin):
             if table_filter:
                 base_query += f" AND name LIKE '{table_filter.replace('*', '%')}'"
             return base_query
+        return None
 
     def _get_table_schema_data(self, cursor, table_name: str, schema_name: str = None) -> Dict[str, Any]:
         """Get detailed schema data for a specific table"""
@@ -543,6 +545,7 @@ class SQLSchemaPlugin(BasePlugin):
             return f"DESCRIBE {table_name}"
         elif self.database_type == 'sqlite':
             return f"PRAGMA table_info({table_name})"
+        return None
 
     def _get_primary_keys_query(self, table_name: str, schema_name: str = None) -> Optional[str]:
         """Get database-specific query for primary keys.
@@ -602,6 +605,7 @@ class SQLSchemaPlugin(BasePlugin):
                 "default_value": col[4],
                 "is_primary_key": col[5] == 1
             }
+        return None
 
     def _get_relationships_data(self, cursor, table_name: Optional[str] = None) -> List[Dict[str, Any]]:
         """Get foreign key relationships"""
@@ -668,5 +672,5 @@ class SQLSchemaPlugin(BasePlugin):
         if hasattr(self, '_connection') and self._connection:
             try:
                 self._connection.close()
-            except Exception as ex:
-                pass
+            except Exception:
+                pass  # Closing at garbage collection is best effort.

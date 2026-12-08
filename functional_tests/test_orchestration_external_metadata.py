@@ -471,6 +471,7 @@ def test_control_checks_during_metadata_io_preserve_failure_and_close_owned_reso
             if failure_kind == "false":
                 return False
             raise failure
+        return None
 
     reader = world.modules.metadata.build_external_metadata_reader(
         "owner", "conversation", read_conversation=world.read_conversation, execution_check=check,

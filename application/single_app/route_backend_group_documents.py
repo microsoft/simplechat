@@ -862,8 +862,8 @@ def register_route_backend_group_documents(bp):
 
             try:
                 with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp_file:
-                    file.save(tmp_file.name)
                     temp_file_path = tmp_file.name
+                    file.save(tmp_file.name)
             except Exception as e:
                 log_route_exception('api_upload_group_document', e)
                 upload_errors.append(f"Failed to save temporary file for {original_filename}.")
@@ -896,7 +896,7 @@ def register_route_backend_group_documents(bp):
                     original_filename=original_filename,
                     group_id=active_group_id,
                 )
-                future = current_app.extensions['executor'].submit_stored(
+                current_app.extensions['executor'].submit_stored(
                     parent_document_id,
                     process_document_upload_background,
                     document_id=parent_document_id,
@@ -1702,7 +1702,7 @@ def register_route_backend_group_documents(bp):
             return error_response
 
         # Queue the group metadata extraction task
-        future = current_app.extensions['executor'].submit_stored(
+        current_app.extensions['executor'].submit_stored(
             f"{document_id}_group_metadata",
             process_metadata_extraction_background,
             document_id=document_id,

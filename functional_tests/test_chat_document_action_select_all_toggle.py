@@ -24,7 +24,6 @@ def read_text(relative_path: str) -> str:
 def test_chat_document_action_select_all_toggle_wiring() -> None:
     print("🔍 Testing chat document action select-all toggle wiring...")
 
-    config_content = read_text("application/single_app/config.py")
     chat_documents_content = read_text("application/single_app/static/js/chat/chat-documents.js")
     chat_messages_content = read_text("application/single_app/static/js/chat/chat-messages.js")
     chat_template_content = read_text("application/single_app/templates/chats.html")

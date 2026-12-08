@@ -55,7 +55,7 @@ def sources(monkeypatch):
     monkeypatch.setitem(sys.modules, "config", config)
     index = Mock(return_value={"success": False, "status": "backfill_not_ready"})
     dependency(monkeypatch, "functions_document_access_index", query_document_access_index_documents=index)
-    dependency(monkeypatch, "functions_documents", select_current_documents=lambda rows: list(rows))
+    dependency(monkeypatch, "functions_documents", select_current_documents=list)
     dependency(monkeypatch, "functions_settings", get_settings=lambda: settings)
     dependency(monkeypatch, "functions_group", get_user_groups=lambda user_id: groups)
     dependency(monkeypatch, "functions_public_workspaces",

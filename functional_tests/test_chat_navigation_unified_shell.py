@@ -159,7 +159,6 @@ def test_chat_sidebar_is_adaptive_and_inline_toggle_exists() -> bool:
 def test_config_version_bumped_for_chat_navigation_shell() -> bool:
     """Validate the repository version bump for the chat navigation shell work."""
     print("Testing config version bump for chat navigation shell...")
-    config_content = read_text("application/single_app/config.py")
 
     if not app_version_is_at_least("0.241.023"):
         print("Config version was not bumped to 0.241.023")

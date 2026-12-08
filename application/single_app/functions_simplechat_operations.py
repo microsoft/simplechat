@@ -1568,7 +1568,7 @@ def delete_staged_orchestration_chat_artifact_for_user(
             container=address["blob_container"], blob=address["blob_path"],
         ).delete_blob(delete_snapshots="include")
     except ResourceNotFoundError:
-        pass
+        pass  # The artifact blob was already deleted.
     if message is not None:
         authorize_orchestration_artifact_cleanup(current_user_id, generated_artifact_source)
         try:
@@ -1577,7 +1577,7 @@ def delete_staged_orchestration_chat_artifact_for_user(
                 etag=message["_etag"], match_condition=MatchConditions.IfNotModified,
             )
         except CosmosResourceNotFoundError:
-            pass
+            pass  # The artifact message was already deleted.
     return True
 
 

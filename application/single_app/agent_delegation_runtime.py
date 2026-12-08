@@ -805,6 +805,7 @@ class AgentExecution:
                     return result
             finally:
                 await stream.aclose()
+        return None
 
     async def invoke_stream(self, messages, **kwargs):
         with agent_usage_attempt(self.agent, self.reference, self.identity):

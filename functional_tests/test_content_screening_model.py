@@ -1142,14 +1142,14 @@ class ModelScreeningTests(unittest.TestCase):
         probe = subprocess.run(
             [
                 sys.executable, "-c",
-                "import sys; sys.path.insert(0, sys.argv[1]); import content_screening.model; "
+                ("import sys; sys.path.insert(0, sys.argv[1]); import content_screening.model; "
                 "from content_screening.contracts import ContentUnit; "
                 "content_screening.model.build_model_windows([ContentUnit('unit', 'source')], "
                 "{'id':'global:ai','enabled':True,'severity':'high','window_unit':'pages',"
                 "'window_size':1,'max_characters':256,'overlap_characters':0,"
                 "'model_selection':{'endpoint_id':'endpoint','model_id':'model'}}); "
                 "assert not {'config', 'functions_settings', 'functions_model_endpoint_runtime', "
-                "'model_endpoint_clients'} & set(sys.modules)",
+                "'model_endpoint_clients'} & set(sys.modules)"),
                 str(APP_ROOT),
             ],
             cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,

@@ -38,7 +38,6 @@ from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
 from functions_group import assert_group_role, find_group_by_id, require_active_group
 from functions_msgraph_operations import (
-    MSGRAPH_CALENDAR_SEND_MODE_AUTO_SEND,
     MSGRAPH_CALENDAR_SEND_MODE_DRAFT_DELAYED,
     MSGRAPH_CALENDAR_SEND_MODE_DRAFT_MANUAL,
     MSGRAPH_CAPABILITY_DEFINITIONS,

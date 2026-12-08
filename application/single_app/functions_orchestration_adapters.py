@@ -136,9 +136,6 @@ from functions_orchestration_visuals import (
 
 _LOG_PREFIX = '[ORCHESTRATION_ADAPTERS]'
 
-# The synthesis fallback when the model returns nothing. A visible sentence beats an empty
-# assistant turn, which reads as the feature having silently broken.
-_EMPTY_ANSWER = "I wasn't able to produce an answer for this request."
 
 
 # --------------------------------------------------------------------------------------
@@ -2510,7 +2507,7 @@ def _agent_citations(plugin_logger, user_id, conversation_id, seen_before, root_
             try:
                 return sanitize_plugin_invocation_value(make_json_serializable(value), max_string_length=None)
             except Exception:
-                pass
+                pass  # A value that cannot be serialized is recorded as None.
         return None
 
     citations = []

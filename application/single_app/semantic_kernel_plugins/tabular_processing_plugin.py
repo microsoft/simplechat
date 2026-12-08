@@ -2622,7 +2622,7 @@ class TabularProcessingPlugin:
             if int(max_rows or 0) <= 0:
                 normalized_max_rows = 0
         except (TypeError, ValueError):
-            pass
+            pass  # Keep the parsed row page when max_rows is not a number.
 
         paged_matched_df = matched_df.iloc[normalized_start_row:normalized_start_row + normalized_max_rows]
         output_records = self._build_row_output_records(
@@ -3731,7 +3731,7 @@ class TabularProcessingPlugin:
             try:
                 df[col] = pandas.to_numeric(df[col])
             except (ValueError, TypeError):
-                pass
+                pass  # Leave columns that are not numeric unchanged.
         return df
 
     def _parse_datetime_like_series(self, series: pandas.Series) -> pandas.Series:
@@ -4002,7 +4002,7 @@ class TabularProcessingPlugin:
             primary = self._resolve_blob_location(user_id, conversation_id, filename, source, group_id, public_workspace_id)
             attempts.append(primary)
         except ValueError:
-            pass
+            pass  # The primary location is invalid; try the fallback locations below.
 
         # Fallback attempts in priority order (skip the primary source)
         if source != 'workspace':

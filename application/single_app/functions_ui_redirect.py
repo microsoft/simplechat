@@ -332,7 +332,7 @@ def _log_redirect_failure(message):
 
         log_event(message, level=logging.WARNING, exceptionTraceback=True)
     except Exception:
-        pass
+        pass  # Logging is best effort and must not fail the page request.
 
 
 def redirect_classic_page_to_modern_ui(settings_provider=None):

@@ -1454,7 +1454,7 @@ def _load_scope_lock_conversation(conversation_id, user_id):
                 raise PermissionError('Forbidden')
             return conversation_item, 'personal'
     except CosmosResourceNotFoundError:
-        pass
+        pass  # Not a personal conversation; look for a shared one below.
 
     try:
         conversation_item = get_collaboration_conversation(conversation_id)

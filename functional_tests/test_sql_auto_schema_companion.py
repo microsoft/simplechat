@@ -181,10 +181,8 @@ def test_version_updated():
     
     try:
         # Read config.py directly to check version
-        config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), 
                                    '..', 'application', 'single_app', 'config.py')
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config_content = f.read()
         
         assert_app_version_at_least("0.239.015")
         

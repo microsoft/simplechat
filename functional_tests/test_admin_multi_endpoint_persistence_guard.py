@@ -11,7 +11,6 @@ posts, and that the backend save helper enforces the same one-way behavior.
 """
 
 import json
-import logging
 import os
 import sys
 import types

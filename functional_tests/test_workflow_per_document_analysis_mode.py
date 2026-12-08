@@ -163,7 +163,6 @@ def test_per_document_result_combines_replies_coverage_and_artifacts():
 
 def test_workflow_per_document_ui_and_new_tab_contracts():
     """Static UI contracts should expose the mode switch and new-tab conversation actions."""
-    config = _read('application/single_app/config.py')
     workflow_js = _read('application/single_app/static/js/workspace/workspace_workflows.js')
     notifications_js = _read('application/single_app/static/js/notifications.js')
     workspace_template = _read('application/single_app/templates/workspace.html')

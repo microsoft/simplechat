@@ -163,9 +163,9 @@ def save_personal_agent(user_id, agent_data, actor_user_id=None):
                 partition_key=user_id
             )
         except exceptions.CosmosResourceNotFoundError:
-            pass
+            pass  # No existing agent; this is a new one.
         except Exception:
-            pass
+            pass  # Treat an unreadable agent as new; validation below handles it.
 
         validate_agent_delegation_bindings(
             cleaned_agent, user_id=user_id, scope_type="personal", scope_id=user_id,

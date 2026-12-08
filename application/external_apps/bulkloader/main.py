@@ -254,6 +254,7 @@ def read_files_in_directory(directory, user_id, active_workspace_scope, active_w
             upload_document(file_path, user_id, active_workspace_scope, active_workspace_id, classification, g_ACCESS_TOKEN)
         else:
             appLogger.info(f"Skipping {filename}: Not a file.")
+    return None
     #return files
 
 def has_file_been_processed(file_path):

@@ -211,7 +211,8 @@ def test_group_delete_answers_match_the_real_route_for_every_role(real, role, ex
 def test_group_delete_of_a_missing_group_is_a_404_on_both_sides(real):
     fixture = group_fixture()
     expected = (404, {"error": "Group not found"})
-    assert real.delete("/api/groups/missing") == expected
+    delete_response = real.delete("/api/groups/missing")
+    assert delete_response == expected
     assert drive(fixture, "DELETE", "/api/groups/missing") == expected
     assert not real.deleted_groups and not fixture.deleted_groups
 
@@ -225,7 +226,8 @@ def test_the_create_groups_role_gates_the_group_delete_on_both_sides(real, holds
     real.settings["require_member_of_create_group"] = True
     real.roles = ["User", "CreateGroups"] if holds_role else ["User"]
     fixture = group_fixture(create_role_required=True, has_create_role=holds_role)
-    assert real.delete(f"/api/groups/{REAL_ID}") == expected
+    delete_response = real.delete(f"/api/groups/{REAL_ID}")
+    assert delete_response == expected
     assert drive(fixture, "DELETE", f"/api/groups/{FIXTURE_GROUP}") == expected
     assert bool(real.deleted_groups) == bool(fixture.deleted_groups) == holds_role
 
@@ -234,7 +236,8 @@ def test_the_create_groups_gate_is_off_unless_the_deployment_requires_it(real):
     real.settings["require_member_of_create_group"] = False
     fixture = group_fixture(create_role_required=False, has_create_role=False)
     expected = (200, {"message": "Group deleted successfully"})
-    assert real.delete(f"/api/groups/{REAL_ID}") == expected
+    delete_response = real.delete(f"/api/groups/{REAL_ID}")
+    assert delete_response == expected
     assert drive(fixture, "DELETE", f"/api/groups/{FIXTURE_GROUP}") == expected
 
 
@@ -262,7 +265,8 @@ def test_public_delete_answers_match_the_real_route_for_every_role(real, role, e
 def test_public_delete_of_a_missing_workspace_is_a_404_on_both_sides(real):
     fixture = public_fixture()
     expected = (404, {"error": "Workspace not found"})
-    assert real.delete("/api/public_workspaces/missing") == expected
+    delete_response = real.delete("/api/public_workspaces/missing")
+    assert delete_response == expected
     assert drive(fixture, "DELETE", "/api/public_workspaces/missing") == expected
     assert not real.deleted_workspaces and not fixture.deleted_workspaces
 
@@ -294,8 +298,10 @@ def test_a_deleted_group_leaves_the_fixtures_account_and_active_group():
 def test_the_real_routes_delete_whatever_the_workspace_status(real, status):
     real.groups[REAL_ID]["status"] = status
     real.workspaces[REAL_ID]["status"] = status
-    assert real.delete(f"/api/groups/{REAL_ID}")[0] == 200
-    assert real.delete(f"/api/public_workspaces/{REAL_ID}")[0] == 200
+    delete_response = real.delete(f"/api/groups/{REAL_ID}")
+    assert delete_response[0] == 200
+    delete_response = real.delete(f"/api/public_workspaces/{REAL_ID}")
+    assert delete_response[0] == 200
     assert real.deleted_groups == [REAL_ID] and real.deleted_workspaces == [REAL_ID]
 
 
@@ -310,8 +316,10 @@ def test_the_real_routes_neither_count_documents_nor_create_an_approval_request(
     # route's: a record that says it still holds documents is deleted all the same.
     real.groups[REAL_ID]["document_count"] = 12
     real.workspaces[REAL_ID]["document_count"] = 12
-    assert real.delete(f"/api/groups/{REAL_ID}")[0] == 200
-    assert real.delete(f"/api/public_workspaces/{REAL_ID}")[0] == 200
+    delete_response = real.delete(f"/api/groups/{REAL_ID}")
+    assert delete_response[0] == 200
+    delete_response = real.delete(f"/api/public_workspaces/{REAL_ID}")
+    assert delete_response[0] == 200
     for source in (real.group_source, real.public_source):
         lowered = source.lower()
         assert "approval" not in lowered, "A delete route now creates or checks an approval request."

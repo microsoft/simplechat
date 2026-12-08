@@ -30,14 +30,10 @@ def test_workspace_agent_chat_launch_enables_agent_mode():
     group_agents_path = os.path.join(
         repo_root, "application", "single_app", "static", "js", "workspace", "group_agents.js"
     )
-    config_path = os.path.join(
-        repo_root, "application", "single_app", "config.py"
-    )
 
     backend_content = read_file_text(backend_path)
     workspace_agents_content = read_file_text(workspace_agents_path)
     group_agents_content = read_file_text(group_agents_path)
-    config_content = read_file_text(config_path)
 
     assert "settings_to_update['selected_agent'] = agent" in backend_content, (
         "Expected the selected-agent API to persist the chosen agent before redirecting to chat."

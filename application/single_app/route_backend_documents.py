@@ -707,7 +707,6 @@ def register_route_backend_documents(bp):
                 else:
                     # If it's neither a list nor a string, handle as needed (e.g., skip or log)
                     debug_print(f"[GET_FILE_CONTENT] WARNING: Unexpected file_content type: {type(fc).__name__}, value: {fc}")
-                    pass
 
             combined_content = "\n".join(combined_parts)
             debug_print(f"[GET_FILE_CONTENT] Combined content length: {len(combined_content)}")
@@ -786,8 +785,8 @@ def register_route_backend_documents(bp):
 
                 # Use NamedTemporaryFile for automatic cleanup, generate safe suffix
                 with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext, dir=sc_temp_files_dir) as tmp_file:
-                    file.save(tmp_file.name)
                     temp_file_path = tmp_file.name
+                    file.save(tmp_file.name)
             except Exception as e:
                  log_route_exception('api_user_upload_document', e)
                  upload_errors.append(f"Failed to save temporary file for {original_filename}.")
@@ -822,7 +821,7 @@ def register_route_backend_documents(bp):
                     temp_file_path=temp_file_path,
                     original_filename=original_filename,
                 )
-                future = current_app.extensions['executor'].submit_stored(
+                current_app.extensions['executor'].submit_stored(
                     parent_document_id, 
                     process_document_upload_background, 
                     document_id=parent_document_id, 
@@ -1620,7 +1619,7 @@ def register_route_backend_documents(bp):
             return jsonify({'error': 'Metadata extraction not enabled'}), 403
 
         # Queue the background task and store with tracking key
-        future = current_app.extensions['executor'].submit_stored(
+        current_app.extensions['executor'].submit_stored(
             f"{document_id}_metadata", 
             process_metadata_extraction_background, 
             document_id=document_id, 

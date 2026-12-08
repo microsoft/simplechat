@@ -238,7 +238,7 @@ def test_capture_observes_actual_prepared_manifest_before_work_and_each_call(run
     def capture(source_type, *, settings, source, selector):
         if source is None:
             assert runtime.loads == runtime.requests == runtime.prepared == []
-            return
+            return None
         captured.append((source_type, deepcopy(settings), deepcopy(source), selector))
         if len(captured) == 1:
             assert runtime.loads == []
@@ -344,7 +344,7 @@ def test_capture_refusal_is_sticky_when_sdk_contains_tool_errors(runtime, refuse
 
     def capture(*args, **kwargs):
         if kwargs.get('source') is None:
-            return
+            return None
         captures.append(kwargs['selector'])
         return len(captures) < refused_capture
 
@@ -436,7 +436,7 @@ def test_each_action_call_captures_fresh_settings_not_only_initial_configuration
 
     def capture(*args, **kwargs):
         if kwargs.get('source') is None:
-            return
+            return None
         revision = kwargs['settings']['source_revision']
         revisions.append(revision)
         return revision == 'original'

@@ -687,7 +687,7 @@ class McpPluginFactory:
             try:
                 return cls._serialize_content_item(item.model_dump(mode="json", exclude_none=True), result_policy)
             except Exception:
-                pass
+                pass  # model_dump failed; serialize the object another way below.
 
         text_value = getattr(item, "text", None)
         if text_value is not None:

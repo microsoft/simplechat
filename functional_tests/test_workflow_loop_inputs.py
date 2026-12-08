@@ -203,7 +203,7 @@ class LoopInputTests(unittest.TestCase):
                 "search_client_group": self.search_clients["group"],
                 "search_client_public": self.search_clients["public"],
             },
-            VectorizedQuery=lambda **kwargs: SimpleNamespace(**kwargs),
+            VectorizedQuery=SimpleNamespace,
             cosmos_document_access_index_container=self.index,
             cosmos_settings_container=self.settings_store,
             cosmos_user_documents_container=self.personal,

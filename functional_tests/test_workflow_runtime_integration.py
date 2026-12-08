@@ -20,7 +20,6 @@ from test_workflow_durable_execution import RuntimeContainer, Clock
 from test_workflow_task_result_handoff import build_inventory_run
 from functions_workflow_execution import (
     assert_workflow_execution_owned,
-    current_workflow_execution,
     workflow_checkpoint_scope_guard,
 )
 from functions_workflow_runtime_store import WorkflowRuntimeConflict, WorkflowRuntimeStore

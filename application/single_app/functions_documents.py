@@ -2882,7 +2882,7 @@ def save_video_chunk(
         except Exception as e:
             debug_print(f"[VIDEO_CHUNK] Embedding generation failed: {str(e)}")
             print(f"[VIDEO_CHUNK] EMBEDDING ERROR for {document_id}@{start_time}: {e}", flush=True)
-            return
+            return None
 
         # 2) build chunk document
         try:
@@ -2947,7 +2947,7 @@ def save_video_chunk(
         except Exception as e:
             debug_print(f"[VIDEO_CHUNK] Error building chunk document: {str(e)}")
             print(f"[VIDEO_CHUNK] CHUNK BUILD ERROR for {document_id}@{start_time}: {e}", flush=True)
-            return
+            return None
 
         # 3) upload to search index
         try:
@@ -2974,6 +2974,7 @@ def save_video_chunk(
     except Exception as e:
         debug_print(f"[VIDEO_CHUNK] Unexpected error processing chunk: {str(e)}")
         print(f"[VIDEO_CHUNK] UNEXPECTED ERROR for {document_id}@{start_time}: {e}", flush=True)
+    return None
 
 def process_video_document(
     document_id,
@@ -4189,13 +4190,6 @@ def update_document(**kwargs):
             user_id=public_workspace_id if is_public_workspace else (group_id if is_group else user_id),
             content=error_msg
         )
-        # Optionally update status to failure here if the exception is critical
-        # try:
-        #    existing_document['status'] = f"Update failed: {str(e)[:100]}" # Truncate error
-        #    existing_document['percentage_complete'] = calculate_processing_percentage(existing_document) # Recalculate % based on failure
-        #    documents_container.upsert_item(existing_document)
-        # except Exception as inner_e:
-        #    print(f"Failed to update status to error state for {document_id}: {inner_e}")
         raise # Re-raise the original exception
 
 def _require_screening_chunk_write(metadata):
@@ -4288,11 +4282,11 @@ def save_chunks(page_text_content, page_number, file_name, user_id, document_id,
 
     # Choose the correct cosmos_container and query parameters
     if is_public_workspace:
-        cosmos_container = cosmos_public_documents_container
+        pass
     elif is_group:
-        cosmos_container = cosmos_group_documents_container
+        pass
     else:
-        cosmos_container = cosmos_user_documents_container
+        pass
 
     try:
         # Update document status
@@ -7191,8 +7185,8 @@ def detect_doc_type(document_id, user_id=None):
             pass
         else:
             return "personal", doc_item['user_id']
-    except Exception as ex:
-        pass
+    except Exception:
+        pass  # Not a personal document; check group and public documents below.
 
     try:
         group_doc_item = cosmos_group_documents_container.read_item(
@@ -7200,8 +7194,8 @@ def detect_doc_type(document_id, user_id=None):
             partition_key=document_id
         )
         return "group", group_doc_item['group_id']
-    except Exception as ex:
-        pass
+    except Exception:
+        pass  # Not a group document; try the public workspaces next.
 
     try:
         public_doc_item = cosmos_public_documents_container.read_item(
@@ -7209,8 +7203,8 @@ def detect_doc_type(document_id, user_id=None):
             partition_key=document_id
         )
         return "public", public_doc_item['public_workspace_id']
-    except Exception as ex:
-        pass
+    except Exception:
+        pass  # Not a public document either; the caller gets no workspace.
 
     return None
 
@@ -7288,16 +7282,10 @@ def extract_document_metadata(
 
     if is_public_workspace:
         cosmos_container = cosmos_public_documents_container
-        id_key = "public_workspace_id"
-        id_value = public_workspace_id
     elif is_group:
         cosmos_container = cosmos_group_documents_container
-        id_key = "group_id"
-        id_value = group_id
     else:
         cosmos_container = cosmos_user_documents_container
-        id_key = "user_id"
-        id_value = user_id
 
     add_file_task_to_file_processing_log(
         document_id=document_id,
@@ -10520,7 +10508,7 @@ def _build_compact_tabular_preview(df_preview):
 
     for column in preview_df.columns:
         preview_df[column] = preview_df[column].map(
-            lambda value: _compact_tabular_schema_value(value)
+            _compact_tabular_schema_value
         )
 
     panalysis_text = preview_df.to_string(index=False)
@@ -10545,7 +10533,7 @@ def _build_minimal_tabular_summary(temp_file_path, original_filename, file_ext):
             if compact_columns:
                 column_summary = ", ".join(compact_columns)
         except Exception:
-            pass
+            pass  # Keep the default column summary.
 
         return (
             f"Tabular data file: {original_filename}\n"
@@ -10569,7 +10557,7 @@ def _build_minimal_tabular_summary(temp_file_path, original_filename, file_ext):
                 if omitted_sheet_count:
                     sheet_summary += f", ... +{omitted_sheet_count} more sheets"
         except Exception:
-            pass
+            pass  # The sheet summary is optional; keep the default.
 
         return (
             f"Tabular workbook: {original_filename}\n"
@@ -10643,8 +10631,6 @@ def _build_tabular_schema_summary(temp_file_path, original_filename, file_ext):
 
 def process_single_tabular_sheet(df, document_id, user_id, file_name, update_callback, group_id=None, public_workspace_id=None, page_number_offset=0):
     """Chunks a pandas DataFrame from a CSV or Excel sheet."""
-    is_group = group_id is not None
-    is_public_workspace = public_workspace_id is not None
 
     total_chunks_saved = 0
     total_embedding_tokens = 0
@@ -13426,7 +13412,7 @@ def process_document_upload_background(
         if not should_process:
             if temp_file_path and os.path.exists(temp_file_path):
                 os.remove(temp_file_path)
-            return
+            return None
     if document_requires_screening(document, get_settings()):
         return process_screened_upload(
             document_id, user_id, temp_file_path, original_filename,
@@ -13980,6 +13966,7 @@ def _process_document_upload_background_impl(
                 print(f"Cleaned up original temporary file: {temp_file_path}")
             except Exception as cleanup_e:
                  print(f"Warning: Failed to clean up original temp file {temp_file_path}: {cleanup_e}")
+    return None
 
 def upgrade_legacy_documents(user_id, group_id=None, public_workspace_id=None):
     """
@@ -14710,15 +14697,12 @@ def get_workspace_tags(user_id, group_id=None, public_workspace_id=None):
     if is_public_workspace:
         cosmos_container = cosmos_public_documents_container
         partition_key = public_workspace_id
-        workspace_type = 'public'
     elif is_group:
         cosmos_container = cosmos_group_documents_container
         partition_key = group_id
-        workspace_type = 'group'
     else:
         cosmos_container = cosmos_user_documents_container
         partition_key = user_id
-        workspace_type = 'personal'
 
     try:
         # Query documents with enough metadata to collapse revisions to the current version.

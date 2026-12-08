@@ -1078,8 +1078,7 @@ def register_route_backend_public_workspaces(bp):
         GET /api/public_workspaces/<ws_id>/fileCount
         Returns count of documents in this workspace.
         """
-        info = get_current_user_info()
-        user_id = info["userId"]
+        get_current_user_info()
 
         ws = find_public_workspace_by_id(ws_id)
         if not ws:
@@ -1152,7 +1151,6 @@ def register_route_backend_public_workspaces(bp):
         storage_used = document_metrics.get("storage_account_size", 0)
 
         # Get member count
-        owner = ws.get("owner", {})
         admins = ws.get("admins", [])
         doc_managers = ws.get("documentManagers", [])
         total_members = 1 + len(admins) + len(doc_managers)

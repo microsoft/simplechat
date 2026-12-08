@@ -3513,7 +3513,7 @@ def check_relational_columns(spec, headers, *, findings=None):
         try:
             check_output()
         except (TabularRelationalError, TabularTransformationSpecError):
-            pass
+            pass  # The check only records findings here; findings already hold the failure.
         return
     check_output()
 

@@ -82,7 +82,7 @@ def _get_conversation_item_with_source(conversation_id):
         if not is_shared_conversation_backing(conversation_item):
             return conversation_item, 'legacy'
     except CosmosResourceNotFoundError:
-        pass
+        pass  # Not a legacy conversation; look for a collaboration conversation below.
     conversation_item = get_collaboration_conversation(normalized_conversation_id)
     return conversation_item, 'collaboration'
 

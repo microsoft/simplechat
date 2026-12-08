@@ -20,7 +20,6 @@ def read_text(relative_path):
 
 
 def test_document_analysis_feature_wiring():
-    config_content = read_text("application/single_app/config.py")
     analysis_service_content = read_text("application/single_app/functions_document_analysis.py")
     workflow_store_content = read_text("application/single_app/functions_personal_workflows.py")
     workflow_runner_content = read_text("application/single_app/functions_workflow_runner.py")

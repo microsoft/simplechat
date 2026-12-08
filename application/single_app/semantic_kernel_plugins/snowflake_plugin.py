@@ -469,13 +469,13 @@ class SnowflakePlugin(BasePlugin):
                     cursor.close()
                     debug_print("[SNOWFLAKE_PLUGIN] Snowflake cursor closed.")
                 except Exception:
-                    pass
+                    pass  # Closing is best effort; the connection is closed next.
             if connection is not None:
                 try:
                     connection.close()
                     debug_print("[SNOWFLAKE_PLUGIN] Snowflake connection closed.")
                 except Exception:
-                    pass
+                    pass  # Closing is best effort; the connection is discarded either way.
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
         payload = {

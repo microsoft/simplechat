@@ -6,7 +6,7 @@ Additional validation endpoints for plugin health checking and manifest validati
 import logging
 from copy import deepcopy
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, jsonify, request
 
 from functions_appinsights import log_event
 from functions_action_manifest import resolve_action_type

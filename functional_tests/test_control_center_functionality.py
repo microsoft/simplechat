@@ -15,9 +15,7 @@ Implemented in: 0.230.002
 
 import sys
 import os
-import unittest
 from unittest.mock import patch, MagicMock
-import json
 from datetime import datetime, timezone, timedelta
 
 # Add the application directory to the Python path

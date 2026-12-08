@@ -100,7 +100,7 @@ def test_hidden_conversation_sidebar_click():
         )
         
         with open(config_path, 'r', encoding='utf-8') as f:
-            config_content = f.read()
+            pass
         
         assert_app_version_at_least("0.233.176")
         print("  ✅ Version updated to 0.233.176")

@@ -1447,36 +1447,6 @@ function ensureSelectionModeVisible() {
     }
 }
 
-function ensureAdvancedSearchVisible() {
-    ensureQuickSearchVisible();
-
-    const modalEl = document.getElementById("advancedSearchModal");
-    if (!modalEl) {
-        return;
-    }
-
-    if (!modalEl.classList.contains("show")) {
-        if (window.chatSearchModal && typeof window.chatSearchModal.openAdvancedSearchModal === "function") {
-            window.chatSearchModal.openAdvancedSearchModal();
-        } else {
-            const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
-            modalInstance.show();
-        }
-
-        modalEl.classList.add("tutorial-force-popup");
-        window.setTimeout(() => {
-            modalEl.classList.add("tutorial-force-popup");
-            forceModalBackdropAboveTutorial();
-        }, 0);
-
-        registerTemporaryStateRestorer(() => {
-            modalEl.classList.remove("tutorial-force-popup");
-            const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
-            modalInstance.hide();
-        });
-    }
-}
-
 function ensureTutorialAdvancedSearchPopup() {
     if (tutorialAdvancedSearchEl) {
         return;

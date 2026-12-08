@@ -196,7 +196,6 @@ _RESULT_KIND_FOR_SOURCE = {
     'records': 'records-v1', 'text': 'text-v1', 'markdown': 'markdown-v1',
     'structured_value': 'structured-v1',
 }
-_TEXT_OUTPUT_KINDS = ('text-v1', 'markdown-v1')
 _ANSWER_PRODUCERS = frozenset({CAPABILITY_COMPOSE, CAPABILITY_DOCUMENT_ANALYZE, CAPABILITY_DOCUMENT_COMPARE})
 _IMAGE_OPTION_NAMES = (('size', 'sizes'), ('quality', 'qualities'), ('background', 'backgrounds'))
 
@@ -368,10 +367,10 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
         if capability_id in available
     ]
     facts = [
-        'Only render_file creates a downloadable file. Text, CSV, or Markdown written into the chat '
-        'answer is not a file.',
-        'web_search, url_fetch, and deep_research return text and links only. They cannot retrieve, '
-        'download, or embed existing images or photographs.',
+        ('Only render_file creates a downloadable file. Text, CSV, or Markdown written into the chat '
+        'answer is not a file.'),
+        ('web_search, url_fetch, and deep_research return text and links only. They cannot retrieve, '
+        'download, or embed existing images or photographs.'),
     ]
     recipes = []
     if rendering:
@@ -437,11 +436,11 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
             facts.append(MERGE_LAYOUT_FACT)
     if explicit_images['status'] == 'available':
         facts.extend([
-            'generate_image follows the visual style the user asks for, including photorealistic '
+            ('generate_image follows the visual style the user asks for, including photorealistic '
             'images. Every generated image is AI-generated and captioned as such; never present it '
-            'as a real photograph, as a depiction of a real event, or as something found on the web.',
-            'DOCX, PDF, and PPTX files embed the generated images their prepared content places. '
-            'Other formats do not contain images.',
+            'as a real photograph, as a depiction of a real event, or as something found on the web.'),
+            ('DOCX, PDF, and PPTX files embed the generated images their prepared content places. '
+            'Other formats do not contain images.'),
         ])
         recipes.append({'for': 'Images the user asked for', 'steps': (
             'one generate_image step per image, each with a self-contained prompt and title; bind '

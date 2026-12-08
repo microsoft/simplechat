@@ -283,7 +283,7 @@ class AuthoritativeAvailabilityTests(ScreeningAccessFixture):
             try:
                 access.assert_document_available("document-1", "user-1", metadata_reader=failed_reader)
             except DocumentHeldError:
-                pass
+                pass  # Catching the hold must not make the document available afterwards.
             with self.assertRaises(DocumentHeldError):
                 access.assert_current_request_sources_available("user-1")
 
@@ -518,7 +518,7 @@ class AuthoritativeAvailabilityTests(ScreeningAccessFixture):
             try:
                 access.assert_document_available("document-1", user_id="user-1")
             except DocumentHeldError:
-                pass
+                pass  # Catching the hold must not make the document available afterwards.
             with self.assertRaises(DocumentHeldError):
                 access.assert_current_request_sources_available()
 

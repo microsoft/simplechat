@@ -63,7 +63,6 @@ WORKSPACE_SECTION_GROUPS = {
     "links": "sharing",
 }
 
-_DISABLED_BY_ADMIN = "Your administrator has not enabled this for your account."
 _DENIED_BY_GOVERNANCE = "Your administrator has restricted your access to this capability."
 
 

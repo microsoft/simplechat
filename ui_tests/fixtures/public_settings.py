@@ -109,7 +109,7 @@ def _app_constant(file_name, name):
             try:
                 values[node.targets[0].id] = evaluate(node.value)
             except (ValueError, SyntaxError):
-                pass
+                pass  # Skip assignments that are not literal values.
     raise LookupError(f"{file_name} defines no literal {name}")
 
 
@@ -657,6 +657,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             return self._write_retention(workspace_id, entry)
         self.unexpected_requests.append(f"{method} {entry.path}")
         _refuse("Unexpected public settings request.", 500, "public_workspace_settings_unavailable")
+        return None
 
     def _validated_name(self, value, stored):
         if value == stored:
@@ -835,6 +836,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             return {"file_count": self.public_file_count.get(workspace_id, 0)}
         self.unexpected_requests.append(f"{entry.method} {entry.path}")
         _refuse("Unexpected public insights request.", 500, "public_workspace_settings_unavailable")
+        return None
 
     def _build_stats(self, workspace_id, window):
         """``build_public_stats``'s envelope: the classic figures, the series and the window."""

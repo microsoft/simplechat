@@ -36,7 +36,6 @@ def read_current_version() -> str:
 def test_tabular_attachment_followup_wires_document_search() -> None:
     print('Testing tabular attachment follow-up document-search wiring...')
 
-    current_version = read_current_version()
     chat_route_content = read_text(CHAT_ROUTE_FILE)
 
     assert app_version_is_at_least(EXPECTED_VERSION), (

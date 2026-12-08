@@ -1095,7 +1095,6 @@ def finalize_document_analysis_result(sources, work_units, candidates, evidence,
     complete_sources = sum(item['status'] == 'complete' for item in source_coverage)
     coverage_complete = bool(sources) and complete_sources == len(sources)
     unresolved_count = sum(item['resolution'] == 'unresolved' for item in unique_candidates.values())
-    rejected_count = unresolved_count - stated_gap_candidates
     stated_gap_count = sum(issue['code'] in STATED_GAP_CODES for issue in issues)
     stated_gaps = [
         {key: value for key, value in gap.items() if value is not None}

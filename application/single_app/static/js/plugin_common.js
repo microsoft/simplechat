@@ -4,7 +4,7 @@
 import { showToast } from "./chat/chat-toast.js"
 import {
     humanizeName, truncateDescription,
-    openViewModal, createActionCard, getMcpRetirementStatus
+    createActionCard, getMcpRetirementStatus
 } from './workspace/view-utils.js';
 
 // Fetch merged plugin settings from backend given type and current settings
@@ -138,7 +138,6 @@ export function renderPluginsTable({plugins, tbodySelector, onEdit, onDelete, on
     actionButtons.className = 'd-flex gap-1';
     actionButtons.appendChild(createActionButton('btn btn-sm btn-outline-info view-plugin-btn me-1', 'View details', 'bi bi-eye', onView, pluginName));
 
-    let editDeleteButtons = '';
     if (isAdmin || !plugin.is_global) {
       actionButtons.appendChild(createActionButton('btn btn-sm btn-outline-secondary edit-plugin-btn', retirementStatus ? 'Reconfigure action' : 'Edit action', 'bi bi-pencil', onEdit, pluginName));
       if (isAdmin) {

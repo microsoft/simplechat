@@ -957,7 +957,6 @@ def test_admin_failed_screening_write_is_not_reported_as_saved(screening_ui):
     ui = screening_ui
     ui.reject_settings_save = True
     open_screening_admin(ui)
-    toggle = ui.page.get_by_role("checkbox", name=re.compile("^Enable Content Screening"))
     ui.page.get_by_text("Enable Content Screening", exact=True).click()
     ui.page.get_by_role("button", name="Save changes", exact=True).click()
     expect(ui.page.get_by_text("Settings were not saved. Reload the current settings and try again.", exact=True)).to_be_visible()

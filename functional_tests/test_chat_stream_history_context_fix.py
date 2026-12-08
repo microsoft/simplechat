@@ -85,10 +85,10 @@ def load_history_helpers():
     content_review = load_history_dependency("functions_chat_content_review")
     namespace = {
         "json": json,
-        "filter_assistant_artifact_items": lambda messages: list(messages),
+        "filter_assistant_artifact_items": list,
         "build_message_artifact_payload_map": lambda messages: {},
         "hydrate_agent_citations_from_artifacts": lambda messages, artifact_payload_map: list(messages),
-        "sort_messages_by_thread": lambda messages: list(messages),
+        "sort_messages_by_thread": list,
         "resolve_block_sources_in_content": blocks.resolve_block_sources_in_content,
         "remove_masked_content": masking.remove_masked_content,
         "checked_history_messages": content_review.checked_history_messages,

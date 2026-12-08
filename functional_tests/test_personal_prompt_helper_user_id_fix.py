@@ -177,7 +177,6 @@ def test_config_version_is_bumped_for_personal_prompt_fix():
     """Verify config version was updated for this regression fix."""
     print("Testing config version bump...")
 
-    config_text = CONFIG_FILE.read_text(encoding="utf-8")
     assert_app_version_at_least("0.239.206")
 
     print("PASS: Config version updated to 0.239.206")

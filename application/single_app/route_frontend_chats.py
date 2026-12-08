@@ -818,9 +818,6 @@ def register_route_frontend_chats(bp):
                         "icon": model.get("icon") if isinstance(model.get("icon"), dict) else {}
                     })
 
-        if not user_id:
-            return redirect(url_for('frontend_authentication.login'))
-        
         # Get user display name from user settings
         user_display_name = user_settings.get('display_name', '')
 
@@ -1618,7 +1615,7 @@ def register_route_frontend_chats(bp):
                     if last_msgs:
                         previous_thread_id = last_msgs[0].get('thread_id')
                 except Exception:
-                    pass
+                    pass  # Without a previous message the thread starts fresh.
 
                 current_thread_id = str(uuid.uuid4())
                 image_message = {
@@ -1698,8 +1695,8 @@ def register_route_frontend_chats(bp):
                     last_msgs = list(cosmos_messages_container.query_items(query=last_msg_query, partition_key=conversation_id))
                     if last_msgs:
                         previous_thread_id = last_msgs[0].get('thread_id')
-                except Exception as ex:
-                    pass
+                except Exception:
+                    pass  # Without a previous message the thread starts fresh.
 
                 current_thread_id = str(uuid.uuid4())
                 
@@ -1826,7 +1823,6 @@ def register_route_frontend_chats(bp):
         if status_code != 200:
             return doc_response, status_code
 
-        raw_doc = doc_response.get_json()
         try:
             raw_doc = assert_document_available(doc_id, user_id=user_id, purpose="preview")
         except ScreeningError as error:
@@ -1985,7 +1981,6 @@ def register_route_frontend_chats(bp):
             # Pass through the error response from get_user_document
             return doc_response, status_code
 
-        raw_doc = doc_response.get_json() # Assuming get_user_document returns jsonify response
         try:
             raw_doc = assert_document_available(doc_id, user_id=user_id, purpose="preview")
         except ScreeningError as error:
@@ -2069,7 +2064,7 @@ def register_route_frontend_chats(bp):
         is_word = file_ext in ('.docx', '.doc', '.docm')
         is_ppt = file_ext in ('.pptx', '.ppt')
         is_image = file_ext.lstrip('.') in (IMAGE_EXTENSIONS | {'gif', 'webp'}) # Added more image types
-        is_text = file_ext.lstrip('.') in (BASE_ALLOWED_EXTENSIONS - {'doc', 'docm'}) # Common text-based types
+        file_ext.lstrip('.') in (BASE_ALLOWED_EXTENSIONS - {'doc', 'docm'}) # Common text-based types
 
         try:
             # Download the file to the specified location

@@ -2780,7 +2780,7 @@ async function editConversationTitleSimple(conversationId, currentTitle) {
   }
   
   try {
-    const updatedConvoData = await updateConversationTitle(conversationId, newTitle.trim());
+    await updateConversationTitle(conversationId, newTitle.trim());
     
     // Update the sidebar conversations list
     if (window.chatSidebarConversations && window.chatSidebarConversations.loadSidebarConversations) {

@@ -1118,9 +1118,6 @@ def register_route_frontend_admin_settings(bp):
             
         if request.method == 'GET':
             # --- Model fetching logic remains the same ---
-            gpt_deployments = []
-            embedding_deployments = []
-            image_deployments = []
             # (Keep your existing try...except blocks for fetching models)
             # Example (simplified):
             try:
@@ -1349,8 +1346,6 @@ def register_route_frontend_admin_settings(bp):
             enable_extract_meta_data = form_data.get('enable_extract_meta_data') == 'on'
             
             # Vision settings
-            enable_multimodal_vision = form_data.get('enable_multimodal_vision') == 'on'
-            multimodal_vision_model = form_data.get('multimodal_vision_model', '')
 
             require_member_of_create_group = form_data.get('require_member_of_create_group') == 'on'
             require_owner_for_group_agent_management = form_data.get('require_owner_for_group_agent_management') == 'on'
@@ -3291,7 +3286,6 @@ def register_route_frontend_admin_settings(bp):
 
                     current_version = settings.get('logo_version', 1) # Get version from settings loaded at start
                     new_settings['logo_version'] = current_version + 1 # Increment
-                    new_logo_processed = True
 
 
                 except Exception as e:
@@ -3301,7 +3295,6 @@ def register_route_frontend_admin_settings(bp):
 
             # Process dark mode logo file upload
             logo_dark_file = request.files.get('logo_dark_file')
-            new_dark_logo_processed = False
             if logo_dark_file and allowed_file(logo_dark_file.filename, ALLOWED_EXTENSIONS_IMG):
                 try:
                     # 1) Read file fully into memory:
@@ -3331,7 +3324,6 @@ def register_route_frontend_admin_settings(bp):
 
                     current_version = settings.get('logo_dark_version', 1) # Get version from settings loaded at start
                     new_settings['logo_dark_version'] = current_version + 1 # Increment
-                    new_dark_logo_processed = True
 
 
                 except Exception as e:

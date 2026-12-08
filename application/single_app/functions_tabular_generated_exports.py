@@ -3808,12 +3808,6 @@ def _stage_tabular_generated_output_source(run, settings):
         minimum=100,
         maximum=10000,
     )
-    max_batch_rows = _safe_int(
-        source_descriptor.get('batch_max_rows'),
-        default=TABULAR_EXPORT_DEFAULT_SOURCE_BATCH_ROWS,
-        minimum=1,
-        maximum=TABULAR_EXPORT_MAX_SOURCE_BATCH_ROWS,
-    )
     max_batch_chars = _safe_int(
         source_descriptor.get('batch_max_chars'),
         default=TABULAR_EXPORT_DEFAULT_SOURCE_BATCH_CHARS,

@@ -24,7 +24,6 @@ sys.path.insert(0, parent_dir)
 from config import *
 from functions_public_workspaces import (
     create_public_workspace,
-    find_public_workspace_by_id,
     check_public_workspace_status_allows_operation
 )
 from functions_documents import create_document, update_document

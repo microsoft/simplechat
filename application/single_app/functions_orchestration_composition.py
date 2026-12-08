@@ -960,7 +960,7 @@ def _resolve_tabular_source_file_name(context, document_id):
                 if isinstance(name, str) and name.strip():
                     return name.strip()
     except Exception:
-        pass
+        pass  # The file name is optional; return None when it cannot be resolved.
     return None
 
 

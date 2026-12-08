@@ -225,7 +225,7 @@ def get_user_groups(user_id):
     """
     Fetch all groups for which this user is a member.
     """
-    query = query = """
+    query = """
         SELECT *
         FROM c
         WHERE EXISTS (

@@ -27,7 +27,7 @@ from test_m365_lifecycle_and_approvals import (
     ORIGIN,
     approval,
     initialize_chat,
-    m365_browser,
+    m365_browser,  # noqa: F401 - pytest fixture used by the tests below
     start_chat_stream,
     ui,
 )

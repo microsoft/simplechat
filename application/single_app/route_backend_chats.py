@@ -318,21 +318,20 @@ def _release_chat_destination_lease(lease, conversation_id=None):
             )
             releaser(lease)
     finally:
-        if not _handoff_container_is_available_for_chat():
-            return
-        try:
-            dispatcher = (
-                dispatch_conversation_handoffs_once
-                if dispatch_conversation_handoffs_once is not _default_dispatch_conversation_handoffs_once
-                else handoff_runtime.dispatch_conversation_handoffs_once
-            )
-            dispatcher()
-        except Exception as error:
-            log_event(
-                '[CONVERSATION_HANDOFF] Post-chat handoff dispatch could not complete.',
-                extra={'conversation_id': conversation_id, 'error_type': type(error).__name__},
-                level=logging.WARNING,
-            )
+        if _handoff_container_is_available_for_chat():
+            try:
+                dispatcher = (
+                    dispatch_conversation_handoffs_once
+                    if dispatch_conversation_handoffs_once is not _default_dispatch_conversation_handoffs_once
+                    else handoff_runtime.dispatch_conversation_handoffs_once
+                )
+                dispatcher()
+            except Exception as error:
+                log_event(
+                    '[CONVERSATION_HANDOFF] Post-chat handoff dispatch could not complete.',
+                    extra={'conversation_id': conversation_id, 'error_type': type(error).__name__},
+                    level=logging.WARNING,
+                )
 
 
 def _resolve_chat_conversation_references(user_id, data, *, query='', destination_id=None, fallback_references=None):
@@ -13278,7 +13277,7 @@ def build_tabular_analysis_lifecycle_activity_payload(
 async def emit_tabular_post_processing_thought(thought_callback, content, detail=None, activity=None):
     """Emit a tabular post-processing thought through an optional callback."""
     if not callable(thought_callback):
-        return
+        return None
 
     thought_payload = {
         'step_type': 'tabular_analysis',
@@ -18003,7 +18002,7 @@ def register_route_backend_chats(bp):
                 try:
                     cosmos_messages_container.delete_item(item=assistant_message_id, partition_key=conversation_id)
                 except CosmosResourceNotFoundError:
-                    pass
+                    pass  # The assistant message was already deleted.
             log_event('[CHAT_DOCUMENT_ANALYSIS] Saved-result explanation failed.',
                       extra={'error_type': type(exc).__name__}, level=logging.WARNING)
             message = 'The saved analysis could not be explained. Its saved data is unchanged.'
@@ -23201,13 +23200,6 @@ def register_route_backend_chats(bp):
                             }
                         )
 
-                        # debug_print(f"[Enhanced Agent Citations] Agent used: {agent_used}")
-                        # debug_print(f"[Enhanced Agent Citations] Extracted {len(detailed_citations)} detailed plugin invocations")
-                        # for citation in detailed_citations:
-                        #     debug_print(f"[Enhanced Agent Citations] - Plugin: {citation['plugin_name']}, Function: {citation['function_name']}")
-                        #     debug_print(f"  Parameters: {citation['function_arguments']}")
-                        #     debug_print(f"  Result: {citation['function_result']}")
-                        #     debug_print(f"  Duration: {citation['duration_ms']}ms, Success: {citation['success']}")
 
                         # Store detailed citations globally to be accessed by the calling function
                         agent_citations_list.extend(detailed_citations)
@@ -28817,7 +28809,7 @@ def register_route_backend_chats(bp):
                                 partition_key=conversation_id,
                             )
                         except Exception:
-                            pass
+                            pass  # Best-effort cleanup; the publication rollback below still runs.
                         _rollback_mixed_source_chat_publication(
                             user_id,
                             conversation_id,
@@ -28845,7 +28837,7 @@ def register_route_backend_chats(bp):
                                 partition_key=conversation_id,
                             )
                         except Exception:
-                            pass
+                            pass  # Best-effort cleanup; the publication rollback below still runs.
                         _rollback_mixed_source_chat_publication(
                             user_id,
                             conversation_id,
@@ -30447,7 +30439,7 @@ def register_route_backend_chats(bp):
                         message_doc, 'assistant', result['prompt'], submission_id=submission_id
                     )
                 except ImageRevisionError:
-                    pass
+                    pass  # A revision without a stored prompt adds no chat turns.
 
             try:
                 message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
@@ -30834,7 +30826,7 @@ def _parse_json_object_from_text(text):
         parsed = json.loads(value)
         return parsed if isinstance(parsed, dict) else None
     except Exception:
-        pass
+        pass  # Not plain JSON; look for an embedded JSON object below.
 
     start_index = value.find('{')
     end_index = value.rfind('}')
@@ -31392,7 +31384,7 @@ def _refresh_workspace_linked_history_message(message):
                         "file_content": text,
                     }
             except Exception:
-                pass
+                pass  # Keep the stored file content when the refreshed text cannot be read.
     return refreshed
 
 

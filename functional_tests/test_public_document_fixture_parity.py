@@ -71,7 +71,7 @@ from ui_tests.fixtures.public_documents import (  # noqa: E402
     document,
 )
 from ui_tests.fixtures.public_document_management import (  # noqa: E402
-    DOCUMENT_ACTIONS, DOWNLOAD_HEADERS, DOWNLOADS_UNAVAILABLE_ERROR, OPERATION_UNAVAILABLE_ERROR, PUBLIC_ARCHIVE_NAME,
+    DOCUMENT_ACTIONS, DOWNLOAD_HEADERS, DOWNLOADS_UNAVAILABLE_ERROR, PUBLIC_ARCHIVE_NAME,
     PublicDocumentManagementFixture, attachment, batch_error, bulk_tag_result, delete_result, metadata_result,
     operation_path, propagation_incomplete, queue_result, tag_created, tag_result, tag_vocabulary_conflict,
     tag_vocabulary_refusal, upgrade_failure, upgrade_legacy_result, upload_refusal, upload_result,

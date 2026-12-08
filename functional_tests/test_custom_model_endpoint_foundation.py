@@ -13,7 +13,6 @@ No inference, token, DNS, or Azure service requests leave the test process.
 
 import asyncio
 import ast
-import copy
 import importlib.util
 import json
 import logging

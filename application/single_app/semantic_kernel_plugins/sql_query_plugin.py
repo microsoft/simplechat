@@ -10,7 +10,7 @@ SQL Query Plugin for Semantic Kernel
 import logging
 import os
 import re
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from functions_appinsights import log_event
@@ -230,6 +230,7 @@ class SQLQueryPlugin(BasePlugin):
                 extra={**diagnostic.log_properties(), **context.log_properties(), "operation": "sql_query_connect"},
             )
             raise SqlConnectionError(diagnostic) from None
+        return None
 
     @property
     def display_name(self) -> str:
@@ -692,5 +693,5 @@ class SQLQueryPlugin(BasePlugin):
         if hasattr(self, '_connection') and self._connection:
             try:
                 self._connection.close()
-            except Exception as ex:
-                pass
+            except Exception:
+                pass  # Closing at garbage collection is best effort.

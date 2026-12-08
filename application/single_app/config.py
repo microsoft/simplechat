@@ -108,7 +108,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.105"
+VERSION = "1.0.106"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform
@@ -417,7 +417,6 @@ if AZURE_ENVIRONMENT == "custom":
     search_resource_manager = CUSTOM_SEARCH_RESOURCE_MANAGER_URL_VALUE
     KEY_VAULT_DOMAIN = os.getenv("KEY_VAULT_DOMAIN", ".vault.azure.net")
 elif AZURE_ENVIRONMENT == "usgovernment":
-    OIDC_METADATA_URL = f"https://login.microsoftonline.us/{TENANT_ID}/v2.0/.well-known/openid-configuration"
     OIDC_METADATA_URL = CUSTOM_OIDC_METADATA_URL_VALUE or f"https://login.microsoftonline.us/{TENANT_ID}/v2.0/.well-known/openid-configuration"
     resource_manager = "https://management.usgovcloudapi.net"
     credential_scopes=[resource_manager + "/.default"]
@@ -1328,8 +1327,6 @@ def initialize_clients(settings):
         azure_apim_ai_search_subscription_key = settings.get("azure_apim_ai_search_subscription_key")
 
         enable_enhanced_citations = settings.get("enable_enhanced_citations")
-        enable_video_file_support = settings.get("enable_video_file_support")
-        enable_audio_file_support = settings.get("enable_audio_file_support")
 
         try:
             if enable_document_intelligence_apim:

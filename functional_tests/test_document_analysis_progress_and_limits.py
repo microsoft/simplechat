@@ -20,7 +20,6 @@ def read_text(relative_path):
 
 
 def test_document_analysis_progress_and_limits_wiring():
-    config_content = read_text("application/single_app/config.py")
     analysis_service_content = read_text("application/single_app/functions_document_analysis.py")
     chat_route_content = read_text("application/single_app/route_backend_chats.py")
     chat_thoughts_content = read_text("application/single_app/static/js/chat/chat-thoughts.js")

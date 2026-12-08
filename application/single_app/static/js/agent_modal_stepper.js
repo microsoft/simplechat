@@ -4236,7 +4236,6 @@ export class AgentModalStepper {
     const clearBtn = document.getElementById('agent-action-clear-search');
     const selectAllBtn = document.getElementById('agent-select-all-visible');
     const deselectAllBtn = document.getElementById('agent-deselect-all');
-    const showSelectedBtn = document.getElementById('agent-toggle-selected-only');
     
     // Populate type filter
     if (typeFilter) {
@@ -4912,7 +4911,6 @@ export class AgentModalStepper {
         .map(tag => tag.trim())
         .filter(Boolean),
       icon: agentsCommon.getAgentIconPayload(document),
-      instructions: this.getInstructionsValue() || '',
       model: modelSelect?.value || '',
       instructions: this.getInstructionsValue() || '',
       custom_connection: document.getElementById('agent-custom-connection')?.checked || false,

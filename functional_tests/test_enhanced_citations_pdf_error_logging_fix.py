@@ -111,7 +111,6 @@ def test_fix_documentation_and_version_alignment():
     """Ensure config and fix documentation reflect the PDF dependency/logging fix."""
     print('🔍 Validating version bump and fix documentation...')
 
-    config_content = read_file_text(CONFIG_FILE)
     fix_doc_content = read_file_text(FIX_DOC)
 
     assert_app_version_at_least("0.241.010")

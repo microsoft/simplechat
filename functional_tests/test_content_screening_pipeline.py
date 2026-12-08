@@ -15,7 +15,6 @@ and publication services against fake Azure boundaries. No live data is used.
 
 import ast
 import copy
-import hashlib
 import importlib
 import json
 import logging
@@ -62,7 +61,6 @@ from document_chunk_counts import begin_chunk_tracking, end_chunk_tracking, reco
 from functions_document_transform_sources import OFFICE_REFERENCE_MIME_TYPES, TEMPLATE_EXTENSIONS, native_template_pages
 from functions_artifact_publication_readiness import (
     PUBLICATION_BINDING, begin_publication_processing, finish_publication_processing,
-    inspect_publication_readiness,
 )
 from functions_group_document_projection_fence import (
     GroupDocumentProjectionConflict, hold_group_document_projection,
@@ -740,7 +738,7 @@ def test_scanning_error_retains_known_evidence_for_a_clean_looking_retry(pipelin
 
 
 def test_deleted_document_recovery_requires_a_real_started_deletion(pipeline, monkeypatch):
-    document = seed(pipeline)
+    seed(pipeline)
     subject = Subject("personal", "owner", "document", "1")
     scan = service.begin_scan(subject, "owner", repository=pipeline.repository)
     pipeline.repository.document_container("personal").documents.pop(("document", "document"))

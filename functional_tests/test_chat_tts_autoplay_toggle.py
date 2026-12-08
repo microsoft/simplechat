@@ -28,7 +28,6 @@ def test_chat_tts_autoplay_toggle_enables_tts_state():
     """Verify chat auto voice response enables TTS playback state."""
     print("Testing chat TTS autoplay toggle state contract...")
 
-    config_content = read_text(CONFIG_FILE)
     chat_tts_content = read_text(CHAT_TTS_JS)
 
     assert_app_version_at_least("0.250.102")

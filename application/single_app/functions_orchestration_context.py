@@ -1965,7 +1965,6 @@ def continue_requested_sources(
         ))
     ):
         return resolved
-    message_ids = set(resolution.get('message_ids') or [])
     matches = exact_requested_source_matches(resolution, ledger)
     if not matches:
         return resolved
