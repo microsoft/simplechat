@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 1.0.58
+Version: 1.0.97
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -20,6 +20,13 @@ workflow runs existed. It compares, against a committed golden fixture:
 The fixture was captured on the unmodified base (0.261.209, before any workflow run change).
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
+
+Recaptured in 1.0.97 (run 19: an answer that states a saved workflow). Every difference is
+the end of the workflow proposal instructions in the planner prompt (a saved workflow that
+already does what the user asks is asked about through the elicitation shape, and an answer
+that states it names it in compose's "workflows"), that compose argument in the capability
+contracts where the request's catalog lists a workflow, or a line number of a plan check in
+an error_site.
 
 Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
 'x-content' mark on the content fields of the prepared slide deck schema, which the answer

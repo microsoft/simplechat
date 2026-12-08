@@ -2,10 +2,10 @@
 # test_code_scanning_quality_cleanup.py
 """
 Functional test for the code scanning quality cleanup.
-Version: 1.0.103
-Implemented in: 1.0.103
+Version: 1.0.106
+Implemented in: 1.0.106
 
-This test ensures that the quality findings fixed in 1.0.103 stay fixed in the
+This test ensures that the quality findings fixed in 1.0.106 stay fixed in the
 application code: every empty exception handler says why it ignores the error,
 there are no bare ``except:`` clauses, dictionary literals have no repeated
 keys, no ``return`` sits inside a ``finally`` block, and ``app.py`` exits

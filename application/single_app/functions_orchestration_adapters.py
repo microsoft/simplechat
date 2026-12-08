@@ -1851,6 +1851,7 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
             search_context_label='chat_orchestration',
             result_types=arguments.get('result_types'),
             cancel_requested=cancel_requested,
+            time_zone=_ctx(context, 'time_zone', None),
             **invocation_kwargs,
         )
         invocation_kwargs['invocation_capture'].require_valid(captured=True)
@@ -2110,6 +2111,7 @@ def run_url_fetch(step, context, *, settings, user_id, emit, cancel_requested):
             url_access_context=URL_ACCESS_CONTEXT_CHAT,
             include_direct_user_urls=False,
             additional_seed_urls=additional_seed_urls,
+            time_zone=_ctx(context, 'time_zone', None),
         )
     except OrchestrationInvocationCancelledError:
         return _cancelled_result('Linked page authorization was cancelled.')
@@ -2270,6 +2272,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 deep_research_planner_client=planner_client,
                 deep_research_planner_model=planner_model,
                 cancel_requested=cancel_requested,
+                time_zone=_ctx(context, 'time_zone', None),
                 on_query_progress=query_progress,
                 invocation_capture=capture,
                 **search_kwargs,
@@ -2372,6 +2375,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
             include_direct_user_urls=False,
             additional_seed_urls=message_seed_urls,
             invocation_capture=capture,
+            time_zone=_ctx(context, 'time_zone', None),
         )
     except OrchestrationInvocationCancelledError:
         return _cancelled_result('Deep research authorization was cancelled.')

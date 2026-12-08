@@ -4122,6 +4122,8 @@ def _prepare_workflow_url_access_context(workflow, settings, conversation_id, ru
         url_access_context=URL_ACCESS_CONTEXT_WORKFLOW,
         include_direct_user_urls=True,
         url_access_authorization_prechecked=bool(workflow.get('url_access_authorized')),
+        # The run's own zone, set around the run (from 1.0.101): page dates are read against it.
+        time_zone=get_m365_display_time_zone(),
     )
     url_access_context['source_review_result'] = source_review_result if isinstance(source_review_result, dict) else {}
     url_access_context['system_message'] = url_access_context['source_review_result'].get('system_message')

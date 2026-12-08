@@ -1,6 +1,6 @@
 # Code Scanning Quality Notes and Warnings Fix
 
-**Version:** 1.0.103
+**Version:** 1.0.106
 
 ## Issue
 

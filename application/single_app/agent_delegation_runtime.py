@@ -648,6 +648,9 @@ class AgentExecution:
         self.owed_file_format = str(owed_file_format or "").strip().lower() or None
         self.knowledge_result_count = knowledge_result_count if type(knowledge_result_count) is int else None
         self.last_usage = None
+        # The record of the extra round given after a refused call in the last run (from
+        # 1.0.102); the chat turn stores last_run_metadata in its message's agent_runtime.
+        self._refusal_round_records = []
         self._invocations = 0
         self.prevent_replay = prevent_replay
         self.prior_invocation_ids = {record["invocation_id"] for record in self.budget.snapshot()}
@@ -659,6 +662,14 @@ class AgentExecution:
 
     def __getattr__(self, name):
         return getattr(self.agent, name)
+
+    @property
+    def last_run_metadata(self):
+        """What the last run records in the chat message's metadata: the refused-call round."""
+        # Imported here: that module imports Semantic Kernel, which this module defers.
+        from functions_agent_refusal_round import refusal_round_metadata
+
+        return refusal_round_metadata(self._refusal_round_records)
 
     def _frame(self):
         return AgentExecutionFrame(self.identity, self.reference, self.budget, cancel_requested=self.cancel_requested)
@@ -680,11 +691,13 @@ class AgentExecution:
     async def _run(self, messages, *, streaming=False, **kwargs):
         from functions_action_credentials import _continuation, capture_chat_origin, credential_continuation
         from functions_action_credential_continuation import invoke_credential_agent, stream_credential_agent
+        from functions_agent_refusal_round import refusal_round_records
 
         if self.prevent_replay and self._invocations and self.budget.attempts:
             raise AgentDelegationError("This agent turn cannot be replayed after a delegated action.")
         self._invocations += 1
         self.last_usage = None
+        self._refusal_round_records = []
         frame = self._frame()
         kernel = None
         stream = None
@@ -744,7 +757,9 @@ class AgentExecution:
             if frame.identity.supports_user_input:
                 descriptor = {**descriptor, "user_input_enabled": True}
             if streaming:
-                with agent_execution(frame), credential_continuation(descriptor):
+                with agent_execution(frame), credential_continuation(descriptor), refusal_round_records(
+                    self._refusal_round_records,
+                ):
                     # Stream wrappers such as the M365 continuation journal set
                     # ContextVars on the first pull and reset them on the last,
                     # so create, pull, and close the stream in one Context.
@@ -764,7 +779,9 @@ class AgentExecution:
                     # token across the yield; the inner stream keeps stream_context.
                     yield result
             else:
-                with agent_execution(frame), credential_continuation(descriptor):
+                with agent_execution(frame), credential_continuation(descriptor), refusal_round_records(
+                    self._refusal_round_records,
+                ):
                     result = await await_agent_operation(invoke_credential_agent(selected, messages, **kwargs), frame)
                     self.last_usage = _observed_usage(result, kernel or getattr(selected, "kernel", None))
                 yield result

@@ -1,8 +1,8 @@
 # functions_orchestration_model_failures.py
 """A model request that met a provider condition that passes, as a typed failure.
 
-Version: 1.0.89
-Implemented in: 1.0.89
+Version: 1.0.98
+Implemented in: 1.0.89; the streamed wait in 1.0.98
 
 A rate limit (HTTP 429), a provider outage (5xx), a timeout or a lost connection on a model
 call is not a judgment of the request: the same request may succeed a minute later. Before
@@ -29,6 +29,11 @@ planner. Where the provider said to come back later (a limit or an outage,
 ``PROVIDER_WAIT_CODES``) it waits once, then makes the call once more. A timeout or a lost
 connection is raised as it came: the SDK's own retry already made that request again at
 once, and a planner call that timed out has used its whole time budget.
+
+``call_after_provider_wait_with_notice`` is the same rule for a caller that streams to the
+page, such as classic chat's answer (from 1.0.98; run 19 WEB-01): it yields one notice
+before the wait, so the page can say it is waiting, and stops the wait when the person
+cancels.
 
 The SDK's own retry (``model_call_max_retries``, default 1) already waits the provider's
 Retry-After, when it is at most 60 seconds, before its one retry. The wait here comes after
@@ -133,6 +138,16 @@ def model_provider_failure(error):
     return build_failure('connection_failed', retry_after_seconds=retry_after)
 
 
+def provider_wait_failure(error):
+    """The typed failure of a model request the provider said to make again later, or None.
+
+    A limit or an outage (``PROVIDER_WAIT_CODES``); a timeout, a lost connection or any other
+    failure is None.
+    """
+    failure = model_provider_failure(error)
+    return failure if failure is not None and failure.get('code') in PROVIDER_WAIT_CODES else None
+
+
 def provider_wait_seconds(failure):
     """How long a model request waits before it is made again after ``failure``."""
     return transient_retry_wait_seconds(failure, TRANSIENT_MODEL_RETRY_WAIT_SECONDS)
@@ -166,13 +181,55 @@ def call_after_provider_wait(call, *, stage, sleep=None, extra=None):
     try:
         return call()
     except Exception as error:
-        failure = model_provider_failure(error)
-        if failure is None or failure.get('code') not in PROVIDER_WAIT_CODES:
+        failure = provider_wait_failure(error)
+        if failure is None:
             raise
         seconds = provider_wait_seconds(failure)
         log_model_provider_failure(failure, stage=stage, waiting_seconds=seconds, extra=extra)
     (sleep or _wait)(seconds)
     return call()
+
+
+# What ``call_after_provider_wait_with_notice`` returns when the person cancelled during the wait.
+PROVIDER_WAIT_CANCELLED = object()
+
+
+def call_after_provider_wait_with_notice(
+    call, *, notice, cancel_requested, stage, extra=None, clock=None, sleep=None,
+):
+    """``call_after_provider_wait`` for a caller that streams to the page (from 1.0.98).
+
+    A generator, used with ``yield from``. Where the provider said to come back later, it logs
+    the failure, yields ``notice(seconds)`` once, waits in slices of at most a second, and
+    makes the call once more. It returns the call's result, or ``PROVIDER_WAIT_CANCELLED``
+    when ``cancel_requested()`` turned true during the wait. Any other failure, and a second
+    failure, is raised as it came. ``clock`` and ``sleep`` are what the wait reads and waits
+    on; tests pass their own.
+    """
+    try:
+        return call()
+    except Exception as error:
+        failure = provider_wait_failure(error)
+        if failure is None:
+            raise
+        seconds = provider_wait_seconds(failure)
+        log_model_provider_failure(failure, stage=stage, waiting_seconds=seconds, extra=extra)
+    yield notice(seconds)
+    if not _wait_unless_cancelled(seconds, cancel_requested, clock=clock, sleep=sleep):
+        return PROVIDER_WAIT_CANCELLED
+    return call()
+
+
+def _wait_unless_cancelled(seconds, cancel_requested, *, clock=None, sleep=None):
+    """Wait ``seconds`` in slices of at most a second; False when ``cancel_requested()`` turned true."""
+    clock = clock or time.monotonic
+    sleep = sleep or _wait
+    ends = clock() + seconds
+    while clock() < ends:
+        if cancel_requested():
+            return False
+        sleep(min(1.0, max(ends - clock(), 0)))
+    return True
 
 
 def _wait(seconds):
@@ -181,7 +238,8 @@ def _wait(seconds):
 
 
 __all__ = [
-    'ModelProviderUnavailableError', 'PROVIDER_WAIT_CODES', 'RATE_LIMIT_RETRY_WAIT_SECONDS',
-    'TRANSIENT_MODEL_RETRY_WAIT_SECONDS',
-    'call_after_provider_wait', 'log_model_provider_failure', 'model_provider_failure', 'provider_wait_seconds',
+    'ModelProviderUnavailableError', 'PROVIDER_WAIT_CANCELLED', 'PROVIDER_WAIT_CODES',
+    'RATE_LIMIT_RETRY_WAIT_SECONDS', 'TRANSIENT_MODEL_RETRY_WAIT_SECONDS',
+    'call_after_provider_wait', 'call_after_provider_wait_with_notice', 'log_model_provider_failure',
+    'model_provider_failure', 'provider_wait_failure', 'provider_wait_seconds',
 ]
