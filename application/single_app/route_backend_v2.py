@@ -2953,7 +2953,7 @@ def register_route_backend_v2_admin(bp):
                 level=logging.WARNING,
             )
             return (
-                jsonify({"error": f"That image could not be processed: {exc}"}),
+                jsonify({"error": "That image could not be processed."}),
                 400,
             )
 

@@ -175,6 +175,7 @@ from functions_model_endpoint_types import (
 from functions_tabular_csv_query import read_tabular_csv
 from model_endpoint_clients import MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI, infer_model_endpoint_protocol
 import azure.cognitiveservices.speech as speechsdk
+from functions_route_errors import log_route_exception
 
 _AUDIO_RUNTIME_CAPABILITIES_CACHE = None
 
@@ -6149,7 +6150,8 @@ def get_documents(user_id, group_id=None, public_workspace_id=None):
         )
         return jsonify({"documents": [public_document_payload(item) for item in current_documents]}), 200
     except Exception as e:
-        return jsonify({'error': f'Error retrieving documents: {str(e)}'}), 500
+        log_route_exception('get_documents', e)
+        return jsonify({'error': 'Error retrieving documents.'}), 500
 
 
 def _indexed_chunk_count_for_document(document):
@@ -6318,7 +6320,8 @@ def get_document_version(user_id, document_id, version, group_id=None, public_wo
         return jsonify(public_document_payload(_normalize_document_enhanced_citations(document_results[0]))), 200
 
     except Exception as e:
-        return jsonify({'error': f'Error retrieving document version: {str(e)}'}), 500
+        log_route_exception('get_document_version', e)
+        return jsonify({'error': 'Error retrieving document version.'}), 500
 
 def delete_from_blob_storage(
     document_item, user_id=None, group_id=None, public_workspace_id=None, *, strict=False, operation_guard=None,
@@ -7075,9 +7078,10 @@ def delete_chat_upload_workspace_documents_for_conversation(user_id, conversatio
             )
             deleted_document_ids.extend(delete_result.get('deleted_document_ids', []))
         except Exception as delete_error:
+            log_route_exception('delete_chat_upload_workspace_documents_for_conversation', delete_error, extra={'document_id': document_id})
             failed_documents.append({
                 'document_id': document_id,
-                'error': str(delete_error),
+                'error': 'This document could not be deleted.',
             })
 
     return {

@@ -53,6 +53,7 @@ from functions_review_lifecycle import (
 )
 from functions_settings import *
 from swagger_wrapper import swagger_route, get_auth_security   
+from functions_route_errors import log_route_exception
 
 
 ALLOWED_FEEDBACK_TYPES = {"Positive", "Negative", "Neutral"}
@@ -900,7 +901,8 @@ def register_route_backend_feedback(bp):
              # Log the full exception traceback if possible
              import traceback
              traceback.print_exc()
-             return jsonify({"error": f"Failed to retrieve feedback: {str(e)}"}), 500
+             log_route_exception('feedback_review_get', e)
+             return jsonify({"error": "Failed to retrieve feedback."}), 500
 
     @bp.route("/feedback/review/ids", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -980,7 +982,8 @@ def register_route_backend_feedback(bp):
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
         except Exception as e:
-            return jsonify({"error": f"Failed to export feedback: {str(e)}"}), 500
+            log_route_exception('feedback_review_export', e)
+            return jsonify({"error": "Failed to export feedback."}), 500
 
     @bp.route("/feedback/review/bulk", methods=["POST"])
     @swagger_route(security=get_auth_security())
@@ -1138,7 +1141,8 @@ def register_route_backend_feedback(bp):
              print(f"Error fetching single feedback item {feedbackId}: {e}")
              import traceback
              traceback.print_exc()
-             return jsonify({"error": f"Failed to retrieve feedback item: {str(e)}"}), 500
+             log_route_exception('feedback_review_get_single', e)
+             return jsonify({"error": "Failed to retrieve feedback item."}), 500
         
     @bp.route("/feedback/review/<feedbackId>", methods=["PATCH"])
     @swagger_route(security=get_auth_security())
@@ -1210,7 +1214,8 @@ def register_route_backend_feedback(bp):
             retestResponse = run_prompt_against_gpt(prompt)
             return jsonify({"retestResponse": retestResponse})
         except Exception as e:
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('feedback_retest', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
         
     @bp.route("/feedback/my", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -1250,7 +1255,8 @@ def register_route_backend_feedback(bp):
 
         except Exception as e:
             print(f"Error in feedback_my: {str(e)}")
-            return jsonify({"error": f"An error occurred while fetching your feedback: {str(e)}"}), 500
+            log_route_exception('feedback_my', e)
+            return jsonify({"error": "An error occurred while fetching your feedback."}), 500
 
     @bp.route("/feedback/my/stats", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -1272,7 +1278,8 @@ def register_route_backend_feedback(bp):
             )
             return jsonify(_build_feedback_stats(items))
         except Exception as e:
-            return jsonify({"error": f"Failed to retrieve feedback stats: {str(e)}"}), 500
+            log_route_exception('feedback_my_stats', e)
+            return jsonify({"error": "Failed to retrieve feedback stats."}), 500
 
     @bp.route("/feedback/my/export", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -1294,7 +1301,8 @@ def register_route_backend_feedback(bp):
             )
             return _build_feedback_export_response(items, 'my_feedback_export', include_user_id=False)
         except Exception as e:
-            return jsonify({"error": f"Failed to export feedback: {str(e)}"}), 500
+            log_route_exception('feedback_my_export', e)
+            return jsonify({"error": "Failed to export feedback."}), 500
 
 
 def run_prompt_against_gpt(prompt):

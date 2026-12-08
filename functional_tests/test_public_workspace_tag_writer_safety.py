@@ -266,6 +266,7 @@ def _build_env():
         "PUBLIC_WORKSPACE_WRITE_CONFLICT_CODE": ws_ns["PUBLIC_WORKSPACE_WRITE_CONFLICT_CODE"],
         "cosmos_public_documents_container": documents,
         "invalidate_public_workspace_search_cache": lambda ws_id: events.append(("invalidate", ws_id)),
+        "log_route_exception": lambda context, exc, extra=None: events.append(("route_error", context)),
     }
     exec(compile(source_definitions(ROUTE_FILE, ROUTE_MODULE_LEVEL, register=REGISTER, nested=ROUTE_NESTED),
                  ROUTE_FILE, "exec"), route_ns)
@@ -468,7 +469,9 @@ def test_a_rename_after_a_document_failed_finishes_when_repeated(env):
     seed_tagged_documents(env)
     env.documents.fail_on.add("d2")
     payload, status = rename(env)
-    assert status == 500 and payload == {"error": "The document store is unavailable."}
+    # The store error is logged; the response carries a fixed message, not the exception text (1.0.105).
+    assert status == 500 and payload == {"error": "An unexpected error occurred. Try again, or contact an administrator if it continues."}
+    assert any(event[0] == "route_error" for event in env.events)
     assert definitions(env) == {"gamma": DEFINED}
     assert env.documents.tags()["d2"] == ["alpha", "beta"]
 
@@ -553,7 +556,9 @@ def test_a_delete_after_a_document_failed_finishes_when_repeated(env):
     seed_tagged_documents(env)
     env.documents.fail_on.add("d2")
     payload, status = delete(env)
-    assert status == 500 and payload == {"error": "The document store is unavailable."}
+    # The store error is logged; the response carries a fixed message, not the exception text (1.0.105).
+    assert status == 500 and payload == {"error": "An unexpected error occurred. Try again, or contact an administrator if it continues."}
+    assert any(event[0] == "route_error" for event in env.events)
     assert definitions(env) == {} and env.documents.tags()["d2"] == ["alpha", "beta"]
 
     env.events.clear()

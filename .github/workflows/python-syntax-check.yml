@@ -10,6 +10,9 @@ on:
       - 'application/single_app/**.py'
       - '.github/workflows/python-syntax-check.yml'
 
+permissions:
+  contents: read
+
 jobs:
   syntax-check:
     runs-on: ubuntu-24.04

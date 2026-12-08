@@ -665,7 +665,7 @@ def execute_retention_policy(workspace_scopes=None, manual_execution=False):
         log_event("execute_retention_policy_error", {"error": str(e), "workspace_scopes": workspace_scopes, "manual_execution": manual_execution})
         debug_print(f"Error executing retention policy: {e}")
         results['success'] = False
-        results['errors'].append(str(e))
+        results['errors'].append('Retention policy execution failed. See the application log for details.')
         return results
 
 

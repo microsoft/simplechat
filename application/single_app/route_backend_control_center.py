@@ -131,6 +131,7 @@ from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta, timezone
 from functions_debug import debug_print
 from functions_appinsights import log_event
+from functions_route_errors import log_route_exception
 
 
 ACTIVITY_LOGS_DEFAULT_PER_PAGE = 50
@@ -3800,7 +3801,7 @@ def register_route_backend_control_center(bp):
                 "error": str(e),
                 "user_id": user_id
             })
-            return jsonify({'error': str(e)}), 500
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
     
     @bp.route('/api/admin/control-center/users/bulk-action', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -5343,7 +5344,8 @@ def register_route_backend_control_center(bp):
             debug_print(f"Error fetching group activity: {e}")
             import traceback
             traceback.print_exc()
-            return jsonify({'error': f'Failed to fetch group activity: {str(e)}'}), 500
+            log_route_exception('api_admin_get_group_activity', e)
+            return jsonify({'error': 'Failed to fetch group activity.'}), 500
 
     @bp.route('/api/v2/control-center/public-workspaces', methods=['GET'])
     @swagger_route(security=get_auth_security())
@@ -5876,9 +5878,10 @@ def register_route_backend_control_center(bp):
                         })
                     
                 except Exception as e:
+                    log_route_exception('api_bulk_public_workspace_action', e, extra={'workspace_id': workspace_id})
                     failed.append({
                         'workspace_id': workspace_id,
-                        'error': str(e)
+                        'error': 'This workspace could not be updated.'
                     })
                     debug_print(f"Error processing workspace {workspace_id}: {e}")
             
@@ -8393,7 +8396,8 @@ def register_route_backend_control_center(bp):
             return success
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to take ownership: {str(e)}'}
+            log_route_exception('Failed to take ownership', e)
+            return {'success': False, 'message': 'Failed to take ownership. See the application log for details.'}
 
     def _execute_take_workspace_ownership(approval, executor_id, executor_email, executor_name):
         """Execute admin take workspace ownership action."""
@@ -8562,7 +8566,8 @@ def register_route_backend_control_center(bp):
             }
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to take workspace ownership: {str(e)}'}
+            log_route_exception('Failed to take workspace ownership', e)
+            return {'success': False, 'message': 'Failed to take workspace ownership. See the application log for details.'}
 
     def _execute_transfer_ownership(approval, executor_id, executor_email, executor_name):
         """Execute transfer ownership action.
@@ -8676,7 +8681,8 @@ def register_route_backend_control_center(bp):
             }
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to transfer ownership: {str(e)}'}
+            log_route_exception('Failed to transfer ownership', e)
+            return {'success': False, 'message': 'Failed to transfer ownership. See the application log for details.'}
 
     def _execute_transfer_workspace_ownership(approval, executor_id, executor_email, executor_name):
         """Execute transfer workspace ownership action."""
@@ -8847,7 +8853,8 @@ def register_route_backend_control_center(bp):
             }
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to transfer workspace ownership: {str(e)}'}
+            log_route_exception('Failed to transfer workspace ownership', e)
+            return {'success': False, 'message': 'Failed to transfer workspace ownership. See the application log for details.'}
 
     def _execute_delete_documents(approval, executor_id, executor_email, executor_name):
         """Execute delete all documents action."""
@@ -8958,7 +8965,8 @@ def register_route_backend_control_center(bp):
             
         except Exception as e:
             debug_print(f"[DELETE_GROUP_DOCS] Fatal error: {e}")
-            return {'success': False, 'message': f'Failed to delete documents: {str(e)}'}
+            log_route_exception('Failed to delete documents', e)
+            return {'success': False, 'message': 'Failed to delete documents. See the application log for details.'}
 
     def _execute_delete_public_workspace_documents(approval, executor_id, executor_email, executor_name):
         """Execute delete all documents in a public workspace."""
@@ -9036,7 +9044,8 @@ def register_route_backend_control_center(bp):
             
         except Exception as e:
             debug_print(f"[DELETE_WORKSPACE_DOCS] Fatal error: {e}")
-            return {'success': False, 'message': f'Failed to delete workspace documents: {str(e)}'}
+            log_route_exception('Failed to delete workspace documents', e)
+            return {'success': False, 'message': 'Failed to delete workspace documents. See the application log for details.'}
 
     def _execute_delete_public_workspace(approval, executor_id, executor_email, executor_name):
         """Execute delete entire public workspace action."""
@@ -9060,7 +9069,8 @@ def register_route_backend_control_center(bp):
                 debug_print(f"✅ [DELETE_WORKSPACE] Successfully deleted workspace {workspace_id}")
             except Exception as del_e:
                 debug_print(f"❌ [DELETE_WORKSPACE] Error deleting workspace {workspace_id}: {del_e}")
-                return {'success': False, 'message': f'Failed to delete workspace: {str(del_e)}'}
+                log_route_exception('Failed to delete workspace', del_e)
+                return {'success': False, 'message': 'Failed to delete workspace. See the application log for details.'}
             
             # Log to activity logs
             activity_record = {
@@ -9091,7 +9101,8 @@ def register_route_backend_control_center(bp):
             
         except Exception as e:
             debug_print(f"[DELETE_WORKSPACE] Fatal error: {e}")
-            return {'success': False, 'message': f'Failed to delete workspace: {str(e)}'}
+            log_route_exception('Failed to delete workspace', e)
+            return {'success': False, 'message': 'Failed to delete workspace. See the application log for details.'}
 
     def _execute_delete_group(approval, executor_id, executor_email, executor_name):
         """Execute delete entire group action."""
@@ -9178,7 +9189,8 @@ def register_route_backend_control_center(bp):
             }
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to delete group: {str(e)}'}
+            log_route_exception('Failed to delete group', e)
+            return {'success': False, 'message': 'Failed to delete group. See the application log for details.'}
 
     def _execute_delete_user_documents(approval, executor_id, executor_email, executor_name):
         """Execute delete all user documents action."""
@@ -9288,6 +9300,7 @@ def register_route_backend_control_center(bp):
             
         except Exception as e:
             debug_print(f"Error deleting user documents: {e}")
-            return {'success': False, 'message': f'Failed to delete user documents: {str(e)}'}
+            log_route_exception('Failed to delete user documents', e)
+            return {'success': False, 'message': 'Failed to delete user documents. See the application log for details.'}
 
             return jsonify({'error': 'Failed to retrieve activity logs'}), 500

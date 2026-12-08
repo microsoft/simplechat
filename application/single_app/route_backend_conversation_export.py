@@ -285,7 +285,7 @@ def register_route_backend_conversation_export(bp):
         except Exception as exc:
             debug_print(f"Export error: {str(exc)}")
             log_event(f"Conversation export failed: {exc}", level="WARNING")
-            return jsonify({'error': f'Export failed: {str(exc)}'}), 500
+            return jsonify({'error': 'Export failed.'}), 500
 
     @bp.route('/api/conversations/export/visual-scan', methods=['POST'])
     @swagger_route(security=get_auth_security())

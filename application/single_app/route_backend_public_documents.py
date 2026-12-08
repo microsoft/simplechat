@@ -36,6 +36,7 @@ from functions_debug import *
 from swagger_wrapper import swagger_route, get_auth_security
 from public_chat_scope_state import PublicChatScopeError
 from functions_document_readiness import documents_ready_required
+from functions_route_errors import log_route_exception
 
 
 PENDING_GENERATED_ARTIFACT_NOTIFICATION_TYPES = [
@@ -243,7 +244,8 @@ def register_route_backend_public_documents(bp):
                     f.save(tmp.name)
                     tmp_path = tmp.name
             except Exception as e:
-                errors.append(f'Failed save tmp for {orig}: {e}')
+                log_route_exception('api_upload_public_document', e)
+                errors.append(f'Failed to save temporary file for {orig}.')
                 if tmp_path and os.path.exists(tmp_path): os.remove(tmp_path)
                 continue
 
@@ -481,7 +483,7 @@ def register_route_backend_public_documents(bp):
                 extra={'public_workspace_id': active_ws, 'error': str(e)},
                 level=logging.ERROR,
             )
-            return jsonify({'error': f'Error fetching documents: {str(e)}'}), 500
+            return jsonify({'error': 'Error fetching documents.'}), 500
 
         # legacy
         if used_document_access_index:
@@ -895,7 +897,8 @@ def register_route_backend_public_documents(bp):
             
             return jsonify({'message':'Deleted', **delete_result}), 200
         except Exception as e:
-            return jsonify({'error':str(e)}), 500
+            log_route_exception('api_delete_public_document', e)
+            return jsonify({'error':'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/public_documents/<doc_id>/approve-generated-artifact', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -1009,7 +1012,8 @@ def register_route_backend_public_documents(bp):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         except Exception as e:
-            return jsonify({'error': f'Error approving generated artifact: {str(e)}'}), 500
+            log_route_exception('api_approve_public_generated_artifact', e)
+            return jsonify({'error': 'Error approving generated artifact.'}), 500
 
     @bp.route('/api/public_documents/<doc_id>/deny-generated-artifact', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -1088,7 +1092,8 @@ def register_route_backend_public_documents(bp):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         except Exception as e:
-            return jsonify({'error': f'Error denying generated artifact: {str(e)}'}), 500
+            log_route_exception('api_deny_public_generated_artifact', e)
+            return jsonify({'error': 'Error denying generated artifact.'}), 500
 
     @bp.route('/api/public_documents/<doc_id>/cancel-generated-artifact', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -1146,7 +1151,8 @@ def register_route_backend_public_documents(bp):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         except Exception as e:
-            return jsonify({'error': f'Error canceling generated artifact: {str(e)}'}), 500
+            log_route_exception('api_cancel_public_generated_artifact', e)
+            return jsonify({'error': 'Error canceling generated artifact.'}), 500
 
     @bp.route('/api/public_documents/<doc_id>/extract_metadata', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -1231,7 +1237,8 @@ def register_route_backend_public_documents(bp):
                 )
                 queued.append({'document_id': document_id})
             except Exception as e:
-                errors.append({'document_id': document_id, 'error': str(e)})
+                log_route_exception('api_extract_metadata_public_documents_batch', e, extra={'document_id': document_id})
+                errors.append({'document_id': document_id, 'error': 'Metadata extraction could not be queued for this document.'})
 
         if queued:
             invalidate_public_workspace_search_cache(active_ws)
@@ -1320,7 +1327,8 @@ def register_route_backend_public_documents(bp):
                 )
                 queued.append({'document_id': document_id, 'extraction_mode': target_mode})
             except Exception as e:
-                errors.append({'document_id': document_id, 'error': str(e)})
+                log_route_exception('api_reprocess_public_document_extraction', e, extra={'document_id': document_id})
+                errors.append({'document_id': document_id, 'error': 'Reprocessing could not be queued for this document.'})
 
         if queued:
             invalidate_public_workspace_search_cache(active_ws)
@@ -1350,7 +1358,8 @@ def register_route_backend_public_documents(bp):
             count = upgrade_legacy_documents(user_id=user_id, public_workspace_id=active_ws)
             return jsonify({'message':f'Upgraded {count} docs'}), 200
         except Exception as e:
-            return jsonify({'error':str(e)}), 500
+            log_route_exception('api_upgrade_legacy_public_documents', e)
+            return jsonify({'error':'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/public_workspace_documents/tags', methods=['GET'])
     @swagger_route(security=get_auth_security())
@@ -1499,7 +1508,8 @@ def register_route_backend_public_documents(bp):
             }), 201
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_create_public_workspace_tag', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/public_workspace_documents/bulk-tag', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -1607,9 +1617,10 @@ def register_route_backend_public_documents(bp):
                     })
 
                 except Exception as doc_error:
+                    log_route_exception('api_bulk_tag_public_documents', doc_error, extra={'document_id': doc_id})
                     results['errors'].append({
                         'document_id': doc_id,
-                        'error': str(doc_error)
+                        'error': 'Tags could not be updated for this document.'
                     })
 
             if results['success']:
@@ -1619,7 +1630,8 @@ def register_route_backend_public_documents(bp):
             return jsonify(results), status_code
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_bulk_tag_public_documents', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/public_workspace_documents/tags/<tag_name>', methods=['PATCH'])
     @swagger_route(security=get_auth_security())
@@ -1751,7 +1763,8 @@ def register_route_backend_public_documents(bp):
             return jsonify({'error': 'No updates specified'}), 400
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_update_public_workspace_tag', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/public_workspace_documents/tags/<tag_name>', methods=['DELETE'])
     @swagger_route(security=get_auth_security())
@@ -1829,4 +1842,5 @@ def register_route_backend_public_documents(bp):
             }), 200
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_delete_public_workspace_tag', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500

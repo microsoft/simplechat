@@ -493,7 +493,7 @@ export async function markConversationRead(conversationId, options = {}) {
 
   setConversationUnreadState(conversationId, false);
 
-  const markReadRequest = fetch(`/api/conversations/${conversationId}/mark-read`, {
+  const markReadRequest = fetch(`/api/conversations/${encodeURIComponent(conversationId)}/mark-read`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
   })
@@ -947,7 +947,7 @@ export async function ensureConversationPresent(conversationId) {
 
   // Fetch metadata to validate ownership and get details
   let metadata = null;
-  const res = await fetch(`/api/conversations/${conversationId}/metadata`);
+  const res = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/metadata`);
   if (res.ok) {
     metadata = await res.json();
   } else if (window.chatCollaboration?.fetchConversationMetadata) {
@@ -1517,7 +1517,7 @@ export async function updateConversationTitle(conversationId, newTitle) {
   const convoItem = document.querySelector(`.conversation-item[data-conversation-id="${conversationId}"]`)
     || document.querySelector(`.sidebar-conversation-item[data-conversation-id="${conversationId}"]`);
   const isCollaborativeConversation = convoItem?.dataset?.conversationKind === 'collaborative';
-  const response = await fetch(isCollaborativeConversation ? `/api/collaboration/conversations/${conversationId}` : `/api/conversations/${conversationId}`, {
+  const response = await fetch(isCollaborativeConversation ? `/api/collaboration/conversations/${encodeURIComponent(conversationId)}` : `/api/conversations/${encodeURIComponent(conversationId)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ title: newTitle }),
@@ -1601,7 +1601,7 @@ export async function selectConversation(conversationId, metadataOverride = null
       if (isCollaborativeConversation && window.chatCollaboration?.fetchConversationMetadata) {
         metadata = await window.chatCollaboration.fetchConversationMetadata(conversationId);
       } else {
-        const response = await fetch(`/api/conversations/${conversationId}/metadata`);
+        const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/metadata`);
         if (response.ok) {
           metadata = await response.json();
         }
@@ -2034,7 +2034,7 @@ async function buildDeleteConversationContext(conversationId) {
     return window.chatCollaboration.fetchConversationMetadata(conversationId);
   }
 
-  const response = await fetch(`/api/conversations/${conversationId}/metadata`);
+  const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/metadata`);
   if (!response.ok) {
     const errorPayload = await response.json().catch(() => ({}));
     throw new Error(errorPayload.error || 'Failed to load conversation metadata');
@@ -2164,7 +2164,7 @@ async function executeDeleteConversationAction() {
 
   try {
     if (!isCollaborativeConversation) {
-      const response = await fetch(`/api/conversations/${conversationId}`, {
+      const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -2196,7 +2196,7 @@ async function executeDeleteConversationAction() {
       }
     }
 
-    const response = await fetch(`/api/collaboration/conversations/${conversationId}/delete-action`, {
+    const response = await fetch(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}/delete-action`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -2564,7 +2564,7 @@ async function toggleConversationPin(conversationId) {
     const convoItem = document.querySelector(`.conversation-item[data-conversation-id="${conversationId}"]`)
       || document.querySelector(`.sidebar-conversation-item[data-conversation-id="${conversationId}"]`);
     const isCollaborativeConversation = convoItem?.dataset?.conversationKind === 'collaborative';
-    const response = await fetch(isCollaborativeConversation ? `/api/collaboration/conversations/${conversationId}/pin` : `/api/conversations/${conversationId}/pin`, {
+    const response = await fetch(isCollaborativeConversation ? `/api/collaboration/conversations/${encodeURIComponent(conversationId)}/pin` : `/api/conversations/${encodeURIComponent(conversationId)}/pin`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -2599,7 +2599,7 @@ async function toggleConversationHide(conversationId) {
     const convoItem = document.querySelector(`.conversation-item[data-conversation-id="${conversationId}"]`)
       || document.querySelector(`.sidebar-conversation-item[data-conversation-id="${conversationId}"]`);
     const isCollaborativeConversation = convoItem?.dataset?.conversationKind === 'collaborative';
-    const response = await fetch(isCollaborativeConversation ? `/api/collaboration/conversations/${conversationId}/hide` : `/api/conversations/${conversationId}/hide`, {
+    const response = await fetch(isCollaborativeConversation ? `/api/collaboration/conversations/${encodeURIComponent(conversationId)}/hide` : `/api/conversations/${encodeURIComponent(conversationId)}/hide`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
