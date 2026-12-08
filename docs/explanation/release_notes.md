@@ -11,6 +11,26 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A few of these hid real problems. A `return` inside a `finally` block could swallow an error when a chat destination lease is released. A failed upload save could leave its temporary file behind. A Cosmos query in the Control Center ran on every public workspace and its results were never used.
     *   The remaining alerts outside the import-structure rules are dismissed in GitHub with a reason on each. Cyclic and polluting imports stay open for separate work.
     *   (Ref: `route_backend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_external_public_documents.py`, `route_backend_control_center.py`, `CODE_SCANNING_QUALITY_NOTES_FIX.md`, `test_code_scanning_quality_cleanup.py`)
+### **(v1.0.105)**
+
+#### Bug Fixes
+
+*   **Fixes For Medium-Severity Code Scanning Alerts**
+    *   Routes that catch an unexpected error no longer send its text to the browser. That text can carry Cosmos DB and Azure SDK error bodies, resource names, endpoint URLs and file paths. About 70 routes now log the error with its traceback through `log_route_exception` and return a fixed message such as "Error deleting document." Messages the code writes on purpose for validation, permission and not-found errors are unchanged.
+    *   Bulk document actions (upload, metadata extraction, reprocessing, tagging and bulk delete) report a fixed message for each document that fails, instead of that document's exception text. The same holds for Control Center bulk workspace actions and approval actions, the default-model agent migration, manual retention runs, workspace identities and bearer token validation.
+    *   Admin connection tests and plugin health checks still show the service's own error, so an administrator can see why a connection failed.
+    *   The chat page's fetch URLs encode the conversation ID, the V2 draft rebase refuses a field path that names an object prototype, and nine GitHub workflows now set their token permissions: read-only, except that the release notes check can also comment on pull requests.
+    *   (Ref: `functions_route_errors.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_enhanced_citations.py`, `route_backend_control_center.py`, `chat-conversations.js`, `chat-collaboration.js`, `rebaseDraft.ts`, `CODE_SCANNING_MEDIUM_SEVERITY_FIX.md`)
+### **(v1.0.104)**
+
+#### Bug Fixes
+
+*   **Without Redis, Answers Stream As Fast As The Model Writes Them**
+    *   Without Redis, every streamed piece of an answer was saved to Cosmos before the browser received it: one write per piece for a chat model answer and two for an agent answer, each returning the whole growing replay item. From a laptop connected to an Azure Government deployment, answers arrived about one word a second. In Azure the writes nearly kept up for one user, but a long answer needed more RU/s than a container's default 1,000.
+    *   The browser now receives each piece at once. A background writer saves each stream's waiting text to Cosmos every half second as one merged entry, one save at a time per stream. Reconnects on other workers read that copy, which trails the browser by about half a second; the worker that writes a stream serves its own reconnects from its local copy.
+    *   Status events, the final answer, errors and Stop first save the waiting text, so the saved replay keeps the order the browser saw. A failed save still stops a chat model answer, as a failed write did.
+    *   In a benchmark of a 1,000-word answer from a laptop, the last word arrived after 183 s (chat model) and 324 s (agent) before the fix, and at the model's own speed, 26 s, after it. Cosmos writes per answer fell from 1,306 (chat model) and 2,605 (agent) to 57, and estimated RU from about 43,000 to 50,000 to about 410. There is no setting; deployments with Redis are unchanged.
+    *   (Ref: `functions_stream_replay_writer.py`, `route_backend_chats.py`, `app_settings_cache.py`, `scripts/benchmark_stream_replay.py`, `test_chat_stream_replay_batching.py`, `STREAM_REPLAY_BATCHED_COSMOS_SAVES_FIX.md`)
 ### **(v1.0.102)**
 
 #### Bug Fixes

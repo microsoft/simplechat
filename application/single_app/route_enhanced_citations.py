@@ -53,6 +53,7 @@ from functions_simplechat_operations import (
 from swagger_wrapper import swagger_route, get_auth_security
 from config import CLIENTS, storage_account_user_documents_container_name, storage_account_group_documents_container_name, storage_account_public_documents_container_name, storage_account_personal_chat_container_name, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, AUDIO_EXTENSIONS, TABULAR_EXTENSIONS, VISIO_EXTENSIONS, cosmos_messages_container, cosmos_conversations_container
 from functions_debug import debug_print
+from functions_route_errors import log_route_exception
 
 
 def _get_authorized_chat_artifact_message(user_id, conversation_id, message_id):
@@ -359,7 +360,8 @@ def register_enhanced_citations_routes(bp):
 
         except Exception as e:
             debug_print(f"Error getting enhanced citation document metadata: {e}")
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('get_enhanced_citation_document_metadata', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
     
     @bp.route("/api/enhanced_citations/image", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -397,7 +399,8 @@ def register_enhanced_citations_routes(bp):
             return serve_enhanced_citation_content(raw_doc)
 
         except Exception as e:
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('get_enhanced_citation_image', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route("/api/enhanced_citations/video", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -435,7 +438,8 @@ def register_enhanced_citations_routes(bp):
             return serve_enhanced_citation_content(raw_doc, content_type='video/mp4')
 
         except Exception as e:
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('get_enhanced_citation_video', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route("/api/enhanced_citations/audio", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -473,7 +477,8 @@ def register_enhanced_citations_routes(bp):
             return serve_enhanced_citation_content(raw_doc, content_type='audio/mpeg')
 
         except Exception as e:
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('get_enhanced_citation_audio', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route("/api/enhanced_citations/pdf", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -535,7 +540,8 @@ def register_enhanced_citations_routes(bp):
                 show_all=show_all,
                 download=download,
             )
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('get_enhanced_citation_pdf', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route("/api/enhanced_citations/tabular", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -648,7 +654,8 @@ def register_enhanced_citations_routes(bp):
             return jsonify({"error": "Forbidden"}), 403
         except Exception as e:
             debug_print(f"Error serving tabular citation: {e}")
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('get_enhanced_citation_tabular', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route("/api/enhanced_citations/tabular_workspace", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -684,7 +691,8 @@ def register_enhanced_citations_routes(bp):
 
         except Exception as e:
             debug_print(f"Error serving tabular workspace citation: {e}")
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('get_enhanced_citation_tabular_workspace', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route("/api/workspace_documents/download", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -709,7 +717,8 @@ def register_enhanced_citations_routes(bp):
             return serve_enhanced_citation_content(raw_doc, force_download=True)
         except Exception as e:
             debug_print(f"Error serving workspace document download: {e}")
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('download_workspace_document', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route("/api/workspace_documents/image_preview", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -1092,7 +1101,8 @@ def register_enhanced_citations_routes(bp):
             return jsonify({"error": str(file_error)}), 404
         except Exception as error:
             debug_print(f"Error generating Visio preview: {error}")
-            return jsonify({"error": str(error)}), 500
+            log_route_exception('get_enhanced_citation_visio_preview', error)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
 def get_document(user_id, doc_id):
     """Resolve raw metadata internally, after ordinary object authorization."""

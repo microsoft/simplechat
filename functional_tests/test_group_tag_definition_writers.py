@@ -137,6 +137,7 @@ def tag_environment():
             "GROUP_WRITE_CONFLICT_CODE": group.GROUP_WRITE_CONFLICT_CODE,
             "cosmos_group_documents_container": documents,
             "invalidate_group_search_cache": lambda group_id: events.append(("invalidate", group_id)),
+            "log_route_exception": lambda context, exc, extra=None: events.append(("route_error", context)),
         }
         routes = source_definitions(
             "route_backend_group_documents.py", ROUTE_MODULE_LEVEL,

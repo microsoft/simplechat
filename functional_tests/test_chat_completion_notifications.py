@@ -406,7 +406,7 @@ def test_frontend_wires_unread_dot_and_mark_read_flow():
     chats_css = os.path.join(repo_root, 'application', 'single_app', 'static', 'css', 'chats.css')
 
     required_checks = [
-        (main_list_js, 'fetch(`/api/conversations/${conversationId}/mark-read`, {'),
+        (main_list_js, 'fetch(`/api/conversations/${encodeURIComponent(conversationId)}/mark-read`, {'),
         (main_list_js, 'function createUnreadDotElement() {'),
         (main_list_js, 'setSidebarConversationUnreadState(conversationId, hasUnread);'),
         (main_list_js, 'markConversationRead(conversationId, { suppressErrorToast: true })'),

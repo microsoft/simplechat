@@ -720,8 +720,14 @@ def _next_stream_replay_sequence() -> tuple[str, int]:
 
 def _append_stream_session_event_fallback(
     cache_key, event_text, ttl_seconds=None, log_event_func=None, *, require_shared=False,
-    progress_chars: int | None = None,
+    progress_chars: int | None = None, progress_events: int | None = None,
 ):
+    """Append one replay element in one conditional patch.
+
+    A batched save passes several streamed pieces merged into one element, with
+    progress_events set to how many pieces it holds, so the shared counters still
+    count pieces rather than saves.
+    """
     expiration_timestamp = _get_expiration_timestamp(ttl_seconds)
     cache_entry_key = _get_stream_session_events_key(cache_key)
     doc_id = _build_cosmos_cache_doc_id(cache_entry_key)
@@ -744,7 +750,10 @@ def _append_stream_session_event_fallback(
     ]
     progress = {}
     if progress_chars is not None:
-        progress = {'streamed_content_events': 1, 'streamed_content_chars': progress_chars}
+        progress = {
+            'streamed_content_events': 1 if progress_events is None else progress_events,
+            'streamed_content_chars': progress_chars,
+        }
         append_operations.extend(
             {'op': 'incr', 'path': f'/{field}', 'value': value} for field, value in progress.items()
         )
@@ -856,6 +865,19 @@ def _append_stream_session_event_fallback(
             'progress': replay_progress,
             'field': field,
         }
+
+
+def get_local_stream_session_events(cache_key, start_index=0):
+    """Return the replay this worker writes from its own copy, or None when it has no copy.
+
+    Every Cosmos replay append stores the saved element list here, so the worker that
+    writes a stream can serve its reconnecting readers without reading the document back.
+    """
+    with _app_cache_lock:
+        entry = APP_STREAM_SESSION_EVENTS.get(cache_key)
+        if not entry or _is_expired(entry):
+            return None
+        return list((entry.get('value') or [])[int(start_index or 0):])
 
 
 def _get_stream_session_events_fallback(cache_key, start_index=0, log_event_func=None):
@@ -971,7 +993,7 @@ def _assign_fallback_cache_functions(log_event_func=None):
         cache_key,
         log_event_func=log_event_func,
     )
-    append_stream_session_event = lambda cache_key, event_text, ttl_seconds=None, *, require_shared=False, progress_chars=None: (
+    append_stream_session_event = lambda cache_key, event_text, ttl_seconds=None, *, require_shared=False, progress_chars=None, progress_events=None: (
         _append_stream_session_event_fallback(
             cache_key,
             event_text,
@@ -979,6 +1001,7 @@ def _assign_fallback_cache_functions(log_event_func=None):
             log_event_func=log_event_func,
             require_shared=require_shared,
             progress_chars=progress_chars,
+            progress_events=progress_events,
         )
     )
     get_stream_session_events = lambda cache_key, start_index=0: _get_stream_session_events_fallback(
@@ -1447,11 +1470,12 @@ def configure_app_cache(settings, redis_cache_endpoint=None, *, dependencies):
         get_stream_session_meta = lambda cache_key: _get_stream_session_meta_fallback(
             cache_key, log_event_func=log_event,
         )
-        append_stream_session_event = lambda cache_key, event_text, ttl_seconds=None, *, require_shared=False, progress_chars=None: (
+        append_stream_session_event = lambda cache_key, event_text, ttl_seconds=None, *, require_shared=False, progress_chars=None, progress_events=None: (
             _append_stream_session_event_fallback(
                 cache_key, event_text, ttl_seconds=ttl_seconds, log_event_func=log_event,
                 require_shared=require_shared,
                 progress_chars=progress_chars,
+                progress_events=progress_events,
             )
         )
         get_stream_session_events = lambda cache_key, start_index=0: _get_stream_session_events_fallback(

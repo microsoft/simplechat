@@ -70,6 +70,7 @@ from functions_chat_bootstrap_cache import (
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
+from functions_route_errors import log_route_exception
 
 logger = logging.getLogger(__name__)
 
@@ -1028,7 +1029,8 @@ def register_route_frontend_chats(bp):
         except PermissionError as access_error:
             return jsonify({'error': str(access_error)}), 403
         except Exception as read_error:
-            return jsonify({'error': f'Error reading conversation: {str(read_error)}'}), 500
+            log_route_exception('upload_file', read_error)
+            return jsonify({'error': 'Error reading conversation.'}), 500
 
         conversation_item = upload_context['conversation_item']
         conversation_id = upload_context['conversation_id']
@@ -1372,8 +1374,9 @@ def register_route_frontend_chats(bp):
                 cosmos_conversations_container.upsert_item(conversation_item)
 
             except Exception as e:
+                log_route_exception('upload_file', e)
                 return jsonify({
-                    'error': f'Error adding workspace-backed file to conversation: {str(e)}'
+                    'error': 'Error adding workspace-backed file to conversation.'
                 }), 500
             finally:
                 if temp_file_path and os.path.exists(temp_file_path):
@@ -1534,12 +1537,14 @@ def register_route_frontend_chats(bp):
                 try:
                     extracted_content = extract_word_text(temp_file_path, f'.{file_ext_nodot}')
                 except Exception as e:
-                    return jsonify({'error': f'Error extracting text from {filename}: {e}'}), 500
+                    log_route_exception('upload_file', e)
+                    return jsonify({'error': f'Error extracting text from {filename}.'}), 500
             elif file_ext_nodot == 'msg':
                 try:
                     extracted_content = extract_outlook_msg_text(temp_file_path)
                 except Exception as e:
-                    return jsonify({'error': f'Error extracting text from {filename}: {e}'}), 500
+                    log_route_exception('upload_file', e)
+                    return jsonify({'error': f'Error extracting text from {filename}.'}), 500
             elif file_ext_nodot == 'txt':
                 extracted_content  = extract_text_file(temp_file_path)
             elif file_ext_nodot == 'md':
@@ -1583,7 +1588,8 @@ def register_route_frontend_chats(bp):
                 return jsonify({'error': 'Unsupported file type'}), 400
 
         except Exception as e:
-            return jsonify({'error': f'Error processing file: {str(e)}'}), 500
+            log_route_exception('upload_file', e)
+            return jsonify({'error': 'Error processing file.'}), 500
         finally:
             os.remove(temp_file_path)
 
@@ -1774,8 +1780,9 @@ def register_route_frontend_chats(bp):
             cosmos_conversations_container.upsert_item(conversation_item)
 
         except Exception as e:
+            log_route_exception('upload_file', e)
             return jsonify({
-                'error': f'Error adding file to conversation: {str(e)}'
+                'error': 'Error adding file to conversation.'
             }), 500
 
         return jsonify({
@@ -1941,7 +1948,8 @@ def register_route_frontend_chats(bp):
             # Clean up on error
             if os.path.exists(temp_pdf_path):
                 os.remove(temp_pdf_path)
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('view_pdf', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
         finally:
             # Clean up the temp file after the request finishes
             # (You can also do this in an after_request or teardown block.)
