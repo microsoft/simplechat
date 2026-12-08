@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.96 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.95 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.93 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.92 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.90 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.78 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.76 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.75 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.74 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -503,6 +504,16 @@ This page includes the latest release notes inline. Older release sections are s
     *   Answers with no web evidence are checked exactly as before. Checks saved by earlier versions are not reused.
     *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_answer_gathering.py`, `functions_orchestration_registry.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
 
+### **(v1.0.95)**
+
+#### Bug Fixes
+
+*   **Calculations No Longer Stall on a Rule They Already Declared**
+    *   When a calculation's program had already declared a missing business rule and was returned for a different problem (for example, overlapping exchange-rate date ranges), the step could state the same rule again until it failed. Each refusal now includes the problem the last program was returned for: its category, check and details.
+    *   An overlapping date-range finding now names the colliding rows: their key values, start and end dates, and row positions, for up to five pairs. It also says how many pairs it left out. Before, it gave counts only.
+    *   When a calculation is retried after ending this way, the retry starts from the last program and the problem it was returned for, instead of the repeated rule statement.
+    *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `RUN19_CALCULATION_AUTHOR_DECLARED_RULE_LOOP_FIX.md`, `test_orchestration_run19_calculation_author.py`)
+
 ### **(v1.0.93)**
 
 #### New Features
@@ -703,19 +714,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   While the server says it goes on past a failed attempt (`turn_continues`), that attempt's reply hides its failure text and offers no Retry. Instead it says the answer is still being worked on and that another attempt is gathering more.
     *   If the server stops saying so, or no next attempt follows, the failure and its Retry controls show as before.
     *   (Ref: `orchestration.ts`, `orchestrationStore.ts`, `orchestrationController.ts`, `OrchestrationRecoveryNotice.tsx`, `MessageList.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_v2_orchestration_one_turn.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
-
-### **(v1.0.78)**
-
-#### Bug Fixes
-
-*   **A Large Native Read-On No Longer Loses The Answer**
-    *   In run 18, case NASA-16 read a PDF inventory of 119 records in 13 pages. Every page carried the document's whole accessibility report again, and the answer that cited them was larger than Cosmos DB's 2 MB item limit. The publication was refused and the answer was lost.
-    *   A native report read with a cursor now returns only the page being read and that page's audit facts. The report (metadata, styles, issues) and the document's facts come once, with the first call. The facts of all the pages merge into the same set as before, so the answer step still sees the whole inventory and the report once.
-    *   The server's read-on continues the inventory only. It no longer repeats the first call's stored page text or saved-cell reads (`page_number`, `sheet_name`, `cell_range`).
-    *   (Ref: `functions_search_service.py`, `functions_native_audit.py`, `functions_orchestration_actions.py`, `test_orchestration_native_read_on_message_size.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
-
-*   **Orchestrated Answers Store Large Tool Citations Apart From The Message**
-    *   Orchestration publication now stores each full tool citation in artifact records, as the chat route does. The message keeps compact citations that name them, so it stays under the 2 MB limit whatever the size of its sources. Every reader rebuilds the citations whole: the message API both UIs read, the agent-citation endpoint, exports, fork and delete.
-    *   The records are written before the guarded publication batch, under ids derived from the citations, so no saved message points at a missing record. A failed publication removes the records it wrote, and a republished answer removes the records it no longer names.
-    *   A failed publication is logged with the Cosmos status code, the sub-status, the failed batch operation and the sizes of the message and its records, and never with their content.
-    *   (Ref: `functions_orchestration_recovery.py`, `functions_message_artifacts.py`, `functions_orchestration_execution.py`, `test_orchestration_native_read_on_message_size.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
