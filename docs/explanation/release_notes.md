@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.97)**
+
+#### Bug Fixes
+
+*   **An Answer Is Given The Saved Workflow It States**
+    *   In run 19 (FAA-10) the user asked for a repeatable daily briefing while a saved workflow already did that. The planner was told to say so in the answer, so it planned one answer step with no inputs. That step was given nothing of the workflow and wrote that its inputs did not establish that the workflow existed. The selected files were not read.
+    *   A compose step now names the saved workflows it states in a new `workflows` argument, by their catalog handles. The planner sees that argument only when its workflows catalog lists one, so other requests plan exactly as before.
+    *   When the step runs, each named workflow is read as it is saved now. The answer is given its name, schedule, whether it is turned on, and its tasks' names and instructions, with no ids. The answer check reads the same values as a source.
+    *   The plan check refuses a handle the catalog did not offer (`compose_workflow_unknown`). It also refuses a step whose knowledge basis is general knowledge, under which a stated source needs no support (`compose_workflows_general_knowledge`). Both go back to the planner to correct.
+    *   When a saved workflow already does what the user asks and they have not said which they want, the planner now asks: use that workflow, or create a new one. Either way, a recurring request still gets its preview of the current period.
+    *   A compose step that names no saved workflow keeps the checkpoint fingerprint an earlier version saved, so a run waiting across the upgrade still resumes.
+    *   (Ref: `functions_orchestration_registry.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_checkpoints.py`, `ORCHESTRATION_EXISTING_WORKFLOW_ANSWER_FIX.md`, `test_orchestration_existing_workflow_answer.py`)
+
 ### **(v1.0.96)**
 
 #### Bug Fixes
