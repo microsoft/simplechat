@@ -931,6 +931,40 @@ def _workflow_source_keys(workflow):
     return keys
 
 
+# Placeholder a File Sync workflow's document action holds for the document each run syncs.
+_DYNAMIC_DOCUMENT_ID = '__dynamic_file_sync_document__'
+# The most document ids the server-only handle record keeps for one saved workflow (from 1.0.113).
+WORKFLOW_RECORD_MAX_DOCUMENTS = 100
+
+
+def _workflow_document_ids(workflow):
+    """The ids of the documents a saved workflow reads, as it is saved (from 1.0.113).
+
+    Its shared reference inputs and each task's document action name them. Kept only in the
+    server-side handle record, never in the planner-facing catalog: the plan check reads them to
+    find which of the turn's selected sources a workflow the answer names uses (run 20, FAA-10).
+    """
+    document_ids = []
+    for reference in workflow.get('reference_inputs') or ():
+        if isinstance(reference, dict):
+            document_ids.append(reference.get('document_id'))
+    for task in workflow.get('tasks') or ():
+        action = task.get('document_action') if isinstance(task, dict) else None
+        if not isinstance(action, dict):
+            continue
+        document_ids.extend(action.get('document_ids') if isinstance(action.get('document_ids'), list) else ())
+        document_ids.extend(
+            action.get('right_document_ids') if isinstance(action.get('right_document_ids'), list) else (),
+        )
+        document_ids.append(action.get('left_document_id'))
+    kept = []
+    for value in document_ids:
+        document_id = _record_id(value, DOCUMENT_ID_MAX_LENGTH)
+        if document_id and document_id != _DYNAMIC_DOCUMENT_ID and document_id not in kept:
+            kept.append(document_id)
+    return kept[:WORKFLOW_RECORD_MAX_DOCUMENTS]
+
+
 def _match_text(value):
     """Casefolded text with whitespace runs collapsed, for finding a workflow's name in a request."""
     if not isinstance(value, str):
@@ -986,7 +1020,7 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
             entry['one_time'] = True
         entries.append({
             'entry': entry,
-            'record': {'id': workflow_id},
+            'record': {'id': workflow_id, 'document_ids': _workflow_document_ids(workflow)},
             'snapshot': {
                 'name': name,
                 'trigger_type': trigger_type,

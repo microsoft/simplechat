@@ -22361,7 +22361,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a5290b19f0805bbfa601172de1a7f022e9b46d63a35aa244d493ed7ba8e9bc52"
+        "module_sha256": "dc81fcd8e1a42976c9738da984a44c39b232212e46b441bc2fd025a1938fec2d"
       },
       "classification": "sdk-compatible",
       "contract": "Enabled global-agent discovery materializes plain cross-partition query rows; nested catalog shape checks do not consume a point wrapper.",
@@ -22382,7 +22382,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a5290b19f0805bbfa601172de1a7f022e9b46d63a35aa244d493ed7ba8e9bc52"
+        "module_sha256": "dc81fcd8e1a42976c9738da984a44c39b232212e46b441bc2fd025a1938fec2d"
       },
       "classification": "sdk-compatible",
       "contract": "Projected personal-agent query rows are plain dictionaries materialized into a list in the user partition; no point document reaches the planning catalog.",
@@ -22403,7 +22403,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a5290b19f0805bbfa601172de1a7f022e9b46d63a35aa244d493ed7ba8e9bc52"
+        "module_sha256": "dc81fcd8e1a42976c9738da984a44c39b232212e46b441bc2fd025a1938fec2d"
       },
       "classification": "sdk-compatible",
       "contract": "The explicit workflow-id selection returns a list of plain query rows from the user partition, or an empty list before storage for an empty selection. Review 1.0.97: only the docstring changed, which now names its second reader, existing_workflow_reports; the query, its partition and the rows it returns are unchanged, and that reader reads the same plain rows (it keeps those whose user_id matches and that are not being deleted).",
@@ -22424,7 +22424,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a5290b19f0805bbfa601172de1a7f022e9b46d63a35aa244d493ed7ba8e9bc52"
+        "module_sha256": "dc81fcd8e1a42976c9738da984a44c39b232212e46b441bc2fd025a1938fec2d"
       },
       "classification": "sdk-compatible",
       "contract": "The bounded personal-workflow catalog is a list of plain projected query rows in the user partition, not a point-response normalization boundary.",
