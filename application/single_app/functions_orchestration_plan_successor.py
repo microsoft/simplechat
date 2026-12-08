@@ -47,7 +47,8 @@ from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
 from functions_orchestration_schema import (
-    PlanValidationError, plan_document_ids, safe_failure, validate_generated_plan_tabular_admission,
+    ANSWER_STATES_GAP_CODE, PlanValidationError, plan_document_ids, safe_failure,
+    validate_generated_plan_tabular_admission,
 )
 
 PLAN_REVISION_CODE = 'plan_revision_invalid'
@@ -320,9 +321,6 @@ class PlanRevision:
         self._wider_told = False
         self.declared_not_delivered = []
         self._not_delivered_invalid = False
-        # Imported here, not at the top, as in ``_same_step``: the planner loads this module.
-        from functions_orchestration_progress import ANSWER_STATES_GAP_CODE
-
         # The steps whose prepared answer the attempt holds because it states a gap in what was
         # gathered (functions_orchestration_progress.answer_held). A plan that follows one must
         # gather again (``require_gather``; from 1.0.96).

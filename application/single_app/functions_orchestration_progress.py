@@ -34,7 +34,7 @@ from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
     external_effect_capability_ids, get_capability,
 )
-from functions_orchestration_schema import failure_is_transient
+from functions_orchestration_schema import ANSWER_STATES_GAP_CODE, failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
 from functions_task_completeness import CORRECTION_REPEATED
 
@@ -55,7 +55,6 @@ PLAN_REVISION_SETTING = 'enable_chat_orchestration_plan_revision'
 # An answer that states a gap in what was gathered is held, and the planner is asked for a
 # plan that gathers more (from 0.261.555). Off unless an administrator turns it on.
 GATHER_AGAIN_SETTING = 'enable_chat_orchestration_gather_again'
-ANSWER_STATES_GAP_CODE = 'answer_states_gap'
 # Why an attempt may not hold an answer that states a gap, one code for each condition of
 # ``gather_again_decision`` (from 1.0.96). Before, every one was recorded as
 # ``attempt_not_admitted``, and run 19 could not tell a plan with nothing that gathers from a
