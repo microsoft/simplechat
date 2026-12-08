@@ -12,6 +12,22 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Admin connection tests and plugin health checks still show the service's own error, so an administrator can see why a connection failed.
     *   The chat page's fetch URLs encode the conversation ID, the V2 draft rebase refuses a field path that names an object prototype, and nine GitHub workflows now set their token permissions: read-only, except that the release notes check can also comment on pull requests.
     *   (Ref: `functions_route_errors.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_enhanced_citations.py`, `route_backend_control_center.py`, `chat-conversations.js`, `chat-collaboration.js`, `rebaseDraft.ts`, `CODE_SCANNING_MEDIUM_SEVERITY_FIX.md`)
+### **(v1.0.102)**
+
+#### Bug Fixes
+
+*   **An Agent Gets One More Round After A Call It Could Have Corrected**
+    *   In run 19 (AGT-02), an agent named a Yamcs parameter in words. The refusal listed the qualified names, including the one it needed, but the agent answered without calling again, so the value was never read.
+    *   Now, when the results of the agent's last round of calls include a call refused for its arguments and the agent replies without another call, the reply is held. The agent is given the typed finding `argument_refusal_not_acted_on` with the refused call, its arguments and the correction the action gave, and continues the same thread. Whatever it writes next stands, whether it calls again or writes the same reply.
+    *   Given at most once per agent turn, also across a form. A streamed reply that is held is never shown. A reply after a call that was not refused is delivered as before.
+    *   Applies to classic chat agents, orchestration agent steps and delegated agents. It is recorded in the turn ledger, in telemetry (codes and counts only) and in the chat message's `agent_runtime` metadata.
+    *   (Ref: `functions_agent_refusal_round.py`, `functions_action_credential_continuation.py`, `agent_delegation_runtime.py`, `AGENT_ARGUMENT_REFUSAL_ROUND_FIX.md`, `test_agent_argument_refusal_round.py`)
+
+*   **Actions Say What Is Valid When They Refuse A Call's Arguments**
+    *   One shared shape for a call an action refused because of its arguments: `error_type: invalid_argument`, the argument, the check's code, and what is valid (allowed values, qualified names, the expected format or the tool's input schema), taken from the action's own configuration and checks.
+    *   Yamcs uses it with the same answer as before. Databricks, Snowflake, Tableau, MCP and SQL query now answer the argument checks they already made in this shape, before any outside call, instead of `error_type: validation` (or, for SQL query, a raised error).
+    *   (Ref: `functions_argument_refusal.py`, `databricks_plugin.py`, `snowflake_plugin.py`, `tableau_plugin.py`, `mcp_plugin.py`, `sql_query_plugin.py`, `yamcs_plugin.py`, `test_action_argument_refusals.py`)
+
 ### **(v1.0.101)**
 
 #### Bug Fixes

@@ -15,11 +15,13 @@ from functions_action_manifest import (
     is_retired_mcp_stdio,
     resolve_action_type,
 )
+from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_mcp_operations import (
     MCP_PLUGIN_TYPE,
     McpRuntimeError,
     classify_mcp_exception,
+    mcp_tool_argument_schema,
     normalize_mcp_additional_fields,
     normalize_mcp_tool_metadata,
     normalize_mcp_tool_call_arguments,
@@ -38,7 +40,14 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
 
 
 class McpPlugin(BasePlugin):
-    """Model Context Protocol action descriptor."""
+    """Model Context Protocol action descriptor.
+
+    A call refused for its arguments (no tool name, a tool this action does not admit, or
+    arguments that fail the tool's input schema) is answered as an argument refusal
+    (``functions_argument_refusal``) that names the argument, the check's code and what is
+    valid: the tools this action can call, or the tool's input schema (from 1.0.102). A tool
+    with no usable schema is a configuration fault and keeps its validation error.
+    """
 
     def __init__(
         self, manifest: Optional[Dict[str, Any]] = None, *, origin: Optional[McpActionOrigin] = None
@@ -201,28 +210,31 @@ class McpPlugin(BasePlugin):
                 "retryable": False,
             }
         normalized_tool_name = str(tool_name or "").strip()
-        if not normalized_tool_name:
-            return {
-                "success": False,
-                "error": "tool_name is required",
-                "error_type": "validation",
-            }
-
         configured_tool_names = {tool.get("original_name") for tool in self._tools}
+        # The tools a call can name: the configured tools, or the allowed names when none are.
+        callable_tool_names = sorted(name for name in (configured_tool_names or self._allowed_tool_names) if name)
+        valid_tool_names = {"allowed_values": callable_tool_names} if callable_tool_names else {}
+        if not normalized_tool_name:
+            return argument_refusal(
+                "tool_name is required", code="tool_name_required", argument="tool_name", **valid_tool_names,
+            )
+
         if self._allowed_tool_names and normalized_tool_name not in self._allowed_tool_names and normalized_tool_name not in configured_tool_names:
-            return {
-                "success": False,
-                "error": f"Tool '{normalized_tool_name}' is not allowed for this MCP action.",
-                "error_type": "not_allowed",
-                "allowed_tools": sorted(self._allowed_tool_names),
-            }
+            return argument_refusal(
+                f"Tool '{normalized_tool_name}' is not allowed for this MCP action.",
+                code="tool_not_allowed",
+                argument="tool_name",
+                **valid_tool_names,
+                allowed_tools=sorted(self._allowed_tool_names),
+            )
         if configured_tool_names and normalized_tool_name not in configured_tool_names:
-            return {
-                "success": False,
-                "error": f"Tool '{normalized_tool_name}' is not configured for this MCP action.",
-                "error_type": "not_configured",
-                "configured_tools": sorted(configured_tool_names),
-            }
+            return argument_refusal(
+                f"Tool '{normalized_tool_name}' is not configured for this MCP action.",
+                code="tool_not_configured",
+                argument="tool_name",
+                **valid_tool_names,
+                configured_tools=sorted(configured_tool_names),
+            )
         configured_tool = next(
             (tool for tool in self._tools if tool.get("original_name") == normalized_tool_name),
             None,
@@ -233,6 +245,15 @@ class McpPlugin(BasePlugin):
         )
         if self._additional_fields.get("validate_tool_arguments"):
             validation_errors = validate_mcp_tool_arguments(configured_tool, normalized_arguments)
+            input_schema = mcp_tool_argument_schema(configured_tool)
+            if validation_errors and input_schema is not None:
+                return argument_refusal(
+                    "MCP tool arguments failed input schema validation.",
+                    code="arguments_failed_input_schema",
+                    argument="arguments",
+                    input_schema=input_schema,
+                    validation_errors=validation_errors,
+                )
             if validation_errors:
                 return {
                     "success": False,

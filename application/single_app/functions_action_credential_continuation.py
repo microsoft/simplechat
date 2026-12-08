@@ -8,6 +8,11 @@ A chat agent's reply that would end its invocation before it consulted its own
 sources is given back to it with the typed finding ``knowledge_not_consulted``, as
 its question would be (``knowledge_finding_due``). It continues the same thread;
 nothing is run again.
+
+A reply that follows a call its function refused for its arguments is given back to it once
+with ``argument_refusal_not_acted_on`` and the correction the function gave
+(``functions_agent_refusal_round``, from 1.0.102). Every agent invocation run here has it, with
+or without a journal: the chat agent, an orchestration step's agent and a delegated agent.
 """
 
 from contextlib import aclosing, contextmanager
@@ -26,6 +31,7 @@ from action_credential_contracts import ActionCredentialError
 from agent_interaction_contracts import find_agent_interaction, agent_tool_call_id, UserInputError
 from agent_execution_context import current_agent_execution, current_workflow_identity
 from functions_action_manifest import get_action_origin
+from functions_agent_refusal_round import ARGUMENT_REFUSAL_NOT_ACTED_ON_CODE, refusal_round
 import functions_action_credential_state as state
 from functions_action_credentials import _continuation, authorize_conversation
 
@@ -147,6 +153,24 @@ def _reply_finding(journal):
     journal.findings.append(KNOWLEDGE_NOT_CONSULTED_CODE)
     return ChatMessageContent(
         role=AuthorRole.SYSTEM, content=content, metadata={FINDING_MARKER: KNOWLEDGE_NOT_CONSULTED_CODE},
+    )
+
+
+def _refusal_finding(journal, rounds):
+    """The correction given in place of a reply that followed a refused call, or ``None``.
+
+    Given once per agent turn, as a thread message the agent continues from, as
+    ``_reply_finding`` gives its finding. Never while the turn waits on a person or has failed.
+    """
+    if journal is not None and (journal.pending is not None or journal.failure is not None):
+        return None
+    content = rounds.give()
+    if content is None:
+        return None
+    if journal is not None:
+        journal.findings.append(ARGUMENT_REFUSAL_NOT_ACTED_ON_CODE)
+    return ChatMessageContent(
+        role=AuthorRole.SYSTEM, content=content, metadata={FINDING_MARKER: ARGUMENT_REFUSAL_NOT_ACTED_ON_CODE},
     )
 
 
@@ -430,28 +454,46 @@ async def _prepare_agent(journal, agent, messages, kwargs):
 
 async def invoke_credential_agent(agent, messages, **kwargs):
     journal = _journal_for(agent, messages)
-    if journal is None:
-        return await _invoke_agent(agent, messages=messages, **kwargs)
-    with journal.scope():
-        loaded = journal.load()
-        if loaded is not None and journal.loaded.get("completed"):
-            return ChatMessageContent(role="assistant", content=journal.loaded["response"] or "")
-        thread, kwargs = await _prepare_agent(journal, agent, messages, kwargs)
-        result = await _invoke_agent(agent, **kwargs)
-        finding = _reply_finding(journal)
-        if finding is not None:
-            # The reply ended the invocation before the agent consulted its sources: it
-            # continues from its reply and the finding, and its next reply is the result.
-            result = await _invoke_agent(agent, **{**kwargs, "messages": [finding]})
-        if journal.failure:
-            raise journal.failure
-        journal.collect_sources()
-        history = ChatHistory(messages=[message async for message in thread.get_messages()])
-        if journal.pending or journal.loaded:
-            journal.save(history, completed=journal.pending is None, response=str(result) if result is not None else "")
-        if journal.pending:
-            raise journal.pending
-        return result
+    with refusal_round(agent) as rounds:
+        if journal is None:
+            result = await _invoke_round(agent, rounds, messages=messages, **kwargs)
+            thread = getattr(result, "thread", None)
+            finding = _refusal_finding(None, rounds) if thread is not None else None
+            if finding is not None:
+                # The reply followed a refused call: the agent continues from its reply and the
+                # correction, and its next reply is the result.
+                result = await _invoke_round(agent, rounds, **{**kwargs, "messages": [finding], "thread": thread})
+            return result
+        with journal.scope():
+            loaded = journal.load()
+            if loaded is not None and journal.loaded.get("completed"):
+                return ChatMessageContent(role="assistant", content=journal.loaded["response"] or "")
+            thread, kwargs = await _prepare_agent(journal, agent, messages, kwargs)
+            rounds.restore(journal.findings)
+            result = await _invoke_round(agent, rounds, **kwargs)
+            finding = _reply_finding(journal)
+            if finding is not None:
+                # The reply ended the invocation before the agent consulted its sources: it
+                # continues from its reply and the finding, and its next reply is the result.
+                result = await _invoke_round(agent, rounds, **{**kwargs, "messages": [finding]})
+            finding = _refusal_finding(journal, rounds)
+            if finding is not None:
+                result = await _invoke_round(agent, rounds, **{**kwargs, "messages": [finding]})
+            if journal.failure:
+                raise journal.failure
+            journal.collect_sources()
+            history = ChatHistory(messages=[message async for message in thread.get_messages()])
+            if journal.pending or journal.loaded:
+                journal.save(history, completed=journal.pending is None, response=str(result) if result is not None else "")
+            if journal.pending:
+                raise journal.pending
+            return result
+
+
+async def _invoke_round(agent, rounds, **kwargs):
+    result = await _invoke_agent(agent, **kwargs)
+    rounds.note_reply(result)
+    return result
 
 
 async def _invoke_agent(agent, **kwargs):
@@ -469,48 +511,74 @@ async def _invoke_agent(agent, **kwargs):
 
 async def stream_credential_agent(agent, messages, **kwargs):
     journal = _journal_for(agent, messages)
-    if journal is None:
-        async with aclosing(agent.invoke_stream(messages=messages, **kwargs)) as stream:
-            async for result in stream:
-                yield result
-        return
-    with journal.scope():
-        loaded = journal.load()
-        if loaded is not None and journal.loaded.get("completed"):
-            yield ChatMessageContent(role="assistant", content=journal.loaded["response"] or "")
-            return
-        thread, kwargs = await _prepare_agent(journal, agent, messages, kwargs)
-        held = []
-        async with aclosing(agent.invoke_stream(**kwargs)) as stream:
-            async for result in stream:
-                if journal.pending is not None or journal.failure is not None:
-                    continue
-                if _knowledge_finding_due(journal) is not None:
-                    # Held while the agent has not consulted its sources: if its reply ends the
-                    # stream first, the reply goes back to it with the finding (from 1.0.90).
-                    held.append(result)
-                    continue
-                while held:
-                    yield held.pop(0)
-                yield result
-        finding = _reply_finding(journal)
-        if finding is None:
-            while held:
-                yield held.pop(0)
-        else:
-            held.clear()
-            async with aclosing(agent.invoke_stream(**{**kwargs, "messages": [finding]})) as stream:
-                async for result in stream:
-                    if journal.pending is None and journal.failure is None:
+    with refusal_round(agent) as rounds:
+        if journal is None:
+            round_kwargs = {"messages": messages, **kwargs}
+            while round_kwargs is not None:
+                held, thread = [], None
+                async with aclosing(agent.invoke_stream(**round_kwargs)) as stream:
+                    async for result in stream:
+                        thread = getattr(result, "thread", None) or thread
+                        rounds.note_reply(result)
+                        if rounds.due():
+                            # Held while the reply follows a refused call: if the reply ends the
+                            # stream, it goes back to the agent with the correction (1.0.102).
+                            held.append(result)
+                            continue
+                        while held:
+                            yield held.pop(0)
                         yield result
-        if journal.failure:
-            raise journal.failure
-        journal.collect_sources()
-        history = ChatHistory(messages=[message async for message in thread.get_messages()])
-        if journal.pending or journal.loaded:
-            journal.save(
-                history, completed=journal.pending is None,
-                response=history.messages[-1].content if journal.pending is None and history.messages else None,
-            )
-        if journal.pending:
-            raise journal.pending
+                finding = _refusal_finding(None, rounds) if thread is not None else None
+                if finding is None:
+                    while held:
+                        yield held.pop(0)
+                    round_kwargs = None
+                else:
+                    held.clear()
+                    round_kwargs = {**kwargs, "messages": [finding], "thread": thread}
+            return
+        with journal.scope():
+            loaded = journal.load()
+            if loaded is not None and journal.loaded.get("completed"):
+                yield ChatMessageContent(role="assistant", content=journal.loaded["response"] or "")
+                return
+            thread, kwargs = await _prepare_agent(journal, agent, messages, kwargs)
+            rounds.restore(journal.findings)
+            round_kwargs = kwargs
+            while round_kwargs is not None:
+                held = []
+                async with aclosing(agent.invoke_stream(**round_kwargs)) as stream:
+                    async for result in stream:
+                        if journal.pending is not None or journal.failure is not None:
+                            continue
+                        rounds.note_reply(result)
+                        if _knowledge_finding_due(journal) is not None or rounds.due():
+                            # Held while the agent has not consulted its sources (from 1.0.90), or
+                            # while the reply follows a refused call (from 1.0.102): if the reply
+                            # ends the stream first, it goes back to the agent with the finding.
+                            held.append(result)
+                            continue
+                        while held:
+                            yield held.pop(0)
+                        yield result
+                finding = _reply_finding(journal)
+                if finding is None:
+                    finding = _refusal_finding(journal, rounds)
+                if finding is None:
+                    while held:
+                        yield held.pop(0)
+                    round_kwargs = None
+                else:
+                    held.clear()
+                    round_kwargs = {**kwargs, "messages": [finding]}
+            if journal.failure:
+                raise journal.failure
+            journal.collect_sources()
+            history = ChatHistory(messages=[message async for message in thread.get_messages()])
+            if journal.pending or journal.loaded:
+                journal.save(
+                    history, completed=journal.pending is None,
+                    response=history.messages[-1].content if journal.pending is None and history.messages else None,
+                )
+            if journal.pending:
+                raise journal.pending
