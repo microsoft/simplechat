@@ -26,7 +26,9 @@ from azure.cosmos import exceptions
 from functions_control_center_dashboard import CONTROL_CENTER_ACTION_TYPE
 from functions_orchestration_invocation_capture import OrchestrationInvocationControlError
 from functions_orchestration_schema import build_failure, step_input_specs
-from functions_orchestration_registry import build_planner_capability_projection, get_capability
+from functions_orchestration_registry import (
+    COMPOSE_WORKFLOWS_ARGUMENT, build_planner_capability_projection, get_capability,
+)
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, ResultRef, TaskResult, canonical_bytes, digest as validate_result_digest,
 )
@@ -369,6 +371,17 @@ def _legacy_compose_capability_inputs(schema):
     return projected
 
 
+def _compose_inputs_without_workflows(schema):
+    """Compose's argument contract without "workflows", for a step that names no saved workflow.
+
+    The argument is from 1.0.97. Leaving it out keeps the fingerprint of a compose step saved by
+    an earlier version, so a run that waits across the upgrade still resumes.
+    """
+    projected = deepcopy(schema)
+    (projected.get('properties') or {}).pop(COMPOSE_WORKFLOWS_ARGUMENT, None)
+    return projected
+
+
 def step_input_fingerprint(step, context, binding, *, settings=None):
     """The exact inputs, request, model, settings and capability one step ran with."""
     references = {}
@@ -435,6 +448,8 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
         capability_binding['inputs'] = _legacy_compose_capability_inputs(
             capability_binding.get('inputs'),
         )
+    if step['capability_id'] == 'compose' and COMPOSE_WORKFLOWS_ARGUMENT not in arguments:
+        capability_binding['inputs'] = _compose_inputs_without_workflows(capability_binding.get('inputs'))
     return fingerprint({
         'plan_contract_version': 2,
         'step': effective_plan({'planner_contract_version': 2, 'steps': [step]})[0],
