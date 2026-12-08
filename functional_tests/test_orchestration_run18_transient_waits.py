@@ -2,7 +2,7 @@
 # test_orchestration_run18_transient_waits.py
 """
 Functional test for run 18's model rate limits, repeated answer corrections and web searches that stayed unavailable.
-Version: 1.0.89
+Version: 1.0.108
 Implemented in: 1.0.89
 
 This test ensures that:
@@ -132,7 +132,9 @@ def test_a_rate_limit_that_stays_settles_the_step_failed_and_transient(harness, 
     schema = importlib.import_module("functions_orchestration_schema")
     waits = []
     monkeypatch.setattr(executor, "_pause_before_retry", lambda cancel, delay=None: waits.append(delay) or True)
-    harness.create([compose_step("prepare")], replies=[_rate_limit(), _rate_limit()])
+    # From 1.0.108 the step waits again while the waits fit in its budget: three minutes,
+    # three waits of a minute, and four requests in all.
+    harness.create([compose_step("prepare")], replies=[_rate_limit()] * 4)
     harness.prepare().execute()
     saved, steps = _settled(harness)
     assert saved["status"] == "failed"
@@ -140,7 +142,7 @@ def test_a_rate_limit_that_stays_settles_the_step_failed_and_transient(harness, 
     # Settled, never left running, with the typed transient code.
     assert step["status"] == "failed"
     assert step["failure"]["code"] == "provider_rate_limited" and schema.failure_is_transient(step["failure"])
-    assert waits == [60] and len(harness.model_calls) == 2
+    assert waits == [60, 60, 60] and len(harness.model_calls) == 4
     assert "model_request_failed" not in json.dumps(saved)
     # Before 1.0.89 the step stayed running and recovery read "result commit unconfirmed".
     projection = harness.recovery.recovery_projection(saved)
@@ -177,12 +179,13 @@ def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkey
     monkeypatch.setattr(planner, "_call_planner", calls)
     plan_request()
     assert calls.call_count == 2 and waits == [20]
-    # A second limit ends planning as before, after one wait.
-    calls = Mock(side_effect=[_rate_limit(), _rate_limit()])
+    # A limit that outlasts the wait budget ends planning (from 1.0.108: three waits of a
+    # minute; before, one).
+    calls = Mock(side_effect=[_rate_limit()] * 4)
     monkeypatch.setattr(planner, "_call_planner", calls)
     with pytest.raises(planner.PlannerError):
         plan_request()
-    assert calls.call_count == 2 and waits == [20, 60]
+    assert calls.call_count == 4 and waits == [20, 60, 60, 60]
     # A request the provider judged is not waited on.
     openai = importlib.import_module("openai")
     refused = openai.BadRequestError(
@@ -192,7 +195,7 @@ def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkey
     monkeypatch.setattr(planner, "_call_planner", calls)
     with pytest.raises(planner.PlannerError):
         plan_request()
-    assert calls.call_count == 1 and waits == [20, 60]
+    assert calls.call_count == 1 and waits == [20, 60, 60, 60]
     # Nor is a timeout: the SDK's own retry already made it again, and the planner's call
     # used its whole time budget. Only a limit or an outage is waited out.
     timed_out = openai.APITimeoutError(request=httpx.Request("POST", "https://offline.invalid"))
@@ -200,11 +203,11 @@ def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkey
     monkeypatch.setattr(planner, "_call_planner", calls)
     with pytest.raises(planner.PlannerError):
         plan_request()
-    assert calls.call_count == 1 and waits == [20, 60]
+    assert calls.call_count == 1 and waits == [20, 60, 60, 60]
     outage = Mock(side_effect=[_rate_limit(status=503), (json.dumps(plan), usage)])
     monkeypatch.setattr(planner, "_call_planner", outage)
     plan_request()
-    assert outage.call_count == 2 and waits == [20, 60, 1.5]
+    assert outage.call_count == 2 and waits == [20, 60, 60, 60, 1.5]
 
 
 def test_the_wait_helper_takes_an_injected_clock():

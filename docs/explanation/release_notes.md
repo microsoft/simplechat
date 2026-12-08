@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.108)**
+
+#### Bug Fixes
+
+*   **A Rate-Limit Burst No Longer Loses A Turn, A Check Or A Step**
+    *   Every model call now follows one wait policy. When the model service says to come back later (a rate limit or an outage), the call waits the time the service asked, or a minute for a limit, and tries again. It keeps trying while the waits fit in a three-minute budget per call site. Before, a call waited once and then failed.
+    *   In beta run 20, one two-minute burst of 429s lost a turn that was never planned, and ended an answer check as unavailable. Planning now waits inside its own stream: the page shows "The model service asked to wait; trying again in N seconds," and Cancel stops the wait.
+    *   This applies to planning, a step's retry in place, the answer check and its corrections, and classic chat's answer. A wait longer than a step has left is not started. A request the service rejected is never retried.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `functions_task_completeness.py`, `PROVIDER_WAIT_BUDGET_FIX.md`, `test_orchestration_run20_provider_wait_budget.py`)
 ### **(v1.0.106)**
 
 #### Bug Fixes
