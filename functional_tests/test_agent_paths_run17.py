@@ -29,10 +29,13 @@ CHAT_ROUTE_FILE = SINGLE_APP_DIR / "route_backend_chats.py"
 sys.path.insert(0, str(SINGLE_APP_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from semantic_kernel import Kernel  # noqa: E402
+from semantic_kernel.functions import kernel_function  # noqa: E402
 from agent_interaction_contracts import (  # noqa: E402
     AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE, REPLY_NO_FILE_NOTE,
 )
 from functions_generated_file_exports import has_generated_file_output  # noqa: E402
+from action_runtime_contracts import register_action_plugin  # noqa: E402
 from functions_action_manifest import bind_action_origin  # noqa: E402
 from functions_agent_turn_scope import describe_agent_scope  # noqa: E402
 from functions_assigned_knowledge import describe_assigned_knowledge  # noqa: E402
@@ -63,16 +66,19 @@ class _ActionPlugin:
     def __init__(self, manifest):
         self.manifest = manifest
 
-    def search(self):
-        return None
+    @kernel_function(description="Search documents.")
+    def search(self) -> str:
+        return ""
 
-    def read(self):
-        return None
+    @kernel_function(description="Read a document.")
+    def read(self) -> str:
+        return ""
 
 
 class _BuiltInPlugin:
-    def now(self):
-        return None
+    @kernel_function(description="The current time.")
+    def now(self) -> str:
+        return ""
 
 
 def _kernel():
@@ -80,18 +86,12 @@ def _kernel():
         "id": "action-1", "name": "document_search", "type": "document_search",
         "description": "Search and read documents in my personal workspace.",
     }, "personal", "owner")
-    action = _ActionPlugin(manifest)
-    built_in = _BuiltInPlugin()
-
-    def plugin(instance, names):
-        return SimpleNamespace(functions={
-            name: SimpleNamespace(method=getattr(instance, name)) for name in names
-        })
-
-    return SimpleNamespace(plugins={
-        "document_search": plugin(action, ["search", "read"]),
-        "Time": plugin(built_in, ["now"]),
-    })
+    kernel = Kernel()
+    # Registered as the loader registers a configured action; the built-in plugin is added
+    # directly, as the loader adds the application's own plugins.
+    register_action_plugin(kernel, _ActionPlugin(manifest), manifest)
+    kernel.add_plugin(_BuiltInPlugin(), plugin_name="Time")
+    return kernel
 
 
 def _agent():
@@ -126,7 +126,7 @@ def test_scope_lists_only_attached_actions_as_callable():
     assert scope["actions"] == [{
         "name": "document_search", "type": "document_search",
         "description": "Search and read documents in my personal workspace.",
-        "callable": True, "functions": ["search", "read"],
+        "callable": True, "functions": ["read", "search"],
     }]
     assert scope["assigned_knowledge"]["enabled"] is False
     # A request-owned facade forwards to its agent; a plain dict is not a loaded agent.
