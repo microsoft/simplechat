@@ -469,7 +469,7 @@ def test_a_rename_after_a_document_failed_finishes_when_repeated(env):
     seed_tagged_documents(env)
     env.documents.fail_on.add("d2")
     payload, status = rename(env)
-    # The store error is logged; the response carries a fixed message, not the exception text (1.0.94).
+    # The store error is logged; the response carries a fixed message, not the exception text (1.0.105).
     assert status == 500 and payload == {"error": "An unexpected error occurred. Try again, or contact an administrator if it continues."}
     assert any(event[0] == "route_error" for event in env.events)
     assert definitions(env) == {"gamma": DEFINED}
@@ -556,7 +556,7 @@ def test_a_delete_after_a_document_failed_finishes_when_repeated(env):
     seed_tagged_documents(env)
     env.documents.fail_on.add("d2")
     payload, status = delete(env)
-    # The store error is logged; the response carries a fixed message, not the exception text (1.0.94).
+    # The store error is logged; the response carries a fixed message, not the exception text (1.0.105).
     assert status == 500 and payload == {"error": "An unexpected error occurred. Try again, or contact an administrator if it continues."}
     assert any(event[0] == "route_error" for event in env.events)
     assert definitions(env) == {} and env.documents.tags()["d2"] == ["alpha", "beta"]

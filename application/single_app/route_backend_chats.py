@@ -572,6 +572,9 @@ from functions_message_deletion import (
     is_soft_deleted_message,
 )
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
+from functions_orchestration_model_failures import (
+    PROVIDER_WAIT_CANCELLED, call_after_provider_wait_with_notice, provider_wait_failure,
+)
 from functions_message_visual_styles import (
     UNSET as VISUAL_STYLE_HEIGHT_UNSET,
     VisualStyleError,
@@ -28072,38 +28075,61 @@ def register_route_backend_chats(bp):
 
                         final_model_used = gpt_model
 
-                        try:
-                            stream_params['messages'] = _fit_direct_chat_persona_context(
-                                stream_params['messages'],
-                                client=gpt_client,
-                                model_name=gpt_model,
-                                provider=gpt_provider,
-                                output_tokens=(
-                                    stream_params.get('max_completion_tokens')
-                                    or stream_params.get('max_tokens')
-                                ),
-                            )
-                            stream, reasoning_resolution = _create_chat_completion_with_reasoning(
-                                gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
-                            )
-                        except Exception as vision_stream_error:
-                            if not current_turn_images_attached:
-                                raise
-                            log_event(
-                                '[CHAT_API] Current-turn vision payload failed; retrying the streaming model call without images.',
-                                extra={
-                                    'conversation_id': conversation_id,
-                                    'user_id': user_id,
-                                    'model': gpt_model,
-                                    'error_type': type(vision_stream_error).__name__,
-                                },
-                                level=logging.WARNING,
-                                debug_only=True,
-                            )
-                            stream_params['messages'] = fitted_text_messages
-                            stream, reasoning_resolution = _create_chat_completion_with_reasoning(
-                                gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
-                            )
+                        def create_answer_stream():
+                            try:
+                                stream_params['messages'] = _fit_direct_chat_persona_context(
+                                    stream_params['messages'],
+                                    client=gpt_client,
+                                    model_name=gpt_model,
+                                    provider=gpt_provider,
+                                    output_tokens=(
+                                        stream_params.get('max_completion_tokens')
+                                        or stream_params.get('max_tokens')
+                                    ),
+                                )
+                                return _create_chat_completion_with_reasoning(
+                                    gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
+                                )
+                            except Exception as vision_stream_error:
+                                # A provider that said to come back later did not judge the images.
+                                if not current_turn_images_attached or provider_wait_failure(vision_stream_error):
+                                    raise
+                                log_event(
+                                    '[CHAT_API] Current-turn vision payload failed; retrying the streaming model call without images.',
+                                    extra={
+                                        'conversation_id': conversation_id,
+                                        'user_id': user_id,
+                                        'model': gpt_model,
+                                        'error_type': type(vision_stream_error).__name__,
+                                    },
+                                    level=logging.WARNING,
+                                    debug_only=True,
+                                )
+                                stream_params['messages'] = fitted_text_messages
+                                return _create_chat_completion_with_reasoning(
+                                    gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
+                                )
+
+                        # A request the provider said to make again later (a limit or an
+                        # outage) waits once, what the provider asked or a minute for a limit,
+                        # and is then made once more (from 1.0.98), as orchestration's model
+                        # calls are. Before, a limit that outlasted the SDK's own short retry
+                        # ended the reply with no answer (run 19: WEB-01). The page is told it
+                        # is waiting, and the stream's keep-alive holds the connection.
+                        answer_call = yield from call_after_provider_wait_with_notice(
+                            create_answer_stream,
+                            notice=lambda seconds: emit_thought(
+                                'generation',
+                                f"The model service asked to wait; trying again in {seconds} seconds.",
+                            ),
+                            cancel_requested=stream_cancel_requested,
+                            stage='chat_answer',
+                            extra={'conversation_id': conversation_id, 'model': gpt_model},
+                        )
+                        if answer_call is PROVIDER_WAIT_CANCELLED:
+                            yield finalize_cancelled_stream_response()
+                            return
+                        stream, reasoning_resolution = answer_call
                         reasoning_metadata = _build_chat_reasoning_metadata(
                             reasoning_resolution, reasoning_effort, gpt_reasoning_model_name,
                         )

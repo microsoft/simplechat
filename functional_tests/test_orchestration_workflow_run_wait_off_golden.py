@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 1.0.58
+Version: 1.0.97
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -30,6 +30,13 @@ regenerate it to make this test pass. After merging an upstream change to these 
 it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
+
+Recaptured in 1.0.97 (run 19: an answer that states a saved workflow). Every difference is
+the end of the workflow proposal instructions in the planner prompt (a saved workflow that
+already does what the user asks is asked about through the elicitation shape, and an answer
+that states it names it in compose's "workflows"), that compose argument in the capability
+contracts where the request's catalog lists a workflow, or a line number of a plan check in
+an error_site.
 
 Recaptured in 1.0.56 (answer check caveats from test run 17). Every difference is the
 'x-content' mark on the content fields of the prepared slide deck schema, which the answer

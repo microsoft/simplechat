@@ -1,6 +1,6 @@
 # Code Scanning Medium-Severity Alerts Fix
 
-**Version:** 1.0.94
+**Version:** 1.0.105
 
 ## Issue
 

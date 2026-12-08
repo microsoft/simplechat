@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Functional test for the medium-severity code scanning fixes.
-Version: 1.0.94
-Implemented in: 1.0.94
+Version: 1.0.105
+Implemented in: 1.0.105
 
 This test ensures that routes no longer send an unexpected exception's text to the
 browser, that the bulk document endpoints report fixed per-document messages, that the
