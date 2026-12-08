@@ -593,7 +593,7 @@ def drive_stream(session, path, frames, final_frame, clock, start, pace, result)
             session.publish(final_frame)
             session.close()
         result.update(start=start, delivered=delivered, waits=waits, last_piece=last_piece, finished=clock.now())
-    except BaseException as error:  # reported by the caller, which joins this thread
+    except Exception as error:  # reported by the caller, which joins this thread
         result["error"] = f"{type(error).__name__}: {error}"
 
 
@@ -806,14 +806,18 @@ def report(results, args):
         lines += [
             f"### {profile.description}",
             "",
-            f"Cosmos round trip {profile.cosmos_round_trip * 1000:g} ms, Redis round trip "
-            f"{profile.redis_round_trip * 1000:g} ms, {profile.bytes_per_second * 8 / 1e6:g} Mbit/s. "
-            f"Answer: {runs[0]['words']:,} words in {runs[0]['pieces']:,} pieces at "
-            f"{runs[0]['pieces_per_second']:g} pieces a second ({runs[0]['generation_seconds']:.1f} s from the model).",
+            (
+                f"Cosmos round trip {profile.cosmos_round_trip * 1000:g} ms, Redis round trip "
+                f"{profile.redis_round_trip * 1000:g} ms, {profile.bytes_per_second * 8 / 1e6:g} Mbit/s. "
+                f"Answer: {runs[0]['words']:,} words in {runs[0]['pieces']:,} pieces at "
+                f"{runs[0]['pieces_per_second']:g} pieces a second ({runs[0]['generation_seconds']:.1f} s from the model)."
+            ),
             "",
-            "| Scenario | Path | Last word reaches the browser | Words a second | Wait per piece (mean / p95) "
-            "| Storage calls while streaming (answer path / background) | Data returned to the app "
-            "| Estimated RU per answer | Saved copy behind the browser (max) |",
+            (
+                "| Scenario | Path | Last word reaches the browser | Words a second | Wait per piece (mean / p95) "
+                "| Storage calls while streaming (answer path / background) | Data returned to the app "
+                "| Estimated RU per answer | Saved copy behind the browser (max) |"
+            ),
             "|---|---|---|---|---|---|---|---|---|",
         ]
         for result in runs:
@@ -840,8 +844,10 @@ def report(results, args):
         lines += [
             f"### Simultaneous answers sharing a {cap:,} RU/s container (measured, direct path, Azure profile)",
             "",
-            "| Scenario | Answers at once | Average answer reaches the browser | Slowest | Words a second (each) "
-            "| Time spent waiting for throughput | Saved copy behind (max) |",
+            (
+                "| Scenario | Answers at once | Average answer reaches the browser | Slowest | Words a second (each) "
+                "| Time spent waiting for throughput | Saved copy behind (max) |"
+            ),
             "|---|---|---|---|---|---|---|",
         ]
         for result in sorted(concurrent, key=lambda item: (item["scenario"] != "cosmos-before", item["streams"])):
@@ -869,13 +875,17 @@ def scale_report(single, args):
         lines += [
             f"### Many users, {path} path (calculated from the Azure-profile runs)",
             "",
-            f"Each user streams one {before['words']:,}-word answer; \"at once\" means every user's answer "
-            f"streams in the same {generation:.0f} seconds. A day assumes {args.answers_per_day} such answers per user. "
-            f"Default deployments give the settings container an autoscale maximum of {DEFAULT_RU_CAP:,} RU/s.",
+            (
+                f"Each user streams one {before['words']:,}-word answer; \"at once\" means every user's answer "
+                f"streams in the same {generation:.0f} seconds. A day assumes {args.answers_per_day} such answers per user. "
+                f"Default deployments give the settings container an autoscale maximum of {DEFAULT_RU_CAP:,} RU/s."
+            ),
             "",
-            "| Users | Cosmos writes a second, at once (before / after) | Estimated RU/s, at once (before / after) "
-            "| Data returned a second (before / after) | Cosmos writes a day (before / after) "
-            "| Estimated RU a day (before / after) |",
+            (
+                "| Users | Cosmos writes a second, at once (before / after) | Estimated RU/s, at once (before / after) "
+                "| Data returned a second (before / after) | Cosmos writes a day (before / after) "
+                "| Estimated RU a day (before / after) |"
+            ),
             "|---|---|---|---|---|---|",
         ]
         for users in (1, 10, 100, 1000):
