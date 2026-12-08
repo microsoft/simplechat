@@ -549,6 +549,7 @@ from functions_chat_vision import (
 from functions_image_references import references_from_metadata
 from functions_appinsights import log_chat_execution_outcome, log_event
 from functions_stream_timing import StreamTiming
+from functions_stream_replay_writer import STREAM_REPLAY_WRITER
 from functions_debug import debug_print
 from functions_context_usage import measure_context_usage, resolve_context_limits
 from functions_governance import ensure_governance_access
@@ -9601,6 +9602,26 @@ def _extract_sse_event_payload(event_text):
         return None
 
 
+def _merge_replay_pieces(pieces):
+    """Join queued answer pieces into replay text, one frame per run of matching fields.
+
+    Each piece is ``(payload, content_chars, required)`` where the payload holds
+    ``content`` and at most the attempt's ``submission_id``. A stream's pieces share
+    their fields, so a save normally writes one frame carrying all of their text.
+    """
+    frames = []
+    fields, parts = None, []
+    for payload, _content_chars, _required in pieces:
+        piece_fields = {key: value for key, value in payload.items() if key != 'content'}
+        if parts and piece_fields != fields:
+            frames.append(f"data: {json.dumps({'content': ''.join(parts), **fields})}\n\n")
+            parts = []
+        fields = piece_fields
+        parts.append(payload['content'])
+    frames.append(f"data: {json.dumps({'content': ''.join(parts), **fields})}\n\n")
+    return ''.join(frames)
+
+
 def _refresh_m365_pending_action_event(event_text, viewer_user_id, conversation_id):
     """Replay IDs through current authorization/state, not cached card snapshots."""
     payload = _extract_sse_event_payload(event_text)
@@ -9651,6 +9672,7 @@ class ActiveConversationStreamSession:
         submission_id=None,
         attempt_store=None,
         exclude_cosmos_replay_text=False,
+        replay_writer=None,
     ):
         self.user_id = user_id
         self.conversation_id = conversation_id
@@ -9676,6 +9698,15 @@ class ActiveConversationStreamSession:
         self._analysis_message_id = analysis_message_id
         self._terminal_replacement = None
         self._producer_timing = None
+        # Without Redis, streamed pieces wait here for a background save instead of
+        # each waiting for its own Cosmos write before the reader receives it.
+        self._replay_writer = replay_writer
+        self._replay_lock = threading.Lock()
+        self._replay_save_lock = threading.RLock()
+        self._replay_pending = []
+        self._replay_scheduled = False
+        self._replay_failure = None
+        self._owns_local_replay = False
 
     def _build_metadata(self, active, existing=None):
         metadata = dict(existing or {})
@@ -9818,6 +9849,9 @@ class ActiveConversationStreamSession:
                 raise
             self._next_discovery_renewal = time.monotonic() + self._discovery_renewal_seconds
             self._next_metadata_renewal = self._next_discovery_renewal
+            # This worker writes the attempt's replay and keeps a copy of every save,
+            # so its own reconnecting readers never read the document back.
+            self._owns_local_replay = True
         log_event(
             '[STREAMING] Stream session started',
             extra={
@@ -9913,6 +9947,8 @@ class ActiveConversationStreamSession:
         metadata['cancel_requested_at'] = metadata.get('cancel_requested_at') or _utcnow_iso()
         metadata['status'] = STREAM_STATUS_CANCEL_REQUESTED
         self._persist_metadata(metadata)
+        # Text the reader already has is saved now, so the stop's status counts it.
+        self._flush_pending_replay()
 
         with self._condition:
             self._condition.notify_all()
@@ -9986,7 +10022,9 @@ class ActiveConversationStreamSession:
     def retract(self, payload):
         if not isinstance(payload, dict) or not payload.get("blocked"):
             raise ValueError("A terminal content replacement is required.")
-        with self._condition:
+        # Waits for a save already under way; text still waiting is removed, never saved.
+        with self._replay_save_lock, self._condition:
+            self._discard_pending_replay()
             was_terminal = self._get_metadata().get("status") in TERMINAL_STREAM_STATUSES
             self._terminal_replacement = strip_private_chat_checks(payload)
             self._accepting_events = False
@@ -10010,7 +10048,9 @@ class ActiveConversationStreamSession:
         return True
 
     def _finish_unconfirmed_replay(self, payload):
-        with self._condition:
+        with self._replay_save_lock, self._condition:
+            # Text still waiting can no longer be confirmed, so it is not saved.
+            self._discard_pending_replay()
             existing = self._get_metadata()
             self._terminal_replacement = existing.get("terminal_replacement")
             self._accepting_events = False
@@ -10029,7 +10069,13 @@ class ActiveConversationStreamSession:
             self._condition.notify_all()
         return True
 
-    def _publish_cosmos_content(self, event_text, content_chars, existing):
+    def _publish_cosmos_content(self, payload, content_chars, existing, *, required):
+        """Accept a piece of answer text and leave its Cosmos save to the replay writer.
+
+        ``required`` marks pieces whose caller must know the replay can be confirmed
+        (the direct model stream). A failed save of such a piece ends the stream at
+        its next piece with ``StreamReplayUnconfirmed``, as an immediate save did.
+        """
         timing = self._producer_timing
         with self._condition:
             if not self._accepting_events or existing.get('cancel_requested'):
@@ -10044,8 +10090,10 @@ class ActiveConversationStreamSession:
                 except app_settings_cache.StreamDiscoveryUnavailable:
                     self._next_metadata_renewal = time.monotonic() + retry_delay
                 else:
-                    if result == 'missing':
+                    if result == 'missing' and required:
                         raise app_settings_cache.StreamReplayUnconfirmed("Cosmos stream metadata is unavailable.")
+                    # A piece the caller does not need confirmed keeps streaming; the
+                    # stream's final metadata write recreates the record.
                     closed = result == 'superseded'
                     self._next_metadata_renewal = time.monotonic() + self._discovery_renewal_seconds
             if closed:
@@ -10053,19 +10101,93 @@ class ActiveConversationStreamSession:
                 self._accepting_events = False
                 self._condition.notify_all()
                 return False
-            if not existing.get('active'):
+            if required and not existing.get('active'):
                 raise app_settings_cache.StreamReplayUnconfirmed("Cosmos stream metadata is unavailable.")
+            if required:
+                with self._replay_lock:
+                    failure = self._replay_failure
+                if failure is not None:
+                    raise app_settings_cache.StreamReplayUnconfirmed(
+                        "Cosmos stream publication could not be confirmed.",
+                    ) from failure
+            self._queue_replay_piece(payload, content_chars, required)
+        self._renew_cosmos_discovery()
+        return True
 
-            append = app_settings_cache.append_stream_session_event
-            args = (self.cache_key, event_text)
-            opts = dict(ttl_seconds=self.session_ttl_seconds, require_shared=True, progress_chars=content_chars)
-            if timing:
-                timing.call("replay_append", append, *args, **opts)
-            else:
-                append(*args, **opts)
-            self._renew_cosmos_discovery()
+    def _replay_writer_for_session(self):
+        return self._replay_writer or STREAM_REPLAY_WRITER
+
+    def _queue_replay_piece(self, payload, content_chars, required):
+        with self._replay_lock:
+            self._replay_pending.append((payload, content_chars, required))
+            if self._replay_scheduled:
+                return
+            self._replay_scheduled = True
+        self._replay_writer_for_session().schedule(self)
+
+    def write_pending_replay(self):
+        """Save the pieces waiting for this stream. The replay writer calls this."""
+        self._save_pending_replay()
+        with self._replay_lock:
+            again = bool(self._replay_pending) and self._replay_failure is None
+            self._replay_scheduled = again
+        if again:
+            self._replay_writer_for_session().schedule(self)
+
+    def _save_pending_replay(self):
+        """Write every waiting piece as one replay element; record a failure, never raise."""
+        with self._replay_save_lock:
+            with self._replay_lock:
+                pieces, self._replay_pending = self._replay_pending, []
+            if not pieces:
+                return True
+            required = any(piece_required for _payload, _chars, piece_required in pieces)
+            try:
+                app_settings_cache.append_stream_session_event(
+                    self.cache_key,
+                    _merge_replay_pieces(pieces),
+                    ttl_seconds=self.session_ttl_seconds,
+                    require_shared=required,
+                    progress_chars=sum(chars for _payload, chars, _required in pieces),
+                    progress_events=len(pieces),
+                )
+            except Exception as error:
+                log_event(
+                    '[STREAMING] Stream replay save failed.',
+                    extra={
+                        'conversation_id': self.conversation_id,
+                        'user_id': self.user_id,
+                        'piece_count': len(pieces),
+                        'confirmation_required': required,
+                        'error_type': type(error).__name__,
+                    },
+                    level=logging.WARNING,
+                )
+                if required:
+                    with self._replay_lock:
+                        self._replay_failure = self._replay_failure or error
+                return False
+        with self._condition:
             self._condition.notify_all()
-            return True
+        return True
+
+    def _flush_pending_replay(self):
+        """Save waiting pieces now, after any save under way. Never raises."""
+        if not self._uses_cosmos_progress():
+            return
+        with self._replay_save_lock:
+            self._save_pending_replay()
+
+    def _discard_pending_replay(self):
+        with self._replay_lock:
+            self._replay_pending = []
+
+    def _read_replay_events(self, start_index):
+        if self._owns_local_replay:
+            events = app_settings_cache.get_local_stream_session_events(self.cache_key, start_index=start_index)
+            if events is not None:
+                return events
+        return app_settings_cache.get_stream_session_events(self.cache_key, start_index=start_index) or []
 
     def publish(self, event_text, *, allow_redis_fast_path=False, require_shared=False):
         """Append an SSE event to the replay history and notify listeners."""
@@ -10119,10 +10241,18 @@ class ActiveConversationStreamSession:
 
         existing = timing.call("metadata_read", self._get_metadata) if timing else self._get_metadata()
         if (
-            require_shared and isinstance(plain_content, str) and plain_content
+            isinstance(plain_content, str) and plain_content
             and self._cosmos_progress_ready and self._uses_cosmos_progress()
         ):
-            return self._publish_cosmos_content(event_text, len(plain_content), existing)
+            return self._publish_cosmos_content(
+                payload, len(plain_content), existing, required=require_shared,
+            )
+        # Only the stream's producer queues text, so once the queue is saved this
+        # event follows every piece the reader already has.
+        if timing:
+            timing.call("replay_flush", self._flush_pending_replay)
+        else:
+            self._flush_pending_replay()
         was_terminal = existing.get("status") in TERMINAL_STREAM_STATUSES
         metadata = self._build_metadata(active=not is_terminal_event, existing=existing)
         if isinstance(payload, dict) and payload.get('user_message_id'):
@@ -10239,6 +10369,8 @@ class ActiveConversationStreamSession:
 
         if self._stream_publication_closed:
             return
+        # The final totals below count saved pieces, so text still waiting is saved first.
+        self._flush_pending_replay()
         metadata = self._build_metadata(active=False, existing=self._get_metadata())
         if metadata.get('status') not in TERMINAL_STREAM_STATUSES:
             metadata['status'] = STREAM_STATUS_CANCELED if metadata.get('cancel_requested') else STREAM_STATUS_COMPLETED
@@ -10285,10 +10417,7 @@ class ActiveConversationStreamSession:
             if replacement is not None:
                 yield f"data: {json.dumps(replacement)}\n\n"
                 return
-            pending_events = app_settings_cache.get_stream_session_events(
-                self.cache_key,
-                start_index=next_index,
-            ) or []
+            pending_events = self._read_replay_events(next_index)
             if pending_events:
                 for event_to_yield in pending_events:
                     next_index += 1
