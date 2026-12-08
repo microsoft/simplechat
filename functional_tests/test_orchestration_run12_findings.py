@@ -266,6 +266,20 @@ def test_colliding_date_ranges_are_counted_for_the_whole_join():
             "one_ends_on_the_date_the_next_starts": 1, "one_ends_after_the_next_starts": 1,
             "one_has_no_end_and_another_follows": 1,
         },
+        # From 1.0.95 (run 19, TRE-14) the colliding right rows are named too.
+        "colliding_right_rows": [
+            {"right_key_values": {"catalog.currency": "EUR"}, "how": "one_ends_on_the_date_the_next_starts",
+             "rows": [{"right_row_position": 0, "start": "2026-03-01", "end": "2026-03-31"},
+                      {"right_row_position": 1, "start": "2026-03-31", "end": "2026-04-30"}]},
+            {"right_key_values": {"catalog.currency": "USD"}, "how": "one_ends_after_the_next_starts",
+             "rows": [{"right_row_position": 2, "start": "2026-01-01", "end": "2026-06-30"},
+                      {"right_row_position": 3, "start": "2026-03-01", "end": "2026-12-31"}]},
+            {"right_key_values": {"catalog.currency": "GBP"}, "how": "one_has_no_end_and_another_follows",
+             "rows": [{"right_row_position": 4, "start": "2026-01-01", "end": None},
+                      {"right_row_position": 5, "start": "2026-02-01", "end": "2026-03-01"}]},
+        ],
+        "colliding_pairs_not_listed": 0,
+        "right_row_position_is": "the row's position in the join's right input, counted from 0",
     }
     # With an exclusive end, a range that ends on the day the next begins is not a collision.
     spec = _effective_spec()
