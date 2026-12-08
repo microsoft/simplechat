@@ -18,6 +18,7 @@ from functions_tableau_operations import (
     normalize_tableau_additional_fields,
     normalize_tableau_server_url,
 )
+from functions_argument_refusal import argument_refusal
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
@@ -28,7 +29,12 @@ except ImportError:
 
 
 class TableauPlugin(BasePlugin):
-    """Read-only Tableau action plugin built on Tableau Server Client."""
+    """Read-only Tableau action plugin built on Tableau Server Client.
+
+    A call refused for its arguments (a content type the plugin does not list, or no workbook
+    ID) is answered as an argument refusal (``functions_argument_refusal``) that names the
+    argument, the check's code and what is valid (from 1.0.102).
+    """
 
     _SUPPORTED_COLLECTIONS = {
         "projects": "project",
@@ -284,9 +290,11 @@ class TableauPlugin(BasePlugin):
 
     def _list_content(self, collection_name: str, query: str = "", max_results: int = 0) -> Dict[str, Any]:
         if collection_name not in self._SUPPORTED_COLLECTIONS:
-            return self._error_response(
+            return argument_refusal(
                 "Unsupported Tableau content type. Use projects, workbooks, views, or datasources.",
-                error_type="validation",
+                code="content_type_not_supported",
+                argument="content_type",
+                allowed_values=sorted(self._SUPPORTED_COLLECTIONS),
                 content_type=collection_name,
             )
 
@@ -382,7 +390,12 @@ class TableauPlugin(BasePlugin):
     def get_workbook_details(self, workbook_id: str) -> Dict[str, Any]:
         normalized_workbook_id = str(workbook_id or "").strip()
         if not normalized_workbook_id:
-            return self._error_response("Workbook ID is required.", error_type="validation")
+            return argument_refusal(
+                "Workbook ID is required.",
+                code="workbook_id_required",
+                argument="workbook_id",
+                expected_format="The id of a workbook, as list_workbooks and search_tableau_content return it.",
+            )
 
         try:
             debug_print(

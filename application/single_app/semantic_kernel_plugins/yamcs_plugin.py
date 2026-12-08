@@ -15,6 +15,7 @@ from action_credential_contracts import (
 )
 
 from functions_appinsights import log_event
+from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_outbound_destinations import normalize_outbound_url
 from functions_outbound_http import guard_login_credentials, guard_requests_session
@@ -556,7 +557,7 @@ class YamcsPlugin(BasePlugin):
         if not unqualified:
             return None
         page = self._qualified_name_page()
-        return self._error_response(
+        return argument_refusal(
             "Yamcs addresses a parameter by its qualified name, such as /SPACE/SYSTEM/Name, or "
             "an alias written NAMESPACE/NAME. The named parameters were not read. "
             + (
@@ -566,7 +567,6 @@ class YamcsPlugin(BasePlugin):
                 "This instance's qualified names could not be listed; "
                 "qualified_names_listing_error_type says why."
             ),
-            error_type="invalid_argument",
             code="parameter_name_not_qualified",
             argument=argument,
             names=unqualified,
