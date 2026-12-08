@@ -25,6 +25,7 @@ from PIL import Image, UnidentifiedImageError
 from functions_document_transform import DocumentTransformCancelled, DocumentTransformError
 
 
+WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 OFFICE_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
 CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"

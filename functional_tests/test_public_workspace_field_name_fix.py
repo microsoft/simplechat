@@ -2,8 +2,9 @@
 # test_public_workspace_field_name_fix.py
 """
 Functional test for public workspace field name fix.
-Version: 0.261.518
+Version: 1.0.106
 Implemented in: 0.230.081
+Last-upload query check removed in: 1.0.106 (the query was dead and was removed)
 
 This test verifies that public workspace metrics properly use public_workspace_id 
 field name to match the actual document structure in cosmos DB.
@@ -67,8 +68,8 @@ def test_public_workspace_field_name_fix():
             queries_to_check = [
                 "SELECT VALUE COUNT(1) FROM c WHERE c.public_workspace_id",
                 "SELECT VALUE SUM(c.number_of_pages) FROM c",
-                "SELECT c.upload_date FROM c WHERE c.public_workspace_id"
             ]
+            # 1.0.106 removed the last-upload query: its results were never read.
             
             # Queries are written over several lines; compare with whitespace collapsed.
             flat_source = ' '.join(source.split())
@@ -109,7 +110,7 @@ def test_public_workspace_field_name_fix():
             param_def_count = source.count('"@workspace_id"')
             
             # Should have multiple parameter definitions (one per query)
-            assert param_def_count >= 4, f"Expected at least 4 parameter definitions, found {param_def_count}"
+            assert param_def_count >= 3, f"Expected at least 3 parameter definitions, found {param_def_count}"
             
             # Should have matching parameter usage in queries
             assert param_count >= param_def_count, f"Parameter usage count ({param_count}) should be >= definitions ({param_def_count})"
