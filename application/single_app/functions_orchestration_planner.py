@@ -100,8 +100,8 @@ from functions_orchestration_source_names import (
     SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
-    SOURCE_PLANNING_INSTRUCTIONS, SourceClarificationError,
-    resolver_source_context, validate_source_clarification,
+    SOURCE_PLANNING_INSTRUCTIONS, WHICH_ITEM_CORRECTIONS, SourceClarificationError,
+    offer_selected_sources, resolver_source_context, validate_source_clarification,
 )
 from functions_orchestration_visuals import (
     image_requested_by_user,
@@ -2666,6 +2666,9 @@ def plan_request(
                 validate_source_clarification(
                     parsed.get('clarification_context'), context.get('selected_sources'),
                 )
+                # A "which item" question offers the selected sources it names as choices,
+                # written by the server from their stored titles (from 1.0.100).
+                parsed = offer_selected_sources(parsed, context.get('selected_sources'))
                 resolution = context.get('request_resolution') or {}
                 referenced = exact_requested_source_matches(
                     resolution, context.get('earlier_runs') or {},
@@ -2703,6 +2706,7 @@ def plan_request(
                     'request using the verified selected_sources above. Include typed '
                     'clarification_context for a genuinely missing choice. An available '
                     'source can be read after approval; missing prompt bytes are not missing input.'
+                    + WHICH_ITEM_CORRECTIONS.get(exc.reason, '')
                 )
                 if not _correctable(guidance, exc.reason):
                     return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)

@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.100 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.93 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.92 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.90 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.78 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.76 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.76 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.75 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.74 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.72 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -477,6 +478,17 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.100)**
+
+#### Bug Fixes
+
+*   **A Request Can Name A Selected File By What It Is**
+    *   In run 19 a user with 16 files selected asked for "the structure from the reference briefing" (FEMA-08). The briefing was `fc1-ics-201.pdf`, but the request resolver and the planner saw each selected file by its name only, so the planner's "which item did you mean" question offered only the earlier report.
+    *   The resolver and the planner now see each selected file's own stored title and abstract, from the document's record. No extra model call is made. A file without them is shown by its name, as before.
+    *   In a large selection, descriptions and then titles are left out of the last files first, before any table structure, so the planning context stays within its limit.
+    *   A "which item did you mean" question offers the selected files the planner names as choices, beside the items from the conversation. The server writes those choices from the files' records, labelled with their titles. A question that names files but not the field to put them in goes back to the planner with a typed reason.
+    *   (Ref: `functions_orchestration_source_context.py`, `functions_mixed_source_orchestration.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `test_orchestration_selected_source_titles.py`, `ORCHESTRATION_SELECTED_SOURCE_TITLES_FIX.md`)
+
 ### **(v1.0.93)**
 
 #### New Features
@@ -693,17 +705,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   The records are written before the guarded publication batch, under ids derived from the citations, so no saved message points at a missing record. A failed publication removes the records it wrote, and a republished answer removes the records it no longer names.
     *   A failed publication is logged with the Cosmos status code, the sub-status, the failed batch operation and the sizes of the message and its records, and never with their content.
     *   (Ref: `functions_orchestration_recovery.py`, `functions_message_artifacts.py`, `functions_orchestration_execution.py`, `test_orchestration_native_read_on_message_size.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
-
-### **(v1.0.76)**
-
-#### Bug Fixes
-
-*   **Security Updates For Open Dependabot Alerts**
-    *   Application Python packages: cryptography 50.0.0 (from 46.0.7), urllib3 2.8.0, filelock 4.3.0, dnspython 2.9.2, soupsieve 4.0.0, oauthlib 4.0.1 and OpenTelemetry 1.45.2 / 0.66b2 (from 1.43.0 / 0.64b0). These close alerts for the OpenSSL bundled in cryptography wheels, certificate path building, urllib3 proxy TLS and unbounded chunk reads, filelock lock-file races, and denial-of-service issues in dnspython, soupsieve and OpenTelemetry header parsing.
-    *   Moving those packages needed three direct upgrades: msal 1.39.0 (1.33.0 capped cryptography below 48), snowflake-connector-python 4.8.1 (4.7.3 capped filelock below 4) and azure-monitor-opentelemetry 1.8.12 (1.8.9 pinned OpenTelemetry 1.43).
-    *   The bulk loader and database seeder move to msal 1.39.0 and cryptography 50.0.0.
-    *   V2 front end: react-router-dom 7.18.3 (from 6.30.6; no 6.x release has the fixes), vite 6.4.4 and source-map-js 1.2.2. The router setup needed no code change.
-    *   Playwright workspace tests: `@azure/identity` 4.14.1, which brings `@azure/msal-node` 7.2.3.
-    *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
-    *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
-    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)

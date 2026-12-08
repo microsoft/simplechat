@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.100)**
+
+#### Bug Fixes
+
+*   **A Request Can Name A Selected File By What It Is**
+    *   In run 19 a user with 16 files selected asked for "the structure from the reference briefing" (FEMA-08). The briefing was `fc1-ics-201.pdf`, but the request resolver and the planner saw each selected file by its name only, so the planner's "which item did you mean" question offered only the earlier report.
+    *   The resolver and the planner now see each selected file's own stored title and abstract, from the document's record. No extra model call is made. A file without them is shown by its name, as before.
+    *   In a large selection, descriptions and then titles are left out of the last files first, before any table structure, so the planning context stays within its limit.
+    *   A "which item did you mean" question offers the selected files the planner names as choices, beside the items from the conversation. The server writes those choices from the files' records, labelled with their titles. A question that names files but not the field to put them in goes back to the planner with a typed reason.
+    *   (Ref: `functions_orchestration_source_context.py`, `functions_mixed_source_orchestration.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `test_orchestration_selected_source_titles.py`, `ORCHESTRATION_SELECTED_SOURCE_TITLES_FIX.md`)
+
 ### **(v1.0.93)**
 
 #### New Features
