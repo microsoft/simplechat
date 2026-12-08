@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.99 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.98 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.97 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.96 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.88 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.87 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.86 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.85 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.83 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.82 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.78 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -481,6 +482,22 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.99)**
+
+#### Bug Fixes
+
+*   **A Planner Is Shown the Step It Wrote as a String**
+    *   When a plan step is not an object, the correction sent back to the planner now includes the value it wrote in that place, up to 600 characters (it says so when the value was cut), and the shape a step needs: an object with `step_id` and `capability_id`, and the kind of each field.
+    *   Before, the planner was told only the kind of value and its length. In a test run it wrote the same string step again, and planning stopped at its second attempt.
+    *   The value goes only to the planner that wrote it and is never logged.
+    *   (Ref: `functions_orchestration_schema.py`, `step_value_feedback`, `PLANNER_STEP_SHAPE_CORRECTION_FIX.md`, `test_orchestration_planner_step_shape_value.py`)
+
+#### User Interface Enhancements
+
+*   **A Failed Planning Shows Its Error Code**
+    *   In V2, the alert under a question whose planning failed keeps its plain sentence and adds a small line with the error's code and rule, for example "Error code: plan_structure_invalid (step_shape_invalid)". Retry is unchanged.
+    *   (Ref: `functions_orchestration_planning.py`, `chatRetryAttempts.ts`, `MessageList.tsx`, `orchestrationController.ts`, `test_orchestration_planning_failure_detail_logic.ts`)
+
 ### **(v1.0.98)**
 
 #### Bug Fixes
@@ -686,14 +703,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   At run time the refusal has its own failure code, `calculation_inputs_not_single`, and plain text. The answer step's record keeps a typed observation listing each input it counted and whether it reads a plan step or an earlier result. A revised plan is given that observation. Before, the revision saw only the generic text and bound the same two calculations again.
     *   On the turn's last attempt (the same mark the answer check reads since 1.0.85: the attempt that reaches the round limit), the answer step leaves out the earlier calculation when exactly one counted input belongs to the plan. That includes the earlier calculation's lineage and coverage inputs. The step answers from the plan's own calculation and ends partial. The reply's note says the earlier answer's calculation was left out. Every other case fails as before.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_composition.py`, `functions_orchestration_executor.py`, `RUN18A_CALCULATION_INPUTS_NOT_SINGLE_FIX.md`, `test_orchestration_run18a_calculation_inputs.py`)
-
-### **(v1.0.85)**
-
-#### Bug Fixes
-
-*   **The Turn's Last Attempt Delivers Its Answer When Only The Check Failed**
-    *   Before, when the last attempt of a turn failed only because the answer's check did not pass, the turn ended with no answer. The files built from the answer were not made, and the reply said only that the file "was not created". Test run 18A had 18 such failures, including an Excel reviewer worksheet and a Word review copy that the run before had delivered.
-    *   On the attempt that reaches the round limit, an answer whose format passed is now delivered whatever its check found. It goes through the existing delivered-with-gaps path: the step completes, its files are made, and the reply says what the check could not confirm. A broken format still withholds the answer.
-    *   The attempt is known to be the last from typed state only: the round limit and the attempt's index. If the attempt would still check the answer once more, that check runs first. Earlier attempts are unchanged.
-    *   In both run 18A cases the check withheld the answer over one contradicted claim. Since 1.0.83 such a claim is delivered with the difference stated. The Word review copy was planned from an instruction about how to present the review. No typed fact records whether a file was asked for, so that cause is recorded in the fix document and not changed here.
-    *   (Ref: `functions_orchestration_final_attempt.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_FINAL_ATTEMPT_DELIVERY_FIX.md`, `test_orchestration_final_attempt_delivery.py`)

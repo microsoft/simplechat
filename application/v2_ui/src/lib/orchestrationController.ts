@@ -228,7 +228,8 @@ function mayOwnPlanningSurface(conversationId: string): boolean {
 }
 
 function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
-    'conversation_id' | 'turn_id' | 'submission_id' | 'status' | 'run_id' | 'run_started' | 'error'>): void {
+    'conversation_id' | 'turn_id' | 'submission_id' | 'status' | 'run_id' | 'run_started' | 'error'
+    | 'error_code' | 'error_rule'>): void {
     useChatStore.setState((state) => {
         if (state.activeConversationId !== turn.conversation_id) return state;
         let changed = false;
@@ -239,8 +240,12 @@ function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
             const previous = value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
             if (previous.planning_status === turn.status && previous.planning_submission_id === turn.submission_id
                 && previous.run_id === turn.run_id && previous.planning_error === turn.error
+                && previous.planning_error_code === turn.error_code && previous.planning_error_rule === turn.error_rule
                 && previous.planning_run_started === turn.run_started) return message;
-            const { run_id: _run, planning_error: _error, planning_run_started: _started, ...retained } = previous;
+            const {
+                run_id: _run, planning_error: _error, planning_error_code: _code, planning_error_rule: _rule,
+                planning_run_started: _started, ...retained
+            } = previous;
             changed = true;
             return {
                 ...message, metadata: {
@@ -249,6 +254,8 @@ function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
                         planning_submission_id: turn.submission_id,
                         ...(turn.run_id ? { run_id: turn.run_id } : {}),
                         ...(turn.error ? { planning_error: turn.error } : {}),
+                        ...(turn.error_code ? { planning_error_code: turn.error_code } : {}),
+                        ...(turn.error_rule ? { planning_error_rule: turn.error_rule } : {}),
                         ...(turn.run_started !== undefined ? { planning_run_started: turn.run_started } : {}),
                     },
                 },
@@ -842,6 +849,7 @@ async function dispatchPlan(
                     updateQuestionPlanning({
                         conversation_id: currentConversationId, turn_id: currentTurnId,
                         submission_id: context.submissionId ?? '', status: 'failed', error: message,
+                        error_code: error?.code, error_rule: error?.rule,
                     });
                 }
                 useChatStore
