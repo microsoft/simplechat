@@ -131,6 +131,14 @@ from functions_mixed_source_orchestration import (
     raise_if_mixed_source_cancelled,
     should_run_tabular_evidence,
 )
+from functions_requested_length import (
+    REQUESTED_LENGTH_READ_TIMEOUT_SECONDS,
+    REQUESTED_LENGTH_REVISION_TIMEOUT_SECONDS,
+    RequestedLengthRead,
+    build_requested_length_system_message,
+    fit_reply_to_requested_length,
+    start_requested_length_read,
+)
 from functions_request_intent import (
     ACTION_BACKGROUND_RUN,
     ACTION_FILE_EXPORT,
@@ -8957,6 +8965,64 @@ def resolve_chat_turn_request_intent(
             level=logging.WARNING,
         )
         return None
+
+
+def _bound_chat_completion(gpt_client, timeout_seconds):
+    completions_create = getattr(getattr(getattr(gpt_client, 'chat', None), 'completions', None), 'create', None)
+    if not callable(completions_create):
+        return None
+    return bind_callable_with_timeout(
+        gpt_client, completions_create, timeout_seconds=timeout_seconds, max_retries=0,
+    )
+
+
+def start_chat_turn_requested_length_read(user_message, gpt_client=None, gpt_model=None):
+    """Start reading the reply length the turn asks for (from 1.0.114, functions_requested_length).
+
+    The read runs in the background while the turn searches and builds its context, and is
+    collected just before the reply model is called.
+    """
+    try:
+        create_completion = _bound_chat_completion(gpt_client, REQUESTED_LENGTH_READ_TIMEOUT_SECONDS)
+        return start_requested_length_read(create_completion, gpt_model, user_message)
+    except Exception as exc:
+        log_event(
+            '[REQUESTED_LENGTH] Could not start reading the requested reply length',
+            {'error_type': exc.__class__.__name__},
+            level=logging.WARNING,
+        )
+        return RequestedLengthRead()
+
+
+def maybe_append_requested_length_system_message(conversation_history, requested_length_read):
+    """Tell the reply model the length the user asked for and the range the server accepts."""
+    requested_length = requested_length_read.result() if requested_length_read else None
+    system_message = build_requested_length_system_message(requested_length)
+    if not system_message:
+        return conversation_history
+    return insert_system_message_after_existing_system_messages(conversation_history, system_message)
+
+
+def fit_chat_reply_to_requested_length(reply_text, requested_length_read, user_message, gpt_client, gpt_model):
+    """Count the reply and revise it once when it is outside the requested length.
+
+    Returns ``(text, record, token_usage)``; ``record`` is None for a turn that set no length.
+    """
+    requested_length = requested_length_read.result() if requested_length_read else None
+    if not requested_length:
+        return reply_text, None, None
+    create_completion = _bound_chat_completion(gpt_client, REQUESTED_LENGTH_REVISION_TIMEOUT_SECONDS)
+    if create_completion is not None:
+        create_completion = guard_model_callable(
+            create_completion, [{'role': 'assistant', 'content': reply_text}],
+        )
+    return fit_reply_to_requested_length(
+        reply_text,
+        requested_length,
+        create_completion=create_completion,
+        model=gpt_model,
+        user_message=user_message,
+    )
 
 
 MULTI_FILE_TABULAR_DISTINCT_URL_EXTRACT_PATTERN = (
@@ -19647,6 +19713,7 @@ def register_route_backend_chats(bp):
         )
         destination_lease = None
         conversation_reference_resolution = None
+        requested_length_read = RequestedLengthRead()
         try:
             request_start_time = time.time()
             settings = get_settings()
@@ -20338,6 +20405,9 @@ def register_route_backend_chats(bp):
             resolve_chat_turn_request_intent(
                 user_message, conversation_id, user_id, settings,
                 gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
+            )
+            requested_length_read = start_chat_turn_requested_length_read(
+                user_message, gpt_client=gpt_client, gpt_model=gpt_model,
             )
 
             if image_gen_enabled:
@@ -23046,6 +23116,10 @@ def register_route_backend_chats(bp):
                     user_message,
                     conversation_id,
                 )
+                conversation_history_for_api = maybe_append_requested_length_system_message(
+                    conversation_history_for_api,
+                    requested_length_read,
+                )
 
                 def build_agent_message_history(context_agent):
                     nonlocal conversation_history_for_api
@@ -23473,6 +23547,10 @@ def register_route_backend_chats(bp):
                 user_message,
                 conversation_id,
             )
+            conversation_history_for_api = maybe_append_requested_length_system_message(
+                conversation_history_for_api,
+                requested_length_read,
+            )
 
             thought_tracker.add_thought('generation', f"Sending to '{gpt_model}'")
             def invoke_gpt_fallback():
@@ -23796,6 +23874,11 @@ def register_route_backend_chats(bp):
                 created_timestamp=assistant_timestamp,
                 user_info=user_info_for_assistant,
             )
+            ai_message, requested_length_record, requested_length_usage = fit_chat_reply_to_requested_length(
+                ai_message, requested_length_read, user_message, gpt_client, gpt_model,
+            )
+            if requested_length_usage:
+                token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
             generated_file_output = None
             if not xsd_generation_contract:
                 generated_file_output = maybe_create_generated_file_output(
@@ -23922,6 +24005,7 @@ def register_route_backend_chats(bp):
                         'active_thread': True,
                         'thread_attempt': assistant_thread_attempt
                     },
+                    **({'requested_length': requested_length_record} if requested_length_record else {}),
                     'token_usage': token_usage_data  # Store token usage information
                 } # Used by SK and reasoning effort
             })
@@ -24531,6 +24615,7 @@ def register_route_backend_chats(bp):
 
         def generate(publish_background_event=None):
             nonlocal stream_conversation_reference_resolution
+            requested_length_read = RequestedLengthRead()
 
             try:
                 # Import debug_print for use in generator
@@ -25214,6 +25299,9 @@ def register_route_backend_chats(bp):
                 resolve_chat_turn_request_intent(
                     user_message, conversation_id, user_id, settings,
                     gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
+                )
+                requested_length_read = start_chat_turn_requested_length_read(
+                    user_message, gpt_client=gpt_client, gpt_model=gpt_model,
                 )
 
                 # Load or create conversation (simplified)
@@ -27503,6 +27591,10 @@ def register_route_backend_chats(bp):
                     user_message,
                     conversation_id,
                 )
+                conversation_history_for_api = maybe_append_requested_length_system_message(
+                    conversation_history_for_api,
+                    requested_length_read,
+                )
                 conversation_history_for_api, _ = _prepare_conversation_context_for_invocation(
                     conversation_history_for_api,
                     agent_citations_list,
@@ -28417,6 +28509,33 @@ def register_route_backend_chats(bp):
                             },
                         )
 
+                    # A reply outside the requested length is revised once (from 1.0.114). The page
+                    # is given the revised text in place of the streamed one, and the saved message,
+                    # the cited-source subsets and the final event are all built from it below.
+                    requested_length_pending = (
+                        requested_length_read.result() if requested_length_read else None
+                    )
+                    requested_length_record = None
+                    if requested_length_pending:
+                        streamed_content_before_fit = accumulated_content
+                        accumulated_content, requested_length_record, requested_length_usage = (
+                            fit_chat_reply_to_requested_length(
+                                accumulated_content, requested_length_read, user_message, gpt_client, gpt_model,
+                            )
+                        )
+                        if requested_length_usage:
+                            token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
+                        if requested_length_record and requested_length_record.get('revised'):
+                            yield emit_thought(
+                                'generation',
+                                "Revised the reply to the requested length "
+                                f"({requested_length_record['original_count']:,} to "
+                                f"{requested_length_record['final_count']:,} {requested_length_record['unit']}; "
+                                f"asked for {requested_length_record['value']:,})",
+                            )
+                        if accumulated_content != streamed_content_before_fit and not suppress_streamed_file_payload:
+                            yield f"data: {json.dumps({'replace_content': True, 'full_content': accumulated_content})}\n\n"
+
                     # Stream complete - save message and send final metadata
                     accumulated_content_before_chart_append = accumulated_content
                     accumulated_content = _append_inline_chart_blocks_to_message(accumulated_content, agent_citations_list)
@@ -28637,6 +28756,7 @@ def register_route_backend_chats(bp):
                                 {'generated_file_outcome': owed_file_outcome}
                                 if owed_file_outcome.get('owed_file_format') else {}
                             ),
+                            **({'requested_length': requested_length_record} if requested_length_record else {}),
                             'thread_info': {
                                 'thread_id': user_thread_id,
                                 'previous_thread_id': user_previous_thread_id,
