@@ -309,7 +309,7 @@ def test_each_named_workflow_is_given_as_it_is_saved_without_ids(wf):
     paused = {
         "id": WATCHER_WORKFLOW_ID, "user_id": OWNER, "name": "Contract watcher", "trigger_type": "file_sync",
         "schedule": {"kind": "interval", "unit": "hours", "value": 1}, "is_enabled": False,
-        "tasks": [{"id": "task-2", "name": "", "instructions": "Summarize\nthe changed​ contracts."}],
+        "tasks": [{"id": "task-2", "name": "", "instructions": "Summarize\nthe changed\u200b contracts."}],
     }
     foreign = {**deepcopy(SAVED_WEEKLY), "user_id": "someone-else"}
     calls = []
