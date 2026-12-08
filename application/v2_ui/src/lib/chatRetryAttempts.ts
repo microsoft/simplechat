@@ -31,7 +31,7 @@ export interface ResponseAttempt {
 
 export function initialPlanningState(message: ChatMessage | undefined): {
     status?: string; submissionId?: string; sourceMessageId?: string;
-    runId?: string; runStarted?: boolean; error?: string;
+    runId?: string; runStarted?: boolean; error?: string; errorCode?: string; errorRule?: string;
 } {
     const value = message?.metadata?.orchestration;
     if (!isRecord(value)) return {};
@@ -43,6 +43,8 @@ export function initialPlanningState(message: ChatMessage | undefined): {
         runId: typeof value.run_id === 'string' ? value.run_id : undefined,
         runStarted: typeof value.planning_run_started === 'boolean' ? value.planning_run_started : undefined,
         error: typeof value.planning_error === 'string' ? value.planning_error : undefined,
+        errorCode: typeof value.planning_error_code === 'string' ? value.planning_error_code : undefined,
+        errorRule: typeof value.planning_error_rule === 'string' ? value.planning_error_rule : undefined,
     };
 }
 
@@ -160,6 +162,18 @@ export function retryReplyMetadata(metadata: Json, presentation: RetryPresentati
             thread_id: presentation.threadId, thread_attempt: presentation.attempt, active_thread: true,
         },
     };
+}
+
+/**
+ * The typed failure under a question whose planning failed, for support: its code and rule.
+ * The alert's sentence stays for the person; this is the small line below it (from 1.0.99).
+ */
+export function selectedAttemptErrorDetail(question: ChatMessage): string | undefined {
+    const planning = initialPlanningState(question);
+    if (planning.status !== 'failed' || (planning.runId && !planning.error) || !planning.errorCode) return undefined;
+    return planning.errorRule
+        ? `Error code: ${planning.errorCode} (${planning.errorRule})`
+        : `Error code: ${planning.errorCode}`;
 }
 
 export function selectedAttemptError(question: ChatMessage, messages: ChatMessage[]): string | undefined {

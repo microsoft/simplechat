@@ -1603,13 +1603,13 @@ def validate_dependency_plan(
                         'step_index': step_index, 'allowed_step_fields': sorted(fields),
                         'unknown_step_fields': sorted(str(name) for name in set(raw) - fields)
                         if type(raw) is dict else [],
-                        # A step that is not an object has no fields to name. Told only the
-                        # allowed fields and an empty list, one planner returned the same
-                        # steps and planning ended at its second attempt (from 1.0.2).
+                        # A step that is not an object has no fields to name. Told only its kind
+                        # and length, a planner wrote the same string step again and planning
+                        # ended at its second attempt (from 1.0.2; FAA-02, 1.0.93). See 1.0.99.
                         **({} if type(raw) is dict else {
                             'step_is_not_an_object': True,
                             'step_value_kind': _JSON_KIND.get(type(raw), type(raw).__name__),
-                            **({'items_in_the_value': len(raw)} if type(raw) in (list, str) else {}),
+                            **step_value_feedback(raw),
                         }),
                     },
                 )
@@ -4358,3 +4358,39 @@ def answer_after_independent_files(steps, final_response):
     moved = [step for step in steps[:last + 1] if step['step_id'] in after_answer]
     kept = [step for step in steps[:last + 1] if step['step_id'] not in after_answer]
     return kept + moved + steps[last + 1:]
+
+
+# The bound on a step value shown back to the planner that wrote it.
+PLAN_FEEDBACK_MAX_STEP_VALUE = 600
+
+# The shape a plan step has, for a planner that wrote something else where a step belongs.
+# Every field here is one the validator reads with this kind; the others in STEP_FIELDS are
+# server-owned or rarely written, and ``allowed_step_fields`` names them all.
+STEP_OBJECT_SHAPE = {
+    'kind': 'object',
+    'required_fields': ['capability_id', 'step_id'],
+    'field_kinds': {
+        'step_id': 'string', 'capability_id': 'string', 'title': 'string', 'rationale': 'string',
+        'arguments': 'object', 'inputs': 'object', 'outputs': 'array', 'depends_on': 'array',
+        'delivers': 'array', 'enabled': 'boolean', 'optional': 'boolean', 'model_task': 'string',
+    },
+}
+
+
+def step_value_feedback(raw):
+    """What a planner wrote where a step object belongs, bounded, and the shape a step has.
+
+    Model-only: it is the planner's own output, returned in its correction request and never
+    logged (see ``PlanValidationError.feedback``). Told only the value's kind and length, a
+    planner that wrote ``steps[1]`` as a string wrote the same string on its next attempt and
+    planning ended there (run 19, FAA-02, 1.0.93). A string is shown as written; any other
+    value as its JSON text. This function sits at the end of the module so that the line
+    numbers the planner fixtures pin stay where they were (from 1.0.99).
+    """
+    text = raw if type(raw) is str else json.dumps(raw, ensure_ascii=False, default=str)
+    truncated = len(text) > PLAN_FEEDBACK_MAX_STEP_VALUE
+    return {
+        'step_value_written': text[:PLAN_FEEDBACK_MAX_STEP_VALUE],
+        **({'step_value_truncated': True, 'step_value_length': len(text)} if truncated else {}),
+        'step_object_shape': deepcopy(STEP_OBJECT_SHAPE),
+    }

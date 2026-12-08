@@ -21444,10 +21444,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fdd267d576b6479526529b3a49883c2af5f8513112b196b3639a48ea49d266e3"
+        "module_sha256": "35b47376162bdc4f5782f3969ff60a2ca35d97deee590630a7366c9b7b7ac7a0"
       },
       "classification": "normalized-strict",
-      "contract": "The SDK point mapping is normalized before domain checks or copying. The private attempt remains strict JSON; question identity, masks, deletion and conditional ETags are preserved. Re-reviewed for module-only planning failure projection changes: this owner's AST and storage calls are unchanged; normalization, partitioning and ETag consumers remain intact.",
+      "contract": "The SDK point mapping is normalized before domain checks or copying. The private attempt remains strict JSON; question identity, masks, deletion and conditional ETags are preserved. Re-reviewed for module-only planning failure projection changes: this owner's AST and storage calls are unchanged; normalization, partitioning and ETag consumers remain intact. Review 1.0.99: module-only change (public_planning_message also projects the failed planning's error code and rule); this owner's AST and storage calls are unchanged.",
       "tests": [
         "functional_tests/test_orchestration_planning_persistence.py",
         "functional_tests/test_orchestration_planning_persistence.py::test_typed_contract_failure_survives_reload_and_clears_on_explicit_retry"
@@ -21466,10 +21466,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fdd267d576b6479526529b3a49883c2af5f8513112b196b3639a48ea49d266e3"
+        "module_sha256": "35b47376162bdc4f5782f3969ff60a2ca35d97deee590630a7366c9b7b7ac7a0"
       },
       "classification": "normalized-strict",
-      "contract": "The caller supplies a normalized question with its ETag. Conditional replacement preserves unrelated metadata; its SDK write document is normalized before the owner reads the saved state. Re-reviewed for module-only planning failure projection changes: this owner's AST and storage calls are unchanged; normalization, partitioning and ETag consumers remain intact.",
+      "contract": "The caller supplies a normalized question with its ETag. Conditional replacement preserves unrelated metadata; its SDK write document is normalized before the owner reads the saved state. Re-reviewed for module-only planning failure projection changes: this owner's AST and storage calls are unchanged; normalization, partitioning and ETag consumers remain intact. Review 1.0.99: module-only change (public_planning_message also projects the failed planning's error code and rule); this owner's AST and storage calls are unchanged.",
       "tests": [
         "functional_tests/test_orchestration_planning_persistence.py::test_a_racing_stop_cannot_be_overwritten_by_a_heartbeat",
         "functional_tests/test_orchestration_planning_persistence.py::test_sdk_claim_fencing_stale_worker_and_public_history",
@@ -21489,10 +21489,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fdd267d576b6479526529b3a49883c2af5f8513112b196b3639a48ea49d266e3"
+        "module_sha256": "35b47376162bdc4f5782f3969ff60a2ca35d97deee590630a7366c9b7b7ac7a0"
       },
       "classification": "normalized-strict",
-      "contract": "A cancellation point response is normalized before exact scoped-field validation. Only a real 404 means absence; malformed or unavailable storage cannot grant planning ownership. Re-reviewed for module-only planning failure projection changes: this owner's AST and storage calls are unchanged; normalization, partitioning and ETag consumers remain intact.",
+      "contract": "A cancellation point response is normalized before exact scoped-field validation. Only a real 404 means absence; malformed or unavailable storage cannot grant planning ownership. Re-reviewed for module-only planning failure projection changes: this owner's AST and storage calls are unchanged; normalization, partitioning and ETag consumers remain intact. Review 1.0.99: module-only change (public_planning_message also projects the failed planning's error code and rule); this owner's AST and storage calls are unchanged.",
       "tests": [
         "functional_tests/test_orchestration_planning_persistence.py::test_stop_before_acknowledgement_is_durable",
         "functional_tests/test_orchestration_planning_persistence.py::test_early_stop_is_not_erased_by_an_unrelated_conversation_write"
@@ -21511,10 +21511,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fdd267d576b6479526529b3a49883c2af5f8513112b196b3639a48ea49d266e3"
+        "module_sha256": "35b47376162bdc4f5782f3969ff60a2ca35d97deee590630a7366c9b7b7ac7a0"
       },
       "classification": "response-unused",
-      "contract": "The immutable, submission-scoped cancellation create response is discarded. A 409 rereads the exact owned marker through planning_was_cancelled instead of overwriting another record. Re-reviewed for module-only planning failure projection changes: this owner's AST and storage calls are unchanged; normalization, partitioning and ETag consumers remain intact.",
+      "contract": "The immutable, submission-scoped cancellation create response is discarded. A 409 rereads the exact owned marker through planning_was_cancelled instead of overwriting another record. Re-reviewed for module-only planning failure projection changes: this owner's AST and storage calls are unchanged; normalization, partitioning and ETag consumers remain intact. Review 1.0.99: module-only change (public_planning_message also projects the failed planning's error code and rule); this owner's AST and storage calls are unchanged.",
       "tests": [
         "functional_tests/test_orchestration_planning_persistence.py::test_stop_before_acknowledgement_is_durable"
       ],
