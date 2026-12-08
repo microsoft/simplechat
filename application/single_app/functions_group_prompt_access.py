@@ -33,6 +33,7 @@ from functions_group_prompt_policy import (
     group_prompt_management_operations,
 )
 from functions_prompts import (
+    PromptConflictError,
     create_prompt_doc,
     delete_prompt_doc,
     get_prompt_doc,

@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from threading import Lock, Thread
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from urllib import robotparser
 from urllib.parse import urljoin, urlparse, urlunparse, urldefrag
 

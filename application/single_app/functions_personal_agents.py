@@ -12,8 +12,10 @@ personal_agents container with user_id partitioning.
 import uuid
 from datetime import datetime
 from azure.cosmos import exceptions
+from flask import current_app
+import logging
 from config import cosmos_personal_agents_container
-from functions_settings import get_user_settings, update_user_settings
+from functions_settings import get_settings, get_user_settings, update_user_settings
 from functions_keyvault import keyvault_agent_save_helper, keyvault_agent_get_helper, keyvault_agent_delete_helper, keyvault_agent_cleanup_helper, SecretReturnType
 from functions_agent_payload import sanitize_agent_payload
 from functions_agent_delegation import validate_agent_delegation_bindings

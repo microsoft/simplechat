@@ -35,6 +35,7 @@ from functions_public_prompt_policy import (
     public_prompt_management_operations,
 )
 from functions_prompts import (
+    PromptConflictError,
     create_prompt_doc,
     delete_prompt_doc,
     get_prompt_doc,

@@ -25,7 +25,10 @@ mimetypes.add_type('application/vnd.ms-outlook', '.msg')
 mimetypes.add_type('application/onenote', '.one')
 mimetypes.add_type('application/onenote', '.onepkg')
 mimetypes.add_type('application/xml', '.xsd')
+import openpyxl
+import xlrd
 import traceback
+import subprocess
 import ffmpeg_binaries as ffmpeg_bin
 ffmpeg_bin.init()
 import ffmpeg as ffmpeg_py
@@ -84,11 +87,13 @@ from azure.cosmos import PartitionKey, exceptions
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.core.credentials import AzureKeyCredential
 from azure.ai.documentintelligence import DocumentIntelligenceClient
-from azure.search.documents import SearchClient
+from azure.ai.formrecognizer import DocumentAnalysisClient
+from azure.search.documents import SearchClient, IndexDocumentsBatch
 from azure.search.documents.models import VectorizedQuery
 from azure.search.documents.indexes import SearchIndexClient
 from azure.search.documents.indexes.models import SearchIndex, SearchField, SearchFieldDataType
 from azure.core.exceptions import AzureError, ResourceNotFoundError, HttpResponseError, ServiceRequestError
+from azure.core.polling import LROPoller
 from azure.mgmt.cognitiveservices import CognitiveServicesManagementClient
 from azure.identity import ClientSecretCredential, DefaultAzureCredential, get_bearer_token_provider, AzureAuthorityHosts
 from azure.ai.contentsafety import ContentSafetyClient

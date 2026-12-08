@@ -1,6 +1,7 @@
 # agent_logging_chat_completion.py
 from contextlib import aclosing
 from copy import deepcopy
+import json
 import logging
 from pydantic import Field
 from semantic_kernel.agents import ChatCompletionAgent
@@ -16,6 +17,7 @@ from functions_model_capabilities import ModelTokenBudget, ModelTokenBudgetError
 from functions_model_budget_runtime import prepare_model_execution_settings
 from functions_model_message_names import wrap_agent_message_names
 import datetime
+import re
 from typing import Literal
 
 

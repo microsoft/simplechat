@@ -5,13 +5,14 @@ from contextlib import contextmanager
 from functools import wraps
 import logging
 
-from flask import g, jsonify, request
+from flask import g, has_request_context, jsonify, request
 from public_source_policy import current_public_source_policy, public_source_policy_context, uses_all_public_sources
 from document_source_selection import DocumentSourceSelectionError, document_source_scope
 from functions_document_source_discovery import prepare_document_source_selection, admit_document_source_selection
 
 from public_chat_scope_state import (
     PublicChatScopeError,
+    aggregate_public_workspace_ids,
     current_public_chat_scope,
     normalize_public_workspace_selection,
     public_chat_scope_context,

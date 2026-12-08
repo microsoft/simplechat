@@ -1,6 +1,7 @@
 # route_backend_chats.py
 from content_screening.access import (
     refresh_workspace_attachment,
+    PROVENANCE_FIELD,
     assert_current_request_sources_available,
     assert_document_available,
     assert_document_chunks_available,
@@ -11,7 +12,7 @@ from content_screening.access import (
     guard_chat_service,
     guard_model_callable,
 )
-from content_screening.contracts import ScreeningConflictError, ScreeningError, document_is_available
+from content_screening.contracts import DocumentHeldError, ScreeningConflictError, ScreeningError, document_is_available
 from functions_document_status import is_document_processing_complete, is_document_processing_failure
 from agent_execution_context import AgentExecutionCancelled, DelegationBudget
 from action_credential_contracts import ActionCredentialsRequired
@@ -28,6 +29,7 @@ from semantic_kernel.connectors.ai.prompt_execution_settings import PromptExecut
 from semantic_kernel.connectors.ai.function_choice_behavior import FunctionChoiceBehavior
 from semantic_kernel.connectors.ai.chat_completion_client_base import ChatCompletionClientBase
 from semantic_kernel.connectors.ai.open_ai.prompt_execution_settings.azure_chat_prompt_execution_settings import AzureChatPromptExecutionSettings
+from semantic_kernel_fact_memory_store import FactMemoryStore
 from semantic_kernel_loader import (
     initialize_semantic_kernel, initialize_selected_global_agent, load_user_semantic_kernel,
 )
@@ -42,7 +44,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
     sanitize_plugin_invocation_value,
 )
 from semantic_kernel_plugins.chart_plugin import ChartPlugin
-from foundry_agent_runtime import FoundryAgentInvocationError, FoundryAgentUserAuthenticationRequired, execute_foundry_agent
+from foundry_agent_runtime import FoundryAgentInvocationError, FoundryAgentUserAuthenticationRequired, execute_foundry_agent, resolve_authority
 from functions_orchestration_timing import OrchestrationExecutionStopped
 from model_endpoint_clients import (
     AUXILIARY_MODEL_CALL_TIMEOUT_SECONDS,
@@ -53,6 +55,7 @@ from model_endpoint_clients import (
     ModelEndpointBehavior,
     bind_callable_with_timeout,
     build_anthropic_chat_client,
+    build_openai_client_timeout,
     build_openai_client_timeout_options,
     build_openai_style_chat_client,
     create_completion_with_reasoning,
@@ -80,6 +83,7 @@ from functions_fact_memory_autosave import (
     user_requested_memory_update,
 )
 from functions_fact_memory_context import (
+    FACT_MEMORY_TYPE_FACT,
     FACT_MEMORY_TYPE_INSTRUCTION,
     FACT_MEMORY_TYPE_LEGACY_DESCRIBER,
     _backfill_missing_fact_memory_embeddings,
@@ -156,6 +160,7 @@ from functions_tabular_orchestration import (
     settings_flag_enabled as _shared_settings_flag_enabled,
 )
 from functions_tabular_parity_contract import (
+    TABULAR_PARITY_STATE_QUEUED,
     build_tabular_parity_planner_result,
     classify_tabular_parity_request,
     emit_tabular_parity_event,
@@ -173,6 +178,7 @@ import io
 import inspect
 import json
 import math
+import mimetypes
 import os
 import app_settings_cache
 import queue
@@ -204,6 +210,7 @@ from functions_excel_accessibility import (
     is_excel_native_inspection_question,
     merge_excel_native_evidence,
 )
+from functions_accessibility import format_accessibility_metadata_for_chat
 from functions_public_workspaces import resolve_public_chat_workspace_ids
 from public_chat_scope_state import aggregate_public_workspace_ids
 from functions_service_health import (
@@ -380,6 +387,7 @@ from functions_source_review import (
     build_deep_research_ledger_markdown,
     build_deep_research_query_plan,
     build_research_search_prompt,
+    build_research_temporal_context,
     capture_research_planner_configuration,
     compact_deep_research_result_for_metadata,
     compact_source_review_result_for_metadata,
@@ -390,8 +398,14 @@ from functions_source_review import (
     is_url_access_enabled_for_user,
     normalize_review_url,
     perform_source_review,
+    research_temporal_context_line,
     validate_url_access_request,
     URL_ACCESS_CONTEXT_CHAT,
+)
+from functions_web_search_coverage import (
+    check_web_search_coverage,
+    web_search_not_found_message,
+    web_search_results_text,
 )
 from functions_group import (
     assert_group_role,
@@ -409,6 +423,7 @@ from functions_documents import (
 )
 from functions_xsd_schema import XsdSchemaError
 from functions_assistant_table_exports import (
+    TABLE_EXPORT_REQUEST_MARKERS,
     assistant_table_export_requested,
     build_safe_csv_headers,
     has_generated_tabular_csv_output,
@@ -416,7 +431,7 @@ from functions_assistant_table_exports import (
 )
 from functions_web_search_results import describe_web_search_exception, format_linked_search_results
 from functions_web_iq import (
-    WebIQError, resolve_web_iq_types,
+    WebIQError, get_web_search_provider, resolve_web_iq_types,
     search_web_iq, select_manual_web_iq_types,
 )
 from functions_generated_file_exports import (
@@ -430,6 +445,7 @@ from functions_generated_file_exports import (
     get_assistant_presentation_content,
     get_generated_file_export_content,
     get_requested_generated_file_format,
+    get_requested_structured_artifact_format,
     has_generated_file_output,
     normalize_complete_xml_artifact_payload,
     normalize_json_artifact_payload,
@@ -479,6 +495,7 @@ from functions_m365_action_cards import (
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
 from functions_m365_citations import (
     attach_m365_message_citations,
+    get_m365_display_time_zone,
     merge_m365_items_into_conversation,
     set_request_m365_display_time_zone,
 )
@@ -494,9 +511,9 @@ from functions_m365_runtime import (
 )
 import functions_msgraph_pending_actions
 from m365_interaction import M365SignInRequired
-from functions_conversation_metadata import collect_conversation_metadata
+from functions_conversation_metadata import collect_conversation_metadata, update_conversation_with_metadata
 from functions_conversation_unread import mark_conversation_unread
-from functions_image_messages import build_image_message_documents, get_complete_image_content
+from functions_image_messages import build_image_message_documents, decode_image_content, get_complete_image_content
 from functions_icon_utils import normalize_icon_payload
 from functions_ai_connections import AIConnectionError
 from functions_image_api_route import ImageGenerationError, resolve_selected_image_deployment_name
@@ -562,6 +579,9 @@ from functions_message_deletion import (
     is_soft_deleted_message,
 )
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
+from functions_orchestration_model_failures import (
+    PROVIDER_WAIT_CANCELLED, call_after_provider_wait_with_notice, provider_wait_failure,
+)
 from functions_message_visual_styles import (
     UNSET as VISUAL_STYLE_HEIGHT_UNSET,
     VisualStyleError,

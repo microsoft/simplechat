@@ -26,6 +26,7 @@ from functions_approvals import (
     TYPE_WARN_USER,
     approve_request,
     create_approval_request,
+    get_approval_roles_for_request_type,
     mark_approval_executed,
     withdraw_approval_request,
 )

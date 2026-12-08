@@ -38,6 +38,7 @@ from functions_appinsights import log_event
 from functions_authentication import get_valid_access_token_for_plugins
 from functions_debug import debug_print
 from functions_keyvault import (
+    retrieve_secret_from_key_vault_by_full_name,
     validate_secret_name_dynamic,
 )
 from agent_credential_contracts import AgentCredentialReentryRequired

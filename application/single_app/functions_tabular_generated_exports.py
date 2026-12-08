@@ -71,6 +71,7 @@ from functions_analysis_deliverables import (
 from functions_assistant_table_exports import build_safe_csv_headers, neutralize_csv_spreadsheet_formula
 from functions_tabular_transformations import (
     TABULAR_TRANSFORMATION_FIELD_MODE_DETERMINISTIC,
+    TABULAR_TRANSFORMATION_SPEC_VERSION,
     evaluate_tabular_transformation_row,
     get_tabular_transformation_model_fields,
     is_tabular_transformation_deterministic_only,
@@ -83,6 +84,7 @@ from functions_tabular_csv_query import (
 from functions_group import assert_group_role
 from functions_generated_file_exports import (
     ASSISTANT_TEXT_SUPPRESSING_FORMATS,
+    normalize_generated_output_format,
     serialize_generated_json,
     serialize_generated_xml,
 )
@@ -113,6 +115,7 @@ from functions_simplechat_operations import (
 )
 from functions_tabular_semantic_validation import (
     TABULAR_SEMANTIC_VALIDATION_CONTRACT_VERSION,
+    build_safe_semantic_validation_counts,
     verify_and_repair_semantic_rows,
 )
 from functions_native_tabular_compute import (

@@ -18,6 +18,7 @@ from collaboration_models import (
     MEMBERSHIP_STATUS_DECLINED,
     MEMBERSHIP_STATUS_PENDING,
     MEMBERSHIP_STATUS_REMOVED,
+    MESSAGE_KIND_AI_REQUEST,
     MESSAGE_KIND_HUMAN,
     PERSONAL_MULTI_USER_CHAT_TYPE,
     add_personal_pending_participants,

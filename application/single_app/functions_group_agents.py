@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 from functions_debug import debug_print
 from azure.cosmos import exceptions
+from flask import current_app
 
 from config import cosmos_group_agents_container
 from functions_keyvault import (

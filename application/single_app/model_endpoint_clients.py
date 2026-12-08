@@ -12,7 +12,7 @@ from copy import deepcopy
 from inspect import iscoroutinefunction
 from types import SimpleNamespace
 from typing import Any, Dict, Iterable, Iterator, List
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import quote, urlparse, urlunparse
 
 import anyio
 import httpcore
@@ -54,6 +54,7 @@ from functions_model_endpoint_providers import (
     MODEL_ENDPOINT_PROTOCOL_OPENAI_STYLE,
     MODEL_ENDPOINT_PROTOCOL_ANTHROPIC,
     MODEL_ENDPOINT_PROVIDER_CUSTOM,
+    URL_POLICY_AS_GIVEN,
     get_model_endpoint_provider,
     normalize_custom_endpoint_url_mode,
 )

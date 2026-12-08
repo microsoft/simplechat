@@ -90,6 +90,7 @@ from functions_generated_artifact_sources import (
     generated_chat_artifact_address,
     has_generated_artifact_source,
 )
+from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 import functions_group
 from functions_group import (
     assert_group_role,

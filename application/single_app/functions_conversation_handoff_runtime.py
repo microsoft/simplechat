@@ -7,7 +7,7 @@ import logging
 
 from functions_conversation_handoffs import (
     ConversationHandoffError, ConversationHandoffService, ConversationHandoffStore,
-    held_destination,
+    digest, held_destination,
 )
 from functions_conversation_references import normalize_conversation_references
 

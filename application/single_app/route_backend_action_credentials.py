@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from flask import Response, jsonify, request, session, stream_with_context
 
-from action_credential_contracts import ActionCredentialError
+from action_credential_contracts import ActionCredentialError, ActionCredentialsRequired
 from agent_interaction_contracts import AgentInteractionRequired
 from action_runtime_contracts import ActionRecoveryError
 from functions_action_recovery import check_chat_actions, read_recovery, report_action_failure

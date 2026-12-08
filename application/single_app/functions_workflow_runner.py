@@ -35,7 +35,8 @@ from flask import Flask, g, has_request_context, session
 from content_screening.access import isolate_request_source_fence
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
 from functions_m365_citations import (
-    attach_m365_message_citations, m365_display_time_zone, merge_m365_items_into_conversation,
+    attach_m365_message_citations, get_m365_display_time_zone, m365_display_time_zone,
+    merge_m365_items_into_conversation,
 )
 from functions_workflow_alert_safety import sanitize_workflow_alert_decision
 from m365_interaction import M365_AUTH_INTERACTION_CODES, M365SignInRequired
@@ -49,7 +50,7 @@ from functions_m365_workflow_checkpoints import (
     read_m365_task_checkpoint,
     save_m365_task_checkpoint,
 )
-from openai import OpenAIError
+from openai import AzureOpenAI, OpenAIError
 from semantic_kernel import Kernel
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.connectors.ai.function_choice_behavior import FunctionChoiceBehavior
@@ -174,6 +175,7 @@ from functions_saved_analysis import (
     SavedAnalysisInput,
     _bind_analysis_projection_contexts,
     analysis_artifact_metadata,
+    analysis_result_contexts,
     explain_saved_analysis,
     format_saved_analysis,
     saved_analysis_format_request,
@@ -226,6 +228,7 @@ from functions_mixed_source_orchestration import (
 from model_endpoint_clients import (
     MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI,
     bind_callable_with_timeout,
+    build_openai_client_timeout,
     build_openai_client_timeout_options,
     create_completion_with_response_format,
     is_transient_model_error,
@@ -233,6 +236,7 @@ from model_endpoint_clients import (
     resolve_model_call_max_retries,
     resolve_model_stream_read_timeout_seconds,
 )
+from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_types import resolve_model_endpoint_request_model
 from functions_model_endpoint_runtime import (
     build_legacy_chat_client,
@@ -322,6 +326,7 @@ from dataclasses import replace
 from functions_search_service import (
     resolve_document_context,
     search_documents,
+    search_relevant_tabular_candidates,
 )
 from functions_search import normalize_search_id_list, normalize_search_scope, normalize_search_top_n
 from functions_simplechat_operations import (

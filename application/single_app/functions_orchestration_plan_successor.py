@@ -36,10 +36,11 @@ import json
 from copy import deepcopy
 
 from functions_orchestration_registry import (
-    CAPABILITY_COMPOSE, approval_floor_capability_ids, external_effect_capability_ids,
+    CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
 from functions_orchestration_schema import (
-    PlanValidationError, plan_document_ids, safe_failure, validate_generated_plan_tabular_admission,
+    ANSWER_STATES_GAP_CODE, PlanValidationError, plan_document_ids, safe_failure,
+    validate_generated_plan_tabular_admission,
 )
 
 PLAN_REVISION_CODE = 'plan_revision_invalid'

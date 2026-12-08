@@ -8,6 +8,7 @@ import hashlib
 import logging
 import os
 import tempfile
+import requests
 import mimetypes
 import io
 import uuid

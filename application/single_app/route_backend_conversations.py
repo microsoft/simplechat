@@ -101,6 +101,7 @@ from functions_orchestration_planning import PlanningStateError, public_planning
 from functions_message_deletion import (
     exclude_soft_deleted_messages,
     is_soft_deleted_message,
+    strip_soft_delete_metadata,
 )
 from functions_m365_context import M365PolicyError
 from functions_m365_pending_delivery import cancel_m365_conversation_deliveries
@@ -113,7 +114,7 @@ from functions_simplechat_operations import (
     fork_personal_conversation_for_user,
 )
 from swagger_wrapper import swagger_route, get_auth_security
-from functions_activity_logging import log_conversation_deletion, log_conversation_archival
+from functions_activity_logging import log_conversation_creation, log_conversation_deletion, log_conversation_archival
 from functions_thoughts import archive_thoughts_for_conversation, delete_thoughts_for_conversation
 from functions_orchestration_recovery import (
     cleanup_conversation_checkpoints,

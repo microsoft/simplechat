@@ -146,6 +146,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from admin_settings_secret_utils import (
+    ADMIN_SETTINGS_SECRET_REDACTED_VALUE,
     resolve_admin_settings_secret_value,
 )
 from functions_ai_connections import supports_model_capability
@@ -174,6 +175,7 @@ from functions_model_endpoint_identity_header import (
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_NAME,
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_VALUE_TYPE,
     normalize_model_endpoint_identity_header_name,
+    normalize_model_endpoint_identity_header_value_type,
 )
 from functions_model_endpoint_types import resolve_model_endpoint_request_model
 from functions_group_assignment_ids import (
@@ -189,6 +191,7 @@ from functions_model_endpoint_identity_header import (
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_NAME,
     DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_VALUE_TYPE,
     normalize_model_endpoint_identity_header_name,
+    normalize_model_endpoint_identity_header_value_type,
 )
 from functions_rate_limit import (
     RATE_LIMIT_MESSAGE_MAX_LENGTH,

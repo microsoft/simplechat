@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from azure.core import MatchConditions
 from azure.cosmos import exceptions
+from flask import current_app
 import logging
 from config import cosmos_notifications_container
 from functions_appinsights import log_event

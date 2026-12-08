@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from azure.core import MatchConditions
 from model_catalog_runtime import catalog_scope
 
-from config import cosmos_m365_execution_runs_container, cosmos_settings_container
+from config import cosmos_m365_execution_runs_container, cosmos_settings_container, exceptions
 from content_screening.jobs import check_due_scan_jobs_once
 from functions_appinsights import log_event
 from functions_control_center import execute_control_center_refresh

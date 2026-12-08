@@ -87,7 +87,7 @@ Cache Management:
 - Memory-efficient single-entry cache per app instance
 """
 
-from flask import Blueprint, Flask, jsonify, request, make_response
+from flask import Blueprint, Flask, jsonify, render_template_string, request, make_response
 from functools import wraps
 from typing import Dict, List, Optional, Any, Union
 import json
@@ -95,7 +95,7 @@ import re
 import inspect
 import ast
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 import time
 import threading

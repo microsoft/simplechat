@@ -53,7 +53,7 @@ from functions_orchestration_context import (
 from functions_orchestration_deliverables import build_deliverable_availability
 from functions_orchestration_events import build_model_reasoning_metadata
 from functions_orchestration_result_contracts import InputBinding
-from functions_model_catalog import TASKS
+from functions_model_catalog import TASKS, ModelCatalogError
 from functions_orchestration_model_failures import call_after_provider_wait
 from functions_orchestration_model_routing import (
     DEPENDENCY_ROUTING_INSTRUCTIONS, ROUTING_INSTRUCTIONS, assign_step_models, authorized_routing_candidates,
@@ -70,6 +70,7 @@ from functions_orchestration_registry import (
     CapabilityResolutionError,
     build_planner_capability_projection,
     get_capability_document_limit,
+    planner_capabilities_for_workflows,
     required_capability_ids,
     resolve_available_capabilities,
 )
@@ -100,8 +101,8 @@ from functions_orchestration_source_names import (
     SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
-    SOURCE_PLANNING_INSTRUCTIONS, SourceClarificationError,
-    resolver_source_context, validate_source_clarification,
+    SOURCE_PLANNING_INSTRUCTIONS, WHICH_ITEM_CORRECTIONS, SourceClarificationError,
+    offer_selected_sources, resolver_source_context, validate_source_clarification,
 )
 from functions_orchestration_visuals import (
     image_requested_by_user,

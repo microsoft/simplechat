@@ -9,6 +9,7 @@ from functions_group_membership_audit import (
     log_group_member_role_change,
     notify_group_member_role_change,
 )
+from functions_notifications import create_notification
 from functions_simplechat_operations import (
     add_group_member_for_current_user,
     create_group_for_current_user,

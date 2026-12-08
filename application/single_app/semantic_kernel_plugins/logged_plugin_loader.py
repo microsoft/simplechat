@@ -4,13 +4,15 @@ Enhanced plugin loader that automatically wraps plugins with invocation logging.
 """
 
 import importlib
+import inspect
 import logging
 import time
 from datetime import datetime
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Type
 from semantic_kernel import Kernel
+from semantic_kernel.functions import kernel_function
 from semantic_kernel_plugins.base_plugin import BasePlugin
-from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger, auto_wrap_plugin_functions
+from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger, plugin_function_logger, auto_wrap_plugin_functions
 from semantic_kernel_plugins.plugin_loader import discover_plugins
 from functions_appinsights import log_event
 from functions_action_manifest import (

@@ -110,7 +110,7 @@ from functions_appinsights import (
 )
 from functions_orchestration_adapters import resolve_context_source_manifest
 from functions_orchestration_checkpoints import (
-    CheckpointError, orchestration_answer_message_id, publication_documents_match,
+    CheckpointError, fingerprint, orchestration_answer_message_id, publication_documents_match,
 )
 from functions_orchestration_context import (
     HISTORY_MAX_MESSAGES,

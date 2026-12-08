@@ -44,6 +44,7 @@ from functions_group import (
     assert_group_role,
     check_group_status_allows_operation,
     find_group_by_id,
+    get_group_model_endpoints,
     get_optional_active_group,
     get_user_groups,
     get_user_role_in_group,

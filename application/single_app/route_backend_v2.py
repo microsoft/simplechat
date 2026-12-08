@@ -149,6 +149,7 @@ from functions_model_persona import (
     validate_model_persona_settings_document,
 )
 from functions_settings import (
+    ADMIN_SETTINGS_SECRET_REDACTED_VALUE,
     build_migrated_model_endpoints_from_legacy,
     enabled_required,
     get_admin_settings_api_secret_fields,

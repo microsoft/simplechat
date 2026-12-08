@@ -7,6 +7,7 @@ global_agents container with id partitioning.
 """
 
 import uuid
+import json
 import traceback
 import logging
 from functions_appinsights import log_event
@@ -16,7 +17,7 @@ from config import cosmos_global_agents_container
 from functions_keyvault import keyvault_agent_save_helper, keyvault_agent_get_helper, keyvault_agent_delete_helper, keyvault_agent_cleanup_helper, SecretReturnType
 from agent_credential_contracts import AgentCredentialReentryRequired
 from functions_settings import *
-from functions_agent_payload import sanitize_agent_payload
+from functions_agent_payload import sanitize_agent_payload, AgentPayloadError
 from functions_agent_delegation import validate_agent_delegation_bindings
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 
