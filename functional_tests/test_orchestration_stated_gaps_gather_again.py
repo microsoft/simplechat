@@ -2,7 +2,7 @@
 # test_orchestration_stated_gaps_gather_again.py
 """
 Functional test for answers that state a gap in what was gathered, after test run 18A.
-Version: 1.0.83
+Version: 1.0.96
 Implemented in: 1.0.83
 
 This test ensures that:
@@ -310,14 +310,14 @@ def test_an_answer_with_a_difference_is_held_and_then_delivered_from_its_check(h
     report = delivered["task_completeness"]
     assert (report["status"], report["checks"], report["delivered_with_gaps"]) == ("incomplete", 1, True)
     # It states the same gap, and this attempt may not hold it: the planner is asked once per turn.
-    assert report["gather_again_skipped"] == "attempt_not_admitted"
-    assert _observations(resumed.context, child["id"]) == [("delivered", "attempt_not_admitted", 1)]
+    assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "not_first_attempt")
+    assert _observations(resumed.context, child["id"]) == [("delivered", "not_first_attempt", 1)]
     [skipped] = [extra for message, extra in logged if "delivered without gathering again" in message]
     assert {key: skipped[key] for key in (
         "stage", "gather_again_skipped", "stated_gap_requirement_count", "attempt_index", "failure_followed",
         "check_status", "delivered_with_gaps",
     )} == {
-        "stage": "gather_again", "gather_again_skipped": "attempt_not_admitted", "stated_gap_requirement_count": 1,
+        "stage": "gather_again", "gather_again_skipped": "not_first_attempt", "stated_gap_requirement_count": 1,
         "attempt_index": 2, "failure_followed": True, "check_status": "incomplete", "delivered_with_gaps": True,
     }
     # The reply is the answer, then the difference: information, never a failure.
@@ -347,8 +347,9 @@ def test_an_answer_that_states_a_gap_and_is_not_held_says_why(harness, monkeypat
     [row] = _stored_steps(harness)
     report = row["task_completeness"]
     assert report["delivered_with_gaps"] is True
-    assert report["gather_again_skipped"] == "attempt_not_admitted"
-    assert _observations(execution.context, harness.run_id) == [("delivered", "attempt_not_admitted", 1)]
+    # Nothing follows this attempt, so it may not hold its answer: the record names that condition.
+    assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "not_followed")
+    assert _observations(execution.context, harness.run_id) == [("delivered", "not_followed", 1)]
     [skipped] = [extra for message, extra in logged if "delivered without gathering again" in message]
     assert (skipped["attempt_index"], skipped["failure_followed"], skipped["check_status"]) == (1, False, "incomplete")
     content = harness.assistant_messages()[-1]["content"]
@@ -367,18 +368,22 @@ def test_a_step_that_does_not_write_the_turns_answer_is_not_held(initialized_app
     answer = {"step_id": "answer", "capability_id": "compose"}
     assert not progress.answer_is_held(context, notes) and progress.answer_is_held(context, answer)
     stated = [{"id": "figures", "requirement": "Give the 2025 figures.", "reason": "Not in the register."}]
-    for step, admitted, expected in (
-        (notes, True, composition.GAP_NOT_HELD_NOT_THE_TURNS_ANSWER),
-        (answer, False, composition.GAP_NOT_HELD_ATTEMPT_NOT_ADMITTED),
+    # The executor records why an attempt may not hold its answer; the record names that condition.
+    for step, reason_not_admitted, expected in (
+        (notes, None, composition.GAP_NOT_HELD_NOT_THE_TURNS_ANSWER),
+        (answer, progress.GATHER_AGAIN_NO_GATHER_STEP, "no_gather_step"),
+        (answer, progress.GATHER_AGAIN_NOT_FOLLOWED, "not_followed"),
     ):
-        context.gather_again_admitted = admitted
+        context.gather_again_reason = reason_not_admitted
+        context.gather_again_admitted = reason_not_admitted is None
         report = {}
         reason = composition._gap_not_held(
             step, context, {"status": "complete"}, report, stated, delivered_with_gaps=False,
         )
         assert reason == report["gather_again_skipped"] == expected
+        assert report["gather_again"] == composition.GATHER_AGAIN_DELIVERED == "delivered"
     assert _observations(context, "run-1") == [
-        ("delivered", "not_the_turns_answer", 1), ("delivered", "attempt_not_admitted", 1),
+        ("delivered", "not_the_turns_answer", 1), ("delivered", "no_gather_step", 1), ("delivered", "not_followed", 1),
     ]
     print("Test passed!")
 

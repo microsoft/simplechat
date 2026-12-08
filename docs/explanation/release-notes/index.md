@@ -21,6 +21,7 @@ This page includes the latest release notes inline. Older release sections are s
 | Version | Page |
 | --- | --- |
 | v1.0.97 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.96 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.95 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.93 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.92 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,7 +32,7 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.86 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.85 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.83 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.82 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.82 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.78 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.76 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
 | v1.0.75 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
@@ -492,6 +493,31 @@ This page includes the latest release notes inline. Older release sections are s
     *   A compose step that names no saved workflow keeps the checkpoint fingerprint an earlier version saved, so a run waiting across the upgrade still resumes.
     *   (Ref: `functions_orchestration_registry.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_checkpoints.py`, `ORCHESTRATION_EXISTING_WORKFLOW_ANSWER_FIX.md`, `test_orchestration_existing_workflow_answer.py`)
 
+### **(v1.0.96)**
+
+#### Bug Fixes
+
+*   **Gathering Again After a Held Answer Now Has to Gather Something New**
+    *   When an answer says that what was gathered leaves a gap, the attempt holds that answer and the planner is asked once for a plan that gathers more. That plan is now accepted only if it runs a gather step the attempt did not already complete: a search, a page fetch, a document read or another gather capability with different arguments or inputs. A completed step written again under a new step ID does not count.
+    *   A plan that only writes the answer again does not run. The held answer is delivered as it stands, from its saved check, with no further model call.
+    *   In test run 19, 11 of 13 revisions after a held answer gathered nothing new, and 10 of the 13 answers stated the same gap again, 3 to 24 minutes later.
+    *   The planner is told the rule before it writes. A plan that gathers nothing new is saved on the attempt as not accepted, with rule `no_new_gather_step`, and the turn's record and log say so.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md`, `test_orchestration_gather_again_new_gather.py`)
+
+*   **The Gather-Again Decision Is Recorded With Its Reason**
+    *   Every answer whose check says it states a gap now records `gather_again: held` or `gather_again: delivered` on its check report.
+    *   A delivered one names the condition that was not met: `setting_off`, `not_followed`, `not_first_attempt`, `no_rounds`, `acting_step` or `no_gather_step`. Before, all of these were recorded as `attempt_not_admitted`. Most answers in run 19 that were not held came from plans whose only reads were analyses, which now shows as `no_gather_step`.
+    *   The turn's record carries the same reason.
+    *   (Ref: `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
+*   **A Web Page About Something Else No Longer Supports a Claim About the User's Own Subject**
+    *   The answer check now tells apart evidence from the public web (web search, URL fetch and Deep Research results), by the capability that produced it.
+    *   For each claim such a page supports or contradicts, the check asks whether the page says it about the place, organization, person, event or thing the claim names, or which other evidence links the two.
+    *   A page about something else, with nothing linking it to the claim's subject, no longer supports the claim. The claim is reported as unsupported, and when the answer is written again, the answer step is told which pages were about something else.
+    *   In run 19 a forecast page for a town was taken as the forecast for an exercise area that only the user's documents located.
+    *   Answers with no web evidence are checked exactly as before. Checks saved by earlier versions are not reused.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_answer_gathering.py`, `functions_orchestration_registry.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
 ### **(v1.0.95)**
 
 #### Bug Fixes
@@ -679,26 +705,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   An answer that states a gap and is not held says why: `gather_again_skipped` on its check report (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`), an `answer_states_gap` observation in the turn's record with outcome `delivered`, and the log line `Answer states a gap in what was gathered and is delivered without gathering again.` A held answer's observation has outcome `held`.
     *   Not yet measured by a test run in the deployed app.
     *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
-
-### **(v1.0.82)**
-
-#### Bug Fixes
-
-*   **The Page Pauses Its Checks While The Sign-In Needs Renewing, And Renews It In Place**
-    *   In test run 18 the platform's own sign-in ended for nine open tabs. The page showed its banner but kept polling, and 319 polls failed in one minute. The banner offered only the app's own sign-in, in a new tab, which does not renew the platform's session.
-    *   Every read now waits at one shared gate while the session needs renewing, so all pollers pause together. They go on by themselves once the session is renewed. A read its owner stops while waiting is dropped, never sent later. Writes are still refused at once.
-    *   When the platform's sign-in ended, the banner offers **Renew sign-in**. This is a top-level navigation through the platform's sign-in that returns to the same conversation, without a prompt while the identity provider's session is still valid. When SimpleChat's own session ended, the banner keeps the sign-in in a new tab.
-    *   (Ref: `appSessionStore.ts`, `apiClient.ts`, `SessionNotice.tsx`, `idleSessionRuntime.ts`, `test_v2_page_session_and_run_restore.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
-
-*   **Runs The Server Is Still Advancing Show As Working, With Stop, After A Reload**
-    *   After a reload, runs that were still working showed no working state and no Stop. A form answered in another tab left its run's own tab with neither the form nor Stop.
-    *   Any run the server reports as open or still publishing now shows as working, with Stop. This covers a running run, a run waiting on the server's own work (such as the next automatic continuation), a run publishing its final message, and a failed attempt the server goes on from. In that last case the page follows the next attempt, including for runs restored from the tab's storage.
-    *   Run rows now say who a waiting run waits on (`waiting_on`: `person` or `work`), read from each waiting step's typed wait. A run waiting on the person shows their form and no Stop. When a followed run stops or starts waiting on the person, the page re-reads the conversation's forms, so a form answered in another tab clears.
-    *   A run waiting on the server's own work now keeps the composer busy with Stop, as a running run does.
-    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationStore.ts`, `Composer.tsx`, `orchestrationResume.ts`, `orchestrationController.ts`, `userInput.ts`, `UserInputCards.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_orchestration_run_hydration_routes.py`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
-
-*   **A Reply Says The Turn Is Still Being Worked On While The Server Gathers More By Itself**
-    *   In test run 18A an answer said that part of what was asked was not found. Its reply showed "I couldn't finish all of this request" and offered Retry while the server prepared the attempt that gathers more, which started on its own 27 seconds later.
-    *   While the server says it goes on past a failed attempt (`turn_continues`), that attempt's reply hides its failure text and offers no Retry. Instead it says the answer is still being worked on and that another attempt is gathering more.
-    *   If the server stops saying so, or no next attempt follows, the failure and its Retry controls show as before.
-    *   (Ref: `orchestration.ts`, `orchestrationStore.ts`, `orchestrationController.ts`, `OrchestrationRecoveryNotice.tsx`, `MessageList.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_v2_orchestration_one_turn.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)

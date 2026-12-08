@@ -3346,6 +3346,9 @@ def summarize_plan(plan):
 # --------------------------------------------------------------------------------------
 
 FAILURE_CONTRACT_VERSION = 1
+# An answer held because its check says it states a gap in what was gathered (from 0.261.555).
+# Defined here, where every reader of failure codes already imports from (from 1.0.96).
+ANSWER_STATES_GAP_CODE = 'answer_states_gap'
 FAILURE_MESSAGES = {
     'user_cancelled': 'You stopped this run. Already submitted external actions may still finish.',
     'step_timeout': (
@@ -3521,7 +3524,7 @@ FAILURE_MESSAGES = {
         'The declared relationship did not match the complete source grains. Valid split or '
         'multi-line records were not treated as duplicate or fraudulent activity.'
     ),
-    'answer_states_gap': (
+    ANSWER_STATES_GAP_CODE: (
         'The answer was prepared, and it says that part of what was asked is not in what was '
         'gathered. Another search or read may find it. Retry delivers the answer as it stands.'
     ),
