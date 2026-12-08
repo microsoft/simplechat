@@ -1,7 +1,7 @@
 # functions_orchestration_composition.py
 """Explicit content preparation from named authorized result readers.
 
-Version: 1.0.10
+Version: 1.0.96
 Qualified preparation-only calculation answers added in: 0.261.446
 Proposed workflows reach the answer and its check as what their cards show in: 1.0.10
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
@@ -55,6 +55,7 @@ from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
     CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, KNOWLEDGE_BASIS_GENERAL,
     KNOWLEDGE_BASIS_MIXED, KNOWLEDGE_BASIS_SOURCES, VISUAL_CHART, VISUAL_DIAGRAM, VISUAL_IMAGE_PROPOSAL,
+    public_web_capability_ids,
 )
 from functions_generated_export_registry import PREPARED_SLIDE_DECK_VERSION
 from functions_orchestration_result_contracts import (
@@ -659,6 +660,22 @@ def _input_pieces(step, names):
     return pieces
 
 
+def _public_web_inputs(readers, names):
+    """The inputs that are pages of the public web, by the capability that produced them (from 1.0.96).
+
+    The answer check asks whether such a page states a claim of what the claim names, or another
+    piece links the two. A result an earlier turn made names its producer too. ``names`` are the
+    inputs that are pieces of the check's evidence. In run 19 (OWEB-06) a forecast page for one
+    town was taken as the forecast for an exercise area that only the person's documents place.
+    """
+    public = public_web_capability_ids()
+    return tuple(sorted(
+        name for name, reader in (readers or {}).items()
+        if name in names
+        and getattr(getattr(getattr(reader, 'reference', None), 'producer', None), 'capability_id', None) in public
+    ))
+
+
 def _step_reads(entry, pieces):
     """What one step of the plan reads, as the run's record names it (from 1.0.83).
 
@@ -690,10 +707,17 @@ def _difference_count(report):
 
 # Why an answer whose check says it states a gap in what was gathered is delivered without
 # gathering again (from 1.0.83): the two facts ``answer_is_held`` decides from, and a final
-# answer an earlier step made, which is never written again.
+# answer an earlier step made, which is never written again. From 1.0.96 an attempt that was not
+# admitted is recorded with the condition it did not meet (``gather_again_decision``:
+# ``setting_off``, ``not_followed``, ``not_first_attempt``, ``no_rounds``, ``acting_step`` or
+# ``no_gather_step``), in place of the single ``attempt_not_admitted`` of 1.0.83.
 GAP_NOT_HELD_NOT_THE_TURNS_ANSWER = 'not_the_turns_answer'
-GAP_NOT_HELD_ATTEMPT_NOT_ADMITTED = 'attempt_not_admitted'
 GAP_NOT_HELD_RETAINED = 'retained_final_answer'
+# The gather-again decision on an answer that states a gap, as its report records it beside the
+# requirements it met that way (from 1.0.96): held for another gather, or delivered with the
+# reason in ``gather_again_skipped``. The turn's ledger records the same outcome.
+GATHER_AGAIN_HELD = 'held'
+GATHER_AGAIN_DELIVERED = 'delivered'
 
 
 def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_gaps, reason=None):
@@ -705,17 +729,23 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
     answer gives its own ``reason``. In run 18A three answers stated a gap and were delivered at
     once, and nothing said why. The reason goes on the step's report and in the turn's ledger,
     and the log adds the attempt's index and whether it is followed. Returns the reason.
+
+    From 1.0.96 an attempt that was not admitted gives the condition it did not meet, which the
+    executor recorded before the answer step ran (``gather_again_reason``), and the report says
+    ``gather_again: delivered``. In run 19 most such answers came from plans whose only reads
+    were analyses, and the record could not say so.
     """
     reason = reason or (
         GAP_NOT_HELD_NOT_THE_TURNS_ANSWER
         if step['step_id'] != getattr(context, 'completeness_final_step', None)
-        else GAP_NOT_HELD_ATTEMPT_NOT_ADMITTED
+        else getattr(context, 'gather_again_reason', None)
     )
+    report['gather_again'] = GATHER_AGAIN_DELIVERED
     report['gather_again_skipped'] = reason
     ledger_of(context).append(
         'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
         capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
-        outcome='delivered', rule=reason,
+        outcome=GATHER_AGAIN_DELIVERED, rule=reason,
     )
     log_event(
         '[ORCHESTRATION_EXECUTOR] Answer states a gap in what was gathered and is delivered without gathering again.',
@@ -1976,6 +2006,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs)),
                 run_record=_run_record(step, context, pieces=_input_pieces(step, model_inputs)),
                 results=tuple(model_inputs),
+                # The inputs that are pages of the public web (from 1.0.96).
+                public_results=_public_web_inputs(readers, model_inputs),
             )
             # The measures of section 6.6 for every checked answer: calls by stage, corrections
             # by who made them, requirements by status, findings by kind, and what writing the
@@ -2080,10 +2112,12 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # the check could not confirm or a difference stated: before, the hold came
                 # after that exit and such an answer never gathered again (run 18A: FDA-10).
                 failure = build_failure(ANSWER_STATES_GAP_CODE)
+                # The decision is on the report the run keeps with the step (from 1.0.96).
+                completeness_report['gather_again'] = GATHER_AGAIN_HELD
                 ledger_of(context).append(
                     'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
                     capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
-                    outcome='held',
+                    outcome=GATHER_AGAIN_HELD,
                 )
                 log_event(
                     '[ORCHESTRATION_EXECUTOR] Answer held: its check says it states a gap in what was gathered.',

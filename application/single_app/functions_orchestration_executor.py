@@ -31,7 +31,7 @@ itself.
 
 A plan from the removed legacy contract is refused before anything runs.
 
-Version: 0.261.209
+Version: 1.0.96
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
 """
 
@@ -70,7 +70,7 @@ from functions_orchestration_output_wait import (
     STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
 )
 from functions_orchestration_final_attempt import attempt_is_final
-from functions_orchestration_progress import ProgressLedger, gather_again_admitted
+from functions_orchestration_progress import ProgressLedger, gather_again_decision
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
@@ -1763,11 +1763,13 @@ def _execute_dependency_plan(
     context.completeness_store = getattr(checkpoints, 'store', None)
     context.completeness_binding = getattr(checkpoints, 'binding', None)
     context.completeness_final_step = (plan.get('final_response') or {}).get('step_id')
-    # Whether an answer that states a gap in what was gathered is held for another gather.
-    context.gather_again_admitted = gather_again_admitted(
+    # Whether an answer that states a gap in what was gathered is held for another gather, and
+    # if not, the condition that was not met (from 1.0.96), which the answer's record names.
+    context.gather_again_reason = gather_again_decision(
         settings, steps, attempt_index=getattr(context, 'attempt_index', 1),
         followed=getattr(context, 'failure_followed', False),
     )
+    context.gather_again_admitted = context.gather_again_reason is None
     # Whether no attempt follows this one by itself: its answer is then delivered with what its
     # check found stated, never lost to the check alone (from 1.0.85).
     context.final_attempt = attempt_is_final(settings, attempt_index=getattr(context, 'attempt_index', 1))
