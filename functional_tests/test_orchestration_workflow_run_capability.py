@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_capability.py
 """
 Functional test for the workflow_run orchestration capability and its plan checks.
-Version: 0.261.500
+Version: 1.0.97
 Implemented in: 0.261.212
 
 This test ensures that chat orchestration offers workflow_run only while starting saved workflows
@@ -695,7 +695,11 @@ def test_with_only_proposals_the_planner_is_never_told_about_runs(monkeypatch, p
     _plan_request(monkeypatch, planning, [_raw_plan([ANSWER])], record, settings={**BASE_SETTINGS, PROPOSALS: True})
     system, user = record.calls[0][0]["content"], record.calls[0][1]["content"]
     assert planner.WORKFLOW_RUN_INSTRUCTIONS not in system and WORKFLOW_RUN not in system
-    assert "saved workflows" not in user.lower()
+    # Compose's "workflows" argument (from 1.0.97) names the saved workflows an answer states;
+    # nothing the planner is shown offers to start one.
+    capabilities = json.JSONDecoder().raw_decode(user)[0]["capabilities"]
+    assert WORKFLOW_RUN not in {capability["id"] for capability in capabilities}
+    assert WORKFLOW_RUN not in user and "start one of the user's saved workflows" not in user.lower()
 
 
 def test_a_rejected_run_step_is_repaired_once_with_fixed_text(monkeypatch, planning):

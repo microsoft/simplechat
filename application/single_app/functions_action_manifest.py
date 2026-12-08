@@ -56,10 +56,26 @@ def is_mcp_action(manifest):
 # again without the person's confirmation, because running it twice changes nothing outside
 # the conversation. A type is listed only after its plugin has been read and found to have
 # no function that sends, creates, changes or deletes anything; a type that is not listed is
-# treated as able to act. Listed so far:
+# treated as able to act. A type is compared with spaces, underscores and hyphens removed.
+# Listed so far:
 # - yamcs: lists, describes and reads telemetry; its one SQL function refuses any statement
 #   that is not a read (``YamcsPlugin._validate_read_only_statement``).
-READ_ONLY_ACTION_TYPES = frozenset({"yamcs"})
+# - document_search, with every alias ``is_document_search_action`` accepts (from 1.0.98):
+#   ``DocumentSearchPlugin``'s four functions, ``search_documents``,
+#   ``retrieve_document_chunks``, ``get_document_accessibility_report`` and
+#   ``summarize_document``, read the person's accessible documents and their stored chunks,
+#   and the summary calls a model over them. None saves, sends, changes or deletes a document,
+#   a record or a message. The one write any of them can cause is the accessibility report
+#   rebuilding a missing derived Excel inventory, from the workbook's own bytes, into the
+#   private content-screening container: a cache of what the workbook already holds that
+#   nothing the person sees reads differently. ``functional_tests/test_run19_provider_throttling.py``
+#   fails if the plugin gains a function.
+DOCUMENT_SEARCH_TYPE_ALIASES = frozenset({"documentsearch", "documentsearchplugin", "search"})
+READ_ONLY_ACTION_TYPES = frozenset({"yamcs"}) | DOCUMENT_SEARCH_TYPE_ALIASES
+
+
+def _compact_type(declared):
+    return re.sub(r"[\s_-]", "", declared).lower()
 
 
 def action_type_is_read_only(action):
@@ -72,15 +88,12 @@ def action_type_is_read_only(action):
         declared = resolve_action_type(action)
     except (TypeError, ValueError):
         return False
-    return declared.strip().lower() in READ_ONLY_ACTION_TYPES
+    return _compact_type(declared) in READ_ONLY_ACTION_TYPES
 
 
 def is_document_search_action(manifest):
     """Only registered native Document Search types can bind workspace sources."""
-    declared = resolve_action_type(manifest)
-    return re.sub(r"[\s_-]", "", declared).lower() in {
-        "documentsearch", "documentsearchplugin", "search",
-    }
+    return _compact_type(resolve_action_type(manifest)) in DOCUMENT_SEARCH_TYPE_ALIASES
 
 
 def is_retired_mcp_stdio(manifest):
