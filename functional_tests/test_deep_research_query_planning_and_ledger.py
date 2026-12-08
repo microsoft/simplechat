@@ -121,7 +121,8 @@ def test_research_search_prompt_includes_temporal_context():
     fixed_now = datetime(2026, 5, 28, 15, 30, tzinfo=timezone.utc)
     prompt = build_research_search_prompt('Find upcoming security conferences.', fixed_now)
 
-    assert 'Current UTC date: 2026-05-28 (May 28, 2026).' in prompt
+    assert 'Current date and time: Thursday, May 28, 2026, 15:30 UTC.' in prompt
+    assert "the user's own date may differ" in prompt
     assert 'Search request:' in prompt
     assert 'Find upcoming security conferences.' in prompt
     assert 'on or after the current date' in prompt
@@ -165,10 +166,13 @@ def test_deep_research_ledger_and_markdown():
         query_plan={
             'temporal_context': {
                 'current_date': '2026-05-28',
+                'current_weekday': 'Thursday',
+                'current_time': '15:30',
+                'time_zone': 'UTC',
+                'time_zone_known': False,
                 'current_time_utc': '2026-05-28T15:30:00+00:00',
                 'current_year': '2026',
                 'display_date': 'May 28, 2026',
-                'timezone': 'UTC',
             },
             'queries': [{'query': 'Review https://example.com/news', 'reason': 'base', 'source': 'base'}],
         },
@@ -183,7 +187,7 @@ def test_deep_research_ledger_and_markdown():
     assert ledger['reviewed_pages'][0]['url'] == 'https://example.com/news/release'
     assert ledger['skipped_pages'][0]['reason'] == 'robots_txt_disallowed'
     assert '# Deep Research Ledger' in markdown
-    assert 'Current UTC date: 2026-05-28' in markdown
+    assert 'Thursday, May 28, 2026, 15:30 UTC' in markdown
     assert 'Example Release' in markdown
     assert 'robots_txt_disallowed' in markdown
     return True
