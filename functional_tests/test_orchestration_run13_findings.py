@@ -483,7 +483,9 @@ def test_read_only_is_the_actions_own_type_never_the_plans_word(runtime):
     for other in ({"type": "msgraph"}, {"type": "openapi"}, {"type": "snowflake"}, {"type": ""}, {}, None, "yamcs",
                   {"type": "servicenow", "execution_intent": "gather", "read_only": True}):
         assert action_type_is_read_only(other) is False, other
-    assert READ_ONLY_ACTION_TYPES == frozenset({"yamcs"}), "a type is added only after its plugin is read"
+    assert READ_ONLY_ACTION_TYPES == frozenset({"yamcs", "documentsearch", "documentsearchplugin", "search"}), (
+        "a type is added only after its plugin is read"
+    )
     plugin = _read("application", "single_app", "semantic_kernel_plugins", "yamcs_plugin.py")
     assert "_validate_read_only_statement(statement)" in plugin, "its one SQL function refuses a write"
 

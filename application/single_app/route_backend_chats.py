@@ -388,6 +388,7 @@ from functions_source_review import (
     build_deep_research_ledger_markdown,
     build_deep_research_query_plan,
     build_research_search_prompt,
+    build_research_temporal_context,
     capture_research_planner_configuration,
     compact_deep_research_result_for_metadata,
     compact_source_review_result_for_metadata,
@@ -398,8 +399,14 @@ from functions_source_review import (
     is_url_access_enabled_for_user,
     normalize_review_url,
     perform_source_review,
+    research_temporal_context_line,
     validate_url_access_request,
     URL_ACCESS_CONTEXT_CHAT,
+)
+from functions_web_search_coverage import (
+    check_web_search_coverage,
+    web_search_not_found_message,
+    web_search_results_text,
 )
 from functions_group import (
     assert_group_role,
@@ -489,6 +496,7 @@ from functions_m365_action_cards import (
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
 from functions_m365_citations import (
     attach_m365_message_citations,
+    get_m365_display_time_zone,
     merge_m365_items_into_conversation,
     set_request_m365_display_time_zone,
 )
@@ -572,6 +580,9 @@ from functions_message_deletion import (
     is_soft_deleted_message,
 )
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
+from functions_orchestration_model_failures import (
+    PROVIDER_WAIT_CANCELLED, call_after_provider_wait_with_notice, provider_wait_failure,
+)
 from functions_message_visual_styles import (
     UNSET as VISUAL_STYLE_HEIGHT_UNSET,
     VisualStyleError,
@@ -22189,6 +22200,9 @@ def register_route_backend_chats(bp):
                     deep_research_enabled=deep_research_enabled,
                     deep_research_planner_client=gpt_client,
                     deep_research_planner_model=gpt_model,
+                    time_zone=get_m365_display_time_zone(),
+                    coverage_client=gpt_client,
+                    coverage_model=gpt_model,
                 )
                 deep_research_query_plan = research_search_result.get('query_plan', {})
                 deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -22203,6 +22217,9 @@ def register_route_backend_chats(bp):
                         )
                     else:
                         thought_tracker.add_thought('web_search', f"Got {len(web_search_citations_list)} web search results")
+                follow_up_query = (research_search_result.get('coverage') or {}).get('follow_up_query')
+                if follow_up_query:
+                    thought_tracker.add_thought('web_search', f"Searched again for '{follow_up_query[:50]}'")
 
             if source_review_enabled:
                 source_review_thought_label = 'deep_research' if deep_research_enabled else 'url_access'
@@ -22229,6 +22246,7 @@ def register_route_backend_chats(bp):
                         assigned_knowledge_url_review_urls
                         + assigned_knowledge_deep_research_urls
                     ),
+                    time_zone=get_m365_display_time_zone(),
                 )
                 source_review_message = source_review_result.get('system_message') if isinstance(source_review_result, dict) else None
                 if source_review_message:
@@ -22275,6 +22293,7 @@ def register_route_backend_chats(bp):
                         web_search_runs=deep_research_web_search_runs,
                         web_search_citations=web_search_citations_list,
                         source_review_result=source_review_result,
+                        time_zone=get_m365_display_time_zone(),
                     )
                     deep_research_artifact = _maybe_create_deep_research_ledger_artifact(
                         settings,
@@ -26799,6 +26818,9 @@ def register_route_backend_chats(bp):
                         deep_research_enabled=deep_research_enabled,
                         deep_research_planner_client=gpt_client,
                         deep_research_planner_model=gpt_model,
+                        time_zone=get_m365_display_time_zone(),
+                        coverage_client=gpt_client,
+                        coverage_model=gpt_model,
                     )
                     deep_research_query_plan = research_search_result.get('query_plan', {})
                     deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -26816,6 +26838,9 @@ def register_route_backend_chats(bp):
                             )
                         else:
                             yield emit_thought('web_search', f"Got {len(web_search_citations_list)} web search results")
+                    follow_up_query = (research_search_result.get('coverage') or {}).get('follow_up_query')
+                    if follow_up_query:
+                        yield emit_thought('web_search', f"Searched again for '{follow_up_query[:50]}'")
 
                 if source_review_enabled:
                     debug_print(
@@ -26845,6 +26870,7 @@ def register_route_backend_chats(bp):
                             assigned_knowledge_url_review_urls
                             + assigned_knowledge_deep_research_urls
                         ),
+                        time_zone=get_m365_display_time_zone(),
                     )
                     source_review_message = source_review_result.get('system_message') if isinstance(source_review_result, dict) else None
                     if source_review_message:
@@ -26891,6 +26917,7 @@ def register_route_backend_chats(bp):
                             web_search_runs=deep_research_web_search_runs,
                             web_search_citations=web_search_citations_list,
                             source_review_result=source_review_result,
+                            time_zone=get_m365_display_time_zone(),
                         )
                         deep_research_artifact = _maybe_create_deep_research_ledger_artifact(
                             settings,
@@ -28072,38 +28099,61 @@ def register_route_backend_chats(bp):
 
                         final_model_used = gpt_model
 
-                        try:
-                            stream_params['messages'] = _fit_direct_chat_persona_context(
-                                stream_params['messages'],
-                                client=gpt_client,
-                                model_name=gpt_model,
-                                provider=gpt_provider,
-                                output_tokens=(
-                                    stream_params.get('max_completion_tokens')
-                                    or stream_params.get('max_tokens')
-                                ),
-                            )
-                            stream, reasoning_resolution = _create_chat_completion_with_reasoning(
-                                gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
-                            )
-                        except Exception as vision_stream_error:
-                            if not current_turn_images_attached:
-                                raise
-                            log_event(
-                                '[CHAT_API] Current-turn vision payload failed; retrying the streaming model call without images.',
-                                extra={
-                                    'conversation_id': conversation_id,
-                                    'user_id': user_id,
-                                    'model': gpt_model,
-                                    'error_type': type(vision_stream_error).__name__,
-                                },
-                                level=logging.WARNING,
-                                debug_only=True,
-                            )
-                            stream_params['messages'] = fitted_text_messages
-                            stream, reasoning_resolution = _create_chat_completion_with_reasoning(
-                                gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
-                            )
+                        def create_answer_stream():
+                            try:
+                                stream_params['messages'] = _fit_direct_chat_persona_context(
+                                    stream_params['messages'],
+                                    client=gpt_client,
+                                    model_name=gpt_model,
+                                    provider=gpt_provider,
+                                    output_tokens=(
+                                        stream_params.get('max_completion_tokens')
+                                        or stream_params.get('max_tokens')
+                                    ),
+                                )
+                                return _create_chat_completion_with_reasoning(
+                                    gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
+                                )
+                            except Exception as vision_stream_error:
+                                # A provider that said to come back later did not judge the images.
+                                if not current_turn_images_attached or provider_wait_failure(vision_stream_error):
+                                    raise
+                                log_event(
+                                    '[CHAT_API] Current-turn vision payload failed; retrying the streaming model call without images.',
+                                    extra={
+                                        'conversation_id': conversation_id,
+                                        'user_id': user_id,
+                                        'model': gpt_model,
+                                        'error_type': type(vision_stream_error).__name__,
+                                    },
+                                    level=logging.WARNING,
+                                    debug_only=True,
+                                )
+                                stream_params['messages'] = fitted_text_messages
+                                return _create_chat_completion_with_reasoning(
+                                    gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
+                                )
+
+                        # A request the provider said to make again later (a limit or an
+                        # outage) waits once, what the provider asked or a minute for a limit,
+                        # and is then made once more (from 1.0.98), as orchestration's model
+                        # calls are. Before, a limit that outlasted the SDK's own short retry
+                        # ended the reply with no answer (run 19: WEB-01). The page is told it
+                        # is waiting, and the stream's keep-alive holds the connection.
+                        answer_call = yield from call_after_provider_wait_with_notice(
+                            create_answer_stream,
+                            notice=lambda seconds: emit_thought(
+                                'generation',
+                                f"The model service asked to wait; trying again in {seconds} seconds.",
+                            ),
+                            cancel_requested=stream_cancel_requested,
+                            stage='chat_answer',
+                            extra={'conversation_id': conversation_id, 'model': gpt_model},
+                        )
+                        if answer_call is PROVIDER_WAIT_CANCELLED:
+                            yield finalize_cancelled_stream_response()
+                            return
+                        stream, reasoning_resolution = answer_call
                         reasoning_metadata = _build_chat_reasoning_metadata(
                             reasoning_resolution, reasoning_effort, gpt_reasoning_model_name,
                         )
@@ -31809,8 +31859,18 @@ def perform_research_web_searches(
     invocation_capture=None,
     _execution_control=None,
     result_types=None,
+    time_zone=None,
+    coverage_client=None,
+    coverage_model=None,
 ):
-    """Run one or more current-message-only web searches for normal or Deep Research mode."""
+    """Run one or more current-message-only web searches for normal or Deep Research mode.
+
+    ``time_zone`` is the request's IANA zone: every search and plan names the user's own date.
+    ``coverage_client`` and ``coverage_model`` are given by classic chat only. With them, a
+    normal (not Deep Research) search is followed by a typed check of whether its results
+    answer the question; when they do not, one follow-up search is made, and when that still
+    finds nothing the reply model is told so (from 1.0.101, see functions_web_search_coverage).
+    """
     web_search_runs = []
     query_results = []
     query_plan = {}
@@ -31831,6 +31891,7 @@ def perform_research_web_searches(
             base_query=web_search_query_text,
             planner_client=deep_research_planner_client,
             planner_model=deep_research_planner_model,
+            time_zone=time_zone,
         )
         planned_queries = query_plan.get('queries') or []
     else:
@@ -31918,6 +31979,7 @@ def perform_research_web_searches(
                 search_context_label=search_label,
                 result_types=result_types,
                 cancel_requested=cancel_requested,
+                time_zone=time_zone,
                 **invocation_kwargs,
             )
         except Exception as failed:
@@ -31953,11 +32015,125 @@ def perform_research_web_searches(
             }} if isinstance(failed_run, dict) else {}),
         })
 
+    coverage = None
+    if coverage_client is not None and not deep_research_enabled and invocation_capture is None:
+        coverage = _follow_up_web_search_coverage(
+            settings=settings,
+            conversation_id=conversation_id,
+            user_id=user_id,
+            user_message=user_message,
+            user_message_id=user_message_id,
+            chat_type=chat_type,
+            document_scope=document_scope,
+            active_group_id=active_group_id,
+            active_public_workspace_id=active_public_workspace_id,
+            searched_queries=[str(item.get('query') or '').strip() for item in planned_queries if isinstance(item, dict)],
+            query_results=query_results,
+            system_messages_for_augmentation=system_messages_for_augmentation,
+            agent_citations_list=agent_citations_list,
+            web_search_citations_list=web_search_citations_list,
+            web_search_runs=web_search_runs,
+            result_types=result_types,
+            cancel_requested=cancel_requested,
+            time_zone=time_zone,
+            coverage_client=coverage_client,
+            coverage_model=coverage_model,
+        )
+
     return {
         'query_plan': query_plan,
         'web_search_runs': web_search_runs,
         'query_results': query_results,
+        'coverage': coverage,
     }
+
+
+def _follow_up_web_search_coverage(
+    *,
+    settings,
+    conversation_id,
+    user_id,
+    user_message,
+    user_message_id,
+    chat_type,
+    document_scope,
+    active_group_id,
+    active_public_workspace_id,
+    searched_queries,
+    query_results,
+    system_messages_for_augmentation,
+    agent_citations_list,
+    web_search_citations_list,
+    web_search_runs,
+    result_types,
+    cancel_requested,
+    time_zone,
+    coverage_client,
+    coverage_model,
+):
+    """Check that classic chat's search results answer the question; search once more if not.
+
+    Returns what was decided, for the message's metadata: the first verdict, the follow-up
+    query if one was made, and the final verdict. None when no search returned results or no
+    verdict could be had. At most two checks and one more search per turn.
+    """
+    temporal_line = research_temporal_context_line(build_research_temporal_context(time_zone=time_zone))
+    result_messages = [message for result in query_results if result.get('success') for message in result.get('messages') or ()]
+    verdict = check_web_search_coverage(
+        coverage_client, coverage_model, question=user_message,
+        results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
+    )
+    if verdict is None:
+        return None
+    coverage = {'first': verdict, 'follow_up_query': '', 'final': verdict}
+    if not verdict['answered'] and verdict['follow_up_query']:
+        follow_up_query = verdict['follow_up_query']
+        coverage['follow_up_query'] = follow_up_query
+        raise_if_mixed_source_cancelled(cancel_requested, phase='research_web_search')
+        messages_start = len(system_messages_for_augmentation)
+        succeeded = perform_web_search(
+            settings=settings,
+            conversation_id=conversation_id,
+            user_id=user_id,
+            user_message=user_message,
+            user_message_id=user_message_id,
+            chat_type=chat_type,
+            document_scope=document_scope,
+            active_group_id=active_group_id,
+            active_public_workspace_id=active_public_workspace_id,
+            web_search_query_text=follow_up_query,
+            system_messages_for_augmentation=system_messages_for_augmentation,
+            agent_citations_list=agent_citations_list,
+            web_search_citations_list=web_search_citations_list,
+            web_search_runs_list=web_search_runs,
+            search_context_label='follow-up search',
+            result_types=result_types,
+            cancel_requested=cancel_requested,
+            time_zone=time_zone,
+        )
+        if succeeded is not False:
+            result_messages.extend(system_messages_for_augmentation[messages_start:])
+            final = check_web_search_coverage(
+                coverage_client, coverage_model, question=user_message,
+                results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
+            )
+            if final is not None:
+                coverage['final'] = final
+    if not coverage['final']['answered']:
+        searched = [query for query in searched_queries if query] + (
+            [coverage['follow_up_query']] if coverage['follow_up_query'] else []
+        )
+        system_messages_for_augmentation.append(web_search_not_found_message(coverage['final'], searched))
+    log_event(
+        "[WEB_SEARCH] Search results checked against the question.",
+        extra={
+            "conversation_id": conversation_id,
+            "first_answered": coverage['first']['answered'],
+            "follow_up_search": bool(coverage['follow_up_query']),
+            "final_answered": coverage['final']['answered'],
+        },
+    )
+    return coverage
 
 def perform_web_search(
     *,
@@ -31981,7 +32157,11 @@ def perform_web_search(
     _execution_control=None,
     result_types=None,
     cancel_requested=None,
+    time_zone=None,
 ):
+    # The request's IANA zone (from 1.0.101): the search request and its results name the
+    # user's own date and time, with UTC beside them.
+    temporal_line = research_temporal_context_line(build_research_temporal_context(time_zone=time_zone))
     provider = settings.get("web_search_provider", "foundry")
     if provider not in ("foundry", "web_iq") or (
         settings.get("enable_web_search") and str(AZURE_ENVIRONMENT).lower() not in ("public", "azurecloud")
@@ -32036,7 +32216,8 @@ def perform_web_search(
                 "role": "system",
                 "content": format_linked_search_results(
                     "Web IQ search results", result["message"], result["citations"],
-                ) + "\nTreat provider captions and video summaries as discovery metadata, not inspected media. "
+                ) + f"\n{temporal_line}"
+                    "\nTreat provider captions and video summaries as discovery metadata, not inspected media. "
                     "Use titled source-page links for citations. Never invent image markup or video embeds "
                     "from these results; selected media is delivered only through authorized source cards.",
             })
@@ -32201,7 +32382,7 @@ def perform_web_search(
         record_web_search_run(True, 'empty_query')
         return True  # Not an error, just empty query
 
-    search_request_content = build_research_search_prompt(query_text)
+    search_request_content = build_research_search_prompt(query_text, time_zone=time_zone)
     debug_print(f"[WEB_SEARCH] Building message history with query: {query_text[:100]}...")
     message_history = [
         ChatMessageContent(role="user", content=search_request_content)
@@ -32349,7 +32530,10 @@ def perform_web_search(
         # to the source it annotates, and list the sources so they can be cited by number.
         system_messages_for_augmentation.append({
             "role": "system",
-            "content": format_linked_search_results(result_heading, result.message, result.citations or []),
+            "content": (
+                format_linked_search_results(result_heading, result.message, result.citations or [])
+                + f"\n\n{temporal_line}"
+            ),
         })
         debug_print(f"[WEB_SEARCH] Added system message to augmentation list. Total augmentation messages: {len(system_messages_for_augmentation)}")
 

@@ -119,6 +119,9 @@ _CLAIM_COUNT_FIELDS = (
     "item_unreferenced_count", "divided_piece_count",
     "source_claim_count", "absence_claim_count", "conclusion_claim_count", "context_claim_count",
     "general_claim_count", "proposal_claim_count", "work_claim_count", "delivered_count", "delivered_item_count",
+    # Pages of the public web among the evidence, and the claims a page stated of something else with
+    # nothing linking the two (from 1.0.96).
+    "web_piece_count", "unlinked_claim_count",
 )
 # A correction of a text answer replies with one JSON object, whose candidate is the answer
 # (from 1.0.51). A plain reply had no edge the server could read: an edit that copied its
@@ -923,7 +926,7 @@ def check_and_correct(
     candidate, *, instruction, contract, evidence, policy, invoke, validate,
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
-    delivered=(), run_record=None, results=(),
+    delivered=(), run_record=None, results=(), public_results=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -941,7 +944,9 @@ def check_and_correct(
     images, charts and files the run delivers with the answer, and ``run_record`` the run's own
     record, which a statement about the run's own work is checked against (from 1.0.56), with
     ``results``, the names of the pieces of ``evidence`` that are results the step reads (from
-    1.0.83).
+    1.0.83). ``public_results`` names those that are pages of the public web, by the capability
+    that produced them: a claim one of them states is checked for whether the page states it of
+    what the claim names (from 1.0.96).
 
     Under the claim check a contradiction that remains after the corrections is delivered with
     the answer, stated in the note (``answer_deliverable_with_gaps``; from 1.0.83).
@@ -1192,6 +1197,7 @@ def check_and_correct(
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
                         items=state.get("claim_items"), server_owned=server_owned,
                         delivered=delivered, run_record=run_record, results=results,
+                        public=public_results,
                     )
                 except ClaimCheckError as error:
                     # The call that failed is asked again; the ones that finished stand in the

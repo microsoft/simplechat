@@ -202,7 +202,11 @@ def _definitions(filename, seed=None, names=None):
             "assign_step_models": lambda *_args, **_kwargs: None,
             "authorized_routing_candidates": lambda *_args, **_kwargs: [],
             "ModelCatalogError": RuntimeError,
-            **_definitions("functions_orchestration_source_context.py"),
+            # The source context reads the question-choice limits (from 1.0.100).
+            **_definitions(
+                "functions_orchestration_source_context.py",
+                seed=_definitions("elicitation_choices.py"),
+            ),
             **_definitions(
                 "functions_document_analysis_results.py",
                 seed=_definitions(

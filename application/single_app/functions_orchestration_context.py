@@ -1716,6 +1716,9 @@ def enrich_planner_candidates(
         {
             **candidate,
             'file_name': _text(available[candidate['document_id']].get('file_name'), 500),
+            # The document's own stored title, not the composer's label (from 1.0.100).
+            **({'title': _text(available[candidate['document_id']]['title'], CANDIDATE_TITLE_LENGTH)}
+               if available[candidate['document_id']].get('title') else {}),
             'source_kind': available[candidate['document_id']].get('source_kind'),
             **({'planning_source': planning_sources[candidate['document_id']]}
                if candidate['document_id'] in planning_sources else {}),

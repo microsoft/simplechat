@@ -1580,6 +1580,31 @@ def _require_column_keys(rows, column, role):
         })
 
 
+# How many colliding interval pairs an effective_interval_overlap finding names (from 1.0.95),
+# and how many characters of one key cell it gives.
+EFFECTIVE_INTERVAL_COLLISIONS_MAX = 5
+FEEDBACK_CELL_CHARS = 80
+
+
+def _feedback_cell(value):
+    """One key cell for its program's author: text cut to FEEDBACK_CELL_CHARS, a number as it is."""
+    if is_no_value(value):
+        return None
+    if type(value) in (int, float, bool):
+        return value
+    return str(value)[:FEEDBACK_CELL_CHARS]
+
+
+def _interval_row(position, interval):
+    """A right row of an effective join: its position and the interval it holds."""
+    start, end = interval
+    return {
+        "right_row_position": position,
+        "start": start.isoformat() if hasattr(start, "isoformat") else str(start),
+        "end": None if end is None else end.isoformat() if hasattr(end, "isoformat") else str(end),
+    }
+
+
 def _join(step, left, right, budget):
     left_keys = [item["left"] for item in step["on"]]
     right_keys = [item["right"] for item in step["on"]]
@@ -1663,18 +1688,44 @@ def _join(step, left, right, budget):
         # Counted for the whole join and by the way two intervals collide (from 0.261.549).
         # Before, the finding gave a step number only; an author told it twice had nothing
         # to correct it with, and the step ended (run 12, FEMA-02).
+        #
+        # From 1.0.95 it also names the colliding right rows: each pair's key values and both
+        # rows' start, end and position, for the first EFFECTIVE_INTERVAL_COLLISIONS_MAX pairs.
+        # With counts alone, an author in run 19 (TRE-14) could not tell which rate rows to
+        # filter or which interval to close, and stated an unrelated rule again instead.
         keys_overlapping = touching = overlapping = open_ended = 0
+        collisions = []
         for group in index.values():
-            ordered = sorted((intervals[position] for position, _row in group), key=lambda item: item[0])
+            ordered = sorted(
+                ((intervals[position], position, row) for position, row in group),
+                key=lambda item: (item[0][0], item[1]),
+            )
             collides = False
-            for previous, current in zip(ordered, ordered[1:]):
+            for (previous, previous_position, previous_row), (current, current_position, _current_row) in zip(
+                ordered, ordered[1:],
+            ):
+                how = None
                 if previous[1] is None:
-                    open_ended, collides = open_ended + 1, True
+                    open_ended, how = open_ended + 1, "one_has_no_end_and_another_follows"
                 elif previous[1] == current[0]:
                     if effective["end_inclusive"]:
-                        touching, collides = touching + 1, True
+                        touching, how = touching + 1, "one_ends_on_the_date_the_next_starts"
                 elif previous[1] > current[0]:
-                    overlapping, collides = overlapping + 1, True
+                    overlapping, how = overlapping + 1, "one_ends_after_the_next_starts"
+                if how is None:
+                    continue
+                collides = True
+                if len(collisions) < EFFECTIVE_INTERVAL_COLLISIONS_MAX:
+                    collisions.append({
+                        "right_key_values": {
+                            column: _feedback_cell(previous_row.values[column]) for column in right_keys
+                        },
+                        "how": how,
+                        "rows": [
+                            _interval_row(previous_position, previous),
+                            _interval_row(current_position, current),
+                        ],
+                    })
             keys_overlapping += collides
         if keys_overlapping:
             raise TabularRelationalError("relational_match_ambiguous", detail={
@@ -1692,6 +1743,9 @@ def _join(step, left, right, budget):
                     "one_ends_after_the_next_starts": overlapping,
                     "one_has_no_end_and_another_follows": open_ended,
                 },
+                "colliding_right_rows": collisions,
+                "colliding_pairs_not_listed": touching + overlapping + open_ended - len(collisions),
+                "right_row_position_is": "the row's position in the join's right input, counted from 0",
             })
     used = defaultdict(int)
     rows = []
