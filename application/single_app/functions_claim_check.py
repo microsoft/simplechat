@@ -79,8 +79,10 @@ from copy import deepcopy
 # table's first column have their column and row, a proposal is not asked of the evidence, and
 # a statement about the run's own work is asked with the results the step reads. 6 from 1.0.96:
 # a verdict that rests on a page of the public web says whether the page states it of what the
-# claim names, or which piece links them. A record saved under an earlier version is not used.
-CLAIM_CHECK_VERSION = 6
+# claim names, or which piece links them. 7 from 1.0.109: the lines after a list item's line
+# are the rest of that item, so an answer is numbered in other blocks, and only a unit within
+# its block may be labeled a continuation. A record saved under an earlier version is not used.
+CLAIM_CHECK_VERSION = 7
 # How a satisfied requirement was met. The answer check reads these from here.
 MET_BY_ANSWER = "answer"
 MET_BY_STATED_GAP = "stated_gap"
@@ -267,7 +269,11 @@ REPLY_PROBLEMS = {
     "label_invalid": "Each label needs a role the response format allows, and addresses and rests_on, lists of ids.",
     "continuation_invalid": (
         "A part is a continuation only of the part just before it in the same paragraph, list item, "
-        "heading or table cell, and a chart or image the server places has no continuation."
+        "heading or table cell, and a chart or image the server places has no continuation. units "
+        "lists each part labeled continuation that begins its own block: unit is its id, before the "
+        "id of the part just before it, or an empty string, block and before_block their blocks, and "
+        "before_placed whether the part before is a chart or image the server places. Give each of "
+        "them a role of its own."
     ),
     "verdicts_incomplete": "The reply gives a verdict for each claim listed, by its id, and for no other.",
     "verdict_invalid": "Each verdict needs a verdict the response format allows, a piece and a wording.",
@@ -416,8 +422,15 @@ def _blocks(text):
     of its rows), a list item, and a line of a paragraph (its text, without quote markers).
     The lines of one paragraph share its ``paragraph`` number. A blank line and a thematic
     break are no block.
+
+    A line right after a list item's line, with no blank line between, that starts no block of
+    its own is the rest of that item, as Markdown renders it: the item's ``more`` lists those
+    lines (from 1.0.109). Before, it began a paragraph of its own, so a formula on the line after
+    "calculated from the first and final samples:" was in another block than the words it
+    finishes, and the labeler's continuation for it was refused (run 20, OAGT-07).
     """
     lines, blocks, index, paragraph, in_paragraph = _lines(text), [], 0, 0, False
+    open_item = None
     while index < len(lines):
         offset, line = lines[index]
         fence = _FENCE_RE.fullmatch(line)
@@ -428,10 +441,10 @@ def _blocks(text):
             start = lines[index + 1][0] if index + 1 < len(lines) else len(text)
             end = lines[close][0] - 1 if close < len(lines) else len(text)
             blocks.append({"type": "fence", "info": fence.group(2).strip()[:40], "start": start, "end": max(start, end)})
-            index, in_paragraph = close + 1, False
+            index, in_paragraph, open_item = close + 1, False, None
             continue
         if not line.strip() or _BREAK_RE.fullmatch(line):
-            index, in_paragraph = index + 1, False
+            index, in_paragraph, open_item = index + 1, False, None
             continue
         heading = _HEADING_RE.match(line)
         if heading:
@@ -441,7 +454,7 @@ def _blocks(text):
                 "type": "heading", "level": len(heading.group(1)),
                 "start": offset + heading.end(), "end": offset + heading.end() + len(body),
             })
-            index, in_paragraph = index + 1, False
+            index, in_paragraph, open_item = index + 1, False, None
             continue
         if "|" in line and index + 1 < len(lines) and _is_delimiter(lines[index + 1][1]):
             rows, row = [], index + 2
@@ -449,14 +462,21 @@ def _blocks(text):
                 rows.append(_row_cells(*lines[row]))
                 row += 1
             blocks.append({"type": "table", "header": _row_cells(offset, line), "rows": rows})
-            index, in_paragraph = row, False
+            index, in_paragraph, open_item = row, False, None
             continue
         item = _ITEM_RE.match(line)
         if item:
-            blocks.append({"type": "item", "start": offset + item.end(), "end": offset + len(line.rstrip())})
+            open_item = {"type": "item", "start": offset + item.end(), "end": offset + len(line.rstrip()), "more": []}
+            blocks.append(open_item)
             index, in_paragraph = index + 1, False
             continue
         quote = _QUOTE_RE.match(line)
+        if open_item is not None and not quote:
+            # The rest of the list item on the line before, as Markdown renders it.
+            start = offset + len(line) - len(line.lstrip())
+            open_item["more"].append((start, offset + len(line.rstrip())))
+            index += 1
+            continue
         if not in_paragraph:
             paragraph += 1
         blocks.append({
@@ -562,7 +582,8 @@ def _spans(text, server_owned=()):
             pieces(item["start"], item["end"], None, paragraphs[item["paragraph"]])
         else:
             block += 1
-            pieces(item["start"], item["end"], None, block)
+            for start, end in ((item["start"], item["end"]), *item.get("more", ())):
+                pieces(start, end, None, block)
     spans.sort(key=lambda span: span[0])
     return spans, block
 
@@ -836,7 +857,7 @@ def _markdown_empties(text):
             return any(holds(*cell) for cell in block["header"]) or any(
                 holds(*cell) for row in block["rows"] for cell in row
             )
-        return holds(block["start"], block["end"])
+        return any(holds(start, end) for start, end in ((block["start"], block["end"]), *block.get("more", ())))
 
     loose = set()
     for index, block in enumerate(blocks):
@@ -856,7 +877,9 @@ def _markdown_empties(text):
                 section.append(later)
             if not any(block_holds(later) for later in section if later["type"] != "heading"):
                 counts[("section", _quote(text[block["start"]:block["end"]], 120))] += 1
-        elif kind == "item" and not holds(block["start"], block["end"]):
+        elif kind == "item" and not any(
+            holds(start, end) for start, end in ((block["start"], block["end"]), *block["more"])
+        ):
             counts[("list_item", "")] += 1
         elif kind == "line" and block["pipes"] and block["paragraph"] not in loose:
             # Rows of a table without its header and separator rows are a paragraph.
@@ -926,8 +949,25 @@ def items_response_format(deliverable_ids, delivered_ids=()):
     })
 
 
-def labels_response_format(units, item_ids):
-    """One label for each unit of a call, by its id. A placed chart or image is labeled placed."""
+def continues(unit, before):
+    """Whether ``unit`` may be the rest of ``before``, the unit just before it in the answer.
+
+    Only a unit of the same block whose unit before is no placed chart or image may be: a
+    unit that begins its paragraph, list item, heading or table cell begins a part of its own.
+    """
+    return before is not None and before["block"] == unit["block"] and not before.get("placed") and not unit.get("placed")
+
+
+def labels_response_format(units, item_ids, previous=None):
+    """One label for each unit of a call, by its id. A placed chart or image is labeled placed.
+
+    From 1.0.109 a unit that begins its block (``continues`` is false, by ``previous``, which
+    maps each unit id to the unit before it in the answer) is given the roles without
+    continuation, so the format itself says which units may continue the one before. Before,
+    every unit could be labeled a continuation, and one that began a table cell or a paragraph
+    was refused only after the reply (run 20, TRIB-11).
+    """
+    previous = previous or {}
     addresses = {"type": "array", "items": {"type": "string", **({"enum": list(item_ids)} if item_ids else {})}}
 
     def label(roles):
@@ -944,10 +984,15 @@ def labels_response_format(units, item_ids):
         "properties": {"labels": {
             "type": "object", "additionalProperties": False, "required": [unit["id"] for unit in units],
             "properties": {
-                unit["id"]: {"$ref": "#/$defs/placed" if unit.get("placed") else "#/$defs/label"} for unit in units
+                unit["id"]: {"$ref": "#/$defs/" + (
+                    "placed" if unit.get("placed") else "label" if continues(unit, previous.get(unit["id"])) else "opening"
+                )} for unit in units
             },
         }},
-        "$defs": {"label": label(UNIT_ROLES), "placed": label((PLACED,))},
+        "$defs": {
+            "label": label(UNIT_ROLES), "placed": label((PLACED,)),
+            "opening": label(tuple(role for role in UNIT_ROLES if role != CONTINUATION)),
+        },
     })
 
 
@@ -1001,10 +1046,17 @@ def _object(reply, code):
 
 
 def reply_problem(problem):
-    """What the author of a reply the server could not use is told, by the rule it broke."""
+    """What the author of a reply the server could not use is told, by the rule it broke.
+
+    A continuation the server refused is told with the units that broke the rule, each with the
+    unit before it and both their blocks (from 1.0.109), so the repair relabels exactly those.
+    """
     rule = problem.get("reply_rule") or problem.get("evidence_rule") if isinstance(problem, dict) else None
     if rule in REPLY_PROBLEMS:
-        return {"rule": rule, "explanation": REPLY_PROBLEMS[rule]}
+        told = {"rule": rule, "explanation": REPLY_PROBLEMS[rule]}
+        if rule == "continuation_invalid" and isinstance(problem.get("units"), list):
+            told["units"] = deepcopy(problem["units"][:MAX_LABEL_UNITS])
+        return told
     return {"rule": "reply_invalid", "explanation": "The reply did not follow the response format."}
 
 
@@ -1068,7 +1120,7 @@ def normalize_labels(reply, units, item_ids, previous):
             "reply_rule": "labels_incomplete", "label_count": len(units),
         })
     known = set(item_ids)
-    result = {}
+    result, refused = {}, []
     for unit in units:
         raw = labels[unit["id"]]
         role = raw.get("role") if isinstance(raw, dict) else None
@@ -1078,13 +1130,23 @@ def normalize_labels(reply, units, item_ids, previous):
             raise ClaimCheckError("completeness_report_invalid", details={"reply_rule": "label_invalid"})
         if role == CONTINUATION:
             before = previous.get(unit["id"])
-            if before is None or before["block"] != unit["block"] or before.get("placed"):
-                raise ClaimCheckError("completeness_report_invalid", details={"reply_rule": "continuation_invalid"})
+            if not continues(unit, before):
+                # Every unit that breaks the rule is named, with the unit before it and both
+                # blocks, as typed data the repair is given (from 1.0.109).
+                refused.append({
+                    "unit": unit["id"], "block": unit["block"],
+                    "before": before["id"] if before else "", "before_block": before["block"] if before else 0,
+                    "before_placed": bool(before and before.get("placed")),
+                })
         result[unit["id"]] = {
             "role": role,
             "addresses": sorted({value for value in addresses if isinstance(value, str) and value in known}),
             "rests_on": [value for value in dict.fromkeys(rests_on) if isinstance(value, str)],
         }
+    if refused:
+        raise ClaimCheckError("completeness_report_invalid", details={
+            "reply_rule": "continuation_invalid", "continuation_unit_count": len(refused), "units": refused,
+        })
     return result
 
 
@@ -1930,7 +1992,7 @@ def assess_claims(
                     "items": [{"id": item["id"], "what": item["what"]} for item in listed_items],
                     "answer": marked, "label": [unit["id"] for unit in group],
                     **({"places": places} if places else {}),
-                }, "completeness_claim_labels", labels_response_format(group, item_ids))
+                }, "completeness_claim_labels", labels_response_format(group, item_ids, previous))
                 record["labels"][key] = normalize_labels(reply, group, item_ids, previous)
                 remember()
             labels.update(record["labels"][key])
