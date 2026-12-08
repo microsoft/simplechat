@@ -1,8 +1,8 @@
 # test_agent_sources_loaded_actions.py
 """
 Functional test for the agent's own sources as the loader registers them.
-Version: 1.0.107
-Implemented in: 1.0.107
+Version: 1.0.117
+Implemented in: 1.0.117
 
 Run 20, AGT-01 and AGT-06: an agent with a global Document Search action and a global Yamcs
 read-only action asked the person for a handbook its Document Search could read. The check that
@@ -43,7 +43,7 @@ with stubbed_app_imports():
     from semantic_kernel_plugins.base_plugin import BasePlugin
     import semantic_kernel_plugins.user_input_plugin as user_input_plugin
 
-IMPLEMENTED_VERSION = "1.0.107"
+IMPLEMENTED_VERSION = "1.0.117"
 ORIGINS = [("global", "global"), ("personal", "actor"), ("group", "exercise-team")]
 
 

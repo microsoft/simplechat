@@ -1,7 +1,7 @@
 # The Agent's Own Sources Come From The Actions It Was Registered With
 
-Version: 1.0.107
-Fixed in: 1.0.107
+Version: 1.0.117
+Fixed in: 1.0.117
 
 ## Issue
 
@@ -48,19 +48,25 @@ with `kernel.add_plugin`, which keeps `method` bound, so they never took the loa
 
 ### Files Modified
 
-- `application/single_app/action_runtime_contracts.py`
-  - `register_action_plugin` records a `BoundAction`: the runtime plugin name and a copy of the
+- `application/single_app/action_bound_registry.py` (new)
+  - `record_bound_action` keeps a `BoundAction`: the runtime plugin name and a copy of the
     trusted manifest the action was registered with. Only manifests with an origin are recorded.
     The record is private kernel state, kept beside the existing runtime name bindings.
   - `bound_actions(kernel)` returns the recorded actions that are still loaded, in
     registration order.
+  - The module imports only `functions_action_manifest`. Putting the record in a leaf module
+    keeps `functions_agent_turn_scope` from importing `action_runtime_contracts`, whose
+    `action_usage` dependency would close an import cycle back to the action credential
+    continuation module.
+- `application/single_app/action_runtime_contracts.py`
+  - `register_action_plugin` calls `record_bound_action` once the plugin is added.
 - `application/single_app/functions_agent_turn_scope.py`
   - `describe_read_sources` and `_attached_actions` read `bound_actions(kernel)` and no longer
     look at `method.__self__`.
   - Plugins added without registration, such as the application's built-in Time, Math and
     tabular plugins, are not listed. This was already the rule.
   - `get_action_origin` is unchanged.
-- `application/single_app/config.py`: version 1.0.107.
+- `application/single_app/config.py`: version 1.0.117.
 - `functional_tests/test_agent_sources_loaded_actions.py`: new.
 - `functional_tests/test_agent_paths_run17.py` and `test_agent_paths_run18.py` now register their
   actions with `register_action_plugin`, the way the loader does.

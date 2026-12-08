@@ -12,11 +12,11 @@ asked for files outside its purpose instead of saying the request was outside it
 This module states the agent's scope from its configuration: its description, the actions
 attached to it (callable on every turn, whatever the chat's search toggle), and its assigned
 knowledge. Values come from the agent's record and the trusted manifests its actions were
-registered with (``action_runtime_contracts.bound_actions``); nothing is inferred from the
+registered with (``action_bound_registry.bound_actions``); nothing is inferred from the
 request's text.
 """
 
-from action_runtime_contracts import bound_actions
+from action_bound_registry import bound_actions
 from functions_action_manifest import action_type_is_read_only, is_document_search_action
 
 AGENT_SCOPE_VERSION = 1

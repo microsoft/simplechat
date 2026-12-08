@@ -1,7 +1,6 @@
 # action_runtime_contracts.py
 """Runtime-only action bindings. Stored names and trusted origins stay unchanged."""
 
-from dataclasses import dataclass
 from hashlib import sha256
 import inspect
 import json
@@ -9,7 +8,8 @@ import re
 
 from semantic_kernel.functions import KernelPlugin
 
-from functions_action_manifest import copy_action_manifest, get_action_origin
+from action_bound_registry import record_bound_action
+from functions_action_manifest import get_action_origin
 from action_usage import bind_prepared_action
 
 
@@ -49,32 +49,6 @@ def action_binding_key(manifest, *, runtime_role=None):
 def _bindings(kernel):
     # Kernel is a Pydantic model: this private, non-field state is never serialized.
     return kernel.__dict__.setdefault("_simplechat_action_bindings", {})
-
-
-@dataclass(frozen=True)
-class BoundAction:
-    """A configured action as registered in a kernel: its runtime plugin name and trusted manifest.
-
-    Every configured action, whatever its origin (personal, group or global), is registered by
-    ``register_action_plugin``; this record is kept there. It does not depend on the kernel
-    function's ``method`` still being bound to the plugin instance: usage binding and invocation
-    logging replace ``method`` with wrappers that have no ``__self__`` (run 20, AGT-01/AGT-06).
-    """
-
-    plugin_name: str
-    manifest: dict
-
-
-def _bound_actions(kernel):
-    # Private, non-field state beside the runtime name bindings; never serialized.
-    return kernel.__dict__.setdefault("_simplechat_bound_actions", {})
-
-
-def bound_actions(kernel):
-    """The configured actions registered in ``kernel`` and still loaded, in registration order."""
-    recorded = getattr(kernel, "__dict__", {}).get("_simplechat_bound_actions") or {}
-    plugins = getattr(kernel, "plugins", None) or {}
-    return [action for name, action in recorded.items() if name in plugins]
 
 
 def runtime_plugin_names(kernel, manifests, *, runtime_role=None):
@@ -140,6 +114,5 @@ def register_action_plugin(kernel, plugin, manifest, *, runtime_role=None, usage
         raise ValueError("Action has no functions or an unsupported qualified tool name.")
     bind_prepared_action(prepared, manifest if usage_manifest is None else usage_manifest)
     kernel.add_plugin(prepared)
-    if get_action_origin(manifest) is not None:
-        _bound_actions(kernel)[name] = BoundAction(plugin_name=name, manifest=copy_action_manifest(manifest))
+    record_bound_action(kernel, name, manifest)
     return name
