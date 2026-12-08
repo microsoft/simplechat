@@ -26,7 +26,7 @@ the single source of truth for what the rail and overview render, without any fa
 
 import pytest
 
-from ui_tests.fixtures.workspace_authoring import WorkspaceAuthoringFixture
+from ui_tests.fixtures.workspace_authoring import OWNER_ID, WorkspaceAuthoringFixture
 from ui_tests.fixtures.public_workspace import PublicWorkspaceFixture, public_context
 from ui_tests.fixtures.public_directory import PublicDirectoryFixture
 from ui_tests.fixtures.public_members import (

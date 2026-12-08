@@ -135,6 +135,7 @@ class OrchestratorAgent(GroupChatOrchestration):
         callback = getattr(self, "_user_agent_response_callback", None)
         if callback and callback is not self.agent_response_callback:
             if asyncio.iscoroutinefunction(callback):
+                import asyncio
                 asyncio.create_task(callback(message))
             else:
                 callback(message)
@@ -153,6 +154,7 @@ class OrchestratorAgent(GroupChatOrchestration):
         # Only call the user-provided callback if it exists and is not this method
         callback = getattr(self, "_user_streaming_agent_response_callback", None)
         if callback and callback is not self.streaming_agent_response_callback:
+            import asyncio
             if asyncio.iscoroutinefunction(callback):
                 await callback(message, is_final)
             else:

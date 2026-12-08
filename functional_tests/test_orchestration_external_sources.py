@@ -45,6 +45,7 @@ from functions_orchestration_external_sources import (
 )
 from functions_orchestration_external_identity import ExternalIdentityCancelledError, ExternalIdentityServiceError
 from functions_orchestration_result_contracts import (
+    ExternalSourceRef,
     ProducerIdentity,
     ResultContractError,
     ResultRef,

@@ -30638,7 +30638,7 @@ def _parse_json_object_from_text(text):
         parsed = json.loads(value)
         return parsed if isinstance(parsed, dict) else None
     except Exception:
-        pass
+        pass  # Not plain JSON; look for an embedded JSON object below.
 
     start_index = value.find('{')
     end_index = value.rfind('}')

@@ -18,7 +18,7 @@ from playwright.sync_api import expect
 # The repository keeps reusable UI fixtures separate from functional-test imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
-from v2_admin_settings import AdminSettingsFixture
+from v2_admin_settings import AdminSettingsFixture, connect_options
 
 
 pytestmark = pytest.mark.ui

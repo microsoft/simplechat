@@ -58,6 +58,7 @@ from functions_document_actions import get_default_document_action_capabilities
 # in a leaf module because admin_settings_fields needs them and cannot import
 # this one, which builds a Cosmos client at import time through config.
 from functions_group_assignment_ids import (
+    GROUP_WORKFLOW_ALLOWED_GROUP_ID_PARSE_DEPTH_LIMIT,  # noqa: F401 - re-exported for existing callers
     _iter_group_workflow_allowed_group_id_candidates,
     normalize_group_workflow_allowed_group_id,
     normalize_group_workflow_allowed_group_ids,

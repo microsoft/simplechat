@@ -26,7 +26,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from flask import Blueprint, make_response
+from flask import Blueprint, jsonify, make_response
 
 from test_public_document_read_apis import (  # noqa: F401  (environment is a fixture)
     MissingRecord,

@@ -14,6 +14,7 @@ revision deletion and canonical downloads run against isolated storage, queues,
 search and provider seams. No Azure writes, model calls or deployment occur.
 """
 
+import ast
 import importlib
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -44,7 +45,7 @@ from test_group_document_read_apis import (
     environment,
     get,
 )
-from test_support.agent_delegation import execute_functions
+from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import install_fake_search, run_document_search_syncs
 from test_support.versioning import assert_app_version_at_least

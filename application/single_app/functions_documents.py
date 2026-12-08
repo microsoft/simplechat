@@ -7190,8 +7190,8 @@ def detect_doc_type(document_id, user_id=None):
             partition_key=document_id
         )
         return "group", group_doc_item['group_id']
-    except Exception as ex:
-        pass
+    except Exception:
+        pass  # Not a group document; try the public workspaces next.
 
     try:
         public_doc_item = cosmos_public_documents_container.read_item(
@@ -7199,8 +7199,8 @@ def detect_doc_type(document_id, user_id=None):
             partition_key=document_id
         )
         return "public", public_doc_item['public_workspace_id']
-    except Exception as ex:
-        pass
+    except Exception:
+        pass  # Not a public document either; the caller gets no workspace.
 
     return None
 
@@ -14507,6 +14507,7 @@ def validate_tags(tags):
             return False, f"Tag '{normalized_tag}' exceeds 50 characters", []
 
         # Check alphanumeric + hyphens/underscores
+        import re
         if not re.match(r'^[a-z0-9_-]+$', normalized_tag):
             return False, f"Tag '{normalized_tag}' contains invalid characters (only alphanumeric, hyphens, and underscores allowed)", []
 
@@ -14530,6 +14531,7 @@ def sanitize_tags_for_filter(raw_tags):
     Returns:
         List of valid, normalized tag strings matching ^[a-z0-9_-]+$
     """
+    import re
 
     if isinstance(raw_tags, str):
         candidates = [t.strip() for t in raw_tags.split(',') if t.strip()]

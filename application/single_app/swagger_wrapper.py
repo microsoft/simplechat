@@ -1050,6 +1050,7 @@ def _extract_doc_scope_enum_from_source(source_code: str) -> List[str]:
         List of enum values
     """
     # Look for doc_scope comparisons and assignments in the source
+    import re
     
     # Default values
     default_values = ["user", "group", "all", "personal"]
@@ -1094,6 +1095,7 @@ def _is_field_required(field_name: str, source_code: str) -> bool:
         return True
     
     # Check if field is validated or has error handling that suggests it's required
+    import re
     
     required_patterns = [
         rf"if\s+not\s+{re.escape(field_name)}",

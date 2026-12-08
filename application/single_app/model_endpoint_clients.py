@@ -434,7 +434,7 @@ def bind_callable_with_timeout(
             )
             return bind_scoped(scoped_client).chat.completions.create
         except Exception:
-            pass
+            pass  # Scoped binding is optional; keep the unscoped create callable.
     return create_callable
 
 

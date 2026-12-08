@@ -80,7 +80,6 @@ class ClassicAIConnectionsFixture(AIConnectionsFixture):
             route.fulfill(json={"indexExists": True, "missingFields": []})
         else:
             super()._route(route)
-        return None
 
     def open(self, width=1440, *, wait_until="networkidle"):
         self.page.set_viewport_size({"width": width, "height": 1100})

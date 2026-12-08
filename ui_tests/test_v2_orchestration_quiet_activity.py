@@ -20,6 +20,7 @@ from playwright.sync_api import expect
 from test_v2_orchestration_plan_editor import (
     HARNESS,
     ORIGIN,
+    connect_options,
     editor_assets,
     editor_browser,
     editor_ui,

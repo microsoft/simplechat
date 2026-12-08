@@ -17,6 +17,7 @@ application data is read or modified.
 """
 
 import copy
+import json
 import mimetypes
 import os
 import re

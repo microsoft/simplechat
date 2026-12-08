@@ -206,7 +206,7 @@ def _bump_shared_governance_cache_version() -> int:
             _governance_cache_version = int(bumper() or 0)
             return _governance_cache_version
         except Exception:
-            pass
+            pass  # The shared cache could not bump the version; bump it locally below.
 
     _governance_cache_version += 1
     return _governance_cache_version
@@ -774,7 +774,7 @@ def _read_existing_item_policy_for_delete(entity_type: str, item_id: str, policy
             try:
                 return cosmos_governance_item_policies_container.read_item(item=document_id, partition_key=document_id), candidate_entity_type, document_id
             except Exception:
-                pass
+                pass  # No policy under this entity type; try the next one.
 
     if normalized_policy_id in ("", "default"):
         for candidate_entity_type in candidate_entity_types:
@@ -782,7 +782,7 @@ def _read_existing_item_policy_for_delete(entity_type: str, item_id: str, policy
             try:
                 return cosmos_governance_item_policies_container.read_item(item=legacy_document_id, partition_key=legacy_document_id), candidate_entity_type, legacy_document_id
             except Exception:
-                pass
+                pass  # No legacy policy under this entity type; try the next one.
 
     last_exception = None
     for candidate_entity_type in candidate_entity_types:

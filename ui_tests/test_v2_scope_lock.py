@@ -14,6 +14,7 @@ Exercises the real chat page, composer, picker, details, stores and toaster, bun
 fixtures/scope_lock. Only HTTP answers are replaced; no live application data is read or modified.
 """
 
+import json
 import mimetypes
 import re
 import sys

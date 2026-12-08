@@ -4032,7 +4032,7 @@ def test_yamcs_connection():
             try:
                 client.close()
             except Exception:
-                pass
+                pass  # Closing the test client is best effort; the response is already built.
 
 
 @bpap.route('/api/plugins/test-rocksdb-connection', methods=['POST'])

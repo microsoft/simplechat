@@ -158,7 +158,6 @@ class ClassicAdminDiagnosticsFixture(ProbeBoundary, ClassicAIConnectionsFixture)
             route.fulfill(body="<html><body>Saved fixture settings.</body></html>", content_type="text/html")
         else:
             super()._route(route)
-        return None
 
     def open(self, width=1440):
         super().open(width=width, wait_until="domcontentloaded")

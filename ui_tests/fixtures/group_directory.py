@@ -34,6 +34,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from ui_tests.fixtures.group_workspace import GroupWorkspaceFixture, group_context
+from ui_tests.fixtures.workspace_authoring import OWNER_ID
 
 
 # A 1x1 transparent PNG, so a member row with a stored logo serves real image bytes.

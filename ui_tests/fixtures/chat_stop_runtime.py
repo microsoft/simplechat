@@ -82,7 +82,6 @@ class StopMessageContainer(AtomicMemoryContainer):
         with self._lock:
             self.read_item(item, partition_key)
             del self.items[(partition_key, item)]
-        return None
 
     def replace_item(self, item, body, **kwargs):
         if kwargs.get("etag") is not None or kwargs.get("match_condition") is not None:

@@ -2684,6 +2684,7 @@ def build_conversation_signals(messages, user_message, *, truncated=False, messa
 
 def _extract_urls(text):
     """URLs present in the message, matching the client's own detection."""
+    import re
 
     return _string_list(re.findall(r'https?://[^\s<>\'"]+', _text(text)), limit=8)
 

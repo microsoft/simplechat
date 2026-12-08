@@ -30,7 +30,6 @@ def _get_storage_state_path():
     if STORAGE_STATE and Path(STORAGE_STATE).exists():
         return STORAGE_STATE
     pytest.skip("Set SIMPLECHAT_UI_STORAGE_STATE to a valid authenticated Playwright storage state file.")
-    return None
 
 
 def _fulfill_json(route, payload):

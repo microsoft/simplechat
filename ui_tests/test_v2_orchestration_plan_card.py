@@ -21,6 +21,7 @@ browser bundle cannot be built and the browser-driven checks are skipped (report
 mirroring the functional_tests/test_v2_*.py convention.
 """
 
+import os
 import sys
 from pathlib import Path
 

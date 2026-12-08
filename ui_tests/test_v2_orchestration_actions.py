@@ -27,6 +27,7 @@ sys.path.insert(0, str(FIXTURES))
 sys.path.insert(0, str(FIXTURES / "orchestration"))
 
 import harness_build as hb
+from v2_admin_settings import connect_options
 from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload
 
 

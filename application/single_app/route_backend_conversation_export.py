@@ -657,7 +657,7 @@ def _load_exportable_conversation_for_user(
         ))
         return conversation, messages
     except Exception:
-        pass
+        pass  # Not a personal conversation; try it as a collaboration conversation below.
 
     try:
         conversation = get_collaboration_conversation(conversation_id)
@@ -5794,7 +5794,7 @@ def _append_inline_html_runs(paragraph, node: Any, formatting: Optional[Dict[str
                 paragraph.add_run().add_picture(io.BytesIO(image_bytes), width=Inches(6.0))
                 return
             except Exception:
-                pass
+                pass  # The image could not be embedded; write its fallback text instead.
 
         alt_text = node.get('alt') or 'Image'
         run = paragraph.add_run(f'[{alt_text}]')

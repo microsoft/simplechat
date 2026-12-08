@@ -2323,6 +2323,7 @@ def register_route_frontend_admin_settings(bp):
             def is_valid_url(url):
                 if not url:
                     return True  # Empty URL is valid (no redirect)
+                import re
                 url_pattern = re.compile(
                     r'^https?://'  # http:// or https://
                     r'(?:(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,6}\.?|'  # domain...

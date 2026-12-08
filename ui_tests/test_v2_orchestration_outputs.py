@@ -212,7 +212,7 @@ class OutputApi(recovery_tests.RecoveryApi):
                 self.waiting.append(lambda: route.fulfill(json={"run": snapshot}))
             else:
                 route.fulfill(json={"run": snapshot})
-            return None
+            return
         if retry_match:
             run_id, output_id = retry_match.groups()
             assert run_id == self.plan["run_id"]
@@ -222,14 +222,14 @@ class OutputApi(recovery_tests.RecoveryApi):
             assert str(parsed_id) == body["submission_id"]
             if self.retry_mode == "denied":
                 self.fail_request(route, self.retry_status, "output_unavailable")
-                return None
+                return
             if self.retry_mode == "server_error":
                 self.fail_request(route, 503, "output_storage_unavailable")
-                return None
+                return
             if self.retry_mode == "network":
                 self.expected_console_errors.add((path, "net::ERR_FAILED"))
                 route.abort()
-                return None
+                return
             if body["submission_id"] not in self.accepted:
                 output = next(item for item in self.record["outputs"] if item["output_id"] == output_id)
                 assert output["can_retry"]
@@ -245,14 +245,14 @@ class OutputApi(recovery_tests.RecoveryApi):
             if self.retry_mode in ("lost", "lost_stale"):
                 self.expected_console_errors.add((path, "net::ERR_FAILED"))
                 route.abort()
-                return None
+                return
             self.detail_override = None
             receipt = {"output": copy.deepcopy(self.output), "run": copy.deepcopy(self.record)}
             if self.retry_mode == "delayed":
                 self.waiting.append(lambda: route.fulfill(status=202, json=receipt))
             else:
                 route.fulfill(status=202, json=receipt)
-            return None
+            return
         if path == CATALOG_PATH:
             assert parse_qs(parsed.query) == {
                 "conversation_id": [CONVERSATION], "run_id": [self.plan["run_id"]],
@@ -267,19 +267,19 @@ class OutputApi(recovery_tests.RecoveryApi):
                 })
             else:
                 self.fail_request(route, self.catalog_status, "unavailable")
-            return None
+            return
         if path == DOWNLOAD_PATH:
             assert parse_qs(parsed.query) == {
                 "conversation_id": [CONVERSATION], "message_id": ["artifact-" + READY_ID],
             }
             if self.download_status != 200:
                 self.fail_request(route, self.download_status, "output_unavailable")
-                return None
+                return
             route.fulfill(
                 content_type=self.download_media_type, body=self.download_content,
                 headers={"Content-Disposition": f'attachment; filename="{self.download_file_name}"'},
             )
-            return None
+            return
         if path == editor_tests.RUN:
             if self.output_stream in ("transport", "bare_done"):
                 self.output.update(
@@ -308,7 +308,6 @@ class OutputApi(recovery_tests.RecoveryApi):
                     terminal["outputs"] = copy.deepcopy(self.record["outputs"])
                 events.append(terminal)
             self.stream(route, events)
-        return None
 
 
 @pytest.fixture

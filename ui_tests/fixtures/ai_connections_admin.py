@@ -374,7 +374,6 @@ class AIConnectionsFixture(AdminSettingsFixture):
             route.fulfill(json={"models": {}})
         else:
             super()._route(route)
-        return None
 
     def open(self, width=1440):
         assert SPA_INDEX.is_file(), "Build the V2 SPA before running browser tests."

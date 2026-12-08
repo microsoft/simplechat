@@ -223,7 +223,6 @@ class GroupScreeningModel:
             return self._screening_action(route, entry, parts[1])
         self.unexpected_requests.append(f"{method} {path}")
         self._json(route, {"error": "Unexpected content screening fixture request."}, 500)
-        return None
 
     def _screening_job(self, job_id):
         """`_get_job`: the job, or the refusal for a missing one or one outside the viewer's scope."""
@@ -275,7 +274,6 @@ class GroupScreeningModel:
         self.screening_jobs[job["id"]] = job
         self.screening_scan_starts.append(copy.deepcopy(body))
         self._json(route, safe_job(job), 202)
-        return None
 
     def _screening_action(self, route, entry, job_id):
         # The body is checked before the job is read, as the route's `_body` runs first.

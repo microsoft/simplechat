@@ -322,7 +322,7 @@ def real_catalog_builder(env, documents):
         "document_provenance": lambda document: {},
         "public_document_payload": lambda document: document,
         "PROVENANCE_FIELD": "content_provenance",
-        "select_current_documents": list,
+        "select_current_documents": lambda documents: list(documents),
         "sort_documents": lambda documents, *args, **kwargs: list(documents),
         # No document access index: the catalogue reads the seeded container directly.
         "query_document_access_index_ids": lambda source_scope, **scope_arguments: {"success": False},

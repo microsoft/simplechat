@@ -2503,7 +2503,7 @@ def _agent_citations(plugin_logger, user_id, conversation_id, seen_before, root_
             try:
                 return sanitize_plugin_invocation_value(make_json_serializable(value), max_string_length=None)
             except Exception:
-                pass
+                pass  # A value that cannot be serialized is recorded as None.
         return None
 
     citations = []
