@@ -1,8 +1,8 @@
 # functions_orchestration_model_failures.py
 """A model request that met a provider condition that passes, as a typed failure.
 
-Version: 1.0.108
-Implemented in: 1.0.89; the streamed wait in 1.0.98; the wait budget in 1.0.108
+Version: 1.0.128
+Implemented in: 1.0.89; the streamed wait in 1.0.98; the wait budget in 1.0.128
 
 A rate limit (HTTP 429), a provider outage (5xx), a timeout or a lost connection on a model
 call is not a judgment of the request: the same request may succeed a minute later. Before
@@ -27,7 +27,7 @@ provider asked, or a minute for a limit (``transient_retry_wait_seconds``).
 ``call_after_provider_wait`` is the rule for a model call. Where the provider said to come
 back later (a limit or an outage, ``PROVIDER_WAIT_CODES``) it waits what the provider asked,
 or a minute for a limit, and makes the call again, as often as the waits fit in one budget
-per call site (``ProviderWaitBudget``, ``PROVIDER_WAIT_BUDGET_SECONDS``; from 1.0.108, before
+per call site (``ProviderWaitBudget``, ``PROVIDER_WAIT_BUDGET_SECONDS``; from 1.0.128, before
 which it waited once: run 20 lost a plan, a check and an attempt to one burst of limits). A
 timeout or a lost connection is raised as it came: the SDK's own retry already made that
 request again at once, and a planner call that timed out has used its whole time budget.
@@ -65,7 +65,7 @@ TRANSIENT_MODEL_RETRY_WAIT_SECONDS = 1.5
 # The failures in which the provider said to come back later: a caller with no step around
 # it waits these out once. A timeout or a lost connection is not one of them.
 PROVIDER_WAIT_CODES = frozenset({'provider_rate_limited', 'provider_http_error'})
-# How long one call site waits for the provider in all (from 1.0.108; ``ProviderWaitBudget``).
+# How long one call site waits for the provider in all (from 1.0.128; ``ProviderWaitBudget``).
 # Three minutes: a provider's request and token limits are counted per minute, so this
 # outlasts three of its windows -- three waits of the minute a limit asks without a
 # Retry-After, or more of the shorter waits a Retry-After names. Run 20's burst lasted two
@@ -195,7 +195,7 @@ def log_model_provider_failure(failure, *, stage, waiting_seconds=None, extra=No
 
 
 class ProviderWaitBudget:
-    """How long one call site may wait for the provider in all, and what it has spent (from 1.0.108).
+    """How long one call site may wait for the provider in all, and what it has spent (from 1.0.128).
 
     One policy for every model call: planning, a step's own request, the answer checks and
     classic chat's answer. Where the provider said to come back later (a limit or an outage,
@@ -206,7 +206,8 @@ class ProviderWaitBudget:
     retry already made that request again at once, so a third try rarely differs.
 
     ``available`` is what else bounds the wait, such as the time a step has left; a wait
-    longer than that is not started either.
+    longer than that is not started either, and ``outlasts_available`` then says that this
+    bound, not the provider, ended the call: its caller settles it with its own deadline.
     """
 
     def __init__(self, seconds=None):
@@ -214,9 +215,11 @@ class ProviderWaitBudget:
         self.spent = 0
         self.waits = 0
         self._other_retried = False
+        self.outlasts_available = False
 
     def next_wait(self, failure, *, available=None):
         """The seconds to wait before the call is made again after ``failure``, or None."""
+        self.outlasts_available = False
         failure = failure if isinstance(failure, dict) else {}
         if not failure_is_transient(failure):
             return None
@@ -228,6 +231,7 @@ class ProviderWaitBudget:
         elif self.spent + seconds > self.seconds:
             return None
         if available is not None and seconds >= available:
+            self.outlasts_available = True
             return None
         self.spent += seconds
         self.waits += 1
@@ -266,7 +270,7 @@ def call_after_provider_wait(
 
     The wait policy is ``ProviderWaitBudget``'s: only a limit or an outage waits, the
     provider's Retry-After where it gave one and a minute for a limit, as often as the waits
-    fit in the budget (from 1.0.108; before, once). Any other failure, and the failure that
+    fit in the budget (from 1.0.128; before, once). Any other failure, and the failure that
     outlasts the budget, is raised as it came.
 
     ``notice(seconds)`` is told before each wait, so a caller that streams can say it is

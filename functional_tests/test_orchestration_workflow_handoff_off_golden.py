@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.108
+Version: 1.0.128
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -30,7 +30,7 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
-Recaptured in 1.0.108 (one provider wait budget for every model call, run 20). Every difference
+Recaptured in 1.0.128 (one provider wait budget for every model call, run 20). Every difference
 is a line number in a planner ``error_site``: ``_normalize`` and ``plan_request`` moved down by
 the planner's wait notice and cancellation arguments. Nothing the planner is shown changed.
 

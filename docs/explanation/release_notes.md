@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.108)**
+### **(v1.0.128)**
 
 #### Bug Fixes
 
@@ -11,6 +11,36 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   In beta run 20, one two-minute burst of 429s lost a turn that was never planned, and ended an answer check as unavailable. Planning now waits inside its own stream: the page shows "The model service asked to wait; trying again in N seconds," and Cancel stops the wait.
     *   This applies to planning, a step's retry in place, the answer check and its corrections, and classic chat's answer. A wait longer than a step has left is not started. A request the service rejected is never retried.
     *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `functions_task_completeness.py`, `PROVIDER_WAIT_BUDGET_FIX.md`, `test_orchestration_run20_provider_wait_budget.py`)
+
+### **(v1.0.127)**
+
+#### Bug Fixes
+
+*   **An Agent's Own Sources Are Seen Again, So It Searches Before It Asks**
+    *   In run 20 (AGT-01, AGT-06), an agent with a Document Search action and a read-only Yamcs action asked the person for a handbook its Document Search could read. The check that returns `knowledge_not_consulted` to such an agent never fired.
+    *   The check found an agent's actions through each kernel function's bound plugin instance. The action-usage and invocation-logging wrappers that the loader puts on every configured action have no bound instance, so the agent appeared to have no read sources, and its turn context listed no attached actions. This applied to personal, group and global actions alike.
+    *   Each action is now recorded with its trusted manifest when it is registered. The agent's read sources and scope are read from that record, the same way for every origin. A question or reply written before the agent consults its sources now goes back to it with `knowledge_not_consulted`.
+    *   (Ref: `action_bound_registry.py`, `action_runtime_contracts.py`, `functions_agent_turn_scope.py`, `test_agent_sources_loaded_actions.py`, `AGENT_SOURCES_FROM_REGISTERED_ACTIONS_FIX.md`)
+
+### **(v1.0.126)**
+
+#### Bug Fixes
+
+*   **The Python Staging Smoke Test Drives The Modern Interface Too**
+    *   With the terms pin recomputed from the Modern page's text, the Node staging smoke test passed end to end. The workflow's next step, the Python smoke test, then failed: it still opened the classic `/chats` page and looked for `#user-input`.
+    *   `ui_tests/staging_auth.py` and `ui_tests/test_staging_chat_smoke.py` now match their Node counterparts from 1.0.116: the same terms pages, the same pin and guards, and the same Modern chat steps.
+    *   (Ref: `staging_auth.py`, `test_staging_chat_smoke.py`, `test_staging_terms_onboarding.py`, `test_staging_ui_cicd_workflow.py`, `STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md`)
+
+### **(v1.0.116)**
+
+#### Bug Fixes
+
+*   **The Staging Smoke Test Drives The Modern Interface**
+    *   The Staging UI smoke test failed on every run since 1.0 made the Modern interface the default. It looked for the Terms of Use only at `/terms-of-use`, once, while the Modern interface opens them at `/v2/terms-of-use` after it loads, and its chat selectors exist only in the classic interface.
+    *   The test now opens the Modern chat page, waits for the terms or the composer, accepts the pinned terms on either interface's page, sends its prompt and waits for the model's unique marker as the whole reply.
+    *   The terms pin still guards consent: the Modern pages show the terms as plain text rather than rendered Markdown, so the pin may need to be recomputed from the Modern text.
+    *   (Ref: `staging-auth.js`, `staging-chat-smoke.spec.js`, `test_staging_terms_onboarding.mjs`, `test_staging_ui_cicd_workflow.py`, `STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md`)
+
 ### **(v1.0.106)**
 
 #### Bug Fixes

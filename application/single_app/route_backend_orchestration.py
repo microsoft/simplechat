@@ -455,7 +455,7 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
             except queue.Full:
                 attached.clear()
 
-    # Planning waits for the model service inside this stream (from 1.0.108; run 20: FAA-07):
+    # Planning waits for the model service inside this stream (from 1.0.128; run 20: FAA-07):
     # the page is told each wait, and a cancellation stops it. The saved attempt is read at
     # most every few seconds while it waits; a cancellation is raised as the fence's own stop.
     probed = {'at': None}

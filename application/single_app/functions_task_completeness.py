@@ -932,7 +932,7 @@ def check_and_correct(
     """Check every candidate, with one persisted allowance shared by all validators.
 
     Each model call of the check and its corrections waits for the model service under the
-    policy every model call shares (``call_after_provider_wait``; from 1.0.108, before which a
+    policy every model call shares (``call_after_provider_wait``; from 1.0.128, before which a
     limit on one call ended the check as unavailable: run 20, TRE-08). ``cancel_requested()``
     stops such a wait when the person cancels.
 

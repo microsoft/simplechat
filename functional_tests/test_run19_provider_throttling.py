@@ -2,7 +2,7 @@
 # test_run19_provider_throttling.py
 """
 Functional test for run 19's provider throttling and the Yamcs qualified-name contract.
-Version: 1.0.108
+Version: 1.0.128
 Implemented in: 1.0.98
 
 This test ensures that:
@@ -181,7 +181,7 @@ def test_a_limit_that_outlasts_the_budget_is_raised_for_the_rate_limit_message()
     second = _provider_error(429, "5")
     call, made = _calls(_provider_error(429, "5"), second)
     clock = _Clock()
-    # From 1.0.108 the request waits again while the waits fit in the budget; a budget of 8
+    # From 1.0.128 the request waits again while the waits fit in the budget; a budget of 8
     # seconds holds one wait of 5, and the second limit is raised as it came.
     generator = failures.call_after_provider_wait_with_notice(
         call, notice=lambda seconds: seconds, cancel_requested=lambda: False,

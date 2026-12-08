@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** One provider wait budget for every model call
-- **Version:** 1.0.108
+- **Version:** 1.0.128
 - **Issue:** In beta run 20, one burst of provider rate limits (HTTP 429) over about two minutes lost work in three ways:
   - A turn was never planned. The planner's model call met a 429, waited the provider's Retry-After once, met a second 429 and ended planning as `model_request_failed`. No run was created, so nothing tried again, and the turn had no answer.
   - An answer check ended as unavailable. A claim check call (`completeness_claim_labels`) met a 429 and the check stopped as `completeness_unavailable` at once.
@@ -18,7 +18,7 @@
 
 - The failure is typed as before: from the error's types and structured status only (`is_transient_model_error`, `model_provider_failure`), never from its text.
 - Where the provider said to come back later (a limit or an outage, `PROVIDER_WAIT_CODES`), the call waits what the provider asked (Retry-After), or a minute for a limit without one. It then makes the call again, as often as the waits fit in the budget.
-- A wait that would not fit in the budget is not started, and the failure is the caller's as it came. So is a wait longer than the time a step has left.
+- A wait that would not fit in the budget is not started, and the failure is the caller's as it came. A wait longer than the time a step has left is not started either. The budget reports that the time left ended it (`outlasts_available`), and the executor ends the step at once with the deadline that left no room: `step_timeout` or `run_timeout`, as before 1.0.128, when the step sat out the time it had left.
 - A timeout or a lost connection is made again at most once, after the short wait. The SDK's own retry already made that request again at once. The two helpers raise it at once, as before.
 - A failure the provider judged, such as a 400, a refusal or an authorization failure, is never made again.
 - `provider_wait_failure` also reads a failure already typed as `ModelProviderUnavailableError`, and the cause of an error a caller raised from it. The answer check sees its model errors that way.
@@ -75,7 +75,7 @@ So the provider failure was already reported as one. The generic message came fr
 - `application/single_app/functions_task_completeness.py`: every check and correction model call waits under the policy, and `cancel_requested` stops the wait.
 - `application/single_app/functions_orchestration_composition.py`: both check sites pass the step's cancellation.
 - `application/single_app/route_backend_chats.py`: comment only.
-- `application/single_app/config.py`: version 1.0.108.
+- `application/single_app/config.py`: version 1.0.128.
 
 ### Telemetry
 
@@ -97,6 +97,9 @@ The `[ORCHESTRATION_MODEL] A model request met a provider condition that passes.
   - Planning that met a limit twice still plans and tells each wait. Planning stops when the planning fence says the person cancelled.
   - A step's model request waits under the budget, and a cancelled step wait makes no further request.
   - The answer check's calls wait under the budget, and a check that met two limits completes.
-- `functional_tests/test_orchestration_run18_transient_waits.py` and `functional_tests/test_run19_provider_throttling.py`: updated from "waits once" to "waits while the budget holds".
+  - A step wait the time left cannot hold is not started, and the step ends with `step_timeout`.
+- `functional_tests/test_orchestration_run18_transient_waits.py`, `functional_tests/test_run19_provider_throttling.py` and `functional_tests/test_orchestration_conversation_context.py`: updated from "waits once" to "waits while the budget holds".
+- `functional_tests/test_task_completeness_runtime.py`: a context-only check that meets a limit now waits. A limit that outlasts the budget still skips the check and delivers the retained draft. A limit that clears lets the check run.
+- `functional_tests/test_foundry_orchestration_polling_budget.py`: unchanged. A retry whose wait would outlive the step or the run still ends with `step_timeout` or `run_timeout`.
 - **Before:** one 429 after the provider's one wait ended planning with no run. A 429 on a claim check call ended the check as unavailable.
 - **After:** both wait the provider's Retry-After, again and again for up to three minutes, then continue.

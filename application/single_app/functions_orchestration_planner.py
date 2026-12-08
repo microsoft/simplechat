@@ -1440,7 +1440,7 @@ def resolve_conversation_request(
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
             # A rate limit or an outage on this call is waited out, and the call made again,
-            # within the wait budget every model call shares (from 1.0.108; once from 1.0.89).
+            # within the wait budget every model call shares (from 1.0.128; once from 1.0.89).
             reply, usage = call_after_provider_wait(
                 lambda: _call_planner(
                     client, deployment, names.outbound(messages),
@@ -2040,7 +2040,7 @@ def plan_request(
     the server does not accept, and how planning ended are recorded in it.
 
     ``provider_wait_notice(seconds)`` and ``provider_wait_cancelled()`` are given to the
-    planner's model call (from 1.0.108). Where the model service says to come back later, the
+    planner's model call (from 1.0.128). Where the model service says to come back later, the
     call is made again within the wait budget every model call shares
     (``call_after_provider_wait``), the notice tells the page it is waiting, and the probe
     stops the wait when the person cancels. Planning the turn waits inside its own stream,
@@ -2592,7 +2592,7 @@ def plan_request(
         exchange.call(reply_budget=reply_tokens)
         try:
             # A rate limit or an outage on this call is waited out, and the call made again,
-            # within the wait budget every model call shares (from 1.0.108; once from 1.0.89,
+            # within the wait budget every model call shares (from 1.0.128; once from 1.0.89,
             # run 18: FDA-11, OIG-04). A failure that outlasts the budget ends planning.
             reply, usage = call_after_provider_wait(
                 lambda: _call_planner(

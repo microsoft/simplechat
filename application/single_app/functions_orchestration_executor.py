@@ -233,7 +233,7 @@ def _log_transient_retry(context, step, result, *, delay, waits):
             'model_request_failed': (result or {}).get(MODEL_REQUEST_FAILED) is True,
             'retry_after_seconds': failure.get('retry_after_seconds'),
             'wait_seconds': delay,
-            # Which wait of the step's budget this is (from 1.0.108).
+            # Which wait of the step's budget this is (from 1.0.128).
             'wait_number': waits.waits, 'wait_spent_seconds': waits.spent,
             'wait_budget_seconds': waits.seconds,
         },
@@ -1984,15 +1984,21 @@ def _execute_dependency_plan(
                         execution_control=execution_control,
                     )
                     # A transient failure is retried in place under the one provider wait
-                    # policy every model call shares (from 1.0.108; before, once): the
+                    # policy every model call shares (from 1.0.128; before, once): the
                     # provider's wait, again and again while the waits fit in the step's
-                    # budget and in the time the step has left.
+                    # budget and in the time the step has left. A wait the time left cannot
+                    # hold is not started: the deadline that leaves no room for it ends the
+                    # step, as the step's or the run's timeout, at once.
                     waits = ProviderWaitBudget()
                     while _should_retry_transient(step, result, step_cancel):
                         delay = waits.next_wait(
                             result.get('failure'), available=execution_control.remaining_seconds(),
                         )
                         if delay is None:
+                            if waits.outlasts_available:
+                                step_left = step_timeout - (time.monotonic() - started)
+                                run_left = (deadline - datetime.now(timezone.utc)).total_seconds()
+                                reason = 'run_timeout' if run_left <= step_left else 'step_timeout'
                             break
                         _log_transient_retry(context, step, result, delay=delay, waits=waits)
                         _emit(emit, {

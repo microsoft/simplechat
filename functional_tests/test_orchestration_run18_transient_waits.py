@@ -2,7 +2,7 @@
 # test_orchestration_run18_transient_waits.py
 """
 Functional test for run 18's model rate limits, repeated answer corrections and web searches that stayed unavailable.
-Version: 1.0.108
+Version: 1.0.128
 Implemented in: 1.0.89
 
 This test ensures that:
@@ -132,7 +132,7 @@ def test_a_rate_limit_that_stays_settles_the_step_failed_and_transient(harness, 
     schema = importlib.import_module("functions_orchestration_schema")
     waits = []
     monkeypatch.setattr(executor, "_pause_before_retry", lambda cancel, delay=None: waits.append(delay) or True)
-    # From 1.0.108 the step waits again while the waits fit in its budget: three minutes,
+    # From 1.0.128 the step waits again while the waits fit in its budget: three minutes,
     # three waits of a minute, and four requests in all.
     harness.create([compose_step("prepare")], replies=[_rate_limit()] * 4)
     harness.prepare().execute()
@@ -179,7 +179,7 @@ def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkey
     monkeypatch.setattr(planner, "_call_planner", calls)
     plan_request()
     assert calls.call_count == 2 and waits == [20]
-    # A limit that outlasts the wait budget ends planning (from 1.0.108: three waits of a
+    # A limit that outlasts the wait budget ends planning (from 1.0.128: three waits of a
     # minute; before, one).
     calls = Mock(side_effect=[_rate_limit()] * 4)
     monkeypatch.setattr(planner, "_call_planner", calls)

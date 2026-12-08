@@ -2,8 +2,8 @@
 # test_orchestration_run20_provider_wait_budget.py
 """
 Functional test for run 20's provider throttle burst: one wait policy for every model call.
-Version: 1.0.108
-Implemented in: 1.0.108
+Version: 1.0.128
+Implemented in: 1.0.128
 
 This test ensures that:
 
@@ -79,8 +79,11 @@ def test_the_budget_is_three_minutes_of_the_providers_waits():
     budget = failures.ProviderWaitBudget()
     asked = {**limited, "retry_after_seconds": 50}
     assert [budget.next_wait(asked) for _ in range(4)] == [50, 50, 50, None]
-    # A wait longer than the time left is not started.
-    assert failures.ProviderWaitBudget().next_wait(limited, available=30) is None
+    # A wait longer than the time left is not started, and the budget says the time left
+    # ended it, so the caller settles it with its own deadline.
+    budget = failures.ProviderWaitBudget()
+    assert budget.next_wait(limited, available=30) is None and budget.outlasts_available
+    assert budget.next_wait(limited, available=90) == 60 and not budget.outlasts_available
     # A timeout or a lost connection is made again once, after the short wait.
     budget = failures.ProviderWaitBudget()
     assert [budget.next_wait({"code": "provider_timeout"}) for _ in range(2)] == [1.5, None]
@@ -274,6 +277,21 @@ def test_a_cancelled_step_wait_makes_no_further_request(harness, monkeypatch):
     assert waits == [5] and len(harness.model_calls) == 1
 
 
+def test_a_step_wait_the_time_left_cannot_hold_ends_the_step_at_its_deadline(harness, monkeypatch):
+    # The provider asked for a minute and the step has less left: the wait is not started,
+    # and the step's own deadline ends it (step_timeout), not the provider's failure.
+    executor = importlib.import_module("functions_orchestration_executor")
+    waits = []
+    monkeypatch.setattr(executor, "_pause_before_retry", lambda cancel, delay=None: waits.append(delay) or True)
+    harness.settings["chat_orchestration_step_timeout_seconds"] = 30
+    harness.create([compose_step("prepare")], replies=[_provider_error(429, "60"), "never"])
+    harness.prepare().execute()
+    saved = harness.read()
+    steps = {step["step_id"]: step for step in saved["execution_steps"]}
+    assert waits == [] and len(harness.model_calls) == 1
+    assert steps["prepare"]["failure"]["code"] == "step_timeout"
+
+
 def test_the_answer_checks_model_calls_wait_under_the_same_budget(monkeypatch):
     failures = _failures()
     completeness = importlib.import_module("functions_task_completeness")
@@ -300,7 +318,7 @@ def test_the_answer_checks_model_calls_wait_under_the_same_budget(monkeypatch):
         policy={"enabled": True, "max_corrections": 0},
         invoke=invoke, validate=lambda candidate: [], checkpoint=lambda value: None,
     )
-    # Before 1.0.108 the first limit ended the check as unavailable (run 20: TRE-08).
+    # Before 1.0.128 the first limit ended the check as unavailable (run 20: TRE-08).
     assert state["status"] == "complete"
     assert calls == ["completeness_check"] * 3 and waits == [6, 6]
     # Both of the executor's answer checks give the step's own cancellation to the waits.
@@ -312,6 +330,7 @@ def test_the_executor_retries_in_place_under_the_budget():
     source = (APP_ROOT / "functions_orchestration_executor.py").read_text(encoding="utf-8")
     assert "waits = ProviderWaitBudget()" in source
     assert "available=execution_control.remaining_seconds()" in source
+    assert "if waits.outlasts_available:" in source
 
 
 if __name__ == "__main__":
