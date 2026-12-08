@@ -1776,14 +1776,49 @@ def _limit_was_reached(told, name):
     )
 
 
-def _judge_author_statement(program, source_headers, told, *, last_program=None):
+# The finding a program was returned for, kept with a refused statement that its author made
+# after it (from 1.0.95): what a rule stated again is answered with, and what the next attempt
+# starts from.
+OPEN_FINDING_KEYS = ("category", "check", "step_index", "location", "feedback", "also", "origin")
+PROGRAM_FINDING = "program_finding"
+
+
+def _program_open_finding(correction):
+    """The finding the author's last program stands on, or None when it has none.
+
+    A program the server returned for a finding stands on that finding. A refused statement
+    made after it leaves it standing: the refusal carries it. A program that ran and was given
+    for review has none.
+    """
+    if not isinstance(correction, dict) or not isinstance(correction.get("program"), dict):
+        return None
+    category = correction.get("category")
+    if category == STATEMENT_REFUTED:
+        carried = correction.get(PROGRAM_FINDING)
+        return deepcopy(carried) if isinstance(carried, dict) else None
+    if category in (RESULT_REVIEW, "generation_incomplete") or not isinstance(category, str):
+        return None
+    return {key: deepcopy(correction[key]) for key in OPEN_FINDING_KEYS if key in correction}
+
+
+def _declares_rule(rule_fields_gap, name):
+    """Whether a program's rules_not_defined states the named rule with no rule_fields gap."""
+    return (
+        rule_fields_gap.get("written") is True
+        and name in (rule_fields_gap.get("rules_not_defined") or ())
+        and not any(gap.get("rule") == name for gap in rule_fields_gap.get("rule_fields_gap") or ())
+    )
+
+
+def _judge_author_statement(program, source_headers, told, *, last_program=None, last_finding=None):
     """Check what an author's statement names. Returns what stands, or raises the finding.
 
     What stands is the statement with the fact that was checked: an operation the schema does
     not have, a column or dataset the preparation does not hold, a limit a program of this
     step has reached, or a rule the server cannot refute. Anything else is refuted with what
     the schema or the preparation holds. ``last_program`` is the program its author holds: the
-    last one it wrote in this step, or None.
+    last one it wrote in this step, or None. ``last_finding`` is the finding that program was
+    returned for, or None.
 
     An operation is named in the author's words, and its name says nothing of what it means.
     From 1.0.46 an operation the schema names is refuted with that operation's contract, and
@@ -1859,9 +1894,17 @@ def _judge_author_statement(program, source_headers, told, *, last_program=None)
         # stands is a statement the server cannot refute: another rule, after the author was
         # given the program part. Each refusal costs a call, so the step's call budget, and the
         # rule that a finding given before ends the step, bound how often it is made.
+        #
+        # From 1.0.95 a rule made again that the last program already states fully is
+        # answered with the finding that program was returned for. In run 19 (TRE-14, TRE-10)
+        # an author declared the rule, was given an effective_interval_overlap or rule_fields
+        # finding, and stated the declared rule five to seventeen times: each refusal told it
+        # only that the rule was declarable, which its program already did.
         made_again = name in _rules_refuted_as_declarable(told)
         if made_again or holders or not _rule_contract_was_given(told):
             schema = relational_spec_schema()["properties"]
+            gap = relational_rule_fields_gap(last_program)
+            blocked = made_again and isinstance(last_finding, dict) and _declares_rule(gap, name)
             raise refuted(
                 "statement_rule_declarable", rule=name,
                 rules_not_defined=_parameter_contract_of(schema["rules_not_defined"]),
@@ -1873,7 +1916,20 @@ def _judge_author_statement(program, source_headers, told, *, last_program=None)
                 statement_stands_when_made_again=False,
                 **({"statement_made_again": True} if made_again else {}),
                 **({"datasets_holding_a_column_of_this_name": holders} if holders else {}),
-                last_program=relational_rule_fields_gap(last_program),
+                last_program=gap,
+                **({
+                    "last_program_states_this_rule": True,
+                    "last_program_finding": {
+                        key: deepcopy(last_finding[key])
+                        for key in ("category", "check", "step_index", "location", "feedback", "also")
+                        if key in last_finding
+                    },
+                    "what_blocks_the_last_program": (
+                        "The last program already states this rule in rules_not_defined. It was "
+                        "returned for last_program_finding, not for the rule. Return that program "
+                        "with last_program_finding corrected."
+                    ),
+                } if blocked else {}),
             )
     else:
         limits = relational_program_limits()
@@ -1924,6 +1980,13 @@ def _prior_attempt_correction(context, store, step):
     if not isinstance(prior, dict):
         return None
     correction = deepcopy(prior["last_failure"])
+    # An attempt that ended on a refused statement after its program was returned starts the
+    # next one from that program and the finding it was returned for (from 1.0.95). Carrying
+    # the refusal instead had the next author state the same rule again, and attempts 2 and 3
+    # of TRE-14 and TRE-10 in run 19 ended within one or two calls.
+    if correction.get("category") == STATEMENT_REFUTED and isinstance(correction.get(PROGRAM_FINDING), dict):
+        correction = deepcopy(correction[PROGRAM_FINDING])
+    correction.pop(PROGRAM_FINDING, None)
     correction["program"] = deepcopy(prior["program"])
     # What the previous attempt's author had been given, for this attempt's author to hold.
     correction["told_before"] = [
@@ -2590,6 +2653,7 @@ def _execute_prepared_relational(
                             named = _judge_author_statement(
                                 program, source_headers, told,
                                 last_program=(correction or {}).get("program"),
+                                last_finding=_program_open_finding(correction),
                             )
                         except TabularRelationalError as refuted:
                             log_event(
@@ -2598,6 +2662,10 @@ def _execute_prepared_relational(
                                     **statement_log, "statement_check": refuted.detail.get("check"),
                                     # A rule refuted before and stated again (from 1.0.88).
                                     "statement_made_again": (refuted.feedback or {}).get("statement_made_again") is True,
+                                    # Answered with the last program's open finding (from 1.0.95).
+                                    "last_program_finding_given": isinstance(
+                                        (refuted.feedback or {}).get("last_program_finding"), dict,
+                                    ),
                                 },
                             )
                             refuted.feedback = {**(refuted.feedback or {}), "author_reason": statement}
@@ -2781,6 +2849,9 @@ def _execute_prepared_relational(
                             continue
                         candidate = program if isinstance(locals().get("program"), dict) else None
                         given = correction
+                        # The finding the last program was returned for, kept with a refused
+                        # statement about it (from 1.0.95).
+                        open_finding = _program_open_finding(given)
                         # A statement the server refuted goes back whether or not its author
                         # has written a program yet.
                         statement_refuted = getattr(exc, "code", None) == STATEMENT_REFUTED
@@ -2810,6 +2881,8 @@ def _execute_prepared_relational(
                             failed.pop("program_sha256", None)
                         else:
                             correction["program"] = deepcopy(candidate)
+                            if statement_refuted and open_finding is not None:
+                                correction[PROGRAM_FINDING] = open_finding
                             failed["program"] = deepcopy(candidate)
                             failed["program_sha256"] = hashlib.sha256(canonical_bytes(candidate)).hexdigest()
                         failed.update({
