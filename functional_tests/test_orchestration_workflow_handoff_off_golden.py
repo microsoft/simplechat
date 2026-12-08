@@ -30,6 +30,10 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
+Recaptured in 1.0.115 (the selection as the answer to a which-source question, run 20 TRIB-08
+and ARMY-10). Every difference is the planner's ``_normalize`` and ``plan_request`` lines in an
+``error_site``, which moved when the planner gained the selected-source reference.
+
 Recaptured in 1.0.100 (selected sources described by their stored titles, run 19 FEMA-08).
 Every difference is the planner's ``plan_request`` line in an ``error_site``, which moved when
 the planner's question path gained the selected-source choices.
