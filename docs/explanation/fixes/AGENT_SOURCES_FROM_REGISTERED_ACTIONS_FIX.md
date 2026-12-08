@@ -1,7 +1,7 @@
 # The Agent's Own Sources Come From The Actions It Was Registered With
 
-Version: 1.0.117
-Fixed in: 1.0.117
+Version: 1.0.127
+Fixed in: 1.0.127
 
 ## Issue
 
@@ -66,7 +66,7 @@ with `kernel.add_plugin`, which keeps `method` bound, so they never took the loa
   - Plugins added without registration, such as the application's built-in Time, Math and
     tabular plugins, are not listed. This was already the rule.
   - `get_action_origin` is unchanged.
-- `application/single_app/config.py`: version 1.0.117.
+- `application/single_app/config.py`: version 1.0.127.
 - `functional_tests/test_agent_sources_loaded_actions.py`: new.
 - `functional_tests/test_agent_paths_run17.py` and `test_agent_paths_run18.py` now register their
   actions with `register_action_plugin`, the way the loader does.
