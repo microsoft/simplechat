@@ -131,6 +131,7 @@ from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta, timezone
 from functions_debug import debug_print
 from functions_appinsights import log_event
+from functions_route_errors import log_route_exception
 
 
 ACTIVITY_LOGS_DEFAULT_PER_PAGE = 50
@@ -1699,19 +1700,7 @@ def enhance_public_workspace_with_activity(workspace, force_refresh=False):
             debug_print(f"📊 [PUBLIC WORKSPACE DOCUMENT DEBUG] Workspace {workspace_id}: {total_documents} documents, {total_pages} pages, {ai_search_size} AI search size")
             
             # Find last upload date
-            last_upload_query = """
-                SELECT c.upload_date
-                FROM c 
-                WHERE c.public_workspace_id = @workspace_id
-                AND c.type = 'document_metadata'
-            """
-            last_upload_params = [{"name": "@workspace_id", "value": workspace_id}]
             
-            upload_docs = list(cosmos_public_documents_container.query_items(
-                query=last_upload_query,
-                parameters=last_upload_params,
-                enable_cross_partition_query=True
-            ))
             
             # Last day upload tracking removed - keeping only document count and sizes
             debug_print(f"� [PUBLIC WORKSPACE DEBUG] Document metrics calculation complete for workspace {workspace_id}")
@@ -3800,7 +3789,7 @@ def register_route_backend_control_center(bp):
                 "error": str(e),
                 "user_id": user_id
             })
-            return jsonify({'error': str(e)}), 500
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
     
     @bp.route('/api/admin/control-center/users/bulk-action', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -5139,7 +5128,7 @@ def register_route_backend_control_center(bp):
                     days_int = int(days)
                     cutoff_date = (datetime.utcnow() - timedelta(days=days_int)).isoformat()
                 except ValueError:
-                    pass
+                    pass  # An invalid day count means no date filter.
             
             # Build queries - use two separate queries to avoid nested property access issues
             # Query 1: Activities with the nested group.group_id (member/status changes)
@@ -5343,7 +5332,8 @@ def register_route_backend_control_center(bp):
             debug_print(f"Error fetching group activity: {e}")
             import traceback
             traceback.print_exc()
-            return jsonify({'error': f'Failed to fetch group activity: {str(e)}'}), 500
+            log_route_exception('api_admin_get_group_activity', e)
+            return jsonify({'error': 'Failed to fetch group activity.'}), 500
 
     @bp.route('/api/v2/control-center/public-workspaces', methods=['GET'])
     @swagger_route(security=get_auth_security())
@@ -5876,9 +5866,10 @@ def register_route_backend_control_center(bp):
                         })
                     
                 except Exception as e:
+                    log_route_exception('api_bulk_public_workspace_action', e, extra={'workspace_id': workspace_id})
                     failed.append({
                         'workspace_id': workspace_id,
-                        'error': str(e)
+                        'error': 'This workspace could not be updated.'
                     })
                     debug_print(f"Error processing workspace {workspace_id}: {e}")
             
@@ -5975,8 +5966,8 @@ def register_route_backend_control_center(bp):
                             'displayName': user.get('display_name', user.get('email', '')),
                             'role': 'admin'
                         })
-                    except Exception as ex:
-                        pass
+                    except Exception:
+                        pass  # Skip members whose user record cannot be read.
             
             # Add document managers - documentManagers is an array of objects with userId, email, displayName
             doc_managers = workspace.get('documentManagers', [])
@@ -6002,8 +5993,8 @@ def register_route_backend_control_center(bp):
                             'displayName': user.get('display_name', user.get('email', '')),
                             'role': 'documentManager'
                         })
-                    except Exception as ex:
-                        pass
+                    except Exception:
+                        pass  # Skip members whose user record cannot be read.
             
             return jsonify({
                 'success': True,
@@ -6287,7 +6278,7 @@ def register_route_backend_control_center(bp):
                     days_int = int(days)
                     cutoff_date = (datetime.utcnow() - timedelta(days=days_int)).isoformat()
                 except ValueError:
-                    pass
+                    pass  # An invalid day count means no date filter.
             
             time_filter = "AND c.timestamp >= @cutoff_date" if cutoff_date else ""
             
@@ -7298,7 +7289,7 @@ def register_route_backend_control_center(bp):
                     debug_print(f"🔄 [REFRESH DEBUG] Processing user {user_id}")
                     
                     # Force refresh of metrics for this user
-                    enhanced_user = enhance_user_with_activity(user, force_refresh=True)
+                    enhance_user_with_activity(user, force_refresh=True)
                     refreshed_count += 1
                     
                     debug_print(f"✅ [REFRESH DEBUG] Successfully refreshed user {user_id}")
@@ -7333,7 +7324,7 @@ def register_route_backend_control_center(bp):
                         debug_print(f"🔄 [REFRESH DEBUG] Processing group {group_id}")
                         
                         # Force refresh of metrics for this group
-                        enhanced_group = enhance_group_with_activity(group, force_refresh=True)
+                        enhance_group_with_activity(group, force_refresh=True)
                         groups_refreshed_count += 1
                         
                         debug_print(f"✅ [REFRESH DEBUG] Successfully refreshed group {group_id}")
@@ -7685,7 +7676,6 @@ def register_route_backend_control_center(bp):
             page_size = int(request.args.get('page_size', 20))
             status_filter = request.args.get('status', 'all')
             action_type_filter = request.args.get('action_type', 'all')
-            search_query = request.args.get('search', '')
             
             # Determine include_completed based on status filter
             include_completed = (status_filter == 'all' or status_filter in ['approved', 'denied'])
@@ -7923,7 +7913,6 @@ def register_route_backend_control_center(bp):
             page_size = int(request.args.get('page_size', 20))
             status_filter = request.args.get('status', 'pending')
             action_type_filter = request.args.get('action_type', 'all')
-            search_query = request.args.get('search', '')
             
             debug_print(f"📋 [APPROVALS API] Fetching approvals - status_filter: {status_filter}, action_type: {action_type_filter}")
             
@@ -8393,7 +8382,8 @@ def register_route_backend_control_center(bp):
             return success
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to take ownership: {str(e)}'}
+            log_route_exception('Failed to take ownership', e)
+            return {'success': False, 'message': 'Failed to take ownership. See the application log for details.'}
 
     def _execute_take_workspace_ownership(approval, executor_id, executor_email, executor_name):
         """Execute admin take workspace ownership action."""
@@ -8562,7 +8552,8 @@ def register_route_backend_control_center(bp):
             }
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to take workspace ownership: {str(e)}'}
+            log_route_exception('Failed to take workspace ownership', e)
+            return {'success': False, 'message': 'Failed to take workspace ownership. See the application log for details.'}
 
     def _execute_transfer_ownership(approval, executor_id, executor_email, executor_name):
         """Execute transfer ownership action.
@@ -8676,7 +8667,8 @@ def register_route_backend_control_center(bp):
             }
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to transfer ownership: {str(e)}'}
+            log_route_exception('Failed to transfer ownership', e)
+            return {'success': False, 'message': 'Failed to transfer ownership. See the application log for details.'}
 
     def _execute_transfer_workspace_ownership(approval, executor_id, executor_email, executor_name):
         """Execute transfer workspace ownership action."""
@@ -8847,7 +8839,8 @@ def register_route_backend_control_center(bp):
             }
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to transfer workspace ownership: {str(e)}'}
+            log_route_exception('Failed to transfer workspace ownership', e)
+            return {'success': False, 'message': 'Failed to transfer workspace ownership. See the application log for details.'}
 
     def _execute_delete_documents(approval, executor_id, executor_email, executor_name):
         """Execute delete all documents action."""
@@ -8958,7 +8951,8 @@ def register_route_backend_control_center(bp):
             
         except Exception as e:
             debug_print(f"[DELETE_GROUP_DOCS] Fatal error: {e}")
-            return {'success': False, 'message': f'Failed to delete documents: {str(e)}'}
+            log_route_exception('Failed to delete documents', e)
+            return {'success': False, 'message': 'Failed to delete documents. See the application log for details.'}
 
     def _execute_delete_public_workspace_documents(approval, executor_id, executor_email, executor_name):
         """Execute delete all documents in a public workspace."""
@@ -9036,7 +9030,8 @@ def register_route_backend_control_center(bp):
             
         except Exception as e:
             debug_print(f"[DELETE_WORKSPACE_DOCS] Fatal error: {e}")
-            return {'success': False, 'message': f'Failed to delete workspace documents: {str(e)}'}
+            log_route_exception('Failed to delete workspace documents', e)
+            return {'success': False, 'message': 'Failed to delete workspace documents. See the application log for details.'}
 
     def _execute_delete_public_workspace(approval, executor_id, executor_email, executor_name):
         """Execute delete entire public workspace action."""
@@ -9060,7 +9055,8 @@ def register_route_backend_control_center(bp):
                 debug_print(f"✅ [DELETE_WORKSPACE] Successfully deleted workspace {workspace_id}")
             except Exception as del_e:
                 debug_print(f"❌ [DELETE_WORKSPACE] Error deleting workspace {workspace_id}: {del_e}")
-                return {'success': False, 'message': f'Failed to delete workspace: {str(del_e)}'}
+                log_route_exception('Failed to delete workspace', del_e)
+                return {'success': False, 'message': 'Failed to delete workspace. See the application log for details.'}
             
             # Log to activity logs
             activity_record = {
@@ -9091,7 +9087,8 @@ def register_route_backend_control_center(bp):
             
         except Exception as e:
             debug_print(f"[DELETE_WORKSPACE] Fatal error: {e}")
-            return {'success': False, 'message': f'Failed to delete workspace: {str(e)}'}
+            log_route_exception('Failed to delete workspace', e)
+            return {'success': False, 'message': 'Failed to delete workspace. See the application log for details.'}
 
     def _execute_delete_group(approval, executor_id, executor_email, executor_name):
         """Execute delete entire group action."""
@@ -9178,7 +9175,8 @@ def register_route_backend_control_center(bp):
             }
             
         except Exception as e:
-            return {'success': False, 'message': f'Failed to delete group: {str(e)}'}
+            log_route_exception('Failed to delete group', e)
+            return {'success': False, 'message': 'Failed to delete group. See the application log for details.'}
 
     def _execute_delete_user_documents(approval, executor_id, executor_email, executor_name):
         """Execute delete all user documents action."""
@@ -9288,6 +9286,5 @@ def register_route_backend_control_center(bp):
             
         except Exception as e:
             debug_print(f"Error deleting user documents: {e}")
-            return {'success': False, 'message': f'Failed to delete user documents: {str(e)}'}
-
-            return jsonify({'error': 'Failed to retrieve activity logs'}), 500
+            log_route_exception('Failed to delete user documents', e)
+            return {'success': False, 'message': 'Failed to delete user documents. See the application log for details.'}

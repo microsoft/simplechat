@@ -47,6 +47,7 @@ from functions_content_safety import (
 from functions_chat_content_checks import chat_content_form_updates
 from functions_rate_limit import normalize_rate_limit_message
 from functions_review_assist import normalize_admin_review_guidance
+from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from functions_mcp_server_config import (
     check_inbound_mcp_easy_auth_exclusions,
     INBOUND_MCP_SETTINGS_DEFAULTS,
@@ -560,6 +561,9 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         ),
         'chat_orchestration_show_manual_controls': (
             form_data.get('chat_orchestration_show_manual_controls') == 'on'
+        ),
+        'enable_chat_orchestration_web_search_context': (
+            form_data.get('enable_chat_orchestration_web_search_context') == 'on'
         ),
         'chat_orchestration_enabled_capabilities': selected,
         'chat_orchestration_max_steps': _clamped('chat_orchestration_max_steps', 8, 1, 30),
@@ -1114,9 +1118,6 @@ def register_route_frontend_admin_settings(bp):
             
         if request.method == 'GET':
             # --- Model fetching logic remains the same ---
-            gpt_deployments = []
-            embedding_deployments = []
-            image_deployments = []
             # (Keep your existing try...except blocks for fetching models)
             # Example (simplified):
             try:
@@ -1345,8 +1346,6 @@ def register_route_frontend_admin_settings(bp):
             enable_extract_meta_data = form_data.get('enable_extract_meta_data') == 'on'
             
             # Vision settings
-            enable_multimodal_vision = form_data.get('enable_multimodal_vision') == 'on'
-            multimodal_vision_model = form_data.get('multimodal_vision_model', '')
 
             require_member_of_create_group = form_data.get('require_member_of_create_group') == 'on'
             require_owner_for_group_agent_management = form_data.get('require_owner_for_group_agent_management') == 'on'
@@ -2082,6 +2081,13 @@ def register_route_frontend_admin_settings(bp):
             classification_banner_color = form_data.get('classification_banner_color', '#ffc107').strip()
             classification_banner_text_color = form_data.get('classification_banner_text_color', '#ffffff').strip()
 
+            try:
+                shared_map_server_url = normalize_map_server_url(form_data.get('shared_map_server_url', ''))
+                shared_map_server_audience = normalize_map_server_audience(form_data.get('shared_map_server_audience', ''))
+            except ValueError as exc:
+                flash(f"Shared map server: {exc}", 'danger')
+                return redirect(url_for('frontend_admin_settings.admin_settings', _anchor='actions'))
+
             agents_page_title = normalize_agents_page_text(
                 form_data.get('agents_page_title'),
                 AGENTS_PAGE_DEFAULTS['agents_page_title'],
@@ -2642,6 +2648,9 @@ def register_route_frontend_admin_settings(bp):
                 'governance_user_actions': form_data.get('governance_user_actions') == 'on' and form_data.get('allow_user_plugins') == 'on',
                 'governance_group_actions': form_data.get('governance_group_actions') == 'on' and form_data.get('allow_group_plugins') == 'on',
                 'governance_global_actions_usage': form_data.get('governance_global_actions_usage') == 'on' and form_data.get('enable_semantic_kernel') == 'on',
+                'enable_shared_map_server': form_data.get('enable_shared_map_server') == 'on',
+                'shared_map_server_url': shared_map_server_url,
+                'shared_map_server_audience': shared_map_server_audience,
                 'enable_mcp_destination_governance': form_data.get('enable_mcp_destination_governance') == 'on',
                 'mcp_block_unsafe_destinations': form_data.get('mcp_block_unsafe_destinations') == 'on',
 
@@ -3277,7 +3286,6 @@ def register_route_frontend_admin_settings(bp):
 
                     current_version = settings.get('logo_version', 1) # Get version from settings loaded at start
                     new_settings['logo_version'] = current_version + 1 # Increment
-                    new_logo_processed = True
 
 
                 except Exception as e:
@@ -3287,7 +3295,6 @@ def register_route_frontend_admin_settings(bp):
 
             # Process dark mode logo file upload
             logo_dark_file = request.files.get('logo_dark_file')
-            new_dark_logo_processed = False
             if logo_dark_file and allowed_file(logo_dark_file.filename, ALLOWED_EXTENSIONS_IMG):
                 try:
                     # 1) Read file fully into memory:
@@ -3317,7 +3324,6 @@ def register_route_frontend_admin_settings(bp):
 
                     current_version = settings.get('logo_dark_version', 1) # Get version from settings loaded at start
                     new_settings['logo_dark_version'] = current_version + 1 # Increment
-                    new_dark_logo_processed = True
 
 
                 except Exception as e:

@@ -144,7 +144,6 @@ def test_versions_are_updated():
     """Verify app and deployer versions were bumped for this change."""
     print("Testing version updates...")
 
-    current_version = read_current_version()
 
     assert_app_version_at_least(CURRENT_VERSION)
 

@@ -237,7 +237,8 @@ def test_a_global_identity_round_trips_with_the_shape_the_v2_adapter_reads(route
 def test_a_missing_global_identity_is_a_404_and_a_bad_body_a_400(routes):
     env = routes
     assert env.client.patch(f"{GLOBAL_PATH}/no-such-identity", json={"name": "x"}).status_code == 404
-    assert env.client.delete(f"{GLOBAL_PATH}/no-such-identity").status_code == 404
+    delete_response = env.client.delete(f"{GLOBAL_PATH}/no-such-identity")
+    assert delete_response.status_code == 404
     bad = env.client.post(GLOBAL_PATH, json={
         "name": "No password", "usage_contexts": ["file_sync"],
         "credentials": {"auth_type": "username_password", "username": "svc", "password": ""},

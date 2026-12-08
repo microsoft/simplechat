@@ -163,6 +163,7 @@ def classic_environment(environment):
                 raise CosmosResourceNotFoundError()
             env.services.writes.append(("classic-delete", "agents", item))
             records.pop(key)
+            return None
 
         container.upsert_item.side_effect = upsert_item
         container.delete_item.side_effect = delete_item

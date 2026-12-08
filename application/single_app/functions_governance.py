@@ -206,7 +206,7 @@ def _bump_shared_governance_cache_version() -> int:
             _governance_cache_version = int(bumper() or 0)
             return _governance_cache_version
         except Exception:
-            pass
+            pass  # The shared cache could not bump the version; bump it locally below.
 
     _governance_cache_version += 1
     return _governance_cache_version
@@ -513,19 +513,19 @@ def _read_item_policies(entity_type: str, item_id: str, include_default: bool = 
                 enable_cross_partition_query=True,
             )))
         except Exception:
-            pass
+            pass  # Fall back to the legacy policy records below.
 
     try:
         legacy_policy = _read_stored_item_policy(normalized_entity_type, normalized_item_id)
         rows.append(legacy_policy)
     except Exception:
-        pass
+        pass  # The legacy policy record may not exist.
 
     for legacy_entity_type in _get_legacy_item_policy_entity_types(normalized_entity_type):
         try:
             rows.append(_read_stored_item_policy(legacy_entity_type, normalized_item_id))
         except Exception:
-            pass
+            pass  # The legacy policy record may not exist.
 
     normalized_rows_by_key: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
     for row in rows:
@@ -734,7 +734,7 @@ def upsert_item_policy(
                 partition_key=legacy_current_policy_id,
             )
         except Exception:
-            pass
+            pass  # The legacy policy record may not exist.
 
     for legacy_entity_type in _get_legacy_item_policy_entity_types(normalized_entity_type):
         legacy_policy_id = _legacy_item_policy_document_id(legacy_entity_type, normalized_item_id)
@@ -744,7 +744,7 @@ def upsert_item_policy(
                 partition_key=legacy_policy_id,
             )
         except Exception:
-            pass
+            pass  # The legacy policy record may not exist.
 
     invalidate_governance_cache()
 
@@ -774,7 +774,7 @@ def _read_existing_item_policy_for_delete(entity_type: str, item_id: str, policy
             try:
                 return cosmos_governance_item_policies_container.read_item(item=document_id, partition_key=document_id), candidate_entity_type, document_id
             except Exception:
-                pass
+                pass  # No policy under this entity type; try the next one.
 
     if normalized_policy_id in ("", "default"):
         for candidate_entity_type in candidate_entity_types:
@@ -782,7 +782,7 @@ def _read_existing_item_policy_for_delete(entity_type: str, item_id: str, policy
             try:
                 return cosmos_governance_item_policies_container.read_item(item=legacy_document_id, partition_key=legacy_document_id), candidate_entity_type, legacy_document_id
             except Exception:
-                pass
+                pass  # No legacy policy under this entity type; try the next one.
 
     last_exception = None
     for candidate_entity_type in candidate_entity_types:
@@ -1105,13 +1105,13 @@ def get_user_governance_group_ids(user_id: str) -> Set[str]:
             user_groups = get_user_groups(normalized_user_id)
             group_ids.update(_extract_group_ids(user_groups))
         except Exception:
-            pass
+            pass  # Membership lookups are best effort; use the IDs found so far.
 
         try:
             user_workspaces = get_user_public_workspaces(normalized_user_id)
             group_ids.update(_extract_workspace_ids(user_workspaces))
         except Exception:
-            pass
+            pass  # Membership lookups are best effort; use the IDs found so far.
 
         return group_ids
 
@@ -1467,7 +1467,7 @@ def bootstrap_default_feature_policies() -> None:
             _read_stored_feature_policy(feature_key)
             continue
         except Exception:
-            pass
+            pass  # No stored policy; create the default below.
 
         default_policy = _default_feature_policy_doc(feature_key)
         cosmos_governance_policies_container.upsert_item(body=default_policy)

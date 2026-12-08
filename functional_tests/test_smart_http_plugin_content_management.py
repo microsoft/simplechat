@@ -17,7 +17,6 @@ and comprehensive agent citation support.
 import sys
 import os
 import asyncio
-import aiohttp
 
 # Add the application directory to the path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -112,7 +111,7 @@ def test_smart_http_plugin():
                 initial_count = len(plugin.function_calls)
                 
                 # Make a simple request that should be tracked
-                result = await plugin.get_web_content_async("https://www.google.com")
+                await plugin.get_web_content_async("https://www.google.com")
                 
                 # Check if function call was tracked
                 if len(plugin.function_calls) > initial_count:
@@ -181,7 +180,7 @@ def test_fallback_http_plugin():
     
     try:
         from semantic_kernel.core_plugins import HttpPlugin
-        plugin = HttpPlugin()
+        HttpPlugin()
         print("✅ Standard HttpPlugin fallback is available!")
         return True
         

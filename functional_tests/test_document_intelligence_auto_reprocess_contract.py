@@ -36,7 +36,6 @@ def test_document_intelligence_auto_reprocess_contract():
     """Validate Auto mode and PDF extraction-change contracts across backend and UI."""
     print("Testing Document Intelligence Auto/extraction-change contract...")
 
-    config = read_repo_file("application/single_app/config.py")
     settings = read_repo_file("application/single_app/functions_settings.py")
     content = read_repo_file("application/single_app/functions_content.py")
     documents = read_repo_file("application/single_app/functions_documents.py")

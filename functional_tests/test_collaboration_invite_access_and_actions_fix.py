@@ -43,9 +43,9 @@ def test_pending_invite_access_and_actions_fix():
 
     assert "personal_multi_user" in conversation_source
     assert "sharedBadge.textContent = 'shared'" in conversation_source
-    assert "/api/collaboration/conversations/${conversationId}/pin" in conversation_source
-    assert "/api/collaboration/conversations/${conversationId}/hide" in conversation_source
-    assert "/api/collaboration/conversations/${conversationId}" in conversation_source
+    assert "/api/collaboration/conversations/${encodeURIComponent(conversationId)}/pin" in conversation_source
+    assert "/api/collaboration/conversations/${encodeURIComponent(conversationId)}/hide" in conversation_source
+    assert "/api/collaboration/conversations/${encodeURIComponent(conversationId)}" in conversation_source
 
     assert "/api/collaboration/conversations/${convo.id}/pin" in sidebar_source
     assert "/api/collaboration/conversations/${convo.id}/hide" in sidebar_source

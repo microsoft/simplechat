@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Shared map - {{ app_settings.app_title }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/openlayers/ol.css') }}">
+<style>
+  .shared-map-viewer {
+    height: calc(100vh - 140px);
+    min-height: 420px;
+  }
+
+  .shared-map-canvas {
+    position: relative;
+    background: #000;
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+
+  .shared-map-canvas.cursor-pointer {
+    cursor: pointer;
+  }
+
+  .shared-map-canvas .ol-viewport {
+    border-radius: 0.5rem;
+  }
+
+  .shared-map-popup {
+    min-width: 12rem;
+    max-width: 18rem;
+  }
+
+  .shared-map-side {
+    overflow-y: auto;
+  }
+
+  .shared-map-phase-dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3"
+     id="shared-map-viewer"
+     data-map-id="{{ map_id }}"
+     data-conversation-id="{{ conversation_id }}"
+     data-as-of-version="{{ as_of_version }}">
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <i class="bi bi-map text-primary fs-5" aria-hidden="true"></i>
+    <div class="flex-grow-1 text-truncate">
+      <h1 class="h5 mb-0 text-truncate" id="shared-map-title">Shared map</h1>
+      <div class="small text-muted text-truncate" id="shared-map-subtitle">Loading&hellip;</div>
+    </div>
+    <span class="badge text-bg-secondary" id="shared-map-live" role="status">Connecting</span>
+    <a class="btn btn-sm btn-outline-secondary" href="/chats?conversationId={{ conversation_id | urlencode }}">
+      <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Back to the conversation
+    </a>
+  </div>
+
+  <div id="shared-map-alert" class="alert alert-warning d-none" role="alert"></div>
+
+  <div class="row g-3 shared-map-viewer">
+    <div class="col-lg-9 h-100">
+      <div class="shared-map-canvas h-100" id="shared-map-canvas" tabindex="0" role="region"
+           aria-label="Shared map. Arrow keys pan, plus and minus zoom, Escape closes details."></div>
+      <div class="shared-map-popup card shadow-sm small p-2 d-none" id="shared-map-popup"></div>
+    </div>
+    <div class="col-lg-3 h-100 shared-map-side">
+      <section class="mb-3" aria-label="Timeline">
+        <div class="d-flex justify-content-between small text-muted">
+          <label for="shared-map-timeline" class="form-label mb-0">Timeline</label>
+          <button type="button" class="btn btn-link btn-sm p-0 d-none" id="shared-map-back-to-live">Back to live</button>
+        </div>
+        <input type="range" class="form-range" id="shared-map-timeline" min="1" max="1" value="1">
+      </section>
+      <section class="mb-3" aria-label="Phases">
+        <h2 class="h6 text-uppercase text-muted small mb-2"><i class="bi bi-layers me-1" aria-hidden="true"></i>Phases</h2>
+        <div id="shared-map-phases" class="d-flex flex-column gap-1"></div>
+      </section>
+      <section class="mb-3" aria-label="Legend">
+        <h2 class="h6 text-uppercase text-muted small mb-2">Legend</h2>
+        <div id="shared-map-legend" class="d-flex flex-wrap gap-1"></div>
+      </section>
+      <details class="small">
+        <summary id="shared-map-list-summary">List what the map shows</summary>
+        <ol id="shared-map-list" class="ps-3 mt-2"></ol>
+      </details>
+      <p class="small text-muted mt-3 mb-0" id="shared-map-attribution">Azure Maps</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/openlayers/ol.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/shared-map-viewer.js') }}"></script>
+{% endblock %}

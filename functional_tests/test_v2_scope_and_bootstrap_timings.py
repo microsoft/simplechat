@@ -67,6 +67,7 @@ def environment():
         "_build_initial_chat_model_selection": Mock(return_value=None),
         "build_workspace_section_availability": Mock(return_value={"enabled": False, "sections": {}}),
         "count_pending_safety_warnings": Mock(return_value=0),
+        "documents_available": Mock(return_value=True),
         "ADMIN_NAV": [],
         # Bootstrap projects the administrator UI policy (7b4bad89f); with both settings
         # passed in, the real projection reads no storage.

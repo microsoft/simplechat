@@ -76,7 +76,6 @@ def test_config_version_bumped_for_reasoning_tooltip_fix() -> bool:
     print("🔍 Testing config version bump...")
 
     try:
-        content = CONFIG_FILE.read_text(encoding="utf-8")
         assert_app_version_at_least("0.239.192")
 
         print("✅ Config version bump passed")

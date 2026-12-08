@@ -20,7 +20,6 @@ def _read(relative_path: str) -> str:
 
 
 def test_completed_thought_progress_summaries_are_not_live() -> None:
-    config_content = _read('application/single_app/config.py')
     thoughts_content = _read('application/single_app/static/js/chat/chat-thoughts.js')
     workflow_runner_content = _read('application/single_app/functions_workflow_runner.py')
     analysis_content = _read('application/single_app/functions_document_analysis.py')

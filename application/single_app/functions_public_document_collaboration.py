@@ -30,7 +30,6 @@ from functions_public_document_access import (
     require_public_document_read_context,
 )
 from functions_public_document_policy import (
-    PUBLIC_DOCUMENT_MANAGER_ROLES,
     public_document_collaboration_operations,
     public_document_has_publication,
     public_document_visible_to_role,

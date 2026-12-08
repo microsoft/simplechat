@@ -282,11 +282,11 @@ def test_the_one_planner_prompt_has_no_legacy_phase_language(modules):
     "Searching documents is much cheaper\nthan analysing them",
     "bind document_analyze's \"sources\" input\nto that search's \"sources\" output",
     # Mixed-source comparisons: each preparation step reports only its own sources (#1540).
-    "For mixed narrative/tabular comparisons, prepare each\nsource with compatible offered capabilities "
-    "and compose their named results",
+    ("For mixed narrative/tabular comparisons, prepare each\nsource with compatible offered capabilities "
+    "and compose their named results"),
     "Ask each\npreparation step only for its own sources' contribution",
-    "A preparation step sees only its own sources, so never ask it to compare them\nwith, or look for, "
-    "another source; compose performs the comparison",
+    ("A preparation step sees only its own sources, so never ask it to compare them\nwith, or look for, "
+    "another source; compose performs the comparison"),
     # Research depth selection.
     "web_search suits focused lookups and limited discovery",
     "Consider deep_research when deliberate\ndiscovery across different perspectives",

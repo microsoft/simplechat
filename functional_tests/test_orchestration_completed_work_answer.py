@@ -262,7 +262,8 @@ def test_the_reply_says_the_file_could_not_be_created():
 
 def test_the_continuation_is_derived_only_from_a_failed_attempt_that_is_not_one_itself():
     recovery = importlib.import_module("functions_orchestration_recovery")
-    source = open(os.path.join(str(APP_ROOT), "functions_orchestration_recovery.py"), encoding="utf-8").read()
+    with open(os.path.join(str(APP_ROOT), "functions_orchestration_recovery.py"), encoding="utf-8") as source_file:
+        source = source_file.read()
     derived = source[source.index("def _completed_work_continuation_plan(record):"):]
     derived = derived[:derived.index("def _partial_input_continuation_plan(record):")]
     assert "record.get('status') != 'failed' or record.get('available_information_continuation') is True" in derived

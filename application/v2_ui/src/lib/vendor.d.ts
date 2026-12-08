@@ -162,6 +162,8 @@ export interface OlView {
 
 export interface OlVectorSource {
     addFeatures(features: OlFeature[]): void;
+    /** Remove every feature, as the shared map panel does before drawing a newer version. */
+    clear(): void;
     getExtent(): number[];
 }
 

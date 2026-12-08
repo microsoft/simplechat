@@ -31,7 +31,6 @@ PLUGIN_SCHEMA_FILE = REPO_ROOT / "application" / "single_app" / "static" / "json
 
 def test_admin_global_item_enabled_state():
     """Verify global enabled-state wiring across helpers, routes, and admin UI."""
-    config_content = CONFIG_FILE.read_text(encoding="utf-8")
     global_actions_content = GLOBAL_ACTIONS_FILE.read_text(encoding="utf-8")
     global_agents_content = GLOBAL_AGENTS_FILE.read_text(encoding="utf-8")
     plugin_routes_content = PLUGIN_ROUTES_FILE.read_text(encoding="utf-8")

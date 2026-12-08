@@ -2,6 +2,463 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.116)**
+
+#### Bug Fixes
+
+*   **The Staging Smoke Test Drives The Modern Interface**
+    *   The Staging UI smoke test failed on every run since 1.0 made the Modern interface the default. It looked for the Terms of Use only at `/terms-of-use`, once, while the Modern interface opens them at `/v2/terms-of-use` after it loads, and its chat selectors exist only in the classic interface.
+    *   The test now opens the Modern chat page, waits for the terms or the composer, accepts the pinned terms on either interface's page, sends its prompt and waits for the model's unique marker as the whole reply.
+    *   The terms pin still guards consent: the Modern pages show the terms as plain text rather than rendered Markdown, so the pin may need to be recomputed from the Modern text.
+    *   (Ref: `staging-auth.js`, `staging-chat-smoke.spec.js`, `test_staging_terms_onboarding.mjs`, `test_staging_ui_cicd_workflow.py`, `STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md`)
+
+### **(v1.0.106)**
+
+#### Bug Fixes
+
+*   **Code Scanning Quality Notes and Warnings Cleared**
+    *   About 1,100 quality alerts are fixed in the code: unused imports, variables, globals and JavaScript functions removed, empty exception handlers explained, files closed with `with` blocks, explicit returns, side effects moved out of asserts, and unreachable code and repeated dictionary keys removed.
+    *   A few of these hid real problems. A `return` inside a `finally` block could swallow an error when a chat destination lease is released. A failed upload save could leave its temporary file behind. A Cosmos query in the Control Center ran on every public workspace and its results were never used.
+    *   The remaining alerts outside the import-structure rules are dismissed in GitHub with a reason on each. Cyclic and polluting imports stay open for separate work.
+    *   (Ref: `route_backend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_external_public_documents.py`, `route_backend_control_center.py`, `CODE_SCANNING_QUALITY_NOTES_FIX.md`, `test_code_scanning_quality_cleanup.py`)
+### **(v1.0.105)**
+
+#### Bug Fixes
+
+*   **Fixes For Medium-Severity Code Scanning Alerts**
+    *   Routes that catch an unexpected error no longer send its text to the browser. That text can carry Cosmos DB and Azure SDK error bodies, resource names, endpoint URLs and file paths. About 70 routes now log the error with its traceback through `log_route_exception` and return a fixed message such as "Error deleting document." Messages the code writes on purpose for validation, permission and not-found errors are unchanged.
+    *   Bulk document actions (upload, metadata extraction, reprocessing, tagging and bulk delete) report a fixed message for each document that fails, instead of that document's exception text. The same holds for Control Center bulk workspace actions and approval actions, the default-model agent migration, manual retention runs, workspace identities and bearer token validation.
+    *   Admin connection tests and plugin health checks still show the service's own error, so an administrator can see why a connection failed.
+    *   The chat page's fetch URLs encode the conversation ID, the V2 draft rebase refuses a field path that names an object prototype, and nine GitHub workflows now set their token permissions: read-only, except that the release notes check can also comment on pull requests.
+    *   (Ref: `functions_route_errors.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_enhanced_citations.py`, `route_backend_control_center.py`, `chat-conversations.js`, `chat-collaboration.js`, `rebaseDraft.ts`, `CODE_SCANNING_MEDIUM_SEVERITY_FIX.md`)
+### **(v1.0.104)**
+
+#### Bug Fixes
+
+*   **Without Redis, Answers Stream As Fast As The Model Writes Them**
+    *   Without Redis, every streamed piece of an answer was saved to Cosmos before the browser received it: one write per piece for a chat model answer and two for an agent answer, each returning the whole growing replay item. From a laptop connected to an Azure Government deployment, answers arrived about one word a second. In Azure the writes nearly kept up for one user, but a long answer needed more RU/s than a container's default 1,000.
+    *   The browser now receives each piece at once. A background writer saves each stream's waiting text to Cosmos every half second as one merged entry, one save at a time per stream. Reconnects on other workers read that copy, which trails the browser by about half a second; the worker that writes a stream serves its own reconnects from its local copy.
+    *   Status events, the final answer, errors and Stop first save the waiting text, so the saved replay keeps the order the browser saw. A failed save still stops a chat model answer, as a failed write did.
+    *   In a benchmark of a 1,000-word answer from a laptop, the last word arrived after 183 s (chat model) and 324 s (agent) before the fix, and at the model's own speed, 26 s, after it. Cosmos writes per answer fell from 1,306 (chat model) and 2,605 (agent) to 57, and estimated RU from about 43,000 to 50,000 to about 410. There is no setting; deployments with Redis are unchanged.
+    *   (Ref: `functions_stream_replay_writer.py`, `route_backend_chats.py`, `app_settings_cache.py`, `scripts/benchmark_stream_replay.py`, `test_chat_stream_replay_batching.py`, `STREAM_REPLAY_BATCHED_COSMOS_SAVES_FIX.md`)
+### **(v1.0.102)**
+
+#### Bug Fixes
+
+*   **An Agent Gets One More Round After A Call It Could Have Corrected**
+    *   In run 19 (AGT-02), an agent named a Yamcs parameter in words. The refusal listed the qualified names, including the one it needed, but the agent answered without calling again, so the value was never read.
+    *   Now, when the results of the agent's last round of calls include a call refused for its arguments and the agent replies without another call, the reply is held. The agent is given the typed finding `argument_refusal_not_acted_on` with the refused call, its arguments and the correction the action gave, and continues the same thread. Whatever it writes next stands, whether it calls again or writes the same reply.
+    *   Given at most once per agent turn, also across a form. A streamed reply that is held is never shown. A reply after a call that was not refused is delivered as before.
+    *   Applies to classic chat agents, orchestration agent steps and delegated agents. It is recorded in the turn ledger, in telemetry (codes and counts only) and in the chat message's `agent_runtime` metadata.
+    *   (Ref: `functions_agent_refusal_round.py`, `functions_action_credential_continuation.py`, `agent_delegation_runtime.py`, `AGENT_ARGUMENT_REFUSAL_ROUND_FIX.md`, `test_agent_argument_refusal_round.py`)
+
+*   **Actions Say What Is Valid When They Refuse A Call's Arguments**
+    *   One shared shape for a call an action refused because of its arguments: `error_type: invalid_argument`, the argument, the check's code, and what is valid (allowed values, qualified names, the expected format or the tool's input schema), taken from the action's own configuration and checks.
+    *   Yamcs uses it with the same answer as before. Databricks, Snowflake, Tableau, MCP and SQL query now answer the argument checks they already made in this shape, before any outside call, instead of `error_type: validation` (or, for SQL query, a raised error).
+    *   (Ref: `functions_argument_refusal.py`, `databricks_plugin.py`, `snowflake_plugin.py`, `tableau_plugin.py`, `mcp_plugin.py`, `sql_query_plugin.py`, `yamcs_plugin.py`, `test_action_argument_refusals.py`)
+
+### **(v1.0.101)**
+
+#### Bug Fixes
+
+*   **Web Search Uses The User's Own Date**
+    *   Web searches, Source Review, Deep Research planning and the research ledger now state the current date and time in the user's own time zone, with UTC beside it. Before, they gave the UTC date only.
+    *   Example: at 01:03 UTC on 8 December, a user in Chicago is still on 7 December, so "tomorrow" is 8 December. Before this fix, they were told "tomorrow, December 9".
+    *   Without a valid time zone in the request, the dates are UTC, and the prompt says the user's own date may differ.
+    *   Classic chat, orchestration steps and workflow URL Access all pass the request's zone.
+    *   (Ref: `functions_source_review.py`, `route_backend_chats.py`, `functions_orchestration_adapters.py`, `functions_workflow_runner.py`, `CLASSIC_WEB_SEARCH_LOCAL_DATES_AND_COVERAGE_FIX.md`, `test_web_search_local_dates_and_coverage.py`)
+*   **Classic Chat Searches Again When Its Sources Do Not Answer The Question**
+    *   After a normal web search, one check asks whether the results answer the question. If they do not, classic chat makes one targeted follow-up search.
+    *   If the follow-up search also does not answer it, the model writing the reply is told, as a typed fact, what no source states and which searches were made, so it can say so plainly.
+    *   Deep Research and orchestration keep their own checks.
+    *   (Ref: `functions_web_search_coverage.py`, `route_backend_chats.py`, `CLASSIC_WEB_SEARCH_LOCAL_DATES_AND_COVERAGE_FIX.md`)
+
+### **(v1.0.100)**
+
+#### Bug Fixes
+
+*   **A Request Can Name A Selected File By What It Is**
+    *   In run 19 a user with 16 files selected asked for "the structure from the reference briefing" (FEMA-08). The briefing was `fc1-ics-201.pdf`, but the request resolver and the planner saw each selected file by its name only, so the planner's "which item did you mean" question offered only the earlier report.
+    *   The resolver and the planner now see each selected file's own stored title and abstract, from the document's record. No extra model call is made. A file without them is shown by its name, as before.
+    *   In a large selection, descriptions and then titles are left out of the last files first, before any table structure, so the planning context stays within its limit.
+    *   A "which item did you mean" question offers the selected files the planner names as choices, beside the items from the conversation. The server writes those choices from the files' records, labelled with their titles. A question that names files but not the field to put them in goes back to the planner with a typed reason.
+    *   (Ref: `functions_orchestration_source_context.py`, `functions_mixed_source_orchestration.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `test_orchestration_selected_source_titles.py`, `ORCHESTRATION_SELECTED_SOURCE_TITLES_FIX.md`)
+
+### **(v1.0.99)**
+
+#### Bug Fixes
+
+*   **A Planner Is Shown the Step It Wrote as a String**
+    *   When a plan step is not an object, the correction sent back to the planner now includes the value it wrote in that place, up to 600 characters (it says so when the value was cut), and the shape a step needs: an object with `step_id` and `capability_id`, and the kind of each field.
+    *   Before, the planner was told only the kind of value and its length. In a test run it wrote the same string step again, and planning stopped at its second attempt.
+    *   The value goes only to the planner that wrote it and is never logged.
+    *   (Ref: `functions_orchestration_schema.py`, `step_value_feedback`, `PLANNER_STEP_SHAPE_CORRECTION_FIX.md`, `test_orchestration_planner_step_shape_value.py`)
+
+#### User Interface Enhancements
+
+*   **A Failed Planning Shows Its Error Code**
+    *   In V2, the alert under a question whose planning failed keeps its plain sentence and adds a small line with the error's code and rule, for example "Error code: plan_structure_invalid (step_shape_invalid)". Retry is unchanged.
+    *   (Ref: `functions_orchestration_planning.py`, `chatRetryAttempts.ts`, `MessageList.tsx`, `orchestrationController.ts`, `test_orchestration_planning_failure_detail_logic.ts`)
+
+### **(v1.0.98)**
+
+#### Bug Fixes
+
+*   **A Document Search Step That Met A Rate Limit Runs Again Without Confirmation**
+    *   In run 19 an orchestration step that ran a Document Search action got an HTTP 429 (FAA-11). Recovery waited for the person to confirm the step, because Document Search was not on the list of action types that only read. So the turn had no answer.
+    *   All four Document Search functions were read: search, chunk retrieval, the accessibility report and the summary. Each only reads. The accessibility report can also rebuild a missing Excel inventory cache from the workbook itself.
+    *   Document Search, under every type name the app already accepts for it, is now on that list. A failed step of it runs again as a Yamcs step does.
+    *   A test fails if the plugin ever gains a function, until that function has been read.
+    *   (Ref: `functions_action_manifest.py`, `document_search_plugin.py`, `test_run19_provider_throttling.py`, `PROVIDER_THROTTLING_AND_YAMCS_QUALIFIED_NAMES_FIX.md`)
+*   **Classic Chat Waits Out A Rate Limit Once Before Giving Up**
+    *   In run 19 the model deployment was over its quota for about seven minutes (WEB-01). Classic chat retried for only a few seconds, as the SDK does, so it saved no reply.
+    *   When the provider says to come back later, classic chat now waits once and then makes the request again. The wait is the provider's Retry-After, or a minute for a rate limit that gives none. Orchestration already waited this way.
+    *   During the wait the page shows "The model service asked to wait; trying again in N seconds." The stream's keep-alive holds the connection. Cancelling ends the wait.
+    *   The rate-limit message is shown only if the second request also fails.
+    *   A rate limit on a message with images no longer makes classic chat drop the images and retry.
+    *   (Ref: `route_backend_chats.py`, `functions_orchestration_model_failures.py`, `test_run19_provider_throttling.py`)
+*   **Yamcs Functions Say Up Front That Parameter Names Must Be Qualified**
+    *   In run 19 a Yamcs refusal listed the qualified name the agent needed, and the agent still answered without calling again (AGT-02).
+    *   `get_parameter_values`, `describe_parameter` and `list_parameter_history` now say in their own descriptions that a parameter is named by its qualified name, never in words, and that `list_parameters` returns those names. Each function's name argument says the same.
+    *   The refusal now says to make the call again with the qualified names. The plugin does not guess or match names, and agent configurations are unchanged.
+    *   (Ref: `yamcs_plugin.py`, `test_run19_provider_throttling.py`)
+
+### **(v1.0.97)**
+
+#### Bug Fixes
+
+*   **An Answer Is Given The Saved Workflow It States**
+    *   In run 19 (FAA-10) the user asked for a repeatable daily briefing while a saved workflow already did that. The planner was told to say so in the answer, so it planned one answer step with no inputs. That step was given nothing of the workflow and wrote that its inputs did not establish that the workflow existed. The selected files were not read.
+    *   A compose step now names the saved workflows it states in a new `workflows` argument, by their catalog handles. The planner sees that argument only when its workflows catalog lists one, so other requests plan exactly as before.
+    *   When the step runs, each named workflow is read as it is saved now. The answer is given its name, schedule, whether it is turned on, and its tasks' names and instructions, with no ids. The answer check reads the same values as a source.
+    *   The plan check refuses a handle the catalog did not offer (`compose_workflow_unknown`). It also refuses a step whose knowledge basis is general knowledge, under which a stated source needs no support (`compose_workflows_general_knowledge`). Both go back to the planner to correct.
+    *   When a saved workflow already does what the user asks and they have not said which they want, the planner now asks: use that workflow, or create a new one. Either way, a recurring request still gets its preview of the current period.
+    *   A compose step that names no saved workflow keeps the checkpoint fingerprint an earlier version saved, so a run waiting across the upgrade still resumes.
+    *   (Ref: `functions_orchestration_registry.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_checkpoints.py`, `ORCHESTRATION_EXISTING_WORKFLOW_ANSWER_FIX.md`, `test_orchestration_existing_workflow_answer.py`)
+
+### **(v1.0.96)**
+
+#### Bug Fixes
+
+*   **Gathering Again After a Held Answer Now Has to Gather Something New**
+    *   When an answer says that what was gathered leaves a gap, the attempt holds that answer and the planner is asked once for a plan that gathers more. That plan is now accepted only if it runs a gather step the attempt did not already complete: a search, a page fetch, a document read or another gather capability with different arguments or inputs. A completed step written again under a new step ID does not count.
+    *   A plan that only writes the answer again does not run. The held answer is delivered as it stands, from its saved check, with no further model call.
+    *   In test run 19, 11 of 13 revisions after a held answer gathered nothing new, and 10 of the 13 answers stated the same gap again, 3 to 24 minutes later.
+    *   The planner is told the rule before it writes. A plan that gathers nothing new is saved on the attempt as not accepted, with rule `no_new_gather_step`, and the turn's record and log say so.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md`, `test_orchestration_gather_again_new_gather.py`)
+
+*   **The Gather-Again Decision Is Recorded With Its Reason**
+    *   Every answer whose check says it states a gap now records `gather_again: held` or `gather_again: delivered` on its check report.
+    *   A delivered one names the condition that was not met: `setting_off`, `not_followed`, `not_first_attempt`, `no_rounds`, `acting_step` or `no_gather_step`. Before, all of these were recorded as `attempt_not_admitted`. Most answers in run 19 that were not held came from plans whose only reads were analyses, which now shows as `no_gather_step`.
+    *   The turn's record carries the same reason.
+    *   (Ref: `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
+*   **A Web Page About Something Else No Longer Supports a Claim About the User's Own Subject**
+    *   The answer check now tells apart evidence from the public web (web search, URL fetch and Deep Research results), by the capability that produced it.
+    *   For each claim such a page supports or contradicts, the check asks whether the page says it about the place, organization, person, event or thing the claim names, or which other evidence links the two.
+    *   A page about something else, with nothing linking it to the claim's subject, no longer supports the claim. The claim is reported as unsupported, and when the answer is written again, the answer step is told which pages were about something else.
+    *   In run 19 a forecast page for a town was taken as the forecast for an exercise area that only the user's documents located.
+    *   Answers with no web evidence are checked exactly as before. Checks saved by earlier versions are not reused.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_answer_gathering.py`, `functions_orchestration_registry.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+### **(v1.0.95)**
+
+#### Bug Fixes
+
+*   **Calculations No Longer Stall on a Rule They Already Declared**
+    *   When a calculation's program had already declared a missing business rule and was returned for a different problem (for example, overlapping exchange-rate date ranges), the step could state the same rule again until it failed. Each refusal now includes the problem the last program was returned for: its category, check and details.
+    *   An overlapping date-range finding now names the colliding rows: their key values, start and end dates, and row positions, for up to five pairs. It also says how many pairs it left out. Before, it gave counts only.
+    *   When a calculation is retried after ending this way, the retry starts from the last program and the problem it was returned for, instead of the repeated rule statement.
+    *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `RUN19_CALCULATION_AUTHOR_DECLARED_RULE_LOOP_FIX.md`, `test_orchestration_run19_calculation_author.py`)
+
+### **(v1.0.93)**
+
+#### New Features
+
+*   **Admins Decide Whether Orchestrated Web Searches Carry Conversation Context**
+    *   Admin Settings, Chat Orchestration has **Allow Conversation Context In Web Searches**, off by default.
+    *   Off, an orchestrated web search or Deep Research search sends only the user's current message and the answers they typed to the plan's questions. Before this change, the planner wrote the search request from the conversation, so it could include details from earlier messages.
+    *   On, the planner's search request is used, so a follow-up such as "what about their pricing?" is searched with the name from earlier in the conversation.
+    *   The check is in code, not in the planner's instructions. The full conversation history, files and documents are never sent either way.
+    *   Workflow tasks follow the same setting. Off, a task's search sends only the task's own instructions, never the earlier task's output, file sync context or run time that the workflow adds to the task's request.
+    *   (Ref: `functions_orchestration_adapters.py`, `functions_orchestration_context.py`, `functions_workflow_chat_execution.py`, `functions_orchestration_runs.py`, `functions_settings.py`, `admin_settings_fields.py`, `CHAT_ORCHESTRATION_WEB_SEARCH_CONTEXT.md`)
+
+#### User Interface Enhancements
+
+*   **The Web Search Notice Says What Is Actually Sent**
+    *   In V2, a notice left at its built-in wording follows the setting: with conversation context allowed, it tells users that an orchestrated search may include details from earlier in the conversation. Custom notice text is shown as written.
+    *   Both admin interfaces show what leaves the tenant next to the new switch and next to the web search notice text.
+    *   Next to the switch, admins also see the trade-offs of leaving it off (weaker results for follow-ups that depend on earlier messages; several web search steps in one plan send the same text) and an example of a follow-up that searches better with it on.
+    *   (Ref: `route_backend_v2.py`, `templates/admin/_panes/chat-orchestration.html`, `templates/admin/_panes/web-research.html`, `test_web_search_orchestration_context_setting.py`)
+
+### **(v1.0.92)**
+
+#### Bug Fixes
+
+*   **Fixes For High-Severity Code Scanning Alerts**
+    *   25 regular expressions that read conversation text and model output could slow down sharply on long runs of spaces or on many unclosed `[`, `<img`, `[#` or `\[`. They are rewritten to match the same text with no backtracking. They cover headings, bullets, links, inline images, tags, slide markers, table separators, code fences, citation markers and display math, in the conversation export, PowerPoint and Word output, native audit answers, message block revisions and TeX export.
+    *   A global action's name is now shown as text in the agent modal's selected-actions badge, not inserted as HTML.
+    *   The conversation details panel escapes the conversation ID in its export, delete and collaboration buttons.
+    *   V2 markdown tables escape backslashes before pipes, so a backslash just before a pipe can no longer split a row.
+    *   The Azure billing community action chooses its sign-in host by comparing the endpoint's host name, not by searching the URL for a substring.
+    *   The other 89 high-severity alerts were reviewed and dismissed in GitHub with a reason on each: 63 false positives, 24 in test or script code and 2 intended behaviors.
+    *   (Ref: `route_backend_conversation_export.py`, `functions_simplechat_operations.py`, `functions_native_audit.py`, `functions_message_block_revisions.py`, `functions_tex_export.py`, `agent_modal_stepper.js`, `chat-conversation-details.js`, `messageText.ts`, `azure_billing_plugin.py`, `CODE_SCANNING_HIGH_SEVERITY_FIX.md`, `test_code_scanning_regex_hardening.py`)
+
+### **(v1.0.90)**
+
+#### Bug Fixes
+
+*   **A Chat Agent Uses Its Own Sources Before It Declines, Asks Or Replies**
+    *   In run 18 a local agent declined a question its web results answered (AGT-05). It also asked the person before reading its own sources (AGT-01, AGT-06 and NASA-02 turn 3). In run 18A, AGT-01 and AGT-06 wrote instead that no handbook was available. Neither searched its documents; AGT-01 had read only telemetry.
+    *   When the person turned web search on and the results reached the agent, the first `AgentScope.decline_request` in an invocation is returned to the agent. It gets the typed finding `web_results_provided`, with the result count, instead of declining. A second decline stands.
+    *   The first time a chat agent would end its invocation before it consulted its own sources, it gets the typed finding `knowledge_not_consulted` instead, whether it ended with `UserInput.request_user_input` or with a reply. The finding lists the read actions it has not called and its knowledge counts. Asked again, the question opens. Written again, the reply stands.
+        *   Documents come first. The agent has them when the chat's search gave it document results this turn, from the person's selection or its assigned knowledge, or when it called a Document Search action.
+        *   An agent with a Document Search action has consulted its sources only once it has its documents. One without has consulted them once it has documents from the chat or called any read action.
+        *   An agent with no read action is never given the finding.
+        *   A question or a typed decline ends the invocation: no finding follows either.
+    *   A reply that goes back to the agent stays in its thread and is never shown. While the finding could still be due, the streamed reply is held. It reaches the page once the agent has consulted its sources.
+    *   A per-invocation record decides "first" and "consulted" on both sides of a form. A form's continuation starts from the calls and findings its saved thread holds.
+    *   Nothing reads the request or the reply, so a turn that needed no source also costs one more model call, such as a telemetry question to an agent that can also search documents. Its second reply stands.
+    *   It applies to the agent the chat turn was sent to, where the question function is offered. Orchestration steps and delegated agents are unchanged.
+    *   Each finding is recorded in the turn's ledger. Its log record holds flags and counts only.
+    *   (Ref: `agent_scope_plugin.py`, `user_input_plugin.py`, `functions_agent_turn_scope.py`, `functions_action_credential_continuation.py`, `agent_delegation_runtime.py`, `route_backend_chats.py`, `test_agent_paths_run18.py`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
+*   **A Yamcs Name Refusal Lists The Names The Call Can Use**
+    *   In run 18 the agent named a Yamcs parameter in words, was refused, and asked the person for the name (AGT-02).
+    *   A `parameter_name_not_qualified` refusal now carries the first 50 of the instance's qualified names, from the same read `list_parameters` makes, and says whether more remain.
+    *   If the list cannot be read, the refusal still stands and reports the listing's failure type.
+    *   (Ref: `yamcs_plugin.py`, `test_yamcs_parameter_name_refusal.py`)
+*   **A File Holds The Rows The Agent Names, And A Reply Without Its File Says So**
+    *   In run 18 a reply said its CSV had been generated, but none was made (NASA-02 turn 3). The server had chosen the file's rows itself, from this turn's or earlier turns' action results. Lists of request phrases then decided whether those rows could be written. The request's wording matched none of them, and the reply had no table.
+    *   A file's rows are now the rows the agent names: the table in its reply, or one of its action results from this turn, named with the new `GeneratedFile.use_action_result`.
+        *   The function is offered only to the agent the turn was sent to, when the turn owes a CSV, JSON, XML, DOCX or PDF file.
+        *   A name this turn's calls do not resolve goes back to the agent as a typed finding.
+    *   Action rows nobody named never become the file, and earlier turns are never read for rows.
+    *   The phrase checks are removed, along with the earlier-turn reach-back. The tabular analysis's own row result now passes typed checks only.
+    *   A written reply that owed a file the server did not make now ends with a note saying so. This holds on the streaming chat route and after a form. The saved message records the typed outcome.
+    *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `route_backend_chats.py`, `agent_interaction_contracts.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run18.py`, `test_generated_csv_uses_authorized_action_rows.py`, `cosmos_response_boundaries.json`, `AGENT_SOURCES_DECLINE_AND_NAMED_FILE_ROWS_FIX.md`)
+
+### **(v1.0.89)**
+
+#### Bug Fixes
+
+*   **A Rate Limit On A Model Call No Longer Ends The Turn**
+    *   In test run 18, a 429 on an answer step's model call became `model_failed`, and the step was left running, so no retry followed. A 429 on the planner's call stopped planning.
+    *   A rate limit, an outage (5xx), a timeout or a lost connection on a step's own model request is now typed from the error's type and status: `provider_rate_limited`, `provider_http_error`, `provider_timeout` or `connection_failed`, with the provider's Retry-After when it gave one.
+    *   The step settles as failed with that code and gets its one retry in place after the provider's Retry-After, or 60 seconds for a limit. A step that acts outside the conversation, or needs the person to start it, is not run again by the server.
+    *   After a limit or an outage, the planner waits the same way and makes its call once more. A planner call that timed out still ends planning, as before.
+    *   The OpenAI SDK's own retry already waits the same Retry-After (up to 60 seconds). The server's wait comes after it, so the two never retry back to back.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_model_endpoint_diagnostics.py`, `model_endpoint_clients.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **A Repeated Answer Correction Continues As A Plan Revision**
+    *   When the answer check returned a finding its correction had already been given (`completeness_correction_repeated`), the next attempt checked the same answer again and got the same findings.
+    *   That result is now treated as repeating on retry. The next plan is the server's answer from what is available, or the planner's revision, which is given each requirement the answer did not meet and what the check found.
+    *   (Ref: `functions_orchestration_progress.py`, `route_backend_orchestration.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+*   **Web Search Failures Record Their Cause, And A Search That Stays Unavailable Is Answered Without**
+    *   A failed web search now records the provider run's status, its incomplete reason, whether a run was read, and the type names along the error's cause chain. Each is a closed name; no provider text is recorded.
+    *   When the same web search fails on a provider condition on two attempts in a row, the next attempt leaves it out: the answer is written from the other results and says the web search was not available. Before, the turn ended at the round limit with no answer.
+    *   (Ref: `functions_web_search_results.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_orchestration_registry.py`, `functions_orchestration_recovery.py`, `test_orchestration_run18_transient_waits.py`, `RUN18_RATE_LIMITS_CORRECTIONS_AND_WEB_SEARCH_FIX.md`)
+
+### **(v1.0.88)**
+
+#### Bug Fixes
+
+*   **A Refuted Rule Statement No Longer Stands When The Calculation Author Makes It Again**
+    *   In run 18, three calculation attempts ended `calculation_rule_undefined`. In one, the author was told a rule was declarable, wrote a program whose `rules_not_defined` named fields its output did not write, then stated the same rule again, and that statement stood.
+    *   Now a rule the server refuted as declarable is refused again when it is stated again (`statement_made_again`). The refusal carries what the author's last program lacks to state the rule: the fields its output writes, each rule's missing fields, and the expression for a field with no value (`{"value": null}`).
+    *   A rule named as a column the preparation holds is refused too, with the datasets that hold it.
+    *   `calculation_rule_undefined` stays the outcome only for a statement the server cannot refute. Each refusal costs a call, and the step's call budget and its repeated-finding rule bound the loop.
+    *   (Ref: `functions_orchestration_native_results.py` `_judge_author_statement`, `functions_tabular_relational.py` `relational_rule_fields_gap`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`, `test_orchestration_relational_results.py`)
+
+*   **A Missing Column Finding Names The Prefixes The Program Can Use**
+    *   A program that read a filter step's columns by the step's id (for example `sep_posted.program`) got ten findings that listed the input's columns, but not why the step's id was not a prefix there. Filter, sort, top_n, distinct and join keep their inputs' column names.
+    *   A missing column finding now gives the prefixes the input holds, what the prefix used names (a dataset, or a step with its operation and its output's prefixes), and the input's columns with the same header. Every missing name is described, not only the first. The run and the preflight check give the same finding.
+    *   (Ref: `functions_tabular_relational.py` `_missing_columns_error`, `_prefix_facts`, `test_orchestration_run18_calculation_rules.py`, `test_tabular_relational_operations.py`)
+
+*   **The Preparation Lists A Text Column's Values**
+    *   A column of text alone was profiled but its values were never shown, so an author stated one such column as a rule no source defines.
+    *   The preparation now lists the distinct values of every column with text, with how often each occurs, within the existing limits. A list that is cut says why, in `text_values_not_listed`: `more_distinct_values_than_listed`, `table_limit` or `preparation_limit`. Lists give way to the preparation's size limit, last first, before that limit would refuse the preparation.
+    *   (Ref: `functions_tabular_merge.py` `_column_values`, `withdraw_text_column_listings`, `functions_orchestration_native_results.py` `_execute_preparation`, `test_tabular_formatted_numbers_and_column_profile.py`)
+
+*   **Calculation Failure Texts Fit Any Calculation And Ask For A Rule Only In The Reply**
+    *   `calculation_program_invalid` said "No financial result was published", including on a gate turnaround-time calculation. It now says no calculated result was published.
+    *   "Say which rule to use and ask again" was part of the `calculation_rule_undefined` failure itself, so the step list showed it as soon as the step failed, including on attempts the server then retried by itself. The failure now states only what happened. The ask is added to the attempt's reply only, which the page holds back when the server goes on to another attempt.
+    *   (Ref: `functions_orchestration_schema.py` `FAILURE_MESSAGES`, `FAILURE_NEXT_STEPS`, `failure_causes`, `RUN18_CALCULATION_RULE_STATEMENTS_FIX.md`, `test_orchestration_run18_calculation_rules.py`)
+
+### **(v1.0.87)**
+
+#### Bug Fixes
+
+*   **An Answer That Describes The Turn's Files Is Written After The Files Are Made**
+    *   A plan whose answer step was listed before its export steps ran the answer first, so a confirmation could say "the CSV files are not ready" while the same message listed both files as ready, or its answer check failed because the files did not exist yet (test run 18A, FAA-02 and TRIB-04).
+    *   A compiled plan now runs the answer step after every file step that does not read the answer. A file saved from the answer itself is still made after it. Every declared dependency is kept, and a saved plan runs in the new order too.
+    *   Each step ran on a copy of the run's context whose list of files starts empty, so the answer step and its answer check were never given the files the run had made. They now are: the answer step is told each file's name, format and row count, and that it is listed after the answer.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md`, `test_orchestration_answer_after_files.py`, `test_orchestration_answer_after_files_order.py`)
+
+
+### **(v1.0.86)**
+
+#### Bug Fixes
+
+*   **An Answer Given Two Calculations Of The Same Sources Is Planned Right, And The Last Attempt Still Answers**
+    *   In run 18A one turn got no answer. Its first attempt failed on a calculation rule. Both revised plans then bound two calculations of the same ten sources into the answer step: the new plan's own and an earlier answer's saved calculation. An answer in calculation mode reads exactly one, so the answer step refused its inputs on both attempts and the turn ended with "The operation did not produce the complete named results declared by the plan."
+    *   The plan check now counts a bound earlier calculation. It looks up what the saved result is and which documents it was made from. A plan that binds an earlier calculation of every required source beside its own is sent back to the planner with the typed rule `tabular_calculation_not_single`. The finding names the plan's own calculation input and the earlier one, and says to bind one, or use mode `complete_records` to set the two side by side.
+    *   At run time the refusal has its own failure code, `calculation_inputs_not_single`, and plain text. The answer step's record keeps a typed observation listing each input it counted and whether it reads a plan step or an earlier result. A revised plan is given that observation. Before, the revision saw only the generic text and bound the same two calculations again.
+    *   On the turn's last attempt (the same mark the answer check reads since 1.0.85: the attempt that reaches the round limit), the answer step leaves out the earlier calculation when exactly one counted input belongs to the plan. That includes the earlier calculation's lineage and coverage inputs. The step answers from the plan's own calculation and ends partial. The reply's note says the earlier answer's calculation was left out. Every other case fails as before.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_composition.py`, `functions_orchestration_executor.py`, `RUN18A_CALCULATION_INPUTS_NOT_SINGLE_FIX.md`, `test_orchestration_run18a_calculation_inputs.py`)
+
+
+### **(v1.0.85)**
+
+#### Bug Fixes
+
+*   **The Turn's Last Attempt Delivers Its Answer When Only The Check Failed**
+    *   Before, when the last attempt of a turn failed only because the answer's check did not pass, the turn ended with no answer. The files built from the answer were not made, and the reply said only that the file "was not created". Test run 18A had 18 such failures, including an Excel reviewer worksheet and a Word review copy that the run before had delivered.
+    *   On the attempt that reaches the round limit, an answer whose format passed is now delivered whatever its check found. It goes through the existing delivered-with-gaps path: the step completes, its files are made, and the reply says what the check could not confirm. A broken format still withholds the answer.
+    *   The attempt is known to be the last from typed state only: the round limit and the attempt's index. If the attempt would still check the answer once more, that check runs first. Earlier attempts are unchanged.
+    *   In both run 18A cases the check withheld the answer over one contradicted claim. Since 1.0.83 such a claim is delivered with the difference stated. The Word review copy was planned from an instruction about how to present the review. No typed fact records whether a file was asked for, so that cause is recorded in the fix document and not changed here.
+    *   (Ref: `functions_orchestration_final_attempt.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_FINAL_ATTEMPT_DELIVERY_FIX.md`, `test_orchestration_final_attempt_delivery.py`)
+
+
+### **(v1.0.83)**
+
+#### Bug Fixes
+
+*   **A Contradiction The Answer Check Finds Is Delivered With The Difference Stated**
+    *   In test run 18, four turns ended as failed after the final answer check found one contradicted claim, and the attempt that started next checked the same answer again. One of them lost its whole answer over one statement.
+    *   By the project owner's decision (2026-12-07), a contradiction is not a failure. The answer step still gets its correction round. If the difference remains, the answer is delivered in the same attempt: the step does not fail and no further attempt starts.
+    *   The note after the answer states each difference first, under "A final check found where this answer differs from what it was written from:", as `The answer says "..." (column, row); a source says "...".` What could not be confirmed follows under its own heading, as before. Each part holds at most 8 lines.
+    *   The check made on the whole answer, used when Check Answers Claim By Claim is off, is unchanged. A broken format still withholds an answer.
+    *   Logging: `Answer delivered with unmet requirements stated.` adds `difference_count`. Records saved by the previous version of the check are not reused.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **The Answer Check No Longer Checks The Answer's Own Content As A Claim About Its Sources**
+    *   A proposal is not asked of the evidence, and one that rests on nothing holds under every knowledge basis. The new accountable role an answer gave each item at the person's request, and the records an answer listed to request, had been contradicted or left unconfirmed by the sources they change.
+    *   A statement about the run's own work is asked with the run's record and the results the answer step reads. The record now names what each step reads and the file each render step makes, whether or not it has run yet. A description of the CSV a later step exports had been checked against an empty list of files.
+    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+*   **Caveats Name A Record By Its ID And A Column By Its Header**
+    *   A caveat quoted a value of a CSV output bare, such as `"prior-reviewer-request-signed-closure"`, with nothing to say what it was. A value of a records output is now named by its column and its row, as `"..." (supporting_record, prior-reviewer-request-signed-closure)`. The row is named by the row's key column, and a cell of that column by its row number.
+    *   A cell in a Markdown table's first column now has its row number.
+    *   No path or internal field name is shown. The answer step is still given the path with each finding.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_claim_check.py`, `test_orchestration_contradictions_delivered.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+*   **An Answer That States A Gap Gathers Again Even When It Is Delivered With A Note**
+    *   In test run 18A, with "Gather again when the answer states a gap" on, three first turns stated a gap and were delivered without gathering again, and nothing recorded why. One also had a claim no source supported, and only an answer whose check passed could be held. Two gave one of the figures asked for and said the others were not in the retrieved material, and the check recorded the item as answered.
+    *   When the attempt may hold its answer, an answer whose check says it met a requirement by stating a gap is now held to gather again, whether or not its other requirements were met. A difference or a claim no source supports does not stop the hold, and the answer is still delivered with its note, never as a failure. When no plan gathers more, the next attempt delivers it from its saved check with no model call.
+    *   Under the claim check, a requested item that the answer says, in whole or in part, is not in what was gathered is met by a stated gap. Its reason quotes the answer's statements with their column and row, and the planner is given it. This is read from the check's labels, the items each claim addresses and its verdicts, never from the wording.
+    *   An answer that states a gap and is not held says why: `gather_again_skipped` on its check report (`attempt_not_admitted`, `not_the_turns_answer` or `retained_final_answer`), an `answer_states_gap` observation in the turn's record with outcome `delivered`, and the log line `Answer states a gap in what was gathered and is delivered without gathering again.` A held answer's observation has outcome `held`.
+    *   Not yet measured by a test run in the deployed app.
+    *   (Ref: `functions_task_completeness.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_stated_gaps_gather_again.py`, `ORCHESTRATION_GATHER_AGAIN.md`, `ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md`)
+
+
+### **(v1.0.82)**
+
+#### Bug Fixes
+
+*   **The Page Pauses Its Checks While The Sign-In Needs Renewing, And Renews It In Place**
+    *   In test run 18 the platform's own sign-in ended for nine open tabs. The page showed its banner but kept polling, and 319 polls failed in one minute. The banner offered only the app's own sign-in, in a new tab, which does not renew the platform's session.
+    *   Every read now waits at one shared gate while the session needs renewing, so all pollers pause together. They go on by themselves once the session is renewed. A read its owner stops while waiting is dropped, never sent later. Writes are still refused at once.
+    *   When the platform's sign-in ended, the banner offers **Renew sign-in**. This is a top-level navigation through the platform's sign-in that returns to the same conversation, without a prompt while the identity provider's session is still valid. When SimpleChat's own session ended, the banner keeps the sign-in in a new tab.
+    *   (Ref: `appSessionStore.ts`, `apiClient.ts`, `SessionNotice.tsx`, `idleSessionRuntime.ts`, `test_v2_page_session_and_run_restore.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
+*   **Runs The Server Is Still Advancing Show As Working, With Stop, After A Reload**
+    *   After a reload, runs that were still working showed no working state and no Stop. A form answered in another tab left its run's own tab with neither the form nor Stop.
+    *   Any run the server reports as open or still publishing now shows as working, with Stop. This covers a running run, a run waiting on the server's own work (such as the next automatic continuation), a run publishing its final message, and a failed attempt the server goes on from. In that last case the page follows the next attempt, including for runs restored from the tab's storage.
+    *   Run rows now say who a waiting run waits on (`waiting_on`: `person` or `work`), read from each waiting step's typed wait. A run waiting on the person shows their form and no Stop. When a followed run stops or starts waiting on the person, the page re-reads the conversation's forms, so a form answered in another tab clears.
+    *   A run waiting on the server's own work now keeps the composer busy with Stop, as a running run does.
+    *   (Ref: `route_backend_orchestration.py`, `orchestration.ts`, `orchestrationStore.ts`, `Composer.tsx`, `orchestrationResume.ts`, `orchestrationController.ts`, `userInput.ts`, `UserInputCards.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_orchestration_run_hydration_routes.py`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
+*   **A Reply Says The Turn Is Still Being Worked On While The Server Gathers More By Itself**
+    *   In test run 18A an answer said that part of what was asked was not found. Its reply showed "I couldn't finish all of this request" and offered Retry while the server prepared the attempt that gathers more, which started on its own 27 seconds later.
+    *   While the server says it goes on past a failed attempt (`turn_continues`), that attempt's reply hides its failure text and offers no Retry. Instead it says the answer is still being worked on and that another attempt is gathering more.
+    *   If the server stops saying so, or no next attempt follows, the failure and its Retry controls show as before.
+    *   (Ref: `orchestration.ts`, `orchestrationStore.ts`, `orchestrationController.ts`, `OrchestrationRecoveryNotice.tsx`, `MessageList.tsx`, `test_v2_page_session_and_run_restore.mjs`, `test_v2_orchestration_one_turn.mjs`, `PAGE_SESSION_EXPIRY_AND_RUN_RESTORE_FIX.md`)
+
+### **(v1.0.78)**
+
+#### Bug Fixes
+
+*   **A Large Native Read-On No Longer Loses The Answer**
+    *   In run 18, case NASA-16 read a PDF inventory of 119 records in 13 pages. Every page carried the document's whole accessibility report again, and the answer that cited them was larger than Cosmos DB's 2 MB item limit. The publication was refused and the answer was lost.
+    *   A native report read with a cursor now returns only the page being read and that page's audit facts. The report (metadata, styles, issues) and the document's facts come once, with the first call. The facts of all the pages merge into the same set as before, so the answer step still sees the whole inventory and the report once.
+    *   The server's read-on continues the inventory only. It no longer repeats the first call's stored page text or saved-cell reads (`page_number`, `sheet_name`, `cell_range`).
+    *   (Ref: `functions_search_service.py`, `functions_native_audit.py`, `functions_orchestration_actions.py`, `test_orchestration_native_read_on_message_size.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
+
+*   **Orchestrated Answers Store Large Tool Citations Apart From The Message**
+    *   Orchestration publication now stores each full tool citation in artifact records, as the chat route does. The message keeps compact citations that name them, so it stays under the 2 MB limit whatever the size of its sources. Every reader rebuilds the citations whole: the message API both UIs read, the agent-citation endpoint, exports, fork and delete.
+    *   The records are written before the guarded publication batch, under ids derived from the citations, so no saved message points at a missing record. A failed publication removes the records it wrote, and a republished answer removes the records it no longer names.
+    *   A failed publication is logged with the Cosmos status code, the sub-status, the failed batch operation and the sizes of the message and its records, and never with their content.
+    *   (Ref: `functions_orchestration_recovery.py`, `functions_message_artifacts.py`, `functions_orchestration_execution.py`, `test_orchestration_native_read_on_message_size.py`, `NATIVE_READ_ON_REPORT_AND_ANSWER_SIZE_FIX.md`)
+
+
+### **(v1.0.76)**
+
+#### Bug Fixes
+
+*   **Security Updates For Open Dependabot Alerts**
+    *   Application Python packages: cryptography 50.0.0 (from 46.0.7), urllib3 2.8.0, filelock 4.3.0, dnspython 2.9.2, soupsieve 4.0.0, oauthlib 4.0.1 and OpenTelemetry 1.45.2 / 0.66b2 (from 1.43.0 / 0.64b0). These close alerts for the OpenSSL bundled in cryptography wheels, certificate path building, urllib3 proxy TLS and unbounded chunk reads, filelock lock-file races, and denial-of-service issues in dnspython, soupsieve and OpenTelemetry header parsing.
+    *   Moving those packages needed three direct upgrades: msal 1.39.0 (1.33.0 capped cryptography below 48), snowflake-connector-python 4.8.1 (4.7.3 capped filelock below 4) and azure-monitor-opentelemetry 1.8.12 (1.8.9 pinned OpenTelemetry 1.43).
+    *   The bulk loader and database seeder move to msal 1.39.0 and cryptography 50.0.0.
+    *   V2 front end: react-router-dom 7.18.3 (from 6.30.6; no 6.x release has the fixes), vite 6.4.4 and source-map-js 1.2.2. The router setup needed no code change.
+    *   Playwright workspace tests: `@azure/identity` 4.14.1, which brings `@azure/msal-node` 7.2.3.
+    *   OneNote extractor: the Rust `time` crate moves to 0.3.47, which fixes a stack-exhaustion denial of service. It brings `time-core` 0.1.8, `time-macros` 0.2.27 and `num-conv` 0.2.2. time 0.3.47 needs Rust 1.88, so the Dockerfile builder moves from `rust:1.85.1` to `rust:1.99.1-bookworm`, pinned by digest. The bookworm variant keeps the build on glibc 2.36, so the binary still runs on the Azure Linux 3 runtime (glibc 2.38). The license inventory and notice files list the new crate versions.
+    *   The Python locks and release-evidence ledgers were regenerated with `lock_python_dependencies.py`. Every new release is at least 14 days old.
+    *   (Ref: `application/single_app/requirements.txt`, `application/single_app/requirements.lock.txt`, `application/external_apps/requirements.lock.txt`, `application/v2_ui/package.json`, `ui_tests/playwright-workspaces/package.json`, `native/onenote_extractor/Cargo.toml`, `application/single_app/Dockerfile`, `SIGNED_MODEL_CATALOG_UPDATES.md`, `ONENOTE_INGESTION.md`)
+
+### **(v1.0.75)**
+
+#### New Features
+
+*   **Shared Maps: The Azure Maps Action Can Draw On A Persistent Map Server**
+    *   The Azure Maps action now has a **Map source**. **Azure Maps directly** works as before and needs a key. **SimpleChat shared map server** needs no key: the agent keeps one persistent map per conversation, adds to it in phases, updates or retracts places, and every change is versioned. It stays one action type with two sources.
+    *   The map server, from microsoft/simplechat PR 1638, now lives in `application/external_apps/map_server`. It is a FastAPI service with a Cosmos DB store, Entra ID app-role authentication (`MapServer.ActOnBehalf`), an Azure Maps tile proxy and a live change stream. This change supersedes PR 1638.
+    *   `deploy/Deploy-MapServer.ps1` deploys it next to an existing SimpleChat: it builds the image in SimpleChat's registry, registers the API and its app role for SimpleChat's identity, and deploys a container web app on SimpleChat's plan with its own `mapserver` database and, optionally, an Azure Maps account. It can be run again safely, and prints the URL and token audience to enter in Admin Settings.
+    *   A map takes the scope of its conversation. In a group collaboration conversation, Owners, Admins and Document Managers can change it and other members can view it; anyone who cannot open the conversation gets nothing. The map server checks the scope again.
+    *   Large additions are sent in batches of 40, and a place the map already holds from the same source record is skipped and counted.
+    *   (Ref: `application/external_apps/map_server/`, `functions_shared_maps.py`, `functions_shared_map_action.py`, `shared_map_settings.py`, `azure_maps_openlayers_plugin.py`, `functions_action_connection_tests.py`, `SHARED_MAP_SERVER_DESIGN.md`, `test_map_server_api.py`, `test_map_server_storage_tiles_events.py`, `test_shared_map_server_integration.py`)
+
+*   **Shared Map Server Settings**
+    *   Admin Settings, Actions has a **Shared Map Server** card with a switch, the map server URL and its token audience. The URL must use https (http only on localhost) with no query, fragment or credentials. Shared maps stay off until both values are set.
+    *   The action's **Test connection** fetches one tile through the map server when the shared source is chosen.
+    *   (Ref: `admin_settings_fields.py`, `route_frontend_admin_settings.py`, `templates/admin/_panes/actions.html`, `functions_settings.py`, `docs/admin/agents-actions.md`)
+
+#### User Interface Enhancements
+
+*   **Map Change Cards And A Live Map Panel**
+    *   Each change the agent makes to a shared map shows as a card in the reply: what changed, the phase, and the places' names.
+    *   In V2, the chat header has a map button, and the card opens a live map panel docked beside the chat or full screen. It has a timeline to see the map as of any version, phase toggles, a category legend, a list of places and the photo viewer. New changes arrive live and are highlighted.
+    *   In the classic UI, the card opens a full-page viewer at `/maps/<map_id>` with the same timeline, phases, legend and live updates.
+    *   Map server output is written only as text, tiles load only through SimpleChat's tile route, and colours and IDs are checked before use.
+    *   The Azure Maps action form in both UIs gains the map source choice and hides the key for the shared source.
+    *   (Ref: `SharedMapPanel.tsx`, `SharedMapChangeCard.tsx`, `mapPopup.ts`, `sharedMaps.ts`, `sharedMapStore.ts`, `ChatPage.tsx`, `MessageList.tsx`, `chat-inline-maps.js`, `shared_map_viewer.html`, `shared-map-viewer.js`, `route_frontend_shared_maps.py`, `_plugin_modal.html`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_v2_shared_map_logic.mjs`)
+
+### **(v1.0.74)**
+
+#### Bug Fixes
+
+*   **Documents Are Usable Only When Workspaces, AI Search, Embeddings And Document Intelligence Are All Set Up**
+    *   Documents counted as usable whenever a workspace switch was on, and the personal and group workspace switches default to on. On a deployment without Azure AI Search, an embedding model or Document Intelligence, the V2 chat still showed the Documents control, workspace uploads were accepted but could never be indexed, files attached in chat were copied into the workspace, and orchestration could plan a document search.
+    *   One server-side check now decides it. Documents are usable only when a workspace (personal, group or public) is on, Azure AI Search is configured, an embedding model is configured and Document Intelligence is configured. Credentials are checked for presence only, and no key value is returned.
+    *   When documents are not ready:
+        *   V2 chat hides the Documents control, the document picker and `#` workspace suggestions (`features.documents_available` in the bootstrap).
+        *   V2 workspace pages hide the upload controls, and the empty state says why.
+        *   Classic chat hides the Documents button.
+        *   The personal, group, public and external public upload routes return 409 `documents_not_ready`, naming what is missing.
+        *   Chat attachments stay ordinary chat attachments and are not copied into a workspace.
+        *   Chat requests drop hybrid search and selected documents before the turn runs, with a log entry.
+        *   Orchestration does not offer its `document_search` capability.
+    *   Documents being off is a supported setup: people can still attach files in chat and talk to the models.
+    *   (Ref: `functions_document_readiness.py`, `route_backend_v2.py`, `route_backend_chats.py`, `route_frontend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_backend_public_document_management.py`, `route_external_public_documents.py`, `functions_orchestration_registry.py`, `chats.html`, `composerGating.ts`, `Composer.tsx`, `ComposerEditor.tsx`, `DocumentExplorer.tsx`, `test_document_readiness_gate.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
+#### User Interface Enhancements
+
+*   **Admin Settings Show A Documents Readiness Checklist**
+    *   Once any of the four parts is set up, the V2 workspace, AI Search, Embeddings and Document Intelligence sections show a checklist of all four, each marked met or missing, with what to do and a link to its section.
+    *   It shares its requirement row with "Chat with this dashboard" and reads a new admin-only route, `GET /api/v2/admin/document-readiness`. It refreshes after each save.
+    *   (Ref: `DocumentReadinessCard.tsx`, `ReadinessRequirementRow.tsx`, `DashboardChat.tsx`, `AdminSettingsPage.tsx`, `SettingsSection.tsx`, `route_backend_v2.py`, `DOCUMENTS_READINESS_GATE_FIX.md`)
+
 ### **(v1.0.72)**
 
 #### Bug Fixes

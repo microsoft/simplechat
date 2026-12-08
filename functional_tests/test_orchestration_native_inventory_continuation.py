@@ -2,8 +2,9 @@
 # test_orchestration_native_inventory_continuation.py
 """
 Functional test for reading a document action's native inventories to their end.
-Version: 1.0.57
+Version: 1.0.78
 Implemented in: 1.0.57
+Read-ons that do not repeat a page's chunk text or saved cells added in: 1.0.78
 
 This test ensures that when a document action's model stops after the first page of a selected
 document's native inventory (FAA-11, run 17: "30 of 94 native records" when a PDF and a
@@ -203,6 +204,33 @@ def test_an_inventory_the_model_read_through_is_not_read_again(paged, caplog):
     assert result["findings"] == "Complete review of all 94 records."
     assert not log_records(caplog, "Native inventory read to its end by the server.")
     assert not server_entries(state)
+    print("Test passed!")
+
+
+def test_a_read_on_does_not_repeat_the_page_or_cell_reads_of_the_first_call(paged, caplog):
+    """Run 18, NASA-16: each read-on repeated the first call's stored page and saved-cell reads.
+
+    Those reads were returned with the call that asked for them; a read-on continues the
+    inventory only, with the first call's other arguments.
+    """
+    state = paged
+    state.settings["max_auto_invoke_attempts"] = 10
+    state.replies = [
+        tool_call("get_document_accessibility_report", {
+            "document_id": SOURCE, "native_section": "all", "sections": "accessibility,style",
+            "page_number": 2, "sheet_name": "Budget", "cell_range": "B4:D5",
+        }),
+        reply("Partial review of 30 records."),
+    ]
+    with caplog.at_level(logging.INFO, logger=state.logger.name):
+        run(state)
+    assert state.pages_served == [0, 30, 60, 90]
+    first, *server_requests = [kwargs for operation, kwargs in state.native_reads if operation == "native"]
+    assert first["page_number"] == 2 and first["cell_range"] == "B4:D5"
+    assert [kwargs["native_cursor"] for kwargs in server_requests] == ["cursor-30", "cursor-60", "cursor-90"]
+    for kwargs in server_requests:
+        assert kwargs["page_number"] is None and kwargs["sheet_name"] is None and kwargs["cell_range"] is None
+        assert kwargs["native_section"] == "all" and kwargs["sections"] == "accessibility,style"
     print("Test passed!")
 
 

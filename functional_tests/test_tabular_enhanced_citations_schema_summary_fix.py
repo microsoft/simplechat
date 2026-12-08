@@ -142,7 +142,6 @@ def test_version_bump_applied():
     print('🔍 Testing config version bump...')
 
     try:
-        version = read_config_version()
         assert_app_version_at_least("0.240.023")
 
         print('✅ Config version bump passed')

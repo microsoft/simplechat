@@ -150,7 +150,6 @@ from functions_model_persona import (
 )
 from functions_settings import (
     ADMIN_SETTINGS_SECRET_REDACTED_VALUE,
-    WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
     build_migrated_model_endpoints_from_legacy,
     enabled_required,
     get_admin_settings_api_secret_fields,
@@ -174,6 +173,7 @@ from functions_settings import (
     resolve_admin_settings_secret_value,
     resolve_default_model_selection,
     resolve_metadata_extraction_model_selection,
+    resolve_web_search_user_notice_text,
     sanitize_settings_for_user,
     sanitize_model_endpoints_for_frontend,
     update_settings,
@@ -203,6 +203,11 @@ from functions_terms_of_use import (
     record_terms_of_use_decline,
 )
 from functions_workspace_sections import build_workspace_section_availability
+from functions_document_readiness import (
+    DOCUMENT_READINESS_SECTIONS,
+    build_document_readiness,
+    documents_available,
+)
 from functions_support_latest_features import (
     build_latest_features_payload,
     build_user_latest_features_payload,
@@ -698,15 +703,13 @@ def _build_notices(public_settings, user_settings_dict):
         )
         and public_settings.get("enable_web_search_user_notice")
     )
-    web_search_notice_text = str(
-        public_settings.get("web_search_user_notice_text") or ""
-    ).strip()
-
     return {
         "ai": ai_notice,
         "web_search": {
             "enabled": web_search_notice_enabled,
-            "text": web_search_notice_text or WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
+            # Built-in wording follows whether orchestrated searches may carry
+            # conversation context; an administrator's own text is shown as written.
+            "text": resolve_web_search_user_notice_text(public_settings),
         },
     }
 
@@ -1109,6 +1112,11 @@ def register_route_backend_v2(bp):
 
             measure = timer.measure
             per_user_overrides = {
+                # Workspaces, AI Search, embeddings and Document Intelligence all set up.
+                # Every Documents control branches on this one answer.
+                "documents_available": measure(
+                    "documents_available", documents_available, settings
+                ),
                 "enable_chat_file_uploads": measure(
                     "chat_file_uploads",
                     is_chat_file_upload_enabled_for_user,
@@ -2562,6 +2570,30 @@ def register_route_backend_v2_admin(bp):
             )
             return jsonify({"error": "Failed to load Latest Features."}), 500
 
+    @bp.route("/api/v2/admin/document-readiness", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @admin_required
+    def v2_admin_document_readiness():
+        """Report whether workspace documents can be used, and what each missing part needs.
+
+        Read from the saved settings, so the card beside a section reflects what is stored.
+        Only met/unmet flags and remedy text leave here; no endpoint or key value does.
+        """
+        try:
+            readiness = build_document_readiness(get_settings(), is_admin=True)
+            readiness["sections"] = list(DOCUMENT_READINESS_SECTIONS)
+        except Exception as exc:
+            log_event(
+                "[DOCUMENT_READINESS] Readiness could not be built.",
+                extra={"error_type": type(exc).__name__},
+                level=logging.WARNING,
+            )
+            return jsonify({"error": "Document readiness is unavailable right now."}), 503
+        response = jsonify(readiness)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @bp.route("/api/v2/admin/settings", methods=["PATCH"])
     @swagger_route(security=get_auth_security())
     @login_required
@@ -2921,7 +2953,7 @@ def register_route_backend_v2_admin(bp):
                 level=logging.WARNING,
             )
             return (
-                jsonify({"error": f"That image could not be processed: {exc}"}),
+                jsonify({"error": "That image could not be processed."}),
                 400,
             )
 

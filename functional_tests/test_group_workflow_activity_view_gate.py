@@ -54,7 +54,6 @@ def test_group_workflow_activity_view_gate():
     """Validate group workflow activity view gating is independent of personal workflows."""
     print("Testing group workflow activity view gate...")
 
-    config = _read("application/single_app/config.py")
     frontend_chats = _read("application/single_app/route_frontend_chats.py")
     activity_js = _read("application/single_app/static/js/workflow/workflow-activity.js")
     workspace_workflows_js = _read("application/single_app/static/js/workspace/workspace_workflows.js")

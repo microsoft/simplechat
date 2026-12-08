@@ -36,6 +36,7 @@ from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
 from test_orchestration_harness_routes import modules  # noqa: F401
+from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
 
@@ -52,7 +53,8 @@ REPLAY_RUN = "run_" + "2" * 32
 HOSTILE_NAME = '<img src=x onerror="alert(1)">Weekly"\'</script> notes'
 HOSTILE_TITLE = '<script>alert("title")</script>Summarize'
 HOSTILE_REQUEST = "SECRET_REQUEST <b onmouseover=alert(1)>Summarize my notes</b>"
-REPLAY_SETTINGS = {
+# Document search is offered only when AI Search, embeddings and Document Intelligence are set up.
+REPLAY_SETTINGS = documents_ready_settings({
     "enable_workflow_plan_replay": True,
     "enable_chat_orchestration": True,
     "allow_user_workflows": True,
@@ -60,7 +62,7 @@ REPLAY_SETTINGS = {
     "enable_user_workspace": True,
     "enable_group_workspaces": True,
     "chat_orchestration_enabled_capabilities": [],
-}
+})
 DAILY = {"unit": "hours", "value": 24}
 
 

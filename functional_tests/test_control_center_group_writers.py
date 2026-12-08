@@ -32,7 +32,6 @@ approval ``executed`` or ``failed`` with its reason, which an admin can see.
 """
 
 import ast
-import copy
 from pathlib import Path
 
 import pytest

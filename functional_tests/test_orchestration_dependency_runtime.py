@@ -25,13 +25,14 @@ from unittest.mock import patch
 import pytest
 
 from test_support.app_stubs import stubbed_app_imports
+from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_research import document_action_policy_module
 
 
-SETTINGS = {
+SETTINGS = documents_ready_settings({
     'enable_user_workspace': True, 'chat_orchestration_max_steps': 8,
     'enable_chat_orchestration_completeness_check': False,
-}
+})
 
 
 @pytest.fixture
@@ -1084,7 +1085,7 @@ def test_failed_optional_only_work_is_not_success_by_empty_required_set(runtime)
 def test_unimplemented_retention_boundaries_are_not_offered_or_executed(runtime):
     unavailable = {}
     capabilities = runtime.registry.resolve_available_capabilities(
-        {'enable_web_search': True, 'enable_user_workspace': True},
+        documents_ready_settings({'enable_web_search': True}),
         unavailable=unavailable, contract_version=2,
     )
     assert 'web_search' not in {capability['id'] for capability in capabilities}
@@ -1093,7 +1094,7 @@ def test_unimplemented_retention_boundaries_are_not_offered_or_executed(runtime)
     assert unavailable['tabular_analyze'] == 'native_typed_result_bridge_unavailable'
     # Discovery asks only whether settings permit them; planning also needs the services.
     permitted = runtime.registry.resolve_available_capability_ids(
-        {'enable_web_search': True, 'enable_user_workspace': True}, include_runtime_bindings=False,
+        documents_ready_settings({'enable_web_search': True}), include_runtime_bindings=False,
     )
     assert 'web_search' in permitted and 'tabular_analyze' in permitted
 

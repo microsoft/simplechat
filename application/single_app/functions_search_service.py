@@ -51,7 +51,6 @@ from functions_office_media import extract_docx_comments
 from functions_native_document_inspection import has_retained_native_source, inspect_native_document
 from functions_native_audit import build_native_audit
 from native_document_evidence import NativeInspectionRequestError, validate_native_report_request
-from model_endpoint_clients import build_openai_client_timeout_options
 from public_source_access import get_public_source_workspace_ids
 from public_source_policy import uses_all_public_sources
 from functions_search import (
@@ -497,6 +496,7 @@ def _read_strict_document_context(document_id, user_id, group_id=None, public_wo
         raise_source_authority_error(error)
     except Exception as error:
         raise_source_authority_error(error)
+    return None
 
 
 def _resolve_personal_document_context(document_id, user_id):
@@ -1356,6 +1356,11 @@ def get_document_accessibility_payload(
 
     if "comments" in requested_sections and word_inspection is None and excel_inspection is None:
         raise LookupError("The native comment inventory is unavailable for this document format.")
+    # A call with a cursor continues a native inventory whose first page carried the report
+    # (from 1.0.78). It returns the page being read and the audit facts of that page only. It
+    # used to return the whole report again with every page: run 18, NASA-16 read 119 records
+    # in 13 pages and carried the accessibility metadata, audit and styles 13 times.
+    continuation = bool(native_cursor) and (native_inspection is not None or excel_inspection is not None)
     report = {}
     if word_inspection is not None:
         report["word_inspection"] = word_inspection
@@ -1374,7 +1379,7 @@ def get_document_accessibility_payload(
 
     page_chunks = None
     chunks = []
-    if page_number not in (None, ""):
+    if page_number not in (None, "") and not continuation:
         chunks = get_ordered_document_chunks(
             document_id=document_id, user_id=user_id,
             group_id=document_context.get("group_id"),
@@ -1387,7 +1392,7 @@ def get_document_accessibility_payload(
             public_workspace_id=document_context.get("public_workspace_id"),
             max_chunks=1, native_only=True,
         )
-    if page_number not in (None, ""):
+    if page_number not in (None, "") and not continuation:
         resolved_page = _coerce_positive_int(page_number, default_value=1)
         page_chunks = [
             chunk for chunk in (chunks or [])
@@ -1425,10 +1430,18 @@ def get_document_accessibility_payload(
             }
     if payload.get("accessibility_metadata"):
         audit = build_native_audit(
-            payload, **({"_source_records": native_source_records} if native_source_records is not None else {}),
+            payload, document_facts=not continuation,
+            **({"_source_records": native_source_records} if native_source_records is not None else {}),
         )
         if audit is not None:
             payload["native_audit"] = audit
+    if continuation:
+        for key in ("accessibility_metadata", "style_inventory", "issues"):
+            payload.pop(key, None)
+        # Stated as data: no report section is in this result, and the report is on the
+        # inventory's first page.
+        payload["sections"] = []
+        payload["report_on_first_page"] = True
     return payload
 
 

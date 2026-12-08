@@ -704,7 +704,7 @@ function formatAuthType(type) {
  * @returns {HTMLElement}
  */
 export function createAgentCard(agent, options = {}) {
-    const { onChat, onView, onEdit, onDelete, canManage = false, isGroup = false } = options;
+    const { onChat, onView, onEdit, onDelete, canManage = false } = options;
     const col = document.createElement("div");
     col.className = "col-sm-6 col-md-4 col-lg-3";
 

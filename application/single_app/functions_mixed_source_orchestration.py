@@ -58,6 +58,8 @@ SOURCE_SCOPES = frozenset({
 AUTHORIZATION_STATUS_AUTHORIZED = "authorized"
 AUTHORIZATION_STATUS_UNRESOLVED = "unresolved"
 SOURCE_MANIFEST_MAX_SOURCES = 100
+SOURCE_TITLE_MAX_LENGTH = 160
+SOURCE_ABSTRACT_MAX_LENGTH = 400
 
 SELECTION_MODE_SELECTED = "selected"
 SELECTION_MODE_ALL = "all"
@@ -585,6 +587,12 @@ def _normalize_optional_boolean(value, field_name):
     return _normalize_boolean(value, field_name=field_name)
 
 
+def _stored_text(value, limit):
+    """A stored metadata string, bounded, or None when the record holds no text."""
+    text = " ".join(value.split()) if isinstance(value, str) else ""
+    return text[:limit] or None
+
+
 def _safe_file_name(file_name):
     return str(file_name or "").replace("\\", "/").split("/")[-1].strip()
 
@@ -594,6 +602,8 @@ def _unresolved_manifest_entry(document_id):
         "document_id": document_id,
         "display_name": None,
         "file_name": None,
+        "title": None,
+        "abstract": None,
         "extension": None,
         "source_kind": SOURCE_KIND_UNRESOLVED,
         "scope": None,
@@ -751,6 +761,11 @@ def _build_authorized_manifest_entry(document_id, user_id, document_context):
         "document_id": document_id,
         "display_name": display_name,
         "file_name": file_name or None,
+        # The document's own stored title and abstract, as its record holds them (from 1.0.100).
+        # A request that names a document by what it is ("the reference briefing") can then be
+        # matched by the model to a file whose name does not say so (run 19, FEMA-08).
+        "title": _stored_text(document_item.get("title"), SOURCE_TITLE_MAX_LENGTH),
+        "abstract": _stored_text(document_item.get("abstract"), SOURCE_ABSTRACT_MAX_LENGTH),
         "extension": extension,
         "source_kind": classify_source_kind(file_name, document_item=document_item),
         "scope": scope,

@@ -201,14 +201,12 @@ def test_version_updated():
     
     try:
         # Read config.py file
-        config_path = os.path.join(
+        os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
             'application', 'single_app',
             'config.py'
         )
         
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config_content = f.read()
         
         # Check for correct version
         if not app_version_is_at_least("0.227.007"):

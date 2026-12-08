@@ -24,7 +24,6 @@ def test_standard_chat_omits_disabled_document_action_payloads():
     """Verify standard chat keeps the legacy payload shape unless an action is selected."""
     print("🔍 Testing standard chat payload shape...")
 
-    config_content = read_text("application/single_app/config.py")
     chat_messages_content = read_text("application/single_app/static/js/chat/chat-messages.js")
     feature_doc_content = read_text("docs/explanation/features/v0.241.072/DOCUMENT_ACTIONS_AND_COMPARISON.md")
 

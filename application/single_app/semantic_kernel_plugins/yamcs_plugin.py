@@ -7,7 +7,7 @@ import logging
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Annotated, Any, Callable, Dict, Iterable, List, Optional
 
 from semantic_kernel.functions import kernel_function
 from action_credential_contracts import (
@@ -15,6 +15,7 @@ from action_credential_contracts import (
 )
 
 from functions_appinsights import log_event
+from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_outbound_destinations import normalize_outbound_url
 from functions_outbound_http import guard_login_credentials, guard_requests_session
@@ -481,29 +482,106 @@ class YamcsPlugin(BasePlugin):
         payload.update(extra)
         return payload
 
+    # Qualified names a refused name's answer carries (from 1.0.90): one bounded page of the
+    # instance's parameters, read as list_parameters reads them.
+    QUALIFIED_NAME_PAGE_SIZE = 50
+    # The contract of every argument that names a parameter, stated in the function and
+    # argument descriptions so the first call names it right (from 1.0.98; run 19 AGT-02).
+    QUALIFIED_NAME_CONTRACT = (
+        "Name each parameter by its qualified name, such as /SPACE/SYSTEM/Name, or by an alias "
+        "written NAMESPACE/NAME, never in words; list_parameters returns the qualified names."
+    )
+
+    def _parameter_rows(self, client, search: str = "", parameter_type: str = "", limit: Optional[int] = None):
+        """The instance's parameters as list_parameters reads them, at most ``limit`` rows.
+
+        Returns the rows and the normalized search. The one read of the mission database's
+        parameter list, used by list_parameters and by a refused parameter name.
+        """
+        mdb = client.get_mdb(instance=self.instance)
+        normalized_search = str(search or "").strip().lower()
+        normalized_type = str(parameter_type or "").strip() or None
+        parameters = mdb.list_parameters(parameter_type=normalized_type)
+        if normalized_search:
+            parameters = (
+                item
+                for item in parameters
+                if normalized_search in str(getattr(item, "qualified_name", "") or "").lower()
+                or normalized_search in str(getattr(item, "name", "") or "").lower()
+            )
+        rows = [
+            self._extract(item, ("name", "qualified_name", "type", "units", "data_source", "description"))
+            for item in self._bounded(parameters, limit)
+        ]
+        return rows, normalized_search
+
+    def _qualified_name_page(self) -> Dict[str, Any]:
+        """The first page of the instance's qualified parameter names, or why it could not be read.
+
+        ``qualified_names_listed`` is false, with the listing's ``error_type``, when the list
+        could not be read; ``qualified_names_has_more`` says the instance holds more names than
+        the page, which list_parameters' search reaches.
+        """
+        page_size = self.QUALIFIED_NAME_PAGE_SIZE
+
+        def operation(client):
+            # One row past the page says whether more names remain.
+            rows, _search = self._parameter_rows(client, limit=page_size + 1)
+            names = [str(row.get("qualified_name") or "") for row in rows if row.get("qualified_name")]
+            return {
+                "success": True, "row_count": len(names[:page_size]), "truncated": len(rows) > page_size,
+                "names": names[:page_size],
+            }
+
+        listed = self._run("list_parameters", operation)
+        if not listed.get("success"):
+            return {
+                "qualified_names_listed": False,
+                "qualified_names_listing_error_type": listed.get("error_type") or "yamcs",
+            }
+        return {
+            "qualified_names_listed": True,
+            "qualified_names": listed["names"],
+            "qualified_names_has_more": bool(listed["truncated"]),
+            "qualified_names_page_size": page_size,
+        }
+
     def _refused_parameter_names(self, argument: str, names: List[str]) -> Optional[Dict[str, Any]]:
-        """Refuse parameter names Yamcs cannot address, before anything is read.
+        """Refuse parameter names Yamcs cannot address, before the named parameters are read.
 
         Yamcs addresses a parameter by its qualified name (``/SPACE/SYSTEM/Name``) or by an
         alias written ``NAMESPACE/NAME``; the yamcs client refuses any other name with a
         ValueError. The plugin applies the same rule first and answers with a typed
         refusal of the argument (``error_type: invalid_argument``), so the model can make
-        the call again with a qualified name from list_parameters.
+        the call again with a qualified name. The refusal carries a bounded page of the
+        instance's qualified names, read as list_parameters reads them, or says, typed, that
+        the list could not be read (from 1.0.90; in run 18 AGT-02 did not reach the names).
+        The message says the call can be made again with names from that page (from 1.0.98;
+        in run 19 AGT-02 had the page and answered without calling again).
         """
         stripped = [name.strip() for name in names]
         # An empty name is left to the function, which reports the name as required.
         unqualified = [name for name in stripped if name and not name.startswith("/") and "/" not in name]
         if not unqualified:
             return None
-        return self._error_response(
+        page = self._qualified_name_page()
+        return argument_refusal(
             "Yamcs addresses a parameter by its qualified name, such as /SPACE/SYSTEM/Name, or "
-            "an alias written NAMESPACE/NAME. Nothing was read. list_parameters returns the "
-            "qualified names.",
-            error_type="invalid_argument",
+            "an alias written NAMESPACE/NAME. The named parameters were not read. "
+            + (
+                "qualified_names holds the first page of this instance's qualified names; "
+                "list_parameters searches all of them. Make this call again with the "
+                "qualified names of the parameters you need."
+                if page["qualified_names_listed"] else
+                "This instance's qualified names could not be listed; "
+                "qualified_names_listing_error_type says why. Make this call again with "
+                "qualified names; list_parameters returns them."
+            ),
             code="parameter_name_not_qualified",
             argument=argument,
             names=unqualified,
             instance=self.instance,
+            **page,
         )
 
     def _run(self, operation_name: str, operation: Callable[[Any], Dict[str, Any]]) -> Dict[str, Any]:
@@ -584,7 +662,7 @@ class YamcsPlugin(BasePlugin):
                         close_client()
                     debug_print("[YAMCS_PLUGIN] Yamcs connection closed.")
                 except Exception:
-                    pass
+                    pass  # Closing is best effort; the client is released in the finally block.
                 finally:
                     session = getattr(getattr(client, "ctx", None), "session", None)
                     close_session = getattr(session, "close", None)
@@ -592,7 +670,7 @@ class YamcsPlugin(BasePlugin):
                         try:
                             close_session()
                         except Exception:
-                            pass
+                            pass  # Closing the session is best effort.
 
     def _first_word(self, statement: str) -> str:
         first_word_match = self._FIRST_WORD_PATTERN.match(statement or "")
@@ -656,31 +734,23 @@ class YamcsPlugin(BasePlugin):
     )
     def list_parameters(self, search: str = "", parameter_type: str = "") -> Dict[str, Any]:
         def operation(client):
-            mdb = client.get_mdb(instance=self.instance)
-            normalized_search = str(search or "").strip().lower()
-            normalized_type = str(parameter_type or "").strip() or None
-            parameters = mdb.list_parameters(parameter_type=normalized_type)
-            if normalized_search:
-                parameters = (
-                    item
-                    for item in parameters
-                    if normalized_search in str(getattr(item, "qualified_name", "") or "").lower()
-                    or normalized_search in str(getattr(item, "name", "") or "").lower()
-                )
-            rows = [
-                self._extract(item, ("name", "qualified_name", "type", "units", "data_source", "description"))
-                for item in self._bounded(parameters)
-            ]
+            rows, normalized_search = self._parameter_rows(client, search, parameter_type)
             return self._success_rows(rows, self.max_rows, instance=self.instance, search=normalized_search)
 
         return self._run("list_parameters", operation)
 
     @plugin_function_logger("YamcsPlugin")
     @kernel_function(
-        description="Describe a single Yamcs mission database parameter, including type, units, and enumerations.",
+        description=(
+            "Describe a single Yamcs mission database parameter, including type, units, and enumerations. "
+            + QUALIFIED_NAME_CONTRACT
+        ),
         name="describe_parameter",
     )
-    def describe_parameter(self, parameter: str) -> Dict[str, Any]:
+    def describe_parameter(
+        self,
+        parameter: Annotated[str, "The parameter's qualified name, such as /SPACE/SYSTEM/Name, or an alias written NAMESPACE/NAME; list_parameters returns the qualified names."],
+    ) -> Dict[str, Any]:
         refused = self._refused_parameter_names("parameter", [str(parameter or "")])
         if refused is not None:
             return refused
@@ -739,10 +809,17 @@ class YamcsPlugin(BasePlugin):
 
     @plugin_function_logger("YamcsPlugin")
     @kernel_function(
-        description="Get the latest processed values for one or more Yamcs parameters.",
+        description=(
+            "Get the latest processed values for one or more Yamcs parameters. "
+            + QUALIFIED_NAME_CONTRACT
+        ),
         name="get_parameter_values",
     )
-    def get_parameter_values(self, parameters: str, processor: str = "") -> Dict[str, Any]:
+    def get_parameter_values(
+        self,
+        parameters: Annotated[str, "Comma-separated qualified parameter names, such as /SPACE/SYSTEM/Name, or aliases written NAMESPACE/NAME; list_parameters returns the qualified names."],
+        processor: str = "",
+    ) -> Dict[str, Any]:
         refused = self._refused_parameter_names("parameters", str(parameters or "").split(","))
         if refused is not None:
             return refused
@@ -781,12 +858,15 @@ class YamcsPlugin(BasePlugin):
 
     @plugin_function_logger("YamcsPlugin")
     @kernel_function(
-        description="Read archived Yamcs values for a parameter over a time range.",
+        description=(
+            "Read archived Yamcs values for a parameter over a time range. "
+            + QUALIFIED_NAME_CONTRACT
+        ),
         name="list_parameter_history",
     )
     def list_parameter_history(
         self,
-        parameter: str,
+        parameter: Annotated[str, "The parameter's qualified name, such as /SPACE/SYSTEM/Name, or an alias written NAMESPACE/NAME; list_parameters returns the qualified names."],
         start: str = "",
         stop: str = "",
     ) -> Dict[str, Any]:

@@ -556,6 +556,22 @@ def normalize_mcp_tool_call_arguments(tool, arguments):
     return arguments
 
 
+def mcp_tool_argument_schema(tool):
+    """The tool's input schema when it is a usable Draft 7 schema, else ``None``.
+
+    Arguments that fail a usable schema were refused for themselves (an argument refusal, from
+    1.0.102); a tool with no usable schema is a configuration fault, not an argument's.
+    """
+    input_schema = tool.get("input_schema") if isinstance(tool, dict) else None
+    if not isinstance(input_schema, dict) or not input_schema:
+        return None
+    try:
+        Draft7Validator.check_schema(input_schema)
+    except SchemaError:
+        return None
+    return input_schema
+
+
 def validate_mcp_tool_arguments(tool, arguments):
     """Return validation errors for MCP tool arguments against cached input schema."""
     if not isinstance(tool, dict):

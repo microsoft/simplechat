@@ -11,8 +11,6 @@ and that groups cache their metrics in the groups container like users cache in 
 
 import sys
 import os
-import requests
-import time
 
 # Add the parent directory to the path to access the app modules
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

@@ -928,7 +928,7 @@ def register_route_backend_settings(bp):
             
             # Check if index already exists
             try:
-                existing_index = client.get_index(index_definition['name'])
+                client.get_index(index_definition['name'])
                 return jsonify({
                     'error': f'Index "{index_definition["name"]}" already exists',
                     'indexExists': True
@@ -1910,6 +1910,7 @@ def _test_gpt_connection(payload):
     except Exception as e:
         print(str(e))
         return jsonify({'error': f'Error generating model response: {str(e)}'}), 500
+    return None
 
 
 def _test_redis_connection(payload):
@@ -2123,6 +2124,7 @@ def _test_safety_connection(payload):
             return jsonify({'message': 'Safety connection successful'}), 200
     except Exception as e:
         return jsonify({'error': f'Safety connection error: {str(e)}'}), 500
+    return None
 
 
 def _test_web_search_connection(payload):

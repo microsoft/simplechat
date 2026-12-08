@@ -115,7 +115,7 @@ def _app_constant(file_name, name):
             try:
                 values[node.targets[0].id] = evaluate(node.value)
             except (ValueError, SyntaxError):
-                pass
+                pass  # Skip assignments that are not literal values.
     raise LookupError(f"{file_name} defines no literal {name}")
 
 
@@ -2090,6 +2090,7 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
             return self._write_group_retention(group_id, role, status, flags, decisions, entry)
         self.unexpected_requests.append(f"{method} {entry.path}")
         self._refuse("Unexpected group settings request.", 500, "group_settings_unavailable")
+        return None
 
     def _read_settings_body(self, entry, allowed_fields, unknown_message):
         body = entry.body
@@ -2305,6 +2306,7 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
             return {"file_count": self.group_file_count.get(group_id, 0)}
         self.unexpected_requests.append(f"{entry.method} {entry.path}")
         self._refuse("Unexpected group insights request.", 500, "group_settings_unavailable")
+        return None
 
     def _read_activity_limit(self, query):
         for key, values in query.items():

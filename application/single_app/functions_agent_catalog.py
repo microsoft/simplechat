@@ -224,7 +224,7 @@ def _build_action_label_map(
         try:
             _add_action_labels(action_labels, get_governed_personal_actions(user_id, return_type=SecretReturnType.NAME))
         except PermissionError:
-            pass
+            pass  # Personal actions are omitted when the user cannot use them.
     if settings.get("enable_group_workspaces", False) and settings.get("allow_group_plugins", False):
         for group_doc in user_groups:
             group_id = group_doc.get("id")

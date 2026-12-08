@@ -1,11 +1,12 @@
 # test_orchestration_conversation_context.py
 """
 Functional regressions for bounded, conversation-aware orchestration.
-Version: 0.261.367
+Version: 1.0.89
 Implemented in: 0.261.096
 Resolver response compatibility and bounded recovery: 0.261.103
 Single orchestration contract updated in: 0.261.139
 Empty-history clarification continuation fixed in: 0.261.367
+A rate limit on request resolution waited out once (run 18): 1.0.89
 
 Exercises the real history, resolution, planner prompt, and selected adapter code with external
 model/search boundaries replaced. No Azure resources or credentials are used.
@@ -23,7 +24,7 @@ from unittest.mock import Mock, patch
 from httpx import Request, Response
 from openai import AuthenticationError, BadRequestError, RateLimitError
 
-from test_support.app_stubs import stubbed_app_imports, stubbed_config
+from test_support.app_stubs import stubbed_config
 from test_support.versioning import assert_app_version_at_least
 from test_support.orchestration_research import document_action_policy_module
 
@@ -462,8 +463,12 @@ class ResolutionTests(unittest.TestCase):
 
     def test_provider_failures_are_not_retried_as_json_format_or_schema_failures(self):
         planner = self.modules.planner
-        for error_type, status in (
-            (AuthenticationError, 401), (RateLimitError, 429), (BadRequestError, 400),
+        # A rate limit is waited out once and the call made again (from 1.0.89; run 18). That
+        # one retry is the provider's wait, never a format or schema correction. The wait is
+        # injected, so the test does not sleep.
+        waits = []
+        for error_type, status, calls in (
+            (AuthenticationError, 401, 1), (RateLimitError, 429, 2), (BadRequestError, 400, 1),
         ):
             with self.subTest(status=status):
                 client = Mock()
@@ -473,13 +478,15 @@ class ResolutionTests(unittest.TestCase):
                     body={'error': {'code': 'content_filter', 'message': 'PRIVATE_PROVIDER_DETAIL'}},
                 )
                 with patch.object(planner, 'resolve_planner_client', return_value=(client, 'planner')), \
-                        patch.object(planner, 'log_event') as log:
+                        patch.object(planner, 'log_event') as log, \
+                        patch('functions_orchestration_model_failures._wait', waits.append):
                     with self.assertRaises(planner.ConversationResolutionError) as failure:
                         planner.resolve_conversation_request(LATEST, self.snapshot)
-                self.assertEqual(client.chat.completions.create.call_count, 1)
+                self.assertEqual(client.chat.completions.create.call_count, calls)
                 self.assertEqual(failure.exception.reason, 'model_request_failed')
                 self.assertNotIn('PRIVATE_PROVIDER_DETAIL', repr(log.call_args_list))
                 self.assertNotIn('PRIVATE_PROVIDER_DETAIL', str(failure.exception))
+        self.assertEqual(waits, [60])
 
     def test_unsupported_json_format_keeps_the_compatible_fallback(self):
         planner = self.modules.planner

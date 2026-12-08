@@ -508,7 +508,7 @@ hooks:
             echo "Audio FFmpeg runtime install: ${install_audio_ffmpeg}"
 
         echo ""
-        echo "[1/4] Stopping web service..."
+        echo "[1/5] Stopping web service..."
         if az webapp stop --name ${var_webService} --resource-group ${var_rgName}; then
             echo "✓ Web service stopped successfully"
         else
@@ -517,7 +517,7 @@ hooks:
         fi
 
         echo ""
-        echo "[2/4] Building image in ACR Tasks..."
+        echo "[2/5] Building image in ACR Tasks..."
         echo "Context: $(pwd)"
         echo "Dockerfile: application/single_app/Dockerfile"
         if [ "${var_enablePrivateNetworking}" = "true" ]; then
@@ -791,7 +791,7 @@ hooks:
         Write-Host "Audio FFmpeg runtime install: $installAudioFfmpeg"
 
         Write-Host ""
-        Write-Host "[1/4] Stopping web service..."
+        Write-Host "[1/5] Stopping web service..."
         az webapp stop --name $env:var_webService --resource-group $rgName --subscription $subscriptionId | Out-Null
         if ($LASTEXITCODE -ne 0) {
             throw 'Failed to stop web service.'
@@ -799,7 +799,7 @@ hooks:
         Write-Host "✓ Web service stopped successfully"
 
         Write-Host ""
-        Write-Host "[2/4] Building image in ACR Tasks..."
+        Write-Host "[2/5] Building image in ACR Tasks..."
         Write-Host "Context: $(Get-Location)"
         Write-Host "Dockerfile: application/single_app/Dockerfile"
         if ($env:var_enablePrivateNetworking -eq 'true') {

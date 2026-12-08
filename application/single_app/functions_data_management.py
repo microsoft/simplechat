@@ -79,7 +79,6 @@ from functions_data_management_backup_state import (
     BACKUP_RESOURCE_STATUS_CANCELED,
     BACKUP_RESOURCE_STATUS_COMPLETED,
     BACKUP_RESOURCE_STATUS_FAILED,
-    BACKUP_RESOURCE_STATUS_SKIPPED,
     build_backup_configuration_fingerprint,
     complete_backup_attempt,
     complete_backup_resource,
@@ -132,7 +131,6 @@ from functions_migration_provenance import (
     is_successful_migration_record,
     merge_blob_migration_metadata,
     migration_record_matches_source,
-    should_skip_migration_record,
 )
 
 
@@ -3455,7 +3453,7 @@ def _drain_migration_futures_with_heartbeat(
             try:
                 persist_stopped_results()
             except Exception:
-                pass
+                pass  # Saving partial results is best effort; the stop error is raised next.
         raise stop_error
 
 
@@ -4825,12 +4823,12 @@ def _copy_ai_search_to_target(
                                 upload_manifest_contexts,
                                 deferred_outcomes,
                             ) = prepare_upload_batch(source_batch)
-                            for field_name in (
+                            for outcome_field in (
                                 "skipped_count",
                                 "unchanged_count",
                                 "destination_provenance_skip_count",
                             ):
-                                page_outcomes[field_name] += deferred_outcomes[field_name]
+                                page_outcomes[outcome_field] += deferred_outcomes[outcome_field]
                             page_outcomes["manifest_entries"].extend(
                                 deferred_outcomes["manifest_entries"]
                             )
@@ -5400,7 +5398,7 @@ def _copy_source_blob_migration_record(
             try:
                 target_blob_client.delete_blob(**delete_kwargs)
             except Exception:
-                pass
+                pass  # Best-effort cleanup of a failed copy; the failure is already recorded.
 
     return {
         "status": "failed",
@@ -5646,7 +5644,7 @@ def _copy_source_blobs_to_target(settings, migration_plan, job, migration_state,
                 reference_key = f"{container_name}\n{blob_path}"
                 if reference_key in pending_reference_keys:
                     continue
-                artifact = container_stats.setdefault(container_name, {
+                container_stats.setdefault(container_name, {
                     "name": container_name,
                     "type": "source_blob_container",
                     "container_name": container_name,
@@ -5664,7 +5662,7 @@ def _copy_source_blobs_to_target(settings, migration_plan, job, migration_state,
                 try:
                     target_client.create_container(container_name)
                 except ResourceExistsError:
-                    pass
+                    pass  # The container already exists in the target account.
                 source_blob_client = source_client.get_blob_client(
                     container=container_name,
                     blob=blob_path,
@@ -9281,6 +9279,7 @@ def _query_data_management_history_items(query, parameters, max_item_count=None)
                 level=logging.WARNING,
             )
             time.sleep(retry_delay)
+    return None
 
 
 
@@ -18003,7 +18002,7 @@ def _execute_restore_source_blob_resources(job, state, settings, restore_plan, c
             if not target_container.exists():
                 target_container.create_container()
         except ResourceExistsError:
-            pass
+            pass  # Another restore created the container first.
         result = {
             "name": container_name,
             "type": "source_blob_restore",

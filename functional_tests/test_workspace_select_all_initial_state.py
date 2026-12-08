@@ -84,7 +84,6 @@ def test_group_workspace_selection_sync_order():
 
 def test_version_was_incremented():
     """Validate the app version was incremented with this bug fix."""
-    config_source = read_text(CONFIG_FILE)
     assert_app_version_at_least(CURRENT_VERSION)
 
 

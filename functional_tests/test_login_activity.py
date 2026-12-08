@@ -8,7 +8,6 @@ CosmosClient module import cleanup updated in: 0.250.047
 Implemented in: 0.230.011
 """
 
-import sys
 import os
 from datetime import datetime, timedelta
 import azure.cosmos as azure_cosmos

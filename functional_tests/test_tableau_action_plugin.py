@@ -2,15 +2,14 @@
 #!/usr/bin/env python3
 """
 Functional test for Tableau action plugin configuration.
-Version: 0.261.435
-Implemented in: 0.241.210
+Version: 1.0.102
+Implemented in: 0.241.210; refusals in the shared argument shape in 1.0.102
 
 This test ensures the Tableau action factory, plugin, manifest validation,
 reusable identity contract, and read-only content discovery work without
 requiring a live Tableau Server or Tableau Cloud site.
 """
 
-import os
 import sys
 import traceback
 import types
@@ -349,7 +348,9 @@ def test_tableau_read_only_content_discovery_with_fake_client():
 
         invalid_result = plugin.search_tableau_content("users")
         assert invalid_result["success"] is False
-        assert invalid_result["error_type"] == "validation"
+        assert invalid_result["error_type"] == "invalid_argument"
+        assert invalid_result["code"] == "content_type_not_supported"
+        assert "users" not in invalid_result["allowed_values"]
     finally:
         tableau_plugin_module.TSC = original_tsc
 
@@ -365,7 +366,6 @@ def test_tableau_identity_and_modal_contract():
     modal_source = (APP_DIR / "static" / "js" / "plugin_modal_stepper.js").read_text(encoding="utf-8")
     template_source = (APP_DIR / "templates" / "_plugin_modal.html").read_text(encoding="utf-8")
     requirements_source = (APP_DIR / "requirements.txt").read_text(encoding="utf-8")
-    config_source = (APP_DIR / "config.py").read_text(encoding="utf-8")
 
     assert 'ACTION_IDENTITY_TABLEAU_AUTH_TYPES = {"api_key", "username_password"}' in identity_source
     assert 'action_auth["identity"] = additional_fields.get("pat_name", "")' in identity_source

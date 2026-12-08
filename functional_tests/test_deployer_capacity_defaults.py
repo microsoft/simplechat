@@ -40,7 +40,6 @@ def test_deployer_capacity_defaults() -> bool:
     print("Testing deployer capacity defaults")
     print("=" * 70)
 
-    config_content = read_workspace_file("application/single_app/config.py")
     deployer_version = read_workspace_file("deployers/version.txt").strip()
     bicep_main = read_workspace_file("deployers/bicep/main.bicep")
     bicep_cosmos = read_workspace_file("deployers/bicep/modules/cosmosDb.bicep")

@@ -886,21 +886,33 @@ def read_tabular_source_records(
 TABULAR_COLUMN_TEXT_VALUES_MAX = 50
 TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH = 120
 TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES = 24 * 1024
+# The most bytes one prepared table, and the whole preparation, may take.
+TABULAR_CALCULATION_CONTEXT_MAX_BYTES = 96 * 1024
+# Why a column's distinct text values are not listed: it has more than are listed, the table's
+# budget for listed text is spent, or the preparation's size limit is reached (from 1.0.88).
+TABULAR_TEXT_VALUES_NOT_LISTED = ("more_distinct_values_than_listed", "table_limit", "preparation_limit")
+_MORE_THAN_LISTED, _TABLE_LIMIT, _PREPARATION_LIMIT = TABULAR_TEXT_VALUES_NOT_LISTED
+_NUMERIC_VALUE_KINDS = ("number", "numeric_text", "comma_decimal_text")
 
 
 def _column_values(
     value_kinds, two_readings, text_values, long_text, point_only=None, date_ranges=None, date_formats=None,
 ):
-    """What each column's cells hold, and the text that sits among a column's numbers.
+    """What each column's cells hold, and the distinct text values a column holds.
 
-    Counts for every column. For a column that holds numbers and also text, the distinct text
-    values and how often each occurs, so a calculation can name them. That list is bounded three
-    ways and each bound is reported instead of applied silently: at most
-    TABULAR_COLUMN_TEXT_VALUES_MAX distinct values per column, values no longer than
+    Counts for every column. For a column that holds text, the distinct text values and how
+    often each occurs, so a calculation can name them. Until 1.0.88 only text among a column's
+    numbers was listed: a column of text alone was counted, never listed, and in run 18 a
+    calculation author stated that a rule was missing when the rule was the values of such a
+    column (TRE-14). The text among numbers keeps its place: those columns are listed first,
+    then the text columns, in column order, from what the table's budget has left.
+
+    That list is bounded three ways and each bound is reported instead of applied silently: at
+    most TABULAR_COLUMN_TEXT_VALUES_MAX distinct values per column, values no longer than
     TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH characters, and TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES
-    for one table.
+    for one table. ``withdraw_text_column_listings`` reports the fourth, the preparation's size.
     """
-    described, remaining = [], TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES
+    described, pending = [], []
     for column, kinds in value_kinds.items():
         entry = {"column": column, **{kind: count for kind, count in kinds.items() if count}}
         # How every program reads this column, decided from all of its cells: the same
@@ -925,26 +937,59 @@ def _column_values(
         if two_readings[column]:
             # Cells that write one number with a decimal point and another with a decimal comma.
             entry["two_readings"] = two_readings[column]
-        numeric = kinds["number"] + kinds["numeric_text"] + kinds["comma_decimal_text"]
-        if numeric and kinds["text"]:
+        numeric = sum(kinds[kind] for kind in _NUMERIC_VALUE_KINDS)
+        if kinds["text"]:
             listed = text_values[column]
             if long_text[column]:
                 entry["text_longer_than_listed"] = long_text[column]
             if listed is None:
-                entry["text_values_not_listed"] = "more_distinct_values_than_listed"
+                entry["text_values_not_listed"] = _MORE_THAN_LISTED
             elif listed:
-                values = [
-                    {"value": value, "count": count}
-                    for value, count in sorted(listed.items(), key=lambda item: (-item[1], item[0]))
-                ]
-                size = len(json.dumps(values, ensure_ascii=False).encode("utf-8"))
-                if size > remaining:
-                    entry["text_values_not_listed"] = "table_limit"
-                else:
-                    remaining -= size
-                    entry["text_values"] = values
+                # Text among numbers first, then text columns; each in column order.
+                pending.append((0 if numeric else 1, len(described), entry, listed))
         described.append(entry)
+    remaining = TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES
+    for _first, _position, entry, listed in sorted(pending, key=lambda item: item[:2]):
+        values = [
+            {"value": value, "count": count}
+            for value, count in sorted(listed.items(), key=lambda item: (-item[1], item[0]))
+        ]
+        size = len(json.dumps(values, ensure_ascii=False).encode("utf-8"))
+        if size > remaining:
+            entry["text_values_not_listed"] = _TABLE_LIMIT
+        else:
+            remaining -= size
+            entry["text_values"] = values
     return described
+
+
+def withdraw_text_column_listings(datasets, total, limit, measure):
+    """Withdraw the text values listed for text columns, last first, while ``total`` exceeds ``limit``.
+
+    ``datasets`` are prepared tables, changed in place. ``total`` is the byte size of what holds
+    them, as ``measure`` counts a JSON value; one entry's change in size is the whole's, so
+    each withdrawal moves ``total`` by exactly that. Returns the new total.
+
+    The text values of a column of text alone are listed from 1.0.88. A preparation that fit
+    its size limit before they were listed still fits: only those lists give way, and each one
+    says why (``preparation_limit``). A list is withdrawn only when that makes its entry smaller.
+    """
+    listed = [
+        entry for dataset in datasets for entry in (dataset.get("column_values") or ())
+        if isinstance(entry, dict) and "text_values" in entry
+        and not any(entry.get(kind) for kind in _NUMERIC_VALUE_KINDS)
+    ]
+    for entry in reversed(listed):
+        if total <= limit:
+            break
+        withdrawn = {key: value for key, value in entry.items() if key != "text_values"}
+        withdrawn["text_values_not_listed"] = _PREPARATION_LIMIT
+        before, after = measure(entry), measure(withdrawn)
+        if after < before:
+            entry.clear()
+            entry.update(withdrawn)
+            total += after - before
+    return total
 
 
 def prepare_tabular_source_context(
@@ -1134,7 +1179,13 @@ def prepare_tabular_source_context(
                 },
             ),
         }
-        if len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 96 * 1024:
+        def encoded_size(value):
+            return len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+
+        withdraw_text_column_listings(
+            [result], encoded_size(result), TABULAR_CALCULATION_CONTEXT_MAX_BYTES, encoded_size,
+        )
+        if encoded_size(result) > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
             raise TabularMergeError(
                 "calculation_context_too_large",
                 "The complete calculation context exceeds its retained-value limit.",

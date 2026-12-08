@@ -195,7 +195,6 @@ def test_partial_failure_reports_completed_delete_count():
 def test_cleanup_route_is_admin_only_and_versioned():
     """Verify the cleanup endpoint keeps the required authorization boundary."""
     route_source = ADMIN_ROUTE_PATH.read_text(encoding='utf-8')
-    config_source = CONFIG_PATH.read_text(encoding='utf-8')
     decorator_block = """    @bp.route('/api/admin/settings/file-processing-logs/cleanup', methods=['POST'])
     @swagger_route(security=get_auth_security())
     @login_required

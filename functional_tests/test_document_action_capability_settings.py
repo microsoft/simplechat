@@ -28,7 +28,6 @@ def read_text(relative_path: str) -> str:
 def test_document_action_capability_settings_wiring() -> None:
     print("🔍 Testing document action capability settings wiring...")
 
-    config_content = read_text("application/single_app/config.py")
     document_actions_content = read_text("application/single_app/functions_document_actions.py")
     settings_content = read_text("application/single_app/functions_settings.py")
     admin_route_content = read_text("application/single_app/route_frontend_admin_settings.py")

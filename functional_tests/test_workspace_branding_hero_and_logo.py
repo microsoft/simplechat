@@ -318,7 +318,6 @@ def test_config_version_is_bumped_for_workspace_hero_layout_changes():
     """Verify config.py reflects the workspace hero layout change version."""
     print("[check] Testing config version bump...")
 
-    config_content = read_file(CONFIG_FILE)
     assert_app_version_at_least("0.241.177")
 
     print("[pass] Config version bump passed")

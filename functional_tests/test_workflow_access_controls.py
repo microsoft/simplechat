@@ -28,7 +28,6 @@ def read_text(relative_path):
 
 
 def test_workflow_access_control_wiring():
-    config_content = read_text("application/single_app/config.py")
     settings_content = read_text("application/single_app/functions_settings.py")
     workflow_routes_content = read_text("application/single_app/route_backend_workflows.py")
     frontend_chats_content = read_text("application/single_app/route_frontend_chats.py")

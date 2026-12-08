@@ -8,7 +8,6 @@ CosmosClient module import cleanup updated in: 0.250.047
 This script will test the actual queries against the database containers.
 """
 
-import sys
 import os
 import azure.cosmos as azure_cosmos
 

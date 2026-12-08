@@ -398,10 +398,12 @@ def test_backfill_status_does_not_read_shadow_state_when_shadow_disabled():
 
 def test_wave4a_settings_and_maintenance_contract_are_wired():
     """Contract test for Wave 4A defaults and maintenance hook markers."""
-    config_source = open(os.path.join(SINGLE_APP_DIR, "config.py"), "r", encoding="utf-8").read()
-    settings_source = open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8").read()
-    maintenance_source = open(os.path.join(SINGLE_APP_DIR, "functions_app_maintenance.py"), "r", encoding="utf-8").read()
-    route_source = open(os.path.join(SINGLE_APP_DIR, "route_backend_settings.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8") as source_file:
+        settings_source = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_app_maintenance.py"), "r", encoding="utf-8") as source_file:
+        maintenance_source = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_backend_settings.py"), "r", encoding="utf-8") as source_file:
+        route_source = source_file.read()
 
     assert_app_version_at_least("0.250.047")
     assert "'enable_startup_document_access_index_backfill': True" in settings_source

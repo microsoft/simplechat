@@ -181,7 +181,7 @@ def _emit(attempt, error=None):
 
             log_event("[PLUGIN_FUNCTION_LOGGER] Usage persistence failed", extra={"reason": "usage_write_failed"})
         except Exception:
-            pass
+            pass  # Logging is best effort and must not mask the original exception.
 
 
 @contextmanager

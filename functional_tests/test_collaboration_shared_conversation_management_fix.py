@@ -68,7 +68,7 @@ def test_shared_conversation_management_fix():
 
     assert 'delete-conversation-modal' in conversation_source
     assert 'removeConversationFromUi' in conversation_source
-    assert '/api/collaboration/conversations/${conversationId}/delete-action' in conversation_source
+    assert '/api/collaboration/conversations/${encodeURIComponent(conversationId)}/delete-action' in conversation_source
 
     assert 'toggle-participant-role' in details_source
     assert 'data-conversation-action="export"' in details_source

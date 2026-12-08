@@ -30,6 +30,7 @@ from functions_workspace_branding import (
     normalize_workspace_hero_color,
     prepare_workspace_logo_image_for_storage,
 )
+from functions_route_errors import log_route_exception
 
 
 def is_user_in_admins(user_id, admins_list):
@@ -324,7 +325,8 @@ def register_route_backend_public_workspaces(bp):
             ws = create_public_workspace(name, description)
             return jsonify({"id": ws["id"], "name": ws["name"]}), 201
         except Exception as ex:
-            return jsonify({"error": str(ex)}), 400
+            log_route_exception('api_create_public_workspace', ex)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 400
 
     @bp.route("/api/public_workspaces/<ws_id>", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -1076,8 +1078,7 @@ def register_route_backend_public_workspaces(bp):
         GET /api/public_workspaces/<ws_id>/fileCount
         Returns count of documents in this workspace.
         """
-        info = get_current_user_info()
-        user_id = info["userId"]
+        get_current_user_info()
 
         ws = find_public_workspace_by_id(ws_id)
         if not ws:
@@ -1150,7 +1151,6 @@ def register_route_backend_public_workspaces(bp):
         storage_used = document_metrics.get("storage_account_size", 0)
 
         # Get member count
-        owner = ws.get("owner", {})
         admins = ws.get("admins", [])
         doc_managers = ws.get("documentManagers", [])
         total_members = 1 + len(admins) + len(doc_managers)

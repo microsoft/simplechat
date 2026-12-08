@@ -19,7 +19,6 @@ changed to support the V2 embed mode.
 import copy
 import importlib
 import json
-import os
 import sys
 from contextlib import contextmanager
 from pathlib import Path

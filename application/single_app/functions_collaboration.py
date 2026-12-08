@@ -1729,12 +1729,6 @@ def assert_user_can_view_collaboration_conversation(user_id, conversation_doc, a
             }
         raise PermissionError('You do not have access to this shared group conversation')
 
-        return {
-            'group_doc': group_doc,
-            'group_role': group_role,
-            'membership_status': 'group_member',
-        }
-
     raise PermissionError('Unsupported collaboration conversation type')
 
 
@@ -1894,7 +1888,7 @@ def invite_personal_collaboration_participants(conversation_id, owner_user_id, p
 
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
-        group_role = assert_group_role(
+        assert_group_role(
             owner_user_id,
             group_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
@@ -1952,7 +1946,7 @@ def remove_personal_collaboration_member(conversation_id, owner_user_id, member_
 
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
-        group_role = assert_group_role(
+        assert_group_role(
             owner_user_id,
             group_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),

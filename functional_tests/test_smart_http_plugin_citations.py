@@ -8,9 +8,6 @@ This test validates the agent citation support functionality in the Smart HTTP P
 Implemented in: 0.229.001
 """
 
-import asyncio
-import sys
-import os
 import time
 
 def test_smart_http_plugin_citations():

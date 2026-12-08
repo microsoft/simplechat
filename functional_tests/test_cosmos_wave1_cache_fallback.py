@@ -2,13 +2,14 @@
 #!/usr/bin/env python3
 """
 Functional test for Cosmos cache fallback behavior.
-Version: 0.261.485
+Version: 1.0.104
 Implemented in: 0.261.055
 Per-event replay round-trip reduction implemented in: 0.261.467
 Cosmos discovery pointer coverage implemented in: 0.261.468
 Cosmos single-write content coverage implemented in: 0.261.469
 Replay index format coverage implemented in: 0.261.472
 Single-line fallback warning coverage implemented in: 0.261.485
+Batched replay saves and the writer's local copy implemented in: 1.0.104
 
 This test ensures Redis failures in the app cache layer fall back to
 Cosmos-backed cache/source reads instead of failing callers.
@@ -446,12 +447,15 @@ def test_cosmos_replay_keeps_one_retry_watermark_per_writer_not_per_chunk():
     assert len(container.items[replay_id]["payload"]) == 64
 
 
-def test_cosmos_scoped_direct_deltas_make_exactly_one_storage_call_each():
+def test_cosmos_scoped_direct_deltas_make_no_storage_call_and_save_as_one_patch():
+    # From 1.0.104 a piece reaches the reader without a Cosmos call; the replay
+    # writer saves the waiting pieces as one merged element in one patch.
     container = StreamPatchContainer()
     writer, reader = (_load_cache_module() for _ in range(2))
     for cache in (writer, reader):
         cache.configure_app_cache({"enable_redis_cache": False}, dependencies=_dependencies(cache, container, RaisingRedis))
-    publishing = stream_classes(writer, Mock()).ActiveConversationStreamSession(
+    publishing_module = stream_classes(writer, Mock())
+    publishing = publishing_module.ActiveConversationStreamSession(
         "owner", "conversation", submission_id="turn",
     )
     reading = stream_classes(reader, Mock()).ActiveConversationStreamSession(
@@ -459,15 +463,19 @@ def test_cosmos_scoped_direct_deltas_make_exactly_one_storage_call_each():
     )
     publishing.initialize()
     publishing.publish(frame({"content": "first"}), require_shared=True)
-    content = [frame({"content": text}) for text in ("second", "third", "fourth")]
-    for event in content:
+    for text in ("second", "third", "fourth"):
         container.calls.clear()
-        published = publishing.publish(event, require_shared=True)
-        assert published and container.calls == ["patch"]
+        published = publishing.publish(frame({"content": text}), require_shared=True)
+        assert published and container.calls == []
+    publishing_module.STREAM_REPLAY_WRITER.run()
+    assert container.calls == ["patch"]
     replay = reader.get_stream_session_events(publishing.cache_key)
     snapshot = reading.get_status_snapshot(shared_progress=True)
-    assert replay == [frame({"content": "first"}), *content]
+    assert replay == [frame({"content": "first"}), frame({"content": "secondthirdfourth"})]
     assert (snapshot["event_count"], snapshot["content_event_count"], snapshot["content_chars"]) == (4, 4, 22)
+    # The writing worker serves its own reconnecting readers from the saved copy.
+    assert writer.get_local_stream_session_events(publishing.cache_key) == replay
+    assert reader.get_local_stream_session_events(publishing.cache_key) is None
 
 
 def test_cosmos_replay_index_only_changes_new_verified_documents_and_cold_workers_reconcile():
@@ -525,7 +533,8 @@ def test_cosmos_progress_survives_replay_expiry_for_cold_readers_and_terminal_st
     writer, reader = (_load_cache_module() for _ in range(2))
     for cache in (writer, reader):
         cache.configure_app_cache({"enable_redis_cache": False}, dependencies=_dependencies(cache, container, RaisingRedis))
-    publishing = stream_classes(writer, Mock()).ActiveConversationStreamSession(
+    publishing_module = stream_classes(writer, Mock())
+    publishing = publishing_module.ActiveConversationStreamSession(
         "owner", "conversation", submission_id="turn",
     )
     cold = stream_classes(reader, Mock()).ActiveConversationStreamSession(
@@ -534,6 +543,7 @@ def test_cosmos_progress_survives_replay_expiry_for_cold_readers_and_terminal_st
     publishing.initialize()
     for text in ("first", "second", "third"):
         publishing.publish(frame({"content": text}), require_shared=True)
+    publishing_module.STREAM_REPLAY_WRITER.run()
     replay_id = writer._build_cosmos_cache_doc_id(writer._get_stream_session_events_key(publishing.cache_key))
     container.items[replay_id]["expires_at"] = "2000-01-01T00:00:00"
 
@@ -582,8 +592,8 @@ def test_cosmos_direct_content_does_not_claim_replay_when_the_item_is_full():
     assert replay == ["data: confirmed\n\n"]
 
 
-@pytest.mark.parametrize("progress_chars", (None, 5))
-def test_cosmos_replay_uses_one_conditional_patch_through_the_installed_sdk(progress_chars):
+@pytest.mark.parametrize(("progress_chars", "progress_events"), ((None, None), (5, None), (17, 3)))
+def test_cosmos_replay_uses_one_conditional_patch_through_the_installed_sdk(progress_chars, progress_events):
     cache_module = _load_cache_module()
     cache_key = "chat:wire"
     doc_id = cache_module._build_cosmos_cache_doc_id(cache_module._get_stream_session_events_key(cache_key))
@@ -611,6 +621,7 @@ def test_cosmos_replay_uses_one_conditional_patch_through_the_installed_sdk(prog
         ))
         cache_module.append_stream_session_event(
             cache_key, "data: event\n\n", ttl_seconds=60, progress_chars=progress_chars,
+            progress_events=progress_events,
         )
 
     (request,) = [request for request in wire.requests if "/docs/" in urlsplit(request.url).path]
@@ -621,10 +632,12 @@ def test_cosmos_replay_uses_one_conditional_patch_through_the_installed_sdk(prog
     assert f'["{marker["path"].rsplit("/", 1)[1]}"] < {marker["value"]}' in body["condition"]
     assert json.loads(request.headers["x-ms-documentdb-partitionkey"]) == [doc_id]
     increments = [op for op in body["operations"] if op["op"] == "incr"]
+    # A batched save counts every piece it holds, in the same single patch.
     assert increments == ([] if progress_chars is None else [
-        {"op": "incr", "path": "/streamed_content_events", "value": 1},
-        {"op": "incr", "path": "/streamed_content_chars", "value": 5},
+        {"op": "incr", "path": "/streamed_content_events", "value": progress_events or 1},
+        {"op": "incr", "path": "/streamed_content_chars", "value": progress_chars},
     ])
+    assert len(body["operations"]) <= 10
 
 
 @pytest.mark.parametrize(("status", "expected", "control"), [

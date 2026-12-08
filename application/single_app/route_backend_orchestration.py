@@ -229,7 +229,7 @@ from functions_orchestration_progress import (
     ANSWER_STATES_GAP_CODE, OFFER_PATH_RETRY_REQUEST, OFFER_PATH_RUN_READ, OFFER_PATH_STREAM_END,
     OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation,
     log_automatic_continuation,
-    log_continuation_offer, one_turn_enabled, reactive_loop_enabled,
+    log_continuation_offer, one_turn_enabled, reactive_loop_enabled, repeated_correction_finding,
 )
 from functions_orchestration_turn_ledger import (
     open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
@@ -2182,6 +2182,28 @@ def _hide_removed_step_summaries(steps):
     ]
 
 
+# The waits only the person can end: their answers to a form, or their action credentials.
+_PERSON_WAIT_KINDS = frozenset({'user_input', 'action_credentials'})
+
+
+def _run_waiting_on(record, row):
+    """Who a waiting run waits on (from 1.0.82): ``person`` or ``work``; None when it is not waiting.
+
+    A run waiting on the person shows their form; any other waiting run is still the server's
+    work (a scheduled check, the next continuation), so the page shows it as working, with Stop.
+    Read from the typed wait each waiting step records, as the continuation reads it.
+    """
+    if row.get('status') != 'waiting':
+        return None
+    for step in record.get('execution_steps') or ():
+        if not isinstance(step, dict) or step.get('status') != 'waiting':
+            continue
+        wait = step.get('wait')
+        if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
+            return 'person'
+    return 'work'
+
+
 def _run_summary_row(record, *, include_artifacts=False):
     """Project a stored run down to what the drawer's map view actually reads.
 
@@ -2224,6 +2246,9 @@ def _run_summary_row(record, *, include_artifacts=False):
         },
         **public_execution_fields(record),
     }
+    waiting_on = _run_waiting_on(record, row)
+    if waiting_on:
+        row['waiting_on'] = waiting_on
     removed = _run_response_removed(record)
     plan = record.get('plan')
     if removed:
@@ -2550,6 +2575,12 @@ def _step_findings(record, steps, turn_ledger, authorize):
                 **finding, 'author': 'planner', 'code': ANSWER_STATES_GAP_CODE,
                 'detail': {'the_answer_met_these_only_by_stating_what_was_not_found': stated},
             }
+        repeated = repeated_correction_finding(row)
+        if repeated is not None:
+            # The answer's check returned a finding its correction was already given, so the
+            # attempt is not checked again; the planner is given what the check found (from
+            # 1.0.89). The requirements and the check's reasons, as the run saved them.
+            finding = {**finding, **repeated}
         if finding:
             findings[row['step_id']] = finding
     return findings
@@ -2564,6 +2595,11 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
     which is what makes it the plan the next attempt runs; anything else is saved as not
     accepted, so the planner is asked once per attempt and no reader counts the turn as
     going on. Returns whether a plan was accepted. Never raises.
+
+    After an attempt that holds an answer stating a gap, a plan is accepted only if it gathers
+    again (``PlanRevision.require_gather``; from 1.0.96). A plan that only writes the answer
+    again is not accepted (``no_new_gather_step``), and the held answer is delivered as it
+    stands by the path that follows. In run 19, 11 of 13 such revisions gathered nothing new.
     """
     run_id, conversation_id = record['id'], record['conversation_id']
     authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
@@ -2594,6 +2630,8 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             **_plan_result_options(record, user_id, settings),
         )
         plan = successor.check(outcome['document'])
+        # A plan that follows a held answer gathers again, or it is not run (from 1.0.96).
+        successor.require_gather(plan)
         update_orchestration_run(
             run_id, user_id, {'plan_revision': accepted_plan_revision(plan, wider=successor.wider)},
             conversation_id=conversation_id,
@@ -2639,6 +2677,12 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             if plan is not None else None,
             'added_source_count': len((getattr(successor, 'wider', None) or {}).get('sources') or ())
             if plan is not None else None,
+            # Whether the attempt held an answer that states a gap, and how many steps of the
+            # planner's plan gather again (from 1.0.96); None when no plan reached that check.
+            'held_answer': bool(getattr(successor, 'held', None)),
+            'new_gather_step_count': (
+                len(successor.new_gather) if isinstance(getattr(successor, 'new_gather', None), list) else None
+            ),
             'duration_ms': int((time.monotonic() - started) * 1000),
         },
     )
@@ -2952,6 +2996,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 # The attempt holds a prepared answer and no plan that gathers more was
                 # accepted. The same plan again delivers that answer from its saved check.
                 decision, reason = _automatic_continuation(record, recovery, user_id, settings)
+                refused = record.get('plan_revision') if isinstance(record.get('plan_revision'), dict) else {}
                 log_event(
                     '[ORCHESTRATION_RUNS] No plan gathers more; the held answer is delivered as it stands.',
                     level=logging.INFO if decision is not None else logging.WARNING, extra={
@@ -2960,6 +3005,9 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                         ),
                         'stage': 'gather_again', 'continuation_kind': (decision or {}).get('kind'),
                         'validation_code': reason,
+                        # Why the planner's revision was not accepted, as saved on the attempt:
+                        # ``no_new_gather_step`` when its plan gathered nothing new (from 1.0.96).
+                        'revision_code': refused.get('code'), 'revision_rule': refused.get('rule'),
                     },
                 )
                 if decision is None or decision['kind'] != 'retry':

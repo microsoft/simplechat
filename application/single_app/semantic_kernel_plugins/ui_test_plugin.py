@@ -6,13 +6,10 @@ UI Test Plugin for Semantic Kernel
 """
 
 import json
-import logging
 from typing import Dict, Any, List, Optional, Union
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
-from functions_appinsights import log_event
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
-from functions_debug import debug_print
 
 # Helper class to wrap results with metadata
 class ResultWithMetadata:

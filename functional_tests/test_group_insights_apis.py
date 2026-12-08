@@ -431,7 +431,8 @@ def test_the_statistics_are_the_classic_figures_without_the_storage_limit(env, q
     query = custom_range(10) if query == "custom-10" else query
     native = stats(env, **query)
     classic = env.call("GET", f"/api/groups/{GROUP}/stats", query_string=query or None).get_json()
-    assert classic.pop("storageLimit") == 10737418240
+    popped = classic.pop("storageLimit")
+    assert popped == 10737418240
     assert "storageLimit" not in native
     assert native == classic
     assert native["totalTokens"] == tokens
@@ -542,7 +543,8 @@ def test_windows_at_the_edges_of_the_supported_range_are_read(env, query, first,
     assert len(env.activity_logs.queries) == 4
     assert error_logs(env) == []
     classic = env.call("GET", f"/api/groups/{GROUP}/stats", query_string=query).get_json()
-    assert classic.pop("storageLimit") == 10737418240
+    popped = classic.pop("storageLimit")
+    assert popped == 10737418240
     assert native == classic
 
 

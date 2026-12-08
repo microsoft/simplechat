@@ -34,7 +34,6 @@ import subprocess
 import sys
 from collections import deque
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 

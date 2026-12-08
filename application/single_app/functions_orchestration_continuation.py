@@ -686,12 +686,13 @@ class ContinuationCheckpoints(ExecutionCheckpoints):
                 binding=original["binding"], provenance=original["provenance"],
                 artifact_versions=original.get("artifact_versions"),
             )
-            return
+            return None
         current = self.store.load(step["step_id"], waiting=waiting)
         if original is None or fingerprint(original) != fingerprint(current):
             raise CheckpointError("recovery_changed")
         if waiting:
             self.context.pending_results[step["step_id"]] = deepcopy(result["wait"])
+        return None
 
 
 def reconcile_run_checkpoints(record, *, lease):

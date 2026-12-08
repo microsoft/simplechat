@@ -231,10 +231,8 @@ def test_version_consistency():
     
     try:
         # Read config.py to check version
-        config_file_path = os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'config.py')
+        os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app', 'config.py')
         
-        with open(config_file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
         
         # Check for version 0.229.071
         if not app_version_is_at_least("0.229.071"):

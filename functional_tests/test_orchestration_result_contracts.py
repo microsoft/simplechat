@@ -17,7 +17,6 @@ from types import SimpleNamespace
 import pytest
 
 from functions_orchestration_result_contracts import (
-    Completeness,
     Coverage,
     InputBinding,
     InputSpec,

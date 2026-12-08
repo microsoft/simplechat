@@ -81,6 +81,8 @@ const MCP_RESERVED_CUSTOM_HEADER_NAMES = new Set([
 ]);
 const AZURE_MAPS_PLUGIN_TYPE = 'azure_maps_openlayers';
 const AZURE_MAPS_DEFAULT_ENDPOINT = 'https://atlas.microsoft.com';
+const AZURE_MAPS_SOURCE_DIRECT = 'azure_maps';
+const AZURE_MAPS_SOURCE_SHARED_SERVER = 'shared_map_server';
 const ROCKSDB_PLUGIN_TYPE = 'rocksdb';
 const ROCKSDB_AUTH_SCHEME_NONE = 'none';
 const ROCKSDB_AUTH_SCHEME_BEARER = 'bearer';
@@ -764,6 +766,7 @@ export class PluginModalStepper {
     document.getElementById('plugin-auth-type-generic').addEventListener('change', () => this.toggleGenericAuthFields());
     document.getElementById('plugin-auth-identity-select').addEventListener('change', () => this.handleActionIdentityChange('openapi'));
     document.getElementById('mcp-preconfiguration').addEventListener('change', () => this.applyMcpPreconfiguration());
+    document.getElementById('azure-maps-source')?.addEventListener('change', () => this.toggleAzureMapsSourceFields());
     document.getElementById('mcp-server-profile').addEventListener('change', () => this.applyMcpServerProfile());
     document.getElementById('mcp-transport').addEventListener('change', () => this.toggleMcpTransportFields());
     document.getElementById('mcp-auth-method').addEventListener('change', () => this.toggleMcpAuthFields());
@@ -5091,7 +5094,7 @@ export class PluginModalStepper {
           }
         } else if (isAzureMapsVisible) {
           const azureMapsKey = document.getElementById('azure-maps-key').value.trim();
-          if (!azureMapsKey) {
+          if (!this.usesSharedMapServer() && !azureMapsKey) {
             this.showError('Azure Maps subscription key is required.');
             return false;
           }
@@ -6023,14 +6026,31 @@ export class PluginModalStepper {
     return { auth, additionalFields, identityId };
   }
 
+  getAzureMapsSource() {
+    const value = document.getElementById('azure-maps-source')?.value;
+    return value === AZURE_MAPS_SOURCE_SHARED_SERVER ? AZURE_MAPS_SOURCE_SHARED_SERVER : AZURE_MAPS_SOURCE_DIRECT;
+  }
+
+  usesSharedMapServer() {
+    return this.getAzureMapsSource() === AZURE_MAPS_SOURCE_SHARED_SERVER;
+  }
+
+  toggleAzureMapsSourceFields() {
+    const shared = this.usesSharedMapServer();
+    document.getElementById('azure-maps-credentials-card')?.classList.toggle('d-none', shared);
+    document.getElementById('azure-maps-shared-source-help')?.classList.toggle('d-none', !shared);
+  }
+
   getAzureMapsConfiguration() {
+    const mapSource = this.getAzureMapsSource();
+    const shared = mapSource === AZURE_MAPS_SOURCE_SHARED_SERVER;
     return {
       endpoint: AZURE_MAPS_DEFAULT_ENDPOINT,
       auth: {
         type: 'key',
-        key: document.getElementById('azure-maps-key')?.value.trim() || ''
+        key: shared ? '' : (document.getElementById('azure-maps-key')?.value.trim() || '')
       },
-      additionalFields: {},
+      additionalFields: { map_source: mapSource },
       identityId: ''
     };
   }
@@ -6360,7 +6380,7 @@ export class PluginModalStepper {
 
     if (testKey === 'azureMaps') {
       const azureMapsConfig = this.getAzureMapsConfiguration();
-      if (!azureMapsConfig.auth.key && !this.isEditMode) {
+      if (azureMapsConfig.additionalFields.map_source !== AZURE_MAPS_SOURCE_SHARED_SERVER && !azureMapsConfig.auth.key && !this.isEditMode) {
         throw new Error('Enter the Azure Maps subscription key before testing the connection.');
       }
       return azureMapsConfig;
@@ -6874,7 +6894,6 @@ export class PluginModalStepper {
 
   updateSqlAuthInfo() {
     const authType = document.getElementById('sql-auth-type').value;
-    const dbType = document.querySelector('input[name="sql-database-type"]:checked')?.value;
     const infoDiv = document.getElementById('sql-auth-info');
     const infoText = document.getElementById('sql-auth-info-text');
 
@@ -7151,7 +7170,15 @@ export class PluginModalStepper {
       document.getElementById('m365-maximum-sharing-acknowledgement').value = additionalFields.maximum_sharing_acknowledgement || 'always';
     } else if (this.isAzureMapsType(plugin.type)) {
       const auth = plugin.auth || {};
+      const additionalFields = plugin.additionalFields || plugin.additional_fields || {};
       document.getElementById('azure-maps-key').value = auth.key || '';
+      const sourceSelect = document.getElementById('azure-maps-source');
+      if (sourceSelect) {
+        sourceSelect.value = additionalFields.map_source === AZURE_MAPS_SOURCE_SHARED_SERVER
+          ? AZURE_MAPS_SOURCE_SHARED_SERVER
+          : AZURE_MAPS_SOURCE_DIRECT;
+      }
+      this.toggleAzureMapsSourceFields();
     } else if (this.isLogAnalyticsType(plugin.type)) {
       this.populateLogAnalyticsConfiguration(plugin);
     } else if (this.isChartType(plugin.type)) {
@@ -7489,6 +7516,7 @@ export class PluginModalStepper {
       const azureMapsConfig = this.getAzureMapsConfiguration();
       endpoint = azureMapsConfig.endpoint;
       auth = azureMapsConfig.auth;
+      additionalFields = azureMapsConfig.additionalFields;
     } else if (isLogAnalyticsVisible) {
       const logAnalyticsConfig = this.getLogAnalyticsConfiguration();
       endpoint = logAnalyticsConfig.endpoint;
@@ -7904,7 +7932,6 @@ export class PluginModalStepper {
     const authTypeMap = {
       'none': 'No Authentication',
       'api_key': 'API Key',
-      'bearer': 'Bearer Token',
       'oauth2': 'OAuth2',
       'windows': 'Windows Authentication',
       'sql': 'SQL Authentication',
@@ -8948,6 +8975,11 @@ export class PluginModalStepper {
     safeSetValue('plugin-auth-basic-password-generic');
     safeSetValue('plugin-auth-oauth2-token-generic');
     safeSetValue('azure-maps-key');
+    const azureMapsSourceSelect = document.getElementById('azure-maps-source');
+    if (azureMapsSourceSelect) {
+      azureMapsSourceSelect.value = AZURE_MAPS_SOURCE_DIRECT;
+      this.toggleAzureMapsSourceFields();
+    }
 
     // Step 3 fields - Log Analytics Plugin
     safeSetValue('log-analytics-workspace-id');
@@ -9140,7 +9172,6 @@ export class PluginModalStepper {
   // Build the additional fields UI from a JSON schema
   buildAdditionalFieldsUI(schema, parentDiv) {
     // Utility to create a labeled field
-    const self = this;
     // Render title and description
     const title = document.createElement('h6');
     title.textContent = schema.title || 'Additional Settings';
@@ -9364,7 +9395,7 @@ export class PluginModalStepper {
 
   async getAdditionalSettingsSchema(type, options = {}) {
     if (!type) return null;
-    const { useLegacyPattern = false, forceReload = false } = options;
+    const { forceReload = false } = options;
     // Normalize type for filename
     const safeType = this.getSafeType(type);
     // Choose filename pattern

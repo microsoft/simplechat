@@ -154,7 +154,6 @@ export async function playTTS(messageId, text) {
         
         // Queue chunk 2 immediately (it's already synthesized)
         if (secondChunk && secondAudio) {
-            const secondChunkWordCount = secondChunk.trim().split(/\s+/).length;
             audioQueue.push({
                 audio: secondAudio,
                 url: secondAudio.src,
@@ -351,48 +350,6 @@ async function queueChunksInGroups(chunks, messageId, startingWordOffset = 0) {
     } catch (error) {
         console.error('[TTS] Error in group queueing:', error);
         throw error;
-    }
-}
-
-/**
- * Queue multiple text chunks for background synthesis (in parallel)
- */
-async function queueMultipleChunks(chunks, messageId) {
-    console.log(`[TTS] Queueing ${chunks.length} chunks in parallel`);
-    
-    try {
-        // Start all syntheses in parallel
-        const synthesisPromises = chunks.map((text, index) => {
-            console.log(`[TTS] Starting synthesis for chunk ${index + 1}/${chunks.length}: ${text.split(/\s+/).length} words`);
-            return synthesizeChunk(text, messageId).then(audio => ({
-                index: index,
-                audio: audio,
-                url: audio.src,
-                text: text
-            }));
-        });
-        
-        // Wait for all to complete
-        const results = await Promise.all(synthesisPromises);
-        
-        // Sort by original order (in case they complete out of order)
-        results.sort((a, b) => a.index - b.index);
-        
-        // Add to queue in correct order
-        results.forEach((result, i) => {
-            audioQueue.push({
-                audio: result.audio,
-                url: result.url,
-                text: result.text
-            });
-            console.log(`[TTS] Queued chunk ${i + 1}: ${result.text.split(/\s+/).length} words, queue size: ${audioQueue.length}`);
-        });
-        
-        console.log(`[TTS] All ${chunks.length} chunks synthesized and queued in parallel, final queue size: ${audioQueue.length}`);
-        
-    } catch (error) {
-        console.error('[TTS] Error during parallel synthesis:', error);
-        // Even if some fail, queue whatever succeeded
     }
 }
 
@@ -733,7 +690,7 @@ function pauseWordHighlighting() {
 function resumeWordHighlighting() {
     if (!highlightState || !currentPlayingAudio) return;
     
-    const { messageId, msPerWord, allWordElements } = highlightState;
+    const { msPerWord, allWordElements } = highlightState;
     
     // Calculate current word position based on audio time
     const elapsedTime = currentPlayingAudio.currentTime * 1000; // Convert to ms

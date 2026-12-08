@@ -18,8 +18,8 @@ Updated in: 0.261.272 - Chats grounded in a public workspace follow that workspa
 
 from config import *
 from functions_settings import get_settings, update_settings, cosmos_user_settings_container
-from functions_group import get_user_groups, cosmos_groups_container
-from functions_public_workspaces import get_user_public_workspaces, cosmos_public_workspaces_container
+from functions_group import cosmos_groups_container
+from functions_public_workspaces import cosmos_public_workspaces_container
 from functions_documents import delete_document, delete_document_chunks
 from functions_simplechat_operations import delete_blob_backed_chat_message_files
 from functions_activity_logging import log_conversation_deletion, log_conversation_archival
@@ -665,7 +665,7 @@ def execute_retention_policy(workspace_scopes=None, manual_execution=False):
         log_event("execute_retention_policy_error", {"error": str(e), "workspace_scopes": workspace_scopes, "manual_execution": manual_execution})
         debug_print(f"Error executing retention policy: {e}")
         results['success'] = False
-        results['errors'].append(str(e))
+        results['errors'].append('Retention policy execution failed. See the application log for details.')
         return results
 
 

@@ -117,7 +117,7 @@ _JS_TRIM_CHARS = (
 
 # An opening or closing code fence, per CommonMark: up to three spaces of indentation, then at
 # least three backticks or tildes, then an info string.
-_FENCE_LINE_PATTERN = re.compile(r'^( {0,3})(`{3,}|~{3,})[ \t]*(.*)$')
+_FENCE_LINE_PATTERN = re.compile(r'^( {0,3})(`{3,}|~{3,})[ \t]*([^ \t\n].*|)$')
 
 # A line anywhere in a candidate source that would be read as a fence. Neither mermaid nor a
 # chart payload ever contains one legitimately, so this is refused rather than escaped.

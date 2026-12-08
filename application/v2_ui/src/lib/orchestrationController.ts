@@ -29,6 +29,8 @@ import {
     fetchRunSteps,
     isOrchestrationRunPending,
     isOrchestrationRunWaiting,
+    isOrchestrationRunWaitingOnPerson,
+    isOrchestrationRunWorking,
     normalizeOrchestrationAttempt,
     normalizeOrchestrationRecovery,
     orchestrationTerminalStatus,
@@ -65,6 +67,7 @@ import {
 } from './orchestrationPlan';
 import { initialPlanningState, messageOrchestrationTurn } from './chatRetryAttempts';
 import { isOwnMessage } from './sharedMessage';
+import { syncUserInput } from './userInput';
 import type { Json } from './types';
 import { normalizeReasoningAdjustments, type ReasoningResolution } from './reasoning';
 import { applyOrchestrationOutputEvent } from './orchestrationOutputController';
@@ -225,7 +228,8 @@ function mayOwnPlanningSurface(conversationId: string): boolean {
 }
 
 function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
-    'conversation_id' | 'turn_id' | 'submission_id' | 'status' | 'run_id' | 'run_started' | 'error'>): void {
+    'conversation_id' | 'turn_id' | 'submission_id' | 'status' | 'run_id' | 'run_started' | 'error'
+    | 'error_code' | 'error_rule'>): void {
     useChatStore.setState((state) => {
         if (state.activeConversationId !== turn.conversation_id) return state;
         let changed = false;
@@ -236,8 +240,12 @@ function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
             const previous = value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
             if (previous.planning_status === turn.status && previous.planning_submission_id === turn.submission_id
                 && previous.run_id === turn.run_id && previous.planning_error === turn.error
+                && previous.planning_error_code === turn.error_code && previous.planning_error_rule === turn.error_rule
                 && previous.planning_run_started === turn.run_started) return message;
-            const { run_id: _run, planning_error: _error, planning_run_started: _started, ...retained } = previous;
+            const {
+                run_id: _run, planning_error: _error, planning_error_code: _code, planning_error_rule: _rule,
+                planning_run_started: _started, ...retained
+            } = previous;
             changed = true;
             return {
                 ...message, metadata: {
@@ -246,6 +254,8 @@ function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
                         planning_submission_id: turn.submission_id,
                         ...(turn.run_id ? { run_id: turn.run_id } : {}),
                         ...(turn.error ? { planning_error: turn.error } : {}),
+                        ...(turn.error_code ? { planning_error_code: turn.error_code } : {}),
+                        ...(turn.error_rule ? { planning_error_rule: turn.error_rule } : {}),
                         ...(turn.run_started !== undefined ? { planning_run_started: turn.run_started } : {}),
                     },
                 },
@@ -324,7 +334,7 @@ async function applySavedPlanningTurn(conversationId: string, watch: PlanningWat
             };
             if (watch.startedHere) current.beginRun(tracked);
             else current.restoreRuns([{ ...tracked, resumed: true }]);
-            if (isOrchestrationRunPending(record) && !isOrchestrationRunWaiting(record)
+            if (isOrchestrationRunWorking({ ...normalizeOrchestrationAttempt(record), status: record.status })
                 && mayOwnPlanningSurface(conversationId)) {
                 useChatStore.getState().beginOrchestrationTurn(
                     conversationId, turn.request?.message ?? '', false, turn.turn_id, undefined, 'running',
@@ -839,6 +849,7 @@ async function dispatchPlan(
                     updateQuestionPlanning({
                         conversation_id: currentConversationId, turn_id: currentTurnId,
                         submission_id: context.submissionId ?? '', status: 'failed', error: message,
+                        error_code: error?.code, error_rule: error?.rule,
                     });
                 }
                 useChatStore
@@ -1641,7 +1652,10 @@ function holdFailedAttempt(
     }
     void continueFailedRunAutomatically(conversationId, runId).then((followed) => {
         heldAttempts.delete(key);
-        if (!followed) settleFailed();
+        if (followed) return;
+        // No attempt follows after all: this attempt is the turn's end, and its reply shows why.
+        useOrchestrationStore.getState().updateRunRecovery(runId, { turn_continues: undefined });
+        settleFailed();
     });
 }
 
@@ -1690,6 +1704,7 @@ export async function loadOrchestrationRecovery(conversationId: string, runId: s
     const beforeRead = useOrchestrationStore.getState();
     const readRevision = beforeRead.recoveryRevision;
     const outputRevision = beforeRead.runRecovery[runId]?.outputRevision ?? 0;
+    const known = beforeRead.runRecovery[runId];
     const record = await fetchOrchestrationRun(runId, { conversationId });
     if (!record || record.run_id !== runId || record.conversation_id !== conversationId) {
         throw new Error('Recovery record unavailable');
@@ -1707,7 +1722,22 @@ export async function loadOrchestrationRecovery(conversationId: string, runId: s
         detailLoaded: true,
         transportUnknown: false,
     }, readRevision);
+    if (admitted && known?.detailLoaded
+        && isOrchestrationRunWaitingOnPerson(known) !== isOrchestrationRunWaitingOnPerson(record)) {
+        refreshPersonWait(conversationId);
+    }
     return admitted ? record : null;
+}
+
+/**
+ * Re-read the conversation's forms once a run this page follows stops or starts waiting on the
+ * person (from 1.0.82). A form answered in another tab then clears here, and the run shows as
+ * working, with Stop. Only for the conversation on screen, the one whose cards are shown.
+ */
+function refreshPersonWait(conversationId: string): void {
+    const chat = useChatStore.getState();
+    if (chat.activeConversationId !== conversationId || !chat.activeConversationKind) return;
+    void syncUserInput(conversationId, chat.activeConversationKind).catch(() => undefined);
 }
 
 /** The quiet spell (`since`) of each paused run the server answered this tab about. */
@@ -1800,6 +1830,8 @@ export async function reconcileOrchestrationRun(conversationId: string, runId: s
                 announceRunReply(conversationId, runId, event);
             }
             const continueUnasked = status === 'failed' && Boolean(tracked) && !tracked?.resumed;
+            // The server going on with another attempt is followed for any run this page follows,
+            // restored ones included: following finds the next attempt and never starts one.
             const settleTurn = async () => {
                 const latest = useOrchestrationStore.getState();
                 const chat = useChatStore.getState();
@@ -1827,7 +1859,8 @@ export async function reconcileOrchestrationRun(conversationId: string, runId: s
             };
             // Another reader of this run already holds its failure: the turn is still in progress.
             if (heldAttempts.has(scopeKey(conversationId, runId))) return;
-            const continuation = continueUnasked ? normalizeOrchestrationAttempt(record).turn_continues : undefined;
+            const continuation = status === 'failed' && tracked
+                ? normalizeOrchestrationAttempt(record).turn_continues : undefined;
             if (continuation) {
                 // The server goes on with another attempt, so the turn is still in progress and
                 // this attempt's failure is shown only if no next attempt appears.

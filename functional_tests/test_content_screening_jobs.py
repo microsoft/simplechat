@@ -240,7 +240,7 @@ def test_crash_after_scan_commit_is_resumed_without_reprocessing(runtime):
     complete = completing_processor(repository, calls)
 
     def crash(subject, actor_id, **kwargs):
-        result = complete(subject, actor_id, **kwargs)
+        complete(subject, actor_id, **kwargs)
         document = repository.read_document(subject)
         scan_id = document["content_screening"]["scan_id"]
         policy, units_ref = {"enabled": True}, {"protected": "canonical-units"}
@@ -1579,7 +1579,7 @@ def test_publication_retry_never_waives_an_unbound_source_change(service_runtime
     runtime = service_runtime
     repository = runtime.repository
     subject, scan, job = stage_scan(runtime)
-    item = interrupt_publication(runtime, monkeypatch, job)
+    interrupt_publication(runtime, monkeypatch, job)
     document = repository.read_document(subject)
     current = repository.get_scan(scan["id"])
     if changed in {"blob_path", "blob_etag", "source_etag", "file_size"}:

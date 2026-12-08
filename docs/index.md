@@ -11,6 +11,8 @@ Simple Chat gives teams an Azure-native way to deploy, ground, govern, and
 extend AI experiences without stitching together a separate chat app, search
 layer, and admin plane.
 
+{% include media.html id="simplechat-1-0-overview" %}
+
 New here? Start with [what Simple Chat is]({{ '/start/about/' | relative_url }}), then
 pick a [deployment path]({{ '/start/deployment-options/' | relative_url }}).
 

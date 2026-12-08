@@ -35,7 +35,6 @@ from document_chunk_counts import (
     count_indexed_chunks,
     end_chunk_tracking,
     record_chunk_deletions,
-    record_chunk_uploads,
     chunk_count_for_response,
 )
 from content_screening import access

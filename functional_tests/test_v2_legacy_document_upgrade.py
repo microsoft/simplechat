@@ -23,7 +23,6 @@ an update that never appears or never works:
 """
 
 import ast
-import json
 import os
 import re
 import subprocess

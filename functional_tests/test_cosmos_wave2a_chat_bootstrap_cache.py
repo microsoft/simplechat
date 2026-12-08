@@ -19,7 +19,6 @@ import importlib
 import os
 import sys
 import types
-from datetime import datetime
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -183,11 +182,12 @@ def test_chat_bootstrap_cache_key_changes_after_user_bump():
 
 def test_chat_bootstrap_route_and_write_hooks_are_wired():
     """Contract test for route cache usage and write-path invalidation hooks."""
-    route_source = open(
+    with open(
         os.path.join(SINGLE_APP_DIR, "route_frontend_chats.py"),
         "r",
         encoding="utf-8",
-    ).read()
+    ) as source_file:
+        route_source = source_file.read()
     assert "build_chat_bootstrap_cache_key" in route_source
     assert "get_cached_chat_bootstrap_payload" in route_source
     assert "set_cached_chat_bootstrap_payload" in route_source
@@ -201,12 +201,14 @@ def test_chat_bootstrap_route_and_write_hooks_are_wired():
         "functions_group_actions.py": "bump_chat_bootstrap_global_cache_version(reason=\"group_action_saved\")",
         "functions_prompts.py": "_invalidate_prompt_chat_bootstrap_cache(",
     }.items():
-        source = open(os.path.join(SINGLE_APP_DIR, file_name), "r", encoding="utf-8").read()
+        with open(os.path.join(SINGLE_APP_DIR, file_name), "r", encoding="utf-8") as source_file:
+            source = source_file.read()
         assert marker in source, f"Missing invalidation hook marker in {file_name}: {marker}"
         if file_name == "functions_settings.py":
             assert source.count("def _refresh_app_settings_cache_after_write(") == 1
 
-    settings_source = open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8") as source_file:
+        settings_source = source_file.read()
     assert "bump_chat_bootstrap_global_cache_version(reason=f\"settings_write:{context}\")" not in settings_source
 
 
@@ -253,11 +255,13 @@ def test_phase3_low_churn_invalidation_hooks_are_wired():
     }
 
     for file_name, markers in expected_markers.items():
-        source = open(os.path.join(SINGLE_APP_DIR, file_name), "r", encoding="utf-8").read()
+        with open(os.path.join(SINGLE_APP_DIR, file_name), "r", encoding="utf-8") as source_file:
+            source = source_file.read()
         for marker in markers:
             assert marker in source, f"Missing Phase 3 invalidation hook in {file_name}: {marker}"
 
-    groups_source = open(os.path.join(SINGLE_APP_DIR, "route_backend_groups.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_backend_groups.py"), "r", encoding="utf-8") as source_file:
+        groups_source = source_file.read()
     group_update_route = groups_source[
         groups_source.index("def api_update_group(group_id):"):
         groups_source.index("def api_get_group_logo(group_id):")
@@ -267,7 +271,8 @@ def test_phase3_low_churn_invalidation_hooks_are_wired():
     assert "cosmos_groups_container.upsert_item" not in group_update_route
     assert "cache_reason=\"group_updated\"" in group_update_route
 
-    public_source = open(os.path.join(SINGLE_APP_DIR, "route_backend_public_workspaces.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_backend_public_workspaces.py"), "r", encoding="utf-8") as source_file:
+        public_source = source_file.read()
     public_update_route = public_source[
         public_source.index("def api_update_public_workspace(ws_id):"):
         public_source.index("def api_upload_public_workspace_logo(ws_id):")
@@ -293,9 +298,10 @@ def test_chat_bootstrap_payload_cache_does_not_fallback_to_settings_container_wi
 
 def test_public_workspace_request_approval_routes_through_guard_and_invalidates_cache():
     """Approving a document-manager request writes through the public etag guard, not a raw upsert."""
-    source = open(
+    with open(
         os.path.join(SINGLE_APP_DIR, "route_backend_public_workspaces.py"), "r", encoding="utf-8"
-    ).read()
+    ) as source_file:
+        source = source_file.read()
     handle_route = source[
         source.index("def api_handle_public_request(ws_id, req_id):"):
         source.index("def api_add_public_member(ws_id):")

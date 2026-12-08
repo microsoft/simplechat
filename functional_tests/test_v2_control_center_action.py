@@ -524,7 +524,9 @@ def test_settings_links_open_real_admin_sections_and_pass_the_frontend_allowlist
     module = _readiness_module()
     nav = (APP / "admin_settings_nav.py").read_text(encoding="utf-8")
     section_ids = set(re.findall(r'"id": "([a-z0-9-]+)"', nav))
-    dashboard_chat = (ROOT / "application" / "v2_ui" / "src" / "components" / "controlCenter" / "DashboardChat.tsx").read_text(encoding="utf-8")
+    # The allowlist moved into the shared requirement row used by dashboard chat and the
+    # Documents readiness card.
+    dashboard_chat = (ROOT / "application" / "v2_ui" / "src" / "components" / "ui" / "ReadinessRequirementRow.tsx").read_text(encoding="utf-8")
     allowlist_source = re.search(r"const ADMIN_SETTINGS_PATH = /(.+)/;", dashboard_chat).group(1)
     allowlist = re.compile(allowlist_source)
     for link in module.DASHBOARD_CHAT_SETTINGS_LINKS.values():

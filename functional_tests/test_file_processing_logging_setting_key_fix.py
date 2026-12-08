@@ -26,7 +26,6 @@ def test_file_processing_logging_setting_key_alignment():
 
     functions_logging_source = FUNCTIONS_LOGGING_PATH.read_text(encoding='utf-8')
     functions_settings_source = FUNCTIONS_SETTINGS_PATH.read_text(encoding='utf-8')
-    config_source = CONFIG_PATH.read_text(encoding='utf-8')
 
     assert "settings.get('enable_file_processing_logs', True)" in functions_logging_source, (
         'functions_logging.py should read the pluralized enable_file_processing_logs key.'

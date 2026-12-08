@@ -11,7 +11,6 @@ exercise action routing, fact provenance, and fenced document vector writes.
 import ast
 import copy
 import hashlib
-import sys
 import types
 import unittest
 import uuid

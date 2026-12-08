@@ -19,6 +19,7 @@ from httpx import Request
 from openai import APIError
 
 from test_orchestration_conversation_context import load_modules
+from test_support.documents_ready import documents_ready_settings
 
 
 def binding(step_id, output_name):
@@ -49,7 +50,7 @@ class PlanRevisionPlannerTests(unittest.TestCase):
 
     def call(self, reply, **overrides):
         arguments = {
-            'settings': {'enable_user_workspace': True}, 'approval_mode': 'manual',
+            'settings': documents_ready_settings(), 'approval_mode': 'manual',
             'authorized_document_ids': {'allowed-document'},
             'edit_context': self.edit, **overrides,
         }
@@ -137,7 +138,7 @@ class PlanRevisionPlannerTests(unittest.TestCase):
         ):
             kind, plan = self.planner.plan_request(
                 'Compare prices.', self.context, 'conversation', 'owner',
-                settings={'enable_user_workspace': True},
+                settings=documents_ready_settings(),
                 authorized_document_ids={'allowed-document'},
                 edit_context=self.edit, planner_model=binding,
             )
@@ -195,7 +196,7 @@ class PlanRevisionPlannerTests(unittest.TestCase):
             with self.assertRaises(self.planner.PlannerError) as raised:
                 self.planner.plan_request(
                     'Change the plan.', self.context, 'conversation', 'owner',
-                    settings={'enable_user_workspace': True}, edit_context=self.edit,
+                    settings=documents_ready_settings(), edit_context=self.edit,
                 )
         self.assertNotIn('PRIVATE_PROVIDER_DETAIL', str(raised.exception))
         self.assertIn('previous plan is unchanged', str(raised.exception))
