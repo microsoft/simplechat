@@ -12,6 +12,9 @@
 - Working branch: `feature/colocated-redis`, created from `origin/Development` at
   `1d58aa67fc6d3443f9af8da4b53bb6c6b69c2c4e`.
 - Tracking: [issue #2145](https://github.com/microsoft/simplechat/issues/2145).
+- Review: the decisions still open are listed under
+  [Decisions to confirm in review](./COLOCATED_REDIS_PLAN.md#decisions-to-confirm-in-review)
+  in the plan.
 - Related: [Azure Managed Redis support](./AZURE_MANAGED_REDIS_SUPPORT.md),
   [Redis Explorer](./REDIS_EXPLORER.md), and the shared CA bundle registry described in
   [Custom Endpoints: Per-Model Routing](./CUSTOM_ENDPOINTS_PER_MODEL_ROUTING_SPEC.md).
@@ -62,6 +65,7 @@ and Top Secret. Those deployments cannot scale past one instance safely.
 | Custom Redis | The new `redis_service_type` value `custom_redis`, used to connect SimpleChat to any self-managed Redis endpoint. Colocated Redis is one such endpoint. |
 | Redis host | The Azure service that runs the colocated container: Container Apps, Container Instances, a VM, or App Service in the spike. |
 | Redis ACL user | The Redis 6+ access-control user SimpleChat authenticates as. The colocated image disables the built-in `default` user. |
+| Spike | A short prototype, capped at a fixed number of working days, that answers one feasibility question. Its code is thrown away; its output is a go or no-go decision backed by measurements. |
 
 ## Confirmed decisions
 
@@ -296,16 +300,37 @@ Container Apps uses its native TCP probe on the target port.
 
 ### Azure Container Instances
 
-- **Network:** a container group in a subnet delegated to
-  `Microsoft.ContainerInstance/containerGroups`, ideally `/24`, with a private IP and no public
-  IP ([virtual network concepts](https://learn.microsoft.com/azure/container-instances/container-instances-virtual-network-concepts)).
+- **Network:** a container group with a private IP and no public IP, in a subnet of at least
+  `/24` delegated to `Microsoft.ContainerInstance/containerGroups`. Microsoft reports "subnet
+  full" deployment failures on smaller subnets
+  ([virtual network concepts](https://learn.microsoft.com/azure/container-instances/container-instances-virtual-network-concepts)).
 - **Address stability:** a private IP *can change* when the group restarts, stops and starts,
   or is deleted. In-place liveness restarts keep it
   ([overview](https://learn.microsoft.com/azure/container-instances/container-instances-overview),
   [liveness probes](https://learn.microsoft.com/azure/container-instances/container-instances-liveness-probe)).
-  SimpleChat therefore connects to a private DNS name, never to the IP. The deployer writes the
-  DNS record, and a documented refresh step (`Update-ColocatedRedisDns.ps1`) re-points it after
-  an IP change. Phase 0 decides whether pinning the IP or a load balancer is a better default.
+  Microsoft documents no way to reserve a group's private IP.
+- **Naming:** a CNAME cannot hide an IP change, because a group in a VNet has no
+  platform-managed name for the CNAME to point at.
+  - App Service always has its `azurewebsites.net` name, and Azure manages the private DNS
+    record behind its private endpoint.
+  - Container Instances offers a DNS name label only with a public IP. It lists "Public IP or
+    DNS label" as unsupported for groups in a VNet
+    ([virtual network concepts](https://learn.microsoft.com/azure/container-instances/container-instances-virtual-network-concepts)).
+  - Private DNS auto-registration covers only virtual machines
+    ([auto-registration](https://learn.microsoft.com/azure/dns/private-dns-autoregistration)).
+
+  SimpleChat therefore connects to a private DNS A record that the deployer writes, never to the
+  IP. A documented refresh step (`Update-ColocatedRedisDns.ps1`) re-points the record after an
+  IP change.
+- **Fixed-address options:**
+  - An internal Standard Load Balancer can front the group
+    ([virtual network concepts](https://learn.microsoft.com/azure/container-instances/container-instances-virtual-network-concepts)),
+    but its backend pool lists the group's IP and needs the same update.
+  - NGroups can associate the container groups it manages with a load balancer, but it requires
+    a preview API and feature registration
+    ([NGroups](https://learn.microsoft.com/azure/container-instances/container-instance-ngroups/container-instances-about-ngroups)).
+
+  Phase 0 chooses between automating the record update and these options.
 - **Secrets:** Container Instances has no Key Vault references. Deployers read the secrets at
   deployment time, for example with a Bicep `getSecret()` into a `@secure()` module parameter,
   and pass them as a tmpfs secret volume or `secureValue` environment variables
@@ -339,13 +364,27 @@ Container Apps uses its native TCP probe on the target port.
   Service integration subnet on the Redis port.
 - **Operations:** OS patching is the customer's responsibility, for example through Azure Update
   Manager. Systemd restarts the container on failure.
-- **Clouds:** VMs are GA in every cloud in scope.
+- **Clouds:** the Azure Government roadmap lists VMs as available through IL6 (Secret).
+  Microsoft doesn't publish Top Secret availability, so confirm it, and the VM image, with the
+  account team.
 
 ### App Service WebSocket tunnel (spike only)
 
 App Service front ends terminate TLS and forward only HTTP(S) and WebSocket requests to one
-container port. The redis-py client cannot speak WebSocket. The spike decides whether a tunnel
-is worth supporting.
+container port, while Redis uses its own TCP protocol. Reaching Redis on App Service therefore
+means tunneling the Redis connection through a WebSocket on port 443, with a bridge program at
+each end:
+
+```text
+SimpleChat's Redis client
+  → bridge client, inside SimpleChat's container
+  → wss://<redis-app-host>:443, through the App Service front end
+  → bridge server, in the Redis app's container
+  → Redis on 127.0.0.1, still using TLS
+```
+
+The spike, time-boxed to three working days (plan task 0.6), decides whether this is worth
+supporting.
 
 - **Server side:** an App Service (Linux, custom container) runs the colocated image with Redis
   bound to `127.0.0.1` over TLS, plus a WebSocket-to-TCP bridge on port 8080. Candidates are
@@ -359,17 +398,20 @@ is worth supporting.
   ([TLS overview](https://learn.microsoft.com/azure/app-service/overview-tls#end-to-end-tls-encryption)).
   To satisfy D5, Redis TLS runs *inside* the tunnel, so the outer `wss://` and the inner Redis
   TLS are independent.
-- **Known hazards:** an idle timeout of about four minutes behind the Azure Load Balancer, front
-  ends that recycle connections, instances that can change without a scale operation, added
-  latency, a new runtime dependency, and a larger authorization boundary.
+- **Known hazards:**
+  - An expected idle timeout of about four minutes, the Azure Load Balancer default.
+  - Long-lived connections that platform maintenance can drop.
+  - Instances that can change without a scale operation.
+  - Added latency and a new runtime dependency.
+  - A larger authorization boundary.
 - **Exit criteria:** all must hold, or App Service is dropped as a host and the reason is
   documented.
   1. The Redis functional suite and the Redis Explorer pass through the tunnel with TLS
      hostname verification on.
   2. Added p95 latency for `GET` and `SET` is at most 10 ms over a direct Container Apps
      connection in the same region.
-  3. The connection recovers automatically from a 30-minute idle period and a front-end
-     recycle, without a SimpleChat restart.
+  3. The connection recovers automatically after a 30-minute idle period and after a dropped
+     tunnel connection, without a SimpleChat restart.
   4. A security review accepts the bridge component and its supply chain.
 
 ### Recommended host by cloud
@@ -731,8 +773,9 @@ dependent phase starts.
    redis-py `health_check_interval=30` is enough.
 4. File ownership and mode of Container Apps and Container Instances secret mounts, and whether
    Container Apps keeps `CAP_SETUID` and `CAP_SETGID` so the upstream privilege drop works.
-5. Whether a Container Instances group's private IP can be pinned, or which of DNS refresh and a
-   load balancer should be the default.
+5. How to keep the Container Instances DNS record current. Microsoft documents no way to
+   reserve a group's private IP, so compare automating the record update, an internal load
+   balancer, and NGroups (preview).
 6. Container Instances image pull from a private-endpoint ACR, and outbound behavior where
    Virtual Network NAT is unavailable, such as IL6.
 7. Container Apps status in Azure Government for the customer's impact level, and service
