@@ -2,7 +2,8 @@
 """A typed way for an agent to name the rows of the file its reply owes (from 1.0.90).
 
 A reply that owes a CSV, JSON, XML, DOCX or PDF file gets its rows from what the agent names:
-the table in its reply, or one of its own action results from this turn, named here. Before
+the table in its reply, or one of this turn's action results, named here: its own, or one the
+chat's tabular analysis computed for the turn (from 1.0.150). Before
 this the server picked action rows itself, reached back to earlier turns, and let lists of
 request phrases decide whether action rows could stand in for the reply. In run 18 (NASA-02
 turn 3) an agent filtered a spreadsheet, wrote prose, and said a CSV was attached; none was
@@ -47,10 +48,14 @@ def _selection_record(**facts):
 
 
 def turn_action_results():
-    """This turn's action calls, as citations: those kept before a form, then this invocation's.
+    """This turn's action results, as citations: those kept before a form, then this invocation's.
 
-    The same records the file step reads after the reply, so a selection made here resolves
-    there to the same rows.
+    Each part holds what the chat computed for the agent before it ran (its tabular results,
+    from 1.0.150) and then the agent's own calls. These are the records the file step reads
+    after the reply, so a selection made here resolves there to the same rows. Before 1.0.150
+    the chat's own results were read by the file step but not here, and a question the agent
+    asked dropped them: in run 21 (NASA-02 turn 3) a form's continuation held none of the rows
+    the chat had filtered for the turn.
     """
     frame = current_agent_execution()
     descriptor = _continuation.get()
@@ -67,8 +72,9 @@ class GeneratedFilePlugin:
     @kernel_function(
         name=NAMED_ACTION_RESULT_FUNCTION_NAME,
         description=(
-            "Name one of your action results from this turn as the rows of the file this reply owes. "
-            "function_name is the name of a function you called this turn, without its plugin prefix, "
+            "Name one of this turn's action results as the rows of the file this reply owes. "
+            "function_name is the name of a function called this turn, by you or by the tabular analysis "
+            "run for this turn, without its plugin prefix, "
             "for example filter_rows. Every row that function returned this turn becomes the file's "
             "rows, its pages merged, in place of any table in your reply. Give plugin_name only when the "
             "result reports the name as ambiguous. The result states the rows and columns the file will "

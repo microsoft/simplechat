@@ -2,6 +2,28 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.150)**
+
+#### Bug Fixes
+
+*   **An Agent Reads Its Own Documents For The Request Before It Answers**
+    *   In run 21, an agent whose Document Search action could read the exercise handbook asked the person for the handbook instead (AGT-01, AGT-06). From 1.0.90 such an agent was given the typed finding `knowledge_not_consulted`, asking it to search first. Its instructions say to search only when documents are selected, and no agent searched after the finding.
+    *   SimpleChat now runs the agent's own Document Search for the request before the agent's first model call, when the chat's search gave the agent no documents. The call goes through the agent's kernel with the request as its query and the action's stored settings, is cited with the reply, and opens the agent's thread with its result. The agent can still search again with its own query.
+    *   The finding is removed. A question opens when the agent asks it, and a reply is delivered when it is written.
+    *   The search does not run when the person selected documents or the agent's assigned knowledge gave results, after a form, for a delegated agent or an orchestration step, or for an agent without a Document Search action.
+    *   (Ref: `functions_agent_source_search.py`, `functions_action_credential_continuation.py`, `route_backend_chats.py`, `AGENT_OWN_DOCUMENT_SEARCH_AND_KEPT_REPLIES_FIX.md`, `test_run21_agent_sources.py`)
+
+*   **A Reply Returned To Its Agent Is Delivered When The Agent Ends Without Writing**
+    *   In run 21 (AGT-02), an agent read telemetry four times and replied. The reply was held for the finding, the agent then ended with no text, and the person was told the agent had written nothing.
+    *   A reply that goes back to its agent with a finding is now kept. If the agent's next end has no text, the kept reply is the turn's reply, streamed or not, and across a form. The refused-call round records this as `earlier_reply_delivered`.
+    *   (Ref: `functions_action_credential_continuation.py`, `functions_agent_refusal_round.py`, `AGENT_OWN_DOCUMENT_SEARCH_AND_KEPT_REPLIES_FIX.md`, `test_run21_agent_sources.py`)
+
+*   **An Agent's Question Keeps The Results The Chat Computed For The Turn**
+    *   In run 21 (NASA-02 turn 3), the chat's tabular analysis filtered the selected register before the agent ran, and the agent then asked a form. The question kept only the agent's own calls, so after the answer the filtered rows could not be named as the requested CSV's rows, and the saved reply cited nothing.
+    *   The turn's earlier results (its tabular results and context reads) are now kept on the turn and with the agent's question. The continuation cites them, and `GeneratedFile.use_action_result` can name them as the file's rows. The file is still made only from rows the reply names.
+    *   The record of an agent reply with no text now carries the model's finish reason, its generated size and, after a form, what the continuation held.
+    *   (Ref: `agent_execution_context.py`, `agent_delegation_runtime.py`, `functions_action_credential_runtime.py`, `generated_file_plugin.py`, `route_backend_user_input.py`, `AGENT_OWN_DOCUMENT_SEARCH_AND_KEPT_REPLIES_FIX.md`, `test_run21_agent_sources.py`)
+
 ### **(v1.0.142)**
 
 #### New Features

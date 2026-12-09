@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "0.261.411"
+version: "1.0.150"
 ---
 
 ## Give the facts that change the answer
@@ -35,6 +35,21 @@ filename as if that granted access.
 At **Review answers**, check the complete set and use **Edit** beside an answer
 that needs changing. **Use these answers** submits once. Moving between questions
 does not call the model or send partial answers.
+
+## What the agent keeps after you answer
+
+Implemented in version: **1.0.150** (`application/single_app/config.py`).
+
+After you answer, a local agent continues the same turn with the same actions,
+and with the results the turn computed before it asked. For example, it keeps the
+rows the chat filtered from a spreadsheet you selected. If you asked for a file,
+such as a CSV, the agent can name those rows as the file's rows, and the reply
+cites them.
+
+Sometimes an agent's reply is sent back to it to correct, for example after a call
+it made with a wrong argument. If the agent then ends without writing anything,
+you get the reply it wrote before, not an empty answer. The same holds when it asks
+you a question in between.
 
 ## Decide not to answer
 
