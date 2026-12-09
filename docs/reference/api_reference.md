@@ -1,26 +1,8 @@
 ---
 layout: showcase-page
-title: "API Reference"
+title: "API reference"
 permalink: /reference/api_reference/
-menubar: docs_menu
-accent: slate
-eyebrow: "Reference"
-description: "Use the live Swagger endpoints and repository OpenAPI artifacts to inspect Simple Chat APIs, integration helpers, and route coverage."
-hero_icons:
-  - bi-braces
-  - bi-filetype-json
-  - bi-diagram-2
-hero_pills:
-  - Authenticated live docs
-  - JSON and YAML output
-  - Route and cache inspection
-hero_links:
-  - label: "Admin settings reference"
-    url: /reference/admin_configuration/
-    style: primary
-  - label: "Feature reference"
-    url: /reference/features/
-    style: secondary
+description: "Use the live Swagger endpoints and repository OpenAPI artifacts to inspect SimpleChat APIs, integration helpers, and route coverage."
 ---
 
 Use this page when you need to answer a concrete API question: what route exists, which auth model it uses, whether a deployed environment is exposing docs, or which OpenAPI helper endpoints support custom action setup.

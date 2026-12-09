@@ -1,29 +1,11 @@
 ---
 layout: showcase-page
-title: "Azure Developer CLI Deployment"
+title: "Azure Developer CLI deployment"
 permalink: /reference/deploy/azd-cli_deploy/
-menubar: docs_menu
-accent: emerald
-eyebrow: "Deployment Reference"
-description: "Deploy Simple Chat with Azure Developer CLI when you want the repo's most current, end-to-end supported rollout path."
-hero_icons:
-  - bi-rocket-takeoff
-  - bi-cloud-arrow-up
-  - bi-box-seam
-hero_pills:
-  - Recommended deployment path
-  - Provision and deploy together
-  - Container-based runtime
-hero_links:
-  - label: "Getting Started"
-    url: /start/deployment-options/
-    style: primary
-  - label: "Upgrade paths"
-    url: /guides/upgrade-paths/
-    style: secondary
+description: "Deploy SimpleChat with Azure Developer CLI when you want the repo's most current, end-to-end supported rollout path."
 nav_links:
   prev:
-    title: "Deployment Reference"
+    title: "Deployment reference"
     url: /reference/deploy/
   next:
     title: "Azure CLI with PowerShell"
@@ -63,7 +45,7 @@ Azure Developer CLI handles the cleanest end-to-end deployment flow in this repo
 
 ## Overview
 
-**Azure Developer CLI** is Microsoft's tool for streamlined application deployment to Azure. For Simple Chat, azd:
+**Azure Developer CLI** is Microsoft's tool for streamlined application deployment to Azure. For SimpleChat, azd:
 - Provisions all required Azure resources
 - Configures service connections
 - Deploys the application code
@@ -557,4 +539,4 @@ azd up
 **Cost-effective configurations:**
 For short-lived MVP or evaluation environments, you can override Bicep parameters to use Free Azure AI Search/Semantic Ranker or Cosmos DB serverless. Those are cost-focused exceptions; the repo defaults remain Standard S1 Search and provisioned Cosmos DB because they avoid common document-search and semantic-quota failures.
 
-This Azure Developer CLI approach provides the fastest path from zero to a fully functional Simple Chat deployment with minimal manual configuration required.
+This Azure Developer CLI approach provides the fastest path from zero to a fully functional SimpleChat deployment with minimal manual configuration required.

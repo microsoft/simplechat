@@ -1,38 +1,30 @@
 <!DOCTYPE html>
-<html lang="{{ site.lang | default: "en" }}" data-bs-theme="light" id="htmlRoot">
+<html lang="{{ site.lang | default: 'en' }}" data-bs-theme="light" id="htmlRoot">
 
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{% if page.title %}{{ page.title }} | {% endif %}{{ site.title | default: site.github.repository_name }}</title>
+    <title>{% if page.title and page.url != '/' %}{{ page.title | strip_html }} | {% endif %}{{ site.title }}</title>
+    {%- assign meta_description = page.description | default: site.description | strip_html | normalize_whitespace -%}
+    <meta name="description" content="{{ meta_description | escape }}" />
 
     <link rel="icon" href="{{ site.favicon | relative_url }}" type="image/x-icon" />
 
     {% comment %}
     All browser runtime assets are vendored locally under /assets/vendor/ and pinned
-    by version. See .github/instructions/local_browser_assets.instructions.md -- the
+    by version. See .github/instructions/local_browser_assets.instructions.md: the
     repository forbids loading browser runtime code or its companion assets (fonts,
-    CSS, workers) from public CDNs.
+    CSS, workers) from public CDNs. The type uses each reader's system font, so the
+    docs load no web fonts at all.
     {% endcomment %}
-
-    <!-- Self-hosted web fonts (Inter, JetBrains Mono, Work Sans) -->
-    <link rel="stylesheet" href="{{ '/assets/vendor/fonts/fonts.css' | relative_url }}" />
-
-    <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="{{ '/assets/vendor/bootstrap-5.3.0/bootstrap.min.css' | relative_url }}" />
-
-    <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="{{ '/assets/vendor/bootstrap-icons-1.11.3/bootstrap-icons.css' | relative_url }}" />
-
-    <!-- Prism.js syntax highlighting. The href is swapped at runtime for dark mode. -->
     <link id="prism-theme-css" rel="stylesheet" href="{{ '/assets/vendor/prism-1.29.0/prism.min.css' | relative_url }}" />
-
-    <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}" />
     <link rel="stylesheet" href="{{ '/assets/css/docs-media.css' | relative_url }}" />
     <link rel="stylesheet" href="{{ '/assets/css/docs-search.css' | relative_url }}" />
 
-    <!-- Dark mode early initialization to prevent flash -->
+    <!-- Apply the saved color theme before the first paint. -->
     <script>
         (function() {
             var savedTheme = localStorage.getItem("simplechat-theme");
@@ -41,46 +33,25 @@
             }
         })();
     </script>
-
 </head>
 
-<body class="docs-shell d-flex flex-column min-vh-100{% if site.classification_banner.enabled and site.classification_banner.text %} has-classification-banner{% endif %}">
+<body class="docs-shell{% if site.classification_banner.enabled and site.classification_banner.text %} has-classification-banner{% endif %}">
+    <a class="docs-skip-link" href="#main-content">Skip to content</a>
     {% if site.classification_banner.enabled and site.classification_banner.text %}
         <div id="classification-banner" style="background: {{ site.classification_banner.color | default: '#ffc107' }};">
             {{ site.classification_banner.text }}
         </div>
     {% endif %}
 
-    {% include sidebar_nav.html %}
+    {%- include nav-lookup.html -%}
+    {% include topbar.html %}
 
-    <!-- Main Content Area -->
-    <main class="docs-main-content flex-grow-1" id="main-content">
-        {{ content }}
-    </main>
+    {{ content }}
 
-    <!-- Footer -->
-    <footer class="docs-footer">
-        <div class="docs-footer-inner">
-            <span>&copy; {{ site.time | date: '%Y' }} {{ site.title }}</span>
-            <nav aria-label="Footer links">
-                {% if site.github.repository_url %}
-                    <a href="{{ site.github.repository_url }}" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
-                {% endif %}
-                {% if site.contact.enabled %}
-                    <a href="mailto:{{ site.contact.email }}">Contact</a>
-                {% endif %}
-                <a href="{{ '/explanation/release_notes/' | relative_url }}">Release Notes</a>
-            </nav>
-        </div>
-    </footer>
-
-    <!-- Toast container for error/info messages -->
     <div id="toast-container" class="position-fixed bottom-0 end-0 p-3"></div>
 
-    <!-- JavaScript Libraries -->
     <script src="{{ '/assets/vendor/bootstrap-5.3.0/bootstrap.bundle.min.js' | relative_url }}"></script>
 
-    <!-- Prism.js syntax highlighting -->
     <script id="prism-theme-js" src="{{ '/assets/vendor/prism-1.29.0/prism.min.js' | relative_url }}"></script>
     <script src="{{ '/assets/vendor/prism-1.29.0/components/prism-javascript.min.js' | relative_url }}"></script>
     <script src="{{ '/assets/vendor/prism-1.29.0/components/prism-python.min.js' | relative_url }}"></script>
@@ -88,19 +59,17 @@
     <script src="{{ '/assets/vendor/prism-1.29.0/components/prism-yaml.min.js' | relative_url }}"></script>
     <script src="{{ '/assets/vendor/prism-1.29.0/components/prism-bash.min.js' | relative_url }}"></script>
 
-    <!-- App settings for JS -->
     <script>
         window.siteSettings = {
             title: {{ site.title | jsonify }},
             description: {{ site.description | jsonify }},
             baseurl: {{ site.baseurl | jsonify }},
             url: {{ site.url | jsonify }},
-            searchIndexUrl: {{ '/search-index.json' | relative_url | jsonify }},
-            navigation: {{ site.navigation | jsonify }}
+            searchIndexUrl: {{ '/search-index.json' | relative_url | jsonify }}
         };
     </script>
 
-    <!-- Prism.js theme switching script -->
+    <!-- Swap the Prism theme with the color theme. -->
     <script>
         (function() {
             const prismThemes = {
@@ -112,8 +81,6 @@
                 const cssLink = document.getElementById("prism-theme-css");
                 if (!cssLink) return;
                 const theme = prismThemes[mode] || prismThemes.light;
-                // Compare the resolved attribute rather than the absolute href so the
-                // local relative paths above do not cause a reassignment on every check.
                 if (cssLink.getAttribute("href") !== theme) cssLink.setAttribute("href", theme);
             }
 
@@ -135,7 +102,6 @@
         })();
     </script>
 
-    <!-- Custom JavaScript -->
     <script src="{{ '/assets/js/vendor/lunr-2.3.9/lunr.min.js' | relative_url }}"></script>
     <script src="{{ '/assets/js/dark-mode.js' | relative_url }}"></script>
     <script src="{{ '/assets/js/sidebar.js' | relative_url }}"></script>

@@ -1,31 +1,13 @@
 ---
 layout: showcase-page
-title: "Special Setup Scenarios"
+title: "Special setup scenarios"
 section: "Deploy & Operate"
 permalink: /deploy/special-scenarios/
-menubar: docs_menu
-accent: teal
-eyebrow: "Advanced Deployment Conditions"
 description: "Use this guide when the environment is not a standard commercial Azure rollout, or when identity and networking requirements are stricter than the default path."
-hero_icons:
-  - bi-shield-lock
-  - bi-globe-americas
-  - bi-diagram-3
-hero_pills:
-  - Azure Government support
-  - Managed identity patterns
-  - Enterprise private networking
-hero_links:
-  - label: Back to getting started
-    url: /start/deployment-options/
-    style: primary
-  - label: Manual setup reference
-    url: /setup_instructions_manual/
-    style: secondary
 show_nav: true
 nav_links:
   prev:
-    title: Manual Setup
+    title: "Manual setup"
     url: /setup_instructions_manual/
 redirect_from:
   - /setup_instructions_special/
@@ -133,18 +115,18 @@ Using Managed Identity allows the App Service to authenticate to other Azure res
 ## Enterprise Networking
 
 {% include media.html src="architecture-private-endpoints-commercial.png"
-                      alt="Reference architecture for Azure Commercial showing Simple Chat connected to Azure services through private endpoints inside a virtual network."
+                      alt="Reference architecture for Azure Commercial showing SimpleChat connected to Azure services through private endpoints inside a virtual network."
                       title="Private endpoint architecture (Azure Commercial)"
                       caption="Azure Commercial reference architecture with private endpoints." %}
 
 {% include media.html src="architecture-private-endpoints-government.png"
-                      alt="Reference architecture for Azure Government showing Simple Chat connected to Azure services through private endpoints inside a virtual network."
+                      alt="Reference architecture for Azure Government showing SimpleChat connected to Azure services through private endpoints inside a virtual network."
                       title="Private endpoint architecture (Azure Government)"
                       caption="Azure Government reference architecture with private endpoints." %}
 
 ### Private Endpoints, Virtual Networks, Subnets, and Private DNS Zones
 
-For enterprise deployments—whether in Azure Commercial, Azure Government, or custom/sovereign environments—network isolation and private connectivity are critical for security, compliance, and data protection. The Simple Chat reference architecture leverages Azure Private Endpoints, Virtual Networks (VNets), dedicated subnets, and Private DNS Zones to ensure all traffic between the application and Azure services remains on the Microsoft backbone, never traversing the public internet.
+For enterprise deployments—whether in Azure Commercial, Azure Government, or custom/sovereign environments—network isolation and private connectivity are critical for security, compliance, and data protection. The SimpleChat reference architecture leverages Azure Private Endpoints, Virtual Networks (VNets), dedicated subnets, and Private DNS Zones to ensure all traffic between the application and Azure services remains on the Microsoft backbone, never traversing the public internet.
 
 #### **Why Use Private Endpoints and Private DNS?**
 

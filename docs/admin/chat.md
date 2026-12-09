@@ -9,20 +9,11 @@ redirect_from:
   - /admin/citation/
 ---
 
-
-# Chat settings
-
-## What this group controls
-
-Chat controls the conversation surface: file uploads, processing indicators, drawers, history, feedback, notifications, citations, and the default prompt.
-
 ## Why it matters
 
 These choices affect how users inspect answers and preserve context. Citations and feedback improve reviewability, while upload and history limits decide how much evidence can enter a conversation directly.
 
 {% include media.html src="admin-settings/citation.png" alt="Screenshot of the Chat group in Admin Settings." title="Chat settings" %}
-
-{% include media.html type="video" title="Chat settings walkthrough" poster="video-posters/admin-chat.png" capture="Recording planned. Walk through each tab in the Chat group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -73,8 +64,6 @@ want it can turn it off for their own account in their profile, so enabling it
 sets the default rather than forcing it.
 
 ### Workspace Scope Lock {#workspace-scope-lock-section}
-
-{% include media.html id="slide-workspace-scope-lock" %}
 
 Once a conversation has searched a workspace, that workspace is where its context
 comes from. Scope lock keeps it there: after the first search, the conversation
@@ -214,11 +203,9 @@ voice settings under Knowledge.
 
 ## Citations {#citation}
 
-{% include media.html id="slide-citations" %}
-
-The illustration connects an answer to supporting material. Keep source
-inspection distinct from a promise of complete or correct answers: a citation
-can support a passage without showing that every relevant source was reviewed.
+Citations connect an answer to the material behind it. A citation shows the
+passage a claim came from; it doesn't show that every relevant source was
+reviewed or that the answer is complete.
 
 ### Standard {#standard-citations-section}
 

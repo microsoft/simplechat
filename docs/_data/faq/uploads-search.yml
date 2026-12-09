@@ -1,0 +1,34 @@
+# Questions about uploads, indexing, and grounded answers.
+- id: uploads-failing
+  q: Why are file uploads failing?
+  a: |-
+    Start with the services the upload pipeline writes to.
+
+    - The app service can reach AI Search, Document Intelligence, Storage, Speech, Video Indexer, and every other service you turned on for uploads.
+    - Managed identity role assignments or configured keys are valid for those services.
+    - Application Insights and App Service logs show whether the failure happens during extraction, embedding, indexing, or storage.
+    - File Processing Logs in Admin Settings can show the exact stage that failed.
+  links:
+    - { title: "Knowledge settings", url: /admin/knowledge/ }
+    - { title: "Troubleshooting", url: /troubleshooting/ }
+  pages:
+    - /guides/upload-and-manage-documents/
+    - /admin/knowledge/
+    - /troubleshooting/
+
+- id: answers-miss-documents
+  q: Why don't answers use the documents I expect?
+  a: |-
+    Check indexing and embeddings before you change prompts.
+
+    - The documents finished processing in the workspace.
+    - The Azure AI Search index holds the documents you expect, and its count goes up after uploads.
+    - The embeddings deployment is configured and reachable from the app.
+    - Document search is turned on in chat, and the question uses words that match what's in the documents.
+  links:
+    - { title: "Upload and manage documents", url: /guides/upload-and-manage-documents/ }
+    - { title: "Architecture: how documents become searchable", url: /explanation/architecture/ }
+  pages:
+    - /guides/upload-and-manage-documents/
+    - /guides/upload-documents-in-chat/
+    - /explanation/architecture/

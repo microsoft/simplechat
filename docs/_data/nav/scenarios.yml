@@ -1,0 +1,22 @@
+# Scenarios: outcomes people want, with what to set up and how to get there.
+groups:
+  - title: Worked examples and demos
+    links:
+      - title: All scenarios
+        url: /scenarios/
+      - title: Agent scenarios
+        url: /explanation/scenarios/agents/
+        match: /explanation/scenarios/agents/
+      - title: Workspace scenarios
+        url: /explanation/scenarios/workspaces/
+        match: /explanation/scenarios/workspaces/
+      - title: Choose capabilities for a rollout
+        url: /explanation/feature_guidance/
+      - title: Solution demos
+        url: /guides/solution-demos/
+
+  - title: Integrations
+    links:
+      - title: ServiceNow
+        url: /guides/servicenow/
+        match: /guides/servicenow/

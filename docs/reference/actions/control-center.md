@@ -57,7 +57,7 @@ Dates are UTC. A range is either explicit start and end dates or a number of day
 
 ## Related
 
-- [Use the V2 Control Center]({{ '/guides/v2-control-center/' | relative_url }})
+- [Use the Control Center]({{ '/guides/v2-control-center/' | relative_url }})
 - [Actions reference index]({{ '/reference/actions/' | relative_url }})
 - [Agents administration]({{ '/admin/agents-actions/' | relative_url }})
 - [Orchestration]({{ '/admin/orchestration/' | relative_url }})

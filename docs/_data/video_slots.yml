@@ -1,0 +1,252 @@
+# video_slots.yml
+#
+# Videos the docs still need. Readers never see these: an open slot renders
+# nothing on its page. The list appears only on /contributing/media-status/,
+# so maintainers know what to record and where it goes.
+#
+# A slot counts as filled once a video in videos.yml lists the slot's page.
+#
+# Fields:
+#   id:     a short name for the slot
+#   page:   the URL of the page the video belongs on
+#   topic:  what the video is about
+#   show:   what the recording should show, step by step
+
+- id: admin-first-configuration
+  page: /guides/admin-first-configuration/
+  topic: Configure SimpleChat for the first time
+  show: >-
+    The Admin Settings an admin sets before people can chat: AI models,
+    Knowledge, Workspaces, Chat, Security, and Agents and actions, then a first
+    signed-in chat that cites a document.
+
+- id: upload-and-cite
+  page: /guides/upload-and-manage-documents/
+  topic: Upload documents and get a cited answer
+  show: >-
+    Upload a file to a workspace, wait until it is ready, ask a question about
+    it, and open the citation in the answer.
+
+- id: agents-and-actions
+  page: /guides/create-an-agent-with-actions/
+  topic: Build an agent that uses an action
+  show: >-
+    What an action is and why you would use one, then build an agent that calls
+    the action end to end.
+
+- id: orchestrate-plan
+  page: /guides/review-and-edit-orchestration-plans/
+  topic: Review, edit, and approve an orchestration plan
+  show: >-
+    Ask for an outcome, read the proposed plan, change a step, approve it, and
+    follow each step's status while it runs.
+
+- id: create-workflow
+  page: /guides/create-a-workflow/
+  topic: Create and schedule a workflow
+  show: >-
+    Save repeatable work as a workflow, give it a schedule, and read the result
+    of a run.
+
+- id: microsoft-365-in-plans
+  page: /guides/microsoft-365-conversation-data/
+  topic: Use Microsoft 365 mail, calendar, and files in a plan
+  show: >-
+    Connect Microsoft 365, ask for a plan that reads mail and calendar, and
+    review a draft before anything is sent.
+
+- id: update-deployment
+  page: /guides/admin-update-simplechat/
+  topic: Update an existing deployment
+  show: >-
+    Check the running version in Admin Settings, update the deployment, and
+    confirm the new version.
+
+# Admin Settings walkthroughs, one per settings group.
+
+- id: admin-agents-actions-settings
+  page: /admin/agents-actions/
+  topic: Agents and actions settings
+  show: 'Each tab in the Agents & Actions group: the agent runtime, built-in and document actions, workspace permissions, orchestration, and inbound MCP, and when an admin would change each one.'
+
+- id: admin-ai-models-settings
+  page: /admin/ai-models/
+  topic: AI models settings
+  show: Connecting chat, embedding, and image models, setting task defaults, and routing through APIM, and when an admin would change each one.
+
+- id: admin-appearance-settings
+  page: /admin/appearance/
+  topic: Appearance settings
+  show: Branding, landing page copy, banners, user notices, terms, custom pages, and navigation links, and what people see after each change.
+
+- id: admin-backup-recovery-settings
+  page: /admin/backup-recovery/
+  topic: Backup and recovery settings
+  show: Checking backup readiness, scheduling a backup, and finding a restore point and its job history.
+
+- id: admin-chat-settings
+  page: /admin/chat/
+  topic: Chat settings
+  show: File uploads, history, feedback, notifications, citations, and the default prompt, and what people see after each change.
+
+- id: admin-data-lifecycle-settings
+  page: /admin/data-lifecycle/
+  topic: Data lifecycle settings
+  show: How long conversations and documents are kept, the labels a document can carry, and conversation archiving.
+
+- id: admin-governance-settings
+  page: /admin/governance/
+  topic: Governance settings
+  show: Who may use agents, actions, and model endpoints, which MCP servers actions may reach, and who may use SimpleChat as an MCP server.
+
+- id: admin-help-settings
+  page: /admin/help/
+  topic: Help settings
+  show: The Support menu and its feedback mailbox, the release announcements people see, and the admin release catalog.
+
+- id: admin-knowledge-settings
+  page: /admin/knowledge/
+  topic: Knowledge settings
+  show: Web research, URL access, Azure AI Search, extraction and chunking, audio and video processing, and file sync.
+
+- id: admin-operations-settings
+  page: /admin/operations/
+  topic: Operations settings
+  show: Control Center access, Application Insights, debug and file processing logs, health checks, and the API documentation.
+
+- id: admin-scale-settings
+  page: /admin/scale/
+  topic: Scale settings
+  show: Redis and the caches built on it, the document access index, and Cosmos DB throughput, with the health readouts used to run them.
+
+- id: admin-security-settings
+  page: /admin/security/
+  topic: Security settings
+  show: Access roles, Key Vault, Content Safety, idle sessions, network URLs, and the message rate-limited people see.
+
+- id: admin-workflow-settings
+  page: /admin/workflow/
+  topic: Workflow settings
+  show: Who can build and run workflows, and how much work a single run may do.
+
+- id: admin-workspaces-settings
+  page: /admin/workspaces/
+  topic: Workspaces settings
+  show: Which workspace types exist, who may create them, and how files move in and out through sharing, downloads, and approvals.
+
+# Task walkthroughs for guides.
+
+- id: admin-enable-a-capability
+  page: /guides/admin-enable-a-capability/
+  topic: Turn on a capability safely
+  show: Follow the guide's procedure for one optional capability, from checking what it needs to confirming it works for the people who will use it.
+
+- id: admin-operate-simplechat
+  page: /guides/admin-operate-simplechat/
+  topic: Run SimpleChat day to day
+  show: Checking health, scaling, reviewing safety and feedback, managing data, and troubleshooting a running deployment.
+
+- id: collaborate-in-a-conversation
+  page: /guides/collaborate-in-a-conversation/
+  topic: Work on a conversation with other people
+  show: Share a conversation, mention a participant, and approve a generated file before others can open it.
+
+- id: create-a-file-sync
+  page: /guides/create-a-file-sync/
+  topic: Import documents with file sync
+  show: Connect an external file source, choose what to import, and check the imported documents in the workspace.
+
+- id: create-an-action
+  page: /guides/create-an-action/
+  topic: Create an action
+  show: Create a reusable tool an agent can call when chat alone isn't enough, from choosing the action type to saving it.
+
+- id: create-an-agent
+  page: /guides/create-an-agent/
+  topic: Create an agent
+  show: Build an agent with a role, a model, knowledge, and instructions, then chat with it.
+
+- id: create-and-manage-tags
+  page: /guides/create-and-manage-tags/
+  topic: Tag documents
+  show: Create colored tags in a workspace and apply them to documents.
+
+- id: export-a-conversation
+  page: /guides/export-a-conversation/
+  topic: Export conversations
+  show: Download one or more conversations as JSON, Markdown, or PDF.
+
+- id: fork-a-conversation
+  page: /guides/fork-a-conversation/
+  topic: Fork a conversation
+  show: Branch a chat to try a different direction while the original thread stays as it was.
+
+- id: generate-images
+  page: /guides/generate-images/
+  topic: Generate images
+  show: Ask for an image with the Image control and work with the result.
+
+- id: lock-workspace-scope
+  page: /guides/lock-workspace-scope/
+  topic: Keep a conversation on the same workspaces
+  show: Ask a question that searches a workspace, then show later questions staying with the same workspaces.
+
+- id: manage-group-workspaces
+  page: /guides/manage-group-workspaces/
+  topic: Share work in a group workspace
+  show: Set up a group workspace, add members, and share documents, prompts, agents, actions, and workflows with them.
+
+- id: manage-notifications
+  page: /guides/manage-notifications/
+  topic: Manage notifications
+  show: Review, filter, search, and mark notifications as read from the Notifications page and the bell.
+
+- id: review-approval-requests
+  page: /guides/review-approval-requests/
+  topic: Review approval requests
+  show: Find the requests waiting for you, then approve or deny one.
+
+- id: review-pasted-urls
+  page: /guides/review-pasted-urls/
+  topic: Review pasted links
+  show: Paste a link into a message and review what URL Access reads from it.
+
+- id: send-feedback
+  page: /guides/send-feedback/
+  topic: Send feedback to your admins
+  show: Prepare a bug report or feature request email for your admins from the Support menu.
+
+- id: trigger-a-workflow
+  page: /guides/trigger-a-workflow/
+  topic: Run and schedule a workflow
+  show: Run a workflow now, schedule future runs, and check a run's activity.
+
+- id: update-profile-preferences
+  page: /guides/update-profile-preferences/
+  topic: Set your preferences
+  show: Change appearance, tutorials, notifications, memory, and retention preferences in your profile.
+
+- id: upload-documents-in-chat
+  page: /guides/upload-documents-in-chat/
+  topic: Upload a file in chat
+  show: Attach a file to the current conversation and ask a question about it.
+
+- id: use-deep-research
+  page: /guides/use-deep-research/
+  topic: Use deep research
+  show: Ask for a deeper review of the sources in a message and read the result.
+
+- id: use-public-workspaces
+  page: /guides/use-public-workspaces/
+  topic: Use public workspaces
+  show: Browse a public workspace and, as one of its managers, add and manage its content.
+
+- id: use-tags-in-chat
+  page: /guides/use-tags-in-chat/
+  topic: Filter documents by tag in chat
+  show: Filter workspace documents by tag before asking a question about them.
+
+- id: use-tags-on-conversations
+  page: /guides/use-tags-on-conversations/
+  topic: Tag the documents behind a conversation
+  show: Tag the documents and document sets behind a conversation to keep related work together.

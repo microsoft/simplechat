@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Use V2 on a phone"
+title: "Use SimpleChat on your phone"
 description: "Find navigation, chat tools, and workspace documents without permanent sidebars narrowing your phone screen."
 section: "Guides"
 audience: user

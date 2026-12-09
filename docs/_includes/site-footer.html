@@ -1,0 +1,19 @@
+{%- comment -%} The footer every page shares. {%- endcomment -%}
+<footer class="docs-footer">
+    <div class="docs-footer-inner">
+        <img class="docs-footer-logo d-light-mode-only" src="{{ site.logo.light_url | relative_url }}" alt="SimpleChat" width="66" height="30" loading="lazy" />
+        <img class="docs-footer-logo d-dark-mode-only" src="{{ site.logo.dark_url | relative_url }}" alt="SimpleChat" width="66" height="30" loading="lazy" />
+        <span>Open source under the MIT License.</span>
+        <nav aria-label="Footer">
+            {%- if site.github.repository_url -%}
+            <a href="{{ site.github.repository_url }}" target="_blank" rel="noopener noreferrer">GitHub</a>
+            {%- endif -%}
+            <a href="{{ '/explanation/release_notes/' | relative_url }}">Release notes</a>
+            <a href="{{ '/community/' | relative_url }}">Community</a>
+            <a href="{{ '/contributing/' | relative_url }}">Contributing</a>
+            {%- if site.contact.enabled -%}
+            <a href="mailto:{{ site.contact.email }}">Contact the maintainers</a>
+            {%- endif -%}
+        </nav>
+    </div>
+</footer>

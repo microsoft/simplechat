@@ -7,9 +7,6 @@ audience: admin
 admin_tab: workflow
 ---
 
-
-# Workflow settings
-
 ## What this group controls
 
 Who may build and run workflows — the ordered instruction sequences an agent or
@@ -24,8 +21,6 @@ settings decide whether workflows are a pilot for one team or a capability every
 user has.
 
 {% include media.html src="admin/workflow-overview.png" alt="Screenshot placeholder for the Workflow group in Admin Settings." title="Workflow settings" capture="Capture the Workflow group in Admin Settings showing its tabs." %}
-
-{% include media.html type="video" title="Workflow settings walkthrough" poster="video-posters/admin-workflow.png" capture="Recording planned. Walk through each tab in the Workflow group and explain when to change each setting." %}
 
 ## Before you change anything
 

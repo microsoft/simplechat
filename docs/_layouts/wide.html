@@ -1,0 +1,18 @@
+---
+layout: default
+---
+{%- comment -%}
+wide.html: pages without a sidebar on large screens, such as the home page and
+section landing pages. The sidebar still opens from the menu button on small
+screens, so every page reaches every section.
+{%- endcomment -%}
+{%- comment -%} Layouts render before default.html, so look up the section here for the sidebar. {%- endcomment -%}
+{%- include nav-lookup.html -%}
+<div class="docs-wide">
+    {% include sidenav.html %}
+
+    <main class="docs-wide-main" id="main-content">
+        {{ content }}
+        {% include site-footer.html %}
+    </main>
+</div>

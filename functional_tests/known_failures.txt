@@ -62,7 +62,6 @@ test_data_management_backup_durability.py::test_backup_recovery_and_admin_progre
 test_databricks_action_plugin.py::test_databricks_statement_execution_payload_and_result_shape  # assertion: assert False is True
 test_dependency_upgrade_compatibility.py::test_snowflake_cryptography_pins_are_resolvable  # assertion: packaging.requirements.InvalidRequirement: Expected package name at the start of dependency specifier
 test_docs_app_surface_coverage.py::test_inventory_is_in_sync                      # script-style check returned False
-test_docs_capability_slides.py::test_feature_stubs_are_complete_and_regeneration_safe  # assertion: AssertionError: assert {'admin-revie...uploads', ...} == {'admin-revie...uploads', ...}
 test_document_actions_and_comparison_feature.py::test_document_actions_and_comparison_wiring  # assertion: AssertionError: Expected the workflow modal to use Source terminology for the comparison anchor version.
 test_document_analysis_feature.py::test_document_analysis_feature_wiring          # assertion: AssertionError: Expected workflow execution to branch into the shared document action executor when configured.
 test_document_analysis_progress_and_limits.py::test_document_analysis_progress_and_limits_wiring  # assertion: AssertionError: Expected the workflow UI to reject oversized document action selections using configured limits.

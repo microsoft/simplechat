@@ -2,11 +2,10 @@
 layout: page
 title: "Explanation"
 permalink: /explanation/
-menubar: docs_menu
 description: "Use the explanation section when you want the reasoning behind the product: architecture, operating principles, rollout guidance, and runtime patterns."
 ---
 
-This section is for decisions, not just steps. Use it when you need to understand why Simple Chat is put together the way it is and how that affects deployment, operations, and feature rollout.
+This section is for decisions, not just steps. Use it when you need to understand why SimpleChat is put together the way it is and how that affects deployment, operations, and feature rollout.
 
 ## Architecture
 

@@ -1,13 +1,17 @@
 # test_docs_capability_slides.py
 """
-Regression coverage for actual capability-slide screenshots in published docs.
-Version: 0.261.398
+Regression coverage for the presentation slide record and its absence from docs pages.
+Version: 1.0.140
 Implemented in: 0.261.398
+Updated in: 1.0.140
 
-Validate the complete source disposition, exact full-slide PNGs, registered
-media, primary-page placement, generated feature routes, and searchable text.
-Set SIMPLECHAT_DOCS_SITE_ROOT to the real Jekyll output for built-page checks.
-The presentation snapshot is independent of later application version bumps.
+The repository keeps screenshots of the approved customer presentation as a
+record: their source and fingerprints in capability_slides.yml, their image
+details in media.yml. Since the docs redesign, reader pages use application
+screenshots, videos, and diagrams drawn in the site's style instead, so this
+test checks the record stays complete and that no page or feature entry asks
+for a slide. Set SIMPLECHAT_DOCS_SITE_ROOT to the real Jekyll output for
+built-page checks.
 """
 
 import hashlib
@@ -37,6 +41,7 @@ NEW_FEATURES = {
     "conversation-details",
     "message-details",
 }
+RAW_BLOCK = re.compile(r"{%-?\s*raw\s*-?%}.*?{%-?\s*endraw\s*-?%}", re.DOTALL)
 
 
 def load_yaml(path):
@@ -64,7 +69,9 @@ def route_file(root, route):
 
 
 def literal_media_ids(source):
-    includes = re.findall(r"{%\s*include\s+media\.html\b(.*?)%}", source, re.DOTALL)
+    """Return the media IDs a page's executable Liquid asks for."""
+    executable = RAW_BLOCK.sub("", source)
+    includes = re.findall(r"{%\s*include\s+media\.html\b(.*?)%}", executable, re.DOTALL)
     identifiers = []
     for include in includes:
         match = re.search(r'\bid="([^"]+)"', include)
@@ -73,59 +80,38 @@ def literal_media_ids(source):
     return set(identifiers)
 
 
-def source_pages_by_route():
-    routes = {}
-    for path in DOCS.rglob("*.md"):
+def source_pages():
+    """Yield (relative path, source) for every published Markdown page."""
+    for path in sorted(DOCS.rglob("*.md")):
         relative = path.relative_to(DOCS).as_posix()
         if relative.startswith(("_", "explanation/features/", "explanation/fixes/")):
             continue
-        source = path.read_text(encoding="utf-8")
-        match = re.match(r"\A---\r?\n(.*?)\r?\n---", source, re.DOTALL)
-        metadata = yaml.safe_load(match.group(1)) if match else {}
-        default = "/" + relative.removesuffix(".md").removesuffix("/index") + "/"
-        routes[metadata.get("permalink", default)] = source
-    return routes
+        yield relative, path.read_text(encoding="utf-8")
 
 
-class RenderedPage(HTMLParser):
+def nav_section_title(url):
+    """Return the title of the navigation section whose prefixes contain url."""
+    sections = load_yaml(DATA / "nav_sections.yml")
+    best = None
+    for section in sections:
+        for prefix in section.get("prefixes", []):
+            if url.startswith(prefix) and (best is None or len(prefix) > best[0]):
+                best = (len(prefix), section["title"])
+    assert best, f"No navigation section covers {url}"
+    return best[1]
+
+
+class RenderedImages(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.images = []
-        self.events = []
-        self.figures = []
-        self.zoom_buttons = []
-        self.caption_depth = 0
+        self.sources = []
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
-        if tag == "figure":
-            self.figures.append({"caption": ""})
-        elif tag == "button":
-            self.zoom_buttons.append(values.get("data-docs-media-zoom") == "true")
-        elif tag == "figcaption":
-            self.caption_depth += 1
-        elif tag == "h2":
-            self.events.append(("heading", values.get("id", "")))
-        elif tag == "img":
-            record = {
-                **values,
-                "zoomable": any(self.zoom_buttons),
-                "figure": self.figures[-1] if self.figures else None,
-            }
-            self.images.append(record)
-            self.events.append(("image", values.get("src", "")))
-
-    def handle_endtag(self, tag):
-        if tag == "figure" and self.figures:
-            self.figures.pop()
-        elif tag == "button" and self.zoom_buttons:
-            self.zoom_buttons.pop()
-        elif tag == "figcaption":
-            self.caption_depth -= 1
-
-    def handle_data(self, data):
-        if self.caption_depth and self.figures:
-            self.figures[-1]["caption"] += data
+        if tag == "img":
+            self.sources.append(values.get("src", ""))
+        elif tag == "button" and values.get("data-docs-media-src"):
+            self.sources.append(values["data-docs-media-src"])
 
 
 def test_every_presentation_slide_has_an_explicit_disposition():
@@ -171,30 +157,26 @@ def test_full_slide_pngs_match_the_approved_fingerprints_and_dimensions():
         assert fingerprint == row["sha256"], f"Altered slide screenshot: {relative}"
         assert len(entry["alt"].strip()) >= 40
         assert "Full presentation slide:" in entry["caption"]
-        assert row["primary_page"].startswith("/") and row["primary_page"].endswith("/")
     actual_files = {path.name for path in (DOCS / "images" / "slides").glob("*.png")}
     assert actual_files == expected_files
 
 
-def test_each_primary_page_actually_embeds_its_registered_slide():
+def test_no_page_or_feature_asks_for_a_presentation_slide():
+    media = load_yaml(DATA / "media.yml")
+    slide_ids = {key for key, entry in media.items() if entry.get("group") == "presentation-slides"}
+    offenders = []
+    for relative, source in source_pages():
+        asked = literal_media_ids(source) & slide_ids
+        if asked:
+            offenders.append(f"{relative}: {', '.join(sorted(asked))}")
+        if "images/slides/" in RAW_BLOCK.sub("", source).replace("docs/images/slides/", ""):
+            offenders.append(f"{relative}: links an image under images/slides/")
     features = load_yaml(DATA / "features.yml")
-    pages = source_pages_by_route()
-    for row in included_slides():
-        route = row["primary_page"]
-        if route.startswith("/features/"):
-            slug = route.strip("/").split("/")[1]
-            feature = features[slug]
-            sections = feature.get("visual_sections", [])
-            matches = [section for section in sections
-                       if section.get("media_id") == row["media_id"]]
-            assert matches, f"{route} does not embed {row['media_id']}."
-            for section in matches:
-                assert section["heading"].strip()
-                assert section["text"].strip()
-        else:
-            assert route in pages, f"No published source for {route}"
-            identifiers = literal_media_ids(pages[route])
-            assert row["media_id"] in identifiers, f"{route} omits {row['media_id']}."
+    for slug, feature in features.items():
+        for section in feature.get("visual_sections", []) or []:
+            if str(section.get("media_id", "")).startswith("slide-"):
+                offenders.append(f"features.yml {slug}: {section['media_id']}")
+    assert not offenders, "Docs pages must not show presentation slides:\n" + "\n".join(offenders)
 
 
 def test_feature_stubs_are_complete_and_regeneration_safe():
@@ -209,33 +191,16 @@ def test_feature_stubs_are_complete_and_regeneration_safe():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_built_primary_pages_contain_full_zoomable_images_and_captions():
+def test_built_pages_show_no_presentation_slides():
     root = built_root()
-    cache = {}
-    for row in included_slides():
-        route = row["primary_page"]
-        if route not in cache:
-            path = route_file(root, route)
-            source = path.read_text(encoding="utf-8")
-            page = RenderedPage()
-            page.feed(source)
-            cache[route] = page
-        page = cache[route]
-        suffix = "/images/" + row["file"]
-        images = [image for image in page.images
-                  if urlsplit(image.get("src", "")).path.endswith(suffix)]
-        assert images, f"No real inline image on built {route}: {row['file']}"
-        for image in images:
-            assert image["zoomable"], f"Slide is not enlargable on {route}."
-            assert image.get("alt", "").strip()
-            assert (image.get("width"), image.get("height")) == ("1600", "900")
-            assert image["figure"] and image["figure"]["caption"].strip()
-        if route.startswith("/features/"):
-            settings = next((i for i, event in enumerate(page.events)
-                             if event == ("heading", "settings-that-control-it")), None)
-            positions = [i for i, event in enumerate(page.events)
-                         if event[0] == "image" and urlsplit(event[1]).path.endswith(suffix)]
-            assert settings is None or min(positions) < settings
+    offenders = []
+    for path in sorted(root.rglob("index.html")):
+        page = RenderedImages()
+        page.feed(path.read_text(encoding="utf-8"))
+        for source in page.sources:
+            if "/images/slides/" in urlsplit(source).path:
+                offenders.append(f"{path.relative_to(root).as_posix()}: {source}")
+    assert not offenders, "Built pages show presentation slides:\n" + "\n".join(offenders)
 
 
 def test_built_search_indexes_feature_explanations_not_only_page_stubs():
@@ -245,13 +210,14 @@ def test_built_search_indexes_feature_explanations_not_only_page_stubs():
     index = json.loads((root / "search-index.json").read_text(encoding="utf-8"))
     base = config.get("baseurl", "").rstrip("/")
     entries = {item["url"]: item for item in index}
+    expected_section = nav_section_title("/features/")
     for slug, feature in features.items():
         url = f"{base}/features/{slug}/"
         assert route_file(root, f"/features/{slug}/").is_file(), f"Missing route: {url}"
         assert url in entries, f"Feature missing from built search: {url}"
         item = entries[url]
         assert item["title"] == feature["name"]
-        assert item["section"] == "Features"
+        assert item["section"] == expected_section
         assert item["description"].strip()
         assert item["body"].strip()
         sections = feature.get("visual_sections", [])

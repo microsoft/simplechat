@@ -1,14 +1,11 @@
 ---
 layout: page
-title: "Data Lifecycle settings"
+title: "Data lifecycle settings"
 description: "Data Lifecycle decides how long conversations and documents are kept, which labels a document can carry, and whether a deleted conversation can still be reviewed."
 section: "Administration"
 audience: admin
 admin_tab: data-lifecycle
 ---
-
-
-# Data Lifecycle settings
 
 ## What this group controls
 
@@ -28,8 +25,6 @@ reviewed afterwards. Together they are your organisation's records position, so 
 with whoever owns that policy before switching anything on.
 
 {% include media.html src="admin/data-lifecycle-overview.png" alt="Screenshot placeholder for the Data Lifecycle group in Admin Settings." title="Data Lifecycle settings" capture="Capture the Data Lifecycle group in Admin Settings showing its tabs." %}
-
-{% include media.html type="video" title="Data Lifecycle settings walkthrough" poster="video-posters/admin-data-lifecycle.png" capture="Recording planned. Walk through each tab in the Data Lifecycle group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -136,8 +131,6 @@ The defaults offer the same periods in both interfaces: no automatic deletion, 1
 ## Classification {#classification}
 
 ### Document Classification {#document-classification-section}
-
-{% include media.html id="slide-document-classification" %}
 
 Classification lets people label each document with one of a fixed list of categories. The
 label shows as a coloured badge on the document, and on the conversations that cite it, so a

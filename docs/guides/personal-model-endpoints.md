@@ -1,7 +1,7 @@
 ---
 layout: page
-title: "Connect personal models in V2"
-description: "Configure your own model connections, verify saved chat models, and maintain their capacity metadata without leaving V2."
+title: "Connect your own models"
+description: "Configure your own model connections, check saved chat models, and keep their capacity details current in the Modern interface."
 section: "Guides"
 audience: user
 version: "0.261.315"

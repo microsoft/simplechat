@@ -10,11 +10,6 @@ audience: user
 
 Forking creates a new conversation from an existing point in a chat. The original thread remains available while the fork continues independently.
 
-{% include media.html type="video"
-                      title="Fork a conversation walkthrough"
-                      poster="video-posters/guide-fork-a-conversation.png"
-                      capture="Recording planned. Show fork a conversation end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Fork a conversation when one path should continue as-is and another needs a different assumption, audience, model, or source set. It replaces copying previous context into a new chat by hand; it is unnecessary for a simple follow-up that belongs in the same thread.

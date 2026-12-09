@@ -2,27 +2,9 @@
 layout: showcase-page
 title: "Troubleshooting"
 permalink: /troubleshooting/
-menubar: docs_menu
-accent: rose
-eyebrow: "Diagnose The Right Layer"
 description: "Start with telemetry, narrow the failing request path, and then decide whether the issue is instrumentation, configuration, or a backend dependency."
-hero_icons:
-  - bi-wrench-adjustable-circle
-  - bi-bug
-  - bi-activity
-hero_pills:
-  - Observe before changing config
-  - Use Application Insights traces
-  - Restart only when required
-hero_links:
-  - label: Review workflows
-    url: /reference/application-workflows/
-    style: primary
-  - label: Check admin configuration
-    url: /admin_configuration/
-    style: secondary
 ---
-Most support work on Simple Chat starts with one question: is the failure in the app layer, in telemetry wiring, or in a downstream Azure dependency? This page gives the shortest path to answer that question.
+Most support work on SimpleChat starts with one question: is the failure in the app layer, in telemetry wiring, or in a downstream Azure dependency? This page gives the shortest path to answer that question.
 
 <section class="latest-release-card-grid">
 	<article class="latest-release-card">
@@ -49,7 +31,7 @@ Most support work on Simple Chat starts with one question: is the failure in the
 
 ## Backend Call Failing
 
-Simple Chat uses Flask instrumentation by default, and backend calls are logged to Application Insights. Start with the `requests` table to find the failing call, capture the `operation_Id`, and use that identifier to pivot into related exceptions.
+SimpleChat uses Flask instrumentation by default, and backend calls are logged to Application Insights. Start with the `requests` table to find the failing call, capture the `operation_Id`, and use that identifier to pivot into related exceptions.
 
 ### Query failed requests
 

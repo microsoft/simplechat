@@ -14,12 +14,9 @@ Review it when you want to check its sources or cost before committing to that
 work. Edit it when the approach needs another step, less research, or a different
 focus.
 
-{% include media.html id="slide-orchestration" %}
-
-The slide illustrates the reviewed path. Your deployment's approval mode
-determines whether execution waits for review, uses a countdown, or starts
-automatically; selecting a model or answering a follow-up is not a separate
-authorization to run.
+Your deployment's approval mode decides whether a plan waits for your review,
+runs after a countdown, or starts on its own. Choosing a model or answering a
+follow-up question doesn't approve the plan to run.
 
 Conversational plan editing was implemented in version **0.261.102**, recorded in
 `application/single_app/config.py`. It is available in the V2 interface for plans
