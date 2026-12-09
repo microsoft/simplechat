@@ -78,7 +78,9 @@ _IDENTIFIER_FIELDS = (
 _CODE_FIELDS = ('code', 'rule', 'outcome', 'recovery', 'approval_mode')
 _COUNT_FIELDS = ('calls', 'reply_budget', 'attempt', 'round', 'round_limit', 'count', 'ceiling')
 # ``detail``: whether what an author was told held more than the rule it broke.
-_FLAG_FIELDS = ('new', 'reused', 'detail')
+# ``closer_look``: the finding went back with more of the place it names, because its author
+# had been given it before or it held nothing to act on (from 1.0.152).
+_FLAG_FIELDS = ('new', 'reused', 'detail', 'closer_look')
 _ARTIFACT_FIELDS = {'kind', 'digest', 'key'}
 _SYSTEM_FIELDS = ('_rid', '_self', '_etag', '_attachments', '_ts')
 
@@ -382,6 +384,8 @@ class TurnLedger:
             'repeated_finding_count': sum(1 for entry in told if entry.get('new') is False),
             'asked_again_count': sum(1 for entry in told if entry.get('outcome') == FINDING_ASKED_AGAIN),
             'ceiling_count': sum(1 for entry in told if entry.get('outcome') == FINDING_CEILING),
+            # Findings that went back with a closer look at the place they name (from 1.0.152).
+            'closer_look_count': sum(1 for entry in told if entry.get('closer_look') is True),
             # Findings that named a rule and held nothing to act on, and failed steps whose
             # author was never asked again: where the loop had nothing to work with.
             'finding_without_detail_count': sum(
@@ -472,12 +476,14 @@ class Exchange:
 
     def finding(
         self, finding, *, code=None, rule=None, kind='finding', correctable=True, identity=None, detail=None,
+        closer_look=None,
     ):
         """Enter what the author would be told. Returns ``(new, again)``.
 
         ``new`` says whether this exchange had not been given it. ``again`` says whether the
         author is asked again: only for something new, only below the ceiling, and only when
-        the finding is one its author can act on.
+        the finding is one its author can act on. ``closer_look`` records that the finding
+        was entered with more of the place it names.
         """
         identity = identity or finding_identity(finding)
         new = record_finding(self.given, identity)
@@ -488,6 +494,7 @@ class Exchange:
         self.ledger.append(
             self.phase, self.author, kind, identity=identity, new=new, code=code, rule=rule,
             attempt=self.calls, ceiling=self.ceiling, detail=detail if kind == 'finding' else None,
+            closer_look=True if closer_look is True else None,
             outcome=(
                 FINDING_ASKED_AGAIN if again else FINDING_NOT_CORRECTABLE if correctable is not True
                 else FINDING_CEILING if new else FINDING_REPEATED

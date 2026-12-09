@@ -1,6 +1,6 @@
 # Multi-file tabular calculations
 
-Version: **0.261.500**
+Version: **1.0.152**
 
 Implemented in version: **0.261.437**
 
@@ -18,6 +18,9 @@ allocation/cumulative operations were added in version: **0.261.446**.
 Date measures, date differences and shifts, comparison of a date and time, and a
 correction loop that follows the author's progress were added in version:
 **0.261.500**.
+
+A closer look at a finding given before, rule statements judged by what the author holds,
+and figures kept across turns were added in version: **1.0.152**.
 
 Application version tracking remains in `application/single_app/config.py`.
 
@@ -157,8 +160,10 @@ without a time is read as its midnight.
 
 **Correction.** A program its checks or its data refuse is returned to its
 author with what was wrong. The author is asked again while that finding is one
-it has not been given before, and at most six times. A reply cut at its output
-limit is asked for again with twice the limit, up to the model's own.
+it has not been given before, up to 24 calls within the turn's call budget. From
+1.0.152 a finding given before goes back once more with a closer look at the place
+it names (see "What the author is told and held to" below). A reply cut at its
+output limit is asked for again with twice the limit, up to the model's own.
 
 ## Example: match orders to prices
 
@@ -293,6 +298,43 @@ model-supplied text is recorded; see the
 [logging reference](../../reference/logging-tags.md). These additions do not
 change what a valid plan can calculate, and no limit is raised.
 
+## What the author is told and held to
+
+Fixed/Implemented in version: **1.0.152**. See
+[RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md](../fixes/RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md).
+
+**A field with no value.** Every field of a program is computed by its expression. A field
+written with a null expression, like one written `{"value": null}`, holds no value.
+
+**A closer look.** A finding the author has been given before, or one that holds nothing to
+act on, goes back with `feedback.closer_look`. It includes:
+
+- the part of the program the finding names, as written;
+- what the schema allows there;
+- for a row the data refused, how each column the field reads is read;
+- for a finding given before, whether that part changed since.
+
+The same closer look coming back ends the step. Only which part was shown is kept with the
+step.
+
+**A rule the sources do not define** is stated in the program's `rules_not_defined`, and
+everything else is calculated. Whether a statement that no program can be written stands
+depends on what the author holds:
+
+| The author holds | A rule statement |
+| --- | --- |
+| A program that ran, which states the rule | Keeps that result |
+| A program that ran, which does not state the rule | Is refused with how to keep the result or state the rule with it |
+| A program returned for a finding | Is refused with that finding and what the program lacks to state the rule |
+| No program, after being told what a program can do | Stands: `calculation_rule_undefined` |
+
+**Figures kept across turns.** A figure is a number field that holds one value in every
+record of a result. When an earlier question of the conversation was calculated over these
+sources, the author is given that program with the figures it publishes on today's data.
+A result that writes one of those field names with another value is returned as
+`relational_established_figure_changed`. The finding gives both values and each step that
+both programs define differently. A different figure takes another field name.
+
 ## Retention, exports and limits
 
 The Reason step retains three outputs atomically:
@@ -344,5 +386,9 @@ tables/ranges, missing formula caches and limits.
 `functional_tests/test_orchestration_relational_results.py` exercises real
 authorization, retained outputs, source changes/revocation, attempt fencing,
 cancellation, storage failures, the compiler/executor and exact CSV rendering.
+
+`functional_tests/test_orchestration_run21_calculations.py` replays the saved programs and
+findings of two run 21 cases (TRE-14 and TRE-09) for the closer look, rule statements and
+figures kept across turns.
 Existing merge and precise-transformation suites remain compatibility controls.
 These are offline regressions, not evidence of deployment or live acceptance.

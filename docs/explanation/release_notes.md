@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.152)**
+
+#### Bug Fixes
+
+*   **A Calculation Gets a Closer Look, Keeps Its Results, and Keeps Figures an Earlier Answer Published**
+    *   In run 21, a calculation that was told the same thing twice stopped, even when the message named only a rule and a step number. TRE-14's first attempt ended after 4 of its 24 calls on a field written to hold no value. That field now holds no value. A finding given before, or one with nothing to act on, goes back once more with a closer look at the place it names: that part of the program as written, what is allowed there, whether it changed since, and for a refused row how each column it reads is read. The step ends only when the same closer look comes back.
+    *   A rule the program that ran already states, stated again in reply to its result, keeps the result. In TRE-14 a program that stated its missing rule ran four times, and the step still ended with nothing. A rule statement stands only for an author that has no program, on its second statement. An author that holds a program is answered with that program's finding or with how to keep its result, whatever name it gives the rule.
+    *   A later calculation keeps the figures an earlier one published over the same files. The author is given each earlier program with the figures it publishes on today's data. A result that writes one of those fields with another value is returned with both values and the step that differs. In TRE-09 the second turn redefined "the original baseline" (23 postings and $18,392.02, where the first turn had 21 and $17,292.02). That program is now returned, and the one that keeps the first turn's filter is accepted.
+    *   A message no longer counts as new because the author worded its own reason differently. One refusal had been given ten times in TRE-14 turn 3.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_turn_ledger.py`, `RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md`, `test_orchestration_run21_calculations.py`, `test_orchestration_relational_results.py`)
+
 ### **(v1.0.142)**
 
 #### New Features

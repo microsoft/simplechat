@@ -2,9 +2,10 @@
 # test_tabular_relational_operations.py
 """
 Functional test for the calculation engine's analysis operations, output limits and missing rules.
-Version: 1.0.88
+Version: 1.0.152
 Implemented in: 1.0.55
 A missing rule stated again after it was refuted as declarable no longer stands, in: 1.0.88
+A rule statement stands only for an author that holds no program, under any name, in: 1.0.152
 
 This test ensures that each calculation operation added in 1.0.55 (sort, rank, top_n,
 distinct, window, unpivot, pivot, allocate_sequential and resolve_chain, with semi joins,
@@ -938,7 +939,7 @@ def _statement(name, missing="rule"):
     return {"cannot_be_written": {"missing": missing, "name": name, "reason": "No source states it."}}
 
 
-def test_an_author_stating_a_missing_rule_is_given_the_program_part_and_only_another_rule_stands():
+def test_an_author_stating_a_missing_rule_is_given_the_program_part_and_then_taken_at_its_word():
     native = importlib.import_module("functions_orchestration_native_results")
     assert "rule" in native.STATEMENT_KINDS
     with pytest.raises(TabularRelationalError) as error:
@@ -946,19 +947,20 @@ def test_an_author_stating_a_missing_rule_is_given_the_program_part_and_only_ano
     error = error.value
     assert (error.code, error.detail) == (native.STATEMENT_REFUTED, {"check": "statement_rule_declarable"})
     assert error.feedback["rule"] == "materiality threshold"
-    # 1.0.88: the same rule stated again does not stand (run 18, TRIB-04).
-    assert error.feedback["statement_stands_when_made_again"] is False
+    # 1.0.152: an author that holds no program is taken at its word the next time.
+    assert error.feedback["statement_stands_when_made_again"] is True
     assert error.feedback["rules_not_defined"]["items"]["required"] == ["name", "reason", "fields"]
     assert error.feedback["last_program"] == {"written": False}
     told = [native._told({**native._safe_program_correction(error), "program": {}})]
+    # The same rule, or another, after the author was given the program part, stands.
+    for name in ("materiality threshold", "valuation of accepted goods"):
+        assert native._judge_author_statement(_statement(name), {}, told) == {"missing": "rule", "name": name}
+    # An author that holds a program is refused whatever the name (from 1.0.152; 1.0.88 for the same name).
     with pytest.raises(TabularRelationalError) as again:
-        native._judge_author_statement(_statement("materiality threshold"), {}, told)
+        native._judge_author_statement(_statement("materiality threshold"), {}, told, last_program={"steps": []})
     assert again.value.detail == {"check": "statement_rule_declarable"}
     assert again.value.feedback["statement_made_again"] is True
-    # Another rule, after the author was given the program part, is one the server cannot refute.
-    assert native._judge_author_statement(_statement("valuation of accepted goods"), {}, told) == {
-        "missing": "rule", "name": "valuation of accepted goods",
-    }
+    assert again.value.feedback["statement_stands_when_made_again"] is False
 
 
 def test_a_standing_missing_rule_is_its_own_outcome_and_is_not_retried():

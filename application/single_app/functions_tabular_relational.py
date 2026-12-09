@@ -680,8 +680,38 @@ def _require(condition, code="relational_spec_invalid", **detail):
         raise TabularRelationalError(code, detail=detail)
 
 
+NOT_DETERMINISTIC_RULE = (
+    "Every field of a calculation program is computed by its expression: the transform's version "
+    "is tabular-transform-v2 and no field is left for a model to write."
+)
+
+
+def _stated_deterministic(value):
+    """A transform with the mode of each of its fields stated.
+
+    A calculation program holds no field a model writes: its schema admits no other mode and
+    requires an expression for every field. A field written with a null expression therefore
+    holds no value, as one written ``{"value": null}`` does. The shared transformation grammar
+    reads a field with neither a mode nor an expression as one a model writes, so the mode is
+    stated here before that grammar reads the field (from 1.0.152).
+
+    In run 21 one program left two fields of a project step without a value this way (TRE-14).
+    It was returned four times as ``relational_expression_invalid`` with a step number and no
+    word about which field or why, and the step ended on the repeat.
+    """
+    fields = value.get("fields") if isinstance(value, dict) else None
+    if not isinstance(fields, list):
+        return value
+    return {**value, "fields": [
+        {**field, "mode": "deterministic"}
+        if isinstance(field, dict) and "expression" in field and field.get("mode") is None else field
+        for field in fields
+    ]}
+
+
 def _precise_spec(value, columns=None, **detail):
     """Normalize a deterministic spec. With ``detail`` (planning time) a grammar failure names its rule."""
+    value = _stated_deterministic(value)
     try:
         normalized = normalize_tabular_transformation_spec(value, source_schema=columns)
     except TabularTransformationSpecError as exc:
@@ -698,11 +728,17 @@ def _precise_spec(value, columns=None, **detail):
                 **(exc.where if isinstance(exc.where, dict) else {}),
             },
         ) from exc
-    _require(
-        normalized.get("version") == "tabular-transform-v2"
-        and not get_tabular_transformation_model_fields(normalized),
-        "relational_expression_invalid", **detail,
-    )
+    left_to_a_model = get_tabular_transformation_model_fields(normalized)
+    if normalized.get("version") != "tabular-transform-v2" or left_to_a_model:
+        # Which fields, and how a field holds no value (from 1.0.152). This was the one finding
+        # of the program author that named a rule and nothing else.
+        raise TabularRelationalError("relational_expression_invalid", detail=detail, feedback={
+            "rule_broken": NOT_DETERMINISTIC_RULE,
+            **({"part": detail["check"]} if isinstance(detail.get("check"), str) else {}),
+            "version_written": str(normalized.get("version"))[:40],
+            "fields_left_to_a_model": [str(name)[:128] for name in left_to_a_model][:MODEL_FEEDBACK_MAX_NAMES],
+            "expression_for_no_value": {"value": None},
+        })
     return normalized
 
 
@@ -3860,6 +3896,311 @@ def relational_program_findings(value, document_ids=None, headers=None, *, allow
     return findings
 
 
+# A closer look at the place a finding names (from 1.0.152). A part of a program is shown
+# whole or not at all: a step cut in the middle would be another program.
+CLOSER_LOOK_PART_CHARS = 6000
+CLOSER_LOOK_SCHEMA_PROBLEMS = 3
+CLOSER_LOOK_COLUMNS = 8
+CLOSER_LOOK_NOT_SHOWN = "larger_than_a_finding_carries"
+
+
+def _fits_a_closer_look(value):
+    try:
+        return len(json.dumps(value, ensure_ascii=False, default=str)) <= CLOSER_LOOK_PART_CHARS
+    except (TypeError, ValueError):
+        return False
+
+
+def _as_written(value):
+    """A part of a program as its author wrote it, or what it holds when it is too long to show."""
+    if _fits_a_closer_look(value):
+        return {"as_written": deepcopy(value)}
+    shown = {"as_written_not_shown": CLOSER_LOOK_NOT_SHOWN}
+    if isinstance(value, dict):
+        shown["properties_written"] = sorted(str(name)[:128] for name in value)[:MODEL_FEEDBACK_MAX_NAMES]
+    elif isinstance(value, list):
+        shown["items_written"] = len(value)
+    return shown
+
+
+def _allowed_there(schema):
+    """What a schema allows at one place: its contract, or its property names when that is long."""
+    if not isinstance(schema, dict):
+        return None
+    contract = _parameter_contract(schema)
+    if _fits_a_closer_look(contract):
+        return contract
+    allowed = {key: deepcopy(schema[key]) for key in ("type", "minItems", "maxItems") if key in schema}
+    if isinstance(schema.get("properties"), dict):
+        allowed["properties"] = list(schema["properties"])
+        allowed["required"] = list(schema.get("required") or ())
+    return allowed
+
+
+def _indexed_item(items, index):
+    return items[index] if isinstance(items, list) and type(index) is int and 0 <= index < len(items) else None
+
+
+_JSON_TYPE_NAMES = {dict: "object", list: "array", str: "string", bool: "boolean", type(None): "null"}
+
+
+def _schema_closer_look(program):
+    """What a program holds at each place it departs from its schema.
+
+    The finding already says what the schema allows at each place. This adds what was written
+    there: the value itself, or for the program as a whole the properties it holds, since its
+    author has the program.
+    """
+    errors = sorted(
+        Draft202012Validator(relational_spec_schema()).iter_errors(program),
+        key=lambda error: [(type(part) is str, part) for part in error.absolute_path],
+    )
+    problems = []
+    for error in errors:
+        try:
+            inner, _keyword, _path, _branch = innermost_schema_error(error)
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+            inner = error
+        path = [part if type(part) is int else str(part)[:128] for part in inner.absolute_path]
+        problem = {
+            "path": path, "keyword": str(inner.validator)[:40],
+            "written_type": _JSON_TYPE_NAMES.get(type(inner.instance), "number"),
+        }
+        if path:
+            problem.update(_as_written(inner.instance))
+        elif isinstance(inner.instance, dict):
+            problem["properties_written"] = sorted(str(name)[:128] for name in inner.instance)[:MODEL_FEEDBACK_MAX_NAMES]
+        if problem not in problems:
+            problems.append(problem)
+        if len(problems) >= CLOSER_LOOK_SCHEMA_PROBLEMS:
+            break
+    return {"part": "schema", "problems": problems, "schema_problem_count": len(errors)} if problems else None
+
+
+def relational_closer_look(program, *, check=None, step_index=None, location=None):
+    """More of the place a finding names, read from the program as its author wrote it.
+
+    A finding says which rule a program broke and where. This is that place: the part of the
+    program the finding is about, exactly as written, and what the schema allows there. It
+    judges nothing and reads no table, so the same program and location give the same closer
+    look, and the correction rule can tell whether its author has been given it.
+
+    ``step_index`` and ``location`` are the finding's own. Returns None for a value that is
+    not a program, or a place that holds nothing to show.
+    """
+    if not isinstance(program, dict):
+        return None
+    location = location if isinstance(location, dict) else {}
+    if check == "schema":
+        return _schema_closer_look(program)
+    schema = relational_spec_schema()["properties"]
+    step = _indexed_item(program.get("steps"), step_index)
+    operation = location.get("step_op")
+    if isinstance(step, dict) and operation == step.get("op") and operation in relational_operation_names():
+        look = {"part": "step", "step_index": step_index, "step": str(step.get("id"))[:128], **_as_written(step)}
+        contract = next(
+            (item for item in relational_operation_contracts() if item["operation"] == operation), None,
+        )
+        if contract is not None and _fits_a_closer_look(contract):
+            look["contract"] = contract
+        fields = step["transform"].get("fields") if isinstance(step.get("transform"), dict) else None
+        measures = step.get("measures") if "measures" in step else step.get("functions")
+    elif operation == "output" or check == "output":
+        output = program.get("output")
+        look = {"part": "output", **_as_written(output)}
+        allowed = _allowed_there(schema["output"])
+        if allowed:
+            look["contract"] = allowed
+        fields = output.get("fields") if isinstance(output, dict) else None
+        measures = None
+    elif check == "rule_fields":
+        output = program.get("output")
+        look = {
+            "part": "rules_not_defined", **_as_written(program.get("rules_not_defined")),
+            "contract": _parameter_contract(schema["rules_not_defined"]),
+            "output_fields_written": list(_written_fields(output))[:MODEL_FEEDBACK_MAX_NAMES],
+        }
+        fields = measures = None
+    else:
+        steps = program.get("steps")
+        return {
+            "part": "program",
+            "properties_written": sorted(str(name)[:128] for name in program)[:MODEL_FEEDBACK_MAX_NAMES],
+            "steps_written": [
+                [str(item.get("id"))[:128], str(item.get("op"))[:40]] if isinstance(item, dict)
+                else type(item).__name__
+                for item in (steps if isinstance(steps, list) else ())
+            ][:MAX_RELATIONAL_STEPS],
+            "result": str(program.get("result"))[:128],
+        }
+    for name, items, index in (
+        ("field_as_written", fields, location.get("field_index")),
+        ("measure_as_written", measures, location.get("measure_index")),
+    ):
+        item = _indexed_item(items, index)
+        if item is not None and _fits_a_closer_look(item):
+            look[name] = deepcopy(item)
+    return look
+
+
+def _operand_readings(error, table):
+    """Note on an evaluation failure how each column its field reads is read (from 1.0.152).
+
+    The finding says which field could not be evaluated and the kind of value it met in one
+    row. Kept beside it, for the closer look, is what the whole input holds in each column
+    that field reads: the reading its cells decide and how many cells are of each kind. Counts
+    and the author's own column names only, never a cell.
+    """
+    feedback = getattr(error, "feedback", None)
+    columns = feedback.get("columns_the_field_reads") if isinstance(feedback, dict) else None
+    if not isinstance(columns, list) or table is None:
+        return
+    readings = []
+    for column in columns:
+        if column in table.columns and len(readings) < CLOSER_LOOK_COLUMNS:
+            kinds, reading = _column_cells_reading(table.rows, column)
+            readings.append({
+                "column": column, "reads_as": reading.get("reads_as"),
+                "cells": {kind: count for kind, count in kinds.items() if count},
+            })
+    if readings:
+        error.closer_look = {
+            "rows_in_the_input": len(table.rows), "how_each_column_the_field_reads_is_read": readings,
+        }
+
+
+ESTABLISHED_FIGURE_CHANGED = "relational_established_figure_changed"
+ESTABLISHED_FIGURE_RULE = (
+    "A figure an earlier question of this conversation published keeps its value under its name. "
+    "Compute it with the established program's steps, or write a different figure under another "
+    "field name."
+)
+ESTABLISHED_QUESTION_CHARS = 600
+
+
+def _figure_number(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = Decimal(str(value)) if isinstance(value, (int, float, Decimal)) else (
+            Decimal(value.strip()) if isinstance(value, str) and value.strip() else None
+        )
+    except InvalidOperation:
+        return None
+    return number if number is not None and number.is_finite() else None
+
+
+def relational_result_figures(calculated):
+    """The figures a result publishes: each number field that holds one value in every record.
+
+    A figure is a fact about the whole result, such as a total or a count, not about one of
+    its records. Returns ``{field name: Decimal}``. A field that holds no value, or holds
+    different values in different records, is not one.
+    """
+    records = (calculated or {}).get("records") or []
+    figures = {}
+    for column in (calculated or {}).get("columns") or ():
+        name = column.get("name") if isinstance(column, dict) else None
+        if not isinstance(name, str) or column.get("value_type") not in ("number", "integer") or not records:
+            continue
+        first = _figure_number(records[0].get(name))
+        if first is not None and all(_figure_number(record.get(name)) == first for record in records):
+            figures[name] = first
+    return figures
+
+
+def _steps_a_field_derives_from(program, name):
+    """The steps one written output field reads, with every step those read, by step ID."""
+    field = _written_fields(program.get("output")).get(name)
+    steps = {
+        step["id"]: step for step in program.get("steps") or ()
+        if isinstance(step, dict) and isinstance(step.get("id"), str)
+    }
+    found = set()
+    _collect_sources(field.get("expression") if isinstance(field, dict) else None, found)
+    pending = [column.split(".", 1)[0] for column in found]
+    reached = []
+    while pending:
+        current = pending.pop()
+        if current in steps and current not in reached:
+            reached.append(current)
+            try:
+                pending.extend(relational_step_inputs(steps[current]))
+            except (KeyError, TypeError):
+                continue
+    return {step_id: steps[step_id] for step_id in reached}
+
+
+def relational_established_figure_changes(program, calculated, established):
+    """The finding for figures that an established result publishes with another value, or None.
+
+    ``established`` holds, for each program accepted for an earlier question of this
+    conversation over these sources, ``{"position", "question", "program", "figures"}``:
+    where it stands among the programs its author was given, the question it answered, the
+    program in this turn's names and the figures it publishes on these sources now.
+
+    A figure this result writes under a name an established result also publishes holds the
+    same value, or it is a finding for its author (from 1.0.152). A figure that equals any
+    established publication of its name is kept. The finding states both values and each step
+    the figure derives from that both programs name and define differently, with the two
+    definitions, so its author sees what changed the figure.
+
+    In run 21 a second turn was given the first turn's program, copied its steps and changed
+    the filter that selects the baseline, because its question named another column: 23
+    postings and $18,392.02 where the first turn had published 21 and $17,292.02, both called
+    the original baseline (TRE-09).
+    """
+    established = [item for item in established or () if isinstance(item, dict)]
+    changed, differing, compared, involved, noted = [], [], 0, [], set()
+    for name, value in relational_result_figures(calculated).items():
+        published = [item for item in established if name in (item.get("figures") or {})]
+        if not published:
+            continue
+        compared += 1
+        if any(item["figures"][name] == value for item in published):
+            continue
+        changed.append({
+            "field": name, "this_result": format(value, "f"),
+            "established": [
+                {"established_program": item.get("position"), "value": format(item["figures"][name], "f")}
+                for item in published
+            ],
+        })
+        mine = _steps_a_field_derives_from(program, name)
+        for item in published:
+            if item not in involved:
+                involved.append(item)
+            theirs = {
+                step["id"]: step for step in (item.get("program") or {}).get("steps") or ()
+                if isinstance(step, dict) and isinstance(step.get("id"), str)
+            }
+            for step_id, step in mine.items():
+                if step_id not in theirs or theirs[step_id] == step or (step_id, item.get("position")) in noted:
+                    continue
+                noted.add((step_id, item.get("position")))
+                both = {"established": deepcopy(theirs[step_id]), "this_program": deepcopy(step)}
+                differing.append({
+                    "step": step_id, "established_program": item.get("position"),
+                    **(both if _fits_a_closer_look(both) else {"definitions_not_shown": CLOSER_LOOK_NOT_SHOWN}),
+                })
+    if not changed:
+        return None
+    return TabularRelationalError(ESTABLISHED_FIGURE_CHANGED, detail={
+        "check": "established_figure", "step_op": "output",
+        "missing_count": len(changed), "value_count": compared,
+    }, feedback={
+        "figures_that_changed": changed[:MODEL_FEEDBACK_MAX_NAMES],
+        "established_program_is_a_position_in": "established_programs",
+        "questions_the_established_programs_answered": [
+            {"established_program": item.get("position"),
+             "question": str(item.get("question") or "")[:ESTABLISHED_QUESTION_CHARS]}
+            for item in involved
+        ],
+        "steps_the_figures_derive_from_that_both_programs_name_and_define_differently": differing[:MAX_RELATIONAL_STEPS],
+        "rule_broken": ESTABLISHED_FIGURE_RULE,
+    })
+
+
 def _size_limit_feedback(error, spec, tables, sources, diagnostics, budget, limits, max_seconds):
     """What a program that reached a size or time limit is told: the rows its steps produced.
 
@@ -4128,6 +4469,7 @@ def _evaluate_program(spec, tables, sources, total_rows, diagnostics, refused, b
                 with _locating("step_evaluation", step["op"], position):
                     result, details = _evaluate_step(step, tables, budget, limits)
             except (TabularRelationalError, TabularTransformationEvaluationError) as error:
+                _operand_readings(error, _one_input_table(step, tables))
                 if _stops_the_pass(error):
                     raise
                 findings.append(error)
@@ -4136,13 +4478,32 @@ def _evaluate_program(spec, tables, sources, total_rows, diagnostics, refused, b
             tables[step["id"]] = result
             diagnostics.append({"step_id": step["id"], "operation": step["op"], "row_count": len(result.rows), **details})
             continue
-        with _locating("step_evaluation", step["op"], position):
-            result, details = _evaluate_step(step, tables, budget, limits)
+        try:
+            with _locating("step_evaluation", step["op"], position):
+                result, details = _evaluate_step(step, tables, budget, limits)
+        except TabularTransformationEvaluationError as error:
+            _operand_readings(error, _one_input_table(step, tables))
+            raise
         tables[step["id"]] = result
         diagnostics.append({"step_id": step["id"], "operation": step["op"], "row_count": len(result.rows), **details})
     if findings:
         raise findings[0]
     final = tables[spec["result"]]
+    try:
+        return _evaluate_output(spec, final, sources, total_rows, diagnostics, budget)
+    except TabularTransformationEvaluationError as error:
+        _operand_readings(error, final)
+        raise
+
+
+def _one_input_table(step, tables):
+    """The table a step with one input reads, or None for a step that reads two or more."""
+    names = relational_step_inputs(step)
+    return tables.get(names[0]) if len(names) == 1 else None
+
+
+def _evaluate_output(spec, final, sources, total_rows, diagnostics, budget):
+    """The records a program's output writes from its result table, with their lineage and coverage."""
     records, lineage = [], []
     output_notes = {}
     with _locating("output_evaluation", "output"):
