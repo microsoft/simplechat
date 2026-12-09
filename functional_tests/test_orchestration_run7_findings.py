@@ -215,7 +215,10 @@ def test_a_plan_that_names_a_result_it_was_not_offered_is_told_which():
         "existing_result_named": "reconciliation_rows", "existing_results_offered": [],
     }
     assert "reconciliation_rows" not in json.dumps(error.value.diagnostics)
-    assert "('result_reference_untrusted', 'existing_result_unknown')" in planner_source
+    # From 1.0.148 every refusal of the planner's own plan is returned unless it is on the closed list.
+    planner = importlib.import_module("functions_orchestration_planner")
+    assert planner.plan_refusal_correctable("result_reference_untrusted", "existing_result_unknown")
+    assert "plan_refusal_correctable(code, rule)" in planner_source
     assert "feedback=getattr(exc, 'feedback', None)," in schema_source
 
 

@@ -94,6 +94,12 @@ new to this exchange, and never past the exchange's ceiling of calls.
 The planner, request resolution and the calculation program each use an exchange. The
 exchange records every call and every finding in the ledger.
 
+From 1.0.148 the planner's exchange treats every refusal of its own plan as correctable.
+A finding is recorded `not_correctable` only for the closed list
+`UNCORRECTABLE_PLAN_REFUSALS` in `functions_orchestration_planner.py`, each entry with its
+reason: the workflow context could not be loaded, the server's document kind records are
+missing, the plan contract version, and a referenced source set the route restores.
+
 A loop that resumes from a checkpoint keeps the exchange's state (its calls and the
 identities of what its author was given) in that checkpoint. The checkpoint is the authority
 a resumed step reads. The ledger is the record.

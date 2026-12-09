@@ -337,12 +337,18 @@ def test_planner_prompt_and_elicitation_repair_keep_the_same_admitted_pairs(life
 def test_planner_rejects_a_model_file_request_outside_its_actual_catalog(lifecycle):
     calls = []
     planner = importlib.import_module('functions_orchestration_planner')
+    # From 1.0.148 the unoffered capability is returned to the planner with what the request
+    # offers; naming it again ends planning, and nothing is widened.
     with pytest.raises(planner.PlannerError) as failure:
-        _planned(lifecycle, [{'kind': 'plan', **_raw_plan()}], [], calls)
+        _planned(lifecycle, [{'kind': 'plan', **_raw_plan()}, {'kind': 'plan', **_raw_plan()}], [], calls)
     assert failure.value.reason == 'invalid_plan_or_missing_requirement'
-    assert len(calls) == 1
+    assert len(calls) == 2
     context = json.loads(calls[0]['messages'][1]['content'])
     assert all(capability['id'] != 'render_file' for capability in context['capabilities'])
+    correction = calls[1]['messages'][-1]['content']
+    assert 'capabilities_this_request_offers' in correction
+    offered = json.loads(correction.split('correct every item listed): ', 1)[1])
+    assert 'render_file' not in json.dumps(offered.get('capabilities_this_request_offers', []))
     assert lifecycle.render_calls == [] and lifecycle.blobs.uploads == 0
 
 

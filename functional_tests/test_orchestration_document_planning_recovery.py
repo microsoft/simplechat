@@ -437,13 +437,24 @@ def test_new_refusals_still_stop_at_the_ceiling_on_corrections(planning, monkeyp
     assert len(planning.harness.model_calls) == 3 and len(planning.harness.replies) == 1
 
 
-def test_unavailable_capabilities_are_not_made_repairable(planning):
+def test_unavailable_capabilities_are_returned_without_widening(planning):
+    # From 1.0.148 a capability the request does not offer is returned to the planner with the
+    # capabilities it does offer; the corrected plan is checked against the same set.
+    invalid = proposal([LEFT])
+    invalid["steps"][0]["capability_id"] = "unavailable_capability"
+    kind, plan = run_plan(planning, [invalid, proposal([LEFT])])
+    assert kind == "plan" and len(planning.harness.model_calls) == 2
+    assert "unavailable_capability" not in [step["capability_id"] for step in plan["steps"]]
+    correction = planning.harness.model_calls[1]["messages"][-1]["content"]
+    assert "capabilities_this_request_offers" in correction
+
+
+def test_unavailable_capabilities_named_again_are_refused(planning):
     invalid = proposal([LEFT])
     invalid["steps"][0]["capability_id"] = "unavailable_capability"
     with pytest.raises(planning.harness.planner.PlannerError):
-        run_plan(planning, [invalid, proposal([LEFT])])
-    assert len(planning.harness.model_calls) == 1
-    assert len(planning.harness.replies) == 1
+        run_plan(planning, [invalid, deepcopy(invalid)])
+    assert len(planning.harness.model_calls) == 2
 
 
 def test_partial_mixed_source_omission_is_corrected_without_dropping_either_file(planning):
@@ -589,10 +600,11 @@ def test_required_analysis_fields_are_bounded_without_trimming(planning, count):
 @pytest.mark.parametrize("debug", [False, True])
 def test_debug_diagnostics_do_not_change_invalid_unicode_rejection(planning, debug):
     planning.debug_flags["enable_debug_logging"] = debug
+    # From 1.0.148 the refusal is returned to the planner; the same refusal again ends planning.
     raw = proposal(["\ud800"])
     with pytest.raises(planning.harness.planner.PlannerError):
-        run_plan(planning, [raw])
-    assert len(planning.harness.model_calls) == 1
+        run_plan(planning, [raw, deepcopy(raw)])
+    assert len(planning.harness.model_calls) == 2
 
 
 def test_correction_preserves_explicit_reconciled_field_requirements(planning):
