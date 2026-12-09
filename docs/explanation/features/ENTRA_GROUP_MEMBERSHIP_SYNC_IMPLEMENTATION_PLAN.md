@@ -3,7 +3,7 @@
 Planning baseline version: **1.0.127** (application) and the current deployer version
 
 - **Tracking:** [issue #2156](https://github.com/microsoft/simplechat/issues/2156)
-- **Branch:** `feature/entra-group-membership-sync`, from `origin/Development` at `13dc74cd3`
+- **Branch:** `feature/entra-group-membership-sync`, from `origin/Development` at `13dc74cd3`. `Development` is merged into it regularly; the first merge, at 1.0.142, came before implementation started.
 - **Specification:** [ENTRA_GROUP_MEMBERSHIP_SYNC_SPEC.md](./ENTRA_GROUP_MEMBERSHIP_SYNC_SPEC.md). The spec defines *what* is built and why; this plan defines the order, the files, the tests, and the gates.
 - **Proposal:** [ENTRA_GROUP_MEMBERSHIP_SYNC_PLAN.md](./ENTRA_GROUP_MEMBERSHIP_SYNC_PLAN.md)
 
@@ -16,7 +16,7 @@ Ship Entra group membership sync as specified, dark behind `enable_group_members
 - **No behavior change until a workspace attaches a group.** Every existing path behaves exactly as it does today, and the existing test suites prove it.
 - **Membership module first.** Phase 1 routes every reader of the membership arrays through one module before any storage changes.
 - **One authority.** Access is decided only by the membership module, from the workspace document and the member lists. The index never grants access.
-- **Small, complete packages.** Each work package (WP) is one pull request. It includes code, tests, the docs it touches, one version bump, and a release-notes entry.
+- **Small, complete packages.** Each work package (WP) is one pull request into the feature branch, merged after oversight review. Each finished phase reaches `Development` as one pull request. A WP includes code, tests, the docs it touches, one version bump, and a release-notes entry.
 - **Fail closed for synced access, never for stored access.** A failed lookup denies only what the member lists would have granted.
 - **Every route is inventoried.** Each new route goes in the route policy inventory and gets a transport test.
 - **Gated security work.** WPs marked **Security** need a security review before merge.
@@ -36,28 +36,45 @@ Ship Entra group membership sync as specified, dark behind `enable_group_members
 
 ### Prompt template
 
+Start a fresh chat for each WP, so the model's context holds only that WP. Fill in the placeholders.
+
 ```text
-Implement work package <WP id> from
-docs/explanation/features/ENTRA_GROUP_MEMBERSHIP_SYNC_IMPLEMENTATION_PLAN.md
-in C:\Repos\simplechatmsft, on a new branch from the latest origin/Development.
+You're implementing one work package (WP) of the Entra group membership sync feature in SimpleChat. Another agent reviews your work against the spec before it merges, so follow the plan exactly and report precisely.
 
-Read the work package, the spec sections it lists, and its "Read first" files before
-changing anything. Then follow it exactly.
+Work package: WP <id>, "<title>".
 
-Rules:
-- Change only the files the work package lists. If another file must change, stop and say why.
-- Don't change existing behavior unless the work package says to. Existing tests must keep passing.
-- Never weaken authorization, validation, or error handling. Never return exception text to clients.
-- Use the names, fields, routes, and error codes from the spec exactly.
-- Write the tests the work package lists, with assert statements. Reuse
-  functional_tests/test_support/membership_sync_fakes.py once it exists.
-- Bump VERSION in application/single_app/config.py by one patch level, and add a
-  release-notes entry for that version.
-- Run the work package's validation commands, and report each command with its result.
-- If a step is ambiguous, or a test fails for a reason outside the work package, stop and
-  report instead of guessing.
+Setup
+1. git -C C:\Repos\simplechatmsft fetch origin
+2. Create a worktree and do all your work there. Don't modify C:\Repos\simplechatmsft itself.
+   git -C C:\Repos\simplechatmsft worktree add -b entra-sync/wp-<id>-<slug> C:\Repos\simplechatmsft.worktrees\entra-sync-wp-<id> origin/feature/entra-group-membership-sync
+3. In the worktree, read:
+   - docs\explanation\features\ENTRA_GROUP_MEMBERSHIP_SYNC_IMPLEMENTATION_PLAN.md: "Working with a smaller model", the rules for the WP's phase, the WP, and "Validation commands".
+   - docs\explanation\features\ENTRA_GROUP_MEMBERSHIP_SYNC_SPEC.md: the sections the WP lists under "Spec".
+   - The .github\instructions files listed under "What to give the model".
+   - Every file and function under the WP's "Read first".
+4. Before changing anything, run the existing tests from the WP's validation commands and keep the results as your baseline.
 
-Finish with: files changed, tests added, validation results, and anything left undone.
+Rules
+- Change only the files the WP lists, using the spec's names, fields, routes, and error codes exactly. If another file must change, or a test fails for a reason outside the WP, stop and tell me why.
+- Don't change existing behavior unless the WP says to. Never weaken authorization, validation, or error handling, and never return exception text to clients.
+- Write the tests the WP lists, following the repo's functional test conventions: the header docstring with Version and Implemented in, and plain assert statements. Reuse functional_tests/test_support/membership_sync_fakes.py once it exists.
+- Bump VERSION in application/single_app/config.py by one patch level, and add a release-notes entry for that version in docs/explanation/release_notes.md.
+- If a step is ambiguous, stop and ask instead of guessing.
+
+Finish
+1. Run the WP's validation commands. Everything must pass except baseline failures.
+2. Commit with a message ending in "Refs #2156", push the branch, and open a draft pull request into feature/entra-group-membership-sync, filling in the repo's PR template. Title: "Entra sync WP <id>: <title>".
+3. End your reply with:
+
+OVERSIGHT REPORT
+- Work package:
+- Branch, commit, and pull request:
+- Files changed (lines added and removed):
+- Deviations from the WP, and why:
+- Tests added:
+- Baseline failures (before your change):
+- Validation commands and results (after your change):
+- Questions or spec ambiguities:
 ```
 
 ### Definition of done
@@ -123,6 +140,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 
 - **Spec:** Architecture overview; Access rule → Effective and stored roles. Phase 1 uses stored roles only.
 - Behavior MUST stay identical, and existing tests MUST pass unchanged.
+- Write the parity tests first, against today's functions, and confirm they pass before refactoring. Then run the same tests against the new helpers.
   - The exception is tests that pin source shape, such as the writer inventory in `functional_tests/test_group_membership_legacy_guard.py`. Update those to name the new helpers, with the same intent.
 - Cosmos SQL text that tests pin, such as `EXPECTED_DIRECTORY_QUERY` in `functional_tests/test_support/group_directory_harness.py`, MUST stay byte-identical. Build it in the module and return the same string.
 
@@ -824,13 +842,14 @@ terraform -chdir=deployers/terraform validate
 | R6 | A large first sync starves Cosmos DB throughput | Paced writes and Phase 0 measurements |
 | R7 | The approvals extension weakens existing approvals | Rules scoped to the new types, with existing approval tests unchanged |
 | R8 | A smaller model drifts from the spec | Exact names in the spec, strict WP scope, and review tiers |
-| R9 | Parallel WPs conflict on `VERSION` | One bump per PR. When merging `Development`, take the higher version and bump once ("this change moves to …"). |
+| R9 | `VERSION` conflicts between WPs, or with `Development` | One bump per PR. When merging `Development` into the feature branch, take the higher version and bump once ("this change moves to …"). |
 | R10 | The request flow is used to discover groups | No Graph call when a request is made, identical responses, and a test |
 | R11 | Index repair or workspace cleanup deletes a record that's still needed | Index records are deleted only when the record behind them is confirmed missing, and they never grant access; cleanup steps are idempotent and tested |
 | R12 | The generic approval routes act on the new approval types | `_can_user_approve` and `approve_request` refuse them, with tests on both paths |
 | R13 | A long run or job outlives its lock, and two workers write at once | Lease renewal at least every 60 seconds; writes stop when renewal fails |
 | R14 | Two admins change the same person's record at once, and one change is lost | ETag-guarded updates with retry through `update_own_record` |
 | R15 | Approvals outlive the membership they were given for | Decisions are tied to an episode, and marks never admit a leaving record |
+| R16 | The feature branch drifts from `Development` | Merge `Development` into it at least weekly and before each phase pull request |
 
 ## Checkpoints
 
@@ -841,10 +860,11 @@ terraform -chdir=deployers/terraform validate
 - **Before enabling anywhere:** Phase 10.2 and 10.3 are complete.
 - **Every WP that adds a route:** the route policy inventory is updated and a transport test is added.
 - **Every WP that adds a setting:** the docs inventory is regenerated and committed.
+- **Every finished phase:** merge `Development` into the feature branch, then open one pull request from the feature branch into `Development`.
 
 ## Decisions to confirm in review
 
-1. **PR target:** each WP lands as its own pull request into `Development`, dark behind the feature switch, rather than accumulating on the long-lived branch.
+1. **PR target (decided December 9):** WP pull requests go into `feature/entra-group-membership-sync` after oversight review. Each finished phase goes to `Development` as one pull request.
 2. **Names:** the module names, API paths, and the capability name are as listed in the spec.
 3. **WP size:** about 600 changed lines; larger WPs split as noted.
 4. **Phase 4 gate:** Phase 0.1 and 0.2 results gate Phase 4.
