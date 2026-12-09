@@ -601,6 +601,8 @@ def chat(saved_chat, monkeypatch):
         "withhold_unavailable_document_request": __import__(
             "functions_document_readiness"
         ).withhold_unavailable_document_request,
+        # The real empty read: these saved-analysis turns ask for no reply length.
+        "RequestedLengthRead": __import__("functions_requested_length").RequestedLengthRead,
     })
     names = {
         "SavedAnalysisFollowupUnsupported", "_invoke_saved_analysis_chat_reply",
