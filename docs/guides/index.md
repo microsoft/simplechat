@@ -4,7 +4,6 @@ title: "Guides"
 description: "Task-oriented guides for getting work done in SimpleChat."
 section: "Guides"
 audience: user
-version: "0.261.398"
 ---
 
 ## Start with a task
@@ -22,8 +21,8 @@ for those explanations.
 
 | Guide | What you will do | Audience |
 | --- | --- | --- |
-| [Getting started with Simple Chat]({{ '/guides/getting-started/' | relative_url }}) | Deploy Simple Chat, configure the basics, upload a document, and run the first grounded conversation. | New users and admins |
-| [What is Simple Chat]({{ '/start/about/' | relative_url }}) | Understand the platform, its major capabilities, and how teams use it. | Everyone |
+| [Getting started with SimpleChat]({{ '/guides/getting-started/' | relative_url }}) | Deploy SimpleChat, configure the basics, upload a document, and run the first grounded conversation. | New users and admins |
+| [What is SimpleChat]({{ '/start/about/' | relative_url }}) | Understand the platform, its major capabilities, and how teams use it. | Everyone |
 | [Choose a deployment path]({{ '/start/deployment-options/' | relative_url }}) | Compare deployment options before you start installing or operating SimpleChat. | Admins |
 | [FAQ]({{ '/start/faqs/' | relative_url }}) | Get quick answers to common setup, usage, and administration questions. | Everyone |
 
@@ -72,7 +71,7 @@ for those explanations.
 | --- | --- | --- |
 | [Create and manage tags]({{ '/guides/create-and-manage-tags/' | relative_url }}) | Create colored workspace tags and apply them to documents. | Workspace users |
 | [Create a file sync]({{ '/guides/create-a-file-sync/' | relative_url }}) | Connect an external file source so SimpleChat can import workspace documents. | Workspace users |
-| [Connect personal models in V2]({{ '/guides/personal-model-endpoints/' | relative_url }}) | Configure your own model resources and verify saved chat models without opening classic pages. | Workspace users |
+| [Connect your own models]({{ '/guides/personal-model-endpoints/' | relative_url }}) | Configure your own model resources and verify saved chat models without opening classic pages. | Workspace users |
 | [Manage group workspaces]({{ '/guides/manage-group-workspaces/' | relative_url }}) | Use group workspaces for shared documents, prompts, agents, actions, and workflows. | Workspace users |
 | [Use public workspaces]({{ '/guides/use-public-workspaces/' | relative_url }}) | Browse curated content shared with signed-in application users, with management rights kept separate. | Workspace users |
 | [Review approval requests]({{ '/guides/review-approval-requests/' | relative_url }}) | Find, approve, or deny requests that need reviewer action. | Workspace users |

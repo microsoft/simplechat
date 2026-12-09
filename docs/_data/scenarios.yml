@@ -1,0 +1,188 @@
+# scenarios.yml
+#
+# Outcomes people want from SimpleChat, each pointing at the page that shows
+# how to get there. The Scenarios page lists every entry; entries with
+# `home: true` also show on the home page.
+#
+# A scenario page answers four questions in this order: what you will end up
+# with, what to set up first (and who sets it up), the steps, and prompts to
+# try. Write the goal the way a person would say it.
+#
+# Fields:
+#   id:       a short name
+#   goal:     the outcome, in the reader's words
+#   summary:  one sentence on how SimpleChat gets there
+#   uses:     the capabilities involved, as readers know them
+#   setup:    who has to set it up first: user, admin, or both
+#   url:      the page that walks through it
+#   icon:     a Bootstrap Icons class
+#   group:    where the Scenarios page lists it: answers, work, or run
+#   home:     true to show it on the home page
+
+# Keep `home: true` to four.
+
+- id: first-cited-answer
+  group: answers
+  goal: Ask questions about your own documents
+  summary: Upload your files once, ask about them in plain words, and check each answer against the passage it came from.
+  uses: [Workspaces, Document search]
+  setup: admin
+  url: /scenarios/answers-from-your-documents/
+  icon: bi-quote
+  home: true
+
+- id: finished-file
+  group: work
+  goal: Turn a request into a finished file
+  summary: Describe the result you need, review the plan Orchestrate proposes, approve it, and download the file it makes.
+  uses: [Orchestrate]
+  setup: both
+  url: /scenarios/finished-file/
+  icon: bi-diagram-3
+  home: true
+
+- id: repeat-every-week
+  group: work
+  goal: Get the same briefing every week without asking again
+  summary: Save work that repeats as a workflow, give it a schedule, and read each run's result.
+  uses: [Workflows, Orchestrate]
+  setup: both
+  url: /scenarios/weekly-briefing/
+  icon: bi-calendar-week
+  home: true
+
+- id: policy-answers
+  group: answers
+  goal: Answer HR, IT, and service desk questions from your own procedures
+  summary: Put process documents in a public workspace so everyone who signs in gets cited answers from the same source.
+  uses: [Public workspaces, Document search]
+  setup: admin
+  url: /scenarios/policy-answers/
+  icon: bi-journal-text
+  home: true
+
+- id: team-library
+  group: answers
+  goal: Give your team one shared library to ask about
+  summary: Keep the team's documents in a group workspace, decide who maintains them, and let everyone ask about the same current files.
+  uses: [Group workspaces, Document search]
+  setup: user
+  url: /scenarios/team-library/
+  icon: bi-people
+
+- id: spreadsheet-numbers
+  group: answers
+  goal: Get numbers out of your spreadsheets
+  summary: Ask for totals, matches, and comparisons across Excel and CSV files, calculated from every row.
+  uses: [Document search, Orchestrate]
+  setup: both
+  url: /scenarios/numbers-from-spreadsheets/
+  icon: bi-file-earmark-spreadsheet
+
+- id: research-a-topic
+  group: answers
+  goal: Research a topic with the web and your documents
+  summary: Combine current public sources and pages you link to with what your own documents say, all cited.
+  uses: [Web search, URL Access, Deep Research]
+  setup: both
+  url: /scenarios/research-a-topic/
+  icon: bi-globe
+
+- id: assistant-for-one-job
+  group: work
+  goal: Build an assistant for one job
+  summary: Make an agent with its own instructions, documents, and tools, and share it with your team.
+  uses: [Agents, Actions]
+  setup: both
+  url: /scenarios/assistant-for-one-job/
+  icon: bi-robot
+
+- id: database-questions
+  group: work
+  goal: Ask questions about a database in plain words
+  summary: Give an agent read-only access to a database, with sample databases and demo questions to try first.
+  uses: [Agents, Actions]
+  setup: admin
+  url: /scenarios/database-questions/
+  icon: bi-database
+
+- id: email-calendar-files
+  group: work
+  goal: Work with your email, calendar, and files from chat
+  summary: Ask about your mail, meetings, OneDrive, and SharePoint, and review replies and invitations before they're sent.
+  uses: [Agents, Actions, Microsoft 365]
+  setup: both
+  url: /scenarios/email-calendar-files/
+  icon: bi-envelope
+
+- id: servicenow-tickets
+  group: work
+  goal: Work with ServiceNow tickets from chat
+  summary: Connect an agent to ServiceNow with actions so it can handle incidents, search knowledge articles, and manage assets.
+  uses: [Agents, Actions]
+  setup: admin
+  url: /guides/servicenow/
+  icon: bi-ticket-detailed
+
+- id: work-together
+  group: answers
+  goal: Work on a conversation with colleagues
+  summary: Share a chat with other people, mention them, and approve generated files before they become available.
+  uses: [Shared conversations]
+  setup: user
+  url: /guides/collaborate-in-a-conversation/
+  icon: bi-chat-square-text
+
+- id: make-images
+  group: work
+  goal: Make images for a document or deck
+  summary: Ask for an image in chat, or include images in a report that Orchestrate writes.
+  uses: [Image generation]
+  setup: both
+  url: /guides/generate-images/
+  icon: bi-image
+
+- id: keep-in-sync
+  group: work
+  goal: Keep a workspace in step with a file share
+  summary: Connect an SMB share, Azure Files, or Azure Blob Storage so new and changed files reach the workspace on a schedule.
+  uses: [File Sync, Workspaces]
+  setup: both
+  url: /guides/create-a-file-sync/
+  icon: bi-arrow-repeat
+
+- id: use-in-teams
+  group: work
+  goal: Use SimpleChat inside Microsoft Teams
+  summary: Add SimpleChat to Teams as a personal tab that signs people in with their Teams account.
+  uses: [Microsoft Teams]
+  setup: admin
+  url: /guides/microsoft-teams-app/
+  icon: bi-microsoft-teams
+
+- id: pilot-a-capability
+  group: run
+  goal: Roll out a new capability to a pilot group first
+  summary: Turn on agents, Orchestrate, workflows, or research for a small group, check it, then widen it.
+  uses: [Admin settings, App roles]
+  setup: admin
+  url: /scenarios/pilot-a-capability/
+  icon: bi-person-badge
+
+- id: content-checks
+  group: run
+  goal: Keep content checked and review what's flagged
+  summary: Check messages, replies, and uploads against your rules, and work through findings in the Review center.
+  uses: [Content Safety, Content Screening, Review center]
+  setup: admin
+  url: /scenarios/content-checks/
+  icon: bi-shield-check
+
+- id: choose-for-rollout
+  group: run
+  goal: Decide which capabilities to turn on first
+  summary: What each capability is for, what it depends on, and what to check before you turn it on for more people.
+  uses: [Admin settings]
+  setup: admin
+  url: /explanation/feature_guidance/
+  icon: bi-toggles

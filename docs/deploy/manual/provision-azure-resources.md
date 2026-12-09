@@ -2,15 +2,12 @@
 
 layout: page
 
-title: "Provision Azure Resources"
-
+title: "Provision Azure resources"
 description: "Manual setup reference for provision azure resources."
 
 section: "Deploy & Operate"
 
 permalink: /deploy/manual/provision-azure-resources/
-
-menubar: docs_menu
 
 ---
 
@@ -20,7 +17,6 @@ menubar: docs_menu
 
 
 
-## Provision Azure Resources
 
 
 

@@ -1,0 +1,38 @@
+# Reference: exact details to look up once you know what you need.
+groups:
+  - title: Build and integrate
+    summary: Actions, APIs, and connecting other applications.
+    links:
+      - title: Actions
+        url: /reference/actions/
+        match: /reference/actions/
+      - title: REST API
+        url: /reference/api_reference/
+      - title: External applications
+        url: /reference/external-applications/
+      - title: Application workflows
+        url: /reference/application-workflows/
+      - title: Logging tags
+        url: /reference/logging-tags/
+
+  - title: Settings and features
+    summary: Every setting and every capability, in one place each.
+    links:
+      - title: Admin configuration reference
+        url: /admin_configuration/
+      - title: Chat interface controls
+        url: /reference/chat-controls/
+      - title: Feature map
+        url: /features/
+        match: /features/
+      - title: Features reference
+        url: /reference/features/
+
+  - title: Releases
+    summary: What changed in each version.
+    links:
+      - title: Release notes
+        url: /explanation/release_notes/
+        match: /explanation/release-notes/
+      - title: Archived release notes
+        url: /explanation/archive_release_notes/

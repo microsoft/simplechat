@@ -7,9 +7,6 @@ audience: admin
 admin_tab: governance
 ---
 
-
-# Governance settings
-
 ## What this group controls
 
 Governance decides who may use what is configured inside SimpleChat. Entra sign-in
@@ -27,8 +24,6 @@ It covers four things:
 - **Inbound MCP source governance**: who may use SimpleChat as an MCP server from an
   external client.
 
-{% include media.html id="slide-governance" %}
-
 Read these as separate decisions: enabling a capability does not authorize a
 source, an allowed MCP destination does not grant its credentials, and access
 to a tool does not approve every operation it can perform. Configure the
@@ -43,8 +38,6 @@ connection for one team, or stop a known person from using an action type, witho
 switching the feature off for everyone else.
 
 {% include media.html src="admin/governance-overview.png" alt="Screenshot placeholder for the Governance group in Admin Settings." title="Governance settings" capture="Capture the Governance group in Admin Settings showing its tabs." %}
-
-{% include media.html type="video" title="Governance settings walkthrough" poster="video-posters/admin-governance.png" capture="Recording planned. Walk through each tab in the Governance group and explain when to change each setting." %}
 
 ## How a request is checked
 

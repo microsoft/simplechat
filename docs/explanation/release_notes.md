@@ -2,6 +2,46 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.138)**
+
+#### New Features
+
+*   **Scenarios Start From A Goal And Walk Through It**
+    *   Twelve scenario pages answer "I want to get this done; how?": cited answers from your own documents, a team library, HR, IT and service desk answers, numbers from spreadsheets, research with the web, an assistant for one job, database questions, email and calendar, a finished file, a weekly briefing, a pilot rollout, and content checks.
+    *   Each page says what you end up with, what an admin sets up and what you do, the steps with links to the guides, and prompts to try. A diagram drawn in the site's own style shows how the parts connect, left to right on a wide screen and top to bottom on a phone.
+    *   The Scenarios page lists 18 goals in three groups: find answers, get work done, and run SimpleChat. The sample database and procedure pages now list their files and link to the scenario that uses them.
+    *   (Ref: `docs/scenarios/`, `docs/scenarios/_map.html`, `docs/_data/scenarios.yml`, `docs/_data/nav/scenarios.yml`, `docs/explanation/scenarios/`)
+
+*   **FAQ Answers What SimpleChat Can Do And Who Sets It Up**
+    *   A new FAQ topic, "What SimpleChat can do for you", has ten questions about goals, each pointing to its scenario. Five new rollout questions cover what works right after deployment, who sets up what, piloting with app roles, who can build agents, and what a public workspace is.
+    *   The questions also appear on the scenario and guide pages they are about. Twelve video spots and six screenshots for the scenarios are listed on the media status page.
+    *   (Ref: `docs/_data/faq/goals.yml`, `docs/_data/faq/rollout.yml`, `docs/_data/faq_topics.yml`, `docs/start/faqs.md`, `docs/_data/video_slots.yml`)
+
+### **(v1.0.134)**
+
+#### New Features
+
+*   **Documentation Site Rebuilt Around Seven Sections, With Scenarios, An FAQ And Community Calls**
+    *   The site now has seven sections: Get started, Use, Scenarios, Administer, Deploy and operate, Reference, and Community. They are defined once, and the top bar, sidebar, breadcrumbs and search all read the same data. The sidebar opens on the current page's section.
+    *   Every page has the same shell: a breadcrumb, one title, a short summary, the page's videos under the title, and "Questions about this" at the end.
+    *   Scenarios lists seven outcomes in the reader's words, who has to set each one up, and the page that walks through it. The FAQ's 13 questions also appear on the pages they are about. Community collects the community calls and overview videos, and the architecture page has a drawn diagram.
+    *   Old URLs redirect to their new pages.
+    *   (Ref: `docs/_data/nav_sections.yml`, `docs/_data/nav/`, `docs/_data/faq/`, `docs/_data/scenarios.yml`, `docs/_includes/topbar.html`, `docs/_includes/sidenav.html`, `DOCUMENTATION_SITE_1_0_REDESIGN.md`, `test_docs_redesign_media_and_nav.py`)
+
+*   **Documentation Videos Show As Cards, And Reader Pages Show No Placeholders**
+    *   Ten YouTube videos (seven community calls, two overviews and one how-to) show as cards drawn by the docs. Nothing loads from YouTube until a reader opens one.
+    *   Pages no longer show placeholder cards for missing screenshots or videos. The 44 planned video spots and 66 missing screenshots are listed on the maintainers' media status page, with where each one goes and what it should show. `scripts/build_docs_media_worklist.py` rebuilds that list.
+    *   Every screenshot uses one frame and the same click-to-enlarge viewer. Presentation slides no longer appear on doc pages.
+    *   (Ref: `docs/_data/videos.yml`, `docs/_data/video_slots.yml`, `docs/_data/media_worklist.yml`, `docs/_includes/video-card.html`, `docs/contributing/media-status.md`, `scripts/build_docs_media_worklist.py`)
+
+#### User Interface Enhancements
+
+*   **Documentation Pages Fit Phones And Keep Hidden Links Out Of Reach**
+    *   61 pages no longer show their title twice.
+    *   On phones the closed menu is hidden as well as moved off-screen, so keyboard and screen reader users no longer land on links they cannot see.
+    *   Long URLs, file names and setting names wrap instead of widening the page. All 442 reader pages fit at 390 and 360 pixels wide.
+    *   (Ref: `docs/assets/css/main.scss`, `docs/_layouts/page.html`, `test_docs_showcase_pages.py`, `test_docs_site_responsive.js`)
+
 ### **(v1.0.133)**
 
 #### Bug Fixes

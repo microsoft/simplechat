@@ -1,7 +1,7 @@
 ---
 layout: page
 title: "Search"
-description: "Search the Simple Chat documentation."
+description: "Search the SimpleChat documentation."
 section: "Search"
 permalink: /search/
 hide_toc: true

@@ -1,13 +1,16 @@
 // test_docs_site_responsive.js
 /**
- * Responsive and search verification for the Simple Chat documentation site.
+ * Responsive and search verification for the SimpleChat documentation site.
  *
- * Version: 0.250.230
+ * Version: 1.0.134
  * Implemented in: 0.250.230
+ * Updated in: 1.0.134
  *
  * Verifies that the redesigned documentation site works on phone, tablet, and
- * desktop viewports, that search is reachable and functional at every size, and
- * that wide content such as settings tables does not overflow horizontally.
+ * desktop viewports, that search and navigation are reachable and functional at
+ * every size, that wide content such as settings tables and the architecture
+ * diagram does not overflow horizontally, and that readers never see a media
+ * placeholder while the maintainers' media status page lists what is missing.
  *
  * The site is served from a local static server. Because the site is published
  * under the /simplechat baseurl, the server root must expose the built site at
@@ -35,6 +38,11 @@ const PAGES = [
     { name: "home", path: "/" },
     { name: "admin-index", path: "/admin/" },
     { name: "admin-knowledge", path: "/admin/knowledge/" },
+    { name: "guide", path: "/guides/add-documents/" },
+    { name: "architecture", path: "/explanation/architecture/" },
+    { name: "scenarios", path: "/scenarios/" },
+    { name: "community", path: "/community/" },
+    { name: "faq", path: "/start/faqs/" },
     { name: "release-notes", path: "/explanation/release_notes/" },
     { name: "search", path: "/search/" },
     { name: "media-status", path: "/contributing/media-status/" }
@@ -132,15 +140,18 @@ async function checkNavReachable(page, viewport, pageName) {
 
         return {
             sidebar: isVisible(document.getElementById("sidebar-nav")),
-            toggle: isVisible(document.getElementById("docs-mobile-menu-toggle"))
+            toggle: isVisible(document.getElementById("docs-mobile-menu-toggle")),
+            topbar: isVisible(document.querySelector(".docs-topbar-nav"))
         };
     });
 
-    const ok = reachable.sidebar || reachable.toggle;
+    // Doc pages show the sidebar from 1200px; the home page and section landing
+    // pages show the top-bar sections instead; smaller screens show the menu button.
+    const ok = reachable.sidebar || reachable.toggle || reachable.topbar;
     record(
         ok,
         `[${viewport.name}] ${pageName}: navigation is reachable`,
-        ok ? "" : "neither the sidebar nor the mobile menu toggle is visible"
+        ok ? "" : "none of the sidebar, the top-bar sections, or the menu button is visible"
     );
 }
 
@@ -209,31 +220,63 @@ async function checkMobileSearchSheet(browser) {
     await context.close();
 }
 
-async function checkMediaPlaceholders(browser) {
+async function checkNoMediaPlaceholders(browser) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
 
-    // Use a group page that still has unfilled media slots, so the placeholder
-    // rendering path is genuinely exercised.
-    await page.goto(`${BASE_URL}/admin/backup-recovery/`, { waitUntil: "domcontentloaded" });
+    // These pages still have screenshot and video spots without media, so a
+    // regression would show a placeholder here first.
+    const readerPages = ["/admin/backup-recovery/", "/guides/create-a-workflow/", "/guides/admin-first-configuration/"];
+    for (const readerPage of readerPages) {
+        const response = await page.goto(`${BASE_URL}${readerPage}`, { waitUntil: "domcontentloaded" });
+        if (!response || !response.ok()) {
+            record(false, `${readerPage}: page loads`,
+                `status ${response ? response.status() : "no response"}`);
+            continue;
+        }
+        const found = await page.evaluate(() => ({
+            cards: document.querySelectorAll(
+                ".docs-media--placeholder, .docs-media--video-planned, .docs-media-placeholder-path"
+            ).length,
+            text: /Screenshot planned|Recording planned|Video coming soon/i.test(document.body.innerText)
+        }));
+        const ok = found.cards === 0 && !found.text;
+        record(ok, `${readerPage}: readers see no media placeholder`,
+            ok ? "" : `${found.cards} placeholder elements, planned-media text: ${found.text}`);
+    }
 
-    const counts = await page.evaluate(() => ({
-        placeholders: document.querySelectorAll(".docs-media--placeholder").length,
-        videoPlanned: document.querySelectorAll(".docs-media--video-planned").length,
-        pathHints: Array.from(document.querySelectorAll(".docs-media-placeholder-path code"))
-            .map((node) => node.textContent.trim())
-            .slice(0, 3)
-    }));
-
-    record(counts.placeholders > 0, "media placeholders render on admin pages",
-        counts.placeholders > 0 ? "" : "no placeholder cards found");
-    record(counts.videoPlanned > 0, "video placeholder renders its planned state",
-        counts.videoPlanned > 0 ? "" : "no video-planned card found");
-    record(counts.pathHints.length > 0, "placeholder names the exact file to create",
-        counts.pathHints.length > 0 ? "" : "no expected-path hint rendered");
-
-    if (counts.pathHints.length > 0) {
-        console.log(`    expected asset paths: ${counts.pathHints.join(", ")}`);
+    // The maintainers' page lists what is still missing and where it goes.
+    await page.goto(`${BASE_URL}/contributing/media-status/`, { waitUntil: "domcontentloaded" });
+    const listed = await page.evaluate(() => {
+        const firstTableAfter = (id) => {
+            let node = document.getElementById(id);
+            while (node && node.nextElementSibling) {
+                node = node.nextElementSibling;
+                if (node.tagName === "H2") {
+                    return null;
+                }
+                const table = node.tagName === "TABLE" ? node : node.querySelector("table");
+                if (table) {
+                    return table;
+                }
+            }
+            return null;
+        };
+        const videos = firstTableAfter("videos-still-needed");
+        return {
+            videos: videos ? videos.querySelectorAll("tbody tr").length : 0,
+            files: Array.from(document.querySelectorAll("code"))
+                .map((node) => node.textContent.trim())
+                .filter((text) => /^docs\/images\/.+\.(png|gif|jpe?g)$/.test(text))
+                .slice(0, 3)
+        };
+    });
+    record(listed.videos > 0, "media status lists the videos still needed",
+        listed.videos > 0 ? "" : "no rows under Videos still needed");
+    record(listed.files.length > 0, "media status names the screenshot files to add",
+        listed.files.length > 0 ? "" : "no docs/images/... file paths listed");
+    if (listed.files.length > 0) {
+        console.log(`    screenshot files to add: ${listed.files.join(", ")}`);
     }
 
     await context.close();
@@ -297,7 +340,7 @@ async function main() {
     console.log("\nFunctional checks");
     await checkSearchWorks(browser);
     await checkMobileSearchSheet(browser);
-    await checkMediaPlaceholders(browser);
+    await checkNoMediaPlaceholders(browser);
     await checkNoCdnAssets(browser);
 
     await browser.close();

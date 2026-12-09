@@ -1,75 +1,97 @@
 ---
 layout: default
 ---
+{%- comment -%}
+page.html: every documentation page.
 
-<div class="docs-page-shell">
-    <div class="docs-page-primary">
-        <article class="page-content docs-article">
-            <nav class="docs-breadcrumb" aria-label="Breadcrumb">
-                <a href="{{ '/' | relative_url }}">Docs</a>
-                {% if page.section %}
+The sidebar shows all sections with the current one open. The header holds
+the breadcrumb, the title, and one lede sentence, then any videos placed on
+this page in _data/videos.yml. Questions from _data/faq that name this page
+close the article. Older layouts (feature, showcase-page, latest-release-*)
+render through this one, so every page shares one header and one frame.
+{%- endcomment -%}
+
+{%- comment -%} Layouts render before default.html, so look up the section here for the sidebar and breadcrumb. {%- endcomment -%}
+{%- include nav-lookup.html -%}
+{%- assign doc_title = page.title -%}
+{%- assign doc_lede = page.description -%}
+{%- assign doc_wide = page.wide_body -%}
+
+{%- if page.collection == 'features' -%}
+    {%- assign doc_feature = site.data.features[page.slug] -%}
+    {%- assign doc_title = doc_feature.name | default: page.title -%}
+    {%- assign doc_lede = doc_feature.summary | default: page.description -%}
+{%- elsif page.layout == 'latest-release-feature' -%}
+    {%- assign doc_key = page.name | split: '.' | first -%}
+    {%- assign doc_meta = site.data.latest_release_features.lookup[doc_key] -%}
+    {%- assign doc_lede = doc_meta.summary | default: page.description -%}
+{%- elsif page.layout == 'latest-release-index' -%}
+    {%- assign doc_wide = true -%}
+{%- endif -%}
+
+<div class="docs-doc">
+    {% include sidenav.html %}
+
+    <main class="docs-doc-main" id="main-content">
+        <nav class="docs-crumbs" aria-label="Breadcrumb">
+            <a href="{{ '/' | relative_url }}">Docs</a>
+            {%- if nav_section and page.url != '/' -%}
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                {%- if nav_section.url == page.url -%}
+                    <span aria-current="page">{{ nav_section.title }}</span>
+                {%- else -%}
+                    <a href="{{ nav_section.url | relative_url }}">{{ nav_section.title }}</a>
+                {%- endif -%}
+                {%- if nav_group and nav_group.title != nav_section.title -%}
                     <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                    <span>{{ page.section }}</span>
-                {% endif %}
-                {% if page.title %}
-                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                    <span aria-current="page">{{ page.title }}</span>
-                {% endif %}
-            </nav>
+                    <span>{{ nav_group.title }}</span>
+                {%- endif -%}
+            {%- endif -%}
+        </nav>
 
-            {% if page.title %}
-                <header class="docs-content-header page-header">
-                    <h1 class="page-title">{{ page.title }}</h1>
-                    {% if page.description %}
-                        <p class="page-description">{{ page.description }}</p>
-                    {% endif %}
-                    {% if page.date %}
-                        <p class="page-meta">
-                            <small>
-                                <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
-                                {{ page.date | date: "%B %d, %Y" }}
-                                {% if page.author %}
-                                    by {{ page.author }}
-                                {% endif %}
-                            </small>
-                        </p>
-                    {% endif %}
-                </header>
-            {% endif %}
+        {%- if doc_title -%}
+        <header class="docs-doc-head">
+            <h1>{{ doc_title }}</h1>
+            {%- if doc_lede -%}<p class="docs-lede">{{ doc_lede }}</p>{%- endif -%}
+            {%- if page.applies_to -%}
+            <p class="docs-doc-meta"><span class="docs-tag"><i class="bi bi-check2-circle" aria-hidden="true"></i>Applies to {{ page.applies_to }}</span></p>
+            {%- endif -%}
+        </header>
+        {%- endif -%}
 
-            <div class="page-body docs-prose">
+        {% include page-videos.html %}
+
+        {%- comment -%} A figure wider than the prose column, named in front matter as lead_figure. {%- endcomment -%}
+        {%- if page.lead_figure -%}
+        <div class="docs-doc-figure">{% include {{ page.lead_figure }} %}</div>
+        {%- endif -%}
+
+        <div class="docs-doc-body{% if doc_wide or page.hide_toc %} docs-doc-body--wide{% endif %}">
+            <article class="docs-prose page-body">
                 {{ content }}
-            </div>
-
-            {% if page.show_nav and page.nav_links %}
-                <nav class="page-navigation mt-5" aria-label="Page navigation">
-                    <div class="row g-3">
-                        {% if page.nav_links.prev %}
-                            <div class="col-md-6">
-                                <a href="{{ page.nav_links.prev.url | relative_url }}" class="btn btn-outline-primary">
-                                    <i class="bi bi-arrow-left me-2" aria-hidden="true"></i>{{ page.nav_links.prev.title }}
-                                </a>
-                            </div>
-                        {% endif %}
-                        {% if page.nav_links.next %}
-                            <div class="col-md-6 text-md-end">
-                                <a href="{{ page.nav_links.next.url | relative_url }}" class="btn btn-outline-primary">
-                                    {{ page.nav_links.next.title }}<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i>
-                                </a>
-                            </div>
-                        {% endif %}
-                    </div>
+                {% include page-faq.html %}
+                {%- if page.nav_links.prev or page.nav_links.next -%}
+                <nav class="docs-next" aria-label="Previous and next">
+                    {%- if page.nav_links.prev -%}
+                    <a href="{{ page.nav_links.prev.url | relative_url }}" rel="prev"><span>Previous</span>{{ page.nav_links.prev.title }}</a>
+                    {%- endif -%}
+                    {%- if page.nav_links.next -%}
+                    <a class="docs-next-forward" href="{{ page.nav_links.next.url | relative_url }}" rel="next"><span>Next</span>{{ page.nav_links.next.title }}</a>
+                    {%- endif -%}
                 </nav>
-            {% endif %}
-        </article>
-    </div>
+                {%- endif -%}
+            </article>
 
-    {% unless page.hide_toc %}
-        <aside class="docs-on-this-page d-none" data-docs-toc="true" aria-label="On this page">
-            <div class="docs-on-this-page-inner">
-                <h2>On this page</h2>
-                <nav data-docs-toc-links="true"></nav>
-            </div>
-        </aside>
-    {% endunless %}
+            {%- unless doc_wide or page.hide_toc -%}
+            <aside class="docs-on-this-page d-none" data-docs-toc="true" aria-label="On this page">
+                <div class="docs-on-this-page-inner">
+                    <h2>On this page</h2>
+                    <nav data-docs-toc-links="true"></nav>
+                </div>
+            </aside>
+            {%- endunless -%}
+        </div>
+
+        {% include site-footer.html %}
+    </main>
 </div>

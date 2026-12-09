@@ -1,0 +1,63 @@
+# nav_sections.yml
+#
+# The documentation's top-level sections, in the order the top bar shows them.
+# Each section's groups and links live in _data/nav/<id>.yml, so work on one
+# section never edits another section's file.
+#
+# Fields:
+#   id:        matches the file name in _data/nav/
+#   title:     the label in the top bar, the sidebar, breadcrumbs, and search
+#   url:       the section's landing page
+#   icon:      Bootstrap Icons class for landing-page tiles
+#   summary:   one sentence for landing pages and the home page
+#   prefixes:  URL prefixes that belong to the section when a page is not
+#              listed in its nav file (the longest matching prefix wins)
+
+- id: start
+  title: Get started
+  url: /start/
+  icon: bi-signpost-2
+  summary: What SimpleChat is, how it fits together, and your first deployment.
+  prefixes: [/start/, /latest-release/]
+
+- id: use
+  title: Use
+  url: /use/
+  icon: bi-chat-square-text
+  summary: Ask questions, work with documents, and run agents, plans, and workflows.
+  prefixes: [/use/, /guides/, /tutorials/, /how-to/]
+
+- id: scenarios
+  title: Scenarios
+  url: /scenarios/
+  icon: bi-lightbulb
+  summary: Pick an outcome you want and see what to set up and how to get there.
+  prefixes: [/scenarios/, /explanation/scenarios/]
+
+- id: administer
+  title: Administer
+  url: /admin/
+  icon: bi-sliders
+  summary: Connect models, set up workspaces and sign-in, and govern what people can do.
+  prefixes: [/admin/]
+
+- id: deploy
+  title: Deploy and operate
+  url: /deploy/
+  icon: bi-cloud-arrow-up
+  summary: Run SimpleChat in your Azure subscription and keep it healthy.
+  prefixes: [/deploy/, /reference/deploy/, /troubleshooting/]
+
+- id: reference
+  title: Reference
+  url: /reference/
+  icon: bi-braces
+  summary: Actions, APIs, settings, features, and release notes.
+  prefixes: [/reference/, /features/, /explanation/]
+
+- id: community
+  title: Community
+  url: /community/
+  icon: bi-people
+  summary: Community calls, videos, and how to get help or contribute.
+  prefixes: [/community/, /contributing/]

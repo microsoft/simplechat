@@ -1,15 +1,8 @@
 ---
 layout: showcase-page
-title: "Feature Guidance"
+title: "Feature guidance"
 permalink: /explanation/feature_guidance/
-menubar: docs_menu
-accent: orange
-eyebrow: "Explanation"
 description: "Choose a capability rollout by its dependencies, access and data paths, operating responsibilities, and readiness checks."
-version: "0.261.398"
-hero_icons: ["bi-grid-1x2", "bi-signpost-split", "bi-stars"]
-hero_pills: ["Foundational features first", "Dependency-aware rollout", "Optional packs after the core loop works"]
-hero_links: [{ label: "Features overview", url: "/features/", style: "primary" }, { label: "Admin configuration", url: "/admin/", style: "secondary" }]
 order: 130
 category: Explanation
 ---
@@ -18,7 +11,7 @@ Choose features by the work people need to do, then verify the dependencies and
 operating process. A capability being available is different from its services,
 permissions, review queues, and support arrangements being ready.
 
-This guidance accompanies the **0.261.398** capability snapshot. Use the
+Use the
 [feature catalog]({{ '/features/' | relative_url }}) for the capability stories
 and the [features reference]({{ '/reference/features/' | relative_url }}) for
 their service and configuration map.
@@ -28,8 +21,6 @@ their service and configuration map.
 Prove that a user can sign in, reach the intended model, upload a suitable
 document, and inspect a grounded answer. Choose the audience for that knowledge
 before adding more content.
-
-{% include media.html id="slide-workspace-scopes" %}
 
 Personal workspaces support private working material; group workspaces support
 membership-based collaboration; public workspaces offer curated knowledge to
@@ -45,8 +36,6 @@ see the source.
 
 Decide the permitted users, sources, and destinations before opening a capability
 widely. A successful connection test does not settle those access decisions.
-
-{% include media.html id="slide-governance" %}
 
 Use [Governance settings]({{ '/admin/governance/' | relative_url }}) to review
 capability and delegated item access alongside approved tools and destinations.

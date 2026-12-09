@@ -10,13 +10,6 @@ redirect_from:
   - /admin/workspace-identities/
 ---
 
-
-# Security settings
-
-## What this group controls
-
-Security covers access roles, Key Vault integration, Content Safety, idle session behavior, Front Door-aware network URLs, and the message shown to rate limited users.
-
 ## Why it matters
 
 This group protects who can enter the app, what secrets the app can use, what content is blocked, and which hostnames are trusted for redirects. Treat changes as security controls.
@@ -24,8 +17,6 @@ This group protects who can enter the app, what secrets the app can use, what co
 {% include media.html src="admin-settings/security.png" alt="Screenshot of the Security group in Admin Settings." title="Security settings" %}
 
 {% include media.html src="admin-settings/safety.png" alt="Screenshot of the Security group in Admin Settings." title="Security settings" %}
-
-{% include media.html type="video" title="Security settings walkthrough" poster="video-posters/admin-security.png" capture="Recording planned. Walk through each tab in the Security group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -37,15 +28,11 @@ This group protects who can enter the app, what secrets the app can use, what co
 
 Everything on this tab decides who gets in and what they can reach once they are in. It is deliberately separate from Content Safety, which governs what may be said by someone already inside.
 
-{% include media.html id="slide-identity-and-access" %}
-
 Signing in does not confer access to every workspace, model endpoint, or
 external source. Application roles, workspace membership, governance, and
 the connected service's own permissions each retain their part of the decision.
 
 SimpleChat recognises a general `Admin` role and a set of narrower Entra app roles. By default the narrower roles are not required, so anyone holding `Admin` can reach every admin surface and signed-in users can use enabled features subject to workspace, source, and governance permissions. Requiring a role further narrows that access.
-
-### Permissions {#permissions-section}
 
 ### Permissions {#permissions-section}
 
@@ -211,12 +198,10 @@ before you delete it.
 
 ## Content Screening {#content-screening}
 
-{% include media.html id="slide-safety-and-screening" %}
-
-This illustration combines distinct, optional controls. Configure the
-screening rules, Content Safety connection, input and output checkpoints,
-and failure behavior explicitly; turning on one scanner does not enable
-every check pictured.
+Content screening is made of separate, optional controls. Configure the
+screening rules, the Content Safety connection, the input and output
+checkpoints, and the failure behavior one at a time; turning on one scanner
+doesn't turn on the others.
 
 ### Policies and scans {#content-screening-section}
 

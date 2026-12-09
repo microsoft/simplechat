@@ -7,8 +7,6 @@ section: "Latest Release"
 
 This page mirrors the curated in-app Latest Features experience for SimpleChat v1.0.0, keeps the v0.261.001 feature set in Previous Release, and preserves the v0.250.001 and v0.239.001-v0.241.007 highlights in the archive below it.
 
-{% include media.html id="simplechat-1-0-overview" %}
-
 ## Admin Setup and User View
 
 Admins control whether Latest Features are visible from the Support menu and can choose which current-release cards are shared with end users. Turn the destination on with **Enable Latest Features Destination** under **Admin Settings > Help > Support Menu**, then review the cards end users will see under **Admin Settings > Help > User-Facing Latest Features**.

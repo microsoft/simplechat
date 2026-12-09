@@ -1,28 +1,9 @@
 ---
 layout: showcase-page
-title: "Application Workflows"
+title: "Application workflows"
 section: "Reference"
 permalink: /reference/application-workflows/
-menubar: docs_menu
-accent: violet
-eyebrow: "How Requests Move"
 description: "Follow document ingestion, configurable content checks, and the complete eight-stage grounded request with its separate data-use qualification."
-version: "0.261.398"
-hero_icons:
-  - bi-shield-check
-  - bi-arrow-repeat
-  - bi-diagram-2
-hero_pills:
-  - Configurable content checks
-  - Search-ready document processing
-  - Eight-stage grounded request
-hero_links:
-  - label: Review features
-    url: /features/
-    style: primary
-  - label: Open troubleshooting
-    url: /troubleshooting/
-    style: secondary
 redirect_from:
   - /application_workflows/
 ---
@@ -32,16 +13,13 @@ explain where content goes, when configured checks can intervene, and how source
 material becomes a grounded answer. For saved, repeatable automations instead,
 see [Create a workflow]({{ '/guides/create-a-workflow/' | relative_url }}).
 
-The full-slide illustrations reflect capability snapshot **0.261.398**. They
-show logical responsibilities, not a tracing contract or proof that every
-deployment uses identical services, checks, or network paths.
+These pipelines describe responsibilities, not a tracing contract: not every
+deployment uses the same services, checks, or network paths.
 
 ## Content Safety Workflow
 
 Administrators choose the checks and review behavior appropriate to their
 deployment. There is no single always-on gate that proves all content safe.
-
-{% include media.html id="slide-safety-and-screening" %}
 
 Keep three different mechanisms separate:
 
@@ -76,8 +54,6 @@ publication steps finish. This applies to authorized workspace uploads and the
 document paths available through chat; choosing a public workspace still means
 sharing with signed-in application users.
 
-{% include media.html id="slide-feed-anything-get-knowledge" %}
-
 1. A user uploads a supported file into a scope where they have permission.
 2. The backend identifies the format and chooses its extraction path. Office
    and text formats can use internal parsers; PDF/image paths use configured
@@ -111,8 +87,8 @@ and [Knowledge settings]({{ '/admin/knowledge/#extraction' | relative_url }}).
 
 ## Grounded chat request walkthrough
 
-The following **eight numbered stages** follow one illustrative workspace-grounded
-question. The additional data-use slide qualifies model execution; it is not a
+The following **eight numbered stages** follow one example workspace-grounded
+question. The data-use note after stage 6 qualifies model execution; it is not a
 ninth request stage. The sequence explains information movement rather than the
 exact order of every application hook: configured input checks run before the
 downstream model or action, and reply checks operate on the returned text.
@@ -123,44 +99,32 @@ The signed-in user sends a question in a conversation with the desired context.
 The application still checks access to the selected workspace and sources.
 Scope selection is not permission to read every document in the deployment.
 
-{% include media.html id="slide-grounded-request-user" %}
-
 ### 2. Retrieve relevant workspace evidence
 
-Simple Chat uses the question to search authorized workspace knowledge. Selected
+SimpleChat uses the question to search authorized workspace knowledge. Selected
 documents, scope, and filters constrain the candidates. Hybrid retrieval returns
 relevant excerpts and metadata; it is not an exhaustive analysis of every source.
-The slide's agency boundary is illustrative, not a guarantee about optional
-external connections.
-
-{% include media.html id="slide-grounded-request-search" %}
 
 ### 3. Assemble the model context
 
 The application combines the current message, retrieved excerpts, and applicable
 conversation history within the model's context limits. The model does not
-remember previous calls on its own. The pictured completion request illustrates
-the responsibility; the configured connection determines the actual API contract.
-
-{% include media.html id="slide-grounded-request-context" %}
+remember previous calls on its own. The configured connection determines the
+actual API contract.
 
 ### 4. Apply the configured content checks
 
 Provider filtering and application checks are distinct. Azure model services
-apply their configured filters; Simple Chat can add Content Safety and Content
-Screening at selected checkpoints. The checkmark does not mean every service,
-attachment, or operation receives the same inspection.
-
-{% include media.html id="slide-grounded-request-content-checks" %}
+apply their configured filters; SimpleChat can add Content Safety and Content
+Screening at selected checkpoints. Not every service, attachment, or operation
+receives the same inspection.
 
 ### 5. Account for provider monitoring and retention
 
 Abuse-monitoring and retention arrangements depend on the selected Azure service,
 model, cloud, deployment, and approved arrangements. Confirm the current terms
-for that environment rather than inferring a universal retention period or
-monitoring exemption from this diagram.
-
-{% include media.html id="slide-grounded-request-provider-monitoring" %}
+for that environment rather than assuming a universal retention period or
+monitoring exemption.
 
 Application conversation storage is a separate lifecycle, configured through
 [Data Lifecycle settings]({{ '/admin/data-lifecycle/' | relative_url }}).
@@ -172,16 +136,12 @@ generates a response. Retrieved passages support the answer, but model execution
 does not independently verify every source or guarantee that all relevant
 material was retrieved.
 
-{% include media.html id="slide-grounded-request-model" %}
-
 ### Data-use qualification
 
-This separate slide qualifies stage 6. Review provider data-use terms for the
+This note qualifies stage 6. Review provider data-use terms for the
 selected service and deployment, identify which optional connections receive
 request content, and define application retention and access independently.
 It is not a deployment-wide training-data policy or a data-residency guarantee.
-
-{% include media.html id="slide-grounded-request-data-use" %}
 
 The [architecture data paths]({{ '/explanation/architecture/#data-flow-and-processing' | relative_url }})
 and [Governance settings]({{ '/admin/governance/' | relative_url }}) help review
@@ -189,20 +149,16 @@ the destinations separately from the application's own records.
 
 ### 7. Return the model response
 
-The model returns its answer to Simple Chat. If reply checks are enabled, the
+The model returns its answer to SimpleChat. If reply checks are enabled, the
 configured display and failure behavior determines whether text is held before
 display or streamed provisionally and checked at completion.
 
-{% include media.html id="slide-grounded-request-response" %}
-
 ### 8. Present the answer and supporting material
 
-Simple Chat presents the answer in the conversation. Inspect the available
+SimpleChat presents the answer in the conversation. Inspect the available
 citations and source details before relying on a conclusion. Displaying an
 answer is not a correctness guarantee, and source access or freshness can change
 after the answer was produced.
-
-{% include media.html id="slide-grounded-request-delivery" %}
 
 Use [Message details and sources]({{ '/features/message-details/' | relative_url }})
 and [Conversation details]({{ '/features/conversation-details/' | relative_url }})

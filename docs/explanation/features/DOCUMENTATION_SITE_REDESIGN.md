@@ -8,6 +8,10 @@ and to add a maintainable place for screenshots and videos.
 
 **Implemented in version:** 0.250.230
 
+The 1.0.134 redesign replaced this page's navigation, page shell, and visible
+media placeholders; see
+[DOCUMENTATION_SITE_1_0_REDESIGN.md](DOCUMENTATION_SITE_1_0_REDESIGN.md).
+
 ## The problems this addressed
 
 Every item below was measured against the live site or the `docs/` tree before

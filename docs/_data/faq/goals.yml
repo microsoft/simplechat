@@ -1,0 +1,147 @@
+# Questions people ask when deciding whether SimpleChat fits a goal.
+#
+# Each answer points to the scenario that walks through the goal, and its
+# `pages` list shows the question on that scenario and its main guides.
+# Fields are described in rollout.yml.
+
+- id: start-from-a-goal
+  q: Where do I start if I know what I want done but not which feature does it?
+  a: >-
+    Start from **Scenarios**. Each one names a result, such as cited answers
+    from your documents, a weekly briefing, or a finished report, then says
+    what has to be set up, who sets it up, the steps, and prompts to try.
+  links:
+    - { title: "All scenarios", url: /scenarios/ }
+  pages:
+    - /start/about/
+    - /scenarios/
+
+- id: answers-show-their-sources
+  q: Can SimpleChat answer from our own documents and show where each answer came from?
+  a: >-
+    Yes. Documents in a personal, group, or public workspace are searched when
+    you choose them in chat, and the answer cites the documents and passages it
+    used. With Enhanced Citations on, a citation opens the original file at the
+    right page.
+  links:
+    - { title: "Ask questions about your own documents", url: /scenarios/answers-from-your-documents/ }
+    - { title: "Upload and manage documents", url: /guides/upload-and-manage-documents/ }
+  pages:
+    - /scenarios/answers-from-your-documents/
+    - /scenarios/team-library/
+    - /guides/upload-and-manage-documents/
+
+- id: one-answer-for-everyone
+  q: Can everyone in the organization get the same answer to a policy question?
+  a: >-
+    Yes. Publish the procedures in a public workspace, and everyone who signs in
+    can ask about them and get answers that cite the same current documents.
+    The people who own the procedures keep the workspace up to date. An admin
+    has to turn public workspaces on first.
+  links:
+    - { title: "Answer HR, IT, and service desk questions", url: /scenarios/policy-answers/ }
+  pages:
+    - /scenarios/policy-answers/
+    - /guides/use-public-workspaces/
+
+- id: spreadsheet-numbers-are-calculated
+  q: When I ask about a spreadsheet, are the numbers calculated or estimated?
+  a: >-
+    Calculated. With Enhanced Citations on, SimpleChat calculates totals,
+    groupings, and matches from every row of the table you choose, not from a
+    sample. It uses the values saved in the workbook and doesn't run Excel
+    formulas or macros. Working across several files uses Orchestrate.
+  links:
+    - { title: "Get numbers out of spreadsheets", url: /scenarios/numbers-from-spreadsheets/ }
+    - { title: "Calculate across selected files", url: /guides/calculate-across-files/ }
+  pages:
+    - /scenarios/numbers-from-spreadsheets/
+    - /guides/calculate-across-files/
+    - /guides/inspect-excel-workbooks/
+
+- id: use-the-web
+  q: Can SimpleChat use the web as well as our documents?
+  a: >-
+    Yes, when an admin turns on web search and records its data-handling
+    consent. You then turn on **Web** for each message that should use it.
+    URL Access reads pages you link to, and Deep Research checks sources more
+    carefully; each is turned on separately.
+  links:
+    - { title: "Research a topic with the web and your documents", url: /scenarios/research-a-topic/ }
+    - { title: "Use web search", url: /guides/use-web-search/ }
+  pages:
+    - /scenarios/research-a-topic/
+    - /guides/use-web-search/
+
+- id: connect-our-systems
+  q: Can SimpleChat work with our own systems, such as a database or a ticketing tool?
+  a: >-
+    Yes, through agents and actions. An action connects to a system, such as a
+    SQL database, an API described by OpenAPI, an MCP server, or ServiceNow,
+    and an agent uses only the actions and operations you attach to it. Agents
+    and actions are off until an admin turns them on.
+  links:
+    - { title: "Build an assistant for one job", url: /scenarios/assistant-for-one-job/ }
+    - { title: "Ask questions about a database in plain words", url: /scenarios/database-questions/ }
+    - { title: "Actions reference", url: /reference/actions/ }
+  pages:
+    - /scenarios/assistant-for-one-job/
+    - /scenarios/database-questions/
+    - /guides/servicenow/
+
+- id: email-sent-only-after-review
+  q: If SimpleChat can read my email, can it send email without me?
+  a: >-
+    Only if the action is set up to. Reading and sending are separate
+    operations on the Microsoft 365 Email action, and each action has a
+    delivery setting: manual, delayed, or automatic. In manual mode you see the
+    recipients and the full message and choose **Send** yourself. SimpleChat
+    reads your mail with your own sign-in and permissions.
+  links:
+    - { title: "Work with your email, calendar, and files", url: /scenarios/email-calendar-files/ }
+    - { title: "Microsoft 365 data and approvals", url: /guides/microsoft-365-conversation-data/ }
+  pages:
+    - /scenarios/email-calendar-files/
+
+- id: make-real-files
+  q: Can SimpleChat give me a Word, Excel, PDF, or PowerPoint file instead of a chat answer?
+  a: >-
+    Yes, with Orchestrate. Describe the result and the formats you want; the
+    plan lists each file and the step that makes it, and you download the files
+    from the answer once the plan runs. An admin turns on Chat Orchestration
+    first.
+  links:
+    - { title: "Turn a request into a finished file", url: /scenarios/finished-file/ }
+    - { title: "Create files with orchestration", url: /guides/create-files-with-orchestration/ }
+  pages:
+    - /scenarios/finished-file/
+    - /scenarios/numbers-from-spreadsheets/
+
+- id: run-on-a-schedule
+  q: Can SimpleChat do the same job every week without anyone asking?
+  a: >-
+    Yes, with workflows. Save the job once, from chat or in the workflow
+    editor, give it a schedule, and choose when you want an alert. Each run's
+    result is kept, and you can ask about it in chat. An admin turns on
+    personal or group workflows first.
+  links:
+    - { title: "Get the same briefing every week", url: /scenarios/weekly-briefing/ }
+    - { title: "Create a workflow", url: /guides/create-a-workflow/ }
+  pages:
+    - /scenarios/weekly-briefing/
+    - /scenarios/finished-file/
+
+- id: check-what-people-send
+  q: Can we check what people send and what SimpleChat replies?
+  a: >-
+    Yes. Content Safety checks for harmful content by category and severity,
+    and Content Screening checks against your own rules, such as personal
+    information or account numbers. Each can check messages and replies, and
+    screening can also hold uploads for review. Reviewers act on findings in
+    the Review center. Both are off until an admin turns them on.
+  links:
+    - { title: "Keep content checked and review what's flagged", url: /scenarios/content-checks/ }
+    - { title: "Security settings", url: /admin/security/ }
+  pages:
+    - /scenarios/content-checks/
+    - /guides/admin-review-center/

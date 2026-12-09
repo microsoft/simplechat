@@ -1,0 +1,134 @@
+# videos.yml
+#
+# Every published SimpleChat video. Add a video here and it shows on each page
+# in its `pages` list, under the page title, in the same frame as screenshots.
+# Community calls also show on /community/calls/, newest first.
+#
+# Videos are never embedded as players and never committed as files: the card
+# is drawn by the docs and opens the video on YouTube, so no third-party script
+# loads on a docs page.
+#
+# To fill a spot listed in video_slots.yml, put that slot's page in `pages`.
+#
+# Fields:
+#   id:        YouTube video id (the v= value of the watch URL)
+#   title:     the title readers see; write it in the docs' voice
+#   kind:      overview | how-to | community-call
+#   date:      YYYY-MM-DD; for a community call, the day of the call
+#   length:    as shown on YouTube, such as "3:38" or "1:00:04"
+#   summary:   one or two sentences on what the video covers
+#   chapters:  optional list of {at, title}; `at` is the time on YouTube
+#   pages:     URLs of pages that show the video
+
+- id: XEzQ7X0D_fQ
+  title: "SimpleChat 1.0: Your work, orchestrated"
+  kind: overview
+  date: 2026-12-07
+  length: "1:00"
+  summary: >-
+    Describe the result you need. SimpleChat writes a plan, waits for your
+    approval, then does the work and names its sources.
+  pages: [/, /start/about/, /latest-release/]
+
+- id: kHxjlAaIMxI
+  title: "Almost 3x faster, in our tests"
+  kind: overview
+  date: 2026-12-07
+  length: "0:20"
+  summary: >-
+    Two timers race to a finished 1,000-word report in the Modern interface:
+    29 seconds before 1.0 and 10 seconds in 1.0, in our tests. Times depend on
+    the model and the deployment.
+  pages: [/latest-release/]
+
+- id: BU95mdA96Es
+  title: "Deploy SimpleChat 1.0 from scratch in your Azure subscription"
+  kind: how-to
+  date: 2026-12-08
+  length: "3:38"
+  summary: >-
+    From an empty Azure subscription to a running app, in Windows Terminal with
+    PowerShell 7 and the Azure Developer CLI.
+  chapters:
+    - { at: "0:00", title: "Install the tools" }
+    - { at: "0:35", title: "Get the code" }
+    - { at: "0:45", title: "Sign in" }
+    - { at: "1:07", title: "Register the app" }
+    - { at: "1:46", title: "Choose and preview" }
+    - { at: "2:14", title: "Deploy" }
+    - { at: "3:15", title: "Open SimpleChat" }
+  pages: [/deploy/, /start/deployment-options/, /guides/admin-deploy-simplechat/, /reference/deploy/azd-cli_deploy/]
+
+- id: Bag57AK4Dlo
+  title: "Community call, October 2026"
+  kind: community-call
+  date: 2026-10-22
+  length: "53:08"
+  summary: >-
+    A preview of SimpleChat 1.0: the redesigned interface, orchestration and
+    workflows, new governance controls, and connecting custom model endpoints.
+  pages: []
+
+- id: Qa86HpKwsAI
+  title: "Community call, August 2026"
+  kind: community-call
+  date: 2026-08-27
+  length: "1:00:04"
+  summary: >-
+    The redesigned admin experience, per-user model governance, fact memory as
+    its own chat capability, workflow and document processing updates, and the
+    roadmap.
+  pages: []
+
+- id: 6w_ypzkIKqo
+  title: "Community call, July 2026"
+  kind: community-call
+  date: 2026-07-23
+  length: "45:23"
+  summary: >-
+    Cosmos DB throughput that scales up on its own, tabular analysis and
+    content processing, governance, MCP integrations, and the roadmap for
+    August and September.
+  pages: []
+
+- id: tRQog6sSWio
+  title: "Community call, June 2026"
+  kind: community-call
+  date: 2026-06-11
+  length: "52:55"
+  summary: >-
+    The June release: Analyze, Search, and Compare for document collections,
+    deep research and URL research, governance, workflows, and content
+    generation.
+  pages: []
+
+- id: 5THS0cnZI5c
+  title: "Community call, April 2026"
+  kind: community-call
+  date: 2026-04-30
+  length: "58:04"
+  summary: >-
+    Multiple model endpoints, tabular data processing, document versions and
+    comparison, workflow automation, and redesigns for phones.
+  pages: []
+
+- id: EpIVCwGXh1E
+  title: "Community call, March 2026"
+  kind: community-call
+  date: 2026-03-19
+  length: "1:06:24"
+  summary: >-
+    Recent releases, bringing SimpleChat data into Copilot, deploying with azd
+    and updating through Azure Container Registry, and questions from the
+    community.
+  pages: []
+
+- id: WOeWTzeXMFU
+  title: "Community call, February 2026"
+  kind: community-call
+  date: 2026-02-05
+  length: "57:06"
+  summary: >-
+    Default retention policies, private networking with azd and Bicep, a user
+    agreement before uploads, and recent fixes.
+  pages: []
