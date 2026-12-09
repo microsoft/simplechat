@@ -403,7 +403,11 @@ from functions_source_review import (
     URL_ACCESS_CONTEXT_CHAT,
 )
 from functions_web_search_coverage import (
+    FOLLOW_UP_READ_CITED_SOURCE,
+    FOLLOW_UP_SEARCH,
     check_web_search_coverage,
+    earlier_cited_web_sources,
+    planned_follow_ups,
     web_search_not_found_message,
     web_search_results_text,
 )
@@ -22374,6 +22378,14 @@ def register_route_backend_chats(bp):
                     time_zone=get_m365_display_time_zone(),
                     coverage_client=gpt_client,
                     coverage_model=gpt_model,
+                    earlier_sources=(
+                        [] if deep_research_enabled else _classic_chat_earlier_web_sources(conversation_id)
+                    ),
+                    read_cited_source=None if deep_research_enabled else _classic_chat_cited_source_reader(
+                        settings=settings, user_id=user_id, user_email=current_user_email,
+                        user_roles=current_user_roles, conversation_id=conversation_id,
+                        time_zone=get_m365_display_time_zone(),
+                    ),
                 )
                 deep_research_query_plan = research_search_result.get('query_plan', {})
                 deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -22388,9 +22400,11 @@ def register_route_backend_chats(bp):
                         )
                     else:
                         thought_tracker.add_thought('web_search', f"Got {len(web_search_citations_list)} web search results")
-                follow_up_query = (research_search_result.get('coverage') or {}).get('follow_up_query')
-                if follow_up_query:
-                    thought_tracker.add_thought('web_search', f"Searched again for '{follow_up_query[:50]}'")
+                for made in (research_search_result.get('coverage') or {}).get('follow_ups') or ():
+                    if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+                        thought_tracker.add_thought('web_search', f"Read the earlier cited page {made['url'][:80]}")
+                    else:
+                        thought_tracker.add_thought('web_search', f"Searched again for '{made['query'][:50]}'")
 
             if source_review_enabled:
                 source_review_thought_label = 'deep_research' if deep_research_enabled else 'url_access'
@@ -26988,6 +27002,14 @@ def register_route_backend_chats(bp):
                         time_zone=get_m365_display_time_zone(),
                         coverage_client=gpt_client,
                         coverage_model=gpt_model,
+                        earlier_sources=(
+                            [] if deep_research_enabled else _classic_chat_earlier_web_sources(conversation_id)
+                        ),
+                        read_cited_source=None if deep_research_enabled else _classic_chat_cited_source_reader(
+                            settings=settings, user_id=user_id, user_email=current_user_email,
+                            user_roles=current_user_roles, conversation_id=conversation_id,
+                            time_zone=get_m365_display_time_zone(),
+                        ),
                     )
                     deep_research_query_plan = research_search_result.get('query_plan', {})
                     deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -27005,9 +27027,11 @@ def register_route_backend_chats(bp):
                             )
                         else:
                             yield emit_thought('web_search', f"Got {len(web_search_citations_list)} web search results")
-                    follow_up_query = (research_search_result.get('coverage') or {}).get('follow_up_query')
-                    if follow_up_query:
-                        yield emit_thought('web_search', f"Searched again for '{follow_up_query[:50]}'")
+                    for made in (research_search_result.get('coverage') or {}).get('follow_ups') or ():
+                        if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+                            yield emit_thought('web_search', f"Read the earlier cited page {made['url'][:80]}")
+                        else:
+                            yield emit_thought('web_search', f"Searched again for '{made['query'][:50]}'")
 
                 if source_review_enabled:
                     debug_print(
@@ -32000,6 +32024,68 @@ def _extract_token_usage_from_metadata(metadata: Dict[str, Any]) -> Dict[str, in
     }
 
 
+def _classic_chat_earlier_web_sources(conversation_id):
+    """The web sources the conversation's earlier replies cited, as typed items with ids.
+
+    Read before this turn's search so the coverage check can tell when the user means a source
+    an earlier reply used (from 1.0.131, see functions_web_search_coverage).
+    """
+    query = (
+        'SELECT c.web_search_citations, c.metadata.thread_info.active_thread AS active_thread FROM c '
+        'WHERE c.conversation_id = @conversation_id AND c.role = @role '
+        f'AND {NOT_SOFT_DELETED_COSMOS_FILTER} '
+        'ORDER BY c.timestamp ASC'
+    )
+    try:
+        replies = list(cosmos_messages_container.query_items(
+            query=query,
+            parameters=[
+                {'name': '@conversation_id', 'value': conversation_id},
+                {'name': '@role', 'value': 'assistant'},
+            ],
+            partition_key=conversation_id,
+        ))
+    except Exception as error:
+        log_event(
+            "[WEB_SEARCH] The earlier replies' cited web sources could not be read.",
+            extra={"conversation_id": conversation_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        return []
+    return earlier_cited_web_sources(replies)
+
+
+def _classic_chat_cited_source_reader(*, settings, user_id, user_email, user_roles, conversation_id, time_zone):
+    """A reader for one earlier cited page through URL Access, or None when URL Access is closed.
+
+    The page is read by ``perform_source_review`` in URL Access mode: the same admin enablement,
+    role, domain and page policy as a URL the user pastes.
+    """
+    if not is_url_access_enabled_for_user(settings, user_roles=user_roles):
+        return None
+
+    def read(url):
+        result = perform_source_review(
+            settings=settings,
+            user_id=user_id,
+            user_email=user_email,
+            user_roles=user_roles,
+            user_message=url,
+            web_search_citations=[],
+            conversation_id=conversation_id,
+            url_access_only=True,
+            url_access_context=URL_ACCESS_CONTEXT_CHAT,
+            include_direct_user_urls=False,
+            additional_seed_urls=[url],
+            time_zone=time_zone,
+        )
+        if not isinstance(result, dict):
+            return {}
+        return {'message': result.get('system_message'), 'citations': result.get('citations') or []}
+
+    return read
+
+
 def build_web_search_query_text(user_message):
     """Return the only chat content allowed to leave the app for external web search."""
     return str(user_message or "").strip()
@@ -32031,14 +32117,18 @@ def perform_research_web_searches(
     time_zone=None,
     coverage_client=None,
     coverage_model=None,
+    earlier_sources=(),
+    read_cited_source=None,
 ):
     """Run one or more current-message-only web searches for normal or Deep Research mode.
 
     ``time_zone`` is the request's IANA zone: every search and plan names the user's own date.
     ``coverage_client`` and ``coverage_model`` are given by classic chat only. With them, a
     normal (not Deep Research) search is followed by a typed check of whether its results
-    answer the question; when they do not, one follow-up search is made, and when that still
-    finds nothing the reply model is told so (from 1.0.101, see functions_web_search_coverage).
+    answer the question; when they do not, each missing item gets its own follow-up (at most
+    two), and what is still missing is told to the reply model (from 1.0.101, see
+    functions_web_search_coverage). ``earlier_sources`` and ``read_cited_source`` give the
+    check the earlier replies' cited web sources and a way to read one (from 1.0.131).
     """
     web_search_runs = []
     query_results = []
@@ -32207,6 +32297,8 @@ def perform_research_web_searches(
             time_zone=time_zone,
             coverage_client=coverage_client,
             coverage_model=coverage_model,
+            earlier_sources=earlier_sources,
+            read_cited_source=read_cited_source,
         )
 
     return {
@@ -32239,67 +32331,112 @@ def _follow_up_web_search_coverage(
     time_zone,
     coverage_client,
     coverage_model,
+    earlier_sources=(),
+    read_cited_source=None,
 ):
-    """Check that classic chat's search results answer the question; search once more if not.
+    """Check that classic chat's search results answer the question; follow up per missing item.
 
-    Returns what was decided, for the message's metadata: the first verdict, the follow-up
-    query if one was made, and the final verdict. None when no search returned results or no
-    verdict could be had. At most two checks and one more search per turn.
+    ``earlier_sources`` are the web sources the conversation's earlier replies cited, as typed
+    items (``earlier_cited_web_sources``). ``read_cited_source`` reads one by its URL through the
+    URL Access path and its policy; it is given only when URL Access is open to this user.
+
+    Returns what was decided, for the message's metadata: the first verdict, the follow-ups made
+    and the final verdict. None when no search returned results or no verdict could be had. At
+    most two checks and two follow-ups (one per missing item) per turn.
     """
     temporal_line = research_temporal_context_line(build_research_temporal_context(time_zone=time_zone))
     result_messages = [message for result in query_results if result.get('success') for message in result.get('messages') or ()]
-    verdict = check_web_search_coverage(
-        coverage_client, coverage_model, question=user_message,
-        results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
-    )
+    earlier_sources = list(earlier_sources or ())
+    sources_by_id = {source['id']: source for source in earlier_sources}
+    can_read = read_cited_source is not None and bool(earlier_sources)
+
+    def check():
+        return check_web_search_coverage(
+            coverage_client, coverage_model, question=user_message,
+            results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
+            earlier_sources=earlier_sources, can_read_cited_sources=can_read,
+        )
+
+    verdict = check()
     if verdict is None:
         return None
-    coverage = {'first': verdict, 'follow_up_query': '', 'final': verdict}
-    if not verdict['answered'] and verdict['follow_up_query']:
-        follow_up_query = verdict['follow_up_query']
-        coverage['follow_up_query'] = follow_up_query
+    coverage = {'first': verdict, 'follow_ups': [], 'final': verdict}
+    for follow_up in planned_follow_ups(verdict):
         raise_if_mixed_source_cancelled(cancel_requested, phase='research_web_search')
         messages_start = len(system_messages_for_augmentation)
-        succeeded = perform_web_search(
-            settings=settings,
-            conversation_id=conversation_id,
-            user_id=user_id,
-            user_message=user_message,
-            user_message_id=user_message_id,
-            chat_type=chat_type,
-            document_scope=document_scope,
-            active_group_id=active_group_id,
-            active_public_workspace_id=active_public_workspace_id,
-            web_search_query_text=follow_up_query,
-            system_messages_for_augmentation=system_messages_for_augmentation,
-            agent_citations_list=agent_citations_list,
-            web_search_citations_list=web_search_citations_list,
-            web_search_runs_list=web_search_runs,
-            search_context_label='follow-up search',
-            result_types=result_types,
-            cancel_requested=cancel_requested,
-            time_zone=time_zone,
-        )
-        if succeeded is not False:
+        if follow_up['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+            source = sources_by_id[follow_up['source_id']]
+            read = read_cited_source(source['url']) or {}
+            read_message = read.get('message')
+            if read_message:
+                system_messages_for_augmentation.append(read_message)
+                known_urls = {
+                    citation.get('url') for citation in web_search_citations_list if isinstance(citation, dict)
+                }
+                for citation in read.get('citations') or ():
+                    if isinstance(citation, dict) and citation.get('url') and citation['url'] not in known_urls:
+                        web_search_citations_list.append(citation)
+                        known_urls.add(citation['url'])
+            succeeded = bool(read_message)
+            coverage['follow_ups'].append({
+                'item': follow_up['item'], 'follow_up': FOLLOW_UP_READ_CITED_SOURCE,
+                'source_id': source['id'], 'url': source['url'], 'succeeded': succeeded,
+            })
+        else:
+            succeeded = perform_web_search(
+                settings=settings,
+                conversation_id=conversation_id,
+                user_id=user_id,
+                user_message=user_message,
+                user_message_id=user_message_id,
+                chat_type=chat_type,
+                document_scope=document_scope,
+                active_group_id=active_group_id,
+                active_public_workspace_id=active_public_workspace_id,
+                web_search_query_text=follow_up['query'],
+                system_messages_for_augmentation=system_messages_for_augmentation,
+                agent_citations_list=agent_citations_list,
+                web_search_citations_list=web_search_citations_list,
+                web_search_runs_list=web_search_runs,
+                search_context_label='follow-up search',
+                result_types=result_types,
+                cancel_requested=cancel_requested,
+                time_zone=time_zone,
+            ) is not False
+            coverage['follow_ups'].append({
+                'item': follow_up['item'], 'follow_up': FOLLOW_UP_SEARCH,
+                'query': follow_up['query'], 'succeeded': succeeded,
+            })
+        if succeeded:
             result_messages.extend(system_messages_for_augmentation[messages_start:])
-            final = check_web_search_coverage(
-                coverage_client, coverage_model, question=user_message,
-                results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
-            )
-            if final is not None:
-                coverage['final'] = final
+    if any(made['succeeded'] for made in coverage['follow_ups']):
+        final = check()
+        if final is not None:
+            coverage['final'] = final
     if not coverage['final']['answered']:
-        searched = [query for query in searched_queries if query] + (
-            [coverage['follow_up_query']] if coverage['follow_up_query'] else []
+        searched = [query for query in searched_queries if query] + [
+            made['query'] for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_SEARCH
+        ]
+        read_urls = [
+            made['url'] for made in coverage['follow_ups']
+            if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE and made['succeeded']
+        ]
+        system_messages_for_augmentation.append(
+            web_search_not_found_message(coverage['final'], searched, read_urls)
         )
-        system_messages_for_augmentation.append(web_search_not_found_message(coverage['final'], searched))
     log_event(
         "[WEB_SEARCH] Search results checked against the question.",
         extra={
             "conversation_id": conversation_id,
+            "earlier_sources": len(earlier_sources),
             "first_answered": coverage['first']['answered'],
-            "follow_up_search": bool(coverage['follow_up_query']),
+            "first_missing_items": len(coverage['first']['missing_items']),
+            "follow_up_searches": sum(1 for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_SEARCH),
+            "cited_source_reads": sum(
+                1 for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE
+            ),
             "final_answered": coverage['final']['answered'],
+            "final_missing_items": len(coverage['final']['missing_items']),
         },
     )
     return coverage
