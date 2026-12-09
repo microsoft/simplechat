@@ -2,7 +2,7 @@
 # test_orchestration_wider_plan_approval.py
 """
 Functional test for the approval of a revised plan that adds to the approved plan.
-Version: 1.0.3
+Version: 1.0.145
 Implemented in: 1.0.3
 
 This test ensures that a revised plan which uses a capability or names a source outside
@@ -130,7 +130,8 @@ def test_a_wider_plan_is_saved_with_what_it_adds_and_the_server_does_not_start_i
     assert "code='approval_required'" in prepare
     route = _source("route_backend_orchestration.py")
     follow = route[route.index("def _continue_failed_run("):route.index("def _mark_turn_not_continued(")]
-    assert "if revised and recovery.get('revised_plan_needs_approval') is True:" in follow
+    # From 1.0.145 an attempt the planner gave no revised plan has ended before the approval check.
+    assert follow.index("if not revised:") < follow.index("if recovery.get('revised_plan_needs_approval') is True:")
     assert "accepted_plan_revision(plan, wider=successor.wider)" in route
     print("Test passed!")
 

@@ -28,8 +28,9 @@ In a shared conversation the person who started it plans in a hidden backing con
 with the shared conversation's id; the question and each final answer are mirrored into the
 shared thread for every participant (0.261.270).
 
-Version: 0.261.437
+Version: 1.0.145
 Referenced failed-turn source continuation added in: 0.261.437
+The planner decides about a gap a held answer states, while the answer step waits, in: 1.0.145
 """
 
 import hashlib
@@ -230,9 +231,14 @@ from functions_orchestration_progress import (
     OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation,
     log_automatic_continuation,
     log_continuation_offer, one_turn_enabled, reactive_loop_enabled, repeated_correction_finding,
+    round_limit,
+)
+from functions_gap_loop import (
+    GAP_CANNOT_BE_FILLED, GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_PLAN_ACCEPTED, GAP_TURN_CALL_BUDGET,
+    gap_decision, gap_round_facts,
 )
 from functions_orchestration_turn_ledger import (
-    open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
+    ledger_of, open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
 )
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION,
@@ -962,8 +968,12 @@ def _prepare_execution_stream(
             },
         )
     # This attempt is followed by the server when it ends: ``after`` runs on its worker. An
-    # answer step may then hold an answer that states a gap (from 0.261.555).
-    execution.context.failure_followed = after is not None and reactive_loop_enabled(settings)
+    # answer step may then hold an answer that states a gap (from 0.261.555), once the planner
+    # has decided to gather again for it (from 1.0.145).
+    _follow_attempt(
+        execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id, settings=settings,
+        followed=after is not None and reactive_loop_enabled(settings),
+    )
     return _stream_execution(
         execution, run_id=run_id, conversation_id=conversation_id, settings=settings, after=after,
         terminal=terminal,
@@ -2412,9 +2422,13 @@ def _automatic_continuation(record, recovery, user_id, settings):
     if decision is not None and _turn_calls_used(record, user_id, settings) >= turn_call_budget(settings):
         if answer_held(record):
             # The attempt holds a prepared answer. Delivering it makes no model call, so the
-            # spent budget does not stop it; asking the planner for more would.
+            # spent budget does not stop it; running the planner's plan that gathers again, or
+            # asking the planner for another, would. The same plan again delivers it.
             return automatic_continuation(
-                record, {**recovery, 'can_revise_plan': False}, settings, parent=parent,
+                record, {
+                    **recovery, 'can_revise_plan': False, 'revised_plan_ready': False,
+                    'can_use_available_information': False,
+                }, settings, parent=parent,
             )
         # The turn's budget of model calls is spent (from 0.261.514): no attempt follows.
         return None, 'turn_call_budget'
@@ -2599,23 +2613,6 @@ def _step_findings(record, steps, turn_ledger, authorize):
                     'content_written_by_steps': refused_content_producers(record.get('plan'), row['step_id']),
                 },
             }
-        if (row.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE:
-            # What the answer's check said the answer could only state as not found. The
-            # requirement and the check's reason, as the run saved them.
-            stated = [
-                {
-                    'requirement': item.get('requirement'), 'what_the_check_found': item.get('reason'),
-                    # What would fill the gap (from 1.0.132): the answer is held only for a gap a
-                    # source could fill, so this is information_missing.
-                    **({'gap_kinds': list(item['gap_kinds'])} if isinstance(item.get('gap_kinds'), list) else {}),
-                }
-                for item in (row.get('task_completeness') or {}).get('requirements') or ()
-                if isinstance(item, dict) and item.get('met_by') == 'stated_gap'
-            ]
-            finding = {
-                **finding, 'author': 'planner', 'code': ANSWER_STATES_GAP_CODE,
-                'detail': {'the_answer_met_these_only_by_stating_what_was_not_found': stated},
-            }
         repeated = repeated_correction_finding(row)
         if repeated is not None:
             # The answer's check returned a finding its correction was already given, so the
@@ -2637,10 +2634,10 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
     accepted, so the planner is asked once per attempt and no reader counts the turn as
     going on. Returns whether a plan was accepted. Never raises.
 
-    After an attempt that holds an answer stating a gap, a plan is accepted only if it gathers
-    again (``PlanRevision.require_gather``; from 1.0.96). A plan that only writes the answer
-    again is not accepted (``no_new_gather_step``), and the held answer is delivered as it
-    stands by the path that follows. In run 19, 11 of 13 such revisions gathered nothing new.
+    An attempt that holds an answer stating a gap is not asked about here: the planner decided
+    about that gap while the answer step waited (``_decide_gap``; from 1.0.145). From 1.0.96 until
+    1.0.145 it was asked here once the attempt had ended, and a plan that did not gather again
+    was refused (``PlanRevision.require_gather``).
     """
     run_id, conversation_id = record['id'], record['conversation_id']
     authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
@@ -2671,8 +2668,6 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             **_plan_result_options(record, user_id, settings),
         )
         plan = successor.check(outcome['document'])
-        # A plan that follows a held answer gathers again, or it is not run (from 1.0.96).
-        successor.require_gather(plan)
         update_orchestration_run(
             run_id, user_id, {'plan_revision': accepted_plan_revision(plan, wider=successor.wider)},
             conversation_id=conversation_id,
@@ -2718,18 +2713,6 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             if plan is not None else None,
             'added_source_count': len((getattr(successor, 'wider', None) or {}).get('sources') or ())
             if plan is not None else None,
-            # Whether the attempt held an answer that states a gap, and how many steps of the
-            # planner's plan gather again (from 1.0.96); None when no plan reached that check.
-            'held_answer': bool(getattr(successor, 'held', None)),
-            'new_gather_step_count': (
-                len(successor.new_gather) if isinstance(getattr(successor, 'new_gather', None), list) else None
-            ),
-            # How much the held answer's attempt did not read, which a plan that gathers again
-            # must read some of (from 1.0.132). Counts only.
-            **({
-                'unread_source_count': len(successor.something_new['unread_sources']),
-                'unused_capability_count': len(successor.something_new['unused_capabilities']),
-            } if getattr(successor, 'held', None) else {}),
             'duration_ms': int((time.monotonic() - started) * 1000),
         },
     )
@@ -2740,6 +2723,150 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
         round=decision['round'], round_limit=decision['round_limit'],
     )
     return plan is not None
+
+
+def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, followed):
+    """Mark whether the server follows this attempt when it ends, and give it the gap decision.
+
+    An answer step of an attempt the server follows may hold an answer that states a gap in
+    what was gathered (from 0.261.555). From 1.0.145 the planner decides about such a gap while
+    the answer step waits (``_decide_gap``), called by the attempt (``context.gap_decider``) in a
+    copy of this request's context when there is one: the planner's request reads the person's
+    signed-in session, and the attempt runs on its own worker.
+    """
+    execution.context.failure_followed = followed
+    if not followed:
+        execution.context.gap_decider = None
+        return
+    context = execution.context
+
+    def decide(request_facts):
+        return _decide_gap(run_id, conversation_id, user_id, settings, context, request_facts)
+
+    context.gap_decider = copy_current_request_context(decide) if has_request_context() else decide
+
+
+def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
+    """The planner's decision about the gaps a held answer states (from 1.0.145; functions_gap_loop).
+
+    Asked by the answer step of the attempt that would hold the answer, while it waits. The
+    planner is given, as the revision of a failed attempt is, how every step of the attempt
+    ended and what each completed step returned (``PlanRevision``), with the gaps (``gap``)
+    and the two replies it may give:
+
+    - a plan whose new steps gather again. It goes through the same planning call, checks and
+      bounded correction as every revision, and a plan that gathers nothing new is a finding
+      the planner is given back within that allowance (``no_new_gather_step``). An accepted
+      plan is saved on the attempt as the plan the next attempt runs, with the round of the
+      loop it begins (``gap_round_facts``): ``gather``. A plan that adds a capability or a
+      source waits for the person's approval, as every such revision does;
+    - ``cannot_be_filled`` with its reason: the answer is delivered now.
+
+    Anything else delivers the answer now with what stopped the question: ``no_plan_accepted``
+    when the planner gave no plan the server accepts, ``turn_call_budget`` when the turn's
+    model calls are spent, ``decision_unavailable`` when the planner could not be asked. Never
+    raises. ``facts`` are the answer step's: ``step_id``, ``gaps``, ``gathered``, ``round``,
+    ``earlier``, the round this attempt runs, and ``anchors``, what each gap that is a claim item
+    covers, which the round saves (``functions_gap_loop.gap_anchors``).
+
+    Before 1.0.145 the planner was asked only after the attempt ended, only when the server had
+    found a selected document or a web capability the attempt had not used, and its plan was
+    refused when it did not gather with one of them. In run 21 three held answers were refused
+    that way and delivered 96 to 275 seconds later, and one that a second web search could have
+    filled was not held.
+    """
+    correlation = workflow_log_context(
+        run_id=run_id, conversation_id=conversation_id, turn_id=getattr(context, 'turn_id', None),
+    )
+    authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
+    turn_ledger = ledger_of(context)
+    gaps = facts.get('gaps') if isinstance(facts.get('gaps'), list) else []
+    gathered = facts.get('gathered') if isinstance(facts.get('gathered'), dict) else {}
+    round_number = facts.get('round') if type(facts.get('round')) is int and facts['round'] > 0 else 1
+    limit = round_limit(settings)
+    started = time.monotonic()
+    successor, error_type = None, None
+    if turn_ledger.calls() >= turn_call_budget(settings):
+        decision = gap_decision(GAP_TURN_CALL_BUDGET)
+    else:
+        try:
+            record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+            steps, kept = revision_basis(record)
+            successor = PlanRevision(
+                record, steps, kept, findings=_step_findings(record, steps, turn_ledger, authorize),
+                round_number=round_number, round_limit=limit,
+                reusable=lambda candidate: successor_reused_step_ids(record, candidate),
+                gap={'step_id': facts.get('step_id'), 'gaps': gaps, 'gathered': gathered},
+            )
+            # What the planner is told before it decides: how many gaps the answer states.
+            turn_ledger.append(
+                'plan', 'planner', 'observation', run_id=run_id, code=ANSWER_STATES_GAP_CODE,
+                count=len(gaps), round=round_number, round_limit=limit,
+            )
+            outcome = build_plan_edit_outcome(
+                record, {'action': 'revise'}, user_id, settings,
+                identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent')),
+                conversation_context=_conversation_context_for_run(record, user_id, settings),
+                conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
+                successor=successor, turn_ledger=turn_ledger,
+                result_alias_facts=_result_alias_facts(conversation_id, user_id),
+                **_plan_result_options(record, user_id, settings),
+            )
+            if outcome.get('kind') == GAP_CANNOT_BE_FILLED:
+                decision = gap_decision(GAP_CANNOT_BE_FILLED, reason=outcome.get('reason'))
+            else:
+                plan = successor.check(outcome['document'])
+                update_orchestration_run(
+                    run_id, user_id, {'plan_revision': accepted_plan_revision(
+                        plan, wider=successor.wider, gap=gap_round_facts(
+                            round_number, successor.new_gather, gaps, gathered, earlier=facts.get('earlier'),
+                            anchors=facts.get('anchors'),
+                        ),
+                    )},
+                    conversation_id=conversation_id,
+                )
+                decision = gap_decision(
+                    GAP_GATHER, gather_step_ids=list(successor.new_gather or ()),
+                    needs_approval=True if successor.wider else None,
+                )
+        except (PlanRevisionError, PlannerError, PlanValidationError) as exc:
+            # The planner gave no plan the server accepts, within its correction allowance.
+            error_type = type(exc).__name__
+            decision = gap_decision(
+                GAP_NO_PLAN_ACCEPTED,
+                code=exc.code if isinstance(getattr(exc, 'code', None), str) else None,
+                rule=exc.rule if isinstance(getattr(exc, 'rule', None), str) else None,
+            )
+        except Exception as exc:
+            error_type = type(exc).__name__
+            decision = gap_decision(GAP_DECISION_UNAVAILABLE)
+    log_event(
+        '[ORCHESTRATION_RUNS] The planner decided about a gap the answer states.',
+        level=logging.INFO if error_type is None else logging.WARNING, extra={
+            **correlation, 'stage': 'gap_loop', 'gap_outcome': decision['outcome'],
+            'gap_reason': decision.get('reason'), 'validation_code': decision.get('code'),
+            'validation_rule': decision.get('rule'), 'error_type': error_type,
+            'attempt_index': getattr(context, 'attempt_index', None),
+            'round': round_number, 'round_limit': limit, 'information_gap_count': len(gaps),
+            'gathered_step_count': len(gathered),
+            'gathered_source_count': sum(
+                item.get('sources') for item in gathered.values()
+                if isinstance(item, dict) and type(item.get('sources')) is int
+            ),
+            'kept_step_count': len(successor.kept) if successor is not None else None,
+            'gather_step_count': len(decision.get('gather_step_ids') or ()) if decision['outcome'] == GAP_GATHER else None,
+            'needs_approval': decision.get('needs_approval') is True,
+            'duration_ms': int((time.monotonic() - started) * 1000),
+        },
+    )
+    turn_ledger.append(
+        'answer', 'planner', 'recovery', run_id=run_id, step_id=facts.get('step_id'),
+        outcome=decision['outcome'],
+        **({'rule': decision['reason']} if isinstance(decision.get('reason'), str) else {}),
+        **({'code': decision['code']} if isinstance(decision.get('code'), str) else {}),
+        round=round_number, round_limit=limit,
+    )
+    return decision
 
 
 # The refusals of execution admission that the same attempt meets every time it is run, by
@@ -2965,7 +3092,10 @@ def _continue_waiting_run(run_id, conversation_id, user_id):
             lease.close()
             raise
         # Continued on the request's worker, which follows the attempt when it ends.
-        execution.context.failure_followed = reactive_loop_enabled(settings)
+        _follow_attempt(
+            execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id, settings=settings,
+            followed=reactive_loop_enabled(settings),
+        )
         log_event(
             '[ORCHESTRATION_RUNS] A paused run is continued by the request that started it.',
             extra={**correlation, 'stage': 'session_continuation', 'attempt': tries, 'continued_by': 'request'},
@@ -3024,13 +3154,13 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             # No plan follows this attempt yet: the planner is asked for one. Once it is
             # accepted and saved it is prepared below exactly like a server-written one.
             revised = _revise_failed_plan(record, decision, user_id, settings, turn_ledger)
-            if not revised and not answer_held(record):
+            if not revised:
                 return False
             record = reconcile_for_reading(
                 get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True), authorize,
             )
             recovery = recovery_projection(record)
-            if revised and recovery.get('revised_plan_needs_approval') is True:
+            if recovery.get('revised_plan_needs_approval') is True:
                 # The plan adds a capability or a source to the approved plan. It is saved
                 # and offered; the server stops here and the person decides (from 1.0.3).
                 log_automatic_continuation(None, OUTCOME_NEEDS_APPROVAL, record, path=OFFER_PATH_STREAM_END)
@@ -3039,30 +3169,6 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                     code=failure.get('code'), attempt=record.get('attempt_index') or 1,
                 )
                 return False
-            if not revised:
-                # The attempt holds a prepared answer and no plan that gathers more was
-                # accepted. The same plan again delivers that answer from its saved check.
-                decision, reason = _automatic_continuation(record, recovery, user_id, settings)
-                refused = record.get('plan_revision') if isinstance(record.get('plan_revision'), dict) else {}
-                log_event(
-                    '[ORCHESTRATION_RUNS] No plan gathers more; the held answer is delivered as it stands.',
-                    level=logging.INFO if decision is not None else logging.WARNING, extra={
-                        **workflow_log_context(
-                            run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
-                        ),
-                        'stage': 'gather_again', 'continuation_kind': (decision or {}).get('kind'),
-                        'validation_code': reason,
-                        # Why the planner's revision was not accepted, as saved on the attempt:
-                        # ``no_new_gather_step`` when its plan gathered nothing new (from 1.0.96).
-                        'revision_code': refused.get('code'), 'revision_rule': refused.get('rule'),
-                    },
-                )
-                if decision is None or decision['kind'] != 'retry':
-                    turn_ledger.append(
-                        'attempt', 'server', 'recovery', run_id=run_id, outcome=reason or 'not_eligible',
-                        code=failure.get('code'), attempt=record.get('attempt_index') or 1,
-                    )
-                    return False
         use_available = decision['kind'] in ('available_information', 'revise_plan')
         expected_kind = 'available_information' if use_available else decision['kind']
 
@@ -5672,7 +5778,10 @@ def register_route_backend_orchestration(bp):
             lease.close()
             raise
         # Continued on this request's worker, which follows the attempt when it ends.
-        execution.context.failure_followed = reactive_loop_enabled(settings)
+        _follow_attempt(
+            execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id, settings=settings,
+            followed=reactive_loop_enabled(settings),
+        )
         lease_before = due.get('execution_lease') if isinstance(due.get('execution_lease'), dict) else {}
         log_event(
             '[ORCHESTRATION_RUNS] A paused run is continued by its page.',

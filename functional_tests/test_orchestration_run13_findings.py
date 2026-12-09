@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.48
+Version: 1.0.145
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -456,7 +456,10 @@ def test_a_revised_plan_is_told_what_its_earlier_results_are(runtime):
     editing = _read("application", "single_app", "functions_orchestration_plan_editing.py")
     assert "planner_context['retained_result_details'] = facts.get('details') or {}" in editing
     route = _read("application", "single_app", "route_backend_orchestration.py")
-    assert route.count("result_alias_facts=_result_alias_facts(conversation_id, user_id),") == 2
+    # The plan revision after a failed attempt (_revise_failed_plan), the person's revision of a
+    # plan (orchestration_revise_plan) and, from 1.0.145, the planner's decision about a gap an
+    # answer states (_decide_gap).
+    assert route.count("result_alias_facts=_result_alias_facts(conversation_id, user_id),") == 3
 
 
 def test_an_input_whose_producer_is_not_found_says_what_it_named():

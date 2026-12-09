@@ -2,7 +2,7 @@
 # test_orchestration_gap_kinds.py
 """
 Functional test for what would fill a gap an answer states, and for what the answer check checks.
-Version: 1.0.132
+Version: 1.0.145
 Implemented in: 1.0.132
 
 This test ensures that:
@@ -11,14 +11,14 @@ This test ensures that:
   request asks to be made (``deliverable_missing``), information only the person can supply
   (``person_only``), or information a source could hold (``information_missing``). It is read
   from the items, the deliverables of the approved plan and the labels call, never the wording;
-- only an information gap holds the answer to gather again, and only while there is something the
-  attempt did not read: a document the person selected that its plan does not read, or the web
-  when its plan read none of it and the turn may use it. With nothing new, the answer is delivered
-  at once with the gap stated. A missing deliverable is made by its own step: a render step runs
-  (OWEB-02), and a missing chart is drawn again by the answer step (W-09). A gap only the person
-  can fill is delivered at once, with nothing gathered and no other attempt, and the reply's note
-  names what only the person can give (OWEB-06);
-- a plan that follows a held answer must read what the attempt did not;
+- only an information gap may hold the answer to gather again, and the planner decides whether
+  it does (from 1.0.145): its plan that gathers again holds the answer, and its reply that no
+  gather can fill the gap delivers it at once with the gap stated. A missing deliverable is made
+  by its own step: a render step runs (OWEB-02), and a missing chart is drawn again by the answer
+  step (W-09). A gap only the person can fill is delivered at once, with nothing gathered, no
+  planner call and no other attempt, and the reply's note names what only the person can give
+  (OWEB-06);
+- a plan given for a gap gathers again, and another query of a source already read does;
 - the citation markers the server wrote are taken out of what the claim check labels and checks
   (OIG-08), and the check is given the turn's own context, so a line naming who an answer was
   prepared for is checked against who asked (USFS-08).
@@ -43,7 +43,7 @@ from test_support.app_stubs import APP_ROOT  # noqa: E402
 sys.path.insert(0, str(APP_ROOT))
 
 from test_orchestration_gather_again import (  # noqa: E402
-    ANSWER, FACTS, ON, _admit_as_if_the_plan_gathered, _check_reply,
+    ANSWER, FACTS, ON, _admit_as_if_the_plan_gathered, _check_reply, _planner_decider, _revision_reply,
 )
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401
 from test_support.orchestration_harness_execution import (  # noqa: E402
@@ -257,66 +257,31 @@ def test_the_reply_asks_the_person_for_what_only_they_can_give():
 
 
 # ------------------------------------------------------------------------------------------
-# Only an information gap holds the answer, and only while there is something new to read
+# Only an information gap may hold the answer, and the planner decides whether it does
 # ------------------------------------------------------------------------------------------
 
 def _gap(*kinds):
     return {"id": "requested_content", "gap_kinds": list(kinds)}
 
 
-NOTHING_NEW = {"unread_sources": [], "unused_capabilities": []}
-
-
-def test_what_would_fill_a_gap_decides_whether_the_answer_is_held():
+def test_what_would_fill_a_gap_decides_whether_the_planner_is_asked():
     print("Testing the hold decision for each kind of gap...")
-    unread = {"unread_sources": ["doc-brief"], "unused_capabilities": []}
-    unused = {"unread_sources": [], "unused_capabilities": ["deep_research"]}
     decide = progress.gap_not_held_reason
-    # A missing chart or file is made by its own step, whatever there is to read (W-09, OWEB-02).
-    assert decide([_gap("deliverable_missing")], unread) == progress.GAP_NOT_HELD_DELIVERABLE
+    # A missing chart or file is made by its own step (W-09, OWEB-02).
+    assert decide([_gap("deliverable_missing")]) == progress.GAP_NOT_HELD_DELIVERABLE
     assert progress.GAP_NOT_HELD_DELIVERABLE == "deliverable_made_by_its_step"
     # Only the person can say where they are (OWEB-06).
-    assert decide([_gap("person_only")], unread) == progress.GAP_NOT_HELD_PERSON_ONLY == "person_only"
-    assert decide([_gap("person_only"), _gap("deliverable_missing")], unread) == "person_only"
-    # Information is held for another gather only while there is something the attempt did not read.
-    assert decide([_gap("information_missing")], NOTHING_NEW) == progress.GAP_NOT_HELD_NOTHING_NEW
-    assert progress.GAP_NOT_HELD_NOTHING_NEW == "nothing_new_to_gather"
-    assert decide([_gap("information_missing")], None) == "nothing_new_to_gather"
-    assert decide([_gap("information_missing")], unread) is None
-    assert decide([_gap("information_missing")], unused) is None
-    assert decide([_gap("information_missing", "person_only")], unread) is None
-    assert decide([_gap("deliverable_missing"), _gap("information_missing")], NOTHING_NEW) == "nothing_new_to_gather"
+    assert decide([_gap("person_only")]) == progress.GAP_NOT_HELD_PERSON_ONLY == "person_only"
+    assert decide([_gap("person_only"), _gap("deliverable_missing")]) == "person_only"
+    # A gap a source could fill is the planner's to decide (from 1.0.145): before, the server
+    # held it only while a selected document or the turn's web capability was unread, and
+    # counted an unused web capability as something new to gather (run 21).
+    assert decide([_gap("information_missing")]) is None
+    assert decide([_gap("information_missing", "person_only")]) is None
+    assert decide([_gap("deliverable_missing"), _gap("information_missing")]) is None
     # A stated gap without kinds, as a check saved it before 1.0.132, is information.
-    assert decide([{"id": "requested_content"}], unread) is None
-
-    # What the attempt did not read: the selected documents its plan does not read, and the web
-    # when its plan read none of it. A capability that reads no source of the question is always
-    # offered, so it never counts; nor does a deeper read of the web after a web search.
-    assert progress.public_web_capability_ids() == {"web_search", "url_fetch", "deep_research"}
-    offered = [
-        "web_search", "deep_research", "document_search", "document_analyze", "tabular_inspect",
-        "conversation_search", "conversation_read", "document_inspect", "action_invoke", "compose",
-    ]
-    documents_only = [
-        {"step_id": "find", "capability_id": "document_search", "enabled": True},
-        {"step_id": "off", "capability_id": "web_search", "enabled": False},
-        {"step_id": "write", "capability_id": "compose", "enabled": True},
-    ]
-    assert progress.gather_again_new(
-        documents_only, selected_document_ids=["doc-plan", "doc-brief"], read_document_ids=["doc-plan"],
-        available_capability_ids=offered,
-    ) == {"unread_sources": ["doc-brief"], "unused_capabilities": ["deep_research", "web_search"]}
-    # A web capability the turn may not use is not new.
-    assert progress.gather_again_new(
-        documents_only, selected_document_ids=["doc-plan"], read_document_ids=["doc-plan"],
-        available_capability_ids=["document_search", "conversation_search"],
-    ) == NOTHING_NEW
-    # A plan that searched the web has read it (W-09, OWEB-01): deep research is not new.
-    searched = [{"step_id": "look", "capability_id": "web_search", "enabled": True}, documents_only[2]]
-    assert progress.gather_again_new(searched, available_capability_ids=offered) == NOTHING_NEW
-    researched = [{"step_id": "dig", "capability_id": "deep_research", "enabled": True}, documents_only[2]]
-    assert progress.gather_again_new(researched, available_capability_ids=offered) == NOTHING_NEW
-    assert progress.gather_again_new(documents_only) == NOTHING_NEW
+    assert decide([{"id": "requested_content"}]) is None
+    assert not hasattr(progress, "gather_again_new") and not hasattr(progress, "GAP_NOT_HELD_NOTHING_NEW")
     print("Test passed!")
 
 
@@ -343,9 +308,7 @@ def test_a_missing_chart_is_drawn_again_by_the_answer_step_not_gathered_for():
     # Delivered, the step that makes the chart is the one a retry runs again.
     states, redraw = deliverables.visual_delivery(plan, {"find_deficits": "completed", "draft_answer": "completed"}, prose, {})
     assert states[0]["state"] == "not_delivered" and redraw == ["draft_answer"]
-    assert progress.gap_not_held_reason(
-        [_gap("deliverable_missing")], {"unread_sources": [], "unused_capabilities": ["deep_research"]},
-    ) == "deliverable_made_by_its_step"
+    assert progress.gap_not_held_reason([_gap("deliverable_missing")]) == "deliverable_made_by_its_step"
     print("Test passed!")
 
 
@@ -368,12 +331,15 @@ def _facts_and_answer(harness, *, kind, extra_steps=(), **turn):
     )
 
 
-def _first_attempt(harness):
+def _first_attempt(harness, planner_replies=None):
     execution = harness.prepare()
     execution.context.failure_followed = True
+    decide = None
+    if planner_replies is not None:
+        decide = execution.context.gap_decider = _planner_decider(harness, execution, planner_replies)
     execution.execute()
     saved = harness.read()
-    return saved, {step["step_id"]: step for step in saved["execution_steps"]}
+    return saved, {step["step_id"]: step for step in saved["execution_steps"]}, decide
 
 
 def test_a_missing_file_is_made_by_its_render_step_on_the_first_attempt(harness, monkeypatch):
@@ -382,7 +348,7 @@ def test_a_missing_file_is_made_by_its_render_step_on_the_first_attempt(harness,
     harness.settings.update({**ON, "enable_chat_orchestration_completeness_check": True})
     _admit_as_if_the_plan_gathered(monkeypatch)
     _facts_and_answer(harness, kind="deliverable_missing", extra_steps=(render_step("export", "md"),))
-    saved, rows = _first_attempt(harness)
+    saved, rows, _decide = _first_attempt(harness, planner_replies=[])
     assert saved["status"] == "completed", saved.get("failure")
     assert saved["message"].startswith(ANSWER)
     assert (rows["prepare"]["status"], rows["export"]["status"]) == ("completed", "completed")
@@ -390,30 +356,33 @@ def test_a_missing_file_is_made_by_its_render_step_on_the_first_attempt(harness,
     assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "deliverable_made_by_its_step")
     assert report["requirements"][0]["gap_kinds"] == ["deliverable_missing"]
     # No planner call and no other attempt: the answer, its check and the file.
+    assert _decide.asked == [] and "gap_decision" not in report
     assert len(harness.model_calls) == 3
     print("Test passed!")
 
 
-@pytest.mark.parametrize("kind, unused, reason", [
-    # OWEB-06: only the person can say where they are.
-    ("person_only", ("deep_research",), "person_only"),
-    # A gap a source could fill, with nothing the attempt did not read.
-    ("information_missing", (), "nothing_new_to_gather"),
+@pytest.mark.parametrize("kind, planner_replies, reason", [
+    # OWEB-06: only the person can say where they are. The planner is not asked.
+    ("person_only", [], "person_only"),
+    # A gap a source could fill that the planner says no gather can (from 1.0.145). Before,
+    # the server delivered it without asking when nothing was left unread (nothing_new_to_gather).
+    ("information_missing", [json.dumps({"kind": "cannot_be_filled", "reason": "sources_read_in_full"})], "cannot_be_filled"),
 ])
-def test_a_gap_no_gather_can_fill_is_delivered_at_once(harness, monkeypatch, kind, unused, reason):
+def test_a_gap_no_gather_can_fill_is_delivered_at_once(harness, monkeypatch, kind, planner_replies, reason):
     print(f"Testing a {kind} gap that no gather can fill...")
     harness.settings.update({**ON, "enable_chat_orchestration_completeness_check": True})
-    _admit_as_if_the_plan_gathered(monkeypatch, unused=unused)
+    _admit_as_if_the_plan_gathered(monkeypatch)
     _facts_and_answer(harness, kind=kind)
-    saved, rows = _first_attempt(harness)
+    saved, rows, decide = _first_attempt(harness, planner_replies=planner_replies)
     assert saved["status"] == "completed", saved.get("failure")
     assert saved["message"].startswith(ANSWER)
     report = rows["prepare"]["task_completeness"]
     assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", reason)
     assert "gather_again_new" not in report
-    assert len(harness.model_calls) == 3
+    assert len(decide.asked) == len(planner_replies)
+    assert len(harness.model_calls) == 3 + len(planner_replies)
     # Nothing is gathered, and no other attempt follows the one that found the gap.
-    assert set(rows) == {"facts", "prepare"}
+    assert set(rows) == {"facts", "prepare"} and "plan_revision" not in saved
     projection = harness.recovery.recovery_projection(saved)
     assert progress.automatic_continuation(saved, projection, harness.settings) == (None, "not_failed")
     # The reply's note asks the person for what only they can give, from the typed gap.
@@ -423,32 +392,37 @@ def test_a_gap_no_gather_can_fill_is_delivered_at_once(harness, monkeypatch, kin
     print("Test passed!")
 
 
-def test_an_information_gap_with_an_unread_selected_source_gathers_it(harness, monkeypatch):
-    print("Testing an information gap with a selected source the plan did not read...")
+def test_an_information_gap_holds_the_answer_for_the_planners_plan_that_gathers_again(harness, monkeypatch):
+    print("Testing an information gap the planner gathers again for...")
     harness.settings.update({**ON, "enable_chat_orchestration_completeness_check": True})
-    _admit_as_if_the_plan_gathered(monkeypatch, unused=())
-    _facts_and_answer(harness, kind="information_missing", seeds={"document_ids": ["document-1"]})
-    parent, rows = _first_attempt(harness)
-    assert parent["status"] == "failed", parent.get("failure")
+    _admit_as_if_the_plan_gathered(monkeypatch)
+    _facts_and_answer(harness, kind="information_missing")
+    read = {
+        "step_id": "read_register", "capability_id": "document_search", "title": "Search the register",
+        "rationale": "The answer states the 2025 figure is missing.", "arguments": {"query": "2025 figure"},
+    }
+    # The planner searches the person's documents. Told once that the plan uses a capability the
+    # approved plan does not, it keeps it: the plan waits for the person.
+    parent, rows, decide = _first_attempt(harness, planner_replies=[_revision_reply(read)] * 2)
+    assert parent["status"] == "failed", rows["prepare"].get("task_completeness")
     assert (rows["prepare"]["status"], rows["prepare"]["failure"]["code"]) == ("failed", "answer_states_gap")
     report = rows["prepare"]["task_completeness"]
-    assert report["gather_again"] == "held"
-    assert report["gather_again_new"] == {"unread_sources": ["document-1"], "unused_capabilities": []}
-    assert len(harness.model_calls) == 3
+    assert report["gather_again"] == "held" and "gather_again_new" not in report
+    assert report["gap_decision"] == {"outcome": "gather", "round": 1, "gather_step_count": 1, "needs_approval": True}
+    assert len(decide.asked) == 1 and len(harness.model_calls) == 5
+    assert parent["plan_revision"]["gap"]["gather_step_ids"] == ["read_register"]
 
-    # The planner is told what the attempt did not read, and only a plan that reads it runs.
+    # Another query of a source the attempt read is new as well (from 1.0.145). From 1.0.132 to
+    # 1.0.144 it was refused as reading nothing new (gather_reads_nothing_new).
     steps, kept = harness.recovery.revision_basis(parent)
-    revision = successor.PlanRevision(parent, steps, kept)
-    assert revision.context()["held_answer"]["something_new"] == report["gather_again_new"]
+    revision = successor.PlanRevision(
+        parent, steps, kept, gap={name: decide.asked[0][name] for name in ("step_id", "gaps", "gathered")},
+    )
     plan = parent["plan"]
-    read = {"step_id": "read_brief", "capability_id": "document_search", "role": "gather", "enabled": True,
-            "arguments": {"query": "register", "document_ids": ["document-1"]}, "inputs": {}}
     query = {"step_id": "look", "capability_id": "web_search", "role": "gather", "enabled": True,
              "arguments": {"query": "2025 figure"}, "inputs": {}}
-    assert revision.require_gather({**plan, "steps": [*plan["steps"], read]}) is None
-    with pytest.raises(Exception) as refused:
-        revision.require_gather({**plan, "steps": [*plan["steps"], query]})
-    assert getattr(refused.value, "rule", None) == "gather_reads_nothing_new"
+    assert revision._require_gather({**plan, "steps": [*plan["steps"], query]}) is None
+    assert revision.new_gather == ["look"]
     print("Test passed!")
 
 
