@@ -1056,6 +1056,9 @@ def check_and_correct(
                 for key in (
                     "evidence_ref_count", "evidence_refs_list",
                     "requirement_index", "requirement_count", "answer_quote_chars", "candidate_chars",
+                    # From 1.0.109: how many units a labeling reply called a continuation that
+                    # begins its own block. A count only; the units go to the repair.
+                    "continuation_unit_count",
                 ):
                     if type(error.details.get(key)) in (int, bool):
                         diagnostic[key] = error.details[key]

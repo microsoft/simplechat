@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.129)**
+
+#### Bug Fixes
+
+*   **The Answer Check No Longer Fails On Its Own Continuation Labels**
+    *   In run 20, the check of an answer claim by claim refused its own labeling reply 21 times because a part was labeled the rest of the part before it across a block. The one repair repeated the mistake, and three TRIB-11 runs ended with "I couldn't finish checking the prepared answer."
+    *   A list item's later lines, such as a formula after a line break, now belong to that item, as Markdown shows them. Before, the server put them in a paragraph of their own and refused a correct label.
+    *   The labels' response format offers "continuation" only to a part that can continue the one before it. A part that begins a paragraph, list item, heading or table cell cannot be labeled that way.
+    *   When a reply still breaks the rule, the check names every offending part, the part before it and both their blocks, and the one repair is given that list.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `COMPLETENESS_CONTINUATION_LABELS_FIX.md`, `test_orchestration_continuation_labels.py`)
+
 ### **(v1.0.128)**
 
 #### Bug Fixes
