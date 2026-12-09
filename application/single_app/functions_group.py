@@ -14,6 +14,7 @@ from azure.core import MatchConditions
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 from functions_appinsights import log_event
 from functions_workspace_branding import DEFAULT_WORKSPACE_HERO_COLOR
+import functions_workspace_membership as workspace_membership
 
 
 # How many times a conditional group-document write re-reads and re-applies its
@@ -47,22 +48,6 @@ def create_group(name, description):
         "heroColor": DEFAULT_WORKSPACE_HERO_COLOR,
         "logoBase64": "",
         "logoVersion": 1,
-        "owner":
-            {
-                "id": user_info["userId"],
-                "email": user_info["email"],
-                "displayName": user_info["displayName"]
-            },
-        "admins": [],
-        "documentManagers": [],
-        "users": [
-            {
-                "userId": user_info["userId"],
-                "email": user_info["email"],
-                "displayName": user_info["displayName"]
-            }
-        ],
-        "pendingUsers": [],
         "disable_file_downloads": False,
         "retention_policy": {
             "conversation_retention_days": "default",
@@ -71,6 +56,21 @@ def create_group(name, description):
         "createdDate": now_str,
         "modifiedDate": now_str
     }
+    workspace_membership.set_owner(group_doc, {
+        "id": user_info["userId"],
+        "email": user_info["email"],
+        "displayName": user_info["displayName"]
+    })
+    workspace_membership.add_stored_member(group_doc, {
+        "userId": user_info["userId"],
+        "email": user_info["email"],
+        "displayName": user_info["displayName"]
+    })
+    group_doc.update({
+        "admins": workspace_membership.stored_admin_ids(group_doc),
+        "documentManagers": workspace_membership.stored_document_manager_ids(group_doc),
+        "pendingUsers": workspace_membership.stored_pending_entries(group_doc),
+    })
     cosmos_groups_container.create_item(group_doc)
     bump_chat_bootstrap_global_cache_version(reason="group_created")
     return group_doc
@@ -80,15 +80,7 @@ def search_groups(search_query, user_id):
     Return the groups the user is a member of whose name or description contains the
     search term, ignoring case, as the group directory and the admin search do.
     """
-    query = """
-        SELECT *
-        FROM c
-        WHERE EXISTS (
-            SELECT VALUE u
-            FROM u IN c.users
-            WHERE u.userId = @user_id
-        )
-    """
+    query = workspace_membership.user_groups_search_query()
 
     params = [
         { "name": "@user_id", "value": user_id }
@@ -145,7 +137,7 @@ def _to_group_directory_row(group_doc):
         "id": str(group_doc.get("id") or ""),
         "name": group_doc.get("name") or "",
         "description": group_doc.get("description") or "",
-        "member_count": len(group_doc.get("users") or []),
+        "member_count": workspace_membership.stored_member_count(group_doc),
     }
 
 
@@ -225,15 +217,7 @@ def get_user_groups(user_id):
     """
     Fetch all groups for which this user is a member.
     """
-    query = """
-        SELECT *
-        FROM c
-        WHERE EXISTS (
-            SELECT VALUE x
-            FROM x IN c.users
-            WHERE x.userId = @user_id
-        )
-    """
+    query = workspace_membership.user_groups_query()
 
     params = [{ "name": "@user_id", "value": user_id }]
     results = list(cosmos_groups_container.query_items(
@@ -271,35 +255,11 @@ def update_active_group_for_user(group_id, user_id=None):
 
 def get_user_role_in_group(group_doc, user_id):
     """Determine the user's role in the given group doc."""
-    if not group_doc:
-        return None
-
-    if group_doc.get("owner", {}).get("id") == user_id:
-        return "Owner"
-    elif user_id in group_doc.get("admins", []):
-        return "Admin"
-    elif user_id in group_doc.get("documentManagers", []):
-        return "DocumentManager"
-    else:
-        for u in group_doc.get("users", []):
-            if u["userId"] == user_id:
-                return "User"
-
-    return None
+    return workspace_membership.stored_role(group_doc, user_id)
 
 
 def get_group_document_reviewer_ids(group_doc):
-    group_doc = group_doc or {}
-    candidates = [
-        (group_doc.get("owner") or {}).get("id"),
-        *(group_doc.get("admins") or []),
-        *(group_doc.get("documentManagers") or []),
-    ]
-    return sorted({
-        user_id for user_id in candidates
-        if isinstance(user_id, str) and user_id
-        and get_user_role_in_group(group_doc, user_id) in {"Owner", "Admin", "DocumentManager"}
-    })
+    return workspace_membership.manager_ids(group_doc)
 
 
 def discover_group_records(search=""):
@@ -394,13 +354,7 @@ def is_user_in_group(group_doc, user_id):
     """
     Helper to check if a user is in the given group's users[] or is the owner.
     """
-    if group_doc.get("owner", {}).get("id") == user_id:
-        return True
-
-    for u in group_doc.get("users", []):
-        if u["userId"] == user_id:
-            return True
-    return False
+    return workspace_membership.is_stored_member(group_doc, user_id)
 
 
 def check_group_status_allows_operation(group_doc, operation_type):

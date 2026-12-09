@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.143)**
+
+#### New Features
+
+*   **Central Workspace Membership Foundation**
+    *   Added the workspace membership module as the single read, query, and stored-membership mutation foundation for group workspace membership.
+    *   Routed the existing group membership role, directory count, membership query, reviewer, and initial group membership paths through the module without changing current behavior.
+    *   (Ref: `functions_workspace_membership.py`, `functions_group.py`, `test_workspace_membership_module.py`; Refs #2156)
+
 ### **(v1.0.142)**
 
 #### New Features
